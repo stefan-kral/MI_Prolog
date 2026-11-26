@@ -47,15 +47,22 @@ make all        # builds MI_Pl.opt (native) and MI_Pl.byte (bytecode),
 ```
 
 Individual targets are also available (`make MI_Pl.opt`, `make MI_Pl.byte`,
-`make clean`).
+`make clean`). `make all` also drops a `./MI_Pl` convenience symlink pointing at
+the freshly built `MI_Pl.opt`.
 
-> **Note on the runtime library path.** At runtime the engine loads its Prolog
-> library (e.g. `library(lists)`, `library(clpz)`) from
-> `/tmp/MI_Prolog/runtime/<build-timestamp>/library/`. The `make all` target
-> copies `library/` there and points the `./MI_Pl` symlink at the freshly built
-> binary. This hard-coded `/tmp` location is a known rough edge
-> (see [Limitations](#limitations)); run `make all` after each build so the
-> library and symlink stay in sync.
+### How libraries are loaded
+
+Most libraries (`lists`, `assoc`, `between`, `clpz`'s helpers, …) are **compiled
+into the executable** and made visible on demand:
+
+```prolog
+?- use_module(library(lists)).
+```
+
+The one Prolog-source library, `library(clpz)`, is loaded at runtime from a
+`library/` directory **next to the executable** — so a checkout works as-is, with
+no install step. Keep `MI_Pl.opt` (or the `./MI_Pl` symlink) and `library/` in
+the same directory, as they are in this repository.
 
 ## Running
 
@@ -85,8 +92,6 @@ excluded from version control.
 
 ## Limitations
 
-- **Hard-coded `/tmp` runtime path.** The library is loaded from
-  `/tmp/MI_Prolog/runtime/<build-timestamp>/`; there is no install prefix yet.
 - **Native stack under non-tail built-ins.** `catch/3` and `time_out/3` must keep
   an OCaml `try` frame alive while their goal runs, so sufficiently deep recursion
   *inside* such a built-in can hit the native stack limit. The deterministic case
