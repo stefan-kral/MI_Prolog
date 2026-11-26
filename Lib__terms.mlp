@@ -26,7 +26,7 @@ end = struct
 
   (*  term_functornames/2  ___________________________________________________________________  *)
   let plF2__term_functornames_2 ~me term (* [list] *) =
-    plList_of_rev_list ((pl_term_functors_rev ~map_el:(fun x _ -> x) term) :> plTerm list)
+    plList_of_rev_list ((pl_term_functornames_rev term) :> plTerm list)
 
   NondetPred_2(term_functornames,term,list)
     pl_ensure__is_list_or_partial_list ~me list;
@@ -34,7 +34,7 @@ end = struct
 
   (*  term_functors/2  _______________________________________________________________________  *)
   let plF2__term_functors_2 ~me term (* [list] *) =
-    plList_of_rev_list ((pl_term_functors_rev ~map_el:plPredicateIndicator term) :> plTerm list)
+    plList_of_rev_list ((pl_term_functors_rev term) :> plTerm list)
 
   NondetPred_2(term_functors,term,list)
     pl_ensure__is_list_or_partial_list ~me list;

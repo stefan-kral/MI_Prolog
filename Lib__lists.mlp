@@ -208,7 +208,7 @@ end = struct
     and loop_I ~me xs = pl_get_nonvar ~me xs
                         |> function #is_Nil           -> true
                                   | #no_ListFront_var -> false
-                                  (*                                  | #is_Chars         -> false DELit *)
+                                  | #is_Chars         -> false
                                   | `Cons(x,xs)       -> pl_is_integer x && (loop_I xs ~me)
                                   | `List(x,xs)       -> pl_is_integer x &&  loop_H xs   in
     fun ~me xs -> loop_I ~me xs;;
@@ -481,7 +481,747 @@ end = struct
     | `Cons(y,ys) when pl_is_Nil ys -> alt |> loop_I_H xs [y]
     | ys                            -> alt |> loop_I_I xs ys;;
 
+  (*  lastopen MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+add_new_library_module_NU ~source:AdHoc "lists";;
+
+module Lib__lists : sig
+  V_Nx(member,2) V_Nx(memberchk,2) V_Nx(select,3) V_Nx(selectchk,3) V_Nx(reverse,2)
+  V_Nx(same_length,2) V_Nx(head,2) V_Nx(tail,2) V_Nx(cons,3) V_Nx(last,2) V_Nx(append_item,3)
+  V_Nx(append,2) V_Nx(append,3)
+  V_Nx(nil_or_cons,1) V_Nx(nil_or_cons,2) V_Nx(nil_or_cons,3) V_Nx(nth0,3) V_Nx(min_member,2) V_Nx(max_member,2)
+  V_Nx(include,3) V_Nx(exclude,3) (* also [ex|in]clude/4, [ex|in]clude/5 ? *)
+  V_Nx(convlist,3) V_Nx(map_product,4) V_Nx(partition,5) V_01x(is_list,1) V_01x(ordered,1) V_Nx(ordered,2)
+  V_Nx(append,5) V_Nx(scanlist,4) V_Nx(scanlist,5) V_Nx(cumlist,4)
+  V_Nx(transpose,2) V_Nx(sumlist,2) V_Nx(correspond,4)
+end = struct
+  DEFINE_MODULE_NAME(lists);;
+
+  (*  correspond/4  __________________________________________________________________________  *)
+  let get_unify_for (x:plTerm) =     (*  pick proper unify-procedure, based on the type of `x`  *)
+    match pl_deref x with                          (*  TBD more cases ... =>  general routine!  *)
+    | `V id as v ->
+       pl_maybe_entrail_PlainVar(v);
+       (fun t cc alt -> match pl_deref t with
+                        | #is_atomic as t -> pl_link_PlainVar v t;
+                                             alt |> cc
+                        | term -> alt |> plUnify v term cc)
+    | `Int z -> if   z_fits_int z
+                then fun t cc alt -> alt |> pl_unify_int63 (unsafe__int_of_z z) t cc
+                else fun t cc alt -> alt |> pl_unify_integer                 z  t cc
+    | #is_Nil -> fun t cc alt -> alt |> pl_unify_Nil    t cc
+    | `Atom s -> fun t cc alt -> alt |> pl_unify_Atom s t cc
+    | x -> plUnify (x :> plTerm);;   (* ALL ELSE *)
+
+  let rec aux__list_rev_vars_opt ~me ~acc xs =
+    match pl_deref xs with
+    | `Nil ()       -> Some(acc)
+    | #is_CONS as c -> let  (hd,tl) = args_of_CONS c in
+                       if   pl_is_nonvar hd
+                       then tl |> aux__list_rev_vars_opt ~me ~acc
+                       else tl |> aux__list_rev_vars_opt ~me ~acc:(hd::acc)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _______ -> None;;
+
+
+  NondetPred_2(list_vars,xs,vs)
+    match aux__list_rev_vars_opt ~me ~acc:[] xs with
+    | None -> alt |> plFail
+    | Some list -> alt |> plUnify vs (plList_of_list list) cc;;
+
+  let rec aux__delete_eq xs x =
+    match pl_deref xs with
+    | #is_CONS as c -> let  (hd,tl) = args_of_CONS c in
+                       if   pl_is_nonvar hd
+                       then aux__delete_eq tl x
+                       else if plIdenticalTo hd x
+                       then tl
+                       else `Cons(hd,aux__delete_eq tl x)
+    | _____________ -> plNIL;;
+  NondetPred_3(delete_eq,xs,x,vs)
+    alt |> plUnify vs (aux__delete_eq xs x) cc;;
+
+
+  NondetPred_4(correspond,x_val,xs,ys,y_val)
+    let (u_x,u_y) = (get_unify_for x_val,get_unify_for y_val) in
+    let rec loop xs ys alt =
+      alt |> pl_unify_2CONS xs ys (fun x xs y ys alt ->
+                 alt
+                 |> plPushAlt (loop xs ys)
+                 |> u_x x (u_y y cc)) in
+    alt |> loop xs ys;;
+
+  NondetPred_2(sumlist,xs,sum)
+    let f x v = ((BasicArithmetic.eval_add ~me x v) :> plTerm) in
+    alt |> plUnify sum (plList_fold_left ~me ~f ~init:(plIntTerm 0) xs) cc;;
+
+  NondetPred_2(transpose, xss, yss)
+    (* TBD impl fair enum? *)
+    let xss = xss |> getList_of_plList ~me |> List.map ~f:(getList_of_plList ~me) in
+    match array2D_of_lists_opt xss with
+    | None     -> alt |> plFail
+    | Some xss -> let tss = transpose_array2D xss
+                            |> Array.map ~f:(fun ts -> plList_of_list (Array.to_list ts)) in
+                  alt |> plUnify yss (plList_of_list (Array.to_list tss)) cc;;
+
+  NondetPred_5(append, prefix, tl1, list1, tl2, list2)
+    match pl_deref prefix with
+    | #is_Nil        -> alt |> plUnify tl1 list1 (plUnify tl2 list2 cc)
+    | #no_CONS_var   -> alt |> plFail
+    | #is_var   as v -> alt |> aux__nil_or_cons_1 v (plNx__append_5 v tl1 list1 tl2 list2 ctx cc)
+    | #is_CONS as ps -> let (p,ps) = args_of_CONS ps in
+                        alt |> pl_unify_CONS_hd list1 p (fun list1 ->
+                                   pl_unify_CONS_hd list2 p (fun list2 ->
+                                       plNx__append_5 ps tl1 list1 tl2 list2 ctx cc));;
+
+  (*  partition/5  ___________________________________________________________________________  *)
+  let aux__partition_5 ~me ~ctx p list less equal greater cc alt =
+    match pl_deref list with
+    | #is_Nil -> alt |> pl_unify_Nil less (pl_unify_Nil equal (pl_unify_Nil greater cc))
+    | list ->
+       let p_2 = prepare_2 ~me ~sm:ctx.source_module p in
+       let rec loop xs lt eq gt alt =
+         match pl_get_nonvar ~me xs with
+         | #is_Nil           -> alt |> pl_unify_Nil lt (pl_unify_Nil eq (pl_unify_Nil gt cc))
+         | #no_ListFront_var -> alt |> plFail
+         | #is_CONS as xxs ->
+            let (x,xs) = args_of_CONS xxs
+            and r = plFreshVar () in
+            alt |> p_2 x r (fun alt ->
+                       match pl_get_nonvar ~me r with
+                       | `Atom "<" -> alt |> pl_unify_CONS_hd lt x (fun ys -> loop xs ys eq gt)
+                       | `Atom "=" -> alt |> pl_unify_CONS_hd eq x (fun ys -> loop xs lt ys gt)
+                       | `Atom ">" -> alt |> pl_unify_CONS_hd gt x (fun ys -> loop xs lt eq ys)
+                       | _________ -> alt |> plFail) in
+       alt |> loop list less equal greater;;
+  NondetPred_5(partition, p,xs,lt,eq,gt)   alt |> aux__partition_5 ~me ~ctx p xs lt eq gt cc;;
+
+  (*  exclude/3, include/3  __________________________________________________________________  *)
+  let aux__include_3 ~incl ~me ~ctx p xs sublist cc alt =
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil sublist cc
+    | xs -> let p_1 = prepare_1 ~me ~sm:ctx.source_module p in
+            let rec loop_H xs sublist alt =
+              match xs with
+              | []    -> alt |> pl_unify_Nil sublist cc
+              | x::xs -> let add  _ = alt |> pl_unify_CONS_hd sublist x (loop_H xs)
+                         and skip _ = alt |> loop_H xs sublist in
+                         let (case1,case2) = if incl then (skip,add) else (add,skip) in
+                         alt |> plPushAlt case1 |> p_1 x case2
+            and loop xs sublist alt =
+              match pl_get_nonvar ~me xs with
+              | #is_Nil           -> alt |> pl_unify_Nil sublist cc
+              | #no_ListFront_var -> alt |> plFail
+              | `List(x,xs)       -> alt |> loop_H (x::xs) sublist
+              | #is_CONS   as xxs -> let (x,xs) = args_of_CONS xxs in
+                                     let add  _ = alt |> pl_unify_CONS_hd sublist x (loop xs)
+                                     and skip _ = alt |> loop xs sublist in
+                                     let (c1,c2) = if incl then (skip,add) else (add,skip) in
+                                     alt |> plPushAlt c1 |> p_1 x c2 in
+            alt |> loop xs sublist;;
+  NondetPred_3(include,p,xs,ys)   alt |> aux__include_3 ~incl:true  ~me ~ctx p xs ys cc;;
+  NondetPred_3(exclude,p,xs,ys)   alt |> aux__include_3 ~incl:false ~me ~ctx p xs ys cc;;
+
+  (*  convlist/3  ____________________________________________________________________________  *)
+  NondetPred_3(convlist,p,xs,ys)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys cc
+    | xs -> let p_2 = prepare_2 ~me ~sm:ctx.source_module p in
+            let rec loop xs ys alt =
+              match xs with
+              | []    -> alt |> pl_unify_Nil ys cc
+              | x::xs -> let y = plFreshVar () in
+                         alt
+                         |> plPushAlt (fun _ -> alt |> loop xs ys)
+                         |> p_2 x y   (fun _ -> alt |> pl_unify_CONS_hd ys y (loop xs)) in
+            alt |> loop (getList_of_plList ~me xs) ys;;
+
+  (*  map_product/4  _________________________________________________________________________  *)
+  NondetPred_4(map_product,p,xs,ys,zs)
+    match (getList_of_plList ~me xs, getList_of_plList ~me ys) with
+    | (_,[]) | ([],_)            -> alt |> pl_unify_Nil zs cc
+    | (_::_ as xs, (_::_ as ys)) ->
+       let p_3 = prepare_3 ~me ~sm:ctx.source_module p in
+       let rec loop_x xs ys zs alt =
+         match xs with
+         | []    -> alt |> pl_unify_Nil zs cc
+         | x::xs -> let rec loop_y ys0 zs alt =
+                      match ys0 with
+                      | []     -> alt |> loop_x xs ys zs
+                      | y::ys0 -> let z = plFreshVar () in
+                                  alt |> p_3 x y z (pl_unify_CONS_hd zs z (loop_y ys0)) in
+                    alt |> loop_y ys zs in
+       alt |> loop_x xs ys zs;;
+
+  (*  max_member/2, min_member/2  ____________________________________________________________  *)
+  let rec aux__get_min_max_member ~sign x0 = function
+    | []    -> x0
+    | x::xs -> aux__get_min_max_member ~sign (if plTermCompare x x0 * sign > 0 then x else x0) xs
+
+  let aux__min_max_member_2 ~me ~sign x xs cc alt =
+    match getList_of_plList ~me xs with
+    | []    -> alt |> plFail
+    | e::es -> alt |> plUnify x (aux__get_min_max_member ~sign e es) cc;;
+
+  NondetPred_2(min_member,x,xs)   alt |> aux__min_max_member_2 ~me ~sign:(-1) x xs cc;;
+  NondetPred_2(max_member,x,xs)   alt |> aux__min_max_member_2 ~me ~sign:(+1) x xs cc;;
+
+  (*  length/2  ______________________________________________________________________________  *)
+  NondetPred_2(length,xs,l)   alt |> aux__list_length_2 cc ~me ~list:xs ~len:l;;
+
+  (*  is_list/1  _____________________________________________________________________________  *)
+  SemidetPred_1(is_list,xs)   xs |> pl_skip_list |> pl0_is_Nil;;
+  SemidetPredV_of_SemidetPred_1(is_list);;
+  NondetPredV_of_SemidetPred_1(is_list);;
+
+  (*  nil_or_cons/[1,2,3]  ___________________________________________________________________  *)
+  NondetPred_1(nil_or_cons,xs)         alt |> aux__nil_or_cons_1 xs       cc;;
+  NondetPred_2(nil_or_cons,xs,ys)      alt |> aux__nil_or_cons_2 xs ys    cc;;
+  NondetPred_3(nil_or_cons,xs,ys,zs)   alt |> aux__nil_or_cons_3 xs ys zs cc;;
+
+  (*  is_integers/1  _________________________________________________________________________  *)
+  (*  this serves the purpose of comparing performance vs `maplist(integer)` *)
+  let aux__is_integers_1 =
+    let rec loop_H = function []    -> true
+                            | x::xs -> pl_is_integer x && loop_H xs
+    and loop_I ~me xs = pl_get_nonvar ~me xs
+                        |> function #is_Nil           -> true
+                                  | #no_ListFront_var -> false
+                                  (*                                  | #is_Chars         -> false DELit *)
+                                  | `Cons(x,xs)       -> pl_is_integer x && (loop_I xs ~me)
+                                  | `List(x,xs)       -> pl_is_integer x &&  loop_H xs   in
+    fun ~me xs -> loop_I ~me xs;;
+  SemidetPred_1(is_integers,xs)   aux__is_integers_1 ~me xs;;
+  SemidetPredV_of_SemidetPred_1(is_integers);;
+  NondetPredV_of_SemidetPred_1(is_integers);;
+
+  (*  maplist/2  _____________________________________________________________________________  *)
+  let aux__call ~me goal ctx cc alt =
+    match pl_deref goal with
+    | `Compound2("=",x,y) -> alt |> plUnify x y cc
+    | goal                -> alt |> pl__call_1 ~me [|goal|] ctx cc
+
+  let rec aux__maplist_call__loop_H ~me xs ctx cc alt =
+    match xs with
+    | []    -> alt |> cc
+    | x::xs -> alt |> aux__call ~me x ctx (aux__maplist_call__loop_H ~me xs ctx cc);;
+
+  let rec aux__maplist_call__loop_I ~me xs ctx cc alt =
+    match pl_get_nonvar ~me xs with
+    | #no_ListFront_var -> alt |> plFail
+    | #is_Nil           -> alt |> cc
+    | `List(x,[])       -> alt |> aux__call ~me x ctx cc
+    | `List(x,xs)       -> alt |> aux__call ~me x ctx (aux__maplist_call__loop_H ~me xs ctx cc)
+    | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                           alt |> aux__call ~me x ctx (aux__maplist_call__loop_I ~me xs ctx cc);;
+
+  let aux__maplist_2__loop_H = let rec loop p_1 xs cc alt =
+                                 match xs with
+                                 | []    -> alt |> cc
+                                 | x::xs -> alt |> p_1 x (fun alt -> loop p_1 xs cc alt) in
+                               loop;;
+
+  let aux__maplist_2__loop_I =
+    let rec loop p_1 xs cc alt =
+      match pl_deref xs with
+      | #no_ListFront_var -> alt |> plFail
+      | #is_Nil           -> alt |> cc
+      | `List(x,xs)       -> alt |> p_1 x (fun alt -> alt |> aux__maplist_2__loop_H p_1 xs cc)
+      | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                             alt |> p_1 x (fun alt -> alt |> loop                   p_1 xs cc)
+      | #is_var      as v -> alt |> aux__nil_or_cons_1 v (fun alt -> alt |> loop p_1 v cc)  in
+    loop;;
+
+  NondetPred_2(maplist,goal,xs)
+    match pl_deref xs with
+    | #is_Nil -> alt |> cc
+    | xs      -> match pl_deref goal with
+                 | `Atom "call" -> alt |> aux__maplist_call__loop_I ~me xs ctx cc
+                 | goal         -> let p_1 = prepare_1 ~me ~sm:ctx.source_module goal in
+                                   alt |> aux__maplist_2__loop_I p_1 xs cc;;
+
+  (*  maplist/3  _____________________________________________________________________________  *)
+  NondetPred_3(maplist,goal,xs,ys)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys cc
+    | xs -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
+            let rec loop xs ys alt =
+              match pl_deref xs with
+              | #is_Nil           -> alt |> pl_unify_Nil ys cc
+              | #is_CONS   as xxs -> let (x,xs) = args_of_CONS xxs in
+                                     alt |> pl_unify_CONS ys (fun y ys alt ->
+                                                alt |> p_2 x y (loop xs ys))
+              | #is_var           -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys)
+              | #no_ListFront_var -> alt |> plFail in
+            alt |> loop xs ys;;
+
+  (*  maplist/4  _____________________________________________________________________________  *)
+  NondetPred_4(maplist,goal,xs,ys,zs)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys (pl_unify_Nil zs cc)
+    | xs -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
+            let rec loop xs ys zs alt =
+              match pl_deref xs with
+              | #is_Nil           -> alt |> pl_unify_Nil ys (pl_unify_Nil zs cc)
+              | #is_CONS   as xxs -> let (x,xs) = args_of_CONS xxs in
+                                     alt |> pl_unify_2CONS ys zs (fun y ys z zs alt ->
+                                                alt |> p_3 x y z (loop xs ys zs))
+              | #is_var           -> alt |> aux__nil_or_cons_3 xs ys zs (loop xs ys zs)
+              | #no_ListFront_var -> alt |> plFail in
+            alt |> loop xs ys zs;;
+
+  (*  ordered/[1,2]  _________________________________________________________________________  *)
+  SemidetPred_1(ordered,list)
+    match getList_of_plList ~me list with
+    | [] | [_] -> true
+    | x::xs    -> let rec loop x0 = function
+                    | []     -> true
+                    | x1::xs -> plTermCompare x0 x1 <= 0 && loop x1 xs in
+                  loop x xs;;
+  SemidetPredV_of_SemidetPred_1(ordered);;
+  NondetPredV_of_SemidetPred_1(ordered);;
+
+  NondetPred_2(ordered,goal,xs)
+    match pl_deref xs with
+    | #is_Nil        -> alt |> cc
+    | #no_CONS_var   -> alt |> plFail
+    | #is_var  as xs -> alt |> aux__nil_or_cons_1 xs (plNx__ordered_2 goal xs ctx cc)
+    | #is_CONS as xs -> let (x,xs) = args_of_CONS xs in
+                        match pl_deref xs with
+                        | #is_Nil -> alt |> cc
+                        | xs -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
+                                let rec loop x0 xs alt =
+                                  match pl_deref xs with
+                                  | #no_ListFront_var -> alt |> plFail
+                                  | #is_Nil           -> alt |> cc
+                                  | #is_var           -> alt |> aux__nil_or_cons_1 xs (loop x0 xs)
+                                  | #is_CONS  as x1xs -> let (x1,xs) = args_of_CONS x1xs in
+                                                         alt |> p_2 x0 x1 (loop x1 xs) in
+                                alt |> loop x xs;;
+
+  (*  member/2, memberchk/2  _________________________________________________________________  *)
+  let aux__member_2 =
+    let rec loop_H unify_x e es cc alt =          (*  homogeneous ML-style list, lagged by one  *)
+      (match es with
+       | []    -> alt
+       | f::fs -> alt |> plPushAlt (if fs <> [] then fun alt -> alt |> loop_H  unify_x f fs cc
+                                    else             fun alt -> alt |> unify_x         f    cc))
+      |> unify_x e cc
+
+    and loop_I unify_x e es cc alt =                     (*  inhomogeneous list, lagged by one  *)
+      (match pl_deref es with
+       | `List(e,es)  -> alt |> plPushAlt (fun alt -> alt |> loop_H unify_x e es cc)
+       | #is_CONS as c -> let (e,es) = args_of_CONS c in
+                          alt |> plPushAlt (fun alt -> alt |> loop_I unify_x e es cc)
+       | #is_var as v -> alt |> plPushAlt (fun alt -> alt |> pl_unify_CONS v (fun e es alt ->
+                                                                 alt |> loop_I unify_x e es cc))
+       | #no_CONS_var -> alt)
+      |> unify_x e cc in
+    fun x es cc alt ->
+      match pl_deref2 x es with
+      | (#is_PlainVar as v),(`Chrs(str,ofs,len)) ->
+         pl_entrail_and_overwrite_PlainVar_with_Atom v (charStr_of_char (String.unsafe_get str ofs));
+         if len <= 1 then cc alt
+         else let ofs = ref ofs in
+              let len = ref len in
+              let step alt1 =
+                incr ofs;
+                block_ununsafe_set v 1 (charStr_of_char (String.unsafe_get str !ofs));
+                if   decr_and_get_int len > 1
+                then cc alt1
+                else cc alt in
+              alt |> plLoopAlt step |> cc
+      | (x, `List(e,es))    -> alt |> loop_H (get_unify_for x) e es cc
+      | (x,(#is_CONS as c)) -> let (e,es) = args_of_CONS c in
+                               alt |> loop_I (get_unify_for x) e es cc
+      | (x,(#is_var as v))  -> let `Cons(hd,tl) as cons = plFreshCons () in
+                               alt |> pl_bind_var_to_varfree v cons (fun alt ->
+                                          alt |> loop_I (get_unify_for x) hd tl cc)
+      | (_,#no_CONS_var)    -> alt |> plFail;;
+  NondetPred_2(member   ,x,xs)   alt |> aux__member_2 x xs cc;;
+  NondetPred_2(memberchk,x,xs)   alt |> aux__member_2 x xs (fun _ -> cc alt);;
+
+  (*  same_length/2  _________________________________________________________________________  *)
+  NondetPred_2(same_length,xs,ys)   alt |> aux__same_length_2 ~me xs ys cc;;
+
+  (*  nth0/3, nth1/3  ________________________________________________________________________  *)
+  let aux__nth ~me ~start n x es cc alt =
+    match pl_deref_UInt ~me n with
+    | `Int z ->
+       if not (z_fits_int z) then alt |> plFail
+       else let i = unsafe__int_of_z z - start in
+            (match pl_limited_skip_list_n ~lim:i es with
+             | (j,_)  when j <> i -> alt |> plFail
+             | _,(#is_CONS as es) -> alt |> plUnify x (head_of_CONS es) cc
+             | __________________ -> alt |> plFail)
+    | #is_var ->
+       let u_x = get_unify_for x in
+       let rec loop_H i e es alt =
+         let alt = match es with []    -> alt
+                               | e::es -> alt |> plPushAlt (loop_H (i+1) e es) in
+         pl_unify_int63 i n (u_x e cc) alt
+       and loop_I i e es alt =
+         let alt =
+           match pl_deref es with
+           | #no_CONS_var  -> alt
+           | `List(e,es)   -> alt |> plPushAlt (loop_H (i+1) e es)
+           | #is_var  as v -> alt |> plPushAlt (pl_unify_CONS v (loop_I (i+1)))
+           | #is_CONS as c -> let (e,es) = args_of_CONS c in
+                              alt |> plPushAlt (loop_I (i+1) e es) in
+         pl_unify_int63 i n (u_x e cc) alt in
+       pl_unify_CONS es (loop_I start) alt;;
+  NondetPred_3(nth0,n,xs,e)   alt |> aux__nth ~me ~start:0 n e xs cc;;
+  NondetPred_3(nth1,n,xs,e)   alt |> aux__nth ~me ~start:1 n e xs cc;;
+
+  (*  cons/3  ________________________________________________________________________________  *)
+  NondetPred_3(cons,c,hd,tl)
+    pl_deref c |> function #no_CONS_var  -> alt |> plFail
+                         | #is_var  as v -> alt |> plUnify v (`Cons(hd,tl)) cc
+                         | #is_CONS as c -> alt |> plUnify hd (head_of_CONS c)
+                                                     (plUnify tl (tail_of_CONS c) cc);;
+
+  (*  head/2  ________________________________________________________________________________  *)
+  NondetPred_2(head,c,hd)
+    pl_deref c |> function #no_CONS_var  -> alt |> plFail
+                         | #is_CONS as c -> alt |> plUnify hd (head_of_CONS c) cc
+                         | #is_var  as v -> alt |> plUnify v (`Cons(hd,plFreshVar())) cc;;
+
+  (*  tail/2  ________________________________________________________________________________  *)
+  NondetPred_2(tail,c,tl)
+    pl_deref c |> function #no_CONS_var  -> alt |> plFail
+                         | #is_CONS as c -> alt |> plUnify tl (tail_of_CONS c) cc
+                         | #is_var  as v -> alt |> plUnify v (`Cons(plFreshVar(),tl)) cc;;
+
+  (*  select/3  ______________________________________________________________________________  *)
+  let aux__select_3 =
+    let rec loop_H unify_e x xs xs0 cc alt =
+      match xs with
+      | []    -> alt |> unify_e x (pl_unify_Nil xs0 cc)
+      | z::zs -> alt
+                 |> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys -> loop_H unify_e z zs ys cc))
+                 |> unify_e x (plUnify xs0 (`List(z,zs)) cc) in
+    let rec loop_I unify_e xs xs0 cc alt =
+      match pl_deref xs with
+      | `List(x,xs) -> alt |> loop_H unify_e x xs xs0 cc
+      | xs ->
+         alt |> pl0_unify_CONS xs (fun x xs alt ->
+                    (match pl_deref xs with
+                     | #no_CONS_var -> alt
+                     | #is_CONS_var as xs ->
+                        alt |> match pl_deref xs0 with
+                               | #is_Nil -> Fun.id
+                               | _ -> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys ->
+                                                     loop_I unify_e xs ys cc)))
+                    |> unify_e x (plUnify xs0 xs cc)) in
+    fun e xs xs0 cc alt -> alt |> loop_I (get_unify_for e) xs xs0 cc;;
+  NondetPred_3(select   ,e,xs,xs0)   alt |> aux__select_3 e xs xs0 cc;;
+  NondetPred_3(selectchk,e,xs,xs0)   alt |> aux__select_3 e xs xs0 (fun _ -> cc alt);;
+
+  (*  reverse/2  _____________________________________________________________________________  *)
+  let strrev s ~ofs ~len =
+    let d = Bytes.create len
+    and j = ofs + len - 1 in
+    for i =  0 to len - 1 do
+      Bytes.unsafe_set d i (String.unsafe_get s (j - i));
+    done;
+    Bytes.unsafe_to_string d;;
+
+  NondetPred_2(reverse,xs,ys)
+    match pl_deref2 xs ys with
+    | `Chrs(str,ofs,len), (#is_var as ys) | (#is_var as ys), `Chrs(str,ofs,len)->
+       alt |> pl_unify_string ~chars:true (strrev str ~ofs ~len) ys cc
+    | `List(x,xs), (#is_var as ys) | (#is_var as ys), `List(x,xs) ->
+       alt |> plUnify ys (plList_of_list (List.rev (x::xs))) cc
+    | (xs,ys) -> alt |> aux__same_length_2 ~me xs ys (fun alt ->
+                            alt |> plUnify ys (plList_of_list (getRevList_of_plList ~me xs)) cc);;
+
+  (*  rev_append/3  __________________________________________________________________________  *)
+  NondetPred_3(rev_append,xs,ys,zs)        (* CHK termination properties; could this be better? *)
+    let rec loop_I_H xs ys alt =
+      match pl_deref xs with
+      | #no_ListFront_var -> alt |> plFail
+      | #is_Nil           -> alt |> plUnify zs (plList_of_list ys) cc
+      | `List(x,xs)       -> alt |> plUnify zs (plList_of_list (List.rev_append xs (x::ys))) cc
+      | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                             alt |> loop_I_H xs (x::ys)
+      | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I_H x ys)
+    and loop_I_I xs ys alt =
+      match pl_deref xs with
+      | #no_ListFront_var -> alt |> plFail
+      | #is_Nil           -> alt |> plUnify zs ys cc
+      | `List(x,xs)       -> alt |> plUnify zs (plList_rev_append xs (`Cons(x,ys))) cc
+      | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                             alt |> loop_I_I xs (`Cons(x,ys))
+      | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I_I x ys) in
+    match pl_deref ys with
+    | #is_Nil                       -> alt |> loop_I_H xs []
+    | `List(y,ys)                   -> alt |> loop_I_H xs (y::ys)
+    | `Cons(y,ys) when pl_is_Nil ys -> alt |> loop_I_H xs [y]
+    | ys                            -> alt |> loop_I_I xs ys;;
+
   (*  last/2  ________________________________________________________________________________  *)
+  let rec get_last_of_list x0 = function
+    | []     -> x0
+    | x1::xs -> get_last_of_list x1 xs
+
+    
+  let rec aux__last_3 x0 xs last cc alt =
+    match pl_deref xs with
+    | #no_ListFront_var -> alt |> plFail
+    | #is_Nil           -> alt |> plUnify last x0 cc
+    | `List(x1,xs)      -> alt |> plUnify last (get_last_of_list x1 xs) cc
+    | `Cons(x1,xs)      -> alt |> aux__last_3 x1 xs last cc
+    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc
+    | #is_var     as xs -> alt |> aux__nil_or_cons_1 xs (aux__last_3 x0 xs last cc)
+
+
+  NondetPred_2(last,list,last)
+    match pl_deref list with
+    | #no_CONS_var       -> alt |> plFail
+    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc
+
+    | `List(x1,xs)       -> alt |> plUnify last (get_last_of_list x1 xs) cc
+    | #is_Cons_var as xs -> alt |> pl_unify_CONS xs (fun x0 xs -> aux__last_3 x0 xs last cc);;
+
+  (*  some/2, somechk/2, some/3, somechk/3, some/4, somechk/4   ______________________________  *)
+  let aux__some_2 ~me goal list ctx cc alt =
+    match pl_deref list with
+    | #is_Nil -> alt |> plFail
+    | list    -> let p_1 = prepare_1 ~me ~sm:ctx.source_module goal in
+                 let rec loop_H e es alt =
+                   (match es with
+                    | []    -> alt
+                    | e::es -> alt |> plPushAlt (fun alt -> alt |> loop_H e es))
+                   |> p_1 e cc in
+                 let rec loop_I e es alt =
+                   (match pl_deref es with
+                    | #no_CONS_var  -> alt
+                    | #is_var  as v -> alt |> plPushAlt (pl_unify_CONS v loop_I)
+                    | `List(e,es)   -> alt |> plPushAlt (loop_H e es)
+                    | #is_CONS as c -> let (e,es) = args_of_CONS c in
+                                       alt |> plPushAlt (loop_I e es))
+                   |> p_1 e cc in
+                 match list with
+                 | `List(x,xs)   -> alt |> loop_H x xs       (* enter homogeneous list traversal *)
+                 | #is_CONS as c -> alt |> loop_I (head_of_CONS c) (tail_of_CONS c)
+                 | #no_CONS_var  -> alt |> plFail
+                 | #is_var  as v -> let `Cons(hd,tl) as t = plFreshCons () in
+                                   alt |> pl_bind_var_to_varfree v t (loop_I hd tl);;
+  NondetPred_2(some   ,goal,es)    alt |> aux__some_2 ~me goal es ctx cc;;
+  NondetPred_2(somechk,goal,es)    alt |> aux__some_2 ~me goal es ctx (fun _ -> cc alt);;
+
+  let aux__some_3 ~me goal xs ys ctx cc alt =
+    match pl_deref2 xs ys with
+    | (#no_CONS_var,_) | (_,#no_CONS_var) -> alt |> plFail
+    | (xs,ys) -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
+                 let rec loop_H_H e es f fs alt =
+                   (match (es,fs) with
+                    | ([],_) | (_,[]) -> alt
+                    | (e::es,f::fs)   -> alt |> plPushAlt (fun alt ->
+                                                    alt |> loop_H_H e es f fs))
+                   |> p_2 e f cc in
+                 let rec loop_I_I e es f fs alt =
+                   alt
+                   |> plPushAlt (fun alt -> alt |> pl_unify_2CONS es fs loop_I_I)
+                   |> p_2 e f cc in
+                 match (xs,ys) with
+                 | (`List(e,es), `List(f,fs)) -> alt |> loop_H_H e es f fs  (* go homogeneous *)
+                 | (xs,ys) -> alt |> pl_unify_2CONS xs ys loop_I_I;; (* general case *)
+  NondetPred_3(some   ,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx cc;;
+  NondetPred_3(somechk,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx (fun _ -> cc alt);;
+
+  let aux__some_4 ~me goal xs ys zs ctx cc alt =
+    match pl_deref3 xs ys zs with
+    | (#no_CONS_var,_,_) | (_,#no_CONS_var,_) | (_,_,#no_CONS_var) -> alt |> plFail
+    | (xs,ys,zs) -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
+                    let rec loop_H_H_H e es f fs g gs alt =
+                      (match (es,fs,gs) with
+                       | ([],_,_) | (_,[],_) | (_,_,[]) -> alt
+                       | (e::es,f::fs,g::gs) -> alt |> plPushAlt (fun alt ->
+                                                           alt |> loop_H_H_H e es f fs g gs))
+                      |> p_3 e f g cc in
+                    let rec loop_I_I_I e es f fs g gs alt =
+                      alt
+                      |> plPushAlt (fun alt -> alt |> pl_unify_3CONS es fs gs loop_I_I_I)
+                      |> p_3 e f g cc in
+                    match (xs,ys,zs) with
+                    | (`List(e,es), `List(f,fs), `List(g,gs)) -> alt |> loop_H_H_H e es f fs g gs (* go homogeneous *)
+                    | (xs,ys,zs) -> alt |> pl_unify_3CONS xs ys zs loop_I_I_I;; (* general case *)
+  NondetPred_4(some   ,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx cc;;
+  NondetPred_4(somechk,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx (fun _ -> cc alt);;
+
+  (*  append/3  ______________________________________________________________________________  *)
+  NondetPred_3(append,xs,ys,zs)   alt |> aux__append_3 xs ys zs cc;;
+
+  (*  append_item/3  _________________________________________________________________________  *)
+  NondetPred_3(append_item,xs,y,zs)
+    match pl_deref xs with
+    | #is_Nil     -> alt |> plUnify zs (`List(y,[]))          cc
+    | `List(x,xs) -> alt |> plUnify zs (`List(x,xs @ [y]))    cc
+    | xs          -> alt |> aux__append_3 xs (`List(y,[])) zs cc;;
+
+  (*  append/2  ______________________________________________________________________________  *)
+  NondetPred_2(append,xss,zs)
+    let rec loop xss zs cc alt =
+      match xss with
+      | []      -> alt |> pl_unify_Nil        zs cc
+      | [xs]    -> alt |> plUnify       xs    zs cc
+      | [xs;ys] -> alt |> aux__append_3 xs ys zs cc
+      | xs::xss -> let mid = plFreshVar () in
+                   alt |> aux__append_3 xs mid zs (loop xss mid cc) in
+    alt |> loop (getList_of_plList ~me xss) zs cc;;
+
+  (*  scanlist/[4,5]  ________________________________________________________________________  *)
+  NondetPred_4(scanlist,goal,xs,v0,v)
+    match pl_deref xs with
+    | #is_Nil -> alt |> plUnify v0 v cc
+    | xs -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
+            let rec loop_H xs v0 v alt =
+              match xs with
+              | []    -> alt |> plUnify v0 v cc
+              | x::xs -> let v1 = plFreshVar () in
+                         alt |> p_3 x v0 v1 (loop_H xs v1 v) in
+            let rec loop_I xs v0 v alt =
+              match pl_deref xs with
+              | #no_ListFront_var -> alt |> plFail
+              | #is_Nil           -> alt |> plUnify v0 v cc
+              | `List(x,xs)       -> let v1 = plFreshVar () in alt |> p_3 x v0 v1 (loop_H xs v1 v)
+              | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                                     let v1 = plFreshVar () in alt |> p_3 x v0 v1 (loop_I xs v1 v)
+              | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I x v0 v) in
+            alt |> loop_I xs v0 v;;
+
+  NondetPred_5(scanlist,goal,xs,ys,v0,v)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
+    | xs -> let p_4 = prepare_4 ~me ~sm:ctx.source_module goal in
+            let rec loop_H xs ys v0 v alt =
+              match xs with
+              | []    -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
+              | x::xs -> alt |> pl_unify_CONS ys (fun y ys alt ->
+                                    let v1 = plFreshVar () in
+  	  	                    alt |> p_4 x y v0 v1 (loop_H xs ys v1 v))
+            and loop_I xs ys v0 v alt =
+              match pl_deref xs with
+              | #no_ListFront_var -> alt |> plFail
+              | #is_Nil           -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
+              | #is_var           -> alt |> aux__nil_or_cons_2 xs ys (loop_I xs ys v0 v)
+              | `List(x,xs)       -> alt |> loop_H (x::xs) ys v0 v
+              | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
+                                     alt |> pl_unify_CONS ys (fun y ys alt ->
+                                                let v1 = plFreshVar () in
+  	  	                                alt |> p_4 x y v0 v1 (loop_I xs ys v1 v)) in
+            alt |> loop_I xs ys v0 v;;
+
+  (*  cumlist/4  _____________________________________________________________________________  *)
+  NondetPred_4(cumlist,goal,xs,v0,vs)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil vs cc
+    | xs -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
+            let rec loop xs v0 vs alt =
+              match pl_deref xs with
+              | #no_ListFront_var -> alt |> plFail
+              | #is_Nil           -> alt |> pl_unify_Nil vs cc
+              | #is_CONS    as xs -> let (x,xs) = args_of_CONS xs in
+                                     alt |> pl_unify_CONS vs (fun v1 vs ->
+                                                p_3 x v0 v1 (loop xs v1 vs))
+              | #is_var     as xs ->
+                 match pl_deref vs with
+                 | #no_ListFront_var -> alt |> plFail
+                 | #is_Nil           -> alt |> pl_unify_Nil xs cc
+                 | #is_CONS    as vs -> let (v1,vs) = args_of_CONS vs in
+                                        alt |> pl_unify_CONS xs (fun x xs ->
+                                                   p_3 x v0 v1 (loop xs v1 vs))
+                 | #is_var     as vs -> alt |> aux__nil_or_cons_1 xs (loop xs v0 vs) in
+            alt |> loop xs v0 vs;;
+
+  (*  to_ilist/2 _____________________________________________________________________________  *)
+  NondetPred_2(to_ilist,es,xs)
+    match pl_get_nonvar ~me es with
+    | `List(e,es) -> let rec loop acc = function
+                       | []    -> acc
+                       | x::xs -> loop (`Cons(x,acc)) xs in
+                     plUnify (pl_get_var ~me xs) (loop plNIL (List.rev (e::es))) cc alt
+    | ___ as term -> plThrow__error__type_error__list ~me term;;
+
+  (*  list_uniq/2 ____________________________________________________________________________  *)
+  NondetPred_2(list_uniq,es,xs)
+    let xs   = pl_get_var ~me xs in
+    let tbl  = PlTermHashtbl.create 11 in        (* CHK what are the relative costs of hashing? *)
+    let uniq = ref [] in
+    let f el =
+      match !uniq with
+      | [] -> uniq := [el];
+              PlTermHashtbl.replace tbl el ()
+      | u::_ when plIdenticalTo u el       -> ()               (* speedup elim. of neighb. dups *)
+      | _    when PlTermHashtbl.mem tbl el -> ()
+      | _ -> uniq := el :: !uniq;
+             PlTermHashtbl.replace tbl el () in
+    plList_iter ~may_be_partial:false ~me ~f es;
+    alt |> plUnify xs (!uniq |> plList_of_rev_list) cc;;
+
+  (*  permutation/2 __________________________________________________________________________  *)
+  let rec aux__permutation_2 xs ys cc alt =
+    match pl_deref xs with
+    | #no_ListFront_var -> alt |> plFail
+    | #is_Nil           -> alt |> pl_unify_Nil  ys cc
+    | #is_CONS_var as l -> alt |> pl_unify_CONS ys (fun p p1 alt ->
+                                      let l1 = plFreshVar () in
+                                      alt |> aux__select_3 p l l1 (fun alt ->
+                                                 aux__permutation_2 l1 p1 cc alt))
+  let aux__perm_2 ~me xs ys cc alt =
+    let xs = Array.of_list (List.map ~f:pl_deref (getList_of_plList ~me xs))
+    and ys = Array.of_list (List.map ~f:pl_deref (getList_of_plList ~me ys)) in
+
+    match Array.length xs with
+    | 0 -> alt |> cc
+    | 1 -> alt |> plUnify ARRAY_GET(xs,0) ARRAY_GET(ys,0) cc
+    | n -> let rec loop ix_x ix_y alt =
+             let  ix_x0 = ix_x land (ix_x - 1) in
+             if   ix_x0 land (ix_x0 - 1) = 0
+             then let  p      = Z.(ix_x  |> of_int |> trailing_zeros) in
+                  let  ix_x0  = Int.logxor ix_x (1 lsl p)             in
+                  let  p0     = Z.(ix_x0 |> of_int |> trailing_zeros) in
+                  let (x1,x2) = (ARRAY_GET(xs,p0)  , ARRAY_GET(xs,p))
+                  and (y1,y2) = (ARRAY_GET(ys,ix_y), ARRAY_GET(ys,ix_y+1)) in
+                  alt
+                  |> plPushAlt (plUnify x1 y1 (plUnify x2 y2 cc))
+                  |>            plUnify x1 y2 (plUnify x2 y1 cc)
+             else alt |> aux__i_bit_2 ~me ix_x (fun p alt ->
+                             let (x,y) = (ARRAY_GET(xs,p), ARRAY_GET(ys,ix_y)) in
+                             alt |> plUnify x y (loop (ix_x lxor (1 lsl p)) (ix_y+1))) in
+           alt |> loop ((1 lsl n) - 1) 0;;
+
+  NondetPred_2(permutation,xs,ys)
+    alt |> aux__same_length_2 ~me xs ys (fun alt ->
+               if   63 > aux__get_list_length xs ~me
+               then alt |> aux__perm_2    ~me xs ys cc     (* this only works with int63 *)
+               else alt |> aux__permutation_2 xs ys cc);;
+
+  (***)
+
+  R_NN_1(nil_or_cons) R_NN_2(append)
+  R_NN_2(min_member) R_NN_2(max_member)
+  R_NN_2(ordered) R_NN_5(append)
+  R_NN_2(head) R_NN_2(last) R_NN_2(length) R_NN_2(list_uniq) R_NN_2(maplist) R_NN_2(member)
+  R_NN_2(memberchk) R_NN_2(nil_or_cons) R_NN_2(permutation)
+  R_NN_2(reverse) R_NN_2(same_length) R_NN_2(some) R_NN_2(somechk) R_NN_2(tail) R_NN_3(some) R_NN_3(somechk)
+  R_NN_2(to_ilist) R_NN_3(append) R_NN_3(append_item) R_NN_3(cons) R_NN_3(maplist)
+  R_NN_3(nil_or_cons) R_NN_3(rev_append) R_NN_3(select) R_NN_3(selectchk)
+  R_NN_4(maplist) R_NN_3(nth0) R_NN_3(nth1)
+  R_NN_3(include) R_NN_3(exclude) R_NN_5(partition) R_NN_3(convlist) R_NN_4(map_product)
+  R_NN_4(cumlist) R_NN_4(scanlist) R_NN_5(scanlist)
+  R_NN_2(transpose) R_NN_2(sumlist)
+  R_NN_4(correspond) R_NN_2(list_vars) (* R_NN_3(delete_eq)*)
+  REGISTER_ALL;;
+  R_01x(is_list,1);; R_01x(ordered,1);; R_01x(is_integers,1);;
+end;;
+
+/2  ________________________________________________________________________________  *)
   let rec get_last_of_list x0 = function
     | []     -> x0
     | x1::xs -> get_last_of_list x1 xs
@@ -492,14 +1232,13 @@ end = struct
     | #is_Nil           -> alt |> plUnify last x0 cc
     | `List(x1,xs)      -> alt |> plUnify last (get_last_of_list x1 xs) cc
     | `Cons(x1,xs)      -> alt |> aux__last_3 x1 xs last cc
-    (*    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc DELit *)
+    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc
     | #is_var     as xs -> alt |> aux__nil_or_cons_1 xs (aux__last_3 x0 xs last cc)
 
   NondetPred_2(last,list,last)
     match pl_deref list with
     | #no_CONS_var       -> alt |> plFail
-    (*    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc DELit *)
-
+    | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc
     | `List(x1,xs)       -> alt |> plUnify last (get_last_of_list x1 xs) cc
     | #is_Cons_var as xs -> alt |> pl_unify_CONS xs (fun x0 xs -> aux__last_3 x0 xs last cc);;
 

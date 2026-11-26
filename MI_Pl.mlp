@@ -224,12 +224,12 @@ let miFlags = ref miFlag__single_var_warnings
 
 let to_unit = fun _ -> ()
 
-(*
+
 external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc]
 external caml_memneq : string -> int -> string -> int -> bool       = "caml__memneq" [@@noalloc]
- *)
 
 
+(*
 let caml_memmem haystack haystack_len pos needle needle_len =
   if pos < 0 || haystack_len < 0 || needle_len < 0 ||
      haystack_len > String.length haystack ||
@@ -268,7 +268,8 @@ let caml_memneq str pos sub sub_len =
     (str.[pos + i] <> sub.[i] || loop (i + 1))
   in
   loop 0
-
+DELit
+ *)
 
 
 
@@ -465,6 +466,14 @@ let [@inline always] get_int_and_decr (ir : int ref) = let i = !ir in ir :=   pr
 let [@inline always]   get_Z_and_incr (zr : Z.t ref) = let z = !zr in zr := Z.succ z; z
 let [@inline always]   get_Z_and_decr (zr : Z.t ref) = let z = !zr in zr := Z.pred z; z
 
+
+external caml__int_crc32c        :           int -> int = "caml__int_crc32c"        [@@noalloc]
+external caml__acc_int_crc32c    : int ->    int -> int = "caml__acc_int_crc32c"    [@@noalloc]
+external caml__string_crc32c     :        string -> int = "caml__string_crc32c"     [@@noalloc]
+external caml__acc_string_crc32c : int -> string -> int = "caml__acc_string_crc32c" [@@noalloc]
+
+
+
 type   pl_pred_ind = string * int
 module PredIndHash = struct type t = pl_pred_ind
                             let equal (f,a) (g,b) = Int.equal a b && String.equal f g
@@ -654,10 +663,11 @@ nxt:
  **)
 
 
-type is_Atom      = [ `Atom  of string ]
-type is_integer   = [ `Int   of Z.t    ]
-type is_float     = [ `Float of float  ]
-type is_Nil       = [ `Nil   of unit   ]
+type is_Atom      = [ `Atom  of string             ]
+type is_Chars     = [ `Chrs  of string * int * int ]
+type is_integer   = [ `Int   of Z.t                ]
+type is_float     = [ `Float of float              ]
+type is_Nil       = [ `Nil   of unit               ]
 
 type plTerm =
  [
@@ -665,6 +675,7 @@ type plTerm =
  | is_float
  | is_Nil
  | is_Atom
+ | is_Chars
  | `V         of plTerm
  | `AV        of plAttVar
  | `Mut       of plTerm plMutable
@@ -758,6 +769,7 @@ and predicateTbl = { r_w : pl_predicate PredIndHashtbl.t;
                      r_o : pl_predicate PredIndHashtbl.t }
 and is_callable = [ is_Nil
                   | is_Atom
+                  | is_Chars
                   | `Cons      of plTerm * plTerm
                   | `Pair      of plTerm * plTerm
                   | `List      of plTerm * plTerm list
@@ -802,7 +814,9 @@ let [@inline always] block_unsafe_get : 'a -> int -> 'b =
 
 (***)
 
-type is_CONS         = [ is_Cons      | is_List     ]
+type is_LIST = [ is_List | is_Chars ]
+
+type is_CONS         = [ is_Cons      | is_LIST     ]
 type is_var          = [ is_AttVar    | is_PlainVar ]
 type is_atom         = [ is_Atom      | is_Nil      ]
 type is_number       = [ is_float     | is_integer  ]
@@ -820,7 +834,7 @@ and  is_compound1_N  = [ is_compound1 | is_compoundN ]
 type is_Compound1_2  = [ is_Compound1 | is_Compound2 ]
 and  is_compound1_2  = [ is_compound1 | is_compound2 ]
 
-type is_atomic    = [ is_atom | is_number ]
+type is_atomic    = [ is_atom | is_number ] (* | is_Chars ] *)
 
 type is_ListFront = [ is_CONS | is_Nil ]
 type is_nonvar    = [ is_mutable | is_number | is_callable ]
@@ -833,7 +847,7 @@ type no_atomic_mutable_var =     is_compound
 type no_atomic_var    = [        is_compound                        |is_mutable           ]
 type no_atom_var      = [        is_compound                        |is_mutable|is_number ]
 type no_Atom_var      = [is_Nil |is_compound                        |is_mutable|is_number ]
-type no_Cons_var      = [is_atom|is_Compound|is_List        |is_pair|is_mutable|is_number ]
+type no_Cons_var      = [is_atom|is_Compound|is_LIST        |is_pair|is_mutable|is_number ]
 type no_CONS_var      = [is_atom|is_Compound                |is_pair|is_mutable|is_number ]
 
 type no_ListFront_var = [is_Atom|is_Compound1_2|is_compoundN|is_pair|is_mutable|is_number ]
@@ -922,6 +936,20 @@ type ternary_choice = Yes | No | Maybe
 
 let plNIL = `Nil ()
 
+let mk_chrs_raw ~str ~ofs ~len = if len < 1 then plNIL else `Chrs(str,ofs,len);;
+
+let mk_chrs ~str ~ofs ~len =
+  if      len < 1                       then plNIL
+  else if len + len < String.length str then let str = String.sub str ~pos:ofs ~len in
+                                             `Chrs(str,0,len)
+  else `Chrs(str,ofs,len);;
+
+let chrs_concat (`Chrs(str1,ofs1,len1)) (`Chrs(str2,ofs2,len2)) =
+  let dst = Bytes.create (len1+len2) in
+  Bytes.unsafe_blit_string ~src:str1 ~src_pos:ofs1 ~dst ~dst_pos:0    ~len:len1;
+  Bytes.unsafe_blit_string ~src:str2 ~src_pos:ofs2 ~dst ~dst_pos:len1 ~len:len2;
+  `Chrs(Bytes.unsafe_to_string dst,0,len1+len2);;
+
 let [@inline always] plAtom = function "[]" -> plNIL | s -> `Atom s
 
 let plAtom__end_of_file = `Atom "end_of_file"
@@ -998,47 +1026,58 @@ let functor_of_term = function
   | #is_callable as x -> functor_of_callable x
   | _________________ -> failwith "functor_of_term";;
 
+let [@inline always] head_of_Chars : is_Chars -> plTerm =
+  function `Chrs(str,ofs,len) -> plCharTerm_of_char (String.unsafe_get str ofs);;
+
+let [@inline always] tail_of_Chars : is_Chars -> plTerm =
+  function `Chrs(str,ofs,len) -> mk_chrs ~str ~ofs:(ofs+1) ~len:(len-1);;
+
+
 let [@inline always] args_of_compound : is_compound -> plTerm array = function
-  | `Compound1(_,a)           -> [| a |]
-  | `Compound2(_,a,b)
-    | `Cons(a,b) | `Pair(a,b) -> [| a;b |]
-  | `List(x,xs)               -> [| x; plList_of_list xs |]
-  | `CompoundN(_,args)        -> args
+  | `Compound1(_,a)                             -> [| a |]
+  | `Compound2(_,a,b) | `Cons(a,b) | `Pair(a,b) -> [| a;b |]
+  | #is_Chars                              as x -> [| head_of_Chars x; tail_of_Chars x |]
+  | `List(x,xs)                                 -> [| x; plList_of_list xs |]
+  | `CompoundN(_,args)                          -> args
 
 let [@inline always] args_of_callable : is_callable -> plTerm array = function
   | #is_atom          -> [| |]
   | #is_compound as c -> args_of_compound c
 
 let [@inline always] argList_of_compound : is_compound -> plTerm list = function
-  | `Compound1(_,a)           -> [ a ]
-  | `Compound2(_,a,b)
-    | `Cons(a,b) | `Pair(a,b) -> [ a;b ]
-  | `List(x,xs)               -> [ x; plList_of_list xs ]
-  | `CompoundN(_,args)        -> Array.to_list args
+  | `Compound1(_,a)                             -> [ a ]
+  | `Compound2(_,a,b) | `Cons(a,b) | `Pair(a,b) -> [ a;b ]
+  | `List(x,xs)                                 -> [ x; plList_of_list xs ]
+  | #is_Chars                              as x -> [ head_of_Chars x; tail_of_Chars x ]
+  | `CompoundN(_,args)                          -> Array.to_list args
 
 let [@inline always] argList_of_callable : is_callable -> plTerm list = function
   | #is_atom          -> [ ]
   | #is_compound as c -> argList_of_compound c;;
 
 let [@inline always] args_of_CONS : is_CONS -> plTerm * plTerm = function
-  | `List(x,xs) -> (x,xs |> plList_of_list)
-  | `Cons(x,xs) -> (x,xs)
+  | `List(x,xs)    -> (x,xs |> plList_of_list)
+  | `Cons(x,xs)    -> (x,xs)
+  | #is_Chars as c -> (head_of_Chars c, tail_of_Chars c)
 
 let [@inline always] head_of_CONS : is_CONS -> plTerm = function
   | `List(x,_) | `Cons(x,_) -> x
+  | #is_Chars          as c -> head_of_Chars c
 
 let [@inline always] tail_of_CONS : is_CONS -> plTerm = function
   | `List(_,xs)    -> xs |> plList_of_list
   | `Cons(_,xs)    -> xs
+  | #is_Chars as c -> tail_of_Chars c
 
-let [@inline always] length_of_LIST : is_List -> int = function
-  | `List(_,xs)    -> List.length xs + 1;;
+let [@inline always] length_of_LIST : is_LIST -> int = function
+  | `List(_,xs)    -> List.length xs + 1
+  | `Chrs(_,_,len) -> len;;
 
 let [@inline always] args_of_compound2 : is_compound2 -> plTerm * plTerm = function
-  | `List(hd,tl)      -> (hd,plList_of_list tl)
-  | `Cons(hd,tl)      -> (hd,tl)
-  | `Compound2(_,x,y)
-    | `Pair(x,y)      -> (x,y)
+  | `List(hd,tl)                   -> (hd,plList_of_list tl)
+  | `Cons(hd,tl)                   -> (hd,tl)
+  | #is_Chars                 as x -> (head_of_Chars x, tail_of_Chars x)
+  | `Compound2(_,x,y) | `Pair(x,y) -> (x,y)
 
 let [@inline always] arity_of_compound : is_compound -> int = function
   | #is_compound1   -> 1
@@ -1106,6 +1145,55 @@ let [@inline always] get_var_id (x:is_var) : int =
              else invalid_arg "get_var_id (AttVar)"
   | `V  v -> if obj_is_int v then unsafe__int_of_obj v
              else invalid_arg "get_var_id (PlainVar)";;
+
+
+let plTerm_get_mark  (x:plTerm) = (block_unsafe_get x 0) lsr 30;;
+let plTerm_is_marked (x:plTerm) = plTerm_get_mark x <> 0;;
+
+let plTerm_mark (t:plTerm) (i:int) =
+  if i lsr 32 = 0 then let x = block_unsafe_get t 0 in              (* check for overflow *)
+                       block_ununsafe_set t 0 (x lor (i lsl 30))
+  else invalid_arg "plTerm_mark"                      [@@inline];;
+
+let plTerm_unmark (t:plTerm) =
+  block_ununsafe_set t 0 ((block_unsafe_get t 0) land (1 lsl 30 - 1)) [@@inline];;
+
+let plTerm_set_mark (t:plTerm) (i:int) =
+  let v = block_unsafe_get t 0  in
+  let v = v land (1 lsl 30 - 1) in
+  let v = v lor  (i lsl 30)     in
+  block_ununsafe_set t 0 v [@@inline];;
+
+(* unmarking is done in C so it is uninterruptible *)
+external mi__plTermList_unmark  : plTerm list         -> unit = "mi__plTermList_unmark"  [@@noalloc];;
+external mi__plTermArray_unmark : plTerm array -> int -> unit = "mi__plTermArray_unmark"  [@@noalloc];;
+external mi__pairPlTermAnyArray_unmark : (plTerm * is_number) array -> int -> unit = "mi__pairPlTermAnyArray_unmark"  [@@noalloc];;
+
+external mi__cause_c_stack_overflow : int -> int = "mi__cause_c_stack_overflow"  [@@noalloc];;
+
+let eval_and_finally_unmark_plTermList f x marked map =
+  try  let result = f x in mi__plTermList_unmark !marked; map result
+  with exn ->              mi__plTermList_unmark !marked; raise exn;;
+
+let eval_and_finally_unmark_plTermArray f x marked map =
+  try  let result = f x in mi__plTermArray_unmark marked (Array.length marked); map result
+  with exn ->              mi__plTermArray_unmark marked (Array.length marked); raise exn;;
+
+let eval_and_finally_unmark_pairPlTermAnyArray f x marked map =
+  try  let result = f x in mi__pairPlTermAnyArray_unmark marked (Array.length marked); map result
+  with exn ->              mi__pairPlTermAnyArray_unmark marked (Array.length marked); raise exn;;
+
+
+
+(***)
+
+let [@inline always] rec pl_deref_maybe_marked x =
+  match x with
+  | x when plTerm_is_marked x -> x
+  | #no_var                   -> x
+  | `AV a                     -> let link = a.a_ptr in
+                                 if obj_is_int link then x else pl_deref_maybe_marked link
+  | `V link                   -> if obj_is_int link then x else pl_deref_maybe_marked link
 
 (***)
 
@@ -1397,6 +1485,8 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
     | (#is_Nil | #is_float | #is_mutable_var) as x -> x        (* leave these terms as they are *)
     | `Int x            -> `Int x                  (* perform actual copy of int-heap-cell here *)
     | `Atom s           -> let (atom,str) = m s in atom
+    | `Chrs(s,ofs,len)  -> let (   _,str) = m s in mk_chrs ~str ~ofs ~len
+
     | `Compound1(s,x)   -> let (atom,str) = m s in `Compound1(str,f x)
     | `Compound2(s,x,y) -> let (atom,str) = m s in `Compound2(str,f x,f y)
     | `CompoundN(s,xs)  -> let (atom,str) = m s in `CompoundN(str,Array.map ~f xs)
@@ -1410,7 +1500,42 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (*************************************************************************************************)
 (* DAG term operations *)
 
-module Seen = Hashtbl.Make (struct
+let pl_copy_term_DAG_NU ~map x : plTerm =
+  let (terms,n_terms) = (ref [| plNIL; plNIL; plNIL; plNIL; plNIL |], ref 0) in
+
+  let marked   = ref [] in
+  let mark x z = marked := x :: !marked;
+                 let v = incr_and_get_int n_terms in
+                 Array.(if v >= length !terms then terms := append !terms !terms);
+                 array_set !terms v z;
+                 plTerm_mark x v;
+                 z in
+
+  let rec f t = let  t = pl_deref_maybe_marked t in
+                if   plTerm_is_marked t
+                then ARRAY_GET(!terms,plTerm_get_mark t)
+                else mark t (match t with
+                             | `Int x            -> `Int x          (* perform actual copy here *)
+                             | #is_atomic        -> t               (* don't copy other atomics *)
+                             | #is_Chars         -> t
+                             | #is_mutable       -> INVALID_ARG
+                             | #is_var      as v -> map v
+                             | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
+                             | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
+                             | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
+                             | `Compound1(s,x)   -> let x = f x in `Compound1(s,x)
+                             | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
+                             | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)) in
+
+  eval_and_finally_unmark_plTermList f (x:>plTerm) marked Fun.id;;
+
+
+let pl_copy_term = pl_copy_term_DAG_NU;;
+
+
+(*
+  DELit
+  module Seen = Hashtbl.Make (struct
   type t = plTerm
   let equal = ( == )
   let hash x = Hashtbl.hash_param 1 1 x
@@ -1436,30 +1561,28 @@ let pl_copy_term ~map x : plTerm =
               |> fun x -> Seen.add tbl t x;
                           x in
   f (x:>plTerm);;
-
+ *)
 (***)
 
 let pl_is_ground (x:plTerm) : bool =
-  let tbl = Seen.create(11) in
-  let rec f t =
-    let t = pl_deref t in
-    Seen.mem tbl t
-    || (Seen.add tbl t ();
-        match t with
-        | #is_atomic -> true
-        | #is_mutable_var         -> false
-        | `List(x,xs)             -> f x && List.for_all ~f xs
-        | `Compound1(_,x)         -> f x
-        | `Pair(x,y) | `Cons(x,y)
-          | `Compound2(_,x,y)     -> f x && f y
-        | `CompoundN(_,xs)        -> Array.for_all ~f xs) in
-  f x;;
+  let marked = ref [] in
+  let mark x = marked := x :: !marked; plTerm_mark x 1 in
 
+  let rec f t = pl_deref_maybe_marked t
+                |> function t when plTerm_is_marked t -> true
+                          | #is_atomic                -> true
+                          | #is_Chars                 -> true
+                          | #is_mutable_var           -> false
+                          | `List(x,xs)               -> mark t; f x && List.for_all ~f xs
+                          | `Compound1(_,x)           -> mark t; f x
+                          | `Pair(x,y) | `Cons(x,y)
+                            | `Compound2(_,x,y)       -> mark t; f x && f y
+                          | `CompoundN(_,xs)          -> mark t; Array.for_all ~f xs in
+
+  eval_and_finally_unmark_plTermList f x marked Fun.id;;
 
 (* A.K.A. term_nodecount *)
 let pl_term_dagsize (x:plTerm) : int =
-  failwith "pl_term_dagsize"
-(*
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
 
@@ -1476,11 +1599,10 @@ let pl_term_dagsize (x:plTerm) : int =
            | `List(x,xs)                                 -> mark t;  List.iter ~f (x::xs)
            | `CompoundN(_,xs)                            -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_nodes);;
- *)
+
 
 let pl_term_refcount (x:plTerm) : int =
-  failwith "pl_term_refcount"
-(*let marked = ref [] in
+  let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
 
   let n_refs = ref 0 in
@@ -1498,37 +1620,63 @@ let pl_term_refcount (x:plTerm) : int =
                   | `CompoundN(_,xs)                -> mark t; Array.iter ~f xs in
 
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_refs);;
- *)
 
 
 let aux__term_variables_rev (x:plTerm) : is_var list =
-  let tbl = Seen.create 11 in
-  let acc = ref [] in
-  let rec f t =
-    match pl_deref t with
-    | t when Seen.mem tbl t -> ()
-    | t -> Seen.add tbl t ();
-           match t with 
-           | #is_atomic_mutable      -> ()
-           | #is_var as v            -> acc := v :: !acc
-           | `Compound1(_,x)         -> f x
-           | `Pair(x,y) | `Cons(x,y)
-             | `Compound2(_,x,y)     -> f x; f y
-           | `List(x,xs)             -> List.iter ~f (x::xs)
-           | `CompoundN(_,xs)        -> Array.iter ~f xs in
-  f (x :> plTerm);
-  !acc;;
+  let marked = ref [] in
+  let mark x = marked := x :: !marked; plTerm_mark x 1 in
 
+  let acc = ref [] in
+  let rec f t = pl_deref_maybe_marked t
+                |> function t when plTerm_is_marked t -> ()
+                          | #is_atomic_mutable        -> ()
+                          | #is_Chars                 -> ()
+                          | #is_var as v              -> mark t; acc := v :: !acc
+                          | `Compound1(_,x)           -> mark t; f x
+                          | `Pair(x,y) | `Cons(x,y)
+                            | `Compound2(_,x,y)       -> mark t; f x; f y
+                          | `List(x,xs)               -> mark t;  List.iter ~f (x::xs)
+                          | `CompoundN(_,xs)          -> mark t; Array.iter ~f xs in
+
+  eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 let pl_term_variables_rev (x:plTerm) : is_var list = match pl_deref x with
-  | #is_atomic_mutable -> []
-  | #is_var       as v -> [v]
-  | any_other_term     -> aux__term_variables_rev any_other_term;;
+  | #is_atomic     -> []
+  | #is_Chars      -> []
+  | #is_mutable    -> []
+  | #is_var   as v -> [v]
+  | any_other_term -> aux__term_variables_rev any_other_term;;
 
 let pl_term_variables (x:plTerm) : is_var list = match pl_deref x with
-  | #is_atomic_mutable -> []
-  | #is_var       as v -> [v]
-  | any_other_term     -> List.rev (aux__term_variables_rev any_other_term);;
+  | #is_atomic     -> []
+  | #is_Chars      -> []
+  | #is_mutable    -> []
+  | #is_var   as v -> [v]
+  | any_other_term -> List.rev (aux__term_variables_rev any_other_term);;
+
+(***)
+
+let pl_term_functornames_rev (x:plTerm) : is_atomic list =
+  let marked = ref [] in
+  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+
+  let (f_tbl,s_tbl,z_tbl) = (FloatHashtbl.create 9, StringHashtbl.create 9, ZHashtbl.create 9) in
+
+  let acc : is_atomic list ref = ref [] in
+  let add x = acc := (x:>is_atomic) :: !acc [@@inline] in
+  let rec f t = let  t = pl_deref_maybe_marked t in
+                if   not (plTerm_is_marked t)
+                then match t with
+                     | #is_mutable_var   -> ()
+                     | `Int z       as t -> if      ZHashtbl.maybe_add z_tbl z () then add t
+                     | `Float f     as t -> if  FloatHashtbl.maybe_add f_tbl f () then add t
+                     | #is_callable as t -> let (s,args) = functor_and_args_of_callable t in
+                                            let x = plAtom s in
+                                            if StringHashtbl.maybe_add s_tbl s () then add x;
+                                            mark t;
+                                            Array.iter ~f args in
+
+  eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
 
@@ -1541,39 +1689,36 @@ let string_concat_w_sep_char ~sep s1 s2 =
   Bytes.unsafe_blit_string ~src:s2 ~src_pos:0 ~dst:d ~dst_pos:(l1+1) ~len:l2;
   Bytes.unsafe_to_string d;;
 
-let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
-  let s_tbl   = StringHashtbl.create 9
-  and f_tbl   = FloatHashtbl.create 9
-  and z_tbl   = ZHashtbl.create 9
-  and visited = Seen.create 11
-  and acc     = ref [] in
-  
-  let add f a = acc := (map_el f a) :: !acc in
+
+let pl_term_functors_rev (x:plTerm) : plTerm list =
+  let marked = ref [] in
+  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+
+  let (f_tbl,s_tbl,z_tbl) = (FloatHashtbl.create 9, StringHashtbl.create 9, ZHashtbl.create 9) in
+
+  let acc = ref [] in
+  let add f a = acc := (plPredicateIndicator f a) :: !acc in
+
   let add_s s n = let k = string_concat_w_sep_char  ~sep:'/' s (string_of_int n) in
                   if StringHashtbl.maybe_add s_tbl k () then n |> add (plAtom s)
   and add_f f   = if  FloatHashtbl.maybe_add f_tbl f () then 0 |> add (`Float f)
   and add_z z   = if      ZHashtbl.maybe_add z_tbl z () then 0 |> add (`Int   z) in
 
-  let rec f t =
-    let t = pl_deref t in
-    match t with
-    | #is_mutable_var   -> ()
-    | `Int z            -> add_z z
-    | `Float f          -> add_f f
-    | #is_callable as t ->
-       if not (Seen.mem visited t) then
-         let (s,args,n) = functor_and_args_and_arity_of_callable t in
-         let () = add_s s n in
-         let () = Seen.add visited t () in
-         Array.iter ~f args in
-  f x;
-  !acc;;
+  let rec f t = let  t = pl_deref_maybe_marked t in
+                if   t |> plTerm_is_marked then ()
+                else match t with
+                     | #is_mutable_var   -> ()
+                     | `Int z            -> add_z z
+                     | `Float f          -> add_f f
+                     | #is_callable as t -> functor_and_args_and_arity_of_callable t
+                                            |> fun (s,args,n) -> add_s s n;
+                                                                 t |> mark;
+                                                                 Array.iter ~f args in
+  eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
 
 let pl_term_depth (x:plTerm) : int =
-  failwith "pl_term_depth"
-(*
   let marked   = ref [] in
   let mark x v = marked := x :: !marked; plTerm_mark x v; v in
 
@@ -1585,34 +1730,70 @@ let pl_term_depth (x:plTerm) : int =
                                                          (1 + Array.fold_left ~f ~init:0 xs)
                                                          |> mark t in
   eval_and_finally_unmark_plTermList f x marked Fun.id;;
- *)
 
 (***)
 
 let pl_term_size (x:plTerm) : Z.t =
-  let tbl = Seen.create 11 in
-  let rec f t =
-    match pl_deref t with
-    | #is_atomic        -> Z.one
-    | #is_mutable_var   -> Z.zero
-    | t -> let s =
-             match Seen.find_opt tbl t with
-             | Some x -> x
-             | None -> match t with
-                       | `List(x,xs)       -> let r = ref (Z.of_int (2 + List.length xs)) in
-                                              let f x = r := Z.add !r (f x) in
-                                              List.iter ~f (x::xs);
-                                              !r
-                       | #is_compound as c -> let args = args_of_compound c in
-                                              let r = ref Z.one in
-                                              for i = 0 to Array.length args - 1 do
-                                                r := Z.add !r (f (ARRAY_GET(args,i)))
-                                              done;
-                                              !r
-                       | _ -> failwith "pl_term_size" in
-           Seen.add tbl t s;
-           s in
-  f x
+  let (sizes,n_sizes) = (ref [| Z.zero |], ref 0) in
+
+  let marked   = ref [] in
+  let mark x z = marked := x :: !marked;
+                 let v = incr_and_get_int n_sizes in
+                 Array.(if v >= length !sizes then sizes := append !sizes !sizes);
+                 array_set !sizes v z;
+                 plTerm_mark x v;
+                 z in
+
+  let rec f t = let  t = pl_deref_maybe_marked t in
+                if   plTerm_is_marked t
+                then ARRAY_GET(!sizes,plTerm_get_mark t)
+                else match t with
+                     | #is_atomic        -> Z.one
+                     | #is_mutable_var   -> Z.zero
+                     | `List(x,xs)       -> let r = 2 + List.length xs |> Z.of_int |> ref in
+                                            let f x = r := Z.add !r (f x) in
+                                            List.iter ~f (x::xs);
+                                            mark t !r
+                     | #is_compound as c -> let args = args_of_compound c in
+                                            let r = ref Z.one in
+                                            for i = 0 to Array.length args - 1 do
+                                              r := Z.add !r (f (ARRAY_GET(args,i)))
+                                            done;
+                                            mark t !r in
+  eval_and_finally_unmark_plTermList f x marked Fun.id;;
+
+let int_fits_int32 x = x land -4294967296 = 0;;
+
+let add_to_i32ref_or_Exit r addend =
+  let r1 = !r + addend in
+  if  int_fits_int32 r1 then r := r1 else raise Exit;;
+
+let pl_term_size32_opt (x:plTerm) : int option =
+  let marked   = ref [] in
+  let mark x z = marked := x :: !marked; plTerm_mark x z; z in
+
+  let rec f t = let  t = pl_deref_maybe_marked t in
+                if   t |> plTerm_is_marked
+                then t |> plTerm_get_mark
+                else match t with
+                     | #is_atomic        -> 1
+                     | #is_mutable_var   -> 0
+                     | `Chrs(_,_,len)    -> len
+                     | `List(x,xs)       -> let r = ref (List.length xs + 2) in
+                                            let f x = add_to_i32ref_or_Exit r (f x) in
+                                            List.iter ~f (x::xs);
+                                            mark t !r
+                     | #is_compound as c -> let xs = args_of_compound c in
+                                            let r = ref 1 in
+                                            for i = 0 to Array.length xs - 1 do
+                                              add_to_i32ref_or_Exit r (f ARRAY_GET(xs,i))
+                                            done;
+                                            mark t !r in
+
+  try  eval_and_finally_unmark_plTermList f x marked (fun x -> Some x)
+  with Exit -> None;;
+
+
 
 (***)
 
@@ -1670,6 +1851,7 @@ let pl_deep_copy term =
     | `Nil ()           -> `Nil ()
     | `Atom a           -> `Atom a
     | `Float f          -> `Float f
+    | `Chrs(s,ofs,len)  -> mk_chrs ~str:s ~ofs ~len
     | `Compound1(f,x)   -> let x = loop x in `Compound1(f,x)
     | `Compound2(f,x,y) -> let x = loop x in `Compound2(f,x,loop y)
     | `Cons(x,xs)       -> let x = loop x in `Cons(x,loop xs)
@@ -1961,20 +2143,25 @@ let pl_limited_skip_list_n =
     | t when len >= lim -> (len,t)
     | #no_CONS     as t -> (len,t)
     | `Cons(_,xs)       -> loop_I ~lim (len+1) xs
-    | `List(_,xs)       -> loop_H ~lim (len+1) xs in
+    | `List(_,xs)       -> loop_H ~lim (len+1) xs
+    | `Chrs(s,ofs,l)    -> let  length = l + len in
+                           if   length > lim
+                           then (lim, mk_chrs ~str:s ~ofs:(ofs+lim-len) ~len:(length-lim))
+                           else (length, plNIL) in
   fun ~lim t : (int * plTerm) -> loop_I ~lim 0 t;;
 
 let pl_skip_list_n = let rec loop len t =
                        match pl_deref t with
                        | #no_CONS  as t -> (len,t)
                        | `List(_,xs)    -> (len + 1 + List.length xs, plNIL)
+                       | `Chrs(_,_,l)   -> (len + l,                  plNIL)
                        | `Cons(_,xs)    -> loop (len+1) xs in
                      fun t : (int * no_CONS) -> loop 0 t;;
 
 let pl_skip_list = let rec loop_I term =
                      match pl_deref term with
                      | #no_CONS as t -> t
-                     | #is_List      -> plNIL
+                     | #is_LIST      -> plNIL
                      | `Cons(_,xs)   -> loop_I xs in
                    fun t : no_CONS -> loop_I t
 
@@ -2004,6 +2191,11 @@ let plList_iter ~may_be_partial ~me ~f list =
     | #is_Nil     -> ()
     | `Cons(x,xs) -> f (pl_deref x); xs |> loop_I
     | `List(x,xs) -> f (pl_deref x); xs |> List.iter ~f:(fun x -> f (pl_deref x))
+    | `Chrs(str,ofs,len) ->
+       for i = 0 to len - 1 do
+         f (plCharTerm_of_char (String.unsafe_get str (ofs+i)))
+       done
+
     | #is_var     -> if not may_be_partial then plThrow__error__instantiation_error ~me in
   loop_I (list:>plTerm)
 
@@ -2013,6 +2205,10 @@ let plList_iteri ~start ~may_be_partial ~me ~f list =
     | #is_Nil     -> ()
     | `List(x,xs) -> f i (pl_deref x); xs |> List.iteri ~f:(fun j x -> f (i+j+1) (pl_deref x))
     | `Cons(x,xs) -> f i (pl_deref x); xs |> loop_I (i+1)
+    | `Chrs(str,ofs,len) ->
+       for j = 0 to len - 1 do
+         f (i+j) (plCharTerm_of_char (String.unsafe_get str (ofs+j)))
+       done
     | #is_var     -> if not may_be_partial then plThrow__error__instantiation_error ~me in
   loop_I start (list:>plTerm)
 
@@ -2021,6 +2217,12 @@ let plList_fold_left ~me ~f ~init list =
     match pl_deref_ListFront ~me ~entire:list term with
     | #is_var     -> plThrow__error__instantiation_error ~me
     | #is_Nil     -> acc
+    | `Chrs(str,ofs,len) ->
+       let acc = ref acc in
+       for j = 0 to len - 1 do
+         acc := f !acc (plCharTerm_of_char (String.unsafe_get str (ofs+j)))
+       done;
+       !acc
     | `List(x,xs) -> xs |> List.fold_left ~f:(fun acc x -> f acc (pl_deref x)) ~init:(f acc (pl_deref x))
     | `Cons(x,xs) -> xs |> loop_I (f acc (pl_deref x)) in
   loop_I init (list:>plTerm)
@@ -2199,6 +2401,11 @@ let plCommaList_to_list_si =
 let rec aux__getRevList_of_plList ~me ~entire acc term =
   match pl_get_ListFront ~me ~entire term with
   | #is_Nil      -> acc
+  | `Chrs(s,o,l) -> let acc = ref acc in
+                    for i = 0 to l - 1 do
+                      acc := (plCharTerm_of_char (String.unsafe_get s (o+i))) :: !acc
+                    done;
+                    !acc
   | `List(x,[])  -> x::acc
   | `List(x,xs)  -> List.rev xs @ (x::acc)
   | `Cons(x,xs)  -> aux__getRevList_of_plList ~me ~entire (x::acc) xs;;
@@ -2908,7 +3115,7 @@ module PlTermHash =
   struct
     type t = plTerm
 
-    let hash_str (s:string) = String.hash s
+    let hash_str (s:string) = caml__string_crc32c s
 
     let hash_Atom (`Atom s) = hash_str s
 
@@ -2916,6 +3123,13 @@ module PlTermHash =
 
     let hash_num (n:is_number) = n |> function `Int   z -> z |> Z.hash
                                              | `Float f -> f |> Float.hash
+
+    let hash_chars (`Chrs(str,ofs,len)) =
+      let acc = ref (848054398 + hash_Atom (plChar_of_char (String.unsafe_get str ofs))) in
+      for i = 1 to len - 1 do
+        acc := !acc * 33 + hash_Atom (plChar_of_char (String.unsafe_get str (ofs+i)))
+      done;
+      !acc
 
     let unsafe_hash_var (v:is_var) : int = v |> function `V  v -> unsafe__int_of_obj v
                                                        | `AV a -> unsafe__int_of_obj a.a_ptr
@@ -2928,13 +3142,12 @@ module PlTermHash =
       | #is_Atom     as a -> hash_Atom a
       | #is_var      as v -> unsafe_hash_var v
       | #is_number   as n -> hash_num n
+      | #is_Chars    as c -> hash_chars c
       | #is_compound as c -> hash_rec (c:>plTerm)
 
     (* generic hashing function *)
     and hash_rec t =
-      let tbl = Seen.create 11 in
-
-(*      let (hashes,n_hashes) = (ref [| 0 |], ref 0) in
+      let (hashes,n_hashes) = (ref [| 0 |], ref 0) in
 
       let marked = ref [] in
       let mark x z = marked := x :: !marked;
@@ -2943,33 +3156,33 @@ module PlTermHash =
                      array_set !hashes v z;
                      plTerm_mark x v;
                      z in
- *)
-      let mark k v = Seen.add tbl k v; v in
-      
+
       let rec f t =
-        let t = pl_deref t in
-        match t with
-        | #is_atomic
-          | #is_mutable_var -> hash_simple t
-        | `Cons(hd,tl)      -> mark t ((848054398 + f hd) * 33 + f tl)
-        | `List(hd,tl)      -> let rec loop acc = function
-                                 | [] -> acc
-                                 | x::xs -> loop (acc * 33 + f x) xs in
-                               mark t (loop (848054398 + f hd) tl)
-        | `Pair(x,y)        -> mark t ((160631202 + (f x)) * 33 + f y)
-        | `Compound1(s,x)   -> mark t   (hash_str s * 33 + f x)
-        | `Compound2(s,x,y) -> mark t (((hash_str s * 33 + f x) * 33) + f y)
-        | `CompoundN(s,xs)  -> let init    = hash_str s
-                               and f acc t = acc * 33 + f t in
-                               mark t (xs |> Array.fold_left ~f ~init) in
-      f t;;
-(*    eval_and_finally_unmark_plTermList f t marked Fun.id;;
- *)
+        let  t = pl_deref_maybe_marked t in
+        if   plTerm_is_marked t
+        then ARRAY_GET(!hashes,plTerm_get_mark t)
+        else match t with
+             | #is_atomic
+               | #is_Chars
+               | #is_mutable_var -> hash_simple t
+             | `Cons(hd,tl)      -> mark t ((848054398 + f hd) * 33 + f tl)
+             | `List(hd,tl)      -> let rec loop acc = function
+                                      | [] -> acc
+                                      | x::xs -> loop (acc * 33 + f x) xs in
+                                    mark t (loop (848054398 + f hd) tl)
+             | `Pair(x,y)        -> mark t ((160631202 + (f x)) * 33 + f y)
+
+             | `Compound1(s,x)   -> mark t   (hash_str s * 33 + f x)
+             | `Compound2(s,x,y) -> mark t (((hash_str s * 33 + f x) * 33) + f y)
+             | `CompoundN(s,xs)  -> let init    = hash_str s
+                                    and f acc t = acc * 33 + f t in
+                                    mark t (xs |> Array.fold_left ~f ~init) in
+      eval_and_finally_unmark_plTermList f t marked Fun.id;;
+
     let hash = hash_simple (* start out simple. if necessary, switch to general hashing *)
 
     let equal (i:t) (j:t) = plTermCompare i j = 0
   end;;
-
 module PlTermHashtbl = Hashtbl.Make(PlTermHash);;
 
 (***)
@@ -4788,22 +5001,26 @@ let plWriteTermToStream ~me ~flags ?(var_name_assoc = []) ~s_or_a x (* 8.14.2 *)
 (* TBD indicate that `e` must be a VARIABLE:  ==> push type constraint to callees!  *)
 let pl_varterm_not_occurs_in =
   let check_deeper (e:plTerm) (x:plTerm) : bool =
-    let tbl = Seen.create 11 in
-    let rec f t = let t = pl_deref t in
-                  Seen.mem tbl t
+    let marked = ref [] in
+    let mark x = marked := x :: !marked; plTerm_mark x 1 in
+
+    let rec f t = let t = pl_deref_maybe_marked t in
+                  plTerm_is_marked t
                   || match t with
                      | #is_atomic_mutable        -> true
+                     | #is_Chars                 -> true
                      | #is_var                   -> t != e
-                     | `List(x,xs)               -> Seen.add tbl t (); f x && List.for_all ~f xs
-                     | `Compound1(_,x)           -> Seen.add tbl t (); f x
+                     | `List(x,xs)               -> t |> mark; f x && List.for_all ~f xs
+                     | `Compound1(_,x)           -> t |> mark; f x
                      | `Compound2(_,x,y)
-                       | `Cons(x,y) | `Pair(x,y) -> Seen.add tbl t (); f x && f y
-                     | `CompoundN(_,xs)          -> Seen.add tbl t (); Array.for_all ~f xs in
-    f x in
+                       | `Cons(x,y) | `Pair(x,y) -> t |> mark; f x && f y
+                     | `CompoundN(_,xs)          -> t |> mark; Array.for_all ~f xs in
+    eval_and_finally_unmark_plTermList f x marked Fun.id in
   fun (e:plTerm) (x:plTerm) -> let  x = pl_deref x in
                                INCR_N_OCCURS_CHECKS;
                                e != x && match x with #is_atomic      -> true
                                                     | #is_mutable_var -> true
+                                                    | #is_Chars       -> true
                                                     | x               -> check_deeper e x;;
 
 (***)
@@ -4899,10 +5116,16 @@ let rec plUnify_generic ~occ_chk x1 x2 cc alt =
                               end;
                               alt |> cc
 
+  | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_Chars | #is_AttVar) as q))
+    | (((#is_Chars | #is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
+     alt |> plUnify_PlainVar_with_atomic_or_AttVar p q cc
+
+
+(*DELit
   | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_AttVar) as q))
     | (((#is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
      alt |> plUnify_PlainVar_with_atomic_or_AttVar p q cc
-
+ *)
   | (#is_PlainVar as p), q | q, (#is_PlainVar as p) ->
      if   maybe_do_occurs_check ~occ_chk p q
      then alt |> pl_bind_var_to_varfree p q cc
@@ -5040,6 +5263,7 @@ let [@inline always] pl0_unify_CONS (x:plTerm) cc alt =
   | #no_CONS_var   -> alt |> plFail
   | `List(hd,tl)   -> alt |> cc hd (tl |> plList_of_list)
   | `Cons(hd,tl)   -> alt |> cc hd  tl
+  | #is_Chars as c -> alt |> cc (c |> head_of_Chars) (c |> tail_of_Chars)
   | #is_var   as v -> let (hd,tl) = (plFreshVar (), plFreshVar ()) in
                       alt |> pl_bind_var_to_varfree v (`Cons(hd,tl)) (fun alt -> alt |> cc hd tl);;
 
@@ -5696,41 +5920,93 @@ end = struct
     | "/\\" -> I(z_logand) | "\\/" -> I(z_logor) | "^" -> plArithFun_2_Int_Power ~me x y
     | f -> eval_error ~me f 2;;
 
-  let rec eval_expr ~me (t:plTerm) =
-    match pl_get_nonvar ~me t with
-    | `Compound2(f,x,y) -> 
-       (match pl_deref2 x y with
-        | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y
-        | x,(#is_number as y) -> let x = eval_expr ~me x in eval_2 ~me f x y
-        | (#is_number as x),y -> let y = eval_expr ~me y in eval_2 ~me f x y
-        | x,y                 -> let x = eval_expr ~me x in
-                                     let y = eval_expr ~me y in eval_2 ~me f x y)
-    | `Pair(x,y) ->
-       (match pl_deref2 x y with
-        | (#is_number as x),(#is_number as y)   -> FI(sub)
-        | x,(#is_number as y) -> let x = eval_expr ~me x in FI(sub)
-        | (#is_number as x),y -> let y = eval_expr ~me y in FI(sub)
-        | x,y                 -> let x = eval_expr ~me x in
-                                 let y = eval_expr ~me y in FI(sub))
-    | #is_number   as n -> n
-    | `Atom "pi"        -> `Float Float.pi
-    | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)
-    | `Compound1(f,x)   -> eval_1  f  ~me (eval_expr ~me x)
-    | #is_callable as c -> functor_and_arity_of_callable c
-                           |> fun (f,a) -> eval_error ~me f a
-    | #is_mutable       -> eval_error ~me "mutable_term" (-1);;
+  #define EVAL_Compound2       `Compound2(f,x,y) -> \
+                                 (match pl_deref2 x y with                                    \
+                                  | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y \
+                                  | x,(#is_number as y) -> let x = loop x in eval_2 ~me f x y \
+                                  | (#is_number as x),y -> let y = loop y in eval_2 ~me f x y \
+                                  | x,y                 -> let x = loop x in                  \
+                                                           let y = loop y in eval_2 ~me f x y)
+
+  #define EVAL_Pair            `Pair(x,y) -> \
+                                 (match pl_deref2 x y with                           \
+                                  | (#is_number as x),(#is_number as y)   -> FI(sub) \
+                                  | x,(#is_number as y) -> let x = loop x in FI(sub) \
+                                  | (#is_number as x),y -> let y = loop y in FI(sub) \
+                                  | x,y                 -> let x = loop x in         \
+                                                           let y = loop y in FI(sub))
+
+  #define EVAL_OTHER_CASES     #is_number   as n -> n                                  \
+                             | `Atom "pi"        -> `Float Float.pi                    \
+                             | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)    \
+                             | `Compound1(f,x)   -> eval_1  f  ~me (loop x)            \
+                             | #is_callable as c -> functor_and_arity_of_callable c    \
+                                                    |> fun (f,a) -> eval_error ~me f a \
+                             | #is_mutable       -> eval_error ~me "mutable_term" (-1)
+
+  let eval_expr_DAG ~me (t:plTerm) =
+    let   cache      = let x = (plNIL, (plInt__0 :> is_number)) in (* all currently marked ones *)
+                       [| x; x; x; x |] in
+    let   cache_size = Array.length cache in
+    let n_cached     = ref 0 in
+
+    let store_in_cache t v = let ix = if   !n_cached >= cache_size
+                                      then let (t,_) = Array.unsafe_get cache (cache_size - 1) in
+                                           (plTerm_unmark t; cache_size - 1)
+                                      else (incr n_cached;   cache_size - !n_cached) in
+                             Array.unsafe_set cache ix (t,v);
+                             plTerm_set_mark t (ix+1);
+                             v in
+
+    let transpose_in_cache ix = let ix0 = ix - 1 in
+                                let (t0,v0) as t_v0 = Array.unsafe_get cache ix0 in
+                                let (t1,v1) as t_v1 = Array.unsafe_get cache ix  in
+                                plTerm_set_mark t0 (ix +1);
+                                plTerm_set_mark t1 (ix0+1);
+                                Array.unsafe_set cache ix0 t_v1;
+                                Array.unsafe_set cache ix  t_v0;
+                                v1 in
+
+    let rec loop (t:plTerm) : is_number =
+      let  t = pl_deref_maybe_marked t in
+      if   t |> plTerm_is_marked                              (* test if expression is in cache *)
+      then let  ix = pred (plTerm_get_mark t) in
+           if   ix = 0 || !n_cached < cache_size              (* HIT   already at top of LRU?   *)
+           then snd (Array.unsafe_get cache ix)               (*       YES already at top       *)
+           else transpose_in_cache ix                         (*       NO  move to the top by 1 *)
+      else match pl0_get_nonvar ~me t with                    (* MISS  eval and update cache    *)
+           | EVAL_Pair      |> store_in_cache t
+           | EVAL_Compound2 |> store_in_cache t
+           | EVAL_OTHER_CASES in                                    (* skip caching these cases *)
+    eval_and_finally_unmark_pairPlTermAnyArray loop t cache Fun.id;;
+
+  let eval_expr ~me (t:plTerm) =
+    let lim = ref 50 in
+    let rec loop (t:plTerm) : is_number = if   get_int_and_decr lim >= 0    (* this is _likely_ *)
+                                          then begin match pl_get_nonvar ~me t with
+                                                     | EVAL_Pair
+                                                     | EVAL_Compound2
+                                                     | EVAL_OTHER_CASES
+                                               end
+                                          else raise Exit in
+    try  loop t
+    with Exit -> eval_expr_DAG ~me t;;
+
+  #undef EVAL_COMPOUND2
+  #undef EVAL_PAIR
+  #undef EVAL_COMMON_MATCH_CASES
 
   let eval_add ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
     | (#is_number as x),(#is_number as y)                                       -> FI(add)
     | x,(#is_number as y) -> let x = eval_expr ~me x                            in FI(add)
     | (#is_number as x),y ->                            let y = eval_expr ~me y in FI(add)
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(add);;
+    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(add)
 
   let eval_mul ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
     | (#is_number as x),(#is_number as y)                                       -> FI(mul)
     | x,(#is_number as y) -> let x = eval_expr ~me x                            in FI(mul)
     | (#is_number as x),y ->                            let y = eval_expr ~me y in FI(mul)
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(mul);;
+    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(mul)
 
   #undef FI_F
   #undef F_I
@@ -6296,8 +6572,30 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (d:is_PlainVar
 (*  (...)/2  __________________________________________________________________________________ *)
 PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
   match pl_deref2 xs0 xs with
-  | _ -> failwith "(...)/2"
   | #is_Nil,   xs      -> alt |> pl_unify_Nil xs cc
+  | #is_Chars, #is_Nil -> alt |> cc
+  | `Chrs(str,ofs,len), (`V _ as v) ->
+     let t = (str,ofs,len) in
+     pl_entrail_and_overwrite_PlainVar_with_Chars v t;
+
+     let step alt1 = let  len = block_unsafe_get t 2 in
+                     if   len < 2
+                     then begin block_ununsafe_set v 0 `Nil;
+                                block_unsafe_set   v 1 ();
+                                cc alt
+                          end
+                     else begin let str = block_unsafe_get t 0     in
+                                let ofs = block_unsafe_get t 1 + 1 in
+                                let len = len - 1 in
+                                let ofs = if   len + len > String.length str
+                                          then ofs
+                                          else let str = String.sub str ~pos:ofs ~len in
+                                               begin block_unsafe_set t 0 str; 0  end in
+                                block_ununsafe_set t 1 ofs;
+                                block_ununsafe_set t 2 len;
+                                cc alt1
+                          end in
+     alt |> plLoopAlt step |> cc
   | #is_var as v, xs ->
      alt
      |> plPushAlt (pl_unify_CONS v (fun _ xs0 -> plNx__DCG_dotdotdot_2 xs0 xs ctx cc))
@@ -6307,8 +6605,15 @@ PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
 
 PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
   match pl_deref3 list xs0 xs with
-  | _ -> failwith "DCG_seq"
   | (list, #is_Nil, xs) -> alt |> pl_unify_Nil list (pl_unify_Nil xs cc)
+  | (list, `Chrs(str,ofs,len), xs) ->
+     let rec loop l alt =
+       let alt = if   l >= len
+                 then alt
+                 else alt |> plPushAlt (loop (l + 1)) in
+       alt |> plUnify  list (mk_chrs ~str ~ofs ~len:l)
+                (plUnify xs (mk_chrs ~str ~ofs:(ofs + l) ~len:(len - l)) cc) in
+     alt |> loop 0
   | #is_Nil         , xs0, xs -> alt |> plUnify xs0 xs cc
   | #is_CONS as list, xs0, xs -> let (e,es) = args_of_CONS list in
                                  alt |> pl0_unify_CONS xs0 (fun x xs0 ->
@@ -6600,6 +6905,7 @@ let compile_copyterm_to_string term =
     | `CompoundN(f,xs) -> bprintf buf "`CompoundN(\"%s\",[|" f;
                           xs |> Array.iter ~f:(fun x -> loop x; bputs ";");
                           bputs "|])"
+    | #is_Chars -> failwith "compile_copyterm_to_string: is_Chars"
     | #is_AttVar -> failwith "compile_copyterm_to_string: is_AttVar"
     | #is_mutable -> failwith "compile_copyterm_to_string: is_mutable" in
   loop term;
@@ -6628,8 +6934,9 @@ let compile_copyterm =
                                fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
     | `CompoundN(f,xs)      -> let mk_xs = Array.map ~f:loop xs in
                                fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs)
-    | #is_atomic | #is_AttVar | #is_mutable -> INVALID_ARG in
+    | #is_Chars | #is_atomic | #is_AttVar | #is_mutable -> INVALID_ARG in
   loop;;
+
 
 let compile_unify_head_arg =
   let rec loop = function
@@ -6671,6 +6978,7 @@ let compile_unify_head_arg =
                        let cc x xs alt = alt |> u_x x env (fun alt -> alt |> u_xs xs env cc) in
                        alt |> pl_unify_CONS arg cc
     | `List(x,xs) -> loop (`Cons(x,plList_of_list xs))
+    | #is_Chars as x -> loop (`Cons(head_of_Chars x,tail_of_Chars x))
     | #is_Nil  -> fun arg _ cc alt -> alt |> pl_unify_Nil       arg cc
     | `Atom  s -> fun arg _ cc alt -> alt |> pl_unify_Atom    s arg cc
     | `Int   z -> fun arg _ cc alt -> alt |> pl_unify_integer z arg cc
@@ -7130,6 +7438,7 @@ let [@inline always] aux__nil_or_cons_1 x cc alt =
 
 let aux__append_3 xs ys zs cc alt =
     match (pl_deref xs, pl_deref ys) with
+    | (#is_Chars as str1), (#is_Chars as str2) -> alt |> plUnify_no_occ_chk zs (chrs_concat str1 str2) cc
     | (`List(x,xs),`List(y,ys)) -> alt |> plUnify zs (`List(x,xs @ (y::ys))) cc
     | (#is_Nil,ys)              -> alt |> plUnify zs ys cc
     | (xs,ys) ->
@@ -7138,12 +7447,17 @@ let aux__append_3 xs ys zs cc alt =
          | #no_ListFront_var -> alt |> plFail
          | #is_var      as x -> alt |> aux__nil_or_cons_1 x (fun alt -> alt |> loop x ys zs)
          | #is_Nil           -> alt |> plUnify ys zs cc
+         | `Chrs(str1,ofs1,len1) -> let ys = ref ys in
+                                    for i = len1 - 1 downto 0 do
+                                      ys := `Cons(plCharTerm_of_char (String.unsafe_get str1 (ofs1 + i)),!ys)
+                                    done;
+                                    alt |> plUnify zs !ys cc
+
          | `Cons(x,xs)       -> alt |> pl_unify_CONS zs (fun z zs alt ->
                                            alt |> plUnify x z (fun alt -> alt |> loop xs ys zs))
          | `List(x,xs)       -> let xys = plList_rev_append (List.rev xs) ys in
                                 alt |> plUnify zs (`Cons(x,xys)) cc in
        alt |> loop xs ys zs   [@@inline];;
-
 
 
 (*  STREAM SELECTION AND CONTROL  =======================================================  8.11 *)
@@ -8751,16 +9065,16 @@ let aux__same_length_2 ~me xs ys cc alt =
     | (         #is_Nil), xs
       |               xs, #is_Nil           -> alt |> pl_unify_Nil xs cc
     |        `Cons(_,xs), `Cons(_,ys)       -> alt |> loop xs ys
-    |     #is_List as xs, (#is_List as ys)  -> let l = length_of_LIST xs in
+    |     #is_LIST as xs, (#is_LIST as ys)  -> let l = length_of_LIST xs in
                                                alt |> plSucceedIf (l = length_of_LIST ys) cc
-    | (   `Cons(_,list)), (#is_List as es)
-      | (#is_List as es), `Cons(_,list)     -> alt |> aux__list_length_2 ~me ~list cc
+    | (   `Cons(_,list)), (#is_LIST as es)
+      | (#is_LIST as es), `Cons(_,list)     -> alt |> aux__list_length_2 ~me ~list cc
                                                         ~len:(plIntTerm (length_of_LIST es))
     | (    #is_var as v), `Cons(_,xs)
       |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons () in
                                                alt |> pl_bind_var_to_varfree v t (loop xs tl)
-    | (    #is_var as v), (#is_List as es)
-      | (#is_List as es), (#is_var as v)    -> let t = gen_n_freshVars (length_of_LIST es)
+    | (    #is_var as v), (#is_LIST as es)
+      | (#is_LIST as es), (#is_var as v)    -> let t = gen_n_freshVars (length_of_LIST es)
                                                        |> plList_of_list in
                                                alt |> pl_bind_var_to_varfree v t cc
     |            #is_var, #is_var           -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys) in
@@ -9413,6 +9727,7 @@ let replace_identical_by ~old_term ~new_term term =
                                       | `Pair _      -> "pair"
                                       | `Cons _      -> "cons"
                                       | `List _      -> "list"
+                                      | `Chrs _      -> "chars"
                                       | `Compound1 _ -> "compound1"
                                       | `Compound2 _ -> "compound2"
                                       | `CompoundN _ -> "compoundN"
