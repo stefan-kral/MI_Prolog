@@ -9132,7 +9132,7 @@ end;;
   prepackaged_libraries := ("answer_sequences", Lib__answer_sequences.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("assoc", Lib__assoc.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("atoms", Lib__atoms.register) :: !prepackaged_libraries;;
-  (*  prepackaged_libraries := ("atts", Lib__atts.register) :: !prepackaged_libraries;; *)
+  prepackaged_libraries := ("atts", Lib__atts.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("between", Lib__between.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("blackboard", Lib__blackboard.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("file_systems", Lib__file_systems.register) :: !prepackaged_libraries;;

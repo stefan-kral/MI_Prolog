@@ -22,7 +22,7 @@ MI_Pl.pretty.ml: MI_Pl.ml
 
 pretty: MI_Pl.pretty.ml
 
-MI_Pl.ml: encode_date_time MI_Pl.mlp
+MI_Pl.ml: encode_date_time MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
 	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \

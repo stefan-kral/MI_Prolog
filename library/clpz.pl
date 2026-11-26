@@ -1109,7 +1109,7 @@ duodcg_head(Head0, Head, As0, As, Bs0, Bs) :-
    sup:     supremum of Z (= positive infinity)
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-:- use_module(library(susi),[integer_si/1]).
+:- use_module(library(si),[integer_si/1]).   % was library(susi), renamed to si
 
 %integer_si(X) :-
 %    (  var(X)
@@ -8386,12 +8386,12 @@ neq_index([X|Xs], N) :-
    [arc_to(V)]: possible successors
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-:- use_module(library(mutarray)).               % replacement for nth1/3 in O(1)
+% circuit/1 indexes a term of successor vars via arg/3 (O(1)); the earlier
+% experimental library(mutarray) variant is retired as that library is absent.
 
 aux__propagate_circuit(Vs) :-
     same_length(Vs, Ts),
-    list_to_mutarray(Ts, TsM),              % [SK]
-%    TsM =.. [f|Ts],
+    TsM =.. [f|Ts],                         % was: list_to_mutarray(Ts, TsM) [SK]
     circuit_graph(Vs, TsM, Ts),
     scc_num_eq_1(Ts, circuit_successors).   % scc_num(Ts, circuit_successors, 1).
 
@@ -8429,8 +8429,7 @@ circuit_edges([], _, []). % --> [].
 circuit_edges([N|Ns], Ts, [arc_to(T)|Es]) :- % -->
 %    nth1(N, Ts, T),
     % nth1(?N, ?List, ?Element)
-    mutarray_get(Ts, N, T), % +MutArray, +N, -Element)
-    % arg(N,Ts,T),
+    arg(N, Ts, T),          % O(1) index into the f(...) successor term [SK]
 
 %    [arc_to(T)],
     circuit_edges(Ns, Ts, Es).

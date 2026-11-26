@@ -68,10 +68,13 @@ end = struct
     add_new_library_module_NU ~source:AdHoc "blackboard";
     R_1x(bb_inc,1);
     R_1x(bb_put,2);
+    (* REGISTER_ALL must run BEFORE the meta-predicate declarations: bb_get,
+       bb_delete and current_key are registered via the deferred R_NN_* actions,
+       so the declarations (which look the predicates up) would otherwise fail. *)
+    REGISTER_ALL;
     add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_get"      ":?";
     add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_put"      ":?";
     add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_delete"   ":?";
     add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_inc"      ":";
-    add_xMeta_predicate_declaration_for_predicate "blackboard" "current_key" ":";
-    REGISTER_ALL;;
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "current_key" ":";;
 end;;
