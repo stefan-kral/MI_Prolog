@@ -1,0 +1,34 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+         *)
+module Lib__types : sig
+  V_Nx(must_be,4) V_Nx(illarg,3) V_Nx(illarg,4)
+  val register: unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(types);;
+
+(*  let aux__must_be ~me term =
+ *)
+  NondetPred_4(must_be,term,a_type,goal,arg_no)
+    cc alt;;
+  (*    failwith "NYI types:must_be/4";; *)
+
+  NondetPred_3(illarg,error_term,goal,arg_no)
+    failwith "NYI types:illarg/3";;
+
+
+  NondetPred_4(illarg,error_term,goal,arg_no,culprit)
+    failwith "NYI types:illarg/4";;
+
+  (***)
+  R_NN_4(must_be) R_NN_3(illarg) R_NN_4(illarg)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "types";
+    REGISTER_ALL;;
+end;;
+

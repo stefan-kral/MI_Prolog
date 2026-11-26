@@ -1,0 +1,2 @@
+?-  gen_nat(N),write(n=N),write('  '),numlist(10,Xs), prolog:time(count(user:(myperm(Xs,Ys)),M)),write(nsols=M),nl,false.
+

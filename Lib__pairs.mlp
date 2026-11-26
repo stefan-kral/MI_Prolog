@@ -1,0 +1,158 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+ *)
+
+(*let k__module__pairs = Option.get (lookup_module "pairs");; *)
+
+(* TBD implement merge_pairs *)
+module Lib__pairs : sig
+  V_Nx(group_values_to_pairs,3) V_Nx(map_keys_to_pairs,3) V_Nx(map_values_to_pairs,3)
+  V_Nx(pair_flipped,2) V_Nx(pair_key,2) V_Nx(pair_value,2) V_Nx(pair_key_value,3)
+  V_Nx(key_value_pair,3)
+  V_Nx(pairs_to_keys,2) V_Nx(pairs_to_values,2) V_Nx(pairs_to_keys_and_values,3)
+
+  val register: unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(pairs);;
+
+  NondetPred_3(group_values_to_pairs,goal,values,pairs)
+    let pairs = pl_get_var ~me pairs in
+    let run_det p_2 v alt =
+      let k = plFreshVar () in
+      alt |> p_2 v k (fun alt1 -> if alt1 != alt then failwith "bad nondeterminism!");
+      pl_deref k in
+    let map_single_item x alt =
+      let v = pl_deref x in
+      let k = alt |> run_det (prepare_2 ~me ~sm:ctx.source_module goal) x in
+      alt |> pl_bind_var_to_varfree pairs (`List(pl_Pair k (`List(v,[])),[])) cc in
+    match pl_deref values with
+    | #is_Nil                       -> alt |> pl_bind_var_to_varfree pairs plNIL cc
+    | `List(x,[])                   -> alt |> map_single_item x
+    | `Cons(x,xs) when pl_is_Nil xs -> alt |> map_single_item x
+    | values -> let tbl  = PlTermHashtbl.create 17 in
+                let keys = ref [] in
+                let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
+                let add_1 v = let k = run_det p_2 v alt in
+                              match PlTermHashtbl.find_opt tbl k with
+                              | None    -> keys := k :: !keys;
+                                           PlTermHashtbl.replace tbl k (ref [v])
+                              | Some rv -> rv := v :: !rv in
+                values |> plList_iter ~may_be_partial:false ~me ~f:add_1;
+                let f acc k = let vs = plList_of_rev_list !(PlTermHashtbl.find tbl k) in
+                              `Pair(k,vs) :: acc in
+                let grouped = !keys |> List.fold_left ~f ~init:[] |> plList_of_list in
+                alt |> pl_bind_var_to_varfree pairs grouped cc;;
+
+  (***)
+
+  let aux__map_X_to_pairs_3 ~me ~keys goal list pairs ctx cc alt =
+    let  pairs = pairs |> pl_get_var ~me
+    and  list  =  list |> pl_deref    in
+    if   list == plNIL
+    then alt |> pl_unify_Nil pairs cc
+    else let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
+         let cc ps alt = plUnify pairs (plList_of_rev_list ps) cc alt in
+         let add_1 x y ps = let y = pl_deref y in
+                            if keys then `Pair(x,y) :: ps else `Pair(y,x) :: ps in
+(*         let rec loop_Chrs str ofs len ps alt =
+           if   len < 1
+           then alt |> cc ps
+           else let x = plCharTerm_of_char (String.unsafe_get str ofs) in
+                let y = plFreshVar () in
+                alt |> p_2 x y (fun alt -> alt |> loop_Chrs str (ofs+1) (len-1) (add_1 x y ps)) in
+                DELit
+ *)
+         let rec loop_H xs ps alt =
+           match xs with
+           | []    -> alt |> cc ps
+           | x::xs -> let y = plFreshVar () in
+                      alt |> p_2 x y (fun alt -> alt |> loop_H xs (add_1 x y ps)) in
+         let rec loop_I xs ps alt =
+           match pl_get_ListFront ~me ~entire:list xs with
+           | #is_Nil            -> alt |> cc ps
+           | `List(x,xs)        -> alt |> loop_H (x::xs) ps
+           (*           | `Chrs(str,ofs,len) -> alt |> loop_Chrs str ofs len ps DELit *)
+           | #is_CONS      as c -> let (x,xs) = args_of_CONS c in
+                                   let y = plFreshVar () in
+                                   alt |> p_2 x y (fun alt -> alt |> loop_I xs (add_1 x y ps)) in
+         alt |> loop_I list [];;
+  NondetPred_3(map_keys_to_pairs,goal,ks,kvs)
+    aux__map_X_to_pairs_3 ~me ~keys:true goal ks kvs ctx cc alt;;
+  NondetPred_3(map_values_to_pairs,goal,vs,kvs)
+    aux__map_X_to_pairs_3 ~me ~keys:false goal vs kvs ctx cc alt;;
+
+  NondetPred_2(pair_flipped,kv,vk)
+    match (pl_deref_pair ~me kv, pl_deref_pair ~me vk) with
+    |   `Pair(k,v) , #is_var      -> alt |> plUnify vk (`Pair(v,k)) cc
+    |      #is_var , `Pair(v,k)   -> alt |> plUnify kv (`Pair(k,v)) cc
+    | `Pair(k0,v0) , `Pair(v1,k1) -> alt |> plUnify k0 k1 (fun alt -> plUnify v0 v1 cc alt)
+    |      #is_var , #is_var      -> let (k,v) = (plFreshVar () , plFreshVar ()) in
+                                     let (x,y) = (   `Pair(k,v) , `Pair(v,k)   ) in
+                                     alt |> plUnify kv x (fun alt -> plUnify vk y cc alt);;
+  NondetPred_2(pair_key,kv,k)
+    match kv |> pl_deref_pair ~me with
+    | #is_var as kv -> alt |> plUnify kv (pl_Pair k (plFreshVar ())) cc
+    | `Pair(a,_)    -> alt |> plUnify a k cc;;
+  NondetPred_2(pair_value,kv,v)
+    match kv |> pl_deref_pair ~me with
+    | #is_var as kv -> alt |> plUnify kv (pl_Pair (plFreshVar ()) v) cc
+    | `Pair(_,b)    -> alt |> plUnify b v cc;;
+
+  let aux__pair_key_value_3 ~me ~kv ~k ~v cc alt =
+    match kv |> pl_deref_pair ~me with
+    | #is_var as kv -> alt |> plUnify kv (pl_Pair k v) cc
+    | `Pair(a,b)    -> alt |> plUnify a k (fun alt -> plUnify b v cc alt);;
+
+  NondetPred_3(pair_key_value,kv,k,v)   alt |> aux__pair_key_value_3 ~me ~kv ~k ~v cc;;
+  NondetPred_3(key_value_pair,k,v,kv)   alt |> aux__pair_key_value_3 ~me ~kv ~k ~v cc;;
+
+  (* a variant without reverse list at the end would be better! *)
+  let aux__pairs_to_X_2 ~me ~ix0 kvs xs cc alt =
+    let add_1 t acc = let `Pair p = pl_get_pair ~me t in (block_unsafe_get p ix0) :: acc in
+    let rec loop_H acc ps =
+      match ps with
+      | []    -> acc
+      | p::ps -> loop_H (add_1 p acc) ps
+    and loop_I acc ps =
+      match ps |> pl_get_ListFront ~me ~entire:kvs with
+      | #is_Nil      -> acc
+      (*      | `Chrs(s,o,_) -> ignore (pl_get_pair ~me (plCharTerm_of_char s.[o])); acc DELit *)
+      | `List(p,ps)  -> loop_H (add_1 p acc) ps
+      | `Cons(p,ps)  -> loop_I (add_1 p acc) ps in
+    let  xs =  xs |> pl_get_var ~me in
+    let kvs = kvs |> loop_I [] |> List.rev |> plList_of_list in
+    alt |> plUnify xs kvs cc;;
+  NondetPred_2(pairs_to_keys  ,kvs,ks)    alt |> aux__pairs_to_X_2 ~me ~ix0:0 kvs ks cc;;
+  NondetPred_2(pairs_to_values,kvs,vs)    alt |> aux__pairs_to_X_2 ~me ~ix0:1 kvs vs cc;;
+
+  NondetPred_3(pairs_to_keys_and_values,pairs,keys,values)
+    let rec loop_H ks vs = function
+      | []      -> (ks,vs)
+      | kv::kvs -> let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
+    and loop_I ks vs kvs =
+      match pl_get_ListFront ~me ~entire:pairs kvs with
+      | #is_Nil       -> (ks,vs)
+      (*      | `Chrs(s,o,_)  -> ignore (pl_get_pair ~me (plCharTerm_of_char (s.[o]))); (ks,vs) DELit *)
+      | `List(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
+      | `Cons(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in loop_I (k::ks) (v::vs) kvs in
+    let     keys  = keys   |> pl_get_var ~me
+    and   values  = values |> pl_get_var ~me in
+    let (ks0,vs0) = pairs  |> loop_I [] [] in
+    alt |> plUnify keys (ks0 |> plList_of_rev_list) (fun alt ->
+               alt |> plUnify values (vs0 |> plList_of_rev_list) cc);;
+
+  (***)
+
+  R_NN_2(pair_flipped) R_NN_2(pair_key) R_NN_2(pair_value)
+  R_NN_2(pairs_to_keys) R_NN_2(pairs_to_values)
+  R_NN_3(group_values_to_pairs) R_NN_3(map_keys_to_pairs) R_NN_3(map_values_to_pairs)
+  R_NN_3(pair_key_value) R_NN_3(pairs_to_keys_and_values) R_NN_3(key_value_pair)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "pairs";
+    REGISTER_ALL;;
+end;;
+

@@ -1,0 +1,8 @@
+[user]  #5  ?- create_mutable(x,M),(member(I,[1,2,3]),get_mutable(Dat1,M),update_mutable(I,M),get_mutable(Dat2,M),update_mutable(I+I,M), get_mutable(Dat3,M) ; get_mutable(DatXXX,M)).
+   1.M = '$mutable'(<abstract>,1), I = 1, Dat1 = x, Dat2 = 1, Dat3 = 1+1
+;  1.M = '$mutable'(<abstract>,1), I = 2, Dat1 = x, Dat2 = 2, Dat3 = 2+2
+;  1.M = '$mutable'(<abstract>,0), I = 3, Dat1 = x, Dat2 = 3, Dat3 = 3+3
+;  M = '$mutable'(<abstract>,-1), I = 2, DatXXX = x.
+
+
+library(member) is broken!

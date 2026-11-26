@@ -1,0 +1,31 @@
+#undef K_n
+#define K_n(f,a)         CONCAT(k__,CONCAT(f,CONCAT(_,a)))
+
+#undef PRED_IND_W_ATOM
+#undef PRED_IND_W_STR
+#undef PRED_IND
+#undef MODULE_PREFIXED
+#undef MODULE_PREFIXED_X
+#undef MODs_PFX_PRED_IND
+#undef MOD_PFX_PRED_IND
+
+#define PRED_IND_W_ATOM(atom,a)   (pl_Slash (atom) (`Int (Z.of_int a)))
+#define PRED_IND_W_STR(str,a)     PRED_IND_W_ATOM(`Atom(str),a)
+#define PRED_IND(f,a)             PRED_IND_W_STR(STRINGIFY(f),a)
+#define MODULE_PREFIXED(m,t)      (pl_Colon (plAtom STRINGIFY(m)) (t))
+#define MODULE_PREFIXED_X(s,t)    (pl_Colon (plAtom (s)) (t))
+#define MODs_PFX_PRED_IND(m,f,a)  (pl_Colon (plAtom (m)) PRED_IND(f,a))
+#define MOD_PFX_PRED_IND(m,f,a)   MODs_PFX_PRED_IND(STRINGIFY(m),f,a)
+(*boilerplate*)
+
+
+#undef  DEFINE_K_n
+#undef  DEFINE_Kx_n
+#define DEFINE_K_n(f,a)       let K_n(f,a) = MODs_PFX_PRED_IND(pl_module_name,f,a);; ignore K_n(f,a);;
+#define DEFINE_Kx_n(ml,pl,a)  let K_n(ml,a) = MODULE_PREFIXED_X(pl_module_name,PRED_IND_W_STR(pl,a));; ignore K_n(ml,a);;
+
+
+#define DEFINE_MODULE_NAME(nAmE)                       \
+  let ml_module_name = STRINGIFY(CONCAT(Lib__,nAmE));; \
+  let pl_module_name = STRINGIFY(nAmE);;               \
+  let registering_actions = ref [];;

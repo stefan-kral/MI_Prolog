@@ -1,0 +1,39 @@
+# ---- Archive / local-only scratch (never published) ----
+/attic/
+/sandbox/
+
+# ---- Generated source (produced from MI_Pl.mlp by `make`) ----
+/MI_Pl.ml
+
+# ---- Build artifacts ----
+*.cmi
+*.cmo
+*.cmx
+*.cma
+*.cmxa
+*.o
+*.a
+*.so
+*.opt
+*.byte
+*.bytecode
+*.js
+*.s
+
+# Built helper executables
+/encode_date_time
+/subsumption_trees/subsumption_tree
+# The `MI_Pl` symlink is created by `make` and points into /tmp
+/MI_Pl
+
+# ---- Editor / tooling noise ----
+*~
+\#*\#
+.\#*
+*.swp
+.DS_Store
+
+# ---- OCaml build systems (in case dune/opam are added later) ----
+_build/
+*.install
+.merlin

@@ -1,0 +1,404 @@
+(*#undef array_get
+#undef array_set
+*)
+#undef  ARRAY_GET
+#undef  ARRAY_SET
+#define ARRAY_GET(__arr__,__ix__)   (Array.unsafe_get (__arr__) (__ix__))
+(*
+(let  __tx__ = (__ix__) in \
+            if   __tx__ >= 0 && __tx__ < Array.length (__arr__) \
+            then Array.unsafe_get (__arr__) __tx__ \
+            else failwith (Printf.sprintf "Array.get: index out of bounds (%s)" __LOC__))
+*)
+#define ARRAY_SET(__arr__,__ix__,__el__)  (Array.unsafe_set (__arr__) (__ix__) (__el__))
+(*
+(let  __tx__ = (__ix__) in \
+            if   __tx__ >= 0 && __tx__ < Array.length (__arr__) \
+            then Array.unsafe_set (__arr__) __tx__ (__el__) \
+            else failwith (Printf.sprintf "Array.set: index out of bounds (%s)" __LOC__))
+*)
+
+#undef  PLAY_IT_SAFE
+
+#ifdef  PLAY_IT_SAFE
+  let array_get arr ix    = Array.get arr ix;;
+  let array_set arr ix el = Array.set arr ix el;;
+(* #define array_get Array.get
+   #define array_set Array.set *)
+#else
+  let array_get = Array.unsafe_get;;
+  let array_set = Array.unsafe_set;;
+(* #define array_get Array.unsafe_get
+   #define array_set Array.unsafe_set *)
+#endif
+
+
+#undef  CONCAT3
+#undef  CONCAT4
+#undef  CONCAT5
+#undef  CONCAT6
+
+#define CONCAT3(a,b,c)        CONCAT( CONCAT( a,b),c                )
+#define CONCAT4(a,b,c,d)      CONCAT3(CONCAT( a,b),c,         d     )
+#define CONCAT5(a,b,c,d,e)    CONCAT3(CONCAT3(a,b, c),        d,e   )
+#define CONCAT6(a,b,c,d,e,f)  CONCAT( CONCAT3(a,b, c),CONCAT3(d,e,f))
+
+#undef REPEAT_0
+#undef REPEAT_1
+#undef REPEAT_2
+#undef REPEAT_3
+#undef REPEAT_4
+#undef REPEAT_5
+#undef REPEAT_6
+#undef REPEAT_7
+#undef REPEAT_8
+#undef REPEAT_9
+#undef REPEAT_10
+#undef REPEAT_11
+#undef REPEAT_12
+#undef REPEAT_13
+#undef REPEAT_14
+#undef REPEAT_15
+#undef REPEAT_16
+#undef REPEAT_17
+#undef REPEAT_18
+#undef REPEAT_19
+#undef REPEAT_20
+#undef REPEAT_21
+#undef REPEAT_22
+#undef REPEAT_23
+#undef REPEAT_24
+#undef REPEAT_25
+#undef REPEAT_26
+#undef REPEAT_27
+#undef REPEAT_28
+#undef REPEAT_29
+#undef REPEAT_30
+#undef REPEAT_31
+#undef REPEAT_32
+#undef REPEAT_33
+#undef REPEAT_34
+#undef REPEAT_35
+#undef REPEAT_36
+#undef REPEAT_37
+#undef REPEAT_38
+#undef REPEAT_39
+#undef REPEAT_40
+#undef REPEAT_41
+#undef REPEAT_42
+#undef REPEAT_43
+#undef REPEAT_44
+#undef REPEAT_45
+#undef REPEAT_46
+#undef REPEAT_47
+#undef REPEAT_48
+#undef REPEAT_49
+#undef REPEAT_50
+#undef REPEAT_51
+#undef REPEAT_52
+#undef REPEAT_53
+#undef REPEAT_54
+#undef REPEAT_55
+#undef REPEAT_56
+#undef REPEAT_57
+#undef REPEAT_58
+#undef REPEAT_59
+#undef REPEAT_60
+#undef REPEAT_61
+#undef REPEAT_62
+#undef REPEAT_63
+#undef REPEAT_64
+
+
+#define REPEAT_0(x)
+#define REPEAT_1(x)    x
+#define REPEAT_2(x)    x REPEAT_1(x)
+#define REPEAT_3(x)    x REPEAT_2(x)
+#define REPEAT_4(x)    x REPEAT_3(x)
+#define REPEAT_5(x)    x REPEAT_4(x)
+#define REPEAT_6(x)    x REPEAT_5(x)
+#define REPEAT_7(x)    x REPEAT_6(x)
+#define REPEAT_8(x)    x REPEAT_7(x)
+#define REPEAT_9(x)    x REPEAT_8(x)
+#define REPEAT_10(x)   x REPEAT_9(x)
+#define REPEAT_11(x)   x REPEAT_10(x)
+#define REPEAT_12(x)   x REPEAT_11(x)
+#define REPEAT_13(x)   x REPEAT_12(x)
+#define REPEAT_14(x)   x REPEAT_13(x)
+#define REPEAT_15(x)   x REPEAT_14(x)
+#define REPEAT_16(x)   x REPEAT_15(x)
+#define REPEAT_17(x)   x REPEAT_16(x)
+#define REPEAT_18(x)   x REPEAT_17(x)
+#define REPEAT_19(x)   x REPEAT_18(x)
+#define REPEAT_20(x)   x REPEAT_19(x)
+#define REPEAT_21(x)   x REPEAT_20(x)
+#define REPEAT_22(x)   x REPEAT_21(x)
+#define REPEAT_23(x)   x REPEAT_22(x)
+#define REPEAT_24(x)   x REPEAT_23(x)
+#define REPEAT_25(x)   x REPEAT_24(x)
+#define REPEAT_26(x)   x REPEAT_25(x)
+#define REPEAT_27(x)   x REPEAT_26(x)
+#define REPEAT_28(x)   x REPEAT_27(x)
+#define REPEAT_29(x)   x REPEAT_28(x)
+#define REPEAT_30(x)   x REPEAT_29(x)
+#define REPEAT_31(x)   x REPEAT_30(x)
+#define REPEAT_32(x)   x REPEAT_31(x)
+#define REPEAT_33(x)   x REPEAT_32(x)
+#define REPEAT_34(x)   x REPEAT_33(x)
+#define REPEAT_35(x)   x REPEAT_34(x)
+#define REPEAT_36(x)   x REPEAT_35(x)
+#define REPEAT_37(x)   x REPEAT_36(x)
+#define REPEAT_38(x)   x REPEAT_37(x)
+#define REPEAT_39(x)   x REPEAT_38(x)
+#define REPEAT_40(x)   x REPEAT_39(x)
+#define REPEAT_41(x)   x REPEAT_40(x)
+#define REPEAT_42(x)   x REPEAT_41(x)
+#define REPEAT_43(x)   x REPEAT_42(x)
+#define REPEAT_44(x)   x REPEAT_43(x)
+#define REPEAT_45(x)   x REPEAT_44(x)
+#define REPEAT_46(x)   x REPEAT_45(x)
+#define REPEAT_47(x)   x REPEAT_46(x)
+#define REPEAT_48(x)   x REPEAT_47(x)
+#define REPEAT_49(x)   x REPEAT_48(x)
+#define REPEAT_50(x)   x REPEAT_49(x)
+#define REPEAT_51(x)   x REPEAT_50(x)
+#define REPEAT_52(x)   x REPEAT_51(x)
+#define REPEAT_53(x)   x REPEAT_52(x)
+#define REPEAT_54(x)   x REPEAT_53(x)
+#define REPEAT_55(x)   x REPEAT_54(x)
+#define REPEAT_56(x)   x REPEAT_55(x)
+#define REPEAT_57(x)   x REPEAT_56(x)
+#define REPEAT_58(x)   x REPEAT_57(x)
+#define REPEAT_59(x)   x REPEAT_58(x)
+#define REPEAT_60(x)   x REPEAT_59(x)
+#define REPEAT_61(x)   x REPEAT_60(x)
+#define REPEAT_62(x)   x REPEAT_61(x)
+#define REPEAT_63(x)   x REPEAT_62(x)
+#define REPEAT_64(x)   x REPEAT_63(x)
+
+#undef  A
+#define A(i) (Array.unsafe_get ___args___ i)
+
+#undef  DEFINE_MEx
+#define DEFINE_MEx(f,a) ignore ctx; ignore alt; let me = K_n(f,a) in ignore me;
+
+#undef  N_n
+#define N_n(f,a)        CONCAT4(plN__,f,_,a)
+
+#undef  S_n
+#define S_n(f,a)        CONCAT4(plS__,f,_,a)
+
+#undef  D_n
+#define D_n(f,a)        CONCAT4(plD__,f,_,a)
+
+
+#undef  Dx_n
+#undef  Nx_n
+#undef  Sx_n
+#define Dx_n(f,a)       CONCAT4(plDx__,f,_,a)
+#define Nx_n(f,a)       CONCAT4(plNx__,f,_,a)
+#define Sx_n(f,a)       CONCAT4(plSx__,f,_,a)
+
+#undef  V_01x
+#undef  V_Nx
+#undef  V_1x
+#define V_Nx( f,a)	val Nx_n(f,a) : CONCAT(plNondetPred_,a);;
+#define V_1x( f,a)	val Dx_n(f,a) : CONCAT(plDetPred_,a);;
+#define V_01x(f,a)	val Sx_n(f,a) : CONCAT(plSemidetPred_,a);;
+
+#undef  PlainSemidetPred_N
+#define PlainSemidetPred_N(ml,pl,n,params) \
+          DEFINE_Kx_n(ml,pl,n);; \
+          let [@inline always] rec Sx_n(ml,n) : CONCAT(plSemidetPred_,n) = \
+            fun params ctx alt -> \
+              DEFINE_MEx(ml,n)
+
+#undef  PlainNondetPred_N
+#define PlainNondetPred_N(ml,pl,n,params) \
+          DEFINE_Kx_n(ml,pl,n);; \
+          let [@inline always] rec Nx_n(ml,n) : CONCAT(plNondetPred_,n) = \
+            fun params ctx cc alt -> \
+              DEFINE_MEx(ml,n)
+
+#undef  SemidetPred_N
+#define SemidetPred_N(ml,n,params)  PlainSemidetPred_N(ml,STRINGIFY(ml),n,params)
+
+#undef  NondetPred_N
+#define NondetPred_N(ml,n,params)   PlainNondetPred_N(ml,STRINGIFY(ml),n,params)
+
+#undef  PlainSemidetPred_0
+#undef  PlainSemidetPred_1
+#undef  PlainSemidetPred_2
+#undef  PlainSemidetPred_3
+#define PlainSemidetPred_0(ml,pl)            PlainSemidetPred_N(ml,pl,0,)
+#define PlainSemidetPred_1(ml,pl,a1)         PlainSemidetPred_N(ml,pl,1,a1)
+#define PlainSemidetPred_2(ml,pl,a1,a2)      PlainSemidetPred_N(ml,pl,2,a1 a2)
+#define PlainSemidetPred_3(ml,pl,a1,a2,a3)   PlainSemidetPred_N(ml,pl,3,a1 a2 a3)
+
+#undef  PlainNondetPred_0
+#undef  PlainNondetPred_1
+#undef  PlainNondetPred_2
+#undef  PlainNondetPred_3
+#undef  PlainNondetPred_4
+#define PlainNondetPred_0(ml,pl)                PlainNondetPred_N(ml,pl,0,)
+#define PlainNondetPred_1(ml,pl,a1)             PlainNondetPred_N(ml,pl,1,a1)
+#define PlainNondetPred_2(ml,pl,a1,a2)          PlainNondetPred_N(ml,pl,2,a1 a2)
+#define PlainNondetPred_3(ml,pl,a1,a2,a3)       PlainNondetPred_N(ml,pl,3,a1 a2 a3)
+#define PlainNondetPred_4(ml,pl,a1,a2,a3,a4)    PlainNondetPred_N(ml,pl,4,a1 a2 a3 a4)
+
+#undef  NondetPred_0
+#undef  NondetPred_1
+#undef  NondetPred_2
+#undef  NondetPred_3
+#undef  NondetPred_4
+#undef  NondetPred_5
+#undef  NondetPred_6
+#undef  NondetPred_7
+#undef  NondetPred_8
+
+#define NondetPred_0(ml)                      NondetPred_N(ml,0,)
+#define NondetPred_1(ml,x)                    NondetPred_N(ml,1,x)
+#define NondetPred_2(ml,x,y)                  NondetPred_N(ml,2,x y)
+#define NondetPred_3(ml,x,y,z)                NondetPred_N(ml,3,x y z)
+#define NondetPred_4(ml,x,y,z,u)              NondetPred_N(ml,4,x y z u)
+#define NondetPred_5(ml,x,y,z,u,v)            NondetPred_N(ml,5,x y z u v)
+#define NondetPred_6(ml,x,y,z,u,v,a6)         NondetPred_N(ml,6,x y z u v a6)
+#define NondetPred_7(ml,x,y,z,u,v,a6,a7)      NondetPred_N(ml,7,x y z u v a6 a7)
+#define NondetPred_8(ml,x,y,z,u,v,a6,a7,a8)   NondetPred_N(ml,8,x y z u v a6 a7 a8)
+
+#undef  SemidetPred_0
+#undef  SemidetPred_1
+#undef  SemidetPred_2
+#undef  SemidetPred_3
+#undef  SemidetPred_4
+#undef  SemidetPred_5
+#undef  SemidetPred_6
+#undef  SemidetPred_7
+#define SemidetPred_0(z)                 SemidetPred_N(z,0,)
+#define SemidetPred_1(z,a)               SemidetPred_N(z,1,a)
+#define SemidetPred_2(z,a,b)             SemidetPred_N(z,2,a b)
+#define SemidetPred_3(z,a,b,c)           SemidetPred_N(z,3,a b c)
+#define SemidetPred_4(z,a,b,c,d)         SemidetPred_N(z,4,a b c d)
+
+#undef  DetPred_N
+#define DetPred_N(f,n,all_params)   DEFINE_K_n(f,n);; \
+                                      let [@inline always] Dx_n(f,n) : CONCAT(plDetPred_,n) = \
+                                      fun all_params ctx alt -> \
+                                        DEFINE_MEx(f,n)
+#undef  DetPred_0
+#undef  DetPred_1
+#undef  DetPred_2
+#undef  DetPred_3
+#undef  DetPred_4
+#undef  DetPred_5
+#undef  DetPred_6
+#undef  DetPred_7
+
+#define DetPred_0(z)                 DetPred_N(z,0,)
+#define DetPred_1(z,a)               DetPred_N(z,1,a)
+#define DetPred_2(z,a,b)             DetPred_N(z,2,a b)
+#define DetPred_3(z,a,b,c)           DetPred_N(z,3,a b c)
+#define DetPred_4(z,a,b,c,d)         DetPred_N(z,4,a b c d)
+#define DetPred_5(z,a,b,c,d,e)       DetPred_N(z,5,a b c d e)
+#define DetPred_6(z,a,b,c,d,e,f)     DetPred_N(z,6,a b c d e f)
+#define DetPred_7(z,a,b,c,d,e,f,g)   DetPred_N(z,7,a b c d e f g)
+
+
+#undef  NondetPredV_of_DetPred_N
+#define NondetPredV_of_DetPred_N(f,a,args)    let N_n(f,a) ___args___ ctx cc alt = \
+                                               Dx_n(f,a) args ctx alt;             \
+				               cc alt
+
+#undef  NondetPredV_of_DetPred_0
+#undef  NondetPredV_of_DetPred_1
+#undef  NondetPredV_of_DetPred_2
+#undef  NondetPredV_of_DetPred_3
+#undef  NondetPredV_of_DetPred_4
+#undef  NondetPredV_of_DetPred_5
+#undef  NondetPredV_of_DetPred_6
+#undef  NondetPredV_of_DetPred_7
+#define NondetPredV_of_DetPred_0(f)        NondetPredV_of_DetPred_N(f,0,)
+#define NondetPredV_of_DetPred_1(f)        NondetPredV_of_DetPred_N(f,1,A(0))
+#define NondetPredV_of_DetPred_2(f)        NondetPredV_of_DetPred_N(f,2,A(0) A(1) )
+#define NondetPredV_of_DetPred_3(f)        NondetPredV_of_DetPred_N(f,3,A(0) A(1) A(2) )
+#define NondetPredV_of_DetPred_4(f)        NondetPredV_of_DetPred_N(f,4,A(0) A(1) A(2) A(3))
+#define NondetPredV_of_DetPred_5(f)        NondetPredV_of_DetPred_N(f,5,A(0) A(1) A(2) A(3) A(4))
+#define NondetPredV_of_DetPred_6(f)        NondetPredV_of_DetPred_N(f,6,A(0) A(1) A(2) A(3) A(4) A(5))
+#define NondetPredV_of_DetPred_7(f)        NondetPredV_of_DetPred_N(f,7,A(0) A(1) A(2) A(3) A(4) A(5) A(6))
+
+#undef  NondetPredV_of_SemidetPred_0
+#undef  NondetPredV_of_SemidetPred_1
+#undef  NondetPredV_of_SemidetPred_2
+#define NondetPredV_of_SemidetPred_0(f)   let N_n(f,0) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,0) ctx alt) cc
+#define NondetPredV_of_SemidetPred_1(f)   let N_n(f,1) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,1) A(0) ctx alt) cc
+#define NondetPredV_of_SemidetPred_2(f)   let N_n(f,2) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,2) A(0) A(1) ctx alt) cc
+
+#undef  SemidetPredV_of_SemidetPred_0
+#undef  SemidetPredV_of_SemidetPred_1
+#undef  SemidetPredV_of_SemidetPred_2
+#define SemidetPredV_of_SemidetPred_0(f)  let S_n(f,0) ___args___ ctx alt = \
+                                            Sx_n(f,0)             ctx alt;;
+#define SemidetPredV_of_SemidetPred_1(f)  let S_n(f,1) ___args___ ctx alt = \
+                                            Sx_n(f,1) A(0)        ctx alt;;
+#define SemidetPredV_of_SemidetPred_2(f)  let S_n(f,2) ___args___ ctx alt = \
+                                            Sx_n(f,2) A(0) A(1)   ctx alt;;
+
+#undef  DetPredV_of_DetPred_0
+#undef  DetPredV_of_DetPred_1
+#undef  DetPredV_of_DetPred_2
+#undef  DetPredV_of_DetPred_3
+#define DetPredV_of_DetPred_0(f)  let D_n(f,0) ___args___ ctx alt = Dx_n(f,0)                ctx alt;;
+#define DetPredV_of_DetPred_1(f)  let D_n(f,1) ___args___ ctx alt = Dx_n(f,1) A(0)           ctx alt;;
+#define DetPredV_of_DetPred_2(f)  let D_n(f,2) ___args___ ctx alt = Dx_n(f,2) A(0) A(1)      ctx alt;;
+#define DetPredV_of_DetPred_3(f)  let D_n(f,3) ___args___ ctx alt = Dx_n(f,3) A(0) A(1) A(2) ctx alt;;
+
+#undef  NondetPredV_of_NondetPred_0
+#undef  NondetPredV_of_NondetPred_1
+#undef  NondetPredV_of_NondetPred_2
+#undef  NondetPredV_of_NondetPred_3
+#undef  NondetPredV_of_NondetPred_4
+#undef  NondetPredV_of_NondetPred_5
+#undef  NondetPredV_of_NondetPred_6
+#undef  NondetPredV_of_NondetPred_7
+#undef  NondetPredV_of_NondetPred_8
+#define NondetPredV_of_NondetPred_0(f)     let N_n(f,0) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,0) ctx cc
+#define NondetPredV_of_NondetPred_1(f)     let N_n(f,1) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,1) A(0) ctx cc
+#define NondetPredV_of_NondetPred_2(f)     let N_n(f,2) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,2) A(0) A(1) ctx cc
+#define NondetPredV_of_NondetPred_3(f)     let N_n(f,3) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,3) A(0) A(1) A(2) ctx cc
+#define NondetPredV_of_NondetPred_4(f)     let N_n(f,4) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,4) A(0) A(1) A(2) A(3) ctx cc
+#define NondetPredV_of_NondetPred_5(f)     let N_n(f,5) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx cc
+#define NondetPredV_of_NondetPred_6(f)     let N_n(f,6) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,6) A(0) A(1) A(2) A(3) A(4) A(5) ctx cc
+#define NondetPredV_of_NondetPred_7(f)     let N_n(f,7) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,7) A(0) A(1) A(2) A(3) A(4) A(5) A(6) ctx cc
+#define NondetPredV_of_NondetPred_8(f)     let N_n(f,8) ___args___ ctx cc alt = \
+                                             alt |> Nx_n(f,8) A(0) A(1) A(2) A(3) A(4) A(5) A(6) A(7) ctx cc
+
+#undef A
+
+#undef  REGISTER_ALL
+#define REGISTER_ALL   !registering_actions |> List.iter ~f:(fun f -> f ())
+
+
+#undef  CLR_MI_FLAG
+#undef  SET_MI_FLAG
+#undef  TST_MI_FLAG
+#undef  SET_MI_FLAG_TO
+#define CLR_MI_FLAG(x)      (miFlags := !miFlags land (lnot CONCAT(miFlag__,x)))
+#define SET_MI_FLAG(x)      (miFlags := !miFlags lor        CONCAT(miFlag__,x))
+#define TST_MI_FLAG(x)      (Int.zero < !miFlags land       CONCAT(miFlag__,x))
+#define SET_MI_FLAG_TO(x,v) (if v then SET_MI_FLAG(x) else CLR_MI_FLAG(x))
+
+
+#undef  plTerm_NULL
+#define plTerm_NULL   (Obj.magic 0 : plTerm)
+

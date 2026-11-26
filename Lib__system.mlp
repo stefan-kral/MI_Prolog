@@ -1,0 +1,102 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+ *)
+module Lib__system : sig
+  V_Nx(datime,1) V_Nx(datime,2) V_Nx(environ,2) V_Nx(now,1) V_Nx(now_f,1) V_1x(sleep,1)
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(system);;
+
+  open BasicArithmetic;;
+
+  NondetPred_1(now  ,v)   let v = pl_get_var ~me v in
+                          let t = plIntTerm_of_f (Unix.gettimeofday ()) in
+                          alt |> pl_bind_var_to_varfree v t cc
+
+  NondetPred_1(now_f,v)   let v = pl_get_var ~me v in
+                          let t = `Float (Unix.gettimeofday ()) in
+                          alt |> pl_bind_var_to_varfree v t cc
+
+  DetPred_1(sleep,time_in_seconds)
+    let t = plTerm_to_IEEEfp ~me time_in_seconds in
+    if  t < 0.0 then plThrow__error__domain_error__not_less_than_zero ~me time_in_seconds;
+    Unix.sleepf t;;
+  DetPredV_of_DetPred_1(sleep);;
+  NondetPredV_of_DetPred_1(sleep);;
+
+  let get_environment =
+    let cached = ref [||] in
+    let init_cache () =
+      let split_on_equal s = String.(let l1  = index s '=' in
+                                     let l12 = succ l1     in
+                                     (sub s ~pos:0   ~len:l1,
+                                      sub s ~pos:l12 ~len:(length s - l12))) in
+      let env = Unix.environment () |> Array.map ~f:split_on_equal in
+      Array.sort ~cmp:(fun (i,_) (j,_) -> String.compare i j) env;
+      if env = [||] then failwith "get_environment: empty environment not supported!";
+      cached := env in
+    fun () -> if !cached = [||] then init_cache (); !cached;;
+
+  NondetPred_2(environ,key,value)
+    let value = pl_deref_atom ~me value in
+    match pl_deref_atom ~me key with
+    | #is_var as key -> alt |> array_nondet_member (get_environment ()) (fun (k,v) alt ->
+                                   alt |> pl_bind_var_to_varfree key (`Atom k) (fun alt ->
+                                              alt |> pl_unify_atom v value cc))
+    | #is_atom as key -> let s = functor_of_atom key in
+                         if String.contains s '=' then alt |> plFail   (* invalid key *)
+                         else match Sys.getenv_opt s with
+                              | None   -> alt |> plFail
+                              | Some v -> alt |> pl0_unify_atom v value cc
+
+  let aux__localtime (t:float) =
+    Unix.(let (r,f) = (localtime t,plIntTerm) in
+          `CompoundN("datime", [| f (1900+r.tm_year); f (1+r.tm_mon); f r.tm_mday;
+                                  f       r.tm_hour ; f    r.tm_min ; f r.tm_sec|]))
+
+  NondetPred_1(datime,x)
+    alt |> plUnify_no_occ_chk x (Unix.time () |> aux__localtime) cc
+
+  let admissible_timestamp =
+    let z_start_y0000 = Z.of_int64 (-2206314000L)     (* Jan  1st    0AD, 00:00:00 *)
+    and z__end__y9999 = Z.of_int64 313363205999L  in (* Dec 31st 9999AD, 23:59:59 *)
+(*    let z_start_y0000 = Z.of_int (-2 206 314 000)     (* Jan  1st    0AD, 00:00:00 *)
+      and z__end__y9999 = Z.of_int  313 363 205 999  in (* Dec 31st 9999AD, 23:59:59 *)
+      DELit *)
+    fun z -> z >= z_start_y0000 && z <= z__end__y9999;;
+
+  let check_timestamp ~me z = if admissible_timestamp z then z
+                              else plThrow__error__representation_error__datetime ~me;;
+
+  NondetPred_2(datime,timestamp,datetime) (* 1:N mapping; somewhat relational; similar to number_chars/2 *)
+    match (pl_deref_integer ~me timestamp, pl_deref_compound ~me datetime) with
+    | (#is_var,dt) when not (pl_is_ground (dt:>plTerm)) -> plThrow__error__instantiation_error ~me
+    | (`Int z,dt) -> let t = try  aux__localtime (Z.to_float (check_timestamp ~me z))
+                             with | Unix.Unix_error _ ->
+                                     plThrow__error__representation_error__datetime ~me in
+                     alt |> plUnify_no_occ_chk dt t cc
+    | (#is_var as v, `CompoundN("datime",[|yr;mth;d;hr;min;s|])) ->
+       Unix.(try  let f x = let y = pl_get_Z ~me x in
+                            if Z.fits_int32 y then unsafe__int_of_z y
+                            else plThrow__error__representation_error__datetime  ~me in
+                  mktime { tm_year = f yr; tm_mon = f mth; tm_mday = f d;
+                           tm_hour = f hr; tm_min = f min; tm_sec  = f s;
+		           tm_wday = 0;  tm_isdst = false; tm_yday = 0; }
+             with | Unix_error _ -> plThrow__error__representation_error__datetime ~me)
+       |> fun (t,_) -> alt |> pl_unify_integer (check_timestamp ~me (Z.of_float t)) v cc
+    | (#is_var,___) -> alt |> plFail
+
+  R_NN_1(datime) R_NN_2(datime) R_NN_2(environ) R_NN_1(now) R_NN_1(now_f)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "system";
+    R_1x(sleep,1);
+    REGISTER_ALL;;
+  (*  let register () = !registering_actions |> List.iter ~f:(fun f -> f ()); *)
+end;;
+
+

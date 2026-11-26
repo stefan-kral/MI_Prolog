@@ -1,0 +1,37 @@
+open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+
+add_new_library_module_NU ~source:AdHoc "arm64";;
+
+
+
+module Lib__arm64 : sig
+  V_Nx(rbit63,2)
+  V_Nx(c_nop,0)
+  V_Nx(block_unblock_signals,0)
+  (*  val register : unit -> unit *)
+end = struct
+  DEFINE_MODULE_NAME(arm64);;
+
+  external caml__block_unblock_signals : unit -> unit = "caml__block_unblock_signals" [@@noalloc];;
+  NondetPred_0(block_unblock_signals)
+    caml__block_unblock_signals ();
+    alt |> cc
+
+  external caml__c_nop : int -> int = "caml__c_nop" [@@noalloc];;
+  NondetPred_0(c_nop)
+    ignore (caml__c_nop 1);
+    alt |> cc
+
+  external caml__arm64_rbit63 : int -> int = "caml__rbit63" [@@noalloc];;
+  NondetPred_2(rbit63,x,z)
+    alt |> pl_bind_var ~me z (plIntTerm (caml__arm64_rbit63 (pl_get_UInt63 ~me x))) cc;;
+
+  R_NN_2(rbit63) R_NN_0(block_unblock_signals) R_NN_0(c_nop)
+  REGISTER_ALL;;
+  (*let register () = !registering_actions |> List.iter ~f:(fun f -> f ());; *)
+end;;

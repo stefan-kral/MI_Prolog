@@ -1,0 +1,349 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+ *)
+module Lib__atts : sig
+  (*  V_Nx(get_atts,2) V_1x(put_atts,2) *)
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(atts);;
+
+(*
+generate code for 'get_atts(X,attribute(...))' in the module being compiled
+
+         => avoid generic string-equality tests!
+
+each attribute has an id string, like so:
+  and it gets an index
+
+  (0,"dom/1")
+
+  atts list with "move-to-front" property?
+
+ ?? or rather have o(n) access time, ?
+ ?? first attrbute declared is up front, second one after that, etc....
+
+maintain a mask of all attributes present (int63)
+
+maintain a mask of all modules being used for attvars (int63)
+
+ *)
+
+(*
+  [
+   ("clpz",[clpz(x)]);
+   ("clpb",[clpb(y)]);
+   ...
+  ]
+
+
+
+       attribute-spec
+       vvvvvv
+  clpz:clpz/1           ===> some integer that is globally valid
+  ^^^^
+  module-name
+
+
+
+  e.g., clpz:clpz/1 => 0, clpz:clpz_relation/1 => 1, clpz:free/1 => 2, 
+        clpz:used/1 => 3, clpz:flow/1 => 4,
+        ...,
+        clpb:clpb/1 => 9
+
+
+  example used above corresponds to:
+
+  [
+   (0,[|x|]);
+   (1,[|y|]);
+  ]
+
+
+
+*)
+
+(*
+  lookup_att_1(v,index,A1)
+  lookup_att_2(v,index,A1,A2)
+  lookup_att_3(v,index,A1,A2,A3)
+
+
+
+  NondetPred_2(lookup_att_2,v,index,arg1,arg2)
+    match pl_get_var ~me v with
+    | `V  _ -> alt |> plFail
+    | `AV x -> let index = pl_get_Int63 ~me index in
+               match List.find_opt ~f:(fun (ix,_) -> ix = index) x.a_atts with
+               | Some(_,args) -> alt |> plUnify arg1 (array_get args 0) (plUnify arg2 (array_get args 1) cc)
+               | None         -> alt |> plFail;;
+
+  SemidetPred_2(check_att_absent,v,index)
+    match pl_get_var ~me v with
+    | `V  _ -> true
+    | `AV x -> let index = pl_get_Int63 ~me index in
+               List.for_all ~f:(fun (ix,_) -> ix <> index) x.a_atts;;
+
+  DetPred_2(del_att,v,index)
+    match pl_get_var ~me v with
+    | `V  _ -> alt |> cc
+    | `AV x -> let index = pl_get_Int63 ~me index in
+               x.a_atts <- List.filter ~f:(fun (ix,_) -> ix <> index) x.a_atts;
+               alt |> cc;;
+
+
+
+
+  check_att_absent(v,index)
+
+  del_att(v,index)
+
+  put_att_1(v,index,A1)
+  put_att_2(v,index,A1,A2)
+  put_att_3(v,index,A1,A2,A3)
+
+ *)
+
+  let rec find_first_with_index_opt index = function
+    | []                           -> None
+    | (ix,v) :: xs when index = ix -> Some v
+    | _ :: xs                      -> find_first_with_index_opt index xs;;
+
+  NondetPred_3(get_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
+    match pl_get_var ~me v with
+    | `V  _ -> alt |> plFail
+(*  | `AV a -> let `Int (index:int) = Obj.magic index in (* pl0_get_Int63 ~me index in*) *)
+(*               failwith "x";*)
+    | `AV a -> let index = pl_get_Int63 ~me index in    (* pl0_ is justified?! *)
+               match find_first_with_index_opt index a.a_atts with
+               | Some v -> alt |> plUnify x v cc
+               | None   -> alt |> plFail;;
+  NondetPredV_of_NondetPred_3(get_att1);;
+
+  NondetPred_3(get_var_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
+    match pl_deref v with
+    | `AV a -> let index = pl_get_Int63 ~me index in    (* pl0_ is justified?! *)
+               begin match find_first_with_index_opt index a.a_atts with
+                     | Some v -> alt |> plUnify x v cc
+                     | None   -> alt |> plFail
+               end
+    | _____ -> alt |> plFail;;
+  NondetPredV_of_NondetPred_3(get_var_att1);;
+
+  SemidetPred_2(absent_att,v,index)
+    match pl_get_var ~me v with
+    | `V  _ -> true
+    | `AV x -> let index = pl_get_Int63 ~me index in
+               List.for_all ~f:(fun (ix,_) -> ix <> index) x.a_atts;;
+  SemidetPredV_of_SemidetPred_2(absent_att);;
+  NondetPredV_of_SemidetPred_2(absent_att);;
+
+  let maybe_trail_attributes a =
+    let ts  = !plOnlyTrailLT
+    and ts0 = a.a_time    in
+
+    if  ts0 != ts then begin let old_atts = a.a_atts in
+                             entrail (fun () -> a.a_atts <- old_atts;
+                                                a.a_time <- ts0);
+                             a.a_time <- ts
+                       end;;
+
+
+  let rec remove_one_att_with_index ~index acc = function
+    | []                             -> None
+    | (ix,_) :: rest when ix = index -> Some (acc @ rest)
+    | pair :: rest                   -> remove_one_att_with_index ~index (pair::acc) rest;;
+
+  DetPred_2(del_att,v,index)
+    match pl_get_var ~me v with
+    | `V  _ -> () (* print_endline "{del_att V}"; () DELit *)
+    | `AV a -> (*print_endline "{del_att AV}"; DELit *)
+               let index = pl0_get_Int63 ~me index in
+               match remove_one_att_with_index ~index [] a.a_atts with
+               | None    -> ()
+               | Some xs -> maybe_trail_attributes a; (* DO only if found! *)
+                            a.a_atts <- xs;;
+  DetPredV_of_DetPred_2(del_att);;
+  NondetPredV_of_DetPred_2(del_att);;
+
+
+  (*List.filter ~f:(fun (ix,_) -> ix <> index) a.a_atts;;
+
+               maybe_trail_attributes a; (* DO only if found! *)
+               a.a_atts <- List.filter ~f:(fun (ix,_) -> ix <> index) a.a_atts;;
+   *)
+
+  DetPred_3(put_att1,v,index,x)
+    let index = pl_get_Int63 ~me index in
+    match pl_get_var ~me v with
+    | `V id as v -> (*print_endline "{putatt1 V}"; DELit *)
+                    pl_maybe_entrail_PlainVar(v);             (* backup variable, if necessary *)
+                    let `AV a as av = plFreshAttVar ~id [] ~atts:[] ~time:(-1) alt in
+                    entrail (fun () -> a.a_atts <- []); (* unnoetig, wenn toplevel besser ist! *)
+                    a.a_atts <- [(index,x)];
+
+                    pl_link_PlainVar v av
+
+    | `AV a -> (* print_endline "{putatt1 AV}"; DELit *)
+               let others  = List.filter ~f:(fun (ix,_) -> ix <> index) a.a_atts in
+               let nu_atts = (index,x) :: others in
+
+               maybe_trail_attributes a;
+
+(*               let ts  = !plOnlyTrailLT
+               and ts0 = a.a_time    in
+
+               if  ts0 != ts then begin let old_atts = a.a_atts in
+                                        entrail (fun () -> a.a_atts <- old_atts;
+                                                           a.a_time <- ts0);
+                                        a.a_time <- ts
+                                  end;
+ *)
+               a.a_atts <- nu_atts;;
+  DetPredV_of_DetPred_3(put_att1);;
+  NondetPredV_of_DetPred_3(put_att1);;
+
+
+(*
+  NondetPred_2(get_atts,v,att)
+    match pl_get_var ~me v with
+    | `V  _ -> alt |> plFail
+    | `AV x ->
+       let atts_opt = x.a_atts
+                      |> List.find_opt ~f:(fun (s,_) -> s = ctx.source_module.name)
+                      |> Option.map snd in
+       let lookup_opt t =
+         match atts_opt with
+         | None      -> None
+         | Some atts -> let (f,a) = functor_and_arity_of_callable t in
+                        let rec loop = function
+                          | []    -> None
+                          | c::cs -> let (f',a') = functor_and_arity_of_callable c in
+                                     if a' = a && f' = f then Some c else loop cs in
+                        loop atts in
+
+       match pl_deref_callable ~me att with
+       | #is_var as v ->
+          (match atts_opt with
+           | None      -> alt |> plFail
+           | Some atts -> alt |> list_nondet_member atts (fun x alt -> alt |> plUnify x v cc))
+       | `Compound1("-",t) -> let c = t |> pl_get_callable ~me in
+                              alt |> plSucceedIf   (lookup_opt c == None) cc
+       | `Compound1("+",t) -> let c = t |> pl_get_callable ~me in
+                              alt |> plUnify_opt c (lookup_opt c) cc
+       | #is_callable as c -> alt |> plUnify_opt c (lookup_opt c) cc;;
+
+  DetPred_2(put_atts,v,att)
+    let m = ctx.source_module.name in
+    let modify_attvar ~add (`AV x) t =
+      let old_atts = x.a_atts in
+      entrail (fun () -> x.a_atts <- old_atts);
+
+(*      if true || x.a_time != alt.depth then begin let (old_atts,old_time) = (x.a_atts,x.a_time) in
+                                                  x.a_time <- alt.depth;
+                                                  entrail (fun () -> x.a_time <- old_time;
+                                                                     x.a_atts <- old_atts)
+                                    end;
+      *)
+
+      let atts_opt = List.find_opt ~f:(fun (s,_) -> s = m) x.a_atts in
+
+      match atts_opt with
+      | None -> if add then x.a_atts <- (m,[t]) :: x.a_atts
+      | Some(_,atts) ->
+         let other_modules = List.filter ~f:(fun (s,_) -> s <> m) x.a_atts in
+         let (f,a) = functor_and_arity_of_callable t in
+         let dif c = let (f',a') = functor_and_arity_of_callable c in a <> a' || f <> f' in
+
+         let nu_atts = List.filter ~f:dif atts in
+         let nu_atts = if add then t :: nu_atts else nu_atts in
+
+         x.a_atts <- if nu_atts = [] then other_modules
+                     else (m,nu_atts) :: other_modules in
+
+    let create_attvar (`V id as v) t =
+      pl_maybe_entrail_PlainVar(v);                             (* backup variable, if necessary *)
+      (*      pl_link_PlainVar v (plFreshAttVar ~id [] ~atts:[(m,[t])] ~time:alt.depth) in *)
+      let av = plFreshAttVar ~id [] ~atts:[] ~time:alt.depth in
+      pl_link_PlainVar v av;
+      modify_attvar ~add:true av t in
+
+    match (pl_get_var ~me v, pl_get_callable ~me att) with
+    | (`V  _     , `Compound1("-",_)) -> ()
+    | (`V  _ as v, `Compound1("+",t)) -> create_attvar v            (t |> pl_get_callable ~me)
+    | (`V  _ as v,(* defaulty! *) t ) -> create_attvar v             t
+    | (`AV _ as v, `Compound1("-",t)) -> modify_attvar v ~add:false (t |> pl_get_callable ~me)
+    | (`AV _ as v, `Compound1("+",t)) -> modify_attvar v ~add:true  (t |> pl_get_callable ~me)
+    | (`AV _ as v,(* defaulty! *) t ) -> modify_attvar v ~add:true   t;;
+
+  NondetPredV_of_DetPred_2(put_atts);;
+  NondetPredV_of_NondetPred_2(get_atts);;
+ *)
+  NondetPred_2(get_atts,v,att)
+    failwith "get_atts";;
+  NondetPred_2(put_atts,v,att)
+    failwith "put_atts";;
+  NondetPredV_of_NondetPred_2(put_atts);;
+  NondetPredV_of_NondetPred_2(get_atts);;
+
+  registering_actions := (fun () ->
+    R_NN(get_var_att1,3);
+    R_NN(get_att1,3);
+    R_NN(get_atts,2);
+    R_NN(put_atts,2);
+    R_1x(put_att1,3)   ) :: !registering_actions;;
+  registering_actions := (fun () -> R_1x(del_att,2)    ) :: !registering_actions;;
+  registering_actions := (fun () -> R_01x(absent_att,2)) :: !registering_actions;;
+
+  let register () = 
+    add_new_library_module_NU ~source:AdHoc "atts";
+    PlOperators.pl_unsafe__op ~pre:1150 ~fix:FX "attribute";
+    REGISTER_ALL;;
+end;;
+
+(*
+project_attributes/2 + attribute_goal/2 should keep track if ALL constraints are covered.
+
+--
+
+keep track of modules, in which attributes are declared.
+
+in module M1, M2, ..., Mn variable attributes are declared.
+
+
+if some Mi:verify_attributes/3 does not exist:
+
+prolog:verify_attributes(_,_,_) :-
+   throw(error(existence_error(procedure,Mi:verify_attributes/3),prolog:verify_attributes/3)).
+
+if all Mi:verify_attributes/3 do indeed exist:
+
+prolog:verify_attributes(X,Y,Goals) :-
+  M1:verify_attributes(X,Y,Goals1),
+  M2:verify_attributes(X,Y,Goals2),
+  ... ,
+  Mn:verify_attributes(X,Y,GoalsN),
+  list:append([Goals1,Goals2,...,GoalsN],Goals).
+
+(* if not present, skip *)
+prolog:project_attributes(QueryVars,AttrVars) :-
+  M1:project_attributes(QueryVars,AttrVars),
+%  M2:project_attributes(QueryVars,AttrVars),   % if M2:project_attributes/2 does not exist
+  ...,
+  Mn:project_attributes(QueryVars,AttrVars).
+
+(* if not present, skip *)
+prolog:attribute_goal(Var,Goal) :-
+  (  M1:attribute_goal(Var,Goal1)
+  -> Goal = Goal1
+  ;  M2:attribute_goal(Var,Goal2)
+  -> Goal = Goal2
+%  ;  M3:attribute_goal(Var,Goal3)              % if M3:attribute_goal/2 does not exist
+%  -> Goal = Goal3
+  ;  ...
+  -> ...
+  ;  Mn:attribute_goal(Var,Goal)
+  ).
+ *)

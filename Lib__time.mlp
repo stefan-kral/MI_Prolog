@@ -1,0 +1,80 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+ *)
+
+module Lib__time : sig
+  V_Nx(call_runtime_totalruntime_walltime,4) V_Nx(call_time,2) V_Nx(time,1)
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(time);;
+
+  open Printf
+
+  let duration_to_string t_f =  (* TBD export duration_to_string to Prolog *)
+    let (t_i,t_ms,t_us) = (int_of_float t_f, t_f *. 1e3, t_f *. 1e6) in
+    let micro_seconds = if TST_MI_FLAG(w_UTF8) then "μs" else "us" in
+    let open Float in
+    if      t_i >= 3600 then sprintf "%dh%dm" (t_i / 3600) ((t_i mod 3600) / 60)
+    else if t_i >= 60   then sprintf "%dm%ds" (t_i /   60)  (t_i mod   60)
+    else if t_i >= 10   then sprintf  "%.1fs"  t_f
+    else if t_i >= 1    then sprintf  "%.2fs"  t_f
+    else if t_f >= 0.1  then sprintf    "%Gms" (round t_ms)
+    else if t_f >= 0.01 then sprintf  "%.1fms"        t_ms
+    else if t_f >= 1e-3 then sprintf  "%.2fms"        t_ms
+    else if t_f >= 1e-4 then sprintf    "%G%s" (round t_us) micro_seconds
+    else if t_f >= 1e-5 then sprintf  "%.1f%s"        t_us  micro_seconds
+    else if t_f >= 1e-7 then sprintf  "%.2f%s"        t_us  micro_seconds
+    else                     sprintf  "<0.1%s"              micro_seconds;;
+
+  let aux__call_runtime_totalruntime_walltime ~me goal r t w ctx cc alt =
+    let now  () = get_UNIX_r_tr_w () in
+    let t_stamp = ref (now ()) in
+    alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
+               let (r_0,t_0,w_0) = !t_stamp in                                 (* old timestamp *)
+               let (r_1,t_1,w_1) =  now  () in                                 (* new timestamp *)
+               entrail (fun () -> t_stamp := now ());       (* on re-execution update timestamp *)
+               let delta v_1 v_0 = ((BasicArithmetic.plNUM_of_f ~me (v_1 -. v_0)) :> plTerm) in
+               alt |> plUnifyN [(r,delta r_1 r_0); (t,delta t_1 t_0); (w,delta w_1 w_0)] cc);;
+
+  NondetPred_4(call_runtime_totalruntime_walltime,goal,r,t,w)
+    alt |> aux__call_runtime_totalruntime_walltime ~me goal r t w ctx cc;;
+
+  NondetPred_2(call_time,goal,runtime)
+    let (t,w) = (plFreshVar (), plFreshVar ()) in
+    alt |> aux__call_runtime_totalruntime_walltime ~me goal runtime t w ctx cc;;
+
+  (* !!! name: emit_   /  dump_ ... *)
+  NondetPred_1(time,goal)                           (* `goal` may succeed nondeterministically *)
+    let now  () = get_UNIX_r_tr_w () in
+    let t_stamp = ref (now ()) in
+
+    let dump_time_stamp_diff () =
+      let ((r_0,t_0,w_0),(r_1,t_1,w_1)) = (!t_stamp,now ()) in
+      let f x = duration_to_string x in
+      let (s_r,s_t,s_w) = (f (r_1 -. r_0),f (t_1 -. t_0),f (w_1 -. w_0)) in
+
+      let pad_or_omit s cond = if not cond then "" else (" " ^ s ^ ",") in
+      printf "%% elapsed time: runtime =%s total_runtime =%s walltime = %s\n"
+        (pad_or_omit s_r (s_r <> s_t)) (pad_or_omit s_t (s_t <> s_w)) s_w;
+      print_string "   " in
+
+    let alt0 = alt in
+    let alt1 = alt |> plPushAlt (fun alt -> dump_time_stamp_diff ();
+                                            alt |> plFail) in
+    alt1 |> pl__call_1 ~me [|goal|] ctx (fun alt2 ->
+                dump_time_stamp_diff ();
+                if alt1 == alt2 then alt0 |> cc  (* deterministic success *)
+                else begin entrail (fun () -> t_stamp := now ()); (* on re-exec update timestamp *)
+                           alt2 |> cc
+                     end);;
+
+  R_NN_1(time) R_NN_4(call_runtime_totalruntime_walltime) R_NN_2(call_time)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "time";
+    REGISTER_ALL;;
+end;;
+

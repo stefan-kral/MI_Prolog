@@ -1,0 +1,90 @@
+module Lib__gc : sig
+  V_1x(do_compaction,0) V_1x(do_full_major_collection,0) V_1x(do_major_collection,0)
+  V_1x(do_major_collection_slice,1) V_1x(do_minor_collection,0)
+  V_Nx(get_allocated_bytes,1) V_Nx(get_counters,1) V_Nx(get_params,1)
+  V_Nx(get_minor_free,1) V_Nx(get_minor_words,1) V_Nx(get_quick_stats,1) V_Nx(get_stats,1)
+
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(gc);;
+
+  DetPred_0(do_minor_collection)            Gc.minor ();;
+  DetPred_0(do_major_collection)            Gc.major ();;
+  DetPred_0(do_full_major_collection)       Gc.full_major ();;
+  DetPred_0(do_compaction)                  Gc.compact ();;
+  DetPred_1(do_major_collection_slice,x)    Gc.major_slice (pl_get_UInt63 ~me x) |> ignore;;
+
+  (* get various GC counters/statistics *)
+
+  #define RETURN(value)       alt |> pl_bind_var_to_varfree (pl_get_var ~me x) (value) cc
+  #define RETURN_I(val)       RETURN(plIntTerm_of_i (val))
+  #define RETURN_F(val)       RETURN(plIntTerm_of_f (val))
+  #define RETURN_LIST(list)   RETURN(plList_of_list (list))
+
+  #define F(name) `Pair(`Atom STRINGIFY(name), Gc.(s.name) |> plIntTerm_of_f)
+  #define I(name) `Pair(`Atom STRINGIFY(name), Gc.(s.name) |> plIntTerm_of_i)
+
+    NondetPred_1(get_minor_free,x)        RETURN_I(Gc.get_minor_free ());;
+    NondetPred_1(get_allocated_bytes,x)   RETURN_F(Gc.allocated_bytes ());;
+    NondetPred_1(get_minor_words,x)       RETURN_F(Gc.minor_words ());;
+
+    NondetPred_1(get_counters,x)
+      let (minor_words, promoted_words, major_words) = Gc.counters () in
+      [ `Pair(`Atom    "major_words", plIntTerm_of_f    major_words);
+        `Pair(`Atom    "minor_words", plIntTerm_of_f    minor_words);
+        `Pair(`Atom "promoted_words", plIntTerm_of_f promoted_words)
+      ] |> fun xs -> RETURN_LIST(xs);;
+
+    NondetPred_1(get_stats,x)
+      let s = Gc.stat () in
+      [ I(compactions); I(fragments); I(free_blocks); I(free_words);
+        I(heap_chunks); I(heap_words); I(largest_free); I(live_blocks); I(live_words);
+        I(major_collections); F(major_words); I(minor_collections); F(minor_words);
+        F(promoted_words); I(stack_size); I(top_heap_words)
+      ] |> fun xs -> RETURN_LIST(xs);;
+
+    NondetPred_1(get_quick_stats,x)
+      let s = Gc.quick_stat () in
+      [ I(compactions); I(heap_chunks); I(heap_words); I(major_collections);
+        F(major_words); I(minor_collections); F(minor_words);
+        F(promoted_words); I(stack_size); I(top_heap_words)
+      ] |> fun xs -> RETURN_LIST(xs);;
+
+    NondetPred_1(get_params,x)
+      let s = Gc.get () in
+      [ I(allocation_policy); I(custom_major_ratio); I(custom_minor_max_size);
+        I(custom_minor_ratio); I(major_heap_increment); I(max_overhead);
+        I(minor_heap_size); I(space_overhead); I(stack_limit); I(verbose); I(window_size)
+      ] |> fun xs -> RETURN_LIST(xs);;
+
+  #undef I
+  #undef F
+  #undef RETURN_LIST
+  #undef RETURN_I
+  #undef RETURN_F
+  #undef RETURN
+
+  NondetPredV_of_DetPred_0(do_minor_collection);;
+  NondetPredV_of_DetPred_0(do_major_collection);;
+  NondetPredV_of_DetPred_0(do_full_major_collection);;
+  NondetPredV_of_DetPred_0(do_compaction);;
+  NondetPredV_of_DetPred_1(do_major_collection_slice);;
+
+  DetPredV_of_DetPred_0(do_minor_collection);;
+  DetPredV_of_DetPred_0(do_major_collection);;
+  DetPredV_of_DetPred_0(do_full_major_collection);;
+  DetPredV_of_DetPred_0(do_compaction);;
+  DetPredV_of_DetPred_1(do_major_collection_slice);;
+
+  R_NN_1(get_params) R_NN_1(get_stats) R_NN_1(get_quick_stats) R_NN_1(get_allocated_bytes)
+  R_NN_1(get_minor_free) R_NN_1(get_minor_words) R_NN_1(get_counters)
+
+  (***)
+
+  let register () = 
+    add_new_library_module_NU ~source:AdHoc "gc";
+    R_1x(do_compaction,0);
+    R_1x(do_full_major_collection,0); R_1x(do_major_collection,0);
+    R_1x(do_major_collection_slice,1); R_1x(do_minor_collection,0);
+    REGISTER_ALL;;
+end;;

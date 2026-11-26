@@ -1,0 +1,77 @@
+(*
+  open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+         *)
+module Lib__blackboard : sig
+  V_Nx(bb_get,2) V_Nx(bb_delete,2) V_1x(bb_put,2) V_Nx(current_key,1) V_1x(bb_inc,1)
+  val register: unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(blackboard);;
+
+  (* modules may not use the blackboard at all. to save space we defer
+     the allocation of the backing hash table until its first actual use. *)
+  let maybe_init_dict sm =
+    if not (obj_is_block sm.blackboard) then sm.blackboard <- StringHashtbl.create 11;
+    sm.blackboard                                                              [@@inline always];;
+
+  (*  current_key/1  _________________________________________________________________________  *)
+  NondetPred_1(current_key,key)
+    let (sm,key) = maybe_override_source_module ~me ~sm:ctx.source_module key in
+    let bb = maybe_init_dict sm in
+    match pl_deref_atom ~me key with
+    | #is_atom as a -> alt |> plSucceedIf (StringHashtbl.mem bb (functor_of_atom a)) cc
+    | #is_var  as v -> let keys = List.of_seq (StringHashtbl.to_seq_keys bb)
+                                  |> List.sort ~cmp:String.compare in
+                       alt |> list_nondet_member keys (fun s -> pl0_unify_atom s v cc);;
+
+  (*  bb_put/2  ______________________________________________________________________________  *)
+  let get_key_and_dict ~me ~sm k = let (sm,k) = maybe_override_source_module ~me ~sm k in
+                                   (pl_get_atom ~me k, maybe_init_dict sm)   [@@inline always];;
+
+  DetPred_2(bb_put,k,v)
+    let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
+    let v = plCopyTerm v in
+    match StringHashtbl.find_opt dict k with
+    | None       -> StringHashtbl.replace dict k (ref v)
+    | Some v_ref -> v_ref := v;;
+  DetPredV_of_DetPred_2(bb_put);;
+  NondetPredV_of_DetPred_2(bb_put);;
+
+  (*  bb_get/2, bb_delete/2  _________________________________________________________________  *)
+  let aux__bb_access ~me ~delete ~k ~v ~ctx cc alt =
+    let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
+    match StringHashtbl.find_opt dict k with
+    | None       -> alt |> plFail
+    | Some v_ref -> if delete then StringHashtbl.remove dict k;
+                    alt |> plUnify_no_occ_chk v !v_ref cc;;
+
+  NondetPred_2(bb_delete,k,v)   alt |> aux__bb_access ~me ~delete:true  ~k ~v ~ctx cc;;
+  NondetPred_2(bb_get   ,k,v)   alt |> aux__bb_access ~me ~delete:false ~k ~v ~ctx cc;;
+
+  (*  bb_inc/1  ______________________________________________________________________________  *)
+  DetPred_1(bb_inc,k)
+    let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
+    match StringHashtbl.find_opt dict k with
+    | Some v_ref -> v_ref := !v_ref |> pl0_get_Z ~me |> Z.succ |> plIntTerm_of_z
+    | None       -> StringHashtbl.replace dict k (ref (`Int Z.one));;
+  DetPredV_of_DetPred_1(bb_inc);;
+  NondetPredV_of_DetPred_1(bb_inc);;
+
+
+  (* registering all predicates *)
+  R_NN_1(current_key) R_NN_2(bb_delete) R_NN_2(bb_get)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "blackboard";
+    R_1x(bb_inc,1);
+    R_1x(bb_put,2);
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_get"      ":?";
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_put"      ":?";
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_delete"   ":?";
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "bb_inc"      ":";
+    add_xMeta_predicate_declaration_for_predicate "blackboard" "current_key" ":";
+    REGISTER_ALL;;
+end;;

@@ -1,0 +1,11 @@
+% reverse(?List, ?Reversed)
+% List is the reversal of Reversed.
+rev(List, Reversed) :-
+    rev(List, [], Reversed),
+    List \= Reversed.
+
+% reverse(+List, +Acc, -Reversed)
+% Reversed is the reversal of List, with Acc as the accumulator.
+rev([], Acc, Acc).
+rev([Head|Tail], Acc, Reversed) :-
+    rev(Tail, [Head|Acc], Reversed).

@@ -1,0 +1,44 @@
+(*
+open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+         *)
+module Lib__timeout : sig
+  V_Nx(time_out,3)
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(timeout);;                                     (* SICStus 4 style timeouts *)
+
+  NondetPred_3(time_out,goal,time_ms,result)
+    (* interval timer management (pt.1): ensure that calls to `time_out/3` are not nested. ******)
+    if TST_MI_FLAG(out_of_time__active) then plThrow__error__resource_error__interval_timers ~me;
+
+    (* interval timer management (pt.2): start up / stop non-periodic `VIRTUAL` interval timers *)
+    let set_timer t = SET_MI_FLAG_TO(out_of_time__active, t > 0.0);
+		      set__itimer_VIRTUAL__noerr t in
+
+    (* permit sub-millisecond `time_ms` values: this leaves headroom for future faster machines *)
+    let t = 0.001 *. (BasicArithmetic.plTerm_to_IEEEfp ~me time_ms) in
+    if      t < 0.0  then plThrow__error__domain_error__not_less_than_zero ~me time_ms
+    else if t < 1e-5 then alt |> pl_unify_atom "time_out" result cc
+    else let alt1 = alt |> plPushAlt (fun _ -> raise Failure) in    (* avoid runtime stack leak *)
+         let cc1 alt2 = if alt2 == alt1 then raise DetSuccess;       (* deterministic success ? *)
+                        set_timer 0.0;
+                        entrail (fun () -> set_timer t);    (* on re-execution update timestamp *)
+                        alt |> pl_unify_atom "success" result cc in
+         try  set_timer t;
+              alt1 |> pl__call_1 ~me [|goal|] ctx cc1
+         with | OutOfTime  -> set_timer 0.0; alt |> pl_unify_atom "time_out" result cc
+              | DetSuccess -> set_timer 0.0; alt |> pl_unify_atom "success"  result cc
+              | Failure    -> set_timer 0.0; alt |> plFail
+              | exn        -> set_timer 0.0; exn |> raise;;
+
+  R_NN_3(time_out)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "timeout";
+    REGISTER_ALL;; (* let register () = !registering_actions |> List.iter ~f:(fun f -> f ());; *)
+end;;

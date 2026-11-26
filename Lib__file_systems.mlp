@@ -1,0 +1,144 @@
+(*
+open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+ *)
+module Lib__file_systems : sig
+  (* which does Ocaml 4.12.0 new bring in module Sys ?
+
+some dir ops
+ *)
+
+  (*
+?  how to map exns like this one :
+?   ! uncaught exception: error(system_error,camlEXN('Unix.Unix_error(Unix.EACCES, "rmdir", "/tmp")'))
+?
+?  to reasonable / usables ones (e.g., permission_error(access,source_sink,XXX)
+ *)
+  V_1x(delete_directory,1) V_1x(delete_file,1) V_1x(make_directory,1)
+  V_1x(rename_directory,2) V_1x(rename_file,2) V_01x(directory_exists,1)
+  V_01x(file_exists,1)  V_Nx(current_directory,1) V_Nx(current_directory,2)
+  V_Nx(file_property,3)
+
+  val register : unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(file_systems);;
+
+  let plCallUNIX ~me ~f x =
+    Unix.(try  f x
+          with | Unix_error(e,_,_) ->
+                  let me = `Compound2("system_error_info",(e |> error_message |> plAtom),me) in
+                  plThrow__error__system_error ~me);;
+
+  (*  file_property/3  _______________________________________________________________________  *)
+  NondetPred_3(file_property,filename,property,value)
+    let filnam = filename |> pl_get_atom ~me
+    and value  = value    |> pl_get_var  ~me in
+
+    if not (dir_or_file_exists ~is_dir:false filnam) then
+      plThrow__error__existence_error__file ~me filename;
+
+    let open Unix in
+    let st = stat filnam in (* TBD handle other errors *)
+
+    let who_can ~r ~w ~x =
+      let mask = (if r then 4 else 0) + (if w then 2 else 0) + (if x then 1 else 0) in
+      let xs = if st.st_perm land  mask        == 0 then [] else [`Atom "other"]     in
+      let xs = if st.st_perm land (mask lsl 3) == 0 then xs else (`Atom "group")::xs in
+      let xs = if st.st_perm land (mask lsl 6) == 0 then xs else (`Atom  "user")::xs in
+      plList_of_list xs in
+
+    let get_value_of_file_property = function
+      | "readable"         -> plBoolAtom (st.st_perm land 0o400 != 0)
+      | "writable"         -> plBoolAtom (st.st_perm land 0o200 != 0)
+      | "executable"       -> plBoolAtom (st.st_perm land 0o100 != 0)
+      | "size_in_bytes"    -> plIntTerm   st.st_size
+      | "access_timestamp" -> `Float(st.st_atime |> finiteFloat_of_IEEEfp ~me)
+      | "modify_timestamp" -> `Float(st.st_mtime |> finiteFloat_of_IEEEfp ~me)
+      | "who_can_read"     -> who_can ~r:true  ~w:false ~x:false
+      | "who_can_write"    -> who_can ~r:false ~w:true  ~x:false
+      | "who_can_execute"  -> who_can ~r:false ~w:false ~x:true
+      | "owner_user_id"    -> plIntTerm st.st_uid
+      | "owner_group_id"   -> plIntTerm st.st_gid
+      | "owner_user_name"  -> plAtom ((getpwuid st.st_uid).pw_name)
+      | "owner_group_name" -> plAtom ((getgrgid st.st_gid).gr_name)
+      | __________________ -> plThrow__error__domain_error__file_property ~me property in
+
+    match pl_deref_atom ~me property with
+    | #is_atom as a -> let v = get_value_of_file_property (functor_of_atom a) in
+                       alt |> plUnify_no_occ_chk value v cc
+    | #is_var -> let ks = ["readable"; "writable"; "executable"; "size_in_bytes";
+                           "access_timestamp"; "modify_timestamp"; "create_timestamp";
+                           "who_can_read"; "who_can_write"; "who_can_execute"; "owner_user_id";
+                           "owner_user_name"; "owner_group_id"; "owner_group_name"] in
+                 alt |> list_nondet_member ks (fun k alt ->
+                            let v = get_value_of_file_property k in
+                            alt |> pl_unify_atom k property (fun alt ->
+                                       alt |> plUnify_no_occ_chk value v cc))
+
+  (*  current_directory/1  ___________________________________________________________________  *)
+  let plF1__current_directory_2 ~me = plAtom (plCallUNIX ~me ~f:Unix.getcwd ())
+
+  NondetPred_1(current_directory,x)   alt |> plUnify x (plF1__current_directory_2 ~me) cc
+
+  (*  current_directory/2  ___________________________________________________________________  *)
+  let plF1__current_directory_2__string ~me (* [old_dir] *) (new_dir:string) =
+    Unix.(let src = plCallUNIX ~me ~f:getcwd () in plCallUNIX ~me ~f:chdir new_dir; plAtom src)
+  let plF1__current_directory_2 ~me (* [old_dir] *) new_dir =
+    plF1__current_directory_2__string ~me (pl_get_atom  new_dir ~me)
+
+  NondetPred_2(current_directory,old_dir,new_dir)
+    let old_dir = old_dir |> pl_deref_atom ~me in
+    alt |> plUnify old_dir (plF1__current_directory_2 ~me new_dir) cc;;
+
+  (*  make_directory/2  ______________________________________________________________________  *)
+  DetPred_1(make_directory,x)
+    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:(fun x -> Unix.mkdir x ~perm:0o755);;
+
+  (*  delete_directory/1, delete_file/1  _____________________________________________________  *)
+  DetPred_1(delete_directory,x)  x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.rmdir;;
+  DetPred_1(delete_file,x)       x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.unlink;;
+
+  (*  directory_exists/1, file_exists/1  _____________________________________________________  *)
+  SemidetPred_1(directory_exists,x)   x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:true
+  SemidetPred_1(file_exists     ,x)   x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:false
+  SemidetPredV_of_SemidetPred_1(directory_exists);;
+  SemidetPredV_of_SemidetPred_1(file_exists);;
+  NondetPredV_of_SemidetPred_1(directory_exists);;
+  NondetPredV_of_SemidetPred_1(file_exists);;
+
+  
+  (*  rename_directory/2, rename_file/2   ____________________________________________________  *)
+  let rename_dir_or_file ~me old_name new_name =
+    (pl_get_atom ~me old_name, pl_get_atom ~me new_name)
+    |> plCallUNIX ~me ~f:(fun (src,dst) -> Unix.rename ~src ~dst)
+
+  DetPred_2(rename_directory,old_name,new_name)   rename_dir_or_file old_name new_name ~me
+  DetPred_2(rename_file     ,old_name,new_name)   rename_dir_or_file old_name new_name ~me
+
+  (***)
+  NondetPredV_of_DetPred_1(delete_directory);;
+  NondetPredV_of_DetPred_1(delete_file);;
+  NondetPredV_of_DetPred_2(rename_directory);;
+  NondetPredV_of_DetPred_2(rename_file);;
+  NondetPredV_of_DetPred_1(make_directory);;
+
+  DetPredV_of_DetPred_1(delete_directory);;
+  DetPredV_of_DetPred_1(delete_file);;
+  DetPredV_of_DetPred_2(rename_directory);;
+  DetPredV_of_DetPred_2(rename_file);;
+  DetPredV_of_DetPred_1(make_directory);;
+  
+  R_NN_1(current_directory) R_NN_2(current_directory) R_NN_3(file_property)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "file_systems";
+    R_01x(directory_exists,1);
+    R_1x(delete_directory,1); R_1x(make_directory,1); R_1x(delete_file,1);
+    R_1x(rename_directory,2); R_01x(file_exists,1);  R_1x(rename_file,2);
+    REGISTER_ALL;;
+  (*  let register () = !registering_actions |> List.iter ~f:(fun f -> f ()); *)
+end;;
+

@@ -1,0 +1,125 @@
+#define _GNU_SOURCE         /* See feature_test_macros(7) */
+#include <string.h>
+
+#define CAML_NAME_SPACE
+#include "caml/mlvalues.h"
+#include "caml/fail.h"
+#include "caml/alloc.h"
+
+#include "caml/signals.h"
+#include "caml/memory.h"
+
+
+//////////////////////////////////////////////////////////////////////////////
+// cause havoc by forcing a C stack overflow
+//////////////////////////////////////////////////////////////////////////////
+
+CAMLprim value mi__cause_c_stack_overflow(value v) {
+  return (mi__cause_c_stack_overflow(v) + mi__cause_c_stack_overflow(v+1));
+}
+
+
+//////////////////////////////////////////////////////////////////////////////
+// non-interruptible unmarking functions
+//////////////////////////////////////////////////////////////////////////////
+
+CAMLprim value mi__plTermList_unmark(value v) {
+  while (Is_block(v)) {
+    value t = Field(v,0);
+    Field(t,0) &= (1UL<<31)-1;
+    v = Field(v,1);
+  }
+  return Val_unit;
+}
+
+CAMLprim value mi__plTermArray_unmark(value v_arr, value v_len) {
+  const long len = Long_val(v_len);
+
+  for (long i = 0; i < len; i++) {
+    value t = Field(v_arr,i);
+    Field(t,0) &= (1UL<<31)-1;
+  }
+  
+  return Val_unit;
+}
+
+CAMLprim value mi__pairPlTermAnyArray_unmark(value v_arr, value v_len) {
+  const long len = Long_val(v_len);
+
+  for (long i = 0; i < len; i++) {
+    value t = Field(v_arr,i);
+    Field(Field(t,0),0) &= (1UL<<31)-1;
+  }
+  
+  return Val_unit;
+}
+
+
+//////////////////////////////////////////////////////////////////////////////
+// substring search
+//////////////////////////////////////////////////////////////////////////////
+
+CAMLprim value caml__memmem(value v_haystack, value v_haystack_len,
+			    value v_pos,
+			    value v_needle, value v_needle_len) {
+  const char *haystack     = String_val(v_haystack);
+  const long  haystack_len = Long_val  (v_haystack_len);
+  const long  pos          = Long_val  (v_pos);
+  const char   *needle     = String_val(v_needle);
+  const long    needle_len = Long_val  (v_needle_len);
+  const char *searchresult = memmem(haystack + pos, haystack_len - pos, needle, needle_len);
+  return Val_long(searchresult == NULL ? -1 : searchresult - haystack);
+}
+
+CAMLprim value caml__memneq(value v_str, value v_pos, value v_sub, value v_sub_len) {
+  const char *str     = String_val(v_str);
+  const long  pos     = Long_val  (v_pos);
+  const char *sub     = String_val(v_sub);
+  const long  sub_len = Long_val  (v_sub_len);
+  return  Val_bool(0 != memcmp(str + pos, sub, sub_len));
+}
+
+
+//////////////////////////////////////////////////////////////////////////////
+// CRC-32C (Castagnoli) support for X86_64 and ARM64
+//////////////////////////////////////////////////////////////////////////////
+
+#include <stdint.h>
+
+#if defined(__SSE4_2__)
+#  include <nmmintrin.h>
+#elif defined(__ARM_FEATURE_CRC32)
+#  include <arm_acle.h>
+#endif
+
+static inline uint32_t crc32c_u64(uint32_t crc, uint64_t value) {
+#if defined(__SSE4_2__)
+    return (uint32_t)_mm_crc32_u64((uint64_t)crc, value);
+#elif defined(__ARM_FEATURE_CRC32)
+    return __crc32cd(crc, value);
+#else
+#   error "No hardware CRC32C available"
+#endif
+}
+
+CAMLprim value caml__acc_int_crc32c(value v_acc, value v_int) {
+  return Val_long(crc32c_u64(Long_val(v_acc), Long_val(v_int)));
+}
+CAMLprim value caml__acc_string_crc32c(value v_acc,value v_str) {
+  long *p = (long *)String_val(v_str);
+  long  x =           Long_val(v_acc);
+
+  for (long n = Wosize_val(v_str); n > 0; n--) {
+    x = crc32c_u64(x, *p++);
+  }
+  return Val_long(x);
+}
+
+CAMLprim value caml__int_crc32c(value v_int) {
+  return caml__acc_int_crc32c(0, v_int);
+}
+CAMLprim value caml__string_crc32c(value v_str) {
+  return caml__acc_string_crc32c(0, v_str);
+}
+
+//

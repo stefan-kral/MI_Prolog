@@ -1,0 +1,28 @@
+(*open MI_Pl;;
+
+#include "MI_Pl__library.mlh"
+#include "MI_Pl.mlh"
+#include "MI_Pl__register_library_predicate.mlh"
+
+         *)
+module Lib__samsort : sig
+  V_Nx(samsort,2)
+  val register: unit -> unit
+end = struct
+  DEFINE_MODULE_NAME(samsort);;
+
+  (*  samsort/2  _____________________________________________________________________________  *)
+  (*  _______  This is like the built-in predicate sort/2, but it doesn't remove duplicates.    *)
+  NondetPred_2(samsort,xs0,xs)
+     pl_ensure__is_list_or_partial_list ~me xs;
+     alt |> plUnify xs (pl__aux_sort_2 ~me ~uniq:false xs0) cc
+
+  (***)
+
+  R_NN_2(samsort)
+
+  let register () =
+    add_new_library_module_NU ~source:AdHoc "samsort";
+    REGISTER_ALL;;
+end;;
+

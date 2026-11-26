@@ -1,0 +1,177 @@
+(* switch to zarith! *)
+type stree = 
+  | I of int  (* => Z.t *)
+  | E
+  | T of { pos : int; s0 : stree; s1 : stree };;
+
+let output_stree_to_buffer ~buf =
+  let puts    s   = Buffer.add_string buf s
+  and putchar ch  = Buffer.add_char   buf ch
+  and printf  fmt = Printf.bprintf    buf fmt in
+  let rec loop = function
+    | E -> puts "[]"
+    | I i -> printf "0x%x" i
+    | T{pos;s0;s1} -> printf "t(%d," pos; loop s0; putchar ','; loop s1; putchar ')' in
+  fun (t:stree) -> loop t;;
+
+let string_of_stree (t:stree) =
+  let buf = Buffer.create 11 in
+  output_stree_to_buffer ~buf t;
+  Buffer.contents buf;;
+
+let   set_bit ~x ~pos = assert(pos < 62);  x lor        (1 lsl pos);;
+let clear_bit ~x ~pos = assert(pos < 62);  x land (lnot (1 lsl pos));;
+let  test_bit ~x ~pos = assert(pos < 62); (x land       (1 lsl pos)) <> 0;;
+
+let subsumes x y = x land (lnot y) = 0;;
+
+let get_counts t = 
+  let (ci,ct) = (ref 0,ref 0) in
+  let rec loop = function
+    | E              -> if !ct > 0 then invalid_arg "get_counts"
+    | I _            -> incr ci
+    | T{pos=_;s0;s1} -> incr ct; loop s0; loop s1 in
+  loop t;
+  (!ci,!ct);;
+
+let member ~up x =
+  let rec loop = function
+  | E            -> None
+  | I e          -> if (if up then subsumes e x else subsumes x e) then Some e else None
+  | T{pos;s0;s1} -> match (if up then if test_bit ~x ~pos then loop s1 else None
+                           else       if test_bit ~x ~pos then None else loop s0) with
+                    | None             -> loop (if up then s0 else s1)
+                    | Some _ as option -> option in
+  fun (t:stree) -> loop t;;
+
+let msb x =
+  assert(x > 0);
+  let (n,v) = (ref 0, ref x) in
+  while !v <> 0 do
+    v := !v lsr 1;
+    incr n;
+  done;
+  !n - 1;;
+
+(* up = f_insert *)
+let insert ~up x =
+  let rec rem_sub = function
+    | E            -> None
+    | I e          -> if (if up then subsumes x e else subsumes e x) then Some E else None
+    | T{pos;s0;s1} ->
+       match (if up then ((if test_bit ~x ~pos then None else rem_sub s0), rem_sub s1)
+              else       (rem_sub s0, (if test_bit ~x ~pos then rem_sub s1 else None))) with
+       |    None , None    -> None
+       |    None , Some E  -> Some s0
+       |    None , Some s1 -> Some (T{pos;s0;s1})
+       |  Some E , None    -> Some s1
+       |  Some E , Some s1 -> Some s1
+       | Some s0 , None    -> Some (T{pos;s0;s1})
+       | Some s0 , Some E  -> Some s0
+       | Some s0 , Some s1 -> Some (T{pos;s0;s1}) in
+  let rec raw_ins ~excluded = function
+    | E            -> I x
+    | I e as t     -> let pos = msb ((x lxor e) land (lnot excluded)) in
+                      if  test_bit ~x ~pos
+                      then T{pos;s0= t ;s1=I x}
+                      else T{pos;s0=I x;s1= t }
+    | T{pos;s0;s1} -> let excluded = set_bit ~pos ~x:excluded in
+                      if  test_bit ~x ~pos
+                      then T{pos;s0;s1=raw_ins ~excluded s1}
+                      else T{pos;s0=raw_ins ~excluded s0;s1} in
+  fun (t:stree) -> Option.value (rem_sub t) ~default:t |> raw_ins ~excluded:0;;
+
+(***)
+
+let n_tests = ref 0;;
+let n_test_fails = ref 0;;
+let n_test_succeeds = ref 0;;
+                   
+let rec traverse_f_dfs m test ts0 fs0 i =   	(* 2xcopy, 1xemptyP *)
+  if m = 0 then (ts0,fs0)
+  else let pos = msb m in
+       let   m = m land (lnot (1 lsl pos)) in
+       let  i0 = i land (lnot (1 lsl pos)) in
+       let (ts1,fs1) = eval_node_f i0 test ts0 fs0 m in
+       if m = 0 then (ts1,fs1)
+       else match member ~up:true i fs1 with
+            | Some z -> prepare_split_f m test ts1 fs1 i z
+            | None   -> traverse_f_dfs  m test ts1 fs1 i
+
+and prepare_split_f b test ts0 fs0 x z =
+  let x_and_b = x land b in
+  let   isect = x_and_b land       z 
+  and    rest = x_and_b land (lnot z) in
+    traverse_f_split isect test ts0 fs0 x rest
+
+and traverse_f_split m test ts0 fs0 i rest =
+  if m = 0 then (ts0,fs0)
+  else let pos = msb m in
+       let i0 = i land (lnot (1 lsl pos))
+       and  m = m land (lnot (1 lsl pos)) in
+       let m1 = m lor rest in
+       let (ts1,fs1) = eval_node_f i0 test ts0 fs0 m1 in
+       traverse_f_split m test ts1 fs1 i rest
+
+and eval_node_f x test ts0 fs0 b0 =
+  match member ~up:true x fs0 with
+  | Some z -> test_and_traverse2_f b0 test ts0 fs0 x z
+  | None   -> assert (None = member ~up:false x ts0);
+              incr n_tests;
+              if test x then begin incr n_test_succeeds; (insert ~up:false x ts0, fs0) end
+              else           begin incr n_test_fails;    traverse_f_dfs b0 test ts0 (insert ~up:true x fs0) x end
+
+and test_and_traverse2_f b test ts0 fs0 x z =	(* 1xemptyP *)
+  if b = 0 then (ts0,fs0)
+  else   prepare_split_f b test ts0 fs0 x z
+
+let findextrema_f n test = 
+  let v_0s = 0
+  and v_1s = (1 lsl n) - 1 in
+  let t_0s = I v_0s
+  and t_1s = I v_1s in
+  if not (test v_0s) then (E, t_0s)
+  else if test v_1s  then (t_1s, E)
+  else traverse_f_dfs v_1s test E t_1s v_1s
+
+let popcount x =
+  let cnt = ref 0 in
+  let x   = ref x in
+  while !x <> 0 do
+    x := !x land (!x-1);
+    incr cnt
+  done;
+  !cnt;;
+
+let main () =
+  let fs0 = ref E in
+  for i = 1 to Array.length Sys.argv - 1 do
+    let x = int_of_string Sys.argv.(i) in 
+    let fs1 = insert ~up:true x !fs0 in
+    Printf.printf "inserting %x into %s\n==> %s\n" x (string_of_stree !fs0) (string_of_stree fs1);
+    fs0 := fs1
+  done;;
+
+let main2 () = 
+  let n = int_of_string Sys.argv.(1) in
+  for m = 0 to n+1 do
+    Printf.printf "n = %d, m = %d:  " n m;
+    n_tests := 0;
+    n_test_fails := 0;
+    n_test_succeeds := 0;
+    let t0 = Unix.gettimeofday () in
+    let (ts,fs) = findextrema_f n (fun v -> popcount v < m) in
+    let t1 = Unix.gettimeofday () in
+    let (i_ts,_) = get_counts ts in
+    let (i_fs,_) = get_counts fs in
+    
+    Printf.printf "#tests = %d (%dT + %dF), #i_ts = %d, #i_fs = %d ... %f seconds\n" !n_tests !n_test_succeeds !n_test_fails i_ts i_fs (t1 -. t0);
+
+    flush_all ();
+(*    Printf.printf "fs = %s\n" (string_of_stree fs);
+    Printf.printf "ts = %s\n" (string_of_stree ts) *)
+  done;;
+
+main2();;
+                
+                

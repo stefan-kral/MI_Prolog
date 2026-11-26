@@ -1,0 +1,62 @@
+COMPILATION_DATE   := $(shell date "+%Y-%m-%d.%H-%M-%S")
+PATH_TO_OCAMLOPT   := $(shell which ocamlopt)
+PATH_TO_LIB_ZARITH := $(shell ocamlfind query zarith)
+OCAMLOPT_VERSION   := `ocamlopt --version`
+
+ZARITH := `ocamlfind query zarith`
+
+#Lib.%.ml: Lib.%.mlp
+#	cppo -n $< > $@
+
+all:	clean MI_Pl.opt MI_Pl.byte
+	cp -vr library /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)/
+
+#$install_library:
+#$	cp -vr library /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)/
+
+encode_date_time: encode_date_time.ml
+	ocamlopt.opt -I +unix unix.cmxa encode_date_time.ml -o encode_date_time
+
+MI_Pl.pretty.ml: MI_Pl.ml
+	ocamlformat --enable-outside-detected-project MI_Pl.ml > MI_Pl.pretty.ml
+	ocamlopt.opt -Oclassic -w +A-4-27-70-32-39-42-48 -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa caml_lowlevel_aux_funs.o MI_Pl.pretty.ml starter.ml -o MI_Pl.opt
+
+pretty: MI_Pl.pretty.ml
+
+MI_Pl.ml: encode_date_time MI_Pl.mlp
+	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
+             -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
+             -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \
+             -D 'PATH_TO_OCAMLOPT   "'$(PATH_TO_OCAMLOPT)'"'   \
+             -D 'SHORT_BUILD_DATE   "'`./encode_date_time`'"'  -n MI_Pl.mlp > MI_Pl.ml
+
+asm:	MI_Pl.ml
+	ocamlopt.opt -I +unix -Oclassic -nodynlink -S -c -I `ocamlfind query zarith` MI_Pl.ml
+
+#caml_lowlevel_aux_funs.o: caml_lowlevel_aux_funs.c
+#	gcc -O -c caml_lowlevel_aux_funs.c -I `ocamlc -where` -march=native
+
+MI_Pl.byte:	MI_Pl.ml
+	ocamlc -I +unix -I `ocamlfind query zarith` zarith.cma unix.cma MI_Pl.ml starter.ml -o MI_Pl.byte
+
+MI_Pl.opt:	MI_Pl.ml
+# -w  +A-4-27-70-32-39-42-48 
+	ocamlopt.opt  -opaque    -I +unix -Oclassic -linkall -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa MI_Pl.ml starter.ml -o MI_Pl.opt
+#	ocamlopt.opt -w +a-4-27-39-42-44-53-69 -I +unix -I `ocamlfind query zarith` -i MI_Pl.ml > MI_Pl.inferred
+	mkdir -p /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)
+	echo mkdir -p /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)
+	cp MI_Pl.cmi MI_Pl.cmx MI_Pl.opt /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)
+	rm -f ./MI_Pl
+	ln -s /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)/MI_Pl.opt ./MI_Pl
+	mkdir -p sandbox
+	cp ./MI_Pl sandbox
+
+bytecode: MI_Pl.ml
+	ocamlc.opt -I `ocamlfind query zarith` zarith.cma unix.cma MI_Pl.ml -o MI_Pl.bytecode
+	ln -sf MI_Pl.bytecode MI_Pl
+
+clean:
+	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml pll__*.ml generate__pl_get_ClosureX encode_date_time Lib__*.ml starter.s
+
+realclean: clean
+	rm -f MI_Pl MI_Pl.opt MI_Pl.bytecode pl_get_ClosureX.ml

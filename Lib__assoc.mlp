@@ -1,0 +1,207 @@
+module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
+  V_Nx(empty_assoc,1) V_Nx(assoc_to_list,2) V_Nx(get_assoc,3) V_Nx(put_assoc,4) V_Nx(gen_assoc,3)
+  V_Nx(rev_gen_assoc,3) V_01x(is_assoc,1) V_Nx(max_assoc,3) V_Nx(min_assoc,3)
+  V_Nx(gen_next_assoc,4) V_Nx(gen_prev_assoc,4) V_Nx(get_next_assoc,4) V_Nx(get_prev_assoc,4)
+  V_Nx(list_to_assoc,2) V_Nx(ord_list_to_assoc,2) V_Nx(assoc_height,2) V_Nx(assoc_size,2)
+
+  val register: unit -> unit
+end = struct
+  let registering_actions = ref []
+
+  
+  DEFINE_MODULE_NAME(assoc);;
+
+  (*  assoc_size/2  __________________________________________________________________________  *)
+  NondetPred_2(assoc_size,assoc,size)
+    let rec loop acc assoc =
+      match pl_deref assoc with
+      | `CompoundN("a",[|_;_;l;r|]) -> loop (loop (acc + 1) l) r
+      | #is_pair                    -> acc + 1
+      | #is_Nil                     -> acc
+      | ___________________________ -> raise Exit in
+    match loop 0 assoc with
+    | x              -> alt |> pl_unify_int63 x size cc
+    | exception Exit -> alt |> plFail;;
+
+  (*  assoc_height/2  ________________________________________________________________________  *)
+  NondetPred_2(assoc_height,assoc,height)
+    let rec loop assoc =
+      match pl_deref assoc with
+      | `CompoundN("a",[|_;_;l;r|]) -> 1 + max (loop l) (loop r)
+      | #is_pair                    -> 1
+      | #is_Nil                     -> 0
+      | ___________________________ -> raise Exit in
+    match loop assoc with
+    | x              -> alt |> pl_unify_int63 x height cc
+    | exception Exit -> alt |> plFail;;
+
+  (*  list_to_assoc/2, ord_list_to_assoc/2  __________________________________________________  *)
+  let aux__put_assoc ~me assoc (key,value) =                  (*  functional insert into assoc  *)
+    let rec loop assoc =
+      match pl_get_nonvar ~me assoc with
+      | `CompoundN("a",[|k;v;l;r|]) -> `CompoundN("a",let c = plTermCompare key k in
+                                                      if      c = 0 then [|k;value; l;r|]
+                                                      else if c < 0 then [|k;v;loop l;r|]
+                                                      else               [|k;v;l;loop r|])
+      | `Pair(k,v) -> let  c = plTermCompare key k in
+                      if   c = 0 then `Pair(key,value)
+                      else `CompoundN("a",if   c < 0 then [|k;v; `Pair(key,value);`Nil()|]
+                                          else            [|k;v; `Nil();`Pair(key,value)|])
+      | #is_Nil    -> `Pair(key,value)
+      | __________ -> raise Exit in
+    loop assoc;;
+  NondetPred_2(list_to_assoc,kvs,assoc)
+    match List.fold_left ~init:plNIL ~f:(aux__put_assoc ~me) (getRevPairs_of_plList ~me kvs) with
+    | x              -> alt |> plUnify assoc x cc
+    | exception Exit -> alt |> plFail;;
+
+  (*  ord_list_to_assoc/2  ___________________________________________________________________  *)
+  NondetPred_2(ord_list_to_assoc,list,assoc)
+    let rev_array = list |> getRevPairs_of_plList ~me |> Array.of_list in
+    let rec loop lb ub = if   lb > ub
+                         then plNIL
+                         else let  mid   = (lb + ub) / 2   in
+                              let  (k,v) = rev_array.(mid) in
+                              if   lb = ub
+                              then `Pair(k,v)
+                              else `CompoundN("a",[|k;v; loop (mid+1) ub; loop lb (mid-1)|]) in
+    alt |> plUnify assoc (loop 0 (Array.length rev_array - 1)) cc;;
+
+  (*  gen_assoc/3, rev_gen_assoc/3  __________________________________________________________  *)
+  let aux__gen_assoc_3 ~me ~rev key assoc value cc alt =
+    let rec loop assoc alt =
+      match pl_get_nonvar ~me assoc with
+      | `CompoundN("a",[| k;v;l;r |]) -> alt
+                                         |> plPushAlt (loop (if rev then l else r))
+                                         |> plPushAlt (plUnify key k (plUnify value v cc))
+                                         |> loop (if rev then r else l)
+      | `Pair(k,v)                    -> alt |> plUnify key k (plUnify value v cc)
+      | _____________________________ -> alt |> plFail in
+    alt |> loop assoc;;
+  NondetPred_3(    gen_assoc,k,assoc,v)   alt |> aux__gen_assoc_3 ~me ~rev:false k assoc v cc;;
+  NondetPred_3(rev_gen_assoc,k,assoc,v)   alt |> aux__gen_assoc_3 ~me ~rev:true  k assoc v cc;;
+
+  (*  gen_next_assoc/4, get_next_assoc/4, gen_prev_assoc/4, get_prev_assoc/4  ________________  *)
+  let aux__gen_neib_assoc_4 ~me ~rev k_ref assoc key value cc alt =     (*  avg. case O(log N)  *)
+    let rec loop assoc alt =
+      match pl_get_nonvar ~me assoc with
+      | `CompoundN("a",[| k;v;l;r |]) ->
+         let     cmp = plTermCompare k_ref k in
+         let     (cmp,l,r) = if rev then (-cmp,r,l) else (cmp,l,r) in
+         if      cmp = 0 then alt |> aux__gen_assoc_3 ~me ~rev key r value cc
+         else if cmp > 0 then alt |> loop r
+         else                 alt
+                              |> plPushAlt (aux__gen_assoc_3 ~me ~rev key r value cc)
+                              |> plPushAlt (plUnify key k (plUnify value v cc))
+                              |> loop l
+      | `Pair(k,v) -> if plTermCompare k_ref k * (if rev then -1 else 1) >= 0
+                      then alt |> plFail
+                      else alt |> plUnify key k (plUnify value v cc)
+      | __________ -> alt |> plFail in
+    alt |> loop assoc;;
+
+  NondetPred_4(gen_next_assoc,key,assoc,k_next,v_next)
+    alt |> aux__gen_neib_assoc_4 ~me ~rev:false key assoc k_next v_next cc;;
+  NondetPred_4(get_next_assoc,key,assoc,k_next,v_next)
+    alt |> aux__gen_neib_assoc_4 ~me ~rev:false key assoc k_next v_next (fun _ -> cc alt);;
+
+  NondetPred_4(gen_prev_assoc,key,assoc,k_next,v_next)
+    alt |> aux__gen_neib_assoc_4 ~me ~rev:true key assoc k_next v_next cc;;
+  NondetPred_4(get_prev_assoc,key,assoc,k_next,v_next)
+    alt |> aux__gen_neib_assoc_4 ~me ~rev:true key assoc k_next v_next (fun _ -> cc alt);;
+
+  (*  is_assoc/1  ____________________________________________________________________________  *)
+  SemidetPred_1(is_assoc,assoc)
+    let rec loop x = pl_deref x |> function `CompoundN("a",[|_;_;l;r|]) -> loop l && loop r
+                                          | #is_pair | #is_Nil          -> true
+                                          | ___________________________ -> false in
+    loop assoc;;
+  SemidetPredV_of_SemidetPred_1(is_assoc);;
+  NondetPredV_of_SemidetPred_1(is_assoc);;
+
+  (*  max_assoc/3, min_assoc/3  ______________________________________________________________  *)
+  let aux__max_min_assoc_3 ~pick_min ~me assoc key value cc alt =
+    let rec loop k v assoc =
+      match pl_get_nonvar ~me assoc with
+      | `CompoundN("a",[| k;v;l;r |]) -> loop k v (if pick_min then l else r)
+      | `Pair(k,v)                    -> alt |> plUnify key k (plUnify value v cc)
+      | #is_Nil                       -> alt |> plUnify key k (plUnify value v cc)
+      | _____________________________ -> alt |> plFail in
+    match pl_get_nonvar ~me assoc with
+    | `CompoundN("a",[| k;v;l;r |]) -> loop k v (if pick_min then l else r)
+    | `Pair(k,v)                    -> alt |> plUnify key k (plUnify value v cc)
+    | _____________________________ -> alt |> plFail;;
+  NondetPred_3(max_assoc,assoc,key,value)
+    alt |> aux__max_min_assoc_3 ~pick_min:false ~me assoc key value cc;;
+  NondetPred_3(min_assoc,assoc,key,value)
+    alt |> aux__max_min_assoc_3 ~pick_min:true  ~me assoc key value cc;;
+
+  (*  empty_assoc/1  _________________________________________________________________________  *)
+  NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
+
+  (*  assoc_to_list/2  _______________________________________________________________________  *)
+  NondetPred_2(assoc_to_list,assoc,list)
+    let rec loop acc x =
+      match pl_get_nonvar ~me x with
+      | #is_Nil                       -> acc
+      | `Pair(k,v)               as p -> p::acc
+      | `CompoundN("a",[| k;v;l;r |]) -> loop (`Pair(k,v)::(loop acc r)) l
+      | _____________________________ -> raise Exit in
+    alt |> match loop [] assoc with
+           | acc            -> plUnify list (plList_of_list acc) cc
+           | exception Exit -> plFail;;
+
+  (*  get_assoc/3  ___________________________________________________________________________  *)
+  NondetPred_3(get_assoc,key,assoc,value)
+    let rec loop x =
+      match pl_get_nonvar ~me x with
+      | `CompoundN("a",[| k;v;l;r |])       -> (match plTermCompare k key with
+                                                | 0 -> v
+                                                | c -> loop (if c < 0 then l else r))
+      | `Pair(k,v) when plIdenticalTo key k -> v
+      | ___________________________________ -> raise Exit in
+    alt |> match loop assoc with
+           | v              -> plUnify value v cc
+           | exception Exit -> plFail;;
+
+  (*  put_assoc/4  ___________________________________________________________________________  *)
+  NondetPred_4(put_assoc,key,assoc0,value,assoc)
+    let rec loop assoc0 assoc alt =
+      match pl_get_nonvar ~me assoc0 with
+      | `CompoundN("a",[|k;v;l;r|]) -> let c = plTermCompare key k in
+                                       let (xs,cc) = if   c = 0 then ([|k;value;l;r|], cc)
+                                                     else let  t = plFreshVar () in
+                                                          if   c < 0
+                                                          then ([|k;v;t;r|], loop l t)
+                                                          else ([|k;v;l;t|], loop r t) in
+                                       alt |> plUnify assoc (`CompoundN("a",xs)) cc
+      | `Pair(k,v)                  -> let c = plTermCompare key k
+                                       and p = `Pair(key,value) in
+                                       let assoc1 = if   c = 0 then p
+                                                    else `CompoundN("a",if   c < 0
+                                                                        then [|k;v; p;`Nil()|]
+                                                                        else [|k;v; `Nil();p|]) in
+                                       alt |> plUnify assoc assoc1 cc
+      | #is_Nil                     -> alt |> plUnify assoc (`Pair(key,value)) cc
+      | ___________________________ -> alt |> plFail in
+    alt |> loop assoc0 assoc;;
+
+
+    
+    R_NN_1(empty_assoc)
+
+
+      R_NN_2(assoc_to_list) R_NN_3(get_assoc) R_NN_4(put_assoc) R_NN_3(gen_assoc)
+  R_NN_3(rev_gen_assoc) R_NN_3(max_assoc) R_NN_3(min_assoc) R_NN_4(get_next_assoc)
+  R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc) R_NN_4(gen_prev_assoc) R_NN_2(assoc_height)
+
+  R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
+
+  registering_actions := (fun () -> R_01x(is_assoc,1)) :: !registering_actions;;
+
+
+  let register () = 
+    add_new_library_module_NU ~source:AdHoc "assoc";
+    REGISTER_ALL;;
+
+end;; (* ASSOC MODULE ENDS*)
