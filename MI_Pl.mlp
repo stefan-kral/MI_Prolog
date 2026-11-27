@@ -8242,8 +8242,8 @@ DetPred_2(set_prolog_flag,flag,value)
 
 
 (*  halt/0, halt/1  __________________________________________________________  8.17.3, 8.17.4  *)
-DetPred_0(halt)     print_newline (); exit 0
-DetPred_1(halt,x)   print_newline (); exit (pl_get_Int63 ~me x)
+DetPred_0(halt)     exit 0
+DetPred_1(halt,x)   exit (pl_get_Int63 ~me x)
 
 
 (* end of implementation of ISO 13211-1 builtin predicates *)
@@ -10788,7 +10788,7 @@ let main () =
 
     run_with_memory_limit main_loop;;
 
-
+(**
 at_exit (fun () ->
     let tbl = List.of_seq (StringHashtbl.to_seq profiling) in
     let tbl = List.map ~f:(fun (k,vr) -> (!vr,k)) tbl in
@@ -10799,7 +10799,7 @@ at_exit (fun () ->
                List.iter ~f:(fun (v,k) -> if v > 5 then Printf.printf "  %20d %s\n" v k) tbl;
                Printf.printf "--------- PROFILING DATA: END\n"
          end);;
-
+ *)
 
 (* check that the internal representation of polymorphic variants is compatible with our shenannigans... *)
 begin
