@@ -98,10 +98,18 @@ change can break.
     restored via Fun.protect even on an abnormal escape. Unbalanced
     if/elif/else/endif now give a clear message instead of `camlEXN(Failure ...)`.
     Regr: testing/regr_consult_recovery.pl (+ testing/assets/recov_target.pl).
-  - Polish left: syntax_error still carries the internal `toplevel/0` indicator
-    (the `! load error` prefix already gives file+line); the missing-include
-    message is still the internal "do_compile: file not found (52)".
-  - Still open: reload = retract old clauses before re-consult. _↔ (3),(8)._
+  - ✅ Polished messages: syntax errors report `syntax error: <detail>` (no more
+    `toplevel/0`); missing files report `file not found: <name> (tried .pl, .pro)`.
+  - ✅ Reload = retract old clauses: re-consulting an already-loaded file (tracked
+    in do_compile__loaded_files) retracts each of its predicates' old clauses on
+    the first clause seen this consult (General, non-dynamic), so a reconsult
+    UPDATES instead of appending or hitting a static_procedure permission error.
+    Gated by is_reload so a FIRST load never wipes a predicate that pre-exists
+    from a dependency/builtin. Dynamic predicates keep their runtime clauses.
+    Regr: reload cases in testing/regr_consult_recovery.pl (+ assets/reload_data.pl).
+  - Minor open: two DIFFERENT files defining the same predicate (cross-file
+    redefinition) still raises a (now cleanly-recovered) static_procedure error
+    rather than replacing with a warning. _↔ (3),(8)._
 - **(3) Top level.** REPL robustness/UX: error recovery, cross-line operator
   parsing (wobbles non-tty), answer display. _Size M, risk low. Mostly
   standalone._

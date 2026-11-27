@@ -17,3 +17,14 @@ t_cond_branch   :- cond(ok), \+ cond(should_not_be_here).
 :- t_after_syntax.
 :- t_after_cond.
 :- t_cond_branch.
+
+% --- reload: re-consulting a file replaces its static predicates (no duplication,
+% no static_procedure permission error), while a dynamic predicate's runtime
+% clauses survive the reconsult.
+:- ['testing/assets/reload_data'].
+:- assertz(rdyn(kept)).
+:- ['testing/assets/reload_data'].          % reload
+t_reload_no_dup    :- findall(X, rfoo(X), L), L == [1,2].   % static: replaced, not [1,2,1,2]
+t_reload_dyn_keeps :- rdyn(kept).                           % dynamic: runtime clause survives
+:- t_reload_no_dup.
+:- t_reload_dyn_keeps.

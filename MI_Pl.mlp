@@ -5622,6 +5622,12 @@ let aux__export_to ~me ~sm ~predicate (s_dst:string) =
 
 let already_loaded_modules_and_files = ref [];;
 
+(* Files that do_compile has already loaded at least once, so a later consult of
+   the same file is recognised as a RELOAD (and replaces its predicates' old
+   clauses) rather than a first load (where a predicate may legitimately
+   pre-exist from a dependency or a builtin registration). *)
+let do_compile__loaded_files = ref [];;
+
 
 let prepackaged_libraries : ((string * (unit -> unit)) list) ref = ref []
 
@@ -9892,6 +9898,9 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 (*print_endline "do_compile ENTER"; *)
   let file_name = pl_get_atom ~me file_name in
 
+  (* a RELOAD if this file has been loaded before (see do_compile__loaded_files) *)
+  let is_reload = file_name <> "user" && List.mem file_name ~set:!do_compile__loaded_files in
+
   let old_typein_module = !plFlag__typein_module in
 
   (* file extensions used by various prolog systems *)
@@ -10253,13 +10262,20 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                      end;
           end;
 
-        (* overwrite if in "user" *)
-        if file_name = "user"
-           && not (PlTermHashtbl.mem maybe_recompile m_f_a)
-           && predicateTbl_mem sm.preds (f,a) then
-          begin Printf.printf "skipping overwriting %s/%d\n%!" f a;
-                (*                PredIndHashtbl.remove sm.preds.r_w (f,a) *)
-          end;
+        (* Reload semantics: the first clause this consult provides for a
+           predicate that was already fully defined (e.g. static, from an earlier
+           load) retracts that old definition first, so re-consulting a file
+           UPDATES it instead of appending or raising a static_procedure
+           permission error. Later clauses this consult (already in
+           maybe_recompile) append as usual. Dynamic predicates and builtins are
+           left untouched -- their runtime clauses must survive a reconsult. *)
+        (match predicateTbl_find_opt sm.preds (f,a) with
+         | Some(_,_,_,General(props,_))
+              when is_reload
+                   && props.pp_bits land pl_pp__dynamic = 0
+                   && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
+            PredIndHashtbl.remove sm.preds.r_w (f,a)
+         | _ -> ());
 
         PlTermHashtbl.replace maybe_recompile m_f_a ();
         plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx;
@@ -10298,6 +10314,9 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
   (* Always restore the typein module, even if loading escaped abnormally. *)
   Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein_module)
     (fun () -> safe_loop ());
+
+  if file_name <> "user" && not is_reload then
+    do_compile__loaded_files := file_name :: !do_compile__loaded_files;
 
   alt |> cc;;
 
