@@ -30,14 +30,20 @@ change can break.
 - **(4) Prolog-level builtins, embedded cleanly.** A bootstrap/embedding path for
   builtins written in Prolog (e.g. `bagof/3`, `setof/3`; `bagof_setof.pl` in the
   root, see MI_Pl.mlp:7348). _Size M, risk medium. ↔ (8) + bootstrap._  **← START HERE**
-- **(5) Attributed variables (SICStus-style).** 🟡 MOSTLY WORKING (cf63122).
-  Direct use works: clpz arithmetic/domains/labeling/`#\=`/`all_distinct`/
-  `circuit/1` all compute. **Remaining gap: `findall`/`copy_term` does not
-  preserve attributes** — labeling attributed vars across a findall/copy_term
-  boundary is wrong (partial or no solutions). Needs attribute-aware copy_term
-  (project the constraints via `attribute_goals`/`verify_attributes` into the
-  copy). Also still open: `verify_attributes` dispatch in `plUnify`'s `AV` case
-  (for coroutining/freeze/dif beyond what clpz already exercises). ↔ (1),(8),(6).
+- **(5) Attributed variables (SICStus-style).** 🟡 LARGELY WORKING. Attvar
+  unification (verify_attributes dispatch + blocked-goal wakeup) is correct.
+  Direct clpz use works (arithmetic/domains/labeling/`#\=`/`circuit/1`).
+  copy_term/3 + findall/3 now preserve constraints across the copy (41b5b77 —
+  the bug was an uncaught CutTo escaping attribute_goal/2's projection).
+  Remaining:
+  - **all_distinct/1 + labeling fails** directly (clpz propagation bug, separate
+    from copy_term). Reproduce: `[A,B,C] ins 1..3, all_distinct([A,B,C]), label([A,B,C])` → false.
+  - **(b) multi-binding unification gap**: when one unification binds several
+    attvars at once, SICStus prescribes "undo all, then per-var verify/rebind";
+    this engine binds sequentially (later var's verify sees earlier bound).
+    Latent (clpz converges via deferred Goals); not SICStus-faithful.
+  - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
+  ↔ (1),(8),(6).
 - **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
   `==`/`@<`/`compare`/`depth`/`dagsize` loop on cycles. Needs a visited-pair memo
   in those traversals. _Size L, risk high (hot compare/hash paths) — mostly
@@ -71,8 +77,10 @@ change can break.
 ```
 
 ## Recently done
+- copy_term/3 + findall/3 preserve attributes (cut containment in the
+  attribute_goal/2 projection) — 41b5b77
 - (1) atts goal-expansion completed & detangled; clpz now computes (circuit/1
-  works); copy_term-of-attributes in findall is the remaining gap — cf63122
+  works) — cf63122
 - bagof/setof embedded at build time, work out of the box (4A) — 80b7cf2
 - Fixed `findnsols/4` (no spurious empty trailing batch) — 6ec181d
 - clpz loads without errors (atts registered, susi→si, blackboard order, mutarray→arg) — 9b9d18d
