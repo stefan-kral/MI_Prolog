@@ -9904,7 +9904,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
       let file_name =
         let extensions = [ ".pl"; ".pro"; "" ] in
         match List.find_opt ~f:(fun xt -> Sys.file_exists (file_name ^ xt)) extensions with
-        | None    -> failwith "do_compile: file not found (52)"
+        | None    -> failwith (Printf.sprintf "file not found: '%s' (tried .pl, .pro)" file_name)
         | Some xt -> file_name ^ xt in
 
       let in_channel = open_in file_name in
@@ -10277,7 +10277,17 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
     try loop ()
     with e ->
       let msg = (match e with
-                 | PlEXN exn      -> pl_writeq_to_string exn
+                 | PlEXN exn ->
+                    (* a syntax_error's internal context (toplevel/0) is noise here
+                       -- the "line N" prefix already locates it; other errors keep
+                       their full term (existence_error &c carry a real context). *)
+                    (match pl_deref exn with
+                     | `Compound2("error", inner, _) ->
+                        (match pl_deref inner with
+                         | `Compound1("syntax_error", d) ->
+                            "syntax error: " ^ (match pl_deref d with `Atom s -> s | d -> pl_writeq_to_string d)
+                         | _ -> pl_writeq_to_string exn)
+                     | _ -> pl_writeq_to_string exn)
                  | Stdlib.Failure m -> m   (* what failwith raises; local `exception Failure' (753) shadows the name *)
                  | x              -> Printf.sprintf "camlEXN('%s')" (Printexc.to_string x)) in
       Printf.printf "! load error in %s, line %d: %s\n%!" file_name !err_line msg;
