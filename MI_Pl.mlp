@@ -10711,7 +10711,7 @@ let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" 
 #include "bootstrap_prolog.inc.ml"
 
 let main () =
-  let assertions_active = try assert (Sys.opaque_identity false); true with _ -> false in
+  let assertions_active = try assert (Sys.opaque_identity false); false with _ -> true in
   if not assertions_active then failwith "! ASSERTIONS NOT ACTIVE";
   
   let open Printf in
