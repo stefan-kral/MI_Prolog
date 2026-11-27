@@ -219,6 +219,7 @@ let miFlag__w_ANSI_escs         = 0b000100000
 let miFlag__out_of_time__active = 0b001000000
 let miFlag__toplevel_print_anon = 0b010000000
 let miFlag__single_var_warnings = 0b100000000
+let miFlag__trace_lib_loading   = 0b1000000000  (* off by default; opt-in trace *)
 
 let miFlags = ref miFlag__single_var_warnings
 
@@ -5741,7 +5742,8 @@ let aux__ensure_loaded_inner ~import_all ~me sm file =
        | Some("library", `Atom name)
             when List.exists ~f:(fun (package_name,_) -> package_name = name) !prepackaged_libraries ->
           let reg_fun = List.assoc name !prepackaged_libraries in
-          Printf.printf "registering prepackaged library %s\n" name;
+          if TST_MI_FLAG(trace_lib_loading) then
+            Printf.printf "registering prepackaged library %s\n" name;
           reg_fun ();
           get_option ~me:(pl_writeq_to_string me) (lookup_module name)
 (*       | Some("library", `Atom name)
