@@ -6651,14 +6651,20 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
                    let nu = plFreshVar () in
                    let alt0 = alt in
                    let alt1 = alt |> plPushAlt (fun alt -> alt |> loop acc ms) in
-                   (*                   print_endline (Printf.sprintf "x %s" m.name); *)
-                   alt1 |> pl__call_if_exists ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
-                               (*                               print_endline "y"; *)
+                   (* attribute_goal/2 clauses may contain cuts (e.g. clpz's do);
+                      contain them here, like call/1, so a CutTo cannot escape out
+                      of copy_term/3. Only catch cuts targeting this call's barrier
+                      (lvl >= alt1.depth); cuts aimed higher (from the outer cc)
+                      propagate on. *)
+                   let rec innerloop cc alt =
+                     try  cc alt
+                     with CutTo(lvl,ccn,cpn) when lvl >= alt1.depth -> innerloop ccn cpn in
+                   alt1 |> innerloop (pl__call_if_exists ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
                                let nu   = pl_deref nu in
                                let nunu = match nu with
                                  | `Compound2(":",_,_) -> nu
                                  | ___________________ -> pl_Colon (plAtom m.name) nu in
-                               alt0 |> loop (nunu :: acc) ms) in
+                               alt0 |> loop (nunu :: acc) ms)) in
   alt |> loop [] !all_modules_with_attributes;;
 
 let aux__copy_term_3 ~me ~ctx x alt =
