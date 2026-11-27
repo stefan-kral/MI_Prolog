@@ -41,10 +41,19 @@ change can break.
     now works. Still open: `findall/3` over an all_distinct goal raises
     `instantiation_error((>)/2)` (pdistinct attribute_goal projection); and
     `assoc_to_keys/2` is unimplemented.
-  - **(b) multi-binding unification gap**: when one unification binds several
-    attvars at once, SICStus prescribes "undo all, then per-var verify/rebind";
-    this engine binds sequentially (later var's verify sees earlier bound).
-    Latent (clpz converges via deferred Goals); not SICStus-faithful.
+  - ✅ **(b) multi-binding unification: NOT a gap.** Verified: when one
+    unification binds several attvars, the engine runs verify_attributes/3 per
+    variable in order -- each hook sees earlier co-bound vars bound, later ones
+    unbound (exactly the SICStus library(atts) semantics). It achieves this by
+    verifying BEFORE binding during unification, which is equivalent to SICStus's
+    "undo all, then per-var". No change needed.
+  - two subtleties found while testing atts (minor, open):
+    * goal-expansion runs on clause bodies, NOT on `:- Goal` directives, so
+      get_atts/put_atts (and clpz goal_expansion rules) don't apply to directive
+      goals. SWI/SICStus do expand directives -- arguably a gap.
+    * `:- attribute` registers the module in all_modules_with_attributes only at
+      end-of-consult (pending), so verify_attributes/3 doesn't fire for
+      unifications in the declaring file's own directives.
   - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
   ↔ (1),(8),(6).
 - **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
@@ -66,11 +75,12 @@ change can break.
   hack are already gone.
 - **(T) Test harness.** 🟢 WORKING & GREEN. `make test` runs a shell runner
   (testing/run_tests.sh) over a curated suite and exits non-zero on any failing
-  directive. Suite: iso_13211-1_tests.pl + regression files regr_findnsols.pl,
-  regr_lists_assoc_bagof.pl, regr_clpz.pl (findnsols, get_assoc/put_assoc,
-  bagof/setof, clpz arithmetic/all_distinct/copy_term-findall/circuit). All pass.
-  Next: CI via GitHub Actions running `make test`; add CLI exit-code checks
-  (--goal) to the runner; grow coverage as bugs are fixed.
+  directive. Suite (5 files): iso_13211-1_tests.pl + regr_findnsols.pl,
+  regr_lists_assoc_bagof.pl, regr_clpz.pl, regr_atts.pl (findnsols,
+  get_assoc/put_assoc, bagof/setof, clpz arithmetic/all_distinct/
+  copy_term-findall/circuit, get_atts/put_atts +/-/plain/list specs). All pass.
+  CI runs `make test` on push to main. Next: add CLI exit-code checks (--goal)
+  to the runner; grow coverage as bugs are fixed.
 
 ## Dependencies at a glance
 
