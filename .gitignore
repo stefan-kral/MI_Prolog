@@ -43,3 +43,6 @@ _build/
 
 # Claude Code local project dir
 /.claude/
+
+# local scratch note
+/resume_like_so
