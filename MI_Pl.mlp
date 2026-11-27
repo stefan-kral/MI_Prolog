@@ -5487,7 +5487,7 @@ let pl__aux_sort_raw_2 ~me ~uniq = function
 let pl__aux_sort_2 ~me ~uniq xs0 =
   let xs0 = getList_of_plList ~me xs0 in
   let xs  = pl__aux_sort_raw_2 ~me ~uniq xs0 in
-  (*  Printf.printf "sort: uniq = %s, len: %d -> %d\n" (string_of_bool uniq) (List.length xs0) (List.length xs); *)
+  (*  DELit Printf.printf "sort: uniq = %s, len: %d->%d\n" (string_of_bool uniq) (List.length xs0) (List.length xs); *)
   plList_of_list xs;;
 
 (***)
@@ -5503,7 +5503,6 @@ let aux__maybe_enum_modules ctx aux_basecase x alt =
   | None        -> alt |> aux_basecase ~m:sm x
   | Some m_term -> alt |> aux__enum_all_modules m_term (fun m -> aux_basecase ~m x);;
 
-
 let add_new_library_module_NU : source:pl_module_source -> string -> unit = fun ~source s ->
   let pl_module__XXX = s |> pl__add_new_module_NU
   and path_name__XXX = s |> Printf.sprintf "library(%s)" in
@@ -5514,7 +5513,7 @@ let predicate_is_exported = function
   | (_,_,_,General(props,_)) -> props.pp_bits land pl_pp__exported <> 0
   | (_,_,_, Built_in _)  -> false
 
-
+(** DELit
 let aux__transform_to_builtin ~me ~sm ~predicate =
   (* not to be used directly. fails too often and raises not the right exceptions on errors... *)
   let (sm,predInd) = maybe_override_source_module ~me ~sm predicate in
@@ -5534,6 +5533,8 @@ let aux__transform_to_builtin ~me ~sm ~predicate =
   match predicateTbl_find_opt m_src.preds f_a with
   | None         -> None
   | Some s_predi -> force_export s_predi;;
+*)
+
 
 (* like `aux__transform_to_builtin`, but registers the (interpreted) source
    predicate as a builtin under a DIFFERENT name `dst_f` (same arity). used to
@@ -9704,13 +9705,14 @@ let replace_identical_by ~old_term ~new_term term =
     None <> (aux__export_to ~me ~sm ~predicate:m_pred_ind (pl_get_atom ~me dst));;
   SemidetPredV_of_SemidetPred_2(export_to);;
   NondetPredV_of_SemidetPred_2(export_to);;
-
+  (*
+    DELit
   SemidetPred_1(transform_to_builtin, m_pred_ind)
     let sm = ctx.source_module in
         None <> (aux__transform_to_builtin ~me ~sm ~predicate:m_pred_ind);;
   SemidetPredV_of_SemidetPred_1(transform_to_builtin);;
   NondetPredV_of_SemidetPred_1(transform_to_builtin);;
-
+ *)
   (* transform_to_builtin_as(+Module:Name/Arity, +NewName): promote the source
      predicate to a builtin under NewName/Arity (used by the bootstrap to turn
      $bagof_setof:setofX/3 into setof/3). *)
@@ -10290,7 +10292,7 @@ NondetPredV_of_NondetPred_1(do_compile);;
 
     R_NN(term_to_type,2); R_NN(term_to_itype,2);
     R_NN(directory_members,2); R_1x(caml_failwith,1); (*R_1(print,1); R_1(print,2); *)
-    R_NN(do_compile,1); R_01x(transform_to_builtin,1); R_01x(transform_to_builtin_as,2); R_01x(export_to,2);;
+    R_NN(do_compile,1); R_01x(transform_to_builtin_as,2); R_01x(export_to,2);;
 end;; (*** MODULE PROLOG ENDS*)
 
 (*add_xMeta_predicate_declaration_for_predicate "prolog" "predicate_property" ":?";; *)
