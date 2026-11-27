@@ -88,9 +88,20 @@ change can break.
   - LATENT (noticed here): `use_module(library(prolog), [SomeBuiltin])` trips the
     `ensure_compatible` assertion (MI_Pl.mlp aux__export_to) -- importing a
     built-in from library(prolog) should be a harmless no-op, not a crash.
-- **(9) Reload / loading-with-errors.** Today a load aborts on the first bad
-  directive. Want per-clause/directive error isolation + report + continue, and
-  reload = retract old clauses. _Size M. ↔ (3),(8)._
+- **(9) Reload / loading-with-errors.**
+  - ✅ Per-term error isolation + recovery during consult (do_compile): a
+    `safe_loop` harness catches PlEXN / failwith / caml exceptions per term,
+    reports `! load error in <file>, line N: <msg>`, and resumes with the NEXT
+    term (read_term tokenises a whole clause up front, so the stream is already
+    past the bad one); a progress fallback skips to the next clause end if the
+    same term errors twice. typein_module and the include stream/pending are
+    restored via Fun.protect even on an abnormal escape. Unbalanced
+    if/elif/else/endif now give a clear message instead of `camlEXN(Failure ...)`.
+    Regr: testing/regr_consult_recovery.pl (+ testing/assets/recov_target.pl).
+  - Polish left: syntax_error still carries the internal `toplevel/0` indicator
+    (the `! load error` prefix already gives file+line); the missing-include
+    message is still the internal "do_compile: file not found (52)".
+  - Still open: reload = retract old clauses before re-consult. _↔ (3),(8)._
 - **(3) Top level.** REPL robustness/UX: error recovery, cross-line operator
   parsing (wobbles non-tty), answer display. _Size M, risk low. Mostly
   standalone._

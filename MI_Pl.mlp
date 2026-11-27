@@ -9929,12 +9929,33 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 
   let c_taken = ref [] in
 
+  (* Error recovery while loading: the line of the term currently being
+     processed, and the line of the previous error (to detect lack of progress). *)
+  let err_line = ref 0 in
+  let last_err_line = ref (-1) in
+
+  (* Forward-progress fallback: consume up to (and including) the next clause
+     terminator `.' (a `.' followed by layout or EOF), so a non-advancing error
+     cannot loop forever. A `.' inside a token (3.14, =.., ...) does not count. *)
+  let skip_to_clause_end () =
+    let module S = InputStreamWithUngetFromChannel in
+    let rec go () =
+      match S.get_opt !src with
+      | None       -> ()
+      | Some '.'   -> (match S.peek_opt !src with
+                       | None                         -> ()
+                       | Some c when is_layout_char c -> ()
+                       | Some _                       -> go ())
+      | Some _     -> go () in
+    go () in
+
   let rec loop () =
     while InputStreamWithUngetFromChannel.peek_does !src is_layout_char do
       InputStreamWithUngetFromChannel.skip !src;
     done;
 
     let start_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
+    err_line := start_line_number;
     let result = !src |> read_term ~me in
     let end_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
     let term = result.read_term |> pl_expand_term ~me |> plCopyTerm in
@@ -9998,7 +10019,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         c_taken := nu :: !c_taken;
         loop ()
 
-     | `Compound1(":-",`Compound1("elif",_)) when !c_taken = [] -> failwith "elif"
+     | `Compound1(":-",`Compound1("elif",_)) when !c_taken = [] -> failwith "unbalanced ':- elif' (no matching ':- if')"
      | `Compound1(":-",`Compound1("elif",cond)) ->
         let nu = (match List.hd !c_taken with
                   | (`Taken | `TakenB4) -> `TakenB4
@@ -10010,13 +10031,13 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         c_taken := nu :: (List.tl !c_taken);
         loop ()
 
-     | `Compound1(":-",`Atom "else") when !c_taken = [] -> failwith "else"
+     | `Compound1(":-",`Atom "else") when !c_taken = [] -> failwith "unbalanced ':- else' (no matching ':- if')"
      | `Compound1(":-",`Atom "else") -> c_taken := (match List.hd !c_taken with
                                                     | `Taken | `TakenB4 -> `TakenB4
                                                     | `NotTaken -> `Taken) :: (List.tl !c_taken);
                                         loop ()
 
-     | `Compound1(":-",`Atom "endif") when !c_taken = [] -> failwith "endif"
+     | `Compound1(":-",`Atom "endif") when !c_taken = [] -> failwith "unbalanced ':- endif' (no matching ':- if')"
      | `Compound1(":-",`Atom "endif") -> c_taken := List.tl !c_taken;
                                          loop ()
 
@@ -10108,12 +10129,15 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         maybe_reset := m;
         plFlag__typein_module := old_typein_module;
 
-        loop ();
-
-        pending := old_pending;
-        src := old_src;
-        maybe_reset := old_maybe_reset;
-        plFlag__typein_module := old_typein_module;
+        (* process the included file with its own per-term recovery; restore the
+           outer stream / pending / module even if it escapes abnormally *)
+        Fun.protect
+          ~finally:(fun () ->
+             pending := old_pending;
+             src := old_src;
+             maybe_reset := old_maybe_reset;
+             plFlag__typein_module := old_typein_module)
+          (fun () -> safe_loop ());
 
         loop ()
 (*        pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
@@ -10242,11 +10266,28 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 
         loop ()
 
-     | unknown -> printf "! expected callable, got unknown `%s`\n" (pl_writeq_to_string unknown); loop ()) in
+     | unknown -> printf "! expected callable, got unknown `%s`\n" (pl_writeq_to_string unknown); loop ())
 
-  loop ();
+  (* Per-term recovery: run the loader; on any error, report it with the file
+     and line of the offending term and resume with the NEXT term (read_term
+     tokenises a whole clause up front, so the stream is already past the bad
+     one). The progress fallback skips to the next clause end only if the very
+     same term errors twice in a row. *)
+  and safe_loop () =
+    try loop ()
+    with e ->
+      let msg = (match e with
+                 | PlEXN exn      -> pl_writeq_to_string exn
+                 | Stdlib.Failure m -> m   (* what failwith raises; local `exception Failure' (753) shadows the name *)
+                 | x              -> Printf.sprintf "camlEXN('%s')" (Printexc.to_string x)) in
+      Printf.printf "! load error in %s, line %d: %s\n%!" file_name !err_line msg;
+      (if !err_line = !last_err_line then skip_to_clause_end ());
+      last_err_line := !err_line;
+      safe_loop () in
 
-  plFlag__typein_module := old_typein_module;
+  (* Always restore the typein module, even if loading escaped abnormally. *)
+  Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein_module)
+    (fun () -> safe_loop ());
 
   alt |> cc;;
 
