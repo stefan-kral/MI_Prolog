@@ -45,7 +45,8 @@ else
            testing/regr_clpz.pl \
            testing/regr_atts.pl \
            testing/regr_cyclic.pl \
-           testing/regr_consult_recovery.pl"
+           testing/regr_consult_recovery.pl \
+           testing/regr_assoc_avl.pl"
     XFAIL_FILES="testing/xfail_clpz_findall_all_distinct.pl"
 fi
 

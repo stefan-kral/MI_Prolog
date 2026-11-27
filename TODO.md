@@ -153,6 +153,10 @@ change can break.
 ```
 
 ## Recently done
+- library(assoc) is now an AVL tree (node `a(K,V,H,L,R)` with stored height,
+  rotations on insert); stays O(log N) even for sorted inserts (a plain BST
+  degenerated to depth N). assoc_height/2 is now O(1). Demo + measured before/
+  after in demos/assoc_avl_bench.pl; regr in testing/regr_assoc_avl.pl.
 - Fixed get_assoc/3 (reversed BST comparison) → library(assoc) + clpz
   all_distinct/1 work — 9fa3562
 - copy_term/3 + findall/3 preserve attributes (cut containment in the
