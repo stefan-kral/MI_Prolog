@@ -68,6 +68,10 @@ bytecode: MI_Pl.ml
 	ocamlc.opt -I `ocamlfind query zarith` zarith.cma unix.cma MI_Pl.ml -o MI_Pl.bytecode
 	ln -sf MI_Pl.bytecode MI_Pl
 
+# run the directive-based test suite (see testing/run_tests.sh)
+test:	MI_Pl.opt
+	@sh testing/run_tests.sh
+
 clean:
 	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml bootstrap_prolog.inc.ml pll__*.ml generate__pl_get_ClosureX encode_date_time Lib__*.ml starter.s
 

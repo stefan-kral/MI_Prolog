@@ -10691,15 +10691,15 @@ let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" 
 
 let main () =
   let () = try  assert (Sys.opaque_identity false); print_endline "! ASSERTIONS NOT ACTIVE"
-           with _ ->                                print_endline "assertions active" in
+           with _ -> mi_maybe_show_info (fun () -> print_endline "assertions active") in
 
-  print_endline "main1 ()";
+  mi_maybe_show_info (fun () -> print_endline "main1 ()");
   let open Printf in
   (* when we get here, command line arguments have already been pre-processed! *)
 
   Gc.(set { (get()) with space_overhead = 85 });
 
-  print_endline "main2 ()";
+  mi_maybe_show_info (fun () -> print_endline "main2 ()");
 
   (match ["LC_ALL"; "LANG"; "LC_CTYPE"] |> List.find_map ~f:Sys.getenv_opt with
    | None   -> ()     (* ^^^---------- the exact list order IS important here! *)
@@ -10709,7 +10709,7 @@ let main () =
 
   SET_MI_FLAG_TO(w_ANSI_escs, try "dumb" <> Sys.getenv "TERM" with Not_found -> false);
 
-  print_endline "main3  '.miplrc' handling pt 1()";
+  mi_maybe_show_info (fun () -> print_endline "main3  '.miplrc' handling pt 1()");
   (*
   if not TST_MI_FLAG(fast_start) then
     Unix.(match Filename.concat (geteuid () |> getpwuid).pw_dir ".miplrc" with
@@ -10717,7 +10717,7 @@ let main () =
           | s                      -> if Sys.(file_exists s && not (is_directory s)) then
                                         mi_env__miplrc := s);
    *)
-  print_endline "main4 ()";
+  mi_maybe_show_info (fun () -> print_endline "main4 ()");
   if not TST_MI_FLAG(no_logo) then print_welcome_message ();
 
   (*
@@ -10784,7 +10784,7 @@ let main () =
     !mi_args__goals;
 
   (match !mi_env__miplrc with
-   | "" -> print_endline "got no .miplrc file!"
+   | "" -> mi_maybe_show_info (fun () -> print_endline "got no .miplrc file!")
    | nm -> try let alt000 = make_alt000 () in
                let ctx000 = { source_module = pl_module__user; cut_parent = alt000 } in
                (*print_endline "before run..."; *)
