@@ -1657,33 +1657,6 @@ let pl_term_variables (x:plTerm) : is_var list = match pl_deref x with
 
 (***)
 
-(*
-  DELit
-  let pl_term_functornames_rev (x:plTerm) : is_atomic list =
-  let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
-
-  let (f_tbl,s_tbl,z_tbl) = (FloatHashtbl.create 9, StringHashtbl.create 9, ZHashtbl.create 9) in
-
-  let acc : is_atomic list ref = ref [] in
-  let add x = acc := (x:>is_atomic) :: !acc [@@inline] in
-  let rec f t = let  t = pl_deref_maybe_marked t in
-                if   not (plTerm_is_marked t)
-                then match t with
-                     | #is_mutable_var   -> ()
-                     | `Int z       as t -> if      ZHashtbl.maybe_add z_tbl z () then add t
-                     | `Float f     as t -> if  FloatHashtbl.maybe_add f_tbl f () then add t
-                     | #is_callable as t -> let (s,args) = functor_and_args_of_callable t in
-                                            let x = plAtom s in
-                                            if StringHashtbl.maybe_add s_tbl s () then add x;
-                                            mark t;
-                                            Array.iter ~f args in
-
-  eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
- *)
-
-(***)
-
 let string_concat_w_sep_char ~sep s1 s2 =
   let l1 = String.length s1 in
   let l2 = String.length s2 in
@@ -1699,7 +1672,7 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
 
   let (f_tbl,s_tbl,z_tbl) = (FloatHashtbl.create 9, StringHashtbl.create 9, ZHashtbl.create 9) in
 
-  let acc = ref [] in
+  let acc     = ref [] in
   let add f a = acc := (map_el f a) :: !acc in
 
   let add_s s n = let k = string_concat_w_sep_char  ~sep:'/' s (string_of_int n) in
@@ -1707,16 +1680,15 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
   and add_f f   = if  FloatHashtbl.maybe_add f_tbl f () then 0 |> add (`Float f)
   and add_z z   = if      ZHashtbl.maybe_add z_tbl z () then 0 |> add (`Int   z) in
 
-  let rec f t = let  t = pl_deref_maybe_marked t in
-                if   t |> plTerm_is_marked then ()
-                else match t with
-                     | #is_mutable_var   -> ()
-                     | `Int z            -> add_z z
-                     | `Float f          -> add_f f
-                     | #is_callable as t -> functor_and_args_and_arity_of_callable t
-                                            |> fun (s,args,n) -> add_s s n;
-                                                                 t |> mark;
-                                                                 Array.iter ~f args in
+  let rec f t = match pl_deref_maybe_marked t with
+                | t when plTerm_is_marked t -> ()
+                | #is_mutable_var   -> ()
+                | `Int z            -> add_z z
+                | `Float f          -> add_f f
+                | #is_callable as t -> functor_and_args_and_arity_of_callable t
+                                       |> fun (s,args,n) -> add_s s n;
+                                                            t |> mark;
+                                                            Array.iter ~f args in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
