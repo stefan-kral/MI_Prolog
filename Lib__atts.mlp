@@ -281,10 +281,18 @@ maintain a mask of all modules being used for attvars (int63)
   NondetPredV_of_DetPred_2(put_atts);;
   NondetPredV_of_NondetPred_2(get_atts);;
  *)
+  (* Runtime get_atts/2 and put_atts/2. Normally these calls are rewritten away
+     by goal-expansion (aux__lower_atts_spec at compile time). This fallback is
+     reached when the call was NOT expanded -- a `:- Goal` directive, a top-level
+     goal, or a dynamically constructed goal. We lower the AccessSpec with the
+     SAME aux__lower_atts_spec and execute the resulting primitive goal: correct,
+     only less efficient (the index is resolved per call instead of inlined). *)
   NondetPred_2(get_atts,v,att)
-    failwith "get_atts";;
+    let goal = aux__lower_atts_spec ~me ~m:ctx.source_module.name ~op:`Get (pl_get_var ~me v) att in
+    alt |> pl__call_1 ~me [| goal |] ctx cc;;
   NondetPred_2(put_atts,v,att)
-    failwith "put_atts";;
+    let goal = aux__lower_atts_spec ~me ~m:ctx.source_module.name ~op:`Put (pl_get_var ~me v) att in
+    alt |> pl__call_1 ~me [| goal |] ctx cc;;
   NondetPredV_of_NondetPred_2(put_atts);;
   NondetPredV_of_NondetPred_2(get_atts);;
 
