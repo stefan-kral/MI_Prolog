@@ -6294,19 +6294,9 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     with DetSuccess       -> alt |> cc
        | Failure          -> alt |> plFail
        | CutTo(lvl,ccn,altn) ->
-          Printf.printf "caught cutto %d, alt1.depth = %d, alt.depth = %d\n" lvl alt1.depth alt.depth;
-          (*Printf.printf "  cc = 0x%x, cc1 = 0x%x, ccn = 0x%x\n" (Obj.magic cc:int) (Obj.magic cc1:int) (Obj.magic ccn:int); *)
-
-          (*          do_raise_DetSuccess := false;  *)
-
           if lvl < alt.depth then raise (CutTo(lvl,ccn,altn));
-          (*        if lvl < alt.depth then raise (CutTo(lvl,ccn,altn)); *)
-(*          if !active then
-            if cc1 == ccn then innerloop cc  alt0
-            else               innerloop ccn (if altn == alt1 then alt0 else altn)
-          else *)
-          if cc1 == ccn then (print_endline "1"; cc  alt0)
-          else               (print_endline "2"; innerloop ccn (if altn == alt1 then alt0 else altn))
+          if cc1 == ccn then cc  alt0
+          else               innerloop ccn (if altn == alt1 then alt0 else altn)
        | exn when !active -> exn |> recover_and_unify_or_reraise in
 
   innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
@@ -6791,6 +6781,51 @@ NondetPred_2(clause,head,body)
 
 (*  asserta/1, assertz/1  ______________________________________________________  8.9.1, 8.9.2  *)
 
+(* lower a SICStus-style attribute access spec to the index-based primitives.
+   `op` is `Get (get_atts/2) or `Put (put_atts/2). the spec grammar is
+
+       Spec ::=  +Attr  |  -Attr  |  Attr  |  [ Spec, ... ]
+
+   a list lowers to a LEFT-TO-RIGHT conjunction (so, for a repeated attribute,
+   the last spec wins). the attribute functor's index is resolved HERE, at
+   compile time, via `all_attribute_indices`. an undeclared attribute, a
+   variable (non-static) spec, or a non arity-1 attribute is a clear error:
+   an attribute must be declared (`:- attribute f/1`) before it is used. *)
+let aux__lower_atts_spec ~me ~(m:string) ~op v spec =
+  let lookup_index f a =
+    match Hashtbl.find_opt all_attribute_indices (m,f,a) with
+    | Some ix -> ix
+    | None    -> failwithf
+        "get_atts/put_atts: attribute %s:%s/%d is not declared (declare it with `:- attribute %s/1` before use)"
+        m f a f in
+  let leaf ~add t =
+    match pl_deref t with
+    | `Compound1(f, value) ->
+       let ix = plIntTerm (lookup_index f 1) in
+       (match op, add with
+        | `Get, true  -> pl_compound3 "get_att1"   v ix value
+        | `Get, false -> pl_compound2 "absent_att" v ix
+        | `Put, true  -> pl_compound3 "put_att1"   v ix value
+        | `Put, false -> pl_compound2 "del_att"    v ix)
+    | #is_var ->
+       failwithf "get_atts/put_atts: attribute spec must be statically known (got a variable)"
+    | other ->
+       failwithf "get_atts/put_atts: unsupported attribute spec %s (expected a declared arity-1 attribute, optionally under +/-)"
+         (!plRef_writeq_to_string other) in
+  let rec conj_list = function
+    | []      -> `Atom "true"
+    | [g]     -> g
+    | g :: gs -> pl_Comma g (conj_list gs) in
+  let rec lower spec =
+    match pl_deref spec with
+    | #is_var                        -> failwithf "get_atts/put_atts: attribute spec must be statically known (got a variable)"
+    | #is_Nil                        -> `Atom "true"
+    | (`List(_,_) | `Cons(_,_)) as l -> conj_list (List.map ~f:lower (getList_of_plList ~me l))
+    | `Compound1("+", inner)         -> leaf ~add:true  inner
+    | `Compound1("-", inner)         -> leaf ~add:false inner
+    | inner                          -> leaf ~add:true  inner in
+  lower spec;;
+
 let aux__expand_goal ~sm ~me goal =
   let rec loop ~sm x =
     match pl_deref x with
@@ -6825,8 +6860,6 @@ let aux__expand_goal ~sm ~me goal =
                    (*                   print_endline (Printf.sprintf "innerloop caught cutto: depth %d" dep); *)
                    innerloop cc cp in
          innerloop (pl__call_if_exists_else_fail ~me:k__toplevel_0 ("goal_expansion",5) [| (c:>plTerm); plNIL; plAtom (sm.name); nu; plNIL |] {source_module = sm; cut_parent=alt1} (fun _ ->
-                        Printf.printf "expanded %s => %s\n" (!plRef_writeq_to_string c) (!plRef_writeq_to_string nu);
-                        (*                             print_endline "b4 copy"; *)
                         let cpy = pl_deep_copy nu in
                         (*                             print_endline "az copy"; *)
 
@@ -6858,30 +6891,11 @@ let aux__expand_goal ~sm ~me goal =
             | Some(_,_,_,(Built_in props | General(props,_))) ->
                let c = (match props.pp_imported_from with
                         | Some("atts") ->
-                           let lookup_index m f a =
-                             match Hashtbl.find_opt all_attribute_indices (m,f,a) with
-                             | Some x -> x
-                             | None   -> failwithf "!! index not found for attrib %s:%s/%d !!\n" m f a in
-                           let m = sm.name in
                            (match c with
-                            | `Compound2("get_atts",v,`Compound1("-",`Compound1(f,_))) ->
-                               let ix = lookup_index m f 1 in
-                               `Compound2("absent_att",v,plIntTerm ix)
-                            | `Compound2("put_atts",v,`Compound1("-",`Compound1(f,_))) ->
-                               let ix = lookup_index m f 1 in
-                               pl_compound2 "del_att" v (plIntTerm ix)
-                            | `Compound2("get_atts",v,`Compound1("+",`Compound1(f,x))) ->
-                               let ix = lookup_index m f 1 in
-                               pl_compound3 "get_att1" v (plIntTerm ix) x
-                            | `Compound2("get_atts",v,`Compound1(f,x)) ->
-                               let ix = lookup_index m f 1 in
-                               pl_compound3 "get_att1" v (plIntTerm ix) x
-                            | `Compound2("put_atts",v,`Compound1("+",`Compound1(f,x))) ->
-                               let ix = lookup_index m f 1 in
-                               pl_compound3 "put_att1" v (plIntTerm ix) x
-                            | `Compound2("put_atts",v,`Compound1(f,x)) ->
-                               let ix = lookup_index m f 1 in
-                               pl_compound3 "put_att1" v (plIntTerm ix) x
+                            | `Compound2("get_atts", v, spec) ->
+                               aux__lower_atts_spec ~me ~m:sm.name ~op:`Get v spec
+                            | `Compound2("put_atts", v, spec) ->
+                               aux__lower_atts_spec ~me ~m:sm.name ~op:`Put v spec
                             | c -> c)
                         | Some _ | None -> c) in
                c) in
