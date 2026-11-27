@@ -64,13 +64,13 @@ change can break.
   while touching (1),(5),(7),(8). (Debug `printf`s, commented-out blocks, the
   `catch/3` `DetSuccess` trick, …). The `/tmp` runtime path and the `mutarray`
   hack are already gone.
-- **(T) Test harness.** 🟢 STARTED & GREEN (d50d19b, fec0a22). `make test` runs a
-  shell runner (testing/run_tests.sh) over a curated suite and exits non-zero on
-  any failing directive. iso_13211-1_tests.pl now passes fully (the findall
-  type_error gap it surfaced is fixed). Next: add regression tests for this
-  session's fixes (findnsols, copy_term/findall, get_assoc/all_distinct,
-  bagof/setof, --goal, atts); later CI via GitHub Actions. (Also: Makefile has a
-  duplicate caml_lowlevel_aux_funs.o recipe — harmless warning, worth removing.)
+- **(T) Test harness.** 🟢 WORKING & GREEN. `make test` runs a shell runner
+  (testing/run_tests.sh) over a curated suite and exits non-zero on any failing
+  directive. Suite: iso_13211-1_tests.pl + regression files regr_findnsols.pl,
+  regr_lists_assoc_bagof.pl, regr_clpz.pl (findnsols, get_assoc/put_assoc,
+  bagof/setof, clpz arithmetic/all_distinct/copy_term-findall/circuit). All pass.
+  Next: CI via GitHub Actions running `make test`; add CLI exit-code checks
+  (--goal) to the runner; grow coverage as bugs are fixed.
 
 ## Dependencies at a glance
 
