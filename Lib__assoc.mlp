@@ -155,11 +155,15 @@ end = struct
   NondetPred_3(get_assoc,key,assoc,value)
     let rec loop x =
       match pl_get_nonvar ~me x with
-      | `CompoundN("a",[| k;v;l;r |])       -> (match plTermCompare k key with
-                                                | 0 -> v
-                                                | c -> loop (if c < 0 then l else r))
-      | `Pair(k,v) when plIdenticalTo key k -> v
-      | ___________________________________ -> raise Exit in
+      (* BST invariant (see aux__put_assoc / put_assoc): keys < node key go left,
+         keys > node key go right. compare must be `plTermCompare key k` (search
+         key vs node key), not the reverse -- otherwise the wrong subtree is
+         searched and lookups spuriously fail. *)
+      | `CompoundN("a",[| k;v;l;r |])          -> (match plTermCompare key k with
+                                                   | 0 -> v
+                                                   | c -> loop (if c < 0 then l else r))
+      | `Pair(k,v) when plTermCompare key k = 0 -> v
+      | ____________________________________    -> raise Exit in
     alt |> match loop assoc with
            | v              -> plUnify value v cc
            | exception Exit -> plFail;;
