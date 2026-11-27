@@ -1,0 +1,28 @@
+name: CI
+
+# Only on pushes to main (no pull requests, no other branches).
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5.4"
+
+      - name: Install dependencies (zarith, cppo)
+        run: opam install -y zarith cppo
+
+      - name: Build native binary
+        run: opam exec -- make MI_Pl.opt
+
+      - name: Run test suite (make test)
+        run: opam exec -- make test
