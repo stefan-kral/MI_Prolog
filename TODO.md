@@ -55,11 +55,11 @@ change can break.
       clpz's own goal_expansion rules (cis, ==) don't apply to directive goals.
       SWI/SICStus do expand directives -- arguably a gap. (get_atts/put_atts no
       longer affected thanks to the runtime fallback.)
-    * verify_attributes/3 DISPATCH is still deferred: `:- attribute` adds the
-      module to all_modules_with_attributes only at end-of-consult (so that
-      verify_attributes/3 may be defined after the declaration). Effect: a hook
-      doesn't fire for unifications in the declaring file's own directives --
-      rare; would need a lazy verify_attributes lookup to make immediate.
+    * ✅ verify_attributes/3 dispatch is now immediate too (6173a37): the module
+      is registered at `:- attribute` time with a self-resolving verify ref
+      (looked up + cached on first verify), so a hook fires even in the declaring
+      file's own directives, with no per-binding cost. Was a silent wrong result
+      (constraint not enforced). regr_atts.pl now covers the rejection path.
   - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
   ↔ (1),(8),(6).
 - **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
