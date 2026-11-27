@@ -49,3 +49,7 @@ _build/
 
 # Generated: bootstrap Prolog sources embedded into the binary
 /bootstrap_prolog.inc.ml
+
+# Python bytecode (rlwrap filter)
+__pycache__/
+*.pyc

@@ -1,0 +1,24 @@
+argv
+bounded
+char_conversion
+debug
+dialect
+discontiguous_warnings
+double_quotes = chars codes atom
+fileerrors
+integer_rounding_function
+legacy_char_classification
+max_arity
+max_tagged_integer
+min_tagged_integer
+occurs_check = error fail skip
+os_argv
+print_write_options
+quoted_charset
+redefine_warnings
+single_var_warnings = on off
+syntax_errors
+toplevel_print_anon = true false
+toplevel_print_options
+typein_module
+unknown = error fail warning

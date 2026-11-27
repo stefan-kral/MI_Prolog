@@ -1,0 +1,40 @@
+#!/bin/sh
+# start_mi [args...] -- MI-Prolog under rlwrap: line editing, history (up/down,
+# Ctrl-R) and context-aware TAB completion (see .rlwrap_filter.py). All args are
+# passed through to MI_Pl unchanged, so e.g.  ./tools/rlwrap/start_mi myfile.pl
+#
+# Regenerate the auto-derived completion data after changing builtins/ops/flags:
+#   sh tools/rlwrap/gen_data.sh
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+MI="$DIR/../../MI_Pl"            # the native binary (symlink to MI_Pl.opt)
+
+[ -x "$MI" ] || { echo "start_mi: $MI not found -- run 'make' first" >&2; exit 1; }
+
+# No rlwrap? Still run MI_Pl, just without the comfort.
+if ! command -v rlwrap >/dev/null 2>&1; then
+  echo "start_mi: rlwrap not installed -- running MI_Pl directly (no line editing)" >&2
+  exec "$MI" "$@"
+fi
+
+# Context-aware TAB completion needs rlwrap's python filter library + python3;
+# without them we fall back to plain word completion from .rlwrap_completions.
+FILTER=
+RLW=$(command -v rlwrap)
+for b in "$RLW" "$(readlink -f "$RLW" 2>/dev/null)"; do
+  [ -n "$b" ] && [ -f "$(dirname "$b")/../share/rlwrap/filters/rlwrapfilter.py" ] && FILTER=y
+done
+[ -f /usr/share/rlwrap/filters/rlwrapfilter.py ] && FILTER=y
+if [ -n "$FILTER" ] && command -v python3 >/dev/null 2>&1; then
+  FILTER="$DIR/.rlwrap_filter.py"
+else
+  FILTER=
+fi
+
+# -b: only these chars (and whitespace) break words, so =:= =.. \== stay whole
+#     words; the filter re-splits the last token itself.
+# -A: keep rlwrap's own ANSI handling out of the way of coloured output.
+# -a: always use the line editor.  -e '': empty substitute prompt.
+exec rlwrap -A -a -e '' -b "(){}[],;|!'\"%" \
+  -f "$DIR/.rlwrap_completions" ${FILTER:+-z "$FILTER"} \
+  "$MI" "$@"

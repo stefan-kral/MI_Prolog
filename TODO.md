@@ -94,6 +94,13 @@ change can break.
 - **(3) Top level.** REPL robustness/UX: error recovery, cross-line operator
   parsing (wobbles non-tty), answer display. _Size M, risk low. Mostly
   standalone._
+  - ✅ Comfort: `tools/rlwrap/` adds an rlwrap toplevel (`start_mi`) with line
+    editing, history and context-aware TAB completion; `gen_data.sh` regenerates
+    the ops/predicates/flags data from the binary. See its README.
+  - WART found there: `MI_Pl` dumps a `PROFILING DATA` block to **stdout** at
+    exit whenever an internal counter exceeds 5 (MI_Pl.mlp at_exit, ~10792), so
+    any non-trivial `--goal` batch run pollutes stdout. Worth gating behind a
+    flag (off by default).
 
 ## Hygiene (rides along with everything)
 
