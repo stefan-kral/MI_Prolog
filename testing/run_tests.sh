@@ -23,7 +23,10 @@ BIN="${MI_PL:-./MI_Pl.opt}"
 if [ "$#" -gt 0 ]; then
     FILES="$*"
 else
-    FILES="testing/iso_13211-1_tests.pl"
+    FILES="testing/iso_13211-1_tests.pl \
+           testing/regr_findnsols.pl \
+           testing/regr_lists_assoc_bagof.pl \
+           testing/regr_clpz.pl"
 fi
 
 if [ ! -x "$BIN" ]; then
