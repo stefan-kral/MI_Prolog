@@ -1487,36 +1487,6 @@ let pl_copy_term_DAG_NU ~map x : plTerm =
 
 let pl_copy_term = pl_copy_term_DAG_NU;;
 
-
-(*
-  DELit
-  module Seen = Hashtbl.Make (struct
-  type t = plTerm
-  let equal = ( == )
-  let hash x = Hashtbl.hash_param 1 1 x
-end)
-
-let pl_copy_term ~map x : plTerm =
-  let tbl = Seen.create 11 in
-  let rec f t =
-    let t = pl_deref t in
-    match Seen.find_opt tbl t with
-    | Some x -> x
-    | None -> (match t with
-               | `Int x            -> `Int x          (* perform actual copy here *)
-               | #is_atomic        -> t               (* don't copy other atomics *)
-               | #is_mutable       -> INVALID_ARG
-               | #is_var      as v -> map v
-               | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
-               | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
-               | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
-               | `Compound1(s,x)   -> let x = f x in `Compound1(s,x)
-               | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
-               | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs))
-              |> fun x -> Seen.add tbl t x;
-                          x in
-  f (x:>plTerm);;
- *)
 (***)
 
 let pl_is_ground (x:plTerm) : bool =
@@ -5049,12 +5019,6 @@ let rec plUnify_generic ~occ_chk x1 x2 cc alt =
     | (((#is_Chars | #is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
      alt |> plUnify_PlainVar_with_atomic_or_AttVar p q cc
 
-
-(*DELit
-  | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_AttVar) as q))
-    | (((#is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
-     alt |> plUnify_PlainVar_with_atomic_or_AttVar p q cc
- *)
   | (#is_PlainVar as p), q | q, (#is_PlainVar as p) ->
      if   maybe_do_occurs_check ~occ_chk p q
      then alt |> pl_bind_var_to_varfree p q cc
