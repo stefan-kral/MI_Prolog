@@ -1,5 +1,6 @@
 (*
-maybe add module?
+
+  maybe add module?
 
 
         gnu
@@ -10568,9 +10569,9 @@ let rec main_loop () =
          plResetGlobalState ();
 
          (*         set__itimer_PROF__noerr 0.0; *)
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset ^ tl_bold); (* bold prompt, clears any prior colour *)
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_c_in); (* bold prompt, clears any prior colour *)
          print_string prompt;
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_c_in);  (* user input in blue *)
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset);  (* user input in blue *)
          flush stdout;
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
