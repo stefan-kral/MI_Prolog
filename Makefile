@@ -50,9 +50,6 @@ MI_Pl.ml: encode_date_time bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.m
 asm:	MI_Pl.ml
 	ocamlopt.opt -I +unix -Oclassic -nodynlink -S -c -I `ocamlfind query zarith` MI_Pl.ml
 
-caml_lowlevel_aux_funs.o: caml_lowlevel_aux_funs.c
-	gcc -O -c caml_lowlevel_aux_funs.c -I `ocamlc -where` -march=native
-
 MI_Pl.byte:	MI_Pl.ml
 	ocamlc -I +unix -I `ocamlfind query zarith` zarith.cma unix.cma caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.byte
 
