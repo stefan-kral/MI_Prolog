@@ -11,11 +11,10 @@ change can break.
 
 ## Foundation (cross-cutting — carries the rest)
 
-- **(1) Goal-expansion, done consistently.** `aux__expand_goal` (MI_Pl.mlp:6770)
-  tangles two concerns (the user `goal_expansion/5` dispatch and the built-in
-  `atts` rewrite), has a live debug `printf` (:6804), and rewrites only 6
-  hard-coded `get_atts`/`put_atts` forms (arity-1, no list specs) — everything
-  else falls through to the runtime stub. _Size M, risk medium. ↔ (5),(6),(8)._
+- **(1) Goal-expansion, done consistently.** ✅ DONE (cf63122). The atts rewrite
+  is now a clean internal lowering pass (`aux__lower_atts_spec`) separate from the
+  `goal_expansion/5` dispatch; full AccessSpec grammar (+/-/plain/lists), clear
+  errors, debug prints removed.
 - **(7) Straight-line builtin declarations.** One registration/calling-convention
   scheme instead of the macro zoo (`NondetPred_N`/`DetPred_N`/`SemidetPred_N`/
   `PlainNondetPred`, `R_NN_N`/`R_1x`/`R_01x`/`V_Nx`, `*V_of_*`,
@@ -31,11 +30,14 @@ change can break.
 - **(4) Prolog-level builtins, embedded cleanly.** A bootstrap/embedding path for
   builtins written in Prolog (e.g. `bagof/3`, `setof/3`; `bagof_setof.pl` in the
   root, see MI_Pl.mlp:7348). _Size M, risk medium. ↔ (8) + bootstrap._  **← START HERE**
-- **(5) Attributed variables (SICStus-style).** Infra present (`a_atts`,
-  `get_att1`/`put_att1`/`del_att`, `verify_attributes` design at :407,
-  `a_blocked`, `pl_wakeup_delayed`). Needs (1) completed + a `verify_attributes`
-  dispatch in `plUnify`'s `AV` case. Unblocks clpz / freeze / dif.
-  _Size M–L, risk medium. ↔ (1),(8),(6)._
+- **(5) Attributed variables (SICStus-style).** 🟡 MOSTLY WORKING (cf63122).
+  Direct use works: clpz arithmetic/domains/labeling/`#\=`/`all_distinct`/
+  `circuit/1` all compute. **Remaining gap: `findall`/`copy_term` does not
+  preserve attributes** — labeling attributed vars across a findall/copy_term
+  boundary is wrong (partial or no solutions). Needs attribute-aware copy_term
+  (project the constraints via `attribute_goals`/`verify_attributes` into the
+  copy). Also still open: `verify_attributes` dispatch in `plUnify`'s `AV` case
+  (for coroutining/freeze/dif beyond what clpz already exercises). ↔ (1),(8),(6).
 - **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
   `==`/`@<`/`compare`/`depth`/`dagsize` loop on cycles. Needs a visited-pair memo
   in those traversals. _Size L, risk high (hot compare/hash paths) — mostly
@@ -69,6 +71,9 @@ change can break.
 ```
 
 ## Recently done
+- (1) atts goal-expansion completed & detangled; clpz now computes (circuit/1
+  works); copy_term-of-attributes in findall is the remaining gap — cf63122
+- bagof/setof embedded at build time, work out of the box (4A) — 80b7cf2
 - Fixed `findnsols/4` (no spurious empty trailing batch) — 6ec181d
 - clpz loads without errors (atts registered, susi→si, blackboard order, mutarray→arg) — 9b9d18d
 - Runtime library path relative to executable (no more /tmp) — 348c0a5
