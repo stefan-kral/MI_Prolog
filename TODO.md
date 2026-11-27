@@ -64,9 +64,14 @@ change can break.
   while touching (1),(5),(7),(8). (Debug `printf`s, commented-out blocks, the
   `catch/3` `DetSuccess` trick, …). The `/tmp` runtime path and the `mutarray`
   hack are already gone.
-- **(T) Test harness.** `make test` driving `testing/iso_13211-1_tests.pl` +
-  `uwn_tests.pl`. Not originally on the list, but the enabler that de-risks
-  (6)/(7). _Size S–M, high leverage._
+- **(T) Test harness.** 🟡 STARTED (d50d19b). `make test` runs a shell runner
+  (testing/run_tests.sh) over a curated suite of directive-based test files and
+  exits non-zero on any failing directive. Currently runs iso_13211-1_tests.pl
+  (1 known gap: findall(_,4,_) should raise type_error(callable,4)). Next:
+  add regression tests for this session's fixes (findnsols, copy_term/findall,
+  get_assoc/all_distinct, bagof/setof, --goal, atts); decide fix-vs-xfail for
+  the ISO gap; later CI via GitHub Actions. (Also: Makefile has a duplicate
+  caml_lowlevel_aux_funs.o recipe — harmless warning, worth removing.)
 
 ## Dependencies at a glance
 
