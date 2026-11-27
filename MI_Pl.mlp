@@ -5487,7 +5487,6 @@ let pl__aux_sort_raw_2 ~me ~uniq = function
 let pl__aux_sort_2 ~me ~uniq xs0 =
   let xs0 = getList_of_plList ~me xs0 in
   let xs  = pl__aux_sort_raw_2 ~me ~uniq xs0 in
-  (*  DELit Printf.printf "sort: uniq = %s, len: %d->%d\n" (string_of_bool uniq) (List.length xs0) (List.length xs); *)
   plList_of_list xs;;
 
 (***)
@@ -5512,28 +5511,6 @@ let add_new_library_module_NU : source:pl_module_source -> string -> unit = fun 
 let predicate_is_exported = function
   | (_,_,_,General(props,_)) -> props.pp_bits land pl_pp__exported <> 0
   | (_,_,_, Built_in _)  -> false
-
-(** DELit
-let aux__transform_to_builtin ~me ~sm ~predicate =
-  (* not to be used directly. fails too often and raises not the right exceptions on errors... *)
-  let (sm,predInd) = maybe_override_source_module ~me ~sm predicate in
-  let m_src = sm in (* ctx.source_module in *)
-  let (f,a) as f_a = pl_get_predicate_indicator ~me predInd in
-
-  let force_export s_predicate =
-    match s_predicate with
-    | (f_nondet,opt_forms,f_dns,General(props,i)) ->
-       let ps = { pp_bits = props.pp_bits land (lnot pl_pp__interpreted)
-                                               lor pl_pp__built_in;
-                  pp_imported_from = None;
-                  pp_list = props.pp_list } in
-       PredIndHashtbl.replace all_builtins (f,a) (f_nondet,opt_forms,f_dns,Built_in(ps));
-       Some ()
-    | _ -> None in
-  match predicateTbl_find_opt m_src.preds f_a with
-  | None         -> None
-  | Some s_predi -> force_export s_predi;;
-*)
 
 
 (* like `aux__transform_to_builtin`, but registers the (interpreted) source
@@ -9709,14 +9686,7 @@ let replace_identical_by ~old_term ~new_term term =
     None <> (aux__export_to ~me ~sm ~predicate:m_pred_ind (pl_get_atom ~me dst));;
   SemidetPredV_of_SemidetPred_2(export_to);;
   NondetPredV_of_SemidetPred_2(export_to);;
-  (*
-    DELit
-  SemidetPred_1(transform_to_builtin, m_pred_ind)
-    let sm = ctx.source_module in
-        None <> (aux__transform_to_builtin ~me ~sm ~predicate:m_pred_ind);;
-  SemidetPredV_of_SemidetPred_1(transform_to_builtin);;
-  NondetPredV_of_SemidetPred_1(transform_to_builtin);;
- *)
+
   (* transform_to_builtin_as(+Module:Name/Arity, +NewName): promote the source
      predicate to a builtin under NewName/Arity (used by the bootstrap to turn
      $bagof_setof:setofX/3 into setof/3). *)
@@ -9916,8 +9886,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
       (src,fun () -> ()) in
 
 
-  let (src,maybe_reset) =
-    do_load file_name in
+  let (src,maybe_reset) = do_load file_name in
   let (src,maybe_reset) = (ref src),(ref maybe_reset) in
 
   let open Printf in
@@ -10733,21 +10702,6 @@ let main () =
    *)
   mi_maybe_show_info (fun () -> print_endline "main4 ()");
   if not TST_MI_FLAG(no_logo) then print_welcome_message ();
-
-  (*
-    let pid     = 4711 in (* Unix.getpid ()   in *)
-  let dir_nam = "/tmp/MI_Prolog" in
-  let () = Unix.(try mkdir dir_nam ~perm:0o755 with Unix_error(EEXIST,_,_) -> ()) in
-  let dir_nam_w_pid = Filename.concat dir_nam (string_of_int pid) in
-
-  let ret_code = Sys.command (Filename.quote_command "rm" ["-fr"; dir_nam_w_pid]) in
-  if  ret_code <> 0 then failwith "OJE!";
-  let () = Unix.mkdir dir_nam_w_pid ~perm:0o755 in
-  mi_tmp_dir_nam := dir_nam_w_pid;
-
-  mi_maybe_show_info (fun () -> printf "%% MI_process_id   = %d\n"   pid;
-  printf "%% MI_temp_dir     = '%s'\n" dir_nam_w_pid);
-  DELit *)
   
   mi_maybe_show_info (fun () ->
       let f x = if x then "" else "NO " in
