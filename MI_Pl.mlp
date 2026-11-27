@@ -10755,10 +10755,17 @@ let main () =
 
   List.iter ~f:(fun s ->
       let open Printf in
-      let rt = read_term_from_string ~me:k__toplevel_0 s in   (* this might raise an exception! *)
-      let goal = rt.read_term in
-
+      (* a `--goal G` may be given without the terminating full stop (e.g.
+         `--goal halt`); append one so it parses. parsing happens INSIDE the
+         try, so a malformed goal is reported, not left to crash the process. *)
+      let s = let last_non_ws =
+                let rec go i = if i < 0 then -1
+                               else match s.[i] with ' '|'\t'|'\n'|'\r' -> go (i-1) | _ -> i in
+                go (String.length s - 1) in
+              if last_non_ws >= 0 && s.[last_non_ws] = '.' then s else s ^ " ." in
       (try
+         let rt   = read_term_from_string ~me:k__toplevel_0 s in
+         let goal = rt.read_term in
          let sm = lookup_module !plFlag__typein_module |> get_option ~me:"main startup" in
          let alt000 = make_alt000 () in
          let ctx = { source_module = sm; cut_parent = alt000 } in
