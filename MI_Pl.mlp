@@ -7409,20 +7409,27 @@ NondetPred_4(findnsols,n,template,goal,instances)
        let p_0 = prepare_for_execution ~me ~ctx (pl_maybe_Comma residue goal) in
        let (acc,n_rem) = (ref [], ref n) in
 
-       (* with `return_and_reset_acc` order matters: first, we preserve the original values.
-        * then, we clear `acc` and reset its item count `n_rem`. last, we return the values. *)
-       let return_and_reset_acc alt = let values = plList_of_rev_list !acc in
-                                      acc   := [];
-                                      n_rem := n;
-                                      alt |> plUnify_no_occ_chk instances values cc in
+       (* `deliver` order matters: first preserve the collected values, then clear
+        * `acc` and reset its item count `n_rem`, last return (unify) the values. *)
+       let deliver alt = let values = plList_of_rev_list !acc in
+                         acc   := [];
+                         n_rem := n;
+                         alt |> plUnify_no_occ_chk instances values cc in
 
-       let alt0 = alt                                         (* `alt0`: original choicepoint   *)
-       and alt1 = alt |> plPushAlt return_and_reset_acc in    (* `alt1`: for collecting answers *)
+       (* `final` is reached by backtracking once the goal is exhausted. it delivers
+        * the trailing partial batch -- but ONLY when non-empty, so a solution count
+        * that is an exact multiple of `n` does not yield a spurious [] batch (and a
+        * goal with no solutions at all makes findnsols/4 fail). *)
+       let final alt = match !acc with
+                       | [] -> alt |> plFail
+                       | _  -> deliver alt in
 
-       let ctx = { ctx with cut_parent = alt1 } in       (* never cut thru `alt1 `(findnsols/4) *)
+       let alt1 = alt |> plPushAlt final in              (* `alt1`: barrier below the goal      *)
+
+       let ctx = { ctx with cut_parent = alt1 } in       (* never cut thru `alt1` (findnsols/4) *)
        alt1 |> p_0 ctx (fun alt -> acc := plCopyTerm template :: !acc;   (* copy and add answer *)
                                    if   decr_and_get_int n_rem <= 0      (* chunk size reached? *)
-                                   then return_and_reset_acc (if alt != alt1 then alt else alt0)
+                                   then deliver alt   (* full batch; keep goal's choicepoints live *)
                                    else alt |> plFail);;
 
 
