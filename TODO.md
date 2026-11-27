@@ -70,10 +70,24 @@ change can break.
       (constraint not enforced). regr_atts.pl now covers the rejection path.
   - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
   ↔ (1),(8),(6).
-- **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
-  `==`/`@<`/`compare`/`depth`/`dagsize` loop on cycles. Needs a visited-pair memo
-  in those traversals. _Size L, risk high (hot compare/hash paths) — mostly
-  isolated._
+- **(2) Cyclic terms.** DECISION: occurs_check stays `error` by default (sound
+  `=`, no cycles, no hangs); the invariant "every term is acyclic" is documented.
+  `occurs_check=skip` is kept but marked EXPERIMENTAL (it allows rational trees
+  but the engine doesn't fully support them -- see below).
+  - ✅ `cyclic_term/1` + `acyclic_term/1` now REALLY implemented (grey/black DFS,
+    reuses the mark-bit machinery; terminates on cycles, doesn't mistake a shared
+    acyclic DAG for a cycle). Under the default they are the trivial true/false;
+    they tell the truth under `skip`. Regr: testing/regr_cyclic.pl. cyclic_term/1
+    is now a global built-in (T/X/Y), parallel to acyclic_term/1; removed clpz's
+    obsolete `use_module(library(prolog),[cyclic_term/1])`.
+  - Still OPEN for full rational-tree support (only needed if `skip` becomes
+    supported): unification of two distinct cyclic terms LOOPS (hot path; needs a
+    visited-pair memo -- hard/risky); `==`/`@<`/`compare` need a total order on
+    rational trees (no ISO standard -- hard); `write`/`copy_term`/`depth` need
+    cycle-aware traversal (medium). `term_variables` is already cycle-safe.
+  - LATENT (noticed here): `use_module(library(prolog), [SomeBuiltin])` trips the
+    `ensure_compatible` assertion (MI_Pl.mlp aux__export_to) -- importing a
+    built-in from library(prolog) should be a harmless no-op, not a crash.
 - **(9) Reload / loading-with-errors.** Today a load aborts on the first bad
   directive. Want per-clause/directive error isolation + report + continue, and
   reload = retract old clauses. _Size M. ↔ (3),(8)._

@@ -136,7 +136,8 @@ safe_queens([Q|Qs], Q0, D0) :-
 
 :- use_module(library(mutable)). % not with SICStus!
 
-:- use_module(library(prolog), [cyclic_term/1]).  % only with MI-Prolog
+% cyclic_term/1 is a global built-in in MI-Prolog (like acyclic_term/1), so it
+% needs no import. (It used to be imported from library(prolog) here.)
 
 :- use_module(library(xclpz)). % only with MI-Prolog
 

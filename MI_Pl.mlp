@@ -1892,8 +1892,40 @@ let pl__UnknownPredicate ~me (f:string) (a:int) (ctx:pl_context) (_:pl_cont) (al
 
 let pl0_is_bigint = function #no_integer -> false | `Int z -> not (z_fits_int z)   [@@inline]
 
-let pl_is_acyclic_term _ = true   [@@inline]
-let pl_is_cyclic_term _ = false   [@@inline]
+(* cyclic_term/1 and acyclic_term/1: real cycle detection by a DFS with
+   grey/black marking -- grey (1) = node currently on the DFS path, black (2) =
+   node fully explored and found acyclic. Reaching a grey node again is a back
+   edge, i.e. a cycle; black nodes (shared-but-acyclic subterms) are skipped, so
+   structure sharing is NOT mistaken for a cycle. Reuses the same mark-bit
+   machinery (and C unmark) as pl_term_variables / dagsize, so it terminates on
+   cyclic terms rather than looping.
+
+   INVARIANT: under the default occurs_check=error a cyclic term can never be
+   created, so this always returns false (acyclic_term always true). It only does
+   anything once occurs_check is set to `skip' (experimental -- see
+   set_prolog_flag, where that flag is documented as such). *)
+let pl_is_cyclic_term (x:plTerm) : bool =
+  let exception Found_cycle in
+  let marked  = ref [] in
+  let grey  x = marked := x :: !marked; plTerm_mark x 1 in
+  let black x = plTerm_set_mark x 2 in
+  let rec f t =
+    let t = pl_deref_maybe_marked t in
+    if   plTerm_is_marked t
+    then (if plTerm_get_mark t = 1 then raise Found_cycle)   (* grey -> back edge *)
+    else match t with
+         | #is_atomic_mutable  -> ()
+         | #is_Chars           -> ()
+         | #is_var             -> ()
+         | `Compound1(_,a)     -> grey t; f a;                     black t
+         | `Pair(a,b) | `Cons(a,b)
+           | `Compound2(_,a,b) -> grey t; f a; f b;                black t
+         | `List(a,xs)         -> grey t; List.iter ~f (a::xs);    black t
+         | `CompoundN(_,xs)    -> grey t; Array.iter ~f xs;        black t in
+  eval_and_finally_unmark_plTermList
+    (fun x -> try f x; false with Found_cycle -> true) (x:>plTerm) marked Fun.id;;
+
+let pl_is_acyclic_term (x:plTerm) : bool = not (pl_is_cyclic_term x)
 
 let pl0_is_char = function `Atom s  -> String.length s = 1
                          | #no_Atom -> false
@@ -6316,7 +6348,7 @@ NondetPredV_of_SemidetPred_2(subsumes_term);;
 #define T(t)    SemidetPred_1(t,x)  CONCAT(pl_is_,t) x;; \
                 SemidetPredV_of_SemidetPred_1(t);;       \
                 NondetPredV_of_SemidetPred_1(t);;
-  T(acyclic_term) T(atom) T(atomic) T(callable) T(compound)
+  T(acyclic_term) T(cyclic_term) T(atom) T(atomic) T(callable) T(compound)
   T(float) T(ground) T(integer) T(nonvar) T(number) T(var)
 #undef T
 
@@ -8187,6 +8219,12 @@ DetPred_2(set_prolog_flag,flag,value)
          | "double_quotes"      , `Atom "codes"   -> plFlag__double_quotes := DQ_Codes
          | "double_quotes"      , `Atom "atom"    -> plFlag__double_quotes := DQ_Atom
          | "occurs_check"       , `Atom "fail"    -> plFlag__occurs_check := OC_Fail
+         (* `skip' is EXPERIMENTAL: it disables the occurs-check, so `X = f(X)'
+            succeeds and builds a cyclic (rational) term. Cycle detection
+            (cyclic_term/1, acyclic_term/1) is honest under it, but the engine
+            does NOT yet support rational trees generally -- unification of two
+            distinct cyclic terms, and (==)/2, compare/3, write/1, ... can loop.
+            Default (and supported) is `error', which keeps every term acyclic. *)
          | "occurs_check"       , `Atom "skip"    -> plFlag__occurs_check := OC_Skip
          | "occurs_check"       , `Atom "error"   -> plFlag__occurs_check := OC_Error
          | "single_var_warnings", `Atom "on"      -> SET_MI_FLAG(single_var_warnings)
@@ -8230,7 +8268,7 @@ NondetPredV_of_SemidetPred_0(fail);;
 NondetPredV_of_SemidetPred_0(at_end_of_stream);;
 
 #define X(x) NondetPredV_of_SemidetPred_1(x);;
-  X(at_end_of_stream) X(acyclic_term) X(atom) X(atomic) X(callable) X(compound) X(float)
+  X(at_end_of_stream) X(acyclic_term) X(cyclic_term) X(atom) X(atomic) X(callable) X(compound) X(float)
   X(ground) X(integer) X(nonvar) X(number) X(var)
 #undef X
 
@@ -8786,6 +8824,7 @@ let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
   Y(var,1)
   Y(compound,1)
   Y(acyclic_term,1)
+  Y(cyclic_term,1)
 
   Y(current_char_conversion,2)
   Y(subsumes_term,2)
@@ -9412,10 +9451,8 @@ end = struct
   SemidetPred_0(didio)   GET_DID_IO_FLAG;;
   SemidetPredV_of_SemidetPred_0(didio);;
   NondetPredV_of_SemidetPred_0(didio);;
-
-  SemidetPred_1(cyclic_term,_)   false;;
-  SemidetPredV_of_SemidetPred_1(cyclic_term);;
-  NondetPredV_of_SemidetPred_1(cyclic_term);;
+  (* cyclic_term/1 is defined with the type-testing predicates (see T(...) above)
+     and registered via Y(cyclic_term,1), parallel to acyclic_term/1. *)
 
   NondetPred_2(var_id,v,id)
     let v = pl_get_var ~me v in
@@ -10259,7 +10296,7 @@ NondetPredV_of_NondetPred_1(do_compile);;
 
     !registering_actions |> List.iter ~f:(fun f -> f ());
 
-    R_01x(didio,0); R_1x(doio,0); R_01x(cyclic_term,1);
+    R_01x(didio,0); R_1x(doio,0);
     R_01x(attvar,1); R_01x(plainvar,1); R_NN(attribute_goal,2); R_NN(project_attributes,2);
     R_NN(nondet_nop,0); R_1x(det_nop,0); R_01x(semidet_nop,0); R_NN(meta_nop,1); R_1x(trail_nop,0);
     (*    R_NN(cause_c_stack_overflow,0); *)

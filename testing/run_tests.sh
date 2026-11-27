@@ -32,12 +32,8 @@ fi
 
 FAIL_RE='! goal FAILED|raised EXN|! bad goal|camlEXN|Fatal error'
 
-# count_fails FILE  ->  prints the failure count; leaves matching lines in $LAST_FAILS
-count_fails() {
-    _out=$("$BIN" -noinfo -nologo --goal "['${1%.pl}'], halt" 2>&1)
-    LAST_FAILS=$(printf '%s\n' "$_out" | grep -E "$FAIL_RE")
-    printf '%s\n' "$_out" | grep -cE "$FAIL_RE" || true
-}
+# run_file FILE  ->  echoes the binary's combined stdout+stderr for that test file
+run_file() { "$BIN" -noinfo -nologo --goal "['${1%.pl}'], halt" 2>&1; }
 
 if [ "$#" -gt 0 ]; then
     FILES="$*"
@@ -47,7 +43,8 @@ else
            testing/regr_findnsols.pl \
            testing/regr_lists_assoc_bagof.pl \
            testing/regr_clpz.pl \
-           testing/regr_atts.pl"
+           testing/regr_atts.pl \
+           testing/regr_cyclic.pl"
     XFAIL_FILES="testing/xfail_clpz_findall_all_distinct.pl"
 fi
 
@@ -58,12 +55,13 @@ echo "running tests with $BIN"
 for f in $FILES; do
     if [ ! -f "$f" ]; then printf '  SKIP  %s (not found)\n' "$f"; continue; fi
     n_files=$((n_files + 1))
-    fails=$(count_fails "$f")
+    out=$(run_file "$f")
+    fails=$(printf '%s\n' "$out" | grep -cE "$FAIL_RE" || true)
     if [ "$fails" -eq 0 ]; then
         printf '  ok    %s\n' "$f"
     else
         printf '  FAIL  %s  (%s failing directive(s))\n' "$f" "$fails"
-        printf '%s\n' "$LAST_FAILS" | sed 's/^/          /'
+        printf '%s\n' "$out" | grep -E "$FAIL_RE" | sed 's/^/          /'
         total_fail=$((total_fail + fails))
     fi
 done
@@ -71,7 +69,8 @@ done
 xpass=0
 for f in $XFAIL_FILES; do
     [ -f "$f" ] || continue
-    fails=$(count_fails "$f")
+    out=$(run_file "$f")
+    fails=$(printf '%s\n' "$out" | grep -cE "$FAIL_RE" || true)
     if [ "$fails" -gt 0 ]; then
         printf '  xfail %s  (%s known failure(s))\n' "$f" "$fails"
     else
