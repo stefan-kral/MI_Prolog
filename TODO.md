@@ -97,10 +97,10 @@ change can break.
   - ✅ Comfort: `tools/rlwrap/` adds an rlwrap toplevel (`start_mi`) with line
     editing, history and context-aware TAB completion; `gen_data.sh` regenerates
     the ops/predicates/flags data from the binary. See its README.
-  - WART found there: `MI_Pl` dumps a `PROFILING DATA` block to **stdout** at
-    exit whenever an internal counter exceeds 5 (MI_Pl.mlp at_exit, ~10792), so
-    any non-trivial `--goal` batch run pollutes stdout. Worth gating behind a
-    flag (off by default).
+  - ✅ WART fixed: `MI_Pl` used to dump a `PROFILING DATA` block to stdout at
+    exit (MI_Pl.mlp at_exit, ~10792) whenever a counter exceeded 5, polluting any
+    non-trivial `--goal` run. Now commented out. (`gen_data.sh` still strips it
+    defensively, in case of an older binary.)
 
 ## Hygiene (rides along with everything)
 

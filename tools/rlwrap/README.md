@@ -55,6 +55,6 @@ contexts; harmless if a feature is absent).
 - Library predicates in `.rlwrap_completions` (append, maplist, …) complete
   *without* the opening `(`, because `.rlwrap_predicates` holds only built-in
   arities. A curated arity supplement for the common ones would fix the polish.
-- `MI_Pl` dumps a `PROFILING DATA` block to **stdout** at exit once any internal
-  counter exceeds 5; `gen_data.sh` strips it. (Arguably a wart worth silencing
-  by default in the engine.)
+- `gen_data.sh` defensively strips a `PROFILING DATA` block from the binary's
+  output. The engine used to dump it to stdout at exit; that is now commented
+  out, so the strip is just a safety net for older binaries.
