@@ -8808,23 +8808,12 @@ let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
                                          CONCAT4(plS__,ml,_,a) \
                                          STRINGIFY(CONCAT4(plSx__,ml,_,a)) pl a;;
 #define Y(ml,a) X(ml,STRINGIFY(ml),a)
+  Y(at_end_of_stream,0) Y(at_end_of_stream,1)
+  Y(false,0) Y(fail,0)
 
-  Y(at_end_of_stream,0)
-  Y(false,0)
-  Y(fail,0)
-
-  Y(at_end_of_stream,1)
-  Y(atom,1)
-  Y(atomic,1)
-  Y(float,1)
-  Y(ground,1)
-  Y(integer,1)
-  Y(nonvar,1)
-  Y(number,1)
-  Y(var,1)
-  Y(compound,1)
-  Y(acyclic_term,1)
-  Y(cyclic_term,1)
+  Y(atom,1) Y(atomic,1) Y(float,1) Y(integer,1) Y(compound,1) Y(number,1)
+  Y(nonvar,1) Y(var,1) Y(ground,1) 
+  Y(acyclic_term,1) Y(cyclic_term,1)
 
   Y(current_char_conversion,2)
   Y(subsumes_term,2)
@@ -8832,7 +8821,6 @@ let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
   X(Term_LT ,"@<" ,2)   X(Term_LEQ,"@=<" ,2)   X(Arith_LT ,"<"  ,2)   X(Arith_LEQ,"=<"  ,2)
   X(Term_EQ ,"==" ,2)   X(Term_NEQ,"\\==",2)   X(Arith_EQ ,"=:=",2)   X(Arith_NEQ,"=\\=",2)
   X(Term_GEQ,"@>=",2)   X(Term_GT ,"@>"  ,2)   X(Arith_GEQ,">=" ,2)   X(Arith_GT ,">"   ,2)
-  (*  X(Safer_Arith_LEQ,"safer =<",2) *)
 #undef X
 #undef Y
 
