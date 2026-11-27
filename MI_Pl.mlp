@@ -10061,15 +10061,25 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         then Printf.printf "! multiple attribute declarations in module %s\n" nm
         else begin all_module_names_with_attributes := nm :: !all_module_names_with_attributes;
                    let modu = get_option ~me:"do_compile (4)" (lookup_module nm) in
-                   add_to_pending (fun () ->
-                       assert (List.for_all ~f:(fun (m,_) -> m.name <> nm) !all_modules_with_attributes);
-
+                   (* Register the module IMMEDIATELY, so verify_attributes/3 is
+                      dispatched even for unifications in this file's own later
+                      directives. The hook is resolved LAZILY on the first verify
+                      and then cached (this ref is overwritten with the real
+                      implementation), so there is no per-binding cost afterwards;
+                      verify_attributes/3 may still be defined after this
+                      `:- attribute`. If it is never defined, the hook accepts
+                      (no goals) and the end-of-consult check below reports it. *)
+                   let verify_ref = ref (fun _ _ _ _ -> ()) in
+                   verify_ref := (fun args ctx cc alt ->
                        match predicateTbl_find_opt modu.preds ("verify_attributes",3) with
-                       | None -> failwith "fatal error: verify attribute not declared!"
-                       | Some(fr_nondet,_,_,_) ->
-                          all_modules_with_attributes := (modu,fr_nondet) :: !all_modules_with_attributes);
-
-                   (*Printf.printf "declaring attribute '%s' in module %s\n" (pl_writeq_to_string att) !plFlag__typein_module; *)
+                       | Some(fr_nondet,_,_,_) -> verify_ref := !fr_nondet;
+                                                  alt |> !fr_nondet args ctx cc
+                       | None                  -> alt |> plUnify args.(2) plNIL cc);
+                   all_modules_with_attributes := (modu,verify_ref) :: !all_modules_with_attributes;
+                   add_to_pending (fun () ->
+                       match predicateTbl_find_opt modu.preds ("verify_attributes",3) with
+                       | None   -> failwith "fatal error: verify attribute not declared!"
+                       | Some _ -> ())
              end;
 
         loop ()
