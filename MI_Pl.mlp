@@ -1697,13 +1697,13 @@ let pl_term_depth (x:plTerm) : int =
   let marked   = ref [] in
   let mark x v = marked := x :: !marked; plTerm_mark x v; v in
 
-  let rec f t = pl_deref_maybe_marked t
-                |> function t when plTerm_is_marked t -> plTerm_get_mark t
-                          | #is_atomic_mutable_var    -> 0
-                          | #is_compound         as c -> let xs = args_of_compound c in
-                                                         let f d x = max d (f x) in
-                                                         (1 + Array.fold_left ~f ~init:0 xs)
-                                                         |> mark t in
+  let rec f t = match pl_deref_maybe_marked t with
+                | t when plTerm_is_marked t -> plTerm_get_mark t
+                | #is_atomic_mutable_var    -> 0
+                | #is_compound         as c -> let xs = args_of_compound c in
+                                               let f d x = max d (f x) in
+                                               (1 + Array.fold_left ~f ~init:0 xs)
+                                               |> mark t in
   eval_and_finally_unmark_plTermList f x marked Fun.id;;
 
 (***)
