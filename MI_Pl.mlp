@@ -10319,9 +10319,9 @@ let global_query_counter = ref 1;;
 let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
 let tl_reset   = "\x1b[m"
 let tl_bold    = "\x1b[1m"
-let tl_c_err   = "\x1b[0;31m"    (* errors  : red,  non-bold (0 clears any bold) *)
+let tl_c_err   = "\x1b[0;2;31m"    (* errors  : red,  non-bold (0 clears any bold) *)
 let tl_c_in    = "\x1b[0;1;34m"  (* input   : blue, BOLD                         *)
-let tl_c_com   = "\x1b[0;32m"    (* comments: green, non-bold                    *)
+let tl_c_com   = "\x1b[0;2;32m"    (* comments: green, non-bold                    *)
 
 let rec main_loop () =
   plResetGlobalState ();
@@ -10569,9 +10569,9 @@ let rec main_loop () =
          plResetGlobalState ();
 
          (*         set__itimer_PROF__noerr 0.0; *)
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_c_in); (* bold prompt, clears any prior colour *)
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset); (* bold prompt, clears any prior colour *)
          print_string prompt;
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset);  (* user input in blue *)
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_c_in);  (* user input in blue *)
          flush stdout;
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
