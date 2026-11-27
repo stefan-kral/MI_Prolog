@@ -5,6 +5,7 @@
 % hold. See demos/assoc_avl_bench.pl for the performance story.
 
 :- use_module(library(assoc)).
+:- use_module(library(random)).
 
 bld(N, A) :- empty_assoc(E), bld_(1, N, E, A).
 bld_(I, N, A0, A) :- ( I > N -> A = A0
@@ -24,9 +25,15 @@ t_replace     :- empty_assoc(E), put_assoc(k, E, 1, A1), put_assoc(k, A1, 2, A2)
 t_ordered     :- list_to_assoc([3-c, 1-a, 2-b], A), assoc_to_list(A, L), L == [1-a, 2-b, 3-c].
 % min/max over the balanced tree
 t_min_max     :- bld(1000, A), min_assoc(A, MinK, _), MinK == 1, max_assoc(A, MaxK, _), MaxK == 1000.
+% RANDOM insert also stays tight: ~1000 random keys give height < 16 (an
+% unbalanced BST would be ~22 for random order -- and ~1000 for sorted order).
+rnd(0, A, A) :- !.
+rnd(N, A0, A) :- random(1, 1000000, K), put_assoc(K, A0, K, A1), N1 is N - 1, rnd(N1, A1, A).
+t_random_bal  :- setrand(777), empty_assoc(E), rnd(1000, E, A), assoc_height(A, H), H < 16.
 
 :- t_balanced.
 :- t_all_present.
 :- t_replace.
 :- t_ordered.
 :- t_min_max.
+:- t_random_bal.
