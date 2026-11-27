@@ -5,6 +5,9 @@ OCAMLOPT_VERSION   := `ocamlopt --version`
 
 ZARITH := `ocamlfind query zarith`
 
+# Prolog sources embedded into the binary as bootstrap builtins (bagof/setof, ...)
+BOOTSTRAP_PL := bagof_setof.pl
+
 #Lib.%.ml: Lib.%.mlp
 #	cppo -n $< > $@
 
@@ -26,7 +29,18 @@ MI_Pl.pretty.ml: MI_Pl.ml
 
 pretty: MI_Pl.pretty.ml
 
-MI_Pl.ml: encode_date_time MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
+# embed each bootstrap .pl as an OCaml quoted string ({mipl_boot|...|mipl_boot}
+# needs no escaping as long as the source never contains that delimiter)
+bootstrap_prolog.inc.ml: $(BOOTSTRAP_PL)
+	printf 'let bootstrap_prolog_units = [\n' > $@
+	for f in $(BOOTSTRAP_PL); do \
+	  printf '  ("%s", {mipl_boot|' "$$f" >> $@; \
+	  cat "$$f" >> $@; \
+	  printf '|mipl_boot});\n' >> $@; \
+	done
+	printf '];;\n' >> $@
+
+MI_Pl.ml: encode_date_time bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
 	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \
@@ -55,7 +69,7 @@ bytecode: MI_Pl.ml
 	ln -sf MI_Pl.bytecode MI_Pl
 
 clean:
-	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml pll__*.ml generate__pl_get_ClosureX encode_date_time Lib__*.ml starter.s
+	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml bootstrap_prolog.inc.ml pll__*.ml generate__pl_get_ClosureX encode_date_time Lib__*.ml starter.s
 
 realclean: clean
 	rm -f MI_Pl MI_Pl.opt MI_Pl.bytecode pl_get_ClosureX.ml

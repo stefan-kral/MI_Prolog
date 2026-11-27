@@ -5642,6 +5642,28 @@ let aux__transform_to_builtin ~me ~sm ~predicate =
   | None         -> None
   | Some s_predi -> force_export s_predi;;
 
+(* like `aux__transform_to_builtin`, but registers the (interpreted) source
+   predicate as a builtin under a DIFFERENT name `dst_f` (same arity). used to
+   promote a Prolog-level implementation such as `$bagof_setof:setofX/3` to the
+   builtin `setof/3`. the meta-predicate declaration (props.pp_list) carries over. *)
+let aux__transform_to_builtin_as ~me ~sm ~predicate ~(dst_f:string) =
+  let (sm,predInd) = maybe_override_source_module ~me ~sm predicate in
+  let m_src = sm in
+  let (_,a) as f_a = pl_get_predicate_indicator ~me predInd in
+  let force_export_as s_predicate =
+    match s_predicate with
+    | (f_nondet,opt_forms,f_dns,General(props,_)) ->
+       let ps = { pp_bits = props.pp_bits land (lnot pl_pp__interpreted)
+                                               lor pl_pp__built_in;
+                  pp_imported_from = None;
+                  pp_list = props.pp_list } in
+       PredIndHashtbl.replace all_builtins (dst_f,a) (f_nondet,opt_forms,f_dns,Built_in(ps));
+       Some ()
+    | _ -> None in
+  match predicateTbl_find_opt m_src.preds f_a with
+  | None         -> None
+  | Some s_predi -> force_export_as s_predi;;
+
 (******)
 
 (* maybe return string containing error(s); empty string  ==> ois OK! *)
@@ -9775,6 +9797,16 @@ let replace_identical_by ~old_term ~new_term term =
   SemidetPredV_of_SemidetPred_1(transform_to_builtin);;
   NondetPredV_of_SemidetPred_1(transform_to_builtin);;
 
+  (* transform_to_builtin_as(+Module:Name/Arity, +NewName): promote the source
+     predicate to a builtin under NewName/Arity (used by the bootstrap to turn
+     $bagof_setof:setofX/3 into setof/3). *)
+  SemidetPred_2(transform_to_builtin_as, m_pred_ind, new_name)
+    let sm = ctx.source_module in
+        None <> (aux__transform_to_builtin_as ~me ~sm ~predicate:m_pred_ind
+                   ~dst_f:(pl_get_atom ~me new_name));;
+  SemidetPredV_of_SemidetPred_2(transform_to_builtin_as);;
+  NondetPredV_of_SemidetPred_2(transform_to_builtin_as);;
+
   NondetPred_2(nonemptylist_to_commalist_si,list,term) (* functional! *)
     alt |> plUnify term (plCommaList_of_list ~empty:(`Atom "true") (getList_of_plList ~me list)) cc;;
   NondetPredV_of_NondetPred_2(nonemptylist_to_commalist_si);;
@@ -10344,7 +10376,7 @@ NondetPredV_of_NondetPred_1(do_compile);;
 
     R_NN(term_to_type,2); R_NN(term_to_itype,2);
     R_NN(directory_members,2); R_1x(caml_failwith,1); (*R_1(print,1); R_1(print,2); *)
-    R_NN(do_compile,1); R_01x(transform_to_builtin,1); R_01x(export_to,2);;
+    R_NN(do_compile,1); R_01x(transform_to_builtin,1); R_01x(transform_to_builtin_as,2); R_01x(export_to,2);;
 end;; (*** MODULE PROLOG ENDS*)
 
 (*add_xMeta_predicate_declaration_for_predicate "prolog" "predicate_property" ":?";; *)
@@ -10737,6 +10769,10 @@ let run_with_memory_limit f =
 
 let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" SHORT_BUILD_DATE;;
 
+(* Prolog-level builtins embedded at build time (generated from the .pl
+   sources by the Makefile); consulted at startup by the bootstrap hook below. *)
+#include "bootstrap_prolog.inc.ml"
+
 let main () =
   let () = try  assert (Sys.opaque_identity false); print_endline "! ASSERTIONS NOT ACTIVE"
            with _ ->                                print_endline "assertions active" in
@@ -10787,6 +10823,21 @@ let main () =
       let f x = if x then "" else "NO " in
       printf "%% stdin is %stty"     (f (Unix.isatty Unix.stdin));
       printf ", stdout is %stty\n\n" (f (Unix.isatty Unix.stdout)));
+
+  (* bootstrap: compile the Prolog-level builtins embedded at build time
+     (bagof/setof, ...). do_compile reads from a channel, so each unit is
+     materialized to a short-lived temp file, consulted, then removed. *)
+  List.iter ~f:(fun (unit_name, src) ->
+      let tmp = Filename.temp_file "mipl_boot_" ".pl" in
+      (try
+         let oc = open_out tmp in output_string oc src; close_out oc;
+         let alt0 = make_alt000 () in
+         let ctx  = { source_module = pl_module__user; cut_parent = alt0 } in
+         !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) alt0
+       with e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
+                   (Printexc.to_string e));
+      (try Sys.remove tmp with _ -> ()))
+    bootstrap_prolog_units;
 
   List.iter ~f:(fun s ->
       let open Printf in

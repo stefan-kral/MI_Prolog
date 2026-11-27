@@ -98,7 +98,7 @@ setofX(Template, Goal, Solution) :-
     group_by_variants(PairedSolutions, GroupedSolutions),
     iterate_variants_and_sort(GroupedSolutions, Witnesses, Solution).
 
-:- prolog:transform_to_builtin('$bagof_setof':setofX/3).
-:- prolog:transform_to_builtin('$bagof_setof':bagofX/3).
+:- prolog:transform_to_builtin_as('$bagof_setof':setofX/3, setof).
+:- prolog:transform_to_builtin_as('$bagof_setof':bagofX/3, bagof).
 
 %:- prolog:delete_module('$bagof_setof'). % this does not work here, dunnowhy!

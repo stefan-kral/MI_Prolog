@@ -46,3 +46,6 @@ _build/
 
 # local scratch note
 /resume_like_so
+
+# Generated: bootstrap Prolog sources embedded into the binary
+/bootstrap_prolog.inc.ml
