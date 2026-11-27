@@ -7298,7 +7298,11 @@ NondetPred_3(findall,template,goal,insts)
   pl_ensure__is_list_or_partial_list ~me insts;
 
   let (template,goal,residue) = alt |> aux__copy_term_pair_3 ~me ~ctx template goal in
-  let p_0 = prepare_for_execution ~me ~ctx (pl_Comma residue goal) in
+  (* `pl_maybe_Comma` (not `pl_Comma`): when the residue is empty (`true`), run
+     `goal` as-is rather than `(true,goal)`. Otherwise an error about a bad goal
+     reports the wrapped conjunction -- e.g. findall(_,4,_) would raise
+     type_error(callable,(true,4)) instead of the ISO-required type_error(callable,4). *)
+  let p_0 = prepare_for_execution ~me ~ctx (pl_maybe_Comma residue goal) in
 
   match pl_deref template with
   | g when pl_is_ground g ->
