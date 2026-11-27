@@ -10319,7 +10319,7 @@ let global_query_counter = ref 1;;
 let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
 let tl_reset   = "\x1b[m"
 let tl_bold    = "\x1b[1m"
-let tl_c_err   = "\x1b[0;91m"     (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
+let tl_c_err   = "\x1b[0;91m"    (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
 let tl_c_in    = "\x1b[0;1;34m"  (* input   : blue,         BOLD                     *)
 let tl_c_com   = "\x1b[0;92m"    (* comments: BRIGHT green, non-bold                 *)
 
@@ -10517,12 +10517,10 @@ let rec main_loop () =
           let () = match !last_char with
             | Some c when not !first -> if is_graphicToken_char c then print_string " "
 	    | ______________________ -> () in
-          print_string ".\n\n";
-          flush stdout
+          Printf.printf ".\n\n%!"
         end else
         if GET_DID_IO_FLAG = false && !n_sols mod 5 != 0 then begin
-            print_string "\n;  ";
-            flush stdout;
+            Printf.printf "\n;  %!";
             plFail alt
           end
         else begin
@@ -10713,10 +10711,9 @@ let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" 
 #include "bootstrap_prolog.inc.ml"
 
 let main () =
-  let () = try  assert (Sys.opaque_identity false); print_endline "! ASSERTIONS NOT ACTIVE"
-           with _ -> mi_maybe_show_info (fun () -> print_endline "assertions active") in
-
-  mi_maybe_show_info (fun () -> print_endline "main1 ()");
+  let assertions_active = try assert (Sys.opaque_identity false); true with _ -> false in
+  if not assertions_active then failwith "! ASSERTIONS NOT ACTIVE";
+  
   let open Printf in
   (* when we get here, command line arguments have already been pre-processed! *)
 
