@@ -10310,6 +10310,18 @@ plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
 (************************************************************************************************)
 let global_query_counter = ref 1;;
 
+(* Toplevel colours, emitted only when ANSI escapes are enabled (TERM<>dumb, see
+   w_ANSI_escs). Scheme: errors red, user input blue, comments (%-notices) green;
+   the computer's answer keeps the terminal's default foreground (white on a dark
+   background). Error colour is not reset at each of its sites -- the next prompt
+   starts with tl_reset, which clears any lingering colour. *)
+let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
+let tl_reset   = "\x1b[m"
+let tl_bold    = "\x1b[1m"
+let tl_c_err   = "\x1b[31m"   (* red   *)
+let tl_c_in    = "\x1b[34m"   (* blue  *)
+let tl_c_com   = "\x1b[32m"   (* green *)
+
 let rec main_loop () =
   plResetGlobalState ();
   let sm = get_option ~me:"main_loop" (lookup_module !plFlag__typein_module) in
@@ -10519,7 +10531,7 @@ let rec main_loop () =
 
             while !reply_line = "" do
               (*              set__itimer_PROF__noerr 0.0; *)
-              if TST_MI_FLAG(w_ANSI_escs) then (print_string "\x1b[1m"; flush stdout);
+              if TST_MI_FLAG(w_ANSI_escs) then (print_string (tl_reset ^ tl_c_in); flush stdout); (* input blue *)
 
               reply_line := String.trim (input_line stdin);  (* ignore blanks etc *)
 
@@ -10547,7 +10559,7 @@ let rec main_loop () =
                        plFail alt
             | false -> print_string ". \b. \b. \b\n\n"; det_exit := true
           end in
-(*    with x -> print_string "! uncaught exception: ";
+(*    with x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
               Printf.printf "error(system_error0,camlEXN('%s'))\n\n" (Printexc.to_string x) in *)
 
   let r =
@@ -10556,8 +10568,10 @@ let rec main_loop () =
          plResetGlobalState ();
 
          (*         set__itimer_PROF__noerr 0.0; *)
-         if TST_MI_FLAG(w_ANSI_escs) then print_string "\x1b[1m";
-         print_string prompt; flush stdout;
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset ^ tl_bold); (* bold prompt, clears any prior colour *)
+         print_string prompt;
+         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset ^ tl_c_in);  (* user input in blue *)
+         flush stdout;
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
          let src_ix = get_option ~me:"main_loop (5)" src_ix_opt in
@@ -10579,22 +10593,22 @@ let rec main_loop () =
        end
      with Stack_overflow -> plFail0 alt000;
                             do_compacting_GC ();
-			    print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))\n";
+			    print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))\n";
                             None
         | Out_of_memory -> plFail0 alt000;
                            plResetGlobalState ();
 			   do_compacting_GC ();
-		           print_string "! uncaught exception: "; print_endline "error(resource_error(memory),toplevel/0))\n";
+		           print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(memory),toplevel/0))\n";
                            None
         | PlEXN e -> let buf = Buffer.create 7 in
                      ignore (write_term ~flags:!PlWriteTermFlags.toplevel_print
 		               ~var_name_assoc:[] (* use variable names *)
 		               ~buf
 		               e);
-                     flush_all (); print_string "! uncaught exception: "; print_endline (Buffer.contents buf);
+                     flush_all (); print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline (Buffer.contents buf);
                      print_newline ();
                      None
-        | x -> print_string "! uncaught exception: ";
+        | x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
                Printf.printf "error(system_error1,camlEXN('%s'))\n\n" (Printexc.to_string x);
                None) in
 
@@ -10611,25 +10625,25 @@ let rec main_loop () =
        try  cc alt
        with | Stack_overflow -> plFail0 alt000;
                                 do_compacting_GC ();
-			        print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))"; print_newline ();
+			        print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))"; print_newline ();
                                 det_exit := true
             | Out_of_memory -> plFail0 alt000;
                                plResetGlobalState ();
 			       do_compacting_GC ();
-		               print_string "! uncaught exception: "; print_endline "error(resource_error(memory),toplevel/0))"; print_newline ();
+		               print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(memory),toplevel/0))"; print_newline ();
                                det_exit := true
             | PlEXN e -> let buf = Buffer.create 7 in
                          ignore (write_term ~flags:!PlWriteTermFlags.toplevel_print
 		                   ~var_name_assoc:[] (* use variable names *)
 		                   ~buf
 		                   e);
-                         flush_all (); print_string "!!! uncaught exception: "; print_endline (Buffer.contents buf); print_newline ();
+                         flush_all (); print_string (tl_ansi tl_c_err); print_string "!!! uncaught exception: "; print_endline (Buffer.contents buf); print_newline ();
                          det_exit := true
             | CutTo(_,cc,cp) ->
                (*               print_endline "toplevel caught cutto"; *)
                innerloop cc cp
 
-            | x -> print_string "! uncaught exception: ";
+            | x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
                    Printf.printf "error(system_error2,camlEXN('%s'))\n" (Printexc.to_string x); print_newline ();
                    det_exit := true in
 
@@ -10715,7 +10729,11 @@ let main () =
                                   || ends_with ~suffix:"UTF8"  s) in
                SET_MI_FLAG_TO(w_UTF8,flag));
 
-  SET_MI_FLAG_TO(w_ANSI_escs, try "dumb" <> Sys.getenv "TERM" with Not_found -> false);
+  (* ANSI escapes (colours, bold prompt, cursor redraw) on, unless TERM=dumb/unset
+     or NO_COLOR is set to a non-empty value (https://no-color.org). *)
+  SET_MI_FLAG_TO(w_ANSI_escs,
+      (try "dumb" <> Sys.getenv "TERM" with Not_found -> false)
+      && (match Sys.getenv_opt "NO_COLOR" with Some s -> s = "" | None -> true));
 
   mi_maybe_show_info (fun () -> print_endline "main3  '.miplrc' handling pt 1()");
   (*
@@ -10730,8 +10748,10 @@ let main () =
   
   mi_maybe_show_info (fun () ->
       let f x = if x then "" else "NO " in
+      print_string (tl_ansi tl_c_com);                                      (* %-notice in green *)
       printf "%% stdin is %stty"     (f (Unix.isatty Unix.stdin));
-      printf ", stdout is %stty\n\n" (f (Unix.isatty Unix.stdout)));
+      printf ", stdout is %stty\n\n" (f (Unix.isatty Unix.stdout));
+      print_string (tl_ansi tl_reset));
 
   (* bootstrap: compile the Prolog-level builtins embedded at build time
      (bagof/setof, ...). do_compile reads from a channel, so each unit is

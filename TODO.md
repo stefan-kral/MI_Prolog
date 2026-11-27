@@ -97,6 +97,9 @@ change can break.
   - ✅ Comfort: `tools/rlwrap/` adds an rlwrap toplevel (`start_mi`) with line
     editing, history and context-aware TAB completion; `gen_data.sh` regenerates
     the ops/predicates/flags data from the binary. See its README.
+  - ✅ Colours (gated by w_ANSI_escs; TERM<>dumb and NO_COLOR respected): errors
+    red, user input blue, %-comments green, answers keep the default foreground
+    (white on dark). Helpers tl_c_err/tl_c_in/tl_c_com near main_loop.
   - ✅ WART fixed: `MI_Pl` used to dump a `PROFILING DATA` block to stdout at
     exit (MI_Pl.mlp at_exit, ~10792) whenever a counter exceeded 5, polluting any
     non-trivial `--goal` run. Now commented out. (`gen_data.sh` still strips it
