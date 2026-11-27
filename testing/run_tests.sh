@@ -26,7 +26,8 @@ else
     FILES="testing/iso_13211-1_tests.pl \
            testing/regr_findnsols.pl \
            testing/regr_lists_assoc_bagof.pl \
-           testing/regr_clpz.pl"
+           testing/regr_clpz.pl \
+           testing/regr_atts.pl"
 fi
 
 if [ ! -x "$BIN" ]; then
@@ -34,7 +35,7 @@ if [ ! -x "$BIN" ]; then
     exit 2
 fi
 
-FAIL_RE='! goal FAILED|raised EXN|! bad goal'
+FAIL_RE='! goal FAILED|raised EXN|! bad goal|camlEXN|Fatal error'
 total_fail=0
 n_files=0
 
