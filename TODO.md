@@ -47,13 +47,19 @@ change can break.
     unbound (exactly the SICStus library(atts) semantics). It achieves this by
     verifying BEFORE binding during unification, which is equivalent to SICStus's
     "undo all, then per-var". No change needed.
-  - two subtleties found while testing atts (minor, open):
+  - get_atts/put_atts now have a runtime fallback (796c5f1), so they work in
+    directives / top-level / dynamically built goals (the failwith stub is gone);
+    an attribute is usable immediately after its declaration. Remaining atts
+    subtleties (minor, open):
     * goal-expansion runs on clause bodies, NOT on `:- Goal` directives, so
-      get_atts/put_atts (and clpz goal_expansion rules) don't apply to directive
-      goals. SWI/SICStus do expand directives -- arguably a gap.
-    * `:- attribute` registers the module in all_modules_with_attributes only at
-      end-of-consult (pending), so verify_attributes/3 doesn't fire for
-      unifications in the declaring file's own directives.
+      clpz's own goal_expansion rules (cis, ==) don't apply to directive goals.
+      SWI/SICStus do expand directives -- arguably a gap. (get_atts/put_atts no
+      longer affected thanks to the runtime fallback.)
+    * verify_attributes/3 DISPATCH is still deferred: `:- attribute` adds the
+      module to all_modules_with_attributes only at end-of-consult (so that
+      verify_attributes/3 may be defined after the declaration). Effect: a hook
+      doesn't fire for unifications in the declaring file's own directives --
+      rare; would need a lazy verify_attributes lookup to make immediate.
   - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
   ↔ (1),(8),(6).
 - **(2) Cyclic terms.** `pl_is_cyclic_term` is a `false` stub (MI_Pl.mlp:1997);
