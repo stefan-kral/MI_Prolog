@@ -10772,11 +10772,15 @@ let main () =
          let alt000 = make_alt000 () in
          let ctx = { source_module = sm; cut_parent = alt000 } in
 
+         (* a failed, erroring or malformed --goal exits with a non-zero status
+            (useful for scripting); a succeeding goal continues as before. *)
+         let fail_exit () = flush stdout; flush stderr; exit 1 in
          (match pl_run_goal goal ctx alt000 with
           | `Success1 | `SuccessN -> ()
-          | `Failure  -> printf "! goal FAILED: %s\n" s
-          | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
-       with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)))
+          | `Failure  -> printf "! goal FAILED: %s\n" s; fail_exit ()
+          | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn); fail_exit ())
+       with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn);
+                           flush stdout; flush stderr; exit 1))
     !mi_args__goals;
 
   (match !mi_env__miplrc with
