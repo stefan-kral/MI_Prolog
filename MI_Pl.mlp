@@ -10774,3 +10774,16 @@ at_exit (fun () ->
                List.iter ~f:(fun (v,k) -> if v > 5 then Printf.printf "  %20d %s\n" v k) tbl;
                Printf.printf "--------- PROFILING DATA: END\n"
          end);;
+
+
+(* check that the internal representation of polymorphic variants is compatible with our shenannigans... *)
+begin
+  let poly_var_tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
+                        `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
+  let vals = List.map ~f:(fun v -> (Obj.magic v : int)) poly_var_tags in
+  let sorted = List.sort ~cmp:compare vals in
+  (* print_string "poly_var_tags_as_ints: "; List.iter (fun x -> Printf.printf "%d; " x) sorted; *)
+  if List.exists ~f:(fun x -> x lsr 30 <> 0) vals then failwith "POLY_VAR_TAGS_AS_INTS__TOO_BIG"
+end;; 
+
+
