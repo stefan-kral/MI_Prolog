@@ -225,54 +225,8 @@ let miFlags = ref miFlag__single_var_warnings
 
 let to_unit = fun _ -> ()
 
-
 external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc]
 external caml_memneq : string -> int -> string -> int -> bool       = "caml__memneq" [@@noalloc]
-
-
-(*
-let caml_memmem haystack haystack_len pos needle needle_len =
-  if pos < 0 || haystack_len < 0 || needle_len < 0 ||
-     haystack_len > String.length haystack ||
-     needle_len > String.length needle ||
-     pos > haystack_len
-  then invalid_arg "memmem";
-
-  if needle_len = 0 then pos
-  else if needle_len > haystack_len - pos then -1
-  else
-    let last = haystack_len - needle_len in
-    let rec search i =
-      if i > last then -1
-      else
-        match String.index_from_opt haystack i needle.[0] with
-        | None -> -1
-        | Some j when j > last -> -1
-        | Some j ->
-            let rec matches k =
-              k = needle_len ||
-              (haystack.[j + k] = needle.[k] && matches (k + 1))
-            in
-            if matches 0 then j else search (j + 1)
-    in
-    search pos
-
-let caml_memneq str pos sub sub_len =
-  if pos < 0 || sub_len < 0 ||
-     pos > String.length str ||
-     sub_len > String.length sub ||
-     sub_len > String.length str - pos
-  then invalid_arg "memneq";
-
-  let rec loop i =
-    i < sub_len &&
-    (str.[pos + i] <> sub.[i] || loop (i + 1))
-  in
-  loop 0
-DELit
- *)
-
-
 
 #define X(x) module x = CONCAT(x,Labels)
   X(Array);; X(Bytes);; X(List);; X(String);; X(Unix);;
