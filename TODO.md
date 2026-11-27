@@ -36,8 +36,11 @@ change can break.
   copy_term/3 + findall/3 now preserve constraints across the copy (41b5b77 —
   the bug was an uncaught CutTo escaping attribute_goal/2's projection).
   Remaining:
-  - **all_distinct/1 + labeling fails** directly (clpz propagation bug, separate
-    from copy_term). Reproduce: `[A,B,C] ins 1..3, all_distinct([A,B,C]), label([A,B,C])` → false.
+  - ✅ all_distinct/1 fixed (9fa3562 — root cause was a reversed comparison in
+    `get_assoc/3`, which broke library(assoc) and hence all_distinct). Direct use
+    now works. Still open: `findall/3` over an all_distinct goal raises
+    `instantiation_error((>)/2)` (pdistinct attribute_goal projection); and
+    `assoc_to_keys/2` is unimplemented.
   - **(b) multi-binding unification gap**: when one unification binds several
     attvars at once, SICStus prescribes "undo all, then per-var verify/rebind";
     this engine binds sequentially (later var's verify sees earlier bound).
@@ -77,6 +80,8 @@ change can break.
 ```
 
 ## Recently done
+- Fixed get_assoc/3 (reversed BST comparison) → library(assoc) + clpz
+  all_distinct/1 work — 9fa3562
 - copy_term/3 + findall/3 preserve attributes (cut containment in the
   attribute_goal/2 projection) — 41b5b77
 - (1) atts goal-expansion completed & detangled; clpz now computes (circuit/1
