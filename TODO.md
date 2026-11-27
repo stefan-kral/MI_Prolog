@@ -38,9 +38,17 @@ change can break.
   Remaining:
   - ✅ all_distinct/1 fixed (9fa3562 — root cause was a reversed comparison in
     `get_assoc/3`, which broke library(assoc) and hence all_distinct). Direct use
-    now works. Still open: `findall/3` over an all_distinct goal raises
-    `instantiation_error((>)/2)` (pdistinct attribute_goal projection); and
-    `assoc_to_keys/2` is unimplemented.
+    + first solution works.
+  - 🔴 KNOWN BUG (xfail: testing/xfail_clpz_findall_all_distinct.pl): `findall/3`
+    over all_distinct, and any BACKTRACKING re-propagation through all_distinct
+    (the 2nd solution onward), raise `instantiation_error((>)/2)`. Diagnosed to a
+    literal `sup > _Var` comparison in clpz `bounds/3` (:2616) -> `max_gt`
+    (:2614), via `find_max`/`find_min`, reached during backtracking: `bounds/3`'s
+    else branch `L=X,U=L` doesn't check X is an integer, so `sup` and a
+    domainless var flow into arithmetic `>`. Open question: WHY sup+var reach
+    find_max there (default label is leftmost, which shouldn't use find_max). Not
+    the pdistinct projection (earlier guess); #\= backtracks fine; catch/3 undo
+    is correct. (`assoc_to_keys/2` is also unimplemented -- minor.)
   - ✅ **(b) multi-binding unification: NOT a gap.** Verified: when one
     unification binds several attvars, the engine runs verify_attributes/3 per
     variable in order -- each hook sees earlier co-bound vars bound, later ones
