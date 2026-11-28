@@ -1498,18 +1498,17 @@ let pl_copy_term = pl_copy_term_DAG_NU;;
 let pl_is_ground (x:plTerm) : bool =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
-
-  let rec f t = pl_deref_maybe_marked t
-                |> function t when plTerm_is_marked t -> true
-                          | #is_atomic                -> true
-                          | #is_Chars                 -> true
-                          | #is_mutable_var           -> false
-                          | `List(x,xs)               -> mark t; f x && List.for_all ~f xs
-                          | `Compound1(_,x)           -> mark t; f x
-                          | `Pair(x,y) | `Cons(x,y)
-                            | `Compound2(_,x,y)       -> mark t; f x && f y
-                          | `CompoundN(_,xs)          -> mark t; Array.for_all ~f xs in
-
+  let rec f t =
+    match pl_deref_maybe_marked t with
+    | t when plTerm_is_marked t -> true
+    | #is_atomic                -> true
+    | #is_Chars                 -> true
+    | #is_mutable_var           -> false
+    | `List(x,xs)               -> mark t; f x && List.for_all ~f xs
+    | `Compound1(_,x)           -> mark t; f x
+    | `Pair(x,y) | `Cons(x,y)
+      | `Compound2(_,x,y)       -> mark t; f x && f y
+    | `CompoundN(_,xs)          -> mark t; Array.for_all ~f xs in
   eval_and_finally_unmark_plTermList f x marked Fun.id;;
 
 (* A.K.A. term_nodecount *)
@@ -1556,19 +1555,19 @@ let pl_term_refcount (x:plTerm) : int =
 let aux__term_variables_rev (x:plTerm) : is_var list =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
-
   let acc = ref [] in
-  let rec f t = pl_deref_maybe_marked t
-                |> function t when plTerm_is_marked t -> ()
-                          | #is_atomic_mutable        -> ()
-                          | #is_Chars                 -> ()
-                          | #is_var as v              -> mark t; acc := v :: !acc
-                          | `Compound1(_,x)           -> mark t; f x
-                          | `Pair(x,y) | `Cons(x,y)
-                            | `Compound2(_,x,y)       -> mark t; f x; f y
-                          | `List(x,xs)               -> mark t;  List.iter ~f (x::xs)
-                          | `CompoundN(_,xs)          -> mark t; Array.iter ~f xs in
-
+  let rec f t =
+    let t = pl_deref_maybe_marked t in
+    if not (plTerm_is_marked t) then
+      match t with
+      | #is_atomic_mutable      -> ()
+      | #is_Chars               -> ()
+      | #is_var as v            -> mark t; acc := v :: !acc
+      | `Compound1(_,x)         -> mark t; f x
+      | `Pair(x,y) | `Cons(x,y)
+        | `Compound2(_,x,y)     -> mark t; f x; f y
+      | `List(x,xs)             -> mark t;  List.iter ~f (x::xs)
+      | `CompoundN(_,xs)        -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 let pl_term_variables_rev (x:plTerm) : is_var list = match pl_deref x with
@@ -6882,8 +6881,7 @@ let compile_copyterm_to_string term =
     | `CompoundN(f,xs) -> bprintf buf "`CompoundN(\"%s\",[|" f;
                           xs |> Array.iter ~f:(fun x -> loop x; bputs ";");
                           bputs "|])"
-    | #is_Chars -> failwith "compile_copyterm_to_string: is_Chars"
-    | #is_AttVar -> failwith "compile_copyterm_to_string: is_AttVar"
+    | #is_Chars   -> failwith "compile_copyterm_to_string: is_Chars"
     | #is_mutable -> failwith "compile_copyterm_to_string: is_mutable" in
   loop term;
   Buffer.contents buf;;
@@ -6987,7 +6985,7 @@ let call_args_to_string args =
 
 let make_body_args args =
   let mX = compile_copyterm in
-  let args_str = call_args_to_string args in
+  (*  let args_str = call_args_to_string args in*)
   match args with
   | [||] -> fun env -> [||]
   | [|a1|] -> let m1 = mX a1 in
@@ -7004,7 +7002,7 @@ let make_body_args args =
             fun env -> Array.map ~f:(fun f -> f env) make_ai;;
 
 let unify_head_args head_args =
-  let head_args_str = call_args_to_string head_args in
+  (* let head_args_str = call_args_to_string head_args in *)
   let u_X x = compile_unify_head_arg x in
   match head_args with
   | [||]   -> fun args env cc alt -> ADD_TO_PROFILING("unify_head_args(0)");
@@ -7080,12 +7078,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (*            Printf.printf "DETECTED var + get_att1\n"; *)
             loop (I_And(I_Call(sm,`CompoundN("get_var_att1",[|`V id2; index; dst |])),y))
 
-         | I_And(I_Call _ as g1,
-                 I_And(I_Call _ as g2,y))
+         | I_And(I_Call _,
+                 I_And(I_Call _,y))
               when ((* Printf.printf "aux_compile g1+g2 = %s\n" (string_of_icode (I_And(g1,g2))); *)
                     false) -> failwith "OJE"
 
-         | I_And(I_Call(sm1,c1),I_And(I_Call(sm2,c2),y)) as n when callable_is_semidet sm1 c1 && callable_is_semidet sm2 c2 ->
+         | I_And(I_Call(sm1,c1),I_And(I_Call(sm2,c2),y)) when callable_is_semidet sm1 c1 && callable_is_semidet sm2 c2 ->
             let y = loop y in
 
             let (f1,args1,a1) = functor_and_args_and_arity_of_callable c1 in
@@ -7103,7 +7101,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
               else alt |> plFail)
 
          | ( ( I_And(I_Call(sm,c),y) |
-                 I_IfThen(I_Call(sm,c),y) ) as n ) when callable_is_semidet sm c ->
+                 I_IfThen(I_Call(sm,c),y) ) ) when callable_is_semidet sm c ->
             let y = loop y in
 
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
