@@ -68,7 +68,13 @@ change can break.
       (looked up + cached on first verify), so a hook fires even in the declaring
       file's own directives, with no per-binding cost. Was a silent wrong result
       (constraint not enforced). regr_atts.pl now covers the rejection path.
-  - cosmetic: copy_term residue double-wraps the module prefix (`clpz:(clpz:(…))`).
+  - ✅ cosmetic FIXED: copy_term/3 residual no longer double-wraps the module
+    prefix (`clpz:(clpz:(…))`). aux__attribute_goal_2 now qualifies the
+    attribute_goal/2 result PER CONJUNCT and idempotently (keeps an already
+    `M:`-qualified goal, skips `true`), so a conjunction of `clpz:Goal` items is
+    not re-wrapped; as a bonus the flatten in aux__copy_term_3 can now dedup the
+    shared goals. Output matches clpz.pl's own doc: `[clpz:(Y+Z#=X),clpz:(X in
+    0..5)]`. Regr: t_att_resid_clean in testing/regr_copy_term.pl.
   ↔ (1),(8),(6).
 - **(2) Cyclic terms.** DECISION: occurs_check stays `error` by default (sound
   `=`, no cycles, no hangs); the invariant "every term is acyclic" is documented.

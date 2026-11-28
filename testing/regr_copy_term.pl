@@ -106,6 +106,14 @@ t_att_ct2_share  :- X in 1..3, copy_term(g(X,X), g(A,B)), A == B.
 t_att_carried_bt :- catch(( X in 1..3, copy_term(X, Y, Gs), throw(carried(Y-Gs)) ),
                           carried(Cy-CGs), true),
                     call(CGs), \+ ( Cy = 5 ).
+% residual goals are cleanly qualified: each conjunct is exactly `clpz:Goal`,
+% NOT double-wrapped clpz:(clpz:..) and not a re-wrapped conjunction; and the
+% shared X#=Y+Z goal appears once (deduped), so Gs has exactly two conjuncts.
+% (Matches clpz.pl's own documented output: [clpz:(Y+Z#=X),clpz:(X in 0..5)].)
+t_att_resid_clean :- X #= Y + Z, X in 0..5, copy_term(t(X,Y,Z), _, Gs),
+                     Gs = (G1, G2),
+                     G1 = clpz:I1, I1 \= clpz:_, I1 \= (_,_),
+                     G2 = clpz:I2, I2 \= clpz:_, I2 \= (_,_).
 
 % ---- CYCLIC terms (occurs_check = skip, experimental) -------------------------
 % default (occurs_check=error): a shared acyclic DAG copies, result stays acyclic
@@ -154,6 +162,7 @@ t_cp_cycle_bound :- with_oc_skip((
 :- t_att_ct2_strip.
 :- t_att_ct2_share.
 :- t_att_carried_bt.
+:- t_att_resid_clean.
 :- t_cp_acyclic_res.
 :- t_cp_dag_skip.
 :- t_cp_cycle_bound.

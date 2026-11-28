@@ -6579,10 +6579,24 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
                      try  cc alt
                      with CutTo(lvl,ccn,cpn) when lvl >= alt1.depth -> innerloop ccn cpn in
                    alt1 |> innerloop (pl__call_if_exists ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
-                               let nu   = pl_deref nu in
-                               let nunu = match nu with
-                                 | `Compound2(":",_,_) -> nu
-                                 | ___________________ -> pl_Colon (plAtom m.name) nu in
+                               (* Qualify the attribute_goal result with the
+                                  module, but PER CONJUNCT and idempotently: an
+                                  attribute_goal/2 that already returns a
+                                  conjunction of M:Goal items (clpz does) would
+                                  otherwise get the whole conjunction wrapped a
+                                  second time -> clpz:(clpz:(..),clpz:(..)), which
+                                  also hides the inner goals from the dedup flatten
+                                  in aux__copy_term_3. Splitting on ,/2 and tagging
+                                  only the bare goals keeps a single clean prefix
+                                  and lets duplicates collapse. *)
+                               let nunu =
+                                 nu
+                                 |> plCommaList_to_list_si ~me
+                                 |> List.map ~f:(fun g -> match pl_deref g with
+                                      | `Atom "true"        as g' -> g'
+                                      | `Compound2(":",_,_) as g' -> g'
+                                      | g'                        -> pl_Colon (plAtom m.name) g')
+                                 |> plCommaList_of_list ~empty:(`Atom "true") in
                                alt0 |> loop (nunu :: acc) ms)) in
   alt |> loop [] !all_modules_with_attributes;;
 
