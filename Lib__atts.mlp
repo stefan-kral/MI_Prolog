@@ -162,7 +162,7 @@ maintain a mask of all modules being used for attvars (int63)
     PlOperators.pl_unsafe__op ~pre:1150 ~fix:FX "attribute";
     R_1x(put_att1,3);
     R_1x(del_att,2); R_01x(absent_att,2);
-    NO_REGISTER_ALL;;
+    REGISTER_ALL;;
 end;;
 
 (*
