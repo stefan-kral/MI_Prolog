@@ -6154,6 +6154,12 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
       | PlEXN pl_error -> pl_error
       | x -> plTerm__error__system_error ~me:(`Compound1("camlEXN", plAtom (Printexc.to_string x))) in
 
+    (* Copy the ball BEFORE unwinding the trail: ISO 7.8.10 requires the thrown
+       term to survive as a renamed copy. Without this, backtrack_to undoes the
+       bindings the ball still shares with the goal, so the catcher would receive
+       unbound variables where values were thrown (breaks e.g. clpz's
+       with_local_attributes, which throws a result term). *)
+    let t = pl_copy_term_and_intern_strings t in
     backtrack_to old__top_of_trail; (* alt.top_of_trail; (* HACK *) *)
 
     if not (plUnifiable t catcher) then raise (PlEXN t);
