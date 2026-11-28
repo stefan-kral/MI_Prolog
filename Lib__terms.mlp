@@ -131,7 +131,7 @@ end = struct
        | #no_compound      -> alt
        | #is_compound as c -> let xs   = args_of_callable c in
                               let alt1 = array_nondet_member xs loop in
-                              alt |> plPushAlt alt1
+                              alt |> plPushAlt alt1)
       |> plUnify sub t cc in
     alt |> loop term
 
