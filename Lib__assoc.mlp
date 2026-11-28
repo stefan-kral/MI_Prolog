@@ -148,11 +148,13 @@ end = struct
   NondetPred_4(get_prev_assoc,key,assoc,k_next,v_next)
     alt |> aux__gen_neib_assoc_4 ~me ~rev:true key assoc k_next v_next (fun _ -> cc alt);;
 
-  (*  is_assoc/1  ____________________________________________________________________________  *)
+  (*  is_assoc/1  __________________________________________________  *)
   SemidetPred_1(is_assoc,assoc)
-    let rec loop x = pl_deref x |> function `CompoundN("a",[|_;_;_;l;r|]) -> loop l && loop r
-                                          | #is_Nil                       -> true
-                                          | ____________________________  -> false in
+    let rec loop x =
+      match pl_deref x with
+      | `CompoundN("a",[|_;_;_;l;r|]) -> loop l && loop r
+      | #is_Nil                       -> true
+      | ____________________________  -> false in
     loop assoc;;
   SemidetPredV_of_SemidetPred_1(is_assoc);;
   NondetPredV_of_SemidetPred_1(is_assoc);;
@@ -172,56 +174,53 @@ end = struct
   NondetPred_3(min_assoc,assoc,key,value)
     alt |> aux__max_min_assoc_3 ~pick_min:true  ~me assoc key value cc;;
 
-  (*  empty_assoc/1  _________________________________________________________________________  *)
+  (*  empty_assoc/1  _______________________________________________  *)
   NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
 
-  (*  assoc_to_list/2  _______________________________________________________________________  *)
+  (*  assoc_to_list/2  _____________________________________________  *)
   NondetPred_2(assoc_to_list,assoc,list)
     let rec loop acc x =
       match pl_get_nonvar ~me x with
-      | #is_Nil                         -> acc
-      | `CompoundN("a",[| k;v;_;l;r |]) -> loop (`Pair(k,v)::(loop acc r)) l
-      | _______________________________ -> raise Exit in
+      | `CompoundN("a",[| k;v;_;l;r |]) -> let kvs = loop acc r in
+                                           loop ((`Pair(k,v))::kvs) l
+      | #is_Nil -> acc
+      | _______ -> raise Exit in
     alt |> match loop [] assoc with
            | acc            -> plUnify list (plList_of_list acc) cc
            | exception Exit -> plFail;;
 
-  (*  get_assoc/3  ___________________________________________________________________________  *)
+
+  (*  get_assoc/3  _________________________________________________  *)
   NondetPred_3(get_assoc,key,assoc,value)
     let rec loop x =
       match pl_get_nonvar ~me x with
-      (* search-tree invariant: keys < node key go left, > go right. compare must be
-         `plTermCompare key k' (search key vs node key), not the reverse. *)
-      | `CompoundN("a",[| k;v;_;l;r |]) -> (match plTermCompare key k with
-                                            | 0 -> v
-                                            | c -> loop (if c < 0 then l else r))
-      | _______________________________ -> raise Exit in
+      (* search-tree invariant: keys < node key go left, > go right.
+         compare must be `plTermCompare key k' (search key vs node key),
+         not the reverse. *)
+      | `CompoundN("a",[| k;v;_;l;r |]) ->
+         (match plTermCompare key k with
+          | 0 -> v
+          | c -> loop (if c < 0 then l else r))
+      | _ -> raise Exit in
     alt |> match loop assoc with
            | v              -> plUnify value v cc
            | exception Exit -> plFail;;
 
-  (*  put_assoc/4  ___________________________________________________________________________  *)
+  (*  put_assoc/4  _________________________________________________  *)
   NondetPred_4(put_assoc,key,assoc0,value,assoc)
     match a_insert key value assoc0 with
     | x              -> alt |> plUnify assoc x cc
     | exception Exit -> alt |> plFail;;
 
 
-
-    R_NN_1(empty_assoc)
-
-
-      R_NN_2(assoc_to_list) R_NN_3(get_assoc) R_NN_4(put_assoc) R_NN_3(gen_assoc)
-  R_NN_3(rev_gen_assoc) R_NN_3(max_assoc) R_NN_3(min_assoc) R_NN_4(get_next_assoc)
-  R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc) R_NN_4(gen_prev_assoc) R_NN_2(assoc_height)
-
-  R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
-
-  registering_actions := (fun () -> R_01x(is_assoc,1)) :: !registering_actions;;
-
-
   let register () =
     add_new_library_module_NU ~source:AdHoc "assoc";
-    REGISTER_ALL;;
-
+    R_NN(empty_assoc,1); R_NN(assoc_to_list,2); R_NN(get_assoc,3);
+    R_NN(put_assoc,4); R_NN(gen_assoc,3); R_NN(rev_gen_assoc,3);
+    R_NN(max_assoc,3); R_NN(min_assoc,3); R_NN(get_next_assoc,4);
+    R_NN(get_prev_assoc,4); R_NN(gen_next_assoc,4);
+    R_NN(gen_prev_assoc,4); R_NN(assoc_height,2);
+    R_NN(list_to_assoc,2); R_NN(ord_list_to_assoc,2); R_NN(assoc_size,2);
+    R_01x(is_assoc,1);
+    NO_REGISTER_ALL;;
 end;; (* ASSOC MODULE ENDS*)
