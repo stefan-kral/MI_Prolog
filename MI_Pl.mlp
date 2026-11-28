@@ -7037,7 +7037,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                                           if   cp == alt
                                           then cc alt
                                           else raise (CutTo(cp.depth,cc,cp))
-         | I_NotProvable(x) as n ->
+         | I_NotProvable(x) ->
             (*            Printf.printf "compiling NOT ??? %s\n" (string_of_icode n); *)
 
             let x = loop x in (* BOILER, a bit @ least! *)
@@ -7091,10 +7091,10 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
               then alt |> y env ctx cc
               else alt |> plFail)
 
-         | I_And(x,y) as n -> let (x,y) = (loop x,loop y) in
+         | I_And(x,y) -> let (x,y) = (loop x,loop y) in
                               (fun env ctx cc alt -> x env ctx (fun alt -> y env ctx cc alt) alt)
 
-         | I_IfThen(x,y) as n -> let (x,y) = (loop x,loop y) in
+         | I_IfThen(x,y)  -> let (x,y) = (loop x,loop y) in
                                  (fun env ctx cc alt -> x env ctx (fun _ -> y env ctx cc alt) alt)
 
          | I_Or(x,y) ->
@@ -7123,7 +7123,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
               then alt |> y env ctx cc
               else alt |> z env ctx cc)
 
-         | I_IfThenElse(x,y,z) as n ->
+         | I_IfThenElse(x,y,z) ->
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
             let (x,y,z) = (loop x,loop y,loop z) in
             (fun env ctx cc alt -> alt
@@ -7162,11 +7162,11 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                            else g) bools args in
                       !f_nondet args ctx cc alt
-                 | [] -> let args_str = call_args_to_string args in
-                         let prof_str = Printf.sprintf "CALL(%s:%s/%d)" sm.name f a in
-                         (*                         if f = "is" && a = 2 then ADD_TO_PROFILING(Printf.sprintf "CALLING(%s/%d,%s)" f a args_str); *)
+                 | [] -> (* let args_str = call_args_to_string args in
+                            let prof_str = Printf.sprintf "CALL(%s:%s/%d)" sm.name f a in
+                            if f = "is" && a = 2 then ADD_TO_PROFILING(Printf.sprintf "CALLING(%s/%d,%s)" f a args_str); *)
                          fun env ctx cc alt ->
-                         (*                           ADD_TO_PROFILING(prof_str); *)
+                         (* ADD_TO_PROFILING(prof_str); *)
                            let args     = make_body_args env in
                            (*let args_str = call_args_to_string args in *)
                            (* ADD_TO_PROFILING(Printf.sprintf "CALL(%s/%d,%s)" f a args_str);*)
