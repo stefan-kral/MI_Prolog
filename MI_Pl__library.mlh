@@ -28,4 +28,7 @@
 #define DEFINE_MODULE_NAME(nAmE)                       \
   let ml_module_name = STRINGIFY(CONCAT(Lib__,nAmE));; \
   let pl_module_name = STRINGIFY(nAmE);;               \
-  let registering_actions = ref [];;
+  let registering_actions = ref [];;		       \
+  let register () =				       \
+    add_new_library_module_NU ~source:AdHoc STRINGIFY(nAmE); \
+    REGISTER_ALL;;

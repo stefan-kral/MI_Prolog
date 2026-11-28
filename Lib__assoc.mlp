@@ -8,8 +8,6 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   val register: unit -> unit
 end = struct
-  let registering_actions = ref []
-
   DEFINE_MODULE_NAME(assoc);;
 
   (*  AVL tree representation  _________________________________________
@@ -75,7 +73,6 @@ end = struct
         | _            -> a_balance k v l (a_insert key value r))
     | _ -> raise Exit
 
-
   (*  assoc_size/2  ________________________________________________  *)
   NondetPred_2(assoc_size,assoc,size)
     let rec loop acc assoc =
@@ -117,7 +114,6 @@ end = struct
               hold smaller keys -> they form the LEFT subtree *)
            a_node k v (loop (mid+1) ub) (loop lb (mid-1)) in
     alt |> plUnify assoc (loop 0 (Array.length rev_array - 1)) cc;;
-
 
   (*  gen_assoc/3, rev_gen_assoc/3  ________________________________  *)
   let aux__gen_assoc_3 ~me ~rev key assoc value cc alt =
@@ -172,11 +168,9 @@ end = struct
     let rec loop x =
       match pl_deref x with
       | `CompoundN("a",[|_;_;_;l;r|]) -> loop l && loop r
-      | #is_Nil                       -> true
-      | ____________________________  -> false in
+      | #is_Nil -> true
+      | _______ -> false in
     loop assoc;;
-  SemidetPredV_of_SemidetPred_1(is_assoc);;
-  NondetPredV_of_SemidetPred_1(is_assoc);;
 
   (*  max_assoc/3, min_assoc/3  ____________________________________  *)
   let aux__max_min_assoc_3 ~pick_min ~me assoc key value cc alt =
@@ -199,7 +193,6 @@ end = struct
   NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
 
   (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  _________  *)
-
   let aux__assoc_to_X ~map ~me assoc list cc alt =
     let rec loop acc x =
       match pl_get_nonvar ~me x with
@@ -249,9 +242,5 @@ end = struct
   R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc)
   R_NN_4(gen_prev_assoc) R_NN_2(assoc_height)
   R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
-  
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "assoc";
-    R_01x(is_assoc,1);
-    REGISTER_ALL;;
+  R_01_1(is_assoc)
 end;; (* ASSOC MODULE ENDS*)
