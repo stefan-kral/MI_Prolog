@@ -20,9 +20,6 @@ all:	clean MI_Pl.opt
 caml_lowlevel_aux_funs.o: caml_lowlevel_aux_funs.c
 	gcc -O -c caml_lowlevel_aux_funs.c -I `ocamlc -where` -march=native
 
-encode_date_time: encode_date_time.ml
-	ocamlopt.opt -I +unix unix.cmxa encode_date_time.ml -o encode_date_time
-
 MI_Pl.pretty.ml: MI_Pl.ml
 	ocamlformat --enable-outside-detected-project MI_Pl.ml > MI_Pl.pretty.ml
 	ocamlopt.opt -Oclassic -w +A-4-27-70-32-39-42-48 -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa dynlink.cmxa caml_lowlevel_aux_funs.o MI_Pl.pretty.ml starter.ml -o MI_Pl.opt
@@ -40,12 +37,11 @@ bootstrap_prolog.inc.ml: $(BOOTSTRAP_PL)
 	done
 	printf '];;\n' >> $@
 
-MI_Pl.ml: encode_date_time bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
+MI_Pl.ml: bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
 	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \
-             -D 'PATH_TO_OCAMLOPT   "'$(PATH_TO_OCAMLOPT)'"'   \
-             -D 'SHORT_BUILD_DATE   "'`./encode_date_time`'"'  -n MI_Pl.mlp > MI_Pl.ml
+             -D 'PATH_TO_OCAMLOPT   "'$(PATH_TO_OCAMLOPT)'"'   -n MI_Pl.mlp > MI_Pl.ml
 
 asm:	MI_Pl.ml
 	ocamlopt.opt -I +unix -Oclassic -nodynlink -S -c -I `ocamlfind query zarith` MI_Pl.ml
@@ -70,7 +66,7 @@ test:	MI_Pl.opt
 	@sh testing/run_tests.sh
 
 clean:
-	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml bootstrap_prolog.inc.ml pll__*.ml generate__pl_get_ClosureX encode_date_time Lib__*.ml starter.s
+	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml bootstrap_prolog.inc.ml pll__*.ml generate__pl_get_ClosureX Lib__*.ml starter.s
 
 realclean: clean
 	rm -f MI_Pl MI_Pl.opt MI_Pl.bytecode pl_get_ClosureX.ml

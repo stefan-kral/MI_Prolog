@@ -21,7 +21,6 @@
 *.s
 
 # Built helper executables
-/encode_date_time
 /subsumption_trees/subsumption_tree
 # The `MI_Pl` symlink is created by `make` and points into /tmp
 /MI_Pl

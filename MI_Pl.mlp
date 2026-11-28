@@ -8331,8 +8331,8 @@ let define_env_key_val_pair (s:string) =
 
 let process_cmd_line_args () =
   let show_usage         xy = print_string mi_usage; exit xy
-  and show_version_short () = Printf.printf "v%s\n" SHORT_BUILD_DATE
-  and show_version_long  () = Printf.printf "\nThis is MI-Prolog v%s.\n\n" SHORT_BUILD_DATE in
+  and show_version_short () = Printf.printf "v%s\n" mi_compilation_date
+  and show_version_long  () = Printf.printf "\nThis is MI-Prolog v%s.\n\n" mi_compilation_date in
 
   let handle_bad_arg (s:string) = (* this includes lonely "-l" and "--goal" *)
     show_version_long ();
@@ -10807,7 +10807,7 @@ let run_with_memory_limit f =
   let alarm = Gc.create_alarm limit_memory in
   Fun.protect f ~finally:Gc.(fun () -> delete_alarm alarm; compact ());;
 
-let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" SHORT_BUILD_DATE;;
+let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" mi_compilation_date;;
 
 (* Prolog-level builtins embedded at build time (generated from the .pl
    sources by the Makefile); consulted at startup by the bootstrap hook below. *)
