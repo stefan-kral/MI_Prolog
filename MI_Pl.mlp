@@ -5641,9 +5641,7 @@ let aux__ensure_loaded_inner ~import_all ~me sm file =
  *)
   if   List.mem s ~set:!already_loaded_modules_and_files
   then get_option ~me:"aux__ensure_loaded_inner" (lookup_module s)
-  else let get_lib_name n =
-         Filename.(concat (dirname Sys.executable_name) ("Lib__" ^ n ^ ".cmxs")) in
-       match pl_get_Compound1_opt ~me file with
+  else match pl_get_Compound1_opt ~me file with
        | Some("library", `Atom name)
             when (match lookup_module name with Some m -> m.source = AdHoc | None -> false) ->
           get_option ~me:(pl_writeq_to_string me) (lookup_module name)
@@ -5656,7 +5654,8 @@ let aux__ensure_loaded_inner ~import_all ~me sm file =
           reg_fun ();
           get_option ~me:(pl_writeq_to_string me) (lookup_module name)
 (*       | Some("library", `Atom name)
-            when Sys.file_exists (get_lib_name name) ->
+            when (let get_lib_name n =
+         Filename.(concat (dirname Sys.executable_name) ("Lib__" ^ n ^ ".cmxs")) in Sys.file_exists (get_lib_name name)) ->
           Printf.printf "%% loading compiled module %s ... %!" name;
           Dynlink.loadfile (get_lib_name name);
           print_endline "OK!";
@@ -10789,48 +10788,49 @@ let main () =
 
   Gc.(set { (get()) with space_overhead = 85 });
 
-  mi_maybe_show_info (fun () -> print_endline "main2 ()");
-
-  (match ["LC_ALL"; "LANG"; "LC_CTYPE"] |> List.find_map ~f:Sys.getenv_opt with
-   | None   -> ()     (* ^^^---------- the exact list order IS important here! *)
+  (match ["LC_ALL"; "LANG"; "LC_CTYPE"] (* exact order IS important *)
+         |> List.find_map ~f:Sys.getenv_opt with
+   | None   -> ()
    | Some s -> let flag = String.(ends_with    ~suffix:"UTF-8" s
                                   || ends_with ~suffix:"UTF8"  s) in
                SET_MI_FLAG_TO(w_UTF8,flag));
 
-  (* ANSI escapes (colours, bold prompt, cursor redraw) on, unless TERM=dumb/unset
+  (* ANSI escapes (colours, bold prompt, cursor redraw) on,
+     unless TERM=dumb/unset
      or NO_COLOR is set to a non-empty value (https://no-color.org). *)
   SET_MI_FLAG_TO(w_ANSI_escs,
       (try "dumb" <> Sys.getenv "TERM" with Not_found -> false)
-      && (match Sys.getenv_opt "NO_COLOR" with Some s -> s = "" | None -> true));
+      && (match Sys.getenv_opt "NO_COLOR" with Some s -> s = ""
+                                             | None   -> true));
 
-  mi_maybe_show_info (fun () -> print_endline "main3  '.miplrc' handling pt 1()");
-  (*
   if not TST_MI_FLAG(fast_start) then
-    Unix.(match Filename.concat (geteuid () |> getpwuid).pw_dir ".miplrc" with
+    Unix.(match (let home_dir = ((geteuid () |> getpwuid).pw_dir) in
+                 Filename.concat home_dir ".miplrc") with
           | exception Unix_error _ -> ()
-          | s                      -> if Sys.(file_exists s && not (is_directory s)) then
-                                        mi_env__miplrc := s);
-   *)
-  mi_maybe_show_info (fun () -> print_endline "main4 ()");
+          | s -> if Sys.(file_exists s && not (is_directory s)) then
+                   mi_env__miplrc := s);
+
   if not TST_MI_FLAG(no_logo) then print_welcome_message ();
   
-  mi_maybe_show_info (fun () ->
-      let f x = if x then "" else "NO " in
-      print_string (tl_ansi tl_c_com);                                      (* %-notice in green *)
-      printf "%% stdin is %stty"     (f (Unix.isatty Unix.stdin));
-      printf ", stdout is %stty\n\n" (f (Unix.isatty Unix.stdout));
-      print_string (tl_ansi tl_reset));
+  mi_maybe_show_info
+    (fun () ->
+       let f x = if x then "" else "NOT " in
+       print_string (tl_ansi tl_c_com);          (* %-notice in green *)
+       printf "%% stdin is %sa tty"     (f Unix.(isatty stdin));
+       printf ", stdout is %sa tty\n\n" (f Unix.(isatty stdout));
+       print_string (tl_ansi tl_reset));
 
-  (* bootstrap: compile the Prolog-level builtins embedded at build time
-     (bagof/setof, ...). do_compile reads from a channel, so each unit is
-     materialized to a short-lived temp file, consulted, then removed. *)
+  (* bootstrap: compile the Prolog-level builtins embedded
+     at build time (bagof/setof, ...). do_compile reads
+     from a channel, so each unit is materialized to a
+     short-lived temp file, consulted, then removed. *)
   List.iter ~f:(fun (unit_name, src) ->
       let tmp = Filename.temp_file "mipl_boot_" ".pl" in
       (try
-         let oc = open_out tmp in output_string oc src; close_out oc;
-         let alt0 = make_alt000 () in
-         let ctx  = { source_module = pl_module__user; cut_parent = alt0 } in
-         !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) alt0
+         let oc  = open_out tmp in output_string oc src; close_out oc;
+         let cp  = make_alt000 () in
+         let ctx = { source_module = pl_module__user; cut_parent = cp } in
+         !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) cp
        with e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
                    (Printexc.to_string e));
       (try Sys.remove tmp with _ -> ()))
@@ -10838,9 +10838,10 @@ let main () =
 
   List.iter ~f:(fun s ->
       let open Printf in
-      (* a `--goal G` may be given without the terminating full stop (e.g.
-         `--goal halt`); append one so it parses. parsing happens INSIDE the
-         try, so a malformed goal is reported, not left to crash the process. *)
+      (* a `--goal G` may be given without the terminating full stop
+         (e.g. `--goal halt`); append one so it parses.
+         parsing happens INSIDE the try, so a malformed goal
+         is reported, not left to crash the process. *)
       let s = let last_non_ws =
                 let rec go i = if i < 0 then -1
                                else match s.[i] with ' '|'\t'|'\n'|'\r' -> go (i-1) | _ -> i in
@@ -10889,14 +10890,14 @@ at_exit (fun () ->
          end);;
  *)
 
-(* check that the internal representation of polymorphic variants is compatible with our shenannigans... *)
+(* ensure the internal OCaml representation of polymorphic variant tags
+   is in-fact compatible with our shenannigans... *)
 begin
-  let poly_var_tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
-                        `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
-  let vals = List.map ~f:(fun v -> (Obj.magic v : int)) poly_var_tags in
-  let sorted = List.sort ~cmp:compare vals in
-  (* print_string "poly_var_tags_as_ints: "; List.iter (fun x -> Printf.printf "%d; " x) sorted; *)
-  if List.exists ~f:(fun x -> x lsr 30 <> 0) vals then failwith "POLY_VAR_TAGS_AS_INTS__TOO_BIG"
+  let tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
+               `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
+  let vals = List.map ~f:(fun v -> (Obj.magic v : int)) tags in
+  if  List.exists ~f:(fun x -> x lsr 30 <> 0) vals
+  then failwith "POLY_VAR_TAGS_AS_INTS__TOO_BIG"          (* SCREAM! *)
 end;; 
 
 
