@@ -2323,6 +2323,7 @@ unsafe_assign_value_q(Var,Value,Ps,Q) :-
 %:- bb_put(xs_nonvar,0).
 %:- bb_put(xs_var,0).
 
+:- discontiguous choice_order_variable/7.  % clauses are split by inf_sup_mid_mid1/4 below
 choice_order_variable(step, Order, Var, Vars, Vars0, Selection, Consistency) :-
     get_atts(Var, clpz(Attr)),
     get_mutable(t(LRS,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
