@@ -212,15 +212,15 @@ end = struct
     | x              -> alt |> plUnify assoc x cc
     | exception Exit -> alt |> plFail;;
 
-
+  R_NN_1(empty_assoc) R_NN_2(assoc_to_list) R_NN_3(get_assoc)
+  R_NN_4(put_assoc) R_NN_3(gen_assoc) R_NN_3(rev_gen_assoc)
+  R_NN_3(max_assoc) R_NN_3(min_assoc) R_NN_4(get_next_assoc)
+  R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc)
+  R_NN_4(gen_prev_assoc) R_NN_2(assoc_height)
+  R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
+  
   let register () =
     add_new_library_module_NU ~source:AdHoc "assoc";
-    R_NN(empty_assoc,1); R_NN(assoc_to_list,2); R_NN(get_assoc,3);
-    R_NN(put_assoc,4); R_NN(gen_assoc,3); R_NN(rev_gen_assoc,3);
-    R_NN(max_assoc,3); R_NN(min_assoc,3); R_NN(get_next_assoc,4);
-    R_NN(get_prev_assoc,4); R_NN(gen_next_assoc,4);
-    R_NN(gen_prev_assoc,4); R_NN(assoc_height,2);
-    R_NN(list_to_assoc,2); R_NN(ord_list_to_assoc,2); R_NN(assoc_size,2);
     R_01x(is_assoc,1);
-    NO_REGISTER_ALL;;
+    REGISTER_ALL;;
 end;; (* ASSOC MODULE ENDS*)
