@@ -1438,8 +1438,12 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
                                   StringHashtbl.replace interned s v; v in
   let rec f term =
     match pl_deref term with
-    | (#is_Nil | #is_float | #is_mutable_var) as x -> x        (* leave these terms as they are *)
-    | `Int x            -> `Int x                  (* perform actual copy of int-heap-cell here *)
+    | #is_var as v      -> v
+    | `Mut m            -> `Mut m (* perform actual copy of heap-cell *)
+    | `Nil ()           -> `Nil ()
+    | `Float f          -> `Float f
+    (* WAS:             (#is_Nil | #is_float | #is_mutable_var) as x -> x        (* leave these terms as they are *)  DELit *)
+    | `Int x            -> `Int x 
     | `Atom s           -> let (atom,str) = m s in atom
     | `Chrs(s,ofs,len)  -> let (   _,str) = m s in mk_chrs ~str ~ofs ~len
 
