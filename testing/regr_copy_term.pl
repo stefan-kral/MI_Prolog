@@ -6,8 +6,28 @@
 %  - copy_term/2 goes through pl_copy_term_DAG_NU (DAG, renames unbound vars);
 %  - throw/catch copies the ball via pl_copy_term_and_intern_strings before the
 %    trail is unwound (ISO 7.8.10), so a value thrown survives the unwinding.
+%
+% Two further dimensions are covered at the end:
+%  - ATTRIBUTED variables: copy_term/3 captures the attribute hooks as residual
+%    goals that re-impose the constraint on the copy; copy_term/2 (no residual
+%    slot) drops the attribute (SICStus-style) and yields a plain fresh var. The
+%    copy is always independent of the original (binding one never binds the other).
+%  - CYCLIC terms (only reachable under occurs_check=skip, experimental): a shared
+%    *acyclic* DAG copies fine and stays acyclic, while copying a *true* cycle is
+%    a documented limitation -- it raises a resource_error rather than looping (a
+%    cycle-aware copy is a TODO item). See testing/regr_cyclic.pl.
 
 :- use_module(library(lists)).
+:- use_module(library(clpz)).
+
+% Run Goal with occurs_check=skip, ALWAYS restoring it to `error' afterwards
+% (success, failure, or exception) -- same harness as testing/regr_cyclic.pl.
+with_oc_skip(Goal) :-
+    set_prolog_flag(occurs_check, skip),
+    (   catch(Goal, E, (set_prolog_flag(occurs_check, error), throw(E)))
+    ->  set_prolog_flag(occurs_check, error)
+    ;   set_prolog_flag(occurs_check, error), fail
+    ).
 
 % ---- copy_term/2: structure ---------------------------------------------------
 t_cp_ground   :- copy_term(f(a, g(b), []), C), C == f(a, g(b), []).
@@ -62,6 +82,47 @@ t_cp_bt_share :- catch(( X = n, copy_term(pair(X,X), C), throw(carried(C)) ),
 t_findall_cp  :- findall(C, ( member(V, [1,2,3]), copy_term(item(V), C) ), L),
                  L == [item(1), item(2), item(3)].
 
+% ---- ATTRIBUTED variables -----------------------------------------------------
+% copy_term/3 captures the attribute as a residual goal; CALLing the residual on
+% the copy re-imposes the constraint (so the copy rejects out-of-domain values).
+t_att_resid_dom  :- X in 1..3, copy_term(X, Y, Gs), call(Gs),
+                    \+ ( Y = 5 ), Y = 2.                 % domain 1..3 carried over
+% a sum/relation constraint survives the copy via its residual
+t_att_resid_sum  :- X #= Y + Z, X in 0..5, copy_term([X,Y,Z], [A,B,C], Gs),
+                    call(Gs), \+ ( A = 6 ),              % A in 0..5
+                    \+ ( A = 0, B = 1, C = 1 ).          % A #= B+C still enforced
+% a mutual (two-variable) constraint stays linked across the copy
+t_att_resid_mut  :- X #< Y, copy_term(f(X,Y), f(Cx,Cy), Gs), call(Gs),
+                    \+ ( Cx = 5, Cy = 3 ), Cx = 1, Cy = 2.
+% the copy is independent of the original: constrain+bind the original, copy free
+t_att_indep      :- X in 1..3, copy_term(X, Y, _), X = 2, var(Y).
+% copy_term/2 (no residual slot) DROPS the attribute (SICStus-style): the copy is
+% an ordinary fresh var, so it accepts a value outside the original's domain.
+t_att_ct2_strip  :- X in 1..3, copy_term(X, Y), Y = 5, Y == 5.
+% ... but sharing is still preserved by copy_term/2 even with attributes stripped
+t_att_ct2_share  :- X in 1..3, copy_term(g(X,X), g(A,B)), A == B.
+% attribute captured as a residual, carried across a backtrack via throw, then
+% re-imposed on the copy after the trail has been unwound (the suite's theme).
+t_att_carried_bt :- catch(( X in 1..3, copy_term(X, Y, Gs), throw(carried(Y-Gs)) ),
+                          carried(Cy-CGs), true),
+                    call(CGs), \+ ( Cy = 5 ).
+
+% ---- CYCLIC terms (occurs_check = skip, experimental) -------------------------
+% default (occurs_check=error): a shared acyclic DAG copies, result stays acyclic
+t_cp_acyclic_res :- S = s(1,2), copy_term(t(S,S,h(S)), C), acyclic_term(C).
+% under skip: a shared *acyclic* DAG still copies fine -- terminates, sharing and
+% acyclicity preserved (the grey/black distinction, not mistaken for a cycle)
+t_cp_dag_skip    :- with_oc_skip(( S = s(1), copy_term(pair(S,S), pair(A,B)),
+                                   A == B, acyclic_term(pair(A,B)) )).
+% under skip: copying a TRUE cycle is a documented limitation. It must TERMINATE
+% -- currently with a resource_error (not an infinite loop). Guarded so it also
+% stays correct if a cycle-aware copy ever lands (then the copy must be cyclic).
+t_cp_cycle_bound :- with_oc_skip((
+                        X = f(X),
+                        (   catch(copy_term(X, Y), error(resource_error(_),_), fail)
+                        ->  cyclic_term(Y)      % if it ever succeeds: copy is cyclic
+                        ;   true ) )).          % current: resource_error -> limitation
+
 :- t_cp_ground.
 :- t_cp_frozen.
 :- t_cp_compound.
@@ -86,3 +147,13 @@ t_findall_cp  :- findall(C, ( member(V, [1,2,3]), copy_term(item(V), C) ), L),
 :- t_cp_bt.
 :- t_cp_bt_share.
 :- t_findall_cp.
+:- t_att_resid_dom.
+:- t_att_resid_sum.
+:- t_att_resid_mut.
+:- t_att_indep.
+:- t_att_ct2_strip.
+:- t_att_ct2_share.
+:- t_att_carried_bt.
+:- t_cp_acyclic_res.
+:- t_cp_dag_skip.
+:- t_cp_cycle_bound.
