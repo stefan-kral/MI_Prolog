@@ -10276,8 +10276,12 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
             PredIndHashtbl.remove sm.preds.r_w (f,a)
          | _ -> ());
 
-        PlTermHashtbl.replace maybe_recompile m_f_a ();
+        (* Assert first, then record for the end-of-consult recompile: if the
+           assert fails (e.g. the clause tries to redefine a builtin), the
+           predicate must NOT be left in maybe_recompile -- recompiling it later
+           would find no interpreted clauses and raise get_option(None). *)
         plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx;
+        PlTermHashtbl.replace maybe_recompile m_f_a ();
 
         loop ()
 
