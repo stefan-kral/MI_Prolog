@@ -388,6 +388,8 @@
 #undef  REGISTER_ALL
 #define REGISTER_ALL   !registering_actions |> List.iter ~f:(fun f -> f ())
 
+#undef  NO_REGISTER_ALL
+#define NO_REGISTER_ALL   if !registering_actions <> [] then failwith "NO_REGISTER_ALL"
 
 #undef  CLR_MI_FLAG
 #undef  SET_MI_FLAG

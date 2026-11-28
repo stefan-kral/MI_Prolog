@@ -156,11 +156,10 @@ maintain a mask of all modules being used for attvars (int63)
   let register () = 
     add_new_library_module_NU ~source:AdHoc "atts";
     PlOperators.pl_unsafe__op ~pre:1150 ~fix:FX "attribute";
-    R_NN(get_atts,2);
-    R_NN(put_atts,2);
+    R_NN(get_atts,2); R_NN(put_atts,2);
     R_NN(get_var_att1,3); R_NN(get_att1,3); R_1x(put_att1,3);
     R_1x(del_att,2); R_01x(absent_att,2);
-    REGISTER_ALL;;
+    NO_REGISTER_ALL;;
 end;;
 
 (*
