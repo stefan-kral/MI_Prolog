@@ -10308,7 +10308,12 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
       Printf.printf "! load error in %s, line %d: %s\n%!" file_name !err_line msg;
       (if !err_line = !last_err_line then skip_to_clause_end ());
       last_err_line := !err_line;
-      safe_loop () in
+      (* Resume only if input remains. Otherwise -- e.g. an error raised by the
+         end-of-file finalisation itself -- re-reading would hit end_of_file again
+         and loop forever. *)
+      (match InputStreamWithUngetFromChannel.peek_opt !src with
+       | None   -> ()
+       | Some _ -> safe_loop ()) in
 
   (* Always restore the typein module, even if loading escaped abnormally. *)
   Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein_module)
