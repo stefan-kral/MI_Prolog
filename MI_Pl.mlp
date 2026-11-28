@@ -1470,23 +1470,24 @@ let pl_copy_term_DAG_NU ~map x : plTerm =
                  array_set !terms v z;
                  plTerm_mark x v;
                  z in
-
-  let rec f t = let  t = pl_deref_maybe_marked t in
-                if   plTerm_is_marked t
-                then ARRAY_GET(!terms,plTerm_get_mark t)
-                else mark t (match t with
-                             | `Int x            -> `Int x          (* perform actual copy here *)
-                             | #is_atomic        -> t               (* don't copy other atomics *)
-                             | #is_Chars         -> t
-                             | #is_mutable       -> INVALID_ARG
-                             | #is_var      as v -> map v
-                             | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
-                             | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
-                             | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
-                             | `Compound1(s,x)   -> let x = f x in `Compound1(s,x)
-                             | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
-                             | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)) in
-
+  let rec f t =
+    match pl_deref_maybe_marked t with
+    | t when plTerm_is_marked t -> ARRAY_GET(!terms,plTerm_get_mark t)
+    | t -> let nu = match t with
+                    | `Int x            -> `Int x       (* perform actual copy here *)
+                    | `Nil ()           -> `Nil ()
+                    | `Chrs(s,o,l)      -> `Chrs(s,o,l)
+                    | `Atom s           -> `Atom s
+                    | `Float f          -> `Float f
+                    | #is_mutable       -> INVALID_ARG
+                    | #is_var      as v -> map v
+                    | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
+                    | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
+                    | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
+                    | `Compound1(s,x)   -> let x = f x in `Compound1(s,x)
+                    | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
+                    | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs) in
+           mark t nu in
   eval_and_finally_unmark_plTermList f (x:>plTerm) marked Fun.id;;
 
 
