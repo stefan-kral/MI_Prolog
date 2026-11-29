@@ -221,8 +221,9 @@ let miFlag__out_of_time__active = 0b001000000
 let miFlag__toplevel_print_anon = 0b010000000
 let miFlag__single_var_warnings = 0b100000000
 let miFlag__trace_lib_loading   = 0b1000000000  (* off by default; opt-in trace *)
+let miFlag__trace_lib_imports   = 0b10000000000 (* off by default; opt-in trace *)
 
-let miFlags = ref miFlag__single_var_warnings
+let miFlags = ref (miFlag__single_var_warnings lor miFlag__trace_lib_imports)
 
 let to_unit = fun _ -> ()
 
@@ -8187,6 +8188,8 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
                                       else                                     `Atom "off"
   | "toplevel_print_anon"          -> if TST_MI_FLAG(toplevel_print_anon) then `Atom "true"
                                       else                                     `Atom "false"
+  | "trace_lib_imports"            -> if TST_MI_FLAG(trace_lib_imports) then `Atom "on"
+                                      else                                   `Atom "off"
   | "argv"                         -> pl_argv
   | "double_quotes"                -> get_current_double_quotes_flag_plTerm ()
   | "max_arity"                    -> `Int (Z.of_int pl_max_arity)
@@ -8205,7 +8208,8 @@ let plFlags_all = "argv,bounded,char_conversion,debug,dialect,discontiguous_warn
       double_quotes,fileerrors,integer_rounding_function,legacy_char_classification,\
       max_arity,max_integer,max_tagged_integer,min_integer,min_tagged_integer,occurs_check,\
       os_argv,print_write_options,quoted_charset,redefine_warnings,single_var_warnings,\
-      syntax_errors,toplevel_print_anon,toplevel_print_options,typein_module,unknown";;
+      syntax_errors,toplevel_print_anon,toplevel_print_options,trace_lib_imports,\
+      typein_module,unknown";;
 
 if String.contains plFlags_all ' ' then failwith "`plFlags_all` contains space character(s)!";;
 
@@ -8261,6 +8265,8 @@ DetPred_2(set_prolog_flag,flag,value)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)
          | "toplevel_print_anon", `Atom "true"    -> SET_MI_FLAG(toplevel_print_anon)
          | "toplevel_print_anon", `Atom "false"   -> CLR_MI_FLAG(toplevel_print_anon)
+         | "trace_lib_imports"  , `Atom "on"      -> SET_MI_FLAG(trace_lib_imports)
+         | "trace_lib_imports"  , `Atom "off"     -> CLR_MI_FLAG(trace_lib_imports)
          | "typein_module"      , `Atom m         -> pl__ensure_module_exists m;
                                                      plFlag__typein_module := m
          | "unknown"            , `Atom "error"   -> plFlag__unknown := UNK_Error
@@ -8484,27 +8490,53 @@ let get_export_list_of_module (m:pl_module) =
   | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl));;
 
 
+(* `trace_lib_imports' trace (opt-in): as `%' comment lines, report which
+   module was loaded and which of its predicates were imported into which
+   module.  The predicate list is sorted (name, then arity) and wrapped
+   at 72 columns.                                                        *)
+let report_lib_import ~loaded ~into preds =
+  if TST_MI_FLAG(trace_lib_imports) then begin
+    Printf.printf "%% loaded module `%s', imported into `%s':\n" loaded into;
+    let buf = Buffer.create 64 in
+    let flush_line () =
+      if Buffer.length buf > 0 then begin
+        print_string "%  "; print_string (Buffer.contents buf);
+        print_newline (); Buffer.clear buf
+      end in
+    List.sort ~cmp:compare preds
+    |> List.iter ~f:(fun (f,a) ->
+      let item = Printf.sprintf " %s/%d" f a in
+      if 3 + Buffer.length buf + String.length item > 72 then flush_line ();
+      Buffer.add_string buf item);
+    flush_line ()
+  end;;
+
+
 (* accept list of files or just one? *)
 
 DetPred_1(use_module, file)
     let sm = ctx.source_module in
     let  m = aux__ensure_loaded_inner ~import_all:false ~me sm file in
-
-    let list = get_export_list_of_module m in
-    list |> List.iter ~f:(fun (f,a) ->
-                let pred_ind = plPredicateIndicator_of_string f a in
-                if None = aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name then
-	          Printf.printf "! error importing %s/%d\n" f a);;
+    let imported =
+      get_export_list_of_module m
+      |> List.filter_map ~f:(fun (f,a) ->
+             let pred_ind = plPredicateIndicator_of_string f a in
+             match aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name with
+             | Some () -> Some (f,a)
+             | None    -> Printf.printf "! error importing %s/%d\n" f a; None) in
+    report_lib_import ~loaded:m.name ~into:sm.name imported;;
 
 DetPred_2(use_module, file, pred_inds)
     (* TBD make sure file is an atom? *)
     let sm = ctx.source_module in
     let  m = aux__ensure_loaded_inner ~import_all:false ~me sm file in
-    pred_inds |> plList_iter ~me ~f:(fun pred_ind ->
+    let imported = ref [] in
+    pred_inds |> plList_iter ~me ~may_be_partial:false ~f:(fun pred_ind ->
                      let (f,arity) = pl_get_predicate_indicator ~me pred_ind in
-                     if None = aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name then
-	               Printf.printf "! error importing %s/%d\n" f arity)
-                   ~may_be_partial:false;;
+                     match aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name with
+                     | Some () -> imported := (f,arity) :: !imported
+                     | None    -> Printf.printf "! error importing %s/%d\n" f arity);
+    report_lib_import ~loaded:m.name ~into:sm.name (List.rev !imported);;
 
 (* at first, do not support:
     - reloading
@@ -10856,7 +10888,13 @@ let main () =
   (* bootstrap: compile the Prolog-level builtins embedded
      at build time (bagof/setof, ...). do_compile reads
      from a channel, so each unit is materialized to a
-     short-lived temp file, consulted, then removed. *)
+     short-lived temp file, consulted, then removed.
+     The units import library(lists)/library(samsort); that internal
+     plumbing must NOT show up under `trace_lib_imports' (on by default)
+     -- only user-initiated use_module/1,2 is traced -- so silence the
+     flag across the bootstrap and restore it afterwards. *)
+  let saved_trace_lib_imports = TST_MI_FLAG(trace_lib_imports) in
+  CLR_MI_FLAG(trace_lib_imports);
   List.iter ~f:(fun (unit_name, src) ->
       let tmp = Filename.temp_file "mipl_boot_" ".pl" in
       (try
@@ -10868,6 +10906,7 @@ let main () =
                    (Printexc.to_string e));
       (try Sys.remove tmp with _ -> ()))
     bootstrap_prolog_units;
+  SET_MI_FLAG_TO(trace_lib_imports, saved_trace_lib_imports);
 
   List.iter ~f:(fun s ->
       let open Printf in

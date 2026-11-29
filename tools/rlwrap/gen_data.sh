@@ -17,12 +17,19 @@ DIR=$(cd "$(dirname "$0")" && pwd)
 MI="$DIR/../../MI_Pl"
 [ -x "$MI" ] || { echo "gen_data: $MI not found -- run 'make' first" >&2; exit 1; }
 
-# Run a goal and strip MI_Pl's at-exit "PROFILING DATA" block (dumped to stdout
-# whenever a counter exceeds 5 -- see MI_Pl.mlp at_exit handler).
+# Run a goal and strip two kinds of noise from the binary's stdout:
+#   - the at-exit "PROFILING DATA" block (dumped whenever a counter exceeds 5
+#     -- see MI_Pl.mlp at_exit handler), and
+#   - any `%' comment line.  `trace_lib_imports' is ON by default and the
+#     bootstrap (bagof_setof.pl) imports library(lists)/library(samsort) at
+#     startup, so every run prints a `% loaded module ...' trace.  The goals
+#     here only ever write/writeq bare values, never a leading `%', so dropping
+#     `^%' lines is safe and also covers any other informational comment.
 run() {
   "$MI" -noinfo -nologo --goal "$1" 2>/dev/null \
     | awk '/^-* *PROFILING DATA: START/ {p=1; next}
            /^-* *PROFILING DATA: END/   {p=0; next}
+           /^%/                         {next}
            !p'
 }
 
@@ -45,6 +52,7 @@ run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
         w["occurs_check"]        = "error fail skip";   # skip is experimental
         w["single_var_warnings"] = "on off";
         w["toplevel_print_anon"] = "true false";
+        w["trace_lib_imports"]   = "on off";
         w["unknown"]             = "error fail warning";
       }
       /^[a-z_]+$/ { print ($1 in w) ? $1 " = " w[$1] : $1 }

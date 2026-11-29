@@ -20,5 +20,6 @@ single_var_warnings = on off
 syntax_errors
 toplevel_print_anon = true false
 toplevel_print_options
+trace_lib_imports = on off
 typein_module
 unknown = error fail warning
