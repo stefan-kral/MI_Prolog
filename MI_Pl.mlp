@@ -10666,6 +10666,10 @@ let rec main_loop () =
            | #no_AttVar -> ());
 
     if !first then Buffer.add_string outbuf "true";
+      (* first answer gets the 3-space indent (backtracked ones get ";  "
+         instead); emitted here so remarks/exceptions during the goal stay
+         flush-left. *)
+      if !n_sols = 0 then print_string "   ";
       print_string (Buffer.contents outbuf);
 
       incr n_sols;
@@ -10787,7 +10791,10 @@ let rec main_loop () =
   | Some r ->
      (try
         rt := Some r;
-     print_string "   ";
+     (* NB: the 3-space indent of the first answer is emitted just before that
+        answer is printed (see n_sols=0 below), NOT here -- otherwise a remark
+        (`%' trace) or an exception (`!') produced while the goal runs would be
+        indented too; those must stay flush-left. *)
 
      let read_term = pl_copy_term_and_intern_strings r.read_term in
      let rec innerloop cc alt =
@@ -10821,7 +10828,7 @@ let rec main_loop () =
       with
         x -> print_endline "NU_EXN\n");
 
-     if not !det_exit then print_endline "false.\n";
+     if not !det_exit then (print_string "   "; print_endline "false.\n");
      main_loop ();;
 
 

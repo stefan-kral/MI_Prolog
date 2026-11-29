@@ -1,16 +1,5 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
- *)
-
 module Lib__time : sig
-  V_Nx(call_runtime_totalruntime_walltime,4) V_Nx(call_time,2) V_Nx(time,1)
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(time);;
-
+  DEFINE_MODULE_NAMEx(time);;
   open Printf
 
   let duration_to_string t_f =  (* TBD export duration_to_string to Prolog *)
@@ -57,9 +46,8 @@ end = struct
       let (s_r,s_t,s_w) = (f (r_1 -. r_0),f (t_1 -. t_0),f (w_1 -. w_0)) in
 
       let pad_or_omit s cond = if not cond then "" else (" " ^ s ^ ",") in
-      printf "%% elapsed time: runtime =%s total_runtime =%s walltime = %s\n"
-        (pad_or_omit s_r (s_r <> s_t)) (pad_or_omit s_t (s_t <> s_w)) s_w;
-      print_string "   " in
+      print_remark "%% elapsed time: runtime =%s total_runtime =%s walltime = %s"
+        (pad_or_omit s_r (s_r <> s_t)) (pad_or_omit s_t (s_t <> s_w)) s_w in
 
     let alt0 = alt in
     let alt1 = alt |> plPushAlt (fun alt -> dump_time_stamp_diff ();
@@ -72,9 +60,4 @@ end = struct
                      end);;
 
   R_NN_1(time) R_NN_4(call_runtime_totalruntime_walltime) R_NN_2(call_time)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "time";
-    REGISTER_ALL;;
 end;;
-
