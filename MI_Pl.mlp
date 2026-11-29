@@ -10761,7 +10761,18 @@ let rec main_loop () =
          (*         set__itimer_PROF__noerr animation_timing_interval; *)
 
          match r.read_term with
-         | `Atom "end_of_file" -> print_string "halt.\n"; flush stdout; exit 0 (* `Atom "halt"*)
+         | `Atom "end_of_file" ->                                     (* `Atom "halt" *)
+            (* Ctrl-D: act as if the user had typed `halt.'.  In a plain terminal
+               the cursor sits just after the prompt, so appending works; but
+               under rlwrap the cursor has been moved back to column 0 (over the
+               prompt), where a bare "halt." overwrites it (-> "halt.]  #1  ?-").
+               Repaint the line from column 0 so both look identical.           *)
+            (* trailing blank line to match the `.\n\n' every normal answer ends
+               with (a plain terminal has no rlwrap echo/cleanup newline). *)
+            if TST_MI_FLAG(w_ANSI_escs)
+            then print_string ("\r\x1b[K" ^ prompt ^ "halt.\n\n")
+            else print_string "halt.\n\n";
+            flush stdout; exit 0
          | ___________________ -> Some r
        end
      with Stack_overflow -> plFail0 alt000;
