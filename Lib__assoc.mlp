@@ -175,11 +175,8 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   NondetPred_3(get_assoc,key,assoc,value)
     let rec loop x =
       match pl_get_nonvar ~me x with
-      (* search-tree invariant: keys < node key go left, > go right.
-         compare must be `plTermCompare key k' (search key vs node key),
-         not the reverse. *)
       | `CompoundN("a",[| k;v;_;l;r |]) ->
-         (match plTermCompare key k with
+         (match plTermCompare key k with    (* mind correct arg order *)
           | 0 -> alt |> plUnify value v cc
           | c -> loop (if c < 0 then l else r))
       | #is_Nil -> alt |> plFail

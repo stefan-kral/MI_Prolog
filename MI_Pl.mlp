@@ -221,7 +221,7 @@ let miFlag__out_of_time__active = 0b001000000
 let miFlag__toplevel_print_anon = 0b010000000
 let miFlag__single_var_warnings = 0b100000000
 let miFlag__trace_lib_loading   = 0b1000000000  (* off by default; opt-in trace *)
-let miFlag__trace_lib_imports   = 0b10000000000 (* off by default; opt-in trace *)
+let miFlag__trace_lib_imports   = 0b10000000000 (* ON by default                 *)
 
 let miFlags = ref (miFlag__single_var_warnings lor miFlag__trace_lib_imports)
 
@@ -230,9 +230,38 @@ let to_unit = fun _ -> ()
 external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc]
 external caml_memneq : string -> int -> string -> int -> bool       = "caml__memneq" [@@noalloc]
 
+(* number of columns of the terminal on stdout (TIOCGWINSZ); 0 if stdout is
+   not a tty or the query fails. *)
+external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc]
+
 #define X(x) module x = CONCAT(x,Labels)
   X(Array);; X(Bytes);; X(List);; X(String);; X(Unix);;
 #undef X
+
+(* Toplevel colours, emitted only when ANSI escapes are enabled (TERM<>dumb, see
+   w_ANSI_escs). Scheme: errors red, user input blue, comments (%-notices) green;
+   the computer's answer keeps the terminal's default foreground (white on a dark
+   background). Error colour is not reset at each of its sites -- the next prompt
+   starts with tl_reset, which clears any lingering colour. *)
+let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
+let tl_reset   = "\x1b[m"
+let tl_bold    = "\x1b[1m"
+let tl_c_err   = "\x1b[0;91m"    (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
+let tl_c_in    = "\x1b[0;1;34m"  (* input   : blue,         BOLD                     *)
+let tl_c_com   = "\x1b[0;92m"    (* comments: BRIGHT green, non-bold                 *)
+
+(* print one `%' comment line in the comment colour (bright green), flush-left:
+   `% ' then the text, colour reset, newline.  For a multi-line remark call it
+   once per line -- comments are not indented.  printf-style:
+     print_remark "loaded module `%s'" name                                   *)
+let print_remark fmt =
+  Printf.ksprintf
+    (fun s ->
+       print_string (tl_ansi tl_c_com);
+       print_string "% "; print_string s;
+       print_string (tl_ansi tl_reset);
+       print_newline ())
+    fmt
 
 (*
 let string__occurs_less_than_twice big ~small =
@@ -8496,17 +8525,19 @@ let get_export_list_of_module (m:pl_module) =
    at 72 columns.                                                        *)
 let report_lib_import ~loaded ~into preds =
   if TST_MI_FLAG(trace_lib_imports) then begin
-    Printf.printf "%% loaded module `%s', imported into `%s':\n" loaded into;
+    print_remark "loaded module `%s', imported into `%s':" loaded into;
     let buf = Buffer.create 64 in
     let flush_line () =
       if Buffer.length buf > 0 then begin
-        print_string "%  "; print_string (Buffer.contents buf);
-        print_newline (); Buffer.clear buf
+        print_remark "%s" (Buffer.contents buf); Buffer.clear buf
       end in
     List.sort ~cmp:compare preds
     |> List.iter ~f:(fun (f,a) ->
-      let item = Printf.sprintf " %s/%d" f a in
-      if 3 + Buffer.length buf + String.length item > 72 then flush_line ();
+      let item = Printf.sprintf "%s/%d" f a in
+      let sep  = if Buffer.length buf = 0 then 0 else 1 in
+      (* `% ' prefix (2) + buffer + separating space + item, kept within 72 *)
+      if 2 + Buffer.length buf + sep + String.length item > 72 then flush_line ();
+      if Buffer.length buf > 0 then Buffer.add_char buf ' ';
       Buffer.add_string buf item);
     flush_line ()
   end;;
@@ -10445,17 +10476,9 @@ plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
 (************************************************************************************************)
 let global_query_counter = ref 1;;
 
-(* Toplevel colours, emitted only when ANSI escapes are enabled (TERM<>dumb, see
-   w_ANSI_escs). Scheme: errors red, user input blue, comments (%-notices) green;
-   the computer's answer keeps the terminal's default foreground (white on a dark
-   background). Error colour is not reset at each of its sites -- the next prompt
-   starts with tl_reset, which clears any lingering colour. *)
-let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
-let tl_reset   = "\x1b[m"
-let tl_bold    = "\x1b[1m"
-let tl_c_err   = "\x1b[0;91m"    (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
-let tl_c_in    = "\x1b[0;1;34m"  (* input   : blue,         BOLD                     *)
-let tl_c_com   = "\x1b[0;92m"    (* comments: BRIGHT green, non-bold                 *)
+(* tl_ansi / tl_reset / tl_c_* (toplevel colours) and print_remark are
+   defined near the top of this file, so report_lib_import and others can
+   use them too. *)
 
 let rec main_loop () =
   plResetGlobalState ();
@@ -10666,12 +10689,25 @@ let rec main_loop () =
               (*              set__itimer_PROF__noerr 0.0; *)
               if TST_MI_FLAG(w_ANSI_escs) then (print_string (tl_c_in); flush stdout); (* input blue *)
 
-              reply_line := String.trim (input_line stdin);  (* ignore blanks etc *)
+              let raw = input_line stdin in
+              reply_line := String.trim raw;                  (* ignore blanks etc *)
 
               if TST_MI_FLAG(w_ANSI_escs) then (print_string "\x1b[m"; flush stdout);
 
               if TST_MI_FLAG(w_ANSI_escs) then begin
-                  print_string "\x1b[1F\x1b[2K";  (* move up one line , clear to end of line *)
+                  (* Repaint the just-answered line as `;  <solution>'.  What is on
+                     screen is  ";  " (3) + outbuf + a trailing space (1) + the
+                     echoed reply, and it may have wrapped across several physical
+                     rows.  Move up by exactly that many rows (terminal width via
+                     TIOCGWINSZ), clearing each, so no wrapped remnant is left
+                     behind -- the old fixed `up one line' doubled a line that
+                     filled the terminal width exactly.  Width 0 (not a tty) falls
+                     back to 1.  (Byte length: a multi-byte UTF-8 solution may
+                     over-count and clear one row too many.)                      *)
+                  let w     = mi__terminal_width () in
+                  let shown = 3 + Buffer.length outbuf + 1 + String.length raw in
+                  let rows  = if w <= 0 then 1 else max 1 ((shown + w - 1) / w) in
+                  for _ = 1 to rows do print_string "\x1b[1F\x1b[2K" done;
                   flush stdout;
                   print_string (";  " ^ (Buffer.contents outbuf) ^ "\n");
                 end;

@@ -122,4 +122,19 @@ CAMLprim value caml__string_crc32c(value v_str) {
   return caml__acc_string_crc32c(0, v_str);
 }
 
+//////////////////////////////////////////////////////////////////////////////
+// terminal width (columns) of stdout; 0 if stdout is not a tty / query fails
+//////////////////////////////////////////////////////////////////////////////
+
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+CAMLprim value mi__terminal_width(value unit) {
+  struct winsize ws;
+  (void) unit;
+  if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_col > 0)
+    return Val_long(ws.ws_col);
+  return Val_long(0);
+}
+
 //
