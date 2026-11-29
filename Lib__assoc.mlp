@@ -5,7 +5,8 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   V_Nx(gen_next_assoc,4) V_Nx(gen_prev_assoc,4) V_Nx(get_next_assoc,4)
   V_Nx(get_prev_assoc,4) V_Nx(list_to_assoc,2) V_Nx(ord_list_to_assoc,2)
   V_Nx(assoc_height,2) V_Nx(assoc_size,2)
-
+  V_Nx(assoc_to_keys,2) V_Nx(assoc_to_values,2)
+  
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(assoc);;
@@ -202,7 +203,9 @@ end = struct
       | _______ -> raise Exit in
     match loop [] assoc with
     | acc            -> alt |> plUnify list (plList_of_list acc) cc
-    | exception Exit -> alt |> plFail;;
+    | exception Exit ->
+
+       alt |> plFail;;
 
   NondetPred_2(assoc_to_list,a,xs)
     alt |> aux__assoc_to_X ~me ~map:(fun k v -> `Pair(k,v)) a xs cc;;
@@ -224,16 +227,17 @@ end = struct
          (match plTermCompare key k with
           | 0 -> v
           | c -> loop (if c < 0 then l else r))
-      | _ -> raise Exit in
-    alt |> match loop assoc with
-           | v              -> plUnify value v cc
-           | exception Exit -> plFail;;
+      | #is_Nil -> raise Not_found
+      | x       -> plThrow__error__type_error__assoc x ~me in
+    match loop assoc with
+    | v                   -> alt |> plUnify value v cc
+    | exception Not_found -> alt |> plFail
 
   (*  put_assoc/4  _________________________________________________  *)
   NondetPred_4(put_assoc,key,assoc0,value,assoc)
     match a_insert key value assoc0 with
     | x              -> alt |> plUnify assoc x cc
-    | exception Exit -> alt |> plFail;;
+    | exception Exit -> plThrow__error__instantiation_error ~me;;
 
   R_NN_1(empty_assoc) R_NN_3(get_assoc) R_NN_2(assoc_to_list)
   R_NN_2(assoc_to_keys) R_NN_2(assoc_to_values)

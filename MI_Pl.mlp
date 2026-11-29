@@ -1851,7 +1851,7 @@ X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
 #undef R
 
 #define T(kind)   X(type_error,kind,x,x)                                (* (ISO)   type_error/2 *)
-  T(atom) T(atomic) T(byte) T(callable) T(character) T(compound) T(evaluable)
+  T(assoc)  T(atom) T(atomic) T(byte) T(callable) T(character) T(compound) T(evaluable)
   T(float) T(in_byte) T(in_character) T(integer) T(list) T(mutable) T(number)
   T(pair) T(predicate_indicator) T(source_sink)
 #undef T
