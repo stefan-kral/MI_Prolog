@@ -10767,11 +10767,9 @@ let rec main_loop () =
                under rlwrap the cursor has been moved back to column 0 (over the
                prompt), where a bare "halt." overwrites it (-> "halt.]  #1  ?-").
                Repaint the line from column 0 so both look identical.           *)
-            (* trailing blank line to match the `.\n\n' every normal answer ends
-               with (a plain terminal has no rlwrap echo/cleanup newline). *)
             if TST_MI_FLAG(w_ANSI_escs)
-            then print_string ("\r\x1b[K" ^ prompt ^ "halt.\n\n")
-            else print_string "halt.\n\n";
+            then print_string ("\r\x1b[K" ^ prompt ^ "halt.\n")
+            else print_string "halt.\n";
             flush stdout; exit 0
          | ___________________ -> Some r
        end
@@ -10839,7 +10837,7 @@ let rec main_loop () =
       with
         x -> print_endline "NU_EXN\n");
 
-     if not !det_exit then (print_string "   "; print_endline "false.\n");
+     if not !det_exit then print_endline "false.\n";
      main_loop ();;
 
 
@@ -10892,7 +10890,8 @@ let run_with_memory_limit f =
   let alarm = Gc.create_alarm limit_memory in
   Fun.protect f ~finally:Gc.(fun () -> delete_alarm alarm; compact ());;
 
-let print_welcome_message () = Printf.printf "\nWelcome to MI-Prolog v%s !\n\n" mi_compilation_date;;
+let print_welcome_message () = print_remark "Welcome to MI-Prolog!";
+                               print_remark "  build date %s" mi_compilation_date;;
 
 (* Prolog-level builtins embedded at build time (generated from the .pl
    sources by the Makefile); consulted at startup by the bootstrap hook below. *)
@@ -10933,11 +10932,10 @@ let main () =
   
   mi_maybe_show_info
     (fun () ->
-       let f x = if x then "" else "NOT " in
-       print_string (tl_ansi tl_c_com);          (* %-notice in green *)
-       printf "%% stdin is %sa tty"     (f Unix.(isatty stdin));
-       printf ", stdout is %sa tty\n\n" (f Unix.(isatty stdout));
-       print_string (tl_ansi tl_reset));
+      let f x = if x then "" else "NOT " in
+      print_remark "  stdin is %sa tty, stdout is %sa tty"
+        (f Unix.(isatty stdin))
+        (f Unix.(isatty stdout)));
 
   (* bootstrap: compile the Prolog-level builtins embedded
      at build time (bagof/setof, ...). do_compile reads
@@ -10992,7 +10990,7 @@ let main () =
     !mi_args__goals;
 
   (match !mi_env__miplrc with
-   | "" -> mi_maybe_show_info (fun () -> print_endline "got no .miplrc file!")
+   | "" -> mi_maybe_show_info (fun () -> print_remark "  found no .miplrc file")
    | nm -> try let alt000 = make_alt000 () in
                let ctx000 = { source_module = pl_module__user; cut_parent = alt000 } in
                (*print_endline "before run..."; *)
