@@ -32,3 +32,8 @@
   let register () =				       \
     add_new_library_module_NU ~source:AdHoc STRINGIFY(nAmE); \
     REGISTER_ALL;;
+
+#define DEFINE_MODULE_NAMEx(nAmE) \
+    val register: unit -> unit    \
+  end = struct                    \
+    DEFINE_MODULE_NAME(nAmE);;
