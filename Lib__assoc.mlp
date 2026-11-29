@@ -35,7 +35,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   let error_assoc__unbound_or_badnode = function
     | #is_var -> raise Unbound
     | x       -> raise (BadNode x);;
-      
+
   let a_height t = match pl_deref t with
     | #is_Nil -> 0
     | `CompoundN("a",[|_;_;h;_;_|]) as x -> (match pl_deref h with
@@ -92,17 +92,11 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
         | _            -> a_balance k v l (a_insert key value r))
     | x -> error_assoc__unbound_or_badnode x
 
-  (*  assoc_size/2  ________________________________________________  *)
   let rec a_size acc assoc =
     match pl_deref assoc with
     | #is_Nil -> acc
     | `CompoundN("a",[|_;_;_;l;r|]) -> a_size (a_size (acc + 1) l) r
     | x -> error_assoc__unbound_or_badnode x;;
-
-  NondetPred_2(assoc_size,assoc,size)
-    match a_size 0 assoc with
-    | n             -> alt |> pl_unify_int63 n size cc
-    | exception exn -> handle_assoc_error ~me exn;;
 
   (*  assoc_height/2  ______________________________________________  *)
   (*  now O(1): the height is stored in the root node  *)
@@ -110,28 +104,31 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     match a_height assoc with
     | h             -> alt |> pl_unify_int63 h height cc
     | exception exn -> handle_assoc_error ~me exn;;
-  
-  (*  list_to_assoc/2  _____________________________________________  *)
-  NondetPred_2(list_to_assoc,kvs,assoc)
-    match List.fold_left ~init:plNIL ~f:(fun t (k,v) -> a_insert k v t)
-            (getRevPairs_of_plList ~me kvs) with
-    | t             -> alt |> plUnify assoc t cc
+
+  (*  assoc_size/2  ________________________________________________  *)
+  NondetPred_2(assoc_size,assoc,size)
+    match a_size 0 assoc with
+    | n             -> alt |> pl_unify_int63 n size cc
     | exception exn -> handle_assoc_error ~me exn;;
-  
-  (*  ord_list_to_assoc/2  _________________________________________  *)
-  (*  the input is already ordered,
-      so build a balanced tree directly (midpoint = root)  *)
-  NondetPred_2(ord_list_to_assoc,list,assoc)
-    let rev_array = Array.of_list (getRevPairs_of_plList ~me list) in
-    let rec loop lb ub =
-      if   lb > ub
-      then plNIL
-      else let  mid   = (lb + ub) / 2   in
-           let  (k,v) = rev_array.(mid) in
-           (* rev_array is in descending key order, so higher indices
-              hold smaller keys -> they form the LEFT subtree *)
-           a_node k v (loop (mid+1) ub) (loop lb (mid-1)) in
-    alt |> plUnify assoc (loop 0 (Array.length rev_array - 1)) cc;;
+
+  (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  _________  *)
+  let aux__assoc_to_X ~map ~me assoc list cc alt =
+    let rec loop acc x =
+      match pl_get_nonvar ~me x with
+      | `CompoundN("a",[| k;v;_;l;r |]) -> let kvs = loop acc r in
+                                           loop ((map k v)::kvs) l
+      | #is_Nil -> acc
+      | x       -> plThrow__error__type_error__assoc ~me x in
+    alt |> plUnify list (plList_of_list (loop [] assoc)) cc;;
+  NondetPred_2(assoc_to_list,a,xs)
+    alt |> aux__assoc_to_X ~me ~map:(fun k v -> `Pair(k,v)) a xs cc;;
+  NondetPred_2(assoc_to_keys,a,xs)
+    alt |> aux__assoc_to_X ~me ~map:(fun k _ -> k) a xs cc;;
+  NondetPred_2(assoc_to_values,a,xs)
+    alt |> aux__assoc_to_X ~me ~map:(fun _ v -> v) a xs cc;;
+
+  (*  empty_assoc/1  _______________________________________________  *)
+  NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
 
   (*  gen_assoc/3, rev_gen_assoc/3  ________________________________  *)
   let aux__gen_assoc_3 ~me ~rev key assoc value cc alt =
@@ -174,6 +171,21 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   NondetPred_4(gen_prev_assoc,k,a,k_next,v_next)
     alt |> aux__gen_neib_assoc_4 ~me ~rev:true  k a k_next v_next cc;;
 
+  (*  get_assoc/3  _________________________________________________  *)
+  NondetPred_3(get_assoc,key,assoc,value)
+    let rec loop x =
+      match pl_get_nonvar ~me x with
+      (* search-tree invariant: keys < node key go left, > go right.
+         compare must be `plTermCompare key k' (search key vs node key),
+         not the reverse. *)
+      | `CompoundN("a",[| k;v;_;l;r |]) ->
+         (match plTermCompare key k with
+          | 0 -> alt |> plUnify value v cc
+          | c -> loop (if c < 0 then l else r))
+      | #is_Nil -> alt |> plFail
+      | x       -> plThrow__error__type_error__assoc ~me x in
+    loop assoc;;
+
   (*  get_next_assoc/4, get_prev_assoc/4  __________________________  *)
   NondetPred_4(get_next_assoc,key,assoc,k_next,v_next)
     alt |> aux__gen_neib_assoc_4 ~me ~rev:false key assoc k_next v_next
@@ -187,7 +199,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     let rec loop x =
       match pl_deref x with
       | `CompoundN("a",[|_;_;_;l;r|]) -> loop l && loop r
-      | x -> x = plNIL in
+      | x                             -> x = plNIL in
     loop assoc;;
 
   (*  max_assoc/3, min_assoc/3  ____________________________________  *)
@@ -208,39 +220,27 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   NondetPred_3(min_assoc,assoc,key,value)
     alt |> aux__max_min_assoc_3 ~pick_min:true  ~me assoc key value cc;;
 
-  (*  empty_assoc/1  _______________________________________________  *)
-  NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
+  (*  list_to_assoc/2  _____________________________________________  *)
+  NondetPred_2(list_to_assoc,kvs,assoc)
+    match List.fold_left ~init:plNIL ~f:(fun t (k,v) -> a_insert k v t)
+            (getRevPairs_of_plList ~me kvs) with
+    | t             -> alt |> plUnify assoc t cc
+    | exception exn -> handle_assoc_error ~me exn;;
 
-  (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  _________  *)
-  let aux__assoc_to_X ~map ~me assoc list cc alt =
-    let rec loop acc x =
-      match pl_get_nonvar ~me x with
-      | `CompoundN("a",[| k;v;_;l;r |]) -> let kvs = loop acc r in
-                                           loop ((map k v)::kvs) l
-      | #is_Nil -> acc
-      | x       -> plThrow__error__type_error__assoc ~me x in
-    alt |> plUnify list (plList_of_list (loop [] assoc)) cc;;
-  NondetPred_2(assoc_to_list,a,xs)
-    alt |> aux__assoc_to_X ~me ~map:(fun k v -> `Pair(k,v)) a xs cc;;
-  NondetPred_2(assoc_to_keys,a,xs)
-    alt |> aux__assoc_to_X ~me ~map:(fun k _ -> k) a xs cc;;
-  NondetPred_2(assoc_to_values,a,xs)
-    alt |> aux__assoc_to_X ~me ~map:(fun _ v -> v) a xs cc;;
-
-  (*  get_assoc/3  _________________________________________________  *)
-  NondetPred_3(get_assoc,key,assoc,value)
-    let rec loop x =
-      match pl_get_nonvar ~me x with
-      (* search-tree invariant: keys < node key go left, > go right.
-         compare must be `plTermCompare key k' (search key vs node key),
-         not the reverse. *)
-      | `CompoundN("a",[| k;v;_;l;r |]) ->
-         (match plTermCompare key k with
-          | 0 -> alt |> plUnify value v cc
-          | c -> loop (if c < 0 then l else r))
-      | #is_Nil -> alt |> plFail
-      | x       -> plThrow__error__type_error__assoc ~me x in
-    loop assoc;;
+  (*  ord_list_to_assoc/2  _________________________________________  *)
+  (*  the input is already ordered,
+      so build a balanced tree directly (midpoint = root)  *)
+  NondetPred_2(ord_list_to_assoc,list,assoc)
+    let rev_array = Array.of_list (getRevPairs_of_plList ~me list) in
+    let rec loop lb ub =
+      if   lb > ub
+      then plNIL
+      else let  mid   = (lb + ub) / 2   in
+           let  (k,v) = rev_array.(mid) in
+           (* rev_array is in descending key order, so higher indices
+              hold smaller keys -> they form the LEFT subtree *)
+           a_node k v (loop (mid+1) ub) (loop lb (mid-1)) in
+    alt |> plUnify assoc (loop 0 (Array.length rev_array - 1)) cc;;
 
   (*  put_assoc/4  _________________________________________________  *)
   NondetPred_4(put_assoc,key,assoc0,value,assoc)
@@ -249,7 +249,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     | exception exn -> handle_assoc_error ~me exn;;
 
   (***)
-  
+
   R_NN_1(empty_assoc) R_NN_3(get_assoc) R_NN_2(assoc_to_list)
   R_NN_2(assoc_to_keys) R_NN_2(assoc_to_values)
   R_NN_4(put_assoc) R_NN_3(gen_assoc) R_NN_3(rev_gen_assoc)
