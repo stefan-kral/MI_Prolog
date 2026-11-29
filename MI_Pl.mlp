@@ -1806,6 +1806,7 @@ LET plThrow__error__context_error__query__declaration ~me =      (* (non-ISO)   
 #define D(kind)   X(domain_error, kind, x, x)                         (* (ISO)   domain_error/2 *)
   D(atom_property) D(close_option) D(file_property) D(io_mode) D(module_decl_option)
   D(non_empty_list) D(not_less_than_zero) D(operator_priority) D(operator_specifier) D(order)
+  D(ordered_kv_list)
   D(prng_state) D(prolog_flag) D(read_option) D(stream) D(stream_option) D(stream_or_alias)
   D(stream_position) D(stream_property) D(when_condition) D(write_option)
 #undef D

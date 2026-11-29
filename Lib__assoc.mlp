@@ -228,10 +228,13 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     | exception exn -> handle_assoc_error ~me exn;;
 
   (*  ord_list_to_assoc/2  _________________________________________  *)
-  (*  the input is already ordered,
-      so build a balanced tree directly (midpoint = root)  *)
-  NondetPred_2(ord_list_to_assoc,list,assoc)
+  NondetPred_2(ord_list_to_assoc,list,assoc)   (* build balanced tree *)
     let rev_array = Array.of_list (getRevPairs_of_plList ~me list) in
+    for i = Array.length rev_array - 1 downto 1 do  (* ensure ordered *)
+      let ((x0,_), (x1,_)) = (rev_array.(i), rev_array.(i-1)) in
+      if   plTermCompare x0 x1 >= 0
+      then plThrow__error__domain_error__ordered_kv_list ~me list
+    done;
     let rec loop lb ub =
       if   lb > ub
       then plNIL
