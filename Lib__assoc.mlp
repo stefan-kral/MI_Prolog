@@ -6,7 +6,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   V_Nx(get_prev_assoc,4) V_Nx(list_to_assoc,2) V_Nx(ord_list_to_assoc,2)
   V_Nx(assoc_height,2) V_Nx(assoc_size,2)
   V_Nx(assoc_to_keys,2) V_Nx(assoc_to_values,2)
-  
+
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(assoc);;
@@ -20,65 +20,82 @@ end = struct
       so all operations are O(log N) -- even for keys inserted in
       sorted order, which degenerates a plain BST to depth N.         *)
 
-  let a_height ~me t = match pl_deref t with
+  (*  Error discipline  ________________________________________________
+      The pure AVL core (a_height .. a_insert) stays ~me-free: it does
+      NOT build Prolog errors itself, it only raises these two internal
+      signals, which each predicate boundary translates ONCE:
+        Unbound    -- a var where a node/Nil was expected
+                      => instantiation_error
+        BadNode t  -- a nonvar that is not a valid node/Nil, or a
+                      structurally broken (non-AVL) node;  t is the
+                      smallest offending term  => type_error(assoc, t)
+      The non-deterministic predicates (gen_*, max/min, assoc_to_*,
+      get_assoc) cannot use `match .. | exception ..', because a bad
+      node is only met while a pushed alternative is re-entered, long
+      after the handler scope is gone; they throw the Prolog error
+      directly at the point of detection instead; they have ~me. *)
+  exception Unbound
+  exception BadNode of plTerm
+
+  let a_height t = match pl_deref t with
+    | #is_Nil -> 0
     | `CompoundN("a",[|_;_;h;_;_|]) as x ->
        (match pl_deref h with
         | `Int z -> Z.to_int z
-        | _ -> plThrow__error__type_error__assoc x ~me)
-    | #is_Nil -> 0
-    | x -> plThrow__error__type_error__assoc x ~me
+        | _      -> raise (BadNode x))
+    | #is_var -> raise Unbound
+    | x       -> raise (BadNode x)
 
-  let a_node ~me k v l r =      (*  a fresh node with the correct height  *)
-    let h = 1 + max (a_height ~me l) (a_height ~me r) in
+  let a_node k v l r =      (*  a fresh node with the correct height  *)
+    let h = 1 + max (a_height l) (a_height r) in
     `CompoundN("a",[| k; v; `Int (Z.of_int h); l; r |])
 
-  let rotate_right_t ~me t = match pl_deref t with
+  let rotate_right_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* l must be a non-empty node *)
        (match pl_deref l with
         | `CompoundN("a",[|lk;lv;_;ll;lr|]) ->
-           a_node ~me lk lv ll (a_node k v lr r)
-        | #is_Nil -> raise Exit
-        | x -> plThrow__error__type_error__assoc x ~me)
-    | #is_Nil -> raise Exit
-    | x -> plThrow__error__type_error__assoc x ~me
+           a_node lk lv ll (a_node k v lr r)
+        | _ -> raise (BadNode t))       (* broken AVL invariant *)
+    | #is_var -> raise Unbound
+    | x       -> raise (BadNode x)
 
-  let rotate_left_t ~me t = match pl_deref t with 
+  let rotate_left_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* r must be a non-empty node *)
        (match pl_deref r with
         | `CompoundN("a",[|rk;rv;_;rl;rr|]) ->
-           a_node ~me rk rv (a_node k v l rl) rr
-        | #is_Nil -> raise Exit
-        | x -> plThrow__error__type_error__assoc x ~me)
-    | #is_Nil -> raise Exit
-    | x -> plThrow__error__type_error__assoc x ~me
+           a_node rk rv (a_node k v l rl) rr
+        | _ -> raise (BadNode t))       (* broken AVL invariant *)
+    | #is_var -> raise Unbound
+    | x       -> raise (BadNode x)
 
   let a_balance k v l r =      (*  restore the AVL invariant at (k,v) *)
     let bf = a_height l - a_height r in
-    if  bf > 1 then                                     (* left heavy *)
+    if   bf > 1 then                                    (* left heavy *)
       (match pl_deref l with
        | `CompoundN("a",[|_;_;_;ll;lr|]) ->
           if   a_height ll >= a_height lr
           then rotate_right_t (a_node k v l r)                  (* LL *)
           else rotate_right_t (a_node k v (rotate_left_t l) r)  (* LR *)
-       | _ -> raise Exit)
+       | _ -> raise (BadNode l))
     else if bf < -1 then                               (* right heavy *)
       (match pl_deref r with
        | `CompoundN("a",[|_;_;_;rl;rr|]) ->
           if   a_height rr >= a_height rl
           then rotate_left_t (a_node k v l r)                   (* RR *)
           else rotate_left_t (a_node k v l (rotate_right_t r))  (* RL *)
-       | _ -> raise Exit)
+       | _ -> raise (BadNode r))
     else a_node k v l r
 
-  let rec a_insert ~me key value t =   (* functional insert / replace *)
+  let rec a_insert key value t =   (* functional AVL insert / replace *)
     match pl_deref t with
     | #is_Nil                       -> a_node key value plNIL plNIL
     | `CompoundN("a",[|k;v;_;l;r|]) ->
        (match plTermCompare key k with
-        | LT -> a_balance ~me k v (a_insert key value l) r
-        | EQ -> a_node    ~me k value l r            (* replace value *)
-        | GT -> a_balance ~me k v l (a_insert key value r))
-    | x -> plThrow__error__type_error__assoc x ~me
+        | 0            -> a_node k value l r         (* replace value *)
+        | c when c < 0 -> a_balance k v (a_insert key value l) r
+        | _            -> a_balance k v l (a_insert key value r))
+    | #is_var -> raise Unbound
+    | x       -> raise (BadNode x)
 
   (*  assoc_size/2  ________________________________________________  *)
   NondetPred_2(assoc_size,assoc,size)
@@ -86,22 +103,30 @@ end = struct
       match pl_deref assoc with
       | `CompoundN("a",[|_;_;_;l;r|]) -> loop (loop (acc + 1) l) r
       | #is_Nil -> acc
-      | x -> plThrow__error__type_error__assoc x ~me in
-    alt |> pl_unify_int63 (loop 0 assoc) size cc;;
+      | #is_var -> raise Unbound
+      | x       -> raise (BadNode x) in
+    match loop 0 assoc with
+    | n                   -> alt |> pl_unify_int63 n size cc
+    | exception Unbound   -> plThrow__error__instantiation_error ~me
+    | exception BadNode x -> plThrow__error__type_error__assoc ~me x;;
 
   (*  assoc_height/2  ______________________________________________  *)
   (*  now O(1): the height is stored in the root node  *)
   NondetPred_2(assoc_height,assoc,height)
-    alt |> pl_unify_int63 (a_height ~me assoc) height cc;;
+    match a_height assoc with
+    | h                   -> alt |> pl_unify_int63 h height cc
+    | exception Unbound   -> plThrow__error__instantiation_error ~me
+    | exception BadNode x -> plThrow__error__type_error__assoc ~me x;;
 
   (*  list_to_assoc/2  _____________________________________________  *)
   NondetPred_2(list_to_assoc,kvs,assoc)
     match List.fold_left
             ~init:plNIL
-            ~f:(fun acc (k,v) -> a_insert ~me k v acc)
+            ~f:(fun acc (k,v) -> a_insert k v acc)
             (getRevPairs_of_plList ~me kvs) with
-    | x              -> alt |> plUnify assoc x cc
-    | exception Exit -> alt |> plFail;;
+    | t                   -> alt |> plUnify assoc t cc
+    | exception Unbound   -> plThrow__error__instantiation_error ~me
+    | exception BadNode x -> plThrow__error__type_error__assoc ~me x;;
 
   (*  ord_list_to_assoc/2  _________________________________________  *)
   (*  the input is already ordered,
@@ -123,12 +148,12 @@ end = struct
     let rec loop assoc alt =
       match pl_get_nonvar ~me assoc with
       | `CompoundN("a",[| k;v;_;l;r |]) ->
-         (alt
-          |> plPushAlt (loop (if rev then l else r))
-          |> plPushAlt (plUnify key k (plUnify value v cc))
-          |> loop (if rev then r else l))
+         alt
+         |> plPushAlt (loop (if rev then l else r))
+         |> plPushAlt (plUnify key k (plUnify value v cc))
+         |> loop (if rev then r else l)
       | #is_Nil -> alt |> plFail
-      | x -> plThrow__error__type_error__assoc x ~me in
+      | x       -> plThrow__error__type_error__assoc ~me x in
     alt |> loop assoc;;
   NondetPred_3(    gen_assoc,k,assoc,v)
     alt |> aux__gen_assoc_3 ~me ~rev:false k assoc v cc;;
@@ -140,19 +165,18 @@ end = struct
     let rec loop assoc alt =                  (*  avg. case O(log N)  *)
       match pl_get_nonvar ~me assoc with
       | `CompoundN("a",[| k;v;_;l;r |]) ->
-         (let   cmp = plTermCompare k_ref k in
-          let  (cmp,l,r) = if rev then (rev_order cmp,r,l)
-                                  else           (cmp,l,r) in
+         (let     cmp = plTermCompare k_ref k in
+          let     (cmp,l,r) = if rev then (-cmp,r,l) else (cmp,l,r) in
           match cmp with
-          | EQ -> alt |> aux__gen_assoc_3 ~me ~rev key r value cc
-          | GT -> alt |> loop r
-          | LT ->
+          | 0 -> alt |> aux__gen_assoc_3 ~me ~rev key r value cc
+          | _ when cmp > 0 -> alt |> loop r
+          | _ ->
              alt
              |> plPushAlt (aux__gen_assoc_3 ~me ~rev key r value cc)
              |> plPushAlt (plUnify key k (plUnify value v cc))
              |> loop l)
       | #is_Nil -> alt |> plFail
-      | x -> plThrow__error__type_error__assoc x ~me in
+      | x       -> plThrow__error__type_error__assoc ~me x in
     alt |> loop assoc;;
 
   NondetPred_4(gen_next_assoc,k,a,k_next,v_next)
@@ -167,6 +191,7 @@ end = struct
   NondetPred_4(get_prev_assoc,key,assoc,k_next,v_next)
     alt |> aux__gen_neib_assoc_4 ~me ~rev:true  key assoc k_next v_next
                                  (fun _ -> cc alt);;
+
   (*  is_assoc/1  __________________________________________________  *)
   SemidetPred_1(is_assoc,assoc)
     let rec loop x =
@@ -183,11 +208,12 @@ end = struct
       | `CompoundN("a",[| k;v;_;l;r |]) ->
          loop k v (if pick_min then l else r)
       | #is_Nil -> alt |> plUnify key k (plUnify value v cc)
-      | _______ -> alt |> plFail in
+      | x       -> plThrow__error__type_error__assoc ~me x in
     match pl_get_nonvar ~me assoc with
     | `CompoundN("a",[| k;v;_;l;r |]) ->
        loop k v (if pick_min then l else r)
-    | _ -> alt |> plFail;;
+    | #is_Nil -> alt |> plFail
+    | x       -> plThrow__error__type_error__assoc ~me x;;
   NondetPred_3(max_assoc,assoc,key,value)
     alt |> aux__max_min_assoc_3 ~pick_min:false ~me assoc key value cc;;
   NondetPred_3(min_assoc,assoc,key,value)
@@ -196,23 +222,19 @@ end = struct
   (*  empty_assoc/1  _______________________________________________  *)
   NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
 
-  (*  assoc_to_keys/2, assoc_to_list/2, assoc_to_values/2  _________  *)
+  (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  _________  *)
   let aux__assoc_to_X ~map ~me assoc list cc alt =
     let rec loop acc x =
       match pl_get_nonvar ~me x with
       | `CompoundN("a",[| k;v;_;l;r |]) -> let kvs = loop acc r in
                                            loop ((map k v)::kvs) l
       | #is_Nil -> acc
-      | _______ -> raise Exit in
-    match loop [] assoc with
-    | acc            -> alt |> plUnify list (plList_of_list acc) cc
-    | exception Exit ->
-
-       alt |> plFail;;
-  NondetPred_2(assoc_to_keys,a,xs)
-    alt |> aux__assoc_to_X ~me ~map:(fun k _ -> k) a xs cc;;
+      | x       -> plThrow__error__type_error__assoc ~me x in
+    alt |> plUnify list (plList_of_list (loop [] assoc)) cc;;
   NondetPred_2(assoc_to_list,a,xs)
     alt |> aux__assoc_to_X ~me ~map:(fun k v -> `Pair(k,v)) a xs cc;;
+  NondetPred_2(assoc_to_keys,a,xs)
+    alt |> aux__assoc_to_X ~me ~map:(fun k _ -> k) a xs cc;;
   NondetPred_2(assoc_to_values,a,xs)
     alt |> aux__assoc_to_X ~me ~map:(fun _ v -> v) a xs cc;;
 
@@ -220,23 +242,26 @@ end = struct
   NondetPred_3(get_assoc,key,assoc,value)
     let rec loop x =
       match pl_get_nonvar ~me x with
-      | #is_Nil -> raise Not_found
+      (* search-tree invariant: keys < node key go left, > go right.
+         compare must be `plTermCompare key k' (search key vs node key),
+         not the reverse. *)
       | `CompoundN("a",[| k;v;_;l;r |]) ->
-         (match plTermCompare key k with LT -> loop l
-                                       | EQ -> v
-                                       | GT -> loop r)
-      | x -> plThrow__error__type_error__assoc x ~me in
+         (match plTermCompare key k with
+          | 0 -> v
+          | c -> loop (if c < 0 then l else r))
+      | #is_Nil -> raise Not_found
+      | x       -> plThrow__error__type_error__assoc ~me x in
     match loop assoc with
     | v                   -> alt |> plUnify value v cc
-    | exception Not_found -> alt |> plFail
+    | exception Not_found -> alt |> plFail;;
 
   (*  put_assoc/4  _________________________________________________  *)
   NondetPred_4(put_assoc,key,assoc0,value,assoc)
     match a_insert key value assoc0 with
-    | x              -> alt |> plUnify assoc x cc
-    | exception Exit -> plThrow__error__instantiation_error ~me;;
+    | t                   -> alt |> plUnify assoc t cc
+    | exception Unbound   -> plThrow__error__instantiation_error ~me
+    | exception BadNode x -> plThrow__error__type_error__assoc ~me x;;
 
-  (* ___ *)
   R_NN_1(empty_assoc) R_NN_3(get_assoc) R_NN_2(assoc_to_list)
   R_NN_2(assoc_to_keys) R_NN_2(assoc_to_values)
   R_NN_4(put_assoc) R_NN_3(gen_assoc) R_NN_3(rev_gen_assoc)
