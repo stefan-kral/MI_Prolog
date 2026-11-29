@@ -24,8 +24,8 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
       node is only met while a pushed alternative is re-entered, long
       after the handler scope is gone; they throw the Prolog error
       directly at the point of detection instead; they have ~me. *)
-  exception Unbound
-  exception BadNode of plTerm
+  exception Unbound;;
+  exception BadNode of plTerm;;
 
   let handle_assoc_error ~me = function
     | Unbound   -> plThrow__error__instantiation_error ~me
@@ -45,7 +45,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   let a_node k v l r =        (* a fresh node with the correct height *)
     let h = 1 + max (a_height l) (a_height r) in
-    `CompoundN("a",[| k; v; `Int (Z.of_int h); l; r |])
+    `CompoundN("a",[| k; v; `Int (Z.of_int h); l; r |]);;
 
   let rotate_right_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* l must be a non-empty node *)
@@ -53,7 +53,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
         | `CompoundN("a",[|lk;lv;_;ll;lr|]) ->
            a_node lk lv ll (a_node k v lr r)
         | _ -> raise (BadNode t))             (* broken AVL invariant *)
-    | x -> error_assoc__unbound_or_badnode x
+    | x -> error_assoc__unbound_or_badnode x;;
 
   let rotate_left_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* r must be a non-empty node *)
@@ -61,7 +61,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
         | `CompoundN("a",[|rk;rv;_;rl;rr|]) ->
            a_node rk rv (a_node k v l rl) rr
         | _ -> raise (BadNode t))             (* broken AVL invariant *)
-    | x -> error_assoc__unbound_or_badnode x
+    | x -> error_assoc__unbound_or_badnode x;;
 
   let a_balance k v l r =      (*  restore the AVL invariant at (k,v) *)
     let bf = a_height l - a_height r in
@@ -79,7 +79,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
           then rotate_left_t (a_node k v l r)                   (* RR *)
           else rotate_left_t (a_node k v l (rotate_right_t r))  (* RL *)
        | _ -> raise (BadNode r))
-    else a_node k v l r
+    else a_node k v l r;;
 
   let rec a_insert key value t =   (* functional AVL insert / replace *)
     match pl_deref t with
@@ -90,7 +90,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
         | 0            -> a_node k value l r         (* replace value *)
         | c when c < 0 -> a_balance k v (a_insert key value l) r
         | _            -> a_balance k v l (a_insert key value r))
-    | x -> error_assoc__unbound_or_badnode x
+    | x -> error_assoc__unbound_or_badnode x;;
 
   let rec a_size acc assoc =
     match pl_deref assoc with
