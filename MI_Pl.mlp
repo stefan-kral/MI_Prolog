@@ -1507,33 +1507,33 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (* DAG term operations *)
 
 let pl_copy_term ~map x : plTerm =
-  let (terms,n_terms) = (ref [| plNIL; plNIL; plNIL; plNIL; plNIL |], ref 0) in
-  let marked   = ref [] in
-  let mark x z = marked := x :: !marked;
-                 let v = incr_and_get_int n_terms in
-                 Array.(if v >= length !terms then terms := append !terms !terms);
-                 array_set !terms v z;
-                 plTerm_mark x v;
-                 z in
+  let terms  = Dynarray.create () in
+  let marked = ref [] in
+  let mark original copy = marked := original :: !marked;
+                           Dynarray.add_last terms copy;
+                           let index1 = Dynarray.length terms in
+                           plTerm_mark original index1;
+                           copy in
   let rec f t =
     match pl_deref_maybe_marked t with
-    | t when plTerm_is_marked t -> ARRAY_GET(!terms,plTerm_get_mark t)
+    | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
+                                   Dynarray.get terms index0
     | `Int x       -> `Int x                (* perform actual copy... *)
     | `Nil ()      -> `Nil ()                   (* ...but do not mark *)
     | `Chrs(s,o,l) -> `Chrs(s,o,l)
     | `Atom s      -> `Atom s
     | `Float f     -> `Float f
     | #is_mutable  -> INVALID_ARG 
-    | t -> (match t with
-            | #is_var      as v -> map v
-            | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
-            | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
-            | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
-            | `Compound1(s,x)   -> let x = f x in `Compound1(s,x)
-            | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
-            | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)
-            | x -> failwith "pl_copy_term" (* this should never occur *)
-           )|> mark t in
+    | original -> (match original with
+                   | #is_var      as v -> map v
+                   | `Pair(x,y)        -> `Pair(f x,f y)
+                   | `Cons(x,y)        -> `Cons(f x,f y)
+                   | `List(x,xs)       -> `List(f x,List.map ~f xs)
+                   | `Compound1(s,x)   -> `Compound1(s,f x)
+                   | `Compound2(s,x,y) -> `Compound2(s,f x,f y)
+                   | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)
+                   | _________________ -> failwith "pl_copy_term"
+                  )|> mark original in
   eval_and_finally_unmark_plTermList f (x:>plTerm) marked Fun.id;;
 
 (***)
