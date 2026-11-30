@@ -5672,69 +5672,145 @@ let do_compile__loaded_files = ref [];;
 let prepackaged_libraries : ((string * (unit -> unit)) list) ref = ref []
 
 
-let aux__ensure_loaded_inner ~import_all ~me sm file =
-  let s = pl_writeq_to_string file in
-(*  Printf.printf "aux__ensure_loaded_inner(%s) ... \n" s;
- *)
-  (*  !already_loaded_modules_and_files
-  |> List.iter ~f:(fun s -> Printf.printf "list of already loaded includes %s\n" s);
- *)
-  if   List.mem s ~set:!already_loaded_modules_and_files
-  then get_option ~me:"aux__ensure_loaded_inner" (lookup_module s)
-  else match pl_get_Compound1_opt ~me file with
-       | Some("library", `Atom name)
-            (* already loaded -- in-engine (AdHoc) or previously consulted from
-               a File: hand back the module WITHOUT re-consulting. *)
-            when (match lookup_module name with Some _ -> true | None -> false) ->
-          get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+(* ---------------------------------------------------------------------------
+   Module loading.  `ensure_loaded' loads a source (once) and returns the
+   module it provides; the `import_*' functions copy a module's predicates into
+   another module.  use_module/1,2 and ensure_loaded/1 are thin wrappers over
+   these.  (Previously this logic was spread over aux__ensure_loaded_inner, a
+   dead `~import_all' parameter, and an import loop inlined into use_module/1.)
+   --------------------------------------------------------------------------- *)
+module Loader : sig
+  (* Ensure the source `spec' (e.g. library(lists), or a plain file path given
+     as an atom) is loaded -- consulting it the first time -- and return the
+     module it provides.  A freshly consulted file goes into `into' (the file's
+     own `:- module/2' may then switch that).  Raises
+     existence_error(source_sink, spec) when nothing provides `spec'. *)
+  val ensure_loaded : me:plTerm -> into:pl_module -> plTerm -> pl_module
 
-       | Some("library", `Atom name)
-            when List.exists ~f:(fun (package_name,_) -> package_name = name) !prepackaged_libraries ->
-          let reg_fun = List.assoc name !prepackaged_libraries in
-          if TST_MI_FLAG(trace_lib_loading) then
-            Printf.printf "registering prepackaged library %s\n" name;
-          reg_fun ();
-          get_option ~me:(pl_writeq_to_string me) (lookup_module name)
-(*       | Some("library", `Atom name)
+  (* Import every predicate exported by `exporter' into the module named `into',
+     emitting the `trace_lib_imports' trace and reporting `! error importing
+     F/A' for any that fail. *)
+  val import_exports : me:plTerm -> exporter:pl_module -> into:string -> unit
+
+  (* Like import_exports, but only the predicate indicators in the Prolog list
+     `pred_inds' (for use_module/2). *)
+  val import_listed :
+    me:plTerm -> exporter:pl_module -> into:string -> plTerm -> unit
+
+  (* ensure_loaded/1: load `spec' and import its exports into `into' -- unless
+     `spec' was a plain file consulted straight into `into' (nothing to add). *)
+  val ensure_and_import : me:plTerm -> into:pl_module -> plTerm -> unit
+end = struct
+
+  (* `trace_lib_imports' (opt-in): one or more `%' comment lines giving which
+     module was loaded, HOW MANY predicates went into which module, and their
+     names -- sorted, `, '-separated, starting on the header line and wrapping
+     at the terminal width (default 72 when stdout is not a tty); continuation
+     lines indented two spaces. *)
+  let report_imports ~loaded ~into preds =
+    if TST_MI_FLAG(trace_lib_imports) then begin
+      let items =
+        List.sort ~cmp:compare preds
+        |> List.map ~f:(fun (f,a) -> Printf.sprintf "%s/%d" f a) in
+      let n = List.length items in
+      let width  = let tw = mi__terminal_width () in if tw > 0 then tw else 72 in
+      let budget = max 24 (width - 2) in        (* room after print_remark's `% ' *)
+      let line   = Buffer.create 128 in
+      Buffer.add_string line
+        (Printf.sprintf "loaded module `%s', %d imported into `%s':" loaded n into);
+      let emit () = print_remark "%s" (Buffer.contents line); Buffer.clear line in
+      items |> List.iteri ~f:(fun i item ->
+        let piece = if i = n - 1 then item else item ^ "," in
+        if Buffer.length line + 1 + String.length piece > budget
+        then (emit (); Buffer.add_string line "  "; Buffer.add_string line piece)
+        else (Buffer.add_char line ' '; Buffer.add_string line piece));
+      emit ()
+    end
+
+  let exported_indicators (m:pl_module) =
+    match m.export_set with
+    | `None     -> []
+    | `All      -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq m.preds.r_w))
+    | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl))
+
+  (* consult the file at `path' into module `into' *)
+  let consult_into ~into path =
+    let alt0 = make_alt000 () in
+    let ctx0 = { source_module = into; cut_parent = alt0 } in
+    !plRef__compile_1 (`Atom path) ctx0 (fun _ -> ()) alt0
+
+  let ensure_loaded ~me ~into spec =
+    let key = pl_writeq_to_string spec in
+    if List.mem key ~set:!already_loaded_modules_and_files
+    then get_option ~me:"Loader.ensure_loaded" (lookup_module key)
+    else match pl_get_Compound1_opt ~me spec with
+         (* already loaded -- in-engine (AdHoc) or earlier consulted from a
+            File: hand back the module WITHOUT re-consulting. *)
+         | Some("library", `Atom name)
+              when (match lookup_module name with Some _ -> true | None -> false) ->
+            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+         (* a prepackaged (compiled-in) library: run its registration. *)
+         | Some("library", `Atom name)
+              when List.exists ~f:(fun (pkg,_) -> pkg = name) !prepackaged_libraries ->
+            if TST_MI_FLAG(trace_lib_loading) then
+              Printf.printf "registering prepackaged library %s\n" name;
+            (List.assoc name !prepackaged_libraries) ();
+            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+(*       | Some("library", `Atom name)   (* a compiled .cmxs plugin -- disabled *)
             when (let get_lib_name n =
          Filename.(concat (dirname Sys.executable_name) ("Lib__" ^ n ^ ".cmxs")) in Sys.file_exists (get_lib_name name)) ->
-          Printf.printf "%% loading compiled module %s ... %!" name;
           Dynlink.loadfile (get_lib_name name);
-          print_endline "OK!";
           get_option ~me:(pl_writeq_to_string me) (lookup_module name) *)
-       | Some("library", `Atom name)
-            when let full_path = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
-                 Sys.file_exists full_path
-                 || Sys.file_exists (full_path ^ ".pl") ->
-          let full_path = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
-          let full_path = if      Sys.file_exists full_path           then full_path
-                          else if Sys.file_exists (full_path ^ ".pl") then (full_path ^ ".pl")
-                          else failwithf "ensure_loaded library(%s)" name in
+         (* a library source file under <rts>/library/<name>[.pl]. *)
+         | Some("library", `Atom name)
+              when (let p = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
+                    Sys.file_exists p || Sys.file_exists (p ^ ".pl")) ->
+            let p    = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
+            let path = if Sys.file_exists p then p else p ^ ".pl" in
+            consult_into ~into path;
+            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+         | _ ->
+            (* a plain file path given as an atom: consult it straight into
+               `into'.  Otherwise the source does not exist. *)
+            (match pl_deref spec with
+             | `Atom path when Sys.file_exists path ->
+                consult_into ~into path; into
+             | _ -> plThrow__error__existence_error__source_sink ~me (spec :> plTerm))
 
+  (* importing a module's predicates into ITSELF is always a no-op (they are
+     already there) -- e.g. a plain file consulted straight into `into'. *)
+  let import_exports ~me ~exporter ~into =
+    if exporter.name <> into then
+      exported_indicators exporter
+      |> List.filter_map ~f:(fun (f,a) ->
+             let pi = plPredicateIndicator_of_string f a in
+             match aux__export_to ~me ~sm:exporter ~predicate:pi into with
+             | Some () -> Some (f,a)
+             | None    -> Printf.printf "! error importing %s/%d\n" f a; None)
+      |> report_imports ~loaded:exporter.name ~into
 
-          let alt0 = make_alt000 () in
-          let ctx0 = { source_module = sm; cut_parent = alt0 } in
-          !plRef__compile_1 (`Atom full_path) ctx0 (fun _ -> ()) alt0;
-          get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+  let import_listed ~me ~exporter ~into pred_inds =
+    if exporter.name <> into then begin
+      let imported = ref [] in
+      pred_inds |> plList_iter ~me ~may_be_partial:false ~f:(fun pi ->
+        let (f,a) = pl_get_predicate_indicator ~me pi in
+        match aux__export_to ~me ~sm:exporter ~predicate:pi into with
+        | Some () -> imported := (f,a) :: !imported
+        | None    -> Printf.printf "! error importing %s/%d\n" f a);
+      report_imports ~loaded:exporter.name ~into (List.rev !imported)
+    end
 
-       | _ ->
-(*
-         plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
- *)
-          (* no AdHoc / prepackaged module, no library/<name>[.pl], no such
-             file: the source to load does not exist.  Report it as the ISO
-             error rather than leaking a raw OCaml `Failure'. *)
-          plThrow__error__existence_error__source_sink ~me (file :> plTerm);;
-
-
-let aux__ensure_loaded ~me sm file =
-  match pl_get_nonvar ~me file with
-  | (#is_atom | #is_Compound1) as file ->
-     let file = plCopyTerm file in
-     ignore (aux__ensure_loaded_inner ~import_all:true ~me sm file)
-  | other_term ->
-     if not (pl_is_ground (other_term:>plTerm)) then plThrow__error__instantiation_error ~me;
-     plThrow__error__type_error__source_sink ~me (other_term :> plTerm)
+  let ensure_and_import ~me ~into spec =
+    match pl_get_nonvar ~me spec with
+    | (#is_atom | #is_Compound1) as spec ->
+       let spec     = plCopyTerm spec in
+       let exporter = ensure_loaded ~me ~into spec in
+       (* a plain file was consulted straight into `into' -> nothing to add *)
+       if exporter != into then import_exports ~me ~exporter ~into:into.name
+    | other ->
+       if not (pl_is_ground (other :> plTerm)) then plThrow__error__instantiation_error ~me;
+       plThrow__error__type_error__source_sink ~me (other :> plTerm)
+end
 
 (********************************************************************)
 
@@ -6108,9 +6184,9 @@ NondetPred_2(prolog_load_context,key,value)
 DetPred_1(ensure_loaded,file_or_files)
   let sm = ctx.source_module in
   match pl_get_nonvar ~me file_or_files with
-  | (#is_atom | #is_Compound1) as x -> aux__ensure_loaded ~me sm x
+  | (#is_atom | #is_Compound1) as x -> Loader.ensure_and_import ~me ~into:sm x
   | _________________________ as xs ->
-     plList_iter ~me ~may_be_partial:false ~f:(aux__ensure_loaded ~me sm) (xs :> plTerm);;
+     plList_iter ~me ~may_be_partial:false ~f:(Loader.ensure_and_import ~me ~into:sm) (xs :> plTerm);;
 NondetPredV_of_DetPred_1(ensure_loaded);;
 
 
@@ -8522,67 +8598,19 @@ NondetPred_2(expand_term,term,x)   (* __________________________________________
 
 (* TBD dcg semi-context?! *)
 
-let get_export_list_of_module (m:pl_module) =
-  match m.export_set with
-  | `None     -> []
-  | `All      -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq m.preds.r_w))
-  | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl));;
-
-
-(* `trace_lib_imports' trace (opt-in): one or more `%' comment lines reporting
-   which module was loaded, HOW MANY predicates were imported into which module,
-   and their names.  The list (sorted by name, then arity) is `, '-separated and
-   begins on the header line; it wraps at the actual terminal width (default 72
-   when stdout is not a tty), with continuation lines indented by two spaces:
-     % loaded module `terms', 14 imported into `clpz': free_of_var/2, ...,
-     %   numbervars/3, same_functor/2, ..., term_order/3                       *)
-let report_lib_import ~loaded ~into preds =
-  if TST_MI_FLAG(trace_lib_imports) then begin
-    let items =
-      List.sort ~cmp:compare preds
-      |> List.map ~f:(fun (f,a) -> Printf.sprintf "%s/%d" f a) in
-    let n = List.length items in
-    let w = let tw = mi__terminal_width () in if tw > 0 then tw else 72 in
-    let budget = max 24 (w - 2) in   (* visible width left after print_remark's `% ' *)
-    let line = Buffer.create 128 in
-    Buffer.add_string line
-      (Printf.sprintf "loaded module `%s', %d imported into `%s':" loaded n into);
-    let emit () = print_remark "%s" (Buffer.contents line); Buffer.clear line in
-    items |> List.iteri ~f:(fun i item ->
-      let piece = if i = n - 1 then item else item ^ "," in
-      (* +1 for the space joining `piece' to what is already on the line *)
-      if Buffer.length line + 1 + String.length piece > budget
-      then (emit (); Buffer.add_string line "  "; Buffer.add_string line piece)
-      else (Buffer.add_char line ' '; Buffer.add_string line piece));
-    emit ()
-  end;;
-
-
-(* accept list of files or just one? *)
+(* get_export_list_of_module and report_lib_import now live inside `Loader'
+   (as exported_indicators / report_imports). *)
 
 DetPred_1(use_module, file)
     let sm = ctx.source_module in
-    let  m = aux__ensure_loaded_inner ~import_all:false ~me sm file in
-    let imported =
-      get_export_list_of_module m
-      |> List.filter_map ~f:(fun (f,a) ->
-             let pred_ind = plPredicateIndicator_of_string f a in
-             match aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name with
-             | Some () -> Some (f,a)
-             | None    -> Printf.printf "! error importing %s/%d\n" f a; None) in
-    report_lib_import ~loaded:m.name ~into:sm.name imported;;
+    let  m = Loader.ensure_loaded ~me ~into:sm file in
+    Loader.import_exports ~me ~exporter:m ~into:sm.name;;
 
 DetPred_2(use_module, file, pred_inds)
     (* TBD make sure file is an atom? *)
     let sm = ctx.source_module in
-    let  m = aux__ensure_loaded_inner ~import_all:false ~me sm file in
-    let imported = ref [] in
-    pred_inds |> plList_iter ~me ~may_be_partial:false ~f:(fun pred_ind ->
-                     let (f,arity) = pl_get_predicate_indicator ~me pred_ind in
-                     match aux__export_to ~me ~sm:m ~predicate:pred_ind sm.name with
-                     | Some () -> imported := (f,arity) :: !imported
-                     | None    -> Printf.printf "! error importing %s/%d\n" f arity);
-    report_lib_import ~loaded:m.name ~into:sm.name (List.rev !imported);;
+    let  m = Loader.ensure_loaded ~me ~into:sm file in
+    Loader.import_listed ~me ~exporter:m ~into:sm.name pred_inds;;
 
 (* at first, do not support:
     - reloading
