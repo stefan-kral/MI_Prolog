@@ -19,7 +19,7 @@ end = struct
 
   (*  current_key/1  _________________________________________________________________________  *)
   NondetPred_1(current_key,key)
-    let (sm,key) = maybe_override_source_module ~me ~sm:ctx.source_module key in
+    let (sm,key) = ModulePreds.resolve_source ~me ~sm:ctx.source_module key in
     let bb = maybe_init_dict sm in
     match pl_deref_atom ~me key with
     | #is_atom as a -> alt |> plSucceedIf (StringHashtbl.mem bb (functor_of_atom a)) cc
@@ -28,7 +28,7 @@ end = struct
                        alt |> list_nondet_member keys (fun s -> pl0_unify_atom s v cc);;
 
   (*  bb_put/2  ______________________________________________________________________________  *)
-  let get_key_and_dict ~me ~sm k = let (sm,k) = maybe_override_source_module ~me ~sm k in
+  let get_key_and_dict ~me ~sm k = let (sm,k) = ModulePreds.resolve_source ~me ~sm k in
                                    (pl_get_atom ~me k, maybe_init_dict sm)   [@@inline always];;
 
   DetPred_2(bb_put,k,v)
