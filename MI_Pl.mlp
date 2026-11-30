@@ -1549,8 +1549,8 @@ let pl_is_ground (x:plTerm) : bool =
     | #is_mutable_var           -> false
     | `List(x,xs)               -> mark t; f x && List.for_all ~f xs
     | `Compound1(_,x)           -> mark t; f x
-    | `Pair(x,y) | `Cons(x,y)
-      | `Compound2(_,x,y)       -> mark t; f x && f y
+    | `Cons(x,y) | `Pair(x,y)   -> mark t; f x && f y
+    | `Compound2(_,x,y)         -> mark t; f x && f y
     | `CompoundN(_,xs)          -> mark t; Array.for_all ~f xs in
   eval_and_finally_unmark_plTermList f x marked Fun.id;;
 
@@ -1566,34 +1566,33 @@ let pl_term_dagsize (x:plTerm) : int =
     | t when plTerm_is_marked t -> ()
     | t -> incr n_nodes;
            match t with
-           | #is_atomic | #is_Chars | #is_mutable_var    -> ()
-           | `Compound1(_,x)                             -> mark t; f x
-           | `Compound2(_,x,y) | `Pair(x,y) | `Cons(x,y) -> mark t; f x; f y
-           | `List(x,xs)                                 -> mark t;  List.iter ~f (x::xs)
-           | `CompoundN(_,xs)                            -> mark t; Array.iter ~f xs in
+           | #is_atomic        -> ()
+           | #is_Chars         -> ()
+           | #is_mutable_var   -> ()
+           | `Compound1(_,x)   -> mark t; f x
+           | `Compound2(_,x,y) -> mark t; f x; f y
+           | `Pair(x,y)        -> mark t; f x; f y
+           | `Cons(x,y)        -> mark t; f x; f y
+           | `List(x,xs)       -> mark t;  List.iter ~f (x::xs)
+           | `CompoundN(_,xs)  -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_nodes);;
-
 
 let pl_term_refcount (x:plTerm) : int =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
-
   let n_refs = ref 0 in
-
-  let rec f t = if not (plTerm_is_marked t) then
-                  match t with
-                  | `V  v when obj_is_block v       -> incr n_refs; f v
-                  | `AV a when obj_is_block a.a_ptr -> incr n_refs; f a.a_ptr
-                  | #is_atomic_mutable_var          -> ()
-                  | #is_Chars                       -> ()
-                  | `Compound1(_,x)                 -> mark t; f x
-                  | `Pair(x,y) | `Cons(x,y)
-                    | `Compound2(_,x,y)             -> mark t; f x; f y
-                  | `List(x,xs)                     -> mark t;  List.iter ~f (x::xs)
-                  | `CompoundN(_,xs)                -> mark t; Array.iter ~f xs in
-
+  let rec f = function
+    | t when plTerm_is_marked t       -> ()
+    | `V  v when obj_is_block v       -> incr n_refs; f v
+    | `AV a when obj_is_block a.a_ptr -> incr n_refs; f a.a_ptr
+    | #is_atomic_mutable_var          -> ()
+    | #is_Chars                       -> ()
+    | `Compound1(_,x)                 -> mark t; f x
+    | `Pair(x,y) | `Cons(x,y)         -> mark t; f x; f y
+    | `Compound2(_,x,y)               -> mark t; f x; f y
+    | `List(x,xs)                     -> mark t;  List.iter ~f (x::xs)
+    | `CompoundN(_,xs)                -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_refs);;
-
 
 let aux__term_variables_rev (x:plTerm) : is_var list =
   let marked = ref [] in
@@ -1613,19 +1612,21 @@ let aux__term_variables_rev (x:plTerm) : is_var list =
       | `CompoundN(_,xs)        -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
-let pl_term_variables_rev (x:plTerm) : is_var list = match pl_deref x with
-  | #is_atomic     -> []
-  | #is_Chars      -> []
-  | #is_mutable    -> []
-  | #is_var   as v -> [v]
-  | any_other_term -> aux__term_variables_rev any_other_term;;
+let pl_term_variables_rev (x:plTerm) : is_var list =
+  match pl_deref x with
+  | #is_atomic   -> []
+  | #is_Chars    -> []
+  | #is_mutable  -> []
+  | #is_var as v -> [v]
+  | other_term   -> other_term |> aux__term_variables_rev;;
 
-let pl_term_variables (x:plTerm) : is_var list = match pl_deref x with
-  | #is_atomic     -> []
-  | #is_Chars      -> []
-  | #is_mutable    -> []
-  | #is_var   as v -> [v]
-  | any_other_term -> List.rev (aux__term_variables_rev any_other_term);;
+let pl_term_variables (x:plTerm) : is_var list =
+  match pl_deref x with
+  | #is_atomic   -> []
+  | #is_Chars    -> []
+  | #is_mutable  -> []
+  | #is_var as v -> [v]
+  | other_term   -> other_term |> aux__term_variables_rev |> List.rev;;
 
 (***)
 
