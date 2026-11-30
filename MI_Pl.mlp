@@ -1275,11 +1275,8 @@ let [@inline always] plFail alt =
 
 let pl_max_arity = 1_000_000_000
 
-let pl_all_modules = ref ([] : pl_module list)
-
-let pl_augname_module : (string * pl_module) list ref = ref []
-
-let lookup_module (s:string) = List.find_opt ~f:(fun m -> m.name = s) !pl_all_modules
+(* The module registry lives in `Modules' below (defined after all_builtins);
+   the `pl_module' TYPE stays top-level. *)
 
 (******************************)
 
@@ -1419,30 +1416,49 @@ SemidetPred_0(false)   false;;
 SemidetPredV_of_SemidetPred_0(false);;
 NondetPredV_of_SemidetPred_0(false);;
 
-let pl__add_new_module_NU (s:string) =
-  if lookup_module s <> None then (* ensure there isn't already a module with that name *)
-    failwith (Printf.sprintf "pl__add_new_module: module '%s' already registered" s);
+(* ---------------------------------------------------------------------------
+   The module registry: every registered module, keyed by its name.  The
+   `pl_module' type stays top-level; only the registry state and its operations
+   live here, behind a small interface, so there is exactly one registry and
+   one lookup.
+   --------------------------------------------------------------------------- *)
+module Modules : sig
+  val find           : string -> pl_module option
+  val all            : unit -> pl_module list
+  val create         : string -> pl_module
+  val find_or_create : string -> pl_module
+  val ensure         : string -> unit
+  val add_library    : source:pl_module_source -> string -> pl_module
+end = struct
+  let registry = ref ([] : pl_module list)
 
-  let nu_module = { name        = s;
-      		    n_aux_preds = 0;
-		    aux_preds   = [];
-                    source      = AdHoc;
-                    export_set  = `All;
-		    blackboard  = Obj.magic 0; (* StringHashtbl.create 11;*)
-		    preds       = { r_o = all_builtins; r_w = PredIndHashtbl.create 11 };
-		  } in
-  pl_all_modules := nu_module :: !pl_all_modules;
-  nu_module;;
+  let find name = List.find_opt ~f:(fun m -> m.name = name) !registry
+  let all  ()   = !registry
 
-let lookup_module_or_create_new s =
-  match lookup_module s with
-  | None   -> pl__add_new_module_NU s
-  | Some m -> m;;
+  let create name =
+    if find name <> None then
+      failwith (Printf.sprintf "Modules.create: module '%s' already registered" name);
+    let m = { name        = name;
+              n_aux_preds = 0;
+              aux_preds   = [];
+              source      = AdHoc;
+              export_set  = `All;
+              blackboard  = Obj.magic 0; (* StringHashtbl.create 11;*)
+              preds       = { r_o = all_builtins; r_w = PredIndHashtbl.create 11 };
+            } in
+    registry := m :: !registry;
+    m
 
-let pl__ensure_module_exists s = if lookup_module s = None then ignore (pl__add_new_module_NU s);;
+  let find_or_create name = match find name with Some m -> m | None -> create name
+  let ensure name = if find name = None then ignore (create name)
+  let add_library ~source name = let m = create name in m.source <- source; m
+end
 
-let pl_module__user = "user" |> pl__add_new_module_NU;; (* add/init hook predicates *)
-pl_augname_module := ("user",pl_module__user) :: !pl_augname_module;;
+let pl_module__user = Modules.create "user";; (* add/init hook predicates *)
+
+(* Backward-compatible shim: the many Lib__*.mlp registrations (and the
+   MI_Pl__library.mlh macro) call this unit-returning name. *)
+let add_new_library_module_NU ~source name = ignore (Modules.add_library ~source name);;
 
 (***)
 
@@ -2423,8 +2439,8 @@ let override_source_module ~me term =
   match pl_deref_atom ~me term with
   | #is_var       -> plThrow__error__instantiation_error ~me
   | #is_atom as a -> let name = functor_of_atom a in     (* => looks like `set_module` *)
-                     match lookup_module name with
-                     | None   -> pl__add_new_module_NU name
+                     match Modules.find name with
+                     | None   -> Modules.create name
                      | Some m -> m
 
 let maybe_override_source_module ~me ~sm (t:plTerm) =
@@ -2591,7 +2607,7 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
     | `Compound1("\\+",x)  as c -> (try  make__I_NotProvable (loop ~sm x)
                                     with _ -> I_Call(sm,c))  (* map only if safe *)
 
-    | `Compound2(  ":",m,x) -> loop  ~sm:(lookup_module_or_create_new (pl_get_atom ~me m)) x
+    | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
     | `Compound2(  ",",x,y) -> loop2 ~sm x y |> make__I_And
     | `Compound2("*->",x,y) -> loop2 ~sm x y |> make__I_And
     | `Compound2( "->",x,y) -> loop2 ~sm x y |> make__I_IfThen
@@ -4564,7 +4580,7 @@ let register_library_predicate_NUQ ?(overwrite = false) ml_module_name k_id f_no
   match k_id with
   | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as a),`Int z)) ->
      let arity = Z.to_int z in
-     let dst_module = match lookup_module (functor_of_atom m) with Some o -> o | None -> failwith (Printf.sprintf "module %s not found!" (functor_of_atom m)) in
+     let dst_module = match Modules.find (functor_of_atom m) with Some o -> o | None -> failwith (Printf.sprintf "module %s not found!" (functor_of_atom m)) in
      let name = a |> functor_of_atom in
 
      if not overwrite && predicateTbl_mem dst_module.preds (name,arity) then failwithf "register_library_predicate, step #4: %s/%d" name arity;
@@ -5560,7 +5576,7 @@ let pl__aux_sort_2 ~me ~uniq xs0 =
 (***)
 
 let aux__enum_all_modules x cc alt =
-  let xs = List.sort ~cmp:(fun i j -> String.compare i.name j.name) !pl_all_modules in
+  let xs = List.sort ~cmp:(fun i j -> String.compare i.name j.name) (Modules.all ()) in
   alt |> list_nondet_member xs (fun m -> pl_unify_atom m.name x (cc m));;
 
 let aux__maybe_enum_modules ctx aux_basecase x alt =
@@ -5570,11 +5586,7 @@ let aux__maybe_enum_modules ctx aux_basecase x alt =
   | None        -> alt |> aux_basecase ~m:sm x
   | Some m_term -> alt |> aux__enum_all_modules m_term (fun m -> aux_basecase ~m x);;
 
-let add_new_library_module_NU : source:pl_module_source -> string -> unit = fun ~source s ->
-  let pl_module__XXX = s |> pl__add_new_module_NU
-  and path_name__XXX = s |> Printf.sprintf "library(%s)" in
-  pl_module__XXX.source <- source;
-  pl_augname_module     := (path_name__XXX,pl_module__XXX) :: !pl_augname_module;;
+(* add_new_library_module_NU is now Modules.add_library (see above). *)
 
 let predicate_is_exported = function
   | (_,_,_,General(props,_)) -> props.pp_bits land pl_pp__exported <> 0
@@ -5645,7 +5657,7 @@ let aux__export_to ~me ~sm ~predicate (s_dst:string) =
       (dest_predicate_with_imported_from s_predicate);
     Some () in
 
-  match lookup_module s_dst with
+  match Modules.find s_dst with
   | None   -> (*print_endline "N1"; *)
               None
   | Some m -> match predicateTbl_find_opt m_src.preds f_a with
@@ -5742,25 +5754,25 @@ end = struct
   let ensure_loaded ~me ~into spec =
     let key = pl_writeq_to_string spec in
     if List.mem key ~set:!already_loaded_modules_and_files
-    then get_option ~me:"Loader.ensure_loaded" (lookup_module key)
+    then get_option ~me:"Loader.ensure_loaded" (Modules.find key)
     else match pl_get_Compound1_opt ~me spec with
          (* already loaded -- in-engine (AdHoc) or earlier consulted from a
             File: hand back the module WITHOUT re-consulting. *)
          | Some("library", `Atom name)
-              when (match lookup_module name with Some _ -> true | None -> false) ->
-            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+              when (match Modules.find name with Some _ -> true | None -> false) ->
+            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
          (* a prepackaged (compiled-in) library: run its registration. *)
          | Some("library", `Atom name)
               when List.exists ~f:(fun (pkg,_) -> pkg = name) !prepackaged_libraries ->
             if TST_MI_FLAG(trace_lib_loading) then
               Printf.printf "registering prepackaged library %s\n" name;
             (List.assoc name !prepackaged_libraries) ();
-            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
 (*       | Some("library", `Atom name)   (* a compiled .cmxs plugin -- disabled *)
             when (let get_lib_name n =
          Filename.(concat (dirname Sys.executable_name) ("Lib__" ^ n ^ ".cmxs")) in Sys.file_exists (get_lib_name name)) ->
           Dynlink.loadfile (get_lib_name name);
-          get_option ~me:(pl_writeq_to_string me) (lookup_module name) *)
+          get_option ~me:(pl_writeq_to_string me) (Modules.find name) *)
          (* a library source file under <rts>/library/<name>[.pl]. *)
          | Some("library", `Atom name)
               when (let p = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
@@ -5768,7 +5780,7 @@ end = struct
             let p    = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
             let path = if Sys.file_exists p then p else p ^ ".pl" in
             consult_into ~into path;
-            get_option ~me:(pl_writeq_to_string me) (lookup_module name)
+            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
          | _ ->
             (* a plain file path given as an atom: consult it straight into
                `into'.  Otherwise the source does not exist. *)
@@ -6802,7 +6814,7 @@ NondetPred_1(current_predicate,x)
 (*  current_module/1  ________________________________________________________________________  *)
 NondetPred_1(current_module,x)
   match pl_deref_atom ~me x with
-  | #is_atom as a -> alt |> plSucceedIf (None <> lookup_module (functor_of_atom a)) cc
+  | #is_atom as a -> alt |> plSucceedIf (None <> Modules.find (functor_of_atom a)) cc
   | #is_var  as v -> alt |> aux__enum_all_modules (v :> plTerm) (fun _ -> cc);;
 
 (*  current_stream/1  ________________________________________________________________________  *)
@@ -6888,7 +6900,7 @@ let aux__expand_goal ~sm ~me goal =
        (try `Compound1(f,loop ~sm x) with _ -> c)  (* map only if safe *)
 
     | `Compound2(":",m,x) ->
-       `Compound2(":",m,loop ~sm:(lookup_module_or_create_new (pl_get_atom ~me m)) x)
+       `Compound2(":",m,loop ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x)
 
     | `Compound2(("," | ";" | "->" | "*->" as f),x,y) ->
        `Compound2(f,loop ~sm x,loop ~sm y)
@@ -8382,7 +8394,7 @@ DetPred_2(set_prolog_flag,flag,value)
          | "toplevel_print_anon", `Atom "false"   -> CLR_MI_FLAG(toplevel_print_anon)
          | "trace_lib_imports"  , `Atom "on"      -> SET_MI_FLAG(trace_lib_imports)
          | "trace_lib_imports"  , `Atom "off"     -> CLR_MI_FLAG(trace_lib_imports)
-         | "typein_module"      , `Atom m         -> pl__ensure_module_exists m;
+         | "typein_module"      , `Atom m         -> Modules.ensure m;
                                                      plFlag__typein_module := m
          | "unknown"            , `Atom "error"   -> plFlag__unknown := UNK_Error
          | "unknown"            , `Atom "fail"    -> plFlag__unknown := UNK_Fail
@@ -8974,7 +8986,7 @@ let add_xMeta_predicate_declaration_for_builtin (f:string) (decl:string) =
 let add_xMeta_predicate_declaration_for_predicate (m:string) (f:string) (decl:string) =
   (* decl is a string of chars '?' | ':' | '0'..'9',
      anything different than '?' indicates module-prefixing *)
-  let m = lookup_module m |> get_option ~me:"add_xMeta_predicate_declaration_for_predicate" in
+  let m = Modules.find m |> get_option ~me:"add_xMeta_predicate_declaration_for_predicate" in
   let a = String.length decl in
   match PredIndHashtbl.find_opt m.preds.r_w (f,a) with
   | Some(_,_,_,General(props,_)) ->
@@ -9170,7 +9182,7 @@ let aux__same_length_2 ~me xs ys cc alt =
 
 (***)
 
-add_new_library_module_NU ~source:AdHoc "xclpz";;
+ignore (Modules.add_library ~source:AdHoc "xclpz");;
 
 module Lib__prolog_xclpz : sig
 end = struct
@@ -9558,7 +9570,7 @@ end;;
 
 (***)
 
-add_new_library_module_NU ~source:AdHoc "prolog";;
+ignore (Modules.add_library ~source:AdHoc "prolog");;
 
 module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
   V_1x(run,1) V_Nx(do_compile,1) V_Nx(nondet_nop,0) V_1x(det_nop,0) V_01x(semidet_nop,0)
@@ -10054,7 +10066,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
   let (src,maybe_reset) = (ref src),(ref maybe_reset) in
 
   let open Printf in
-  let ctx = ref { ctx with source_module = get_option ~me:"do_compile" (lookup_module !plFlag__typein_module) } in
+  let ctx = ref { ctx with source_module = get_option ~me:"do_compile" (Modules.find !plFlag__typein_module) } in
 
   let module_decl_allowed = ref true in
 
@@ -10109,7 +10121,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         |> PlTermHashtbl.iter (fun what () ->
                match what with
                | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
-                  let m = get_option ~me:"do_compile (2)" (lookup_module (functor_of_atom m)) in
+                  let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
                   let (f,a) = (functor_of_atom f, Z.to_int a) in
                   (match predicateTbl_find_opt m.preds (f,a) with
                    | None -> failwith "maybe_recompile: predicate not defined!"
@@ -10214,7 +10226,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         if List.mem nm ~set:!all_module_names_with_attributes
         then Printf.printf "! multiple attribute declarations in module %s\n" nm
         else begin all_module_names_with_attributes := nm :: !all_module_names_with_attributes;
-                   let modu = get_option ~me:"do_compile (4)" (lookup_module nm) in
+                   let modu = get_option ~me:"do_compile (4)" (Modules.find nm) in
                    (* Register the module IMMEDIATELY, so verify_attributes/3 is
                       dispatched even for unifications in this file's own later
                       directives. The hook is resolved LAZILY on the first verify
@@ -10314,16 +10326,16 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         let export_list = getList_of_plList ~me export_list in
         let pred_inds = List.map ~f:(pl_get_predicate_indicator ~me) export_list in
 
-        if None <> lookup_module module_name_string then
+        if None <> Modules.find module_name_string then
           failwith (Printf.sprintf "module '%s' is already defined! skipping the rest..." module_name_string)
         else begin
 (*              Printf.printf "!!! got module name '%s'\n" module_name_string;
               Printf.printf "!!! export list '";
               List.iter ~f:(fun (f,a) -> Printf.printf "%s/%d " f a) pred_inds;
  *)
-            add_new_library_module_NU ~source:(File(file_name,0.0)) module_name_string;
+            ignore (Modules.add_library ~source:(File(file_name,0.0)) module_name_string);
 
-            let m = get_option ~me:"do_compile (5)" (lookup_module module_name_string) in
+            let m = get_option ~me:"do_compile (5)" (Modules.find module_name_string) in
             m.export_set <- `Some (PredIndHashtbl.of_seq (List.to_seq (List.map ~f:(fun pi -> (pi,())) pred_inds)));
 
             add_to_pending (fun () ->
@@ -10335,7 +10347,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 
 
             plFlag__typein_module := module_name_string;
-            ctx :=  { !ctx with source_module = get_option ~me:"do_compile (6)" (lookup_module !plFlag__typein_module) };
+            ctx :=  { !ctx with source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
 
             already_loaded_modules_and_files := module_name_string :: !already_loaded_modules_and_files;
 
@@ -10525,7 +10537,7 @@ let global_query_counter = ref 1;;
 
 let rec main_loop () =
   plResetGlobalState ();
-  let sm = get_option ~me:"main_loop" (lookup_module !plFlag__typein_module) in
+  let sm = get_option ~me:"main_loop" (Modules.find !plFlag__typein_module) in
 
   let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in
 
@@ -10600,7 +10612,7 @@ let rec main_loop () =
                          |> List.flatten in
     (*    print_endline "h1"; *)
     let acc = ref [] in
-    let sm_typein = get_option ~me:"main_loop (4)" (lookup_module !plFlag__typein_module) in
+    let sm_typein = get_option ~me:"main_loop (4)" (Modules.find !plFlag__typein_module) in
     (*    print_endline "h1"; *)
     let rec loop sm_opt x =
       match pl_get_callable ~me:k__toplevel_0 x with
@@ -11017,7 +11029,7 @@ let main () =
       (try
          let rt   = read_term_from_string ~me:k__toplevel_0 s in
          let goal = rt.read_term in
-         let sm = lookup_module !plFlag__typein_module |> get_option ~me:"main startup" in
+         let sm = Modules.find !plFlag__typein_module |> get_option ~me:"main startup" in
          let alt000 = make_alt000 () in
          let ctx = { source_module = sm; cut_parent = alt000 } in
 
