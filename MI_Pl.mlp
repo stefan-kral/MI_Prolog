@@ -8519,27 +8519,32 @@ let get_export_list_of_module (m:pl_module) =
   | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl));;
 
 
-(* `trace_lib_imports' trace (opt-in): as `%' comment lines, report which
-   module was loaded and which of its predicates were imported into which
-   module.  The predicate list is sorted (name, then arity) and wrapped
-   at 72 columns.                                                        *)
+(* `trace_lib_imports' trace (opt-in): one or more `%' comment lines reporting
+   which module was loaded, HOW MANY predicates were imported into which module,
+   and their names.  The list (sorted by name, then arity) is `, '-separated and
+   begins on the header line; it wraps at the actual terminal width (default 72
+   when stdout is not a tty), with continuation lines indented by two spaces:
+     % loaded module `terms', 14 imported into `clpz': free_of_var/2, ...,
+     %   numbervars/3, same_functor/2, ..., term_order/3                       *)
 let report_lib_import ~loaded ~into preds =
   if TST_MI_FLAG(trace_lib_imports) then begin
-    print_remark "loaded module `%s', imported into `%s':" loaded into;
-    let buf = Buffer.create 64 in
-    let flush_line () =
-      if Buffer.length buf > 0 then begin
-        print_remark "%s" (Buffer.contents buf); Buffer.clear buf
-      end in
-    List.sort ~cmp:compare preds
-    |> List.iter ~f:(fun (f,a) ->
-      let item = Printf.sprintf "%s/%d" f a in
-      let sep  = if Buffer.length buf = 0 then 0 else 1 in
-      (* `% ' prefix (2) + buffer + separating space + item, kept within 72 *)
-      if 2 + Buffer.length buf + sep + String.length item > 72 then flush_line ();
-      if Buffer.length buf > 0 then Buffer.add_char buf ' ';
-      Buffer.add_string buf item);
-    flush_line ()
+    let items =
+      List.sort ~cmp:compare preds
+      |> List.map ~f:(fun (f,a) -> Printf.sprintf "%s/%d" f a) in
+    let n = List.length items in
+    let w = let tw = mi__terminal_width () in if tw > 0 then tw else 72 in
+    let budget = max 24 (w - 2) in   (* visible width left after print_remark's `% ' *)
+    let line = Buffer.create 128 in
+    Buffer.add_string line
+      (Printf.sprintf "loaded module `%s', %d imported into `%s':" loaded n into);
+    let emit () = print_remark "%s" (Buffer.contents line); Buffer.clear line in
+    items |> List.iteri ~f:(fun i item ->
+      let piece = if i = n - 1 then item else item ^ "," in
+      (* +1 for the space joining `piece' to what is already on the line *)
+      if Buffer.length line + 1 + String.length piece > budget
+      then (emit (); Buffer.add_string line "  "; Buffer.add_string line piece)
+      else (Buffer.add_char line ' '; Buffer.add_string line piece));
+    emit ()
   end;;
 
 
