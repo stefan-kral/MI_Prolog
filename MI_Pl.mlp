@@ -5624,20 +5624,24 @@ let aux__export_to ~me ~sm ~predicate (s_dst:string) =
                                   | None   -> false);
     Some ()
 
-  and add_'imported_from'_to_info s_predicate =
+  and dest_predicate_with_imported_from s_predicate =
+    (* The importing module gets its OWN props record, so marking it
+       `imported_from' does not corrupt the source predicate in its home
+       module (which would then wrongly report `imported_from(itself)').
+       The clause state (the f_nondet ref and g) is shared, so the import
+       tracks the source.  `exported' is cleared: a predicate merely imported
+       into a module is not re-exported from it by default. *)
     match s_predicate with
-    | (f_nondet,opt_forms,f_dns,General(props,i)) ->
-       (*assert (props.pp_bits land pl_pp__exported <> 0); *)
-       (*Printf.printf "+%s/%d " f arity; *)
-       (match props.pp_imported_from with
-        | None -> props.pp_imported_from <- Some m_src.name
-        | ____ -> ());
-       (f_nondet,opt_forms,f_dns,General(props,i))
-    | _ -> invalid_arg "add_imported_from_to_info"
+    | (f_nondet,opt_forms,f_dns,General(props,g)) ->
+       let props' = { props with
+                        pp_imported_from = Some m_src.name;
+                        pp_bits          = props.pp_bits land (lnot pl_pp__exported) } in
+       (f_nondet,opt_forms,f_dns,General(props',g))
+    | _ -> invalid_arg "dest_predicate_with_imported_from"
 
   and export_new s_predicate d_module =
-    let d_predicate = add_'imported_from'_to_info s_predicate in
-    PredIndHashtbl.replace d_module.preds.r_w f_a d_predicate;
+    PredIndHashtbl.replace d_module.preds.r_w f_a
+      (dest_predicate_with_imported_from s_predicate);
     Some () in
 
   match lookup_module s_dst with
