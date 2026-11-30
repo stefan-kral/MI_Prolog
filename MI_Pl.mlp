@@ -2441,6 +2441,11 @@ module ModulePreds : sig
 
   (* the predicate indicators a module exports *)
   val exported_indicators : pl_module -> pl_pred_ind list
+
+  (* peel the `M:' qualifier(s) off a goal/term (three flavours of the result) *)
+  val strip_module     : plTerm option -> plTerm -> plTerm option * plTerm
+  val strip_module_opt : plTerm -> (plTerm * plTerm) option * plTerm
+  val strip_module'    : plTerm -> plTerm -> plTerm * plTerm
 end = struct
 
   let mem t f_arity =
@@ -2531,23 +2536,27 @@ end = struct
     | `None     -> []
     | `All      -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq m.preds.r_w))
     | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl))
+
+  (* peel the `M:' qualifier(s) off a goal/term; the three flavours differ only
+     in how the module part is reported (GOOD NAME? still open). *)
+  let rec strip_module acc term =
+    match pl_deref term with
+    | `Compound2(":",m,r) -> strip_module (Some m) r
+    | ______________ as t -> (acc,t)
+
+  let strip_module_opt = let rec loop opt term =
+                           match pl_deref term with
+                           | `Compound2(":",m,g) as m_g -> loop (Some(m,m_g)) g
+                           | _____________________ as t -> (opt,t) in
+                         fun term -> loop None term
+
+  let rec strip_module' acc term =
+    match pl_deref term with
+    | `Compound2(":",m,r) -> strip_module' m r
+    | ______________ as t -> (acc,t)
 end
 
-let rec strip_module acc term = (* GOOD NAME ? general use? *)
-  match pl_deref term with
-  | `Compound2(":",m,r) -> strip_module (Some m) r
-  | ______________ as t -> (acc,t)
-
-let strip_module_opt = let rec loop opt term =
-                         match pl_deref term with
-                         | `Compound2(":",m,g) as m_g -> loop (Some(m,m_g)) g
-                         | _____________________ as t -> (opt,t) in
-                       fun term -> loop None term
-
-let rec strip_module' acc term = (* GOOD NAME ? general use? *)
-  match pl_deref term with
-  | `Compound2(":",m,r) -> strip_module' m r
-  | ______________ as t -> (acc,t)
+(* strip_module / strip_module_opt / strip_module' now live in ModulePreds. *)
 
 (* SEC MODULE MNGT ENDS *)
 (***)
@@ -2796,7 +2805,7 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
 #define X(i) (Array.unsafe_get args i)
 #define PL__DEFINE__CALL_N(no,n,c_args)                                                       \
   let [@inline always] CONCAT(pl__call_,no) ~me args ctx cc alt =                             \
-    let (sm,goal) = (match strip_module_opt X(0) with                                         \
+    let (sm,goal) = (match ModulePreds.strip_module_opt X(0) with                                         \
                      | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)                \
                      | (None     ,goal) -> (ctx.source_module           ,goal)) in            \
     let ctx = { source_module = sm; cut_parent = alt } in                                     \
@@ -2820,7 +2829,7 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
 
 
 let [@inline always] pl__call_1x ~me arg ctx cc alt =
-  let (sm,goal) = (match strip_module_opt arg with
+  let (sm,goal) = (match ModulePreds.strip_module_opt arg with
                    | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)
                    | (None     ,goal) -> (ctx.source_module           ,goal)) in
   let ctx = { source_module = sm; cut_parent = alt } in
@@ -5662,7 +5671,7 @@ let aux__enum_all_modules x cc alt =
 
 let aux__maybe_enum_modules ctx aux_basecase x alt =
   let sm = ctx.source_module in
-  let (opt_module,x) = strip_module None x in
+  let (opt_module,x) = ModulePreds.strip_module None x in
   match opt_module with
   | None        -> alt |> aux_basecase ~m:sm x
   | Some m_term -> alt |> aux__enum_all_modules m_term (fun m -> aux_basecase ~m x);;
@@ -8580,7 +8589,7 @@ let pl_is_IfThen_2 x = pl_deref x |> function `Compound2("->",_,_) -> true
 
 let rec dcg_body ~me x s0 s =
   match pl_deref x with
-  | `Compound2(":",m,x)            -> let (m,x) = strip_module' m x in
+  | `Compound2(":",m,x)            -> let (m,x) = ModulePreds.strip_module' m x in
                                       pl_Colon m (dcg_body  x s0 s ~me)
   | #is_var                   as x -> pl_Compound3 "phrase" x s0 s
   | #no_var as x when dcg_constr x -> dcg_cbody             x s0 s ~me
@@ -8588,7 +8597,7 @@ let rec dcg_body ~me x s0 s =
 and dcg_cbody ~me x s0 s : plTerm =
   let s1 = plFreshVar () in
   match pl_get_nonvar ~me x with
-  | `Compound2(":",  m, x)   -> let (m,x) = strip_module' m x in
+  | `Compound2(":",  m, x)   -> let (m,x) = ModulePreds.strip_module' m x in
                                 pl_Colon m (dcg_cbody x s0 s ~me)
   | `Compound1("call"  ,x)   -> pl_Compound3 "call"   x s0 s
   | `Compound1("phrase",x)   -> pl_Compound3 "phrase" x s0 s
