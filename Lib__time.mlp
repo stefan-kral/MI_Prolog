@@ -64,7 +64,7 @@ module Lib__time : sig
                 else let () = entrail        (* upon re-execution ... *)
                                 (fun () ->             (* ...update...*)
                                   t_stamp := now ())  (* ...timestamp *)
-                     in alt2 |> cc;;
+                     in alt2 |> cc);;
 
    (***)
    R_NN_1(time) R_NN_4(call_runtime_totalruntime_walltime)
