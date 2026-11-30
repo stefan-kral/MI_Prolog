@@ -5614,14 +5614,15 @@ let aux__export_to ~me ~sm ~predicate (s_dst:string) =
 
   (*  let s_dst = pl_get_atom ~me dst in *)
 
-  let rec ensure_compatible s_predicate d_predicate =
-    (*    assert (predicate_is_exported s_predicate); *)
-    assert (let (_,_,_,i) = d_predicate in
-            match i with
-            | Built_in _       -> false
-            | General(props,i) -> match props.pp_imported_from with
-                                  | Some s -> m_src.name = s
-                                  | None   -> false);
+  let rec ensure_compatible _s_predicate d_predicate =
+    (* The destination module already has f/arity.  The normal reason is a
+       harmless repeated import from the SAME module.  But it may also already
+       be defined locally, be a builtin, or have been imported from ANOTHER
+       module (a predicate exported by several libraries, or a module reloaded
+       in a new context).  In every case the existing predicate wins and we do
+       NOT overwrite it; none of these is a hard error.  (This used to be an
+       `assert', so a conflict crashed the engine with an uncaught exception.) *)
+    ignore d_predicate;
     Some ()
 
   and dest_predicate_with_imported_from s_predicate =
@@ -5682,7 +5683,9 @@ let aux__ensure_loaded_inner ~import_all ~me sm file =
   then get_option ~me:"aux__ensure_loaded_inner" (lookup_module s)
   else match pl_get_Compound1_opt ~me file with
        | Some("library", `Atom name)
-            when (match lookup_module name with Some m -> m.source = AdHoc | None -> false) ->
+            (* already loaded -- in-engine (AdHoc) or previously consulted from
+               a File: hand back the module WITHOUT re-consulting. *)
+            when (match lookup_module name with Some _ -> true | None -> false) ->
           get_option ~me:(pl_writeq_to_string me) (lookup_module name)
 
        | Some("library", `Atom name)
@@ -5712,13 +5715,16 @@ let aux__ensure_loaded_inner ~import_all ~me sm file =
           let alt0 = make_alt000 () in
           let ctx0 = { source_module = sm; cut_parent = alt0 } in
           !plRef__compile_1 (`Atom full_path) ctx0 (fun _ -> ()) alt0;
-          get_option ~me:(pl_writeq_to_string me) (lookup_module "prolog")
+          get_option ~me:(pl_writeq_to_string me) (lookup_module name)
 
        | _ ->
 (*
          plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
  *)
-          failwithf "NYI    ACTUALLY LOAD %s    <<TBD>> (%s)" s (pl_writeq_to_string file);;
+          (* no AdHoc / prepackaged module, no library/<name>[.pl], no such
+             file: the source to load does not exist.  Report it as the ISO
+             error rather than leaking a raw OCaml `Failure'. *)
+          plThrow__error__existence_error__source_sink ~me (file :> plTerm);;
 
 
 let aux__ensure_loaded ~me sm file =
