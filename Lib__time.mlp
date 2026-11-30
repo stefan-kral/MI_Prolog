@@ -46,7 +46,7 @@ module Lib__time : sig
       let (s_r,s_t,s_w) = (f (r_1 -. r_0),f (t_1 -. t_0),f (w_1 -. w_0)) in
 
       let pad_or_omit s cond = if not cond then "" else (" " ^ s ^ ",") in
-      print_remark "%% elapsed time: runtime =%s total_runtime =%s walltime = %s"
+      print_remark "elapsed time: runtime =%s total_runtime =%s walltime = %s"
         (pad_or_omit s_r (s_r <> s_t)) (pad_or_omit s_t (s_t <> s_w)) s_w in
 
     let alt0 = alt in
