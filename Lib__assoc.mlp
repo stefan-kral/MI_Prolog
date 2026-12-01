@@ -260,4 +260,4 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc)
   R_NN_4(gen_prev_assoc) R_NN_2(assoc_height) R_01_1(is_assoc)
   R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
-end;; (* ASSOC MODULE ENDS*)
+end;;
