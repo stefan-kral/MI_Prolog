@@ -1489,7 +1489,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
     | `Nil ()           -> `Nil ()
     | `Float f          -> `Float f
     (* WAS:             (#is_Nil | #is_float | #is_mutable_var) as x -> x        (* leave these terms as they are *)  DELit *)
-    | `Int x            -> `Int x 
+    | `Int x            -> `Int x
     | `Atom s           -> let (atom,str) = m s in atom
     | `Chrs(s,ofs,len)  -> let (   _,str) = m s in mk_chrs ~str ~ofs ~len
 
@@ -1514,8 +1514,8 @@ let pl_copy_term ~map x : plTerm =
                            let index1 = Dynarray.length terms in
                            plTerm_mark original index1;
                            copy in
-  let rec f t =
-    match pl_deref_maybe_marked t with
+  let rec f x =
+    match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
                                    Dynarray.get terms index0
     | `Int x       -> `Int x                (* perform actual copy... *)
@@ -1523,7 +1523,7 @@ let pl_copy_term ~map x : plTerm =
     | `Chrs(s,o,l) -> `Chrs(s,o,l)
     | `Atom s      -> `Atom s
     | `Float f     -> `Float f
-    | #is_mutable  -> INVALID_ARG 
+    | #is_mutable  -> INVALID_ARG
     | original -> (match original with
                    | #is_var      as v -> map v
                    | `Pair(x,y)        -> `Pair(f x,f y)
@@ -1541,28 +1541,27 @@ let pl_copy_term ~map x : plTerm =
 let pl_is_ground (x:plTerm) : bool =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
-  let rec f t =
-    match pl_deref_maybe_marked t with
+  let rec f x =
+    match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> true
     | #is_atomic                -> true
     | #is_Chars                 -> true
     | #is_mutable_var           -> false
-    | `List(x,xs)               -> mark t; f x && List.for_all ~f xs
-    | `Compound1(_,x)           -> mark t; f x
-    | `Cons(x,y) | `Pair(x,y)   -> mark t; f x && f y
-    | `Compound2(_,x,y)         -> mark t; f x && f y
-    | `CompoundN(_,xs)          -> mark t; Array.for_all ~f xs in
+    | `List(x,xs)          as t -> mark t; f x && List.for_all ~f xs
+    | `Compound1(_,x)      as t -> mark t; f x
+    | `Cons(x,y)           as t -> mark t; f x && f y
+    | `Pair(x,y)           as t -> mark t; f x && f y
+    | `Compound2(_,x,y)    as t -> mark t; f x && f y
+    | `CompoundN(_,xs)     as t -> mark t; Array.for_all ~f xs in
   eval_and_finally_unmark_plTermList f x marked Fun.id;;
 
 (* A.K.A. term_nodecount *)
 let pl_term_dagsize (x:plTerm) : int =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
-
   let n_nodes = ref 0 in
-
-  let rec f t =
-    match pl_deref_maybe_marked t with
+  let rec f x =
+    match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> ()
     | t -> incr n_nodes;
            match t with
@@ -1587,29 +1586,29 @@ let pl_term_refcount (x:plTerm) : int =
     | `AV a when obj_is_block a.a_ptr -> incr n_refs; f a.a_ptr
     | #is_atomic_mutable_var          -> ()
     | #is_Chars                       -> ()
-    | `Compound1(_,x)                 -> mark t; f x
-    | `Pair(x,y) | `Cons(x,y)         -> mark t; f x; f y
-    | `Compound2(_,x,y)               -> mark t; f x; f y
-    | `List(x,xs)                     -> mark t;  List.iter ~f (x::xs)
-    | `CompoundN(_,xs)                -> mark t; Array.iter ~f xs in
+    | `Compound1(_,x)            as t -> mark t; f x
+    | `Pair(x,y) | `Cons(x,y)    as t -> mark t; f x; f y
+    | `Compound2(_,x,y)          as t -> mark t; f x; f y
+    | `List(x,xs)                as t -> mark t;  List.iter ~f (x::xs)
+    | `CompoundN(_,xs)           as t -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_refs);;
 
 let aux__term_variables_rev (x:plTerm) : is_var list =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
   let acc = ref [] in
-  let rec f t =
-    let t = pl_deref_maybe_marked t in
-    if not (plTerm_is_marked t) then
-      match t with
-      | #is_atomic_mutable      -> ()
-      | #is_Chars               -> ()
-      | #is_var as v            -> mark t; acc := v :: !acc
-      | `Compound1(_,x)         -> mark t; f x
-      | `Pair(x,y) | `Cons(x,y)
-        | `Compound2(_,x,y)     -> mark t; f x; f y
-      | `List(x,xs)             -> mark t;  List.iter ~f (x::xs)
-      | `CompoundN(_,xs)        -> mark t; Array.iter ~f xs in
+  let rec f x =
+    match pl_deref_maybe_marked x with
+    | t when plTerm_is_marked t -> ()
+    | #is_atomic_mutable        -> ()
+    | #is_Chars                 -> ()
+    | #is_var              as t -> mark t; acc := t :: !acc
+    | `Compound1(_,x)      as t -> mark t; f x
+    | `Pair(x,y)           as t -> mark t; f x; f y
+    | `Cons(x,y)           as t -> mark t; f x; f y
+    | `Compound2(_,x,y)    as t -> mark t; f x; f y
+    | `List(x,xs)          as t -> mark t;  List.iter ~f (x::xs)
+    | `CompoundN(_,xs)     as t -> mark t; Array.iter ~f xs in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 let pl_term_variables_rev (x:plTerm) : is_var list =
@@ -4372,7 +4371,7 @@ let need_space term_pri term =
 
 
 
-module PlWriteTermFlags : sig 
+module PlWriteTermFlags : sig
 
   type t = { ignore_ops : bool;
              numbervars : bool;
@@ -4390,14 +4389,14 @@ end = struct
              numbervars : bool;
              portrayed  : bool;
              quoted     : bool; }
-  
+
   let write  = { ignore_ops = false; numbervars = true; portrayed = false; quoted = false }
   let writeq = { ignore_ops = false; numbervars = true; portrayed = false; quoted =  true }
   let write_canonical = { ignore_ops = true; numbervars = false; portrayed = false; quoted = true }
-  
+
   let print          = ref { ignore_ops = false; numbervars =  true; portrayed = true; quoted = true }
   let toplevel_print = ref { ignore_ops = false; numbervars = false; portrayed = true; quoted = true }
-  
+
 end;;
 
 let plTerm_of_write_term_flags (f:PlWriteTermFlags.t) =
@@ -5149,7 +5148,7 @@ let [@inline always] plUnify_AttVar_with_atomic__no_blocked (`AV v as a) n cc al
   let blocked = v.a_blocked in
   let old_ptr = v.a_ptr in
   pl_overwrite_var (a:>is_var) n;
-  entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked); 
+  entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
   v.a_blocked <- [];
   v.a_ptr     <- n;
   pl_wakeup_delayed blocked cc alt;;
@@ -5163,7 +5162,7 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
              cc alt
        end
   else begin let old_ptr = v.a_ptr in
-             entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked); 
+             entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
              pl_wakeup_delayed blocked cc alt
@@ -6926,7 +6925,8 @@ let aux__lower_atts_spec ~me ~(m:string) ~op v spec =
     | inner                          -> leaf ~add:true  inner in
   lower spec;;
 
-let aux__expand_goal ~sm ~me goal =
+
+let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
     match pl_deref x with
     | `Compound1(("\\+"|"once" as f),x) as c ->
@@ -7002,11 +7002,14 @@ let aux__expand_goal ~sm ~me goal =
            c) in
   loop ~sm goal;;
 
+(***)
+
 let rec pl_is_varfree (x:plTerm) : bool =
-  match x with #is_atomic_mutable -> true
-                      | #is_var            -> false
-                      | #is_compound as c  -> let args = args_of_compound c in
-                                              Array.for_all ~f:pl_is_varfree args;;
+  match x with
+  | #is_atomic_mutable -> true
+  | #is_var            -> false
+  | #is_compound as c  -> let args = args_of_compound c in
+                          Array.for_all ~f:pl_is_varfree args;;
 
 let compile_copyterm_to_string term =
   let open Printf in
@@ -8993,7 +8996,7 @@ let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
   Y(false,0) Y(fail,0)
 
   Y(atom,1) Y(atomic,1) Y(float,1) Y(integer,1) Y(compound,1) Y(number,1)
-  Y(nonvar,1) Y(var,1) Y(ground,1) 
+  Y(nonvar,1) Y(var,1) Y(ground,1)
   Y(acyclic_term,1) Y(cyclic_term,1)
 
   Y(current_char_conversion,2)
@@ -10804,7 +10807,7 @@ let rec main_loop () =
                   print_string (";  " ^ (Buffer.contents outbuf) ^ "\n");
                 end;
 
-              (*              set__itimer_PROF__noerr animation_timing_interval; *)
+              set__itimer_PROF__noerr animation_timing_interval;
             done;
 
             let want_more =
@@ -10846,7 +10849,7 @@ let rec main_loop () =
          let r = read_term ~me:k__toplevel_0 src in
 
          if TST_MI_FLAG(w_ANSI_escs) then (print_string "\x1b[m"; flush stdout);
-         (*         set__itimer_PROF__noerr animation_timing_interval; *)
+         set__itimer_PROF__noerr animation_timing_interval;
 
          match r.read_term with
          | `Atom "end_of_file" ->                                     (* `Atom "halt" *)
@@ -10933,63 +10936,79 @@ let rec main_loop () =
 let mi_signal_handler__sigvtalrm _ = if TST_MI_FLAG(out_of_time__active) then raise OutOfTime;;
 
 let mi_signal_handler__sigprof _ =
-  let (f_diff,i_diff) = Float.modf (get_UNIX_runtime () -. !itimer_PROF__t_start) in
+  let    diff         = get_UNIX_runtime () -. !itimer_PROF__t_start in
+  let (f_diff,i_diff) = Float.modf diff in
   let         i_diff  = int_of_float i_diff in
 
   let clock_chars =
-    if not TST_MI_FLAG(w_UTF8) then [| "|"; "/"; "-"; "\\";"|"; "/"; "-"; "\\" |]
-    else if i_diff = 0         then [| "╹"; "┗"; "┕"; "┏"; "┒"; "┓"; "┙"; "┛"  |]
-    else if i_diff = 1         then [| "┸"; "┺"; "┝"; "┢"; "┰"; "┱"; "┥"; "┩"  |]
-    else                            [| "╀"; "╄"; "┾"; "╆"; "╁"; "╅"; "┽"; "╃"  |] in
+    let     ascii_only = not TST_MI_FLAG(w_UTF8) in
+    if      ascii_only then [| "|";"/";"-";"\\" |]
+    else if i_diff = 0 then [| "╹";"┗";"┕";"┏" ;"┒";"┓";"┙"; "┛" |]
+    else if i_diff = 1 then [| "┸";"┺";"┝";"┢" ;"┰";"┱";"┥"; "┩" |]
+    else                    [| "╀";"╄";"┾";"╆" ;"╁";"╅";"┽"; "╃" |] in
 
   print_string clock_chars.(let n = Array.length clock_chars in
-                            int_of_float (float_of_int n *. f_diff) mod n);
-  let len = ref 1 in
-  if i_diff > 1 then (
-    print_char (incr len; ' ');
-    ignore ([86400,'d'; 3600,'h'; 60,'m'; 1,'s']
-            |> List.fold_left ~init:i_diff
-                 ~f:(fun s (n,t) -> if s < n then s
-                                    else (let x = string_of_int (s / n) in
-                                          print_string (len := !len + String.length x; x);
-                                          print_char   (incr len; t);
-                                          s mod n)));
-  );
+                            let t = float_of_int n *. f_diff in
+                              (int_of_float t) mod n);
+
+  let l = ref 1 in                               (* "l" is for length *)
+  if  i_diff > 1 then begin
+      print_char (incr l; ' ');
+      ignore ([86400,'d'; 3600,'h'; 60,'m'; 1,'s']
+              |> List.fold_left ~init:i_diff
+                   ~f:(fun s (n,t) ->
+                     if s < n then s
+                     else (let x = string_of_int (s / n) in
+                           print_string (l := !l + String.length x; x);
+                           print_char   (incr l; t);
+                           s mod n)))
+    end;
+
   flush_all ();
-  print_string (String.make !len '\b');;
+  print_string (String.make !l '\b');;
 
 
-begin let me = k__toplevel_0 in                               (* setup of UNIX signal handlers *)
-      #define X(id)   let f _ = CONCAT(plThrow__error__unix_signal__,id) ~me in \
-                      Sys.(set_signal id (Signal_handle f))
-      #define Y(id)   if not TST_MI_FLAG(use_less_OS_signals)                               \
-                      then Sys.(set_signal id (Signal_handle CONCAT(mi_signal_handler__,id)))
-        X(sigint); X(sighup); X(sigquit); X(sigterm);   Y(sigprof); Y(sigvtalrm);
-      #undef X
-      #undef Y
-end;;
+(*  setup UNIX signal handlers  ***************************************)
+#define X(id)                                               \
+  let f _ = CONCAT(plThrow__error__unix_signal__,id) ~me in \
+  set_signal id (Signal_handle f);
+#define Y(id)                                                   \
+  if not TST_MI_FLAG(use_less_OS_signals) then                  \
+    set_signal id (Signal_handle CONCAT(mi_signal_handler__,id));
+
+let me = k__toplevel_0
+in  Sys.(begin X(sigint) X(sighup) X(sigquit) X(sigterm)
+               Y(sigprof) Y(sigvtalrm)
+         end);;
+#undef X
+#undef Y
 
 
 (* limiting memory consumption *)
 let run_with_memory_limit f =
   let limit_memory () =
-    let words = Gc.((quick_stat ()).heap_words) in
-    if  words * (Sys.word_size / 8) > !memory_limit then raise Out_of_memory in
+    let  words = Gc.((quick_stat ()).heap_words) in
+    if   words * (Sys.word_size / 8) > !memory_limit
+    then raise Out_of_memory in
   let alarm = Gc.create_alarm limit_memory in
   Fun.protect f ~finally:Gc.(fun () -> delete_alarm alarm; compact ());;
 
-let print_welcome_message () = print_remark "Welcome to MI-Prolog!";
-                               print_remark "  build date %s" mi_compilation_date;;
+let print_welcome_message () =
+  print_remark "Welcome to MI-Prolog!";
+  print_remark "  build date %s" mi_compilation_date;;
 
 (* Prolog-level builtins embedded at build time (generated from the .pl
    sources by the Makefile); consulted at startup by the bootstrap hook below. *)
 #include "bootstrap_prolog.inc.ml"
 
 let main () =
-  let assertions_active = try assert (Sys.opaque_identity false); false with _ -> true in
-  if not assertions_active then failwith "! ASSERTIONS NOT ACTIVE";
-  
+
+  let assert_active = try  assert (Sys.opaque_identity false); false
+                      with _ -> true in
+  if not assert_active then failwith "! ASSERTIONS NOT ACTIVE";
+
   let open Printf in
+  (* ??? *)
   (* when we get here, command line arguments have already been pre-processed! *)
 
   Gc.(set { (get()) with space_overhead = 85 });
@@ -11017,7 +11036,7 @@ let main () =
                    mi_env__miplrc := s);
 
   if not TST_MI_FLAG(no_logo) then print_welcome_message ();
-  
+
   mi_maybe_show_info
     (fun () ->
       let f x = if x then "" else "NOT " in
@@ -11110,6 +11129,4 @@ begin
   let vals = List.map ~f:(fun v -> (Obj.magic v : int)) tags in
   if  List.exists ~f:(fun x -> x lsr 30 <> 0) vals
   then failwith "POLY_VAR_TAGS_AS_INTS__TOO_BIG"          (* SCREAM! *)
-end;; 
-
-
+end;;
