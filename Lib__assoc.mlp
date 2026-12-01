@@ -43,10 +43,14 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
                                              | _ -> raise (BadNode x))
     | x -> error_assoc__unbound_or_badnode x;;
 
-  let a_node k v l r =        (* a fresh node with the correct height *)
+  let a_node key value l r =    (* fresh node with the correct height *)
     let h = 1 + max (a_height l) (a_height r) in
-    `CompoundN("a",[| k; v; `Int (Z.of_int h); l; r |]);;
+    `CompoundN("a",[| key; value; `Int (Z.of_int h); l; r |]);;
 
+  let a_node0 key value =
+    `CompoundN("a",[| key; value; plIntTerm__1; plNIL; plNIL |])
+
+  
   let rotate_right_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* l must be a non-empty node *)
        (match pl_deref l with
@@ -65,7 +69,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   let a_balance k v l r =      (*  restore the AVL invariant at (k,v) *)
     let bf = a_height l - a_height r in
-    if   bf > 1 then                                    (* left heavy *)
+    if  bf > 1 then                                     (* left heavy *)
       (match pl_deref l with
        | `CompoundN("a",[|_;_;_;ll;lr|]) ->
           if   a_height ll >= a_height lr
@@ -83,8 +87,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   let rec a_insert key value t =   (* functional AVL insert / replace *)
     match pl_deref t with
-    | #is_Nil ->
-       `CompoundN("a",[| key; value; plIntTerm__1; plNIL; plNIL |])
+    | #is_Nil -> a_node0 key value
     | `CompoundN("a",[|k;v;_;l;r|]) ->
        (match plTermCompare key k with
         | 0            -> a_node k value l r         (* replace value *)
