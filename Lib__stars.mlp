@@ -1,15 +1,5 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
-
- *)
 module Lib__stars : sig
-  V_Nx(Star,1) V_Nx(Star,2) V_Nx(Star,3) V_Nx(Star,4)
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(stars);;
+  DEFINE_MODULE_NAMEx(stars);;
 
   PlainNondetPred_1(Star,"*",_)        alt |> cc
   PlainNondetPred_2(Star,"*",_,_)      alt |> cc
@@ -17,8 +7,4 @@ end = struct
   PlainNondetPred_4(Star,"*",_,_,_,_)  alt |> cc
 
   R_NN_1(Star) R_NN_2(Star) R_NN_3(Star) R_NN_4(Star)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "stars";
-    REGISTER_ALL;;
 end;;
