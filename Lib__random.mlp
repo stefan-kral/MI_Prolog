@@ -10,32 +10,28 @@ end = struct
 
   open BasicArithmetic
 
-  (* DELit 
   let xorshiftstate_63 = ref 88172645463325252
   let xorshift_63   () = let t = !xorshiftstate_63 in
                          let t = t lxor (t lsl 13) in
                          let t = t lxor (t lsr  7) in
                          let t = t lxor (t lsl 17) in
                          xorshiftstate_63 := t;
-                         t
-   *)
-  let [@inline always] random_bool () = Random.bool ();;
-  (*
+                         t;;
+
   let n_ready_rnd_bits = ref 0
   let   ready_rnd_bits = ref 0
-
-
-    DELit
-    if !n_ready_rnd_bits = 0 then (ready_rnd_bits := xorshift_63 (); n_ready_rnd_bits := 63);
+  let [@inline always] random_bool () =
+    if !n_ready_rnd_bits = 0 then (ready_rnd_bits := xorshift_63 ();
+                                   n_ready_rnd_bits := 63);
     let v = !ready_rnd_bits in
     ready_rnd_bits := v lsr 1;
     decr n_ready_rnd_bits;
-    bool_of_bit0 v *)
-  
+    bool_of_bit0 v;;
 
-  (*  n_ground_random_bools/4  _______________________________________________________________  *)
+  (*  n_ground_random_bools/4  _____________________________________  *)
   NondetPred_4(n_ground_random_bools,n,v0,v1,selection)
-    if not (pl_is_ground v0 && pl_is_ground v1) then plThrow__error__instantiation_error ~me;
+    if not (pl_is_ground v0 && pl_is_ground v1) then
+      plThrow__error__instantiation_error ~me;
     let n = ref (pl_get_UInt63 ~me n) in
     let acc = ref [] in
     while get_int_and_decr n > 0 do
@@ -43,11 +39,13 @@ end = struct
     done;
     alt |> plUnify_no_occ_chk selection (plList_of_list !acc) cc;;
 
-  (*  getrand/1  _____________________________________________________________________________  *)
-  NondetPred_1(getrand,d)
-    alt |> pl_unify_atom (Marshal.to_string (Random.get_state ()) []) d cc
 
-  (*  setrand/1  _____________________________________________________________________________  *)
+  (*  getrand/1  ___________________________________________________  *)
+  NondetPred_1(getrand,d)
+    let state = Random.get_state () in
+    alt |> pl_unify_atom (Marshal.to_string state) []) d cc;;
+
+  (*  setrand/1  ___________________________________________________  *)
   DetPred_1(setrand,s)       (* incomplete: we don't accept previous states passed as atoms ... *)
     Random.init (match pl_get_nonvar ~me s with        (* ... as we cannot validate them easily *)
                  | `Int   z       -> z |>     Z.hash
@@ -56,19 +54,15 @@ end = struct
   DetPredV_of_DetPred_1(setrand);;
   NondetPredV_of_DetPred_1(setrand);;
 
-  (*  bits/1  ________________________________________________________________________________  *)
-  let plF1__bits_1 ~me (* [bits] *) ctx alt = plIntTerm (Random.bits ());;
+  (*  bits/1  ______________________________________________________  *)
+  NondetPred_1(bits,v)   alt |> pl_unify_int63 (xorshift_63 ()) v cc;;
 
-  NondetPred_1(bits,v)     let x = plF1__bits_1 ~me ctx alt in
-                           alt |> pl_bind_var_to_varfree (pl_get_var ~me v) x cc;;
-  (*  NondetPred_1(bits63,v)   alt |> pl_unify_int63 (xorshift_63 ()) v cc;; *)
-
-  (*  maybe/0  _______________________________________________________________________________  *)
+  (*  maybe/0  _____________________________________________________  *)
   SemidetPred_0(maybe)   random_bool ();;
   SemidetPredV_of_SemidetPred_0(maybe);;
   NondetPredV_of_SemidetPred_0(maybe);;
 
-  (*  maybe/1  _______________________________________________________________________________  *)
+  (*  maybe/1  _____________________________________________________  *)
   let [@inline always] aux__random_maybe ~me (p:float) =
     if      p >= 1.0 then true
     else if p >  0.0 then p > Random.float 1.0
@@ -78,13 +72,13 @@ end = struct
   SemidetPred_1(maybe,f)
     match pl_get_number ~me f with
     | `Float 0.5 -> random_bool ()
-    | num        -> num |> plNUM_to_IEEEfp ~me |> aux__random_maybe ~me;;
+    | n          -> n |> plNUM_to_IEEEfp ~me |> aux__random_maybe ~me;;
   SemidetPredV_of_SemidetPred_1(maybe);;
   NondetPredV_of_SemidetPred_1(maybe);;
 
-  (*  maybe/2  _______________________________________________________________________________  *)
   let unsafe__f_of_z (z:Z.t) : float = float_of_int (unsafe__int_of_z z)
 
+  (*  maybe/2  _____________________________________________________  *)
   SemidetPred_2(maybe,lb,ub)
     (match (pl_get_number ~me lb, pl_get_number ~me ub) with
      | `Int i, `Int j -> if both_z_fit_int i j then unsafe__f_of_z i /. unsafe__f_of_z j
@@ -94,13 +88,14 @@ end = struct
   SemidetPredV_of_SemidetPred_2(maybe);;
   NondetPredV_of_SemidetPred_2(maybe);;
 
-  (*  random/1  ______________________________________________________________________________  *)
-  let random_float () = Random.float (1.0 -. Float.epsilon)
+  (*  random/1  ____________________________________________________  *)
+  let random_float () = Random.float (1.0 -. Float.epsilon);;
 
-  NondetPred_1(random,f)   alt |> pl_unify_float (random_float ()) f cc;;
+  NondetPred_1(random,f)
+    alt |> pl_unify_float (random_float ()) f cc;;
 
-  (*  random/3  ______________________________________________________________________________  *)
-  NondetPred_3(random,lo,hi,x)                       (* this is not a high quality generator... *)
+  (*  random/3  ____________________________________________________  *)
+  NondetPred_3(random,lo,hi,x)        (* this isn't a HQ generator... *)
     let  (lo,hi) = (pl_get_Z ~me lo,pl_get_Z ~me hi) in
     let  diff = Z.sub hi lo in
     if   Z.sign diff <= 0
@@ -108,7 +103,7 @@ end = struct
     else let z = Z.(add lo (of_float ((to_float diff) *. random_float ()))) in
          alt |> pl_unify_integer z x cc
 
-  (*  random_member/2  _______________________________________________________________________  *)
+  (*  random_member/2  _____________________________________________  *)
   NondetPred_2(random_member,x,list)
     match getList_of_plList ~me list with
     | []    -> alt |> plFail
@@ -116,7 +111,8 @@ end = struct
     | [e;f] -> alt |> plUnify x (if random_bool () then e else f) cc
     | list  -> alt |> plUnify x List.(list |> length |> Random.int |> nth list) cc;;
 
-  (*  random_select/3  _______________________________________________________________________  *)
+
+  (*  random_select/3  _____________________________________________  *)
   let rec aux__random_select pre i = function
     | []               -> invalid_arg "random_select"
     | x::xs when i > 0 -> aux__random_select (x::pre) (i-1) xs
@@ -129,7 +125,7 @@ end = struct
     | list -> let (el,rest) = list |> aux__random_select [] (Random.int (List.length list)) in
               alt |> plUnify xs rest (plUnify x el cc)
 
-  (*  random_numlist/4  ______________________________________________________________________  *)
+  (*  random_numlist/4  ____________________________________________  *)
   NondetPred_4(random_numlist,p,lb,ub,list)
     let     p =  plTerm_to_IEEEfp ~me p in
     if      p <  0.0 then plThrow__error__domain_error__not_less_than_zero ~me (`Float p)
@@ -149,14 +145,15 @@ end = struct
               end;
          alt |> plUnify_no_occ_chk list (plList_of_list !nums) cc
 
-  (*  random_perm2/4  ________________________________________________________________________  *)
+
+  (*  random_perm2/4  ______________________________________________  *)
   NondetPred_4(random_perm2,a,b,x,y)
     let (c,d) = if random_bool () then (a,b) else (b,a) in
     alt |> plUnify x c (fun alt -> alt |> plUnify y d cc)
 
-  (*  random_permutation/2  __________________________________________________________________  *)
-  let aux__permute_to ~me ~src ~n ~dst cc alt =
-    let tmp = Array.make n plNIL in                  (* Fisher-Yates random shuffle, inside-out *)
+  (*  random_permutation/2  ________________________________________  *)
+  let aux__permute_to ~me ~src ~n ~dst cc alt =     (* random shuffle *)
+    let tmp = Array.make n plNIL in       (* Fisher-Yates, inside-out *)
     let f i x = let j = Random.int (i+1) in
                 ARRAY_SET(tmp,i,ARRAY_GET(tmp,j));
 		ARRAY_SET(tmp,j,x) in
@@ -176,7 +173,7 @@ end = struct
                                          let (n,_) = pl_skip_list_n list in
                                          alt |> aux__permute_to ~me ~src:list ~n ~dst:perm cc);;
 
-  (*  random_subseq/3  _______________________________________________________________________  *)
+  (*  random_subseq/3  _____________________________________________  *)
   let rec aux__random_subseq l1 l2 = function
     | []    -> (plList_of_list l1, plList_of_list l2)
     | x::xs -> if random_bool () then aux__random_subseq (x::l1)     l2  xs
@@ -207,11 +204,10 @@ end = struct
   registering_actions := (fun () -> R_01x(maybe,0)) :: !registering_actions;;
   registering_actions := (fun () -> R_01x(maybe,1)) :: !registering_actions;;
   registering_actions := (fun () -> R_01x(maybe,2)) :: !registering_actions;;
-    
+
   ;; ;; ;; ;;
 
-  let register () = 
+  let register () =
     add_new_library_module_NU ~source:AdHoc "random";
     REGISTER_ALL;;
 end;;
-
