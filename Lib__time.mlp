@@ -20,25 +20,31 @@ module Lib__time : sig
     else if t_f >= 1e-7 then sprintf  "%.2f%s"        t_us  u_seconds
     else                     sprintf  "<0.1%s"              u_seconds;;
 
-  let aux__call_runtime_totalruntime_walltime ~me goal r t w ctx cc alt =
+  open BasicArithmetic
+  let aux__call_runtime_totalruntime_walltime ~me g r t w ctx cc alt =
     let now  () = get_UNIX_r_tr_w () in
     let t_stamp = ref (now ()) in
-    alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
-               let (r_0,t_0,w_0) = !t_stamp in                                 (* old timestamp *)
-               let (r_1,t_1,w_1) =  now  () in                                 (* new timestamp *)
-               entrail (fun () -> t_stamp := now ());       (* on re-execution update timestamp *)
-               let delta v_1 v_0 = ((BasicArithmetic.plNUM_of_f ~me (v_1 -. v_0)) :> plTerm) in
-               alt |> plUnifyN [(r,delta r_1 r_0); (t,delta t_1 t_0); (w,delta w_1 w_0)] cc);;
+    alt |> pl__call_1 ~me [|g|] ctx (fun alt ->
+               let (r_0,t_0,w_0) = !t_stamp in       (* old timestamp *)
+               let (r_1,t_1,w_1) =  now  () in       (* new timestamp *)
+               entrail (fun () ->             (* upon re-execution... *)
+                   t_stamp := now ());         (* ...update timestamp *)
+               let delta = fun v_1 v_0 ->
+                 ((plNUM_of_f ~me (v_1 -. v_0)) :> plTerm) in
+               let delta_r = delta r_1 r_0
+               and delta_t = delta t_1 t_0
+               and delta_w = delta w_1 w_0 in
+               let list = [(r,delta_r); (t,delta_t); (w,delta_w)] in
+               alt |> plUnifyN list cc);;
 
-  NondetPred_4(call_runtime_totalruntime_walltime,goal,r,t,w)
-    alt |> aux__call_runtime_totalruntime_walltime ~me goal r t w ctx cc;;
+  NondetPred_4(call_runtime_totalruntime_walltime,g,r,t,w)
+    alt |> aux__call_runtime_totalruntime_walltime ~me g r t w ctx cc;;
 
-  NondetPred_2(call_time,goal,runtime)
+  NondetPred_2(call_time,g,rt)                   (* "g" is for "goal" *)
     let (t,w) = (plFreshVar (), plFreshVar ()) in
-    alt |> aux__call_runtime_totalruntime_walltime ~me goal runtime t w ctx cc;;
+    alt |> aux__call_runtime_totalruntime_walltime ~me g rt t w ctx cc;;
 
-
-  NondetPred_1(time,goal)                           (* `goal` may succeed nondeterministically *)
+  NondetPred_1(time,goal)  (* `goal` may succeed nondeterministically *)
     let now  () = get_UNIX_r_tr_w () in
     let t_stamp = ref (now ()) in
 
@@ -54,7 +60,7 @@ module Lib__time : sig
         t_R (pad_or_omit s_r (s_r <> s_t))
         t_T (pad_or_omit s_t (s_t <> s_w))
         t_W s_w in
-    
+
     let alt0 = alt in
     let alt1 = alt |> plPushAlt (fun alt -> dump_time_stamp_diff ();
                                             alt |> plFail) in
