@@ -784,6 +784,13 @@ exception Failure
 exception DetSuccess
 exception CutTo of int * pl_cont * pl_alt
 
+(* Run a CPS computation `cc alt', transparently resuming it when a cut inside
+   it throws CutTo (which carries the continuation and choice-point to resume
+   from).  Replaces the hand-rolled `let rec innerloop ...' at several sites. *)
+let rec run_handling_cut cc alt =
+  try cc alt
+  with CutTo(_depth, cc, cp) -> run_handling_cut cc cp
+
 
 let dummy__compile_1 _ _ _ _ = failwith "dummy__compile_1";;
 let plRef__compile_1 = ref dummy__compile_1;;
@@ -4930,15 +4937,8 @@ let pl_run_goal goal ctx alt = (* => exn *)
   let result = ref true  in
   let is_det = ref false in
   let alt = alt |> plPushAlt (fun _ -> result := false) in
-  let rec innerloop cc alt =
-    try  cc alt
-    with | CutTo(_,cc,cp) ->
-            (*print_endline "run_goal caught cutto"; *)
-            innerloop cc cp in
-
-
   let x =
-    try  innerloop
+    try  run_handling_cut
            (pl__call_1 ~me:k__call_1 [|goal|] ctx (fun alt1 -> if alt1 == alt then is_det := true))
            alt;
          if not !result then `Failure else if !is_det then `Success1 else `SuccessN
@@ -6926,11 +6926,30 @@ let aux__lower_atts_spec ~me ~(m:string) ~op v spec =
   lower spec;;
 
 
+(* Compile-time goal expanders contributed by the engine's libraries, keyed by
+   the module a predicate is imported from.  aux__expand_goal consults this
+   AFTER the user hook goal_expansion/5, when no user clause matched.  A library
+   registers its own entry at load time (e.g. library(atts) lowers get_atts/
+   put_atts -- see Lib__atts.register), so the generic expander stays
+   library-agnostic. *)
+let builtin_goal_expanders
+    : (string, me:plTerm -> sm:pl_module -> plTerm -> plTerm) Hashtbl.t =
+  Hashtbl.create 8
+
+(* internal signal of goal expansion: a subterm where a goal was expected is
+   not callable.  Carries the offending term; translated into the ISO
+   type_error(callable, _) once, at the boundary (aux__expand_goal). *)
+exception Not_callable of plTerm
+
 let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
     match pl_deref x with
     | `Compound1(("\\+"|"once" as f),x) as c ->
-       (try `Compound1(f,loop ~sm x) with _ -> c)  (* map only if safe *)
+       (* expand the inner goal; if it is simply not callable, keep `\+'/`once'
+          unexpanded and let the type error surface at run time.  Everything
+          else -- a real goal_expansion hook error, OCaml bugs, resource
+          errors, a stray CutTo -- propagates. *)
+       (try `Compound1(f, loop ~sm x) with Not_callable _ -> c)
 
     | `Compound2(":",m,x) ->
        `Compound2(":",m,loop ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x)
@@ -6941,66 +6960,39 @@ let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
     | #is_var as x ->
        `Compound1("call",x)
 
-    | #no_callable_var -> plThrow__error__type_error__callable ~me goal
+    | #no_callable_var as x -> raise (Not_callable (x :> plTerm))
 
-    | #is_callable as c -> (* I_Call(sm,c) *)
+    | #is_callable as c ->
+       (* Try the user hook goal_expansion/5.  We call it as a deterministic
+          Prolog goal binding `nu', and copy the result out (pl_deep_copy)
+          before the bindings are undone on backtracking. *)
        let nu   = plFreshVar  () in
        let alt0 = make_alt000 () in
-       let nxtvarid = !plNextVarID in
-       plOnlyTrailLT := nxtvarid;
-
-       (*       Printf.printf "nxtvarid = %d, plOnlyTrailLT = %d, get_var_id(nu) = %d\n%!" nxtvarid !plOnlyTrailLT (get_var_id nu); *)
-
+       plOnlyTrailLT := !plNextVarID;
        let rc   = ref None in
-       let alt1 = alt0 |> plPushAlt (fun alt -> ()) in (* print_endline "expansion fails") in*)
-       begin
-         let rec innerloop cc alt =
-           try  cc alt
-           with | CutTo(dep,cc,cp) ->
-                   (*                   print_endline (Printf.sprintf "innerloop caught cutto: depth %d" dep); *)
-                   innerloop cc cp in
-         innerloop (pl__call_if_exists_else_fail ~me:k__toplevel_0 ("goal_expansion",5) [| (c:>plTerm); plNIL; plAtom (sm.name); nu; plNIL |] {source_module = sm; cut_parent=alt1} (fun _ ->
-                        let cpy = pl_deep_copy nu in
-                        (*                             print_endline "az copy"; *)
-
-                        (*                        let m_id = pl_get_max_int_id cpy in *)
-(*                        Printf.printf "m_id = %d\n" m_id;
-                        Printf.printf "plOnlyTrailLT = %d\n" !plOnlyTrailLT;
-                        Printf.printf "nextvarid %d vs %d\n" nxtvarid !plNextVarID; *)
-(*                        if false && m_id >= nxtvarid then begin
-                            print_endline "TOO_BIG";
-                          end
-                        else *)
-                          begin
-                            (*                            print_endline "OK"; *)
-                            rc := Some cpy;
-                          end
-           (*                             print_endline "az assign" *)
-           )) alt1;
-       end;
-       (*              print_endline "b4 match"; *)
+       let alt1 = alt0 |> plPushAlt (fun _ -> ()) in     (* hook fails => rc stays None *)
+       run_handling_cut
+         (pl__call_if_exists_else_fail ~me:k__toplevel_0 ("goal_expansion",5)
+            [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |]
+            {source_module = sm; cut_parent = alt1}
+            (fun _ -> rc := Some (pl_deep_copy nu)))
+         alt1;
        (match !rc with
-        | Some expanded ->
-(*           Printf.printf "nextvarid %d vs %d\n" nxtvarid !plNextVarID;
-           Printf.printf "plOnlyTrailLT = %d\n" !plOnlyTrailLT; *)
-           (*           I_And(I_Call(sm,`Atom("nl")), *)
-           loop ~sm expanded
-        | _ ->
-           let c = (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
-            | None -> (*Printf.printf "goal_expansion 00: %s\n" (pl_writeq_to_string (c:>plTerm)); *) c
+        | Some expanded -> loop ~sm expanded              (* re-expand the hook's result *)
+        | None ->
+           (* no user goal_expansion/5 matched: hand the goal to the builtin
+              expander registered for the module it was imported from, if any *)
+           (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
+            | None -> (c :> plTerm)
             | Some(_,_,_,(Built_in props | General(props,_))) ->
-               let c = (match props.pp_imported_from with
-                        | Some("atts") ->
-                           (match c with
-                            | `Compound2("get_atts", v, spec) ->
-                               aux__lower_atts_spec ~me ~m:sm.name ~op:`Get v spec
-                            | `Compound2("put_atts", v, spec) ->
-                               aux__lower_atts_spec ~me ~m:sm.name ~op:`Put v spec
-                            | c -> c)
-                        | Some _ | None -> c) in
-               c) in
-           c) in
-  loop ~sm goal;;
+               (match props.pp_imported_from with
+                | Some m ->
+                   (match Hashtbl.find_opt builtin_goal_expanders m with
+                    | Some expand -> expand ~me ~sm (c :> plTerm)
+                    | None        -> (c :> plTerm))
+                | None -> (c :> plTerm)))) in
+  try  loop ~sm goal
+  with Not_callable culprit -> plThrow__error__type_error__callable ~me culprit;;
 
 (***)
 
@@ -10630,13 +10622,7 @@ let rec main_loop () =
                          |> List.map ~f:(fun t ->
                                 let dst = plFreshVar () in
                                 (*                                print_endline "a0";*)
-                                let rec innerloop cc alt =
-                                  try  cc alt
-                                  with | CutTo(dep,cc,cp) ->
-                                          (*                                          print_endline (Printf.sprintf "innerloop caught cutto: depth %d" dep); *)
-                                          innerloop cc cp in
-                                (* print_endline "a1";*)
-                                (try  innerloop (Lib__prolog.plNx__attribute_goal_2 t dst ctx to_unit) alt
+                                (try  run_handling_cut (Lib__prolog.plNx__attribute_goal_2 t dst ctx to_unit) alt
                                  with e -> print_endline (Printf.sprintf "MYexn: %s" (Printexc.to_string e));
                                            raise e);
                                 (*                                print_endline "a2"; *)

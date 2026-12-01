@@ -157,11 +157,19 @@ maintain a mask of all modules being used for attvars (int63)
   R_NN_2(get_atts) R_NN_2(put_atts)
   R_NN_3(get_var_att1) R_NN_3(get_att1)
   
-  let register () = 
+  let register () =
     add_new_library_module_NU ~source:AdHoc "atts";
     PlOperators.pl_unsafe__op ~pre:1150 ~fix:FX "attribute";
     R_1x(put_att1,3);
     R_1x(del_att,2); R_01x(absent_att,2);
+    (* get_atts/put_atts are sugar lowered at compile time; register that with
+       the generic goal expander instead of special-casing "atts" in it. *)
+    Hashtbl.replace builtin_goal_expanders "atts"
+      (fun ~me ~(sm:pl_module) c ->
+         match c with
+         | `Compound2("get_atts", v, spec) -> aux__lower_atts_spec ~me ~m:sm.name ~op:`Get v spec
+         | `Compound2("put_atts", v, spec) -> aux__lower_atts_spec ~me ~m:sm.name ~op:`Put v spec
+         | c -> c);
     REGISTER_ALL;;
 end;;
 
