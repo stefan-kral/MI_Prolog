@@ -2,7 +2,7 @@ module Lib__random : sig
   DEFINE_MODULE_NAMEx(random);;
   open BasicArithmetic
 
-  let xorshiftstate_63 = ref 88172645463325252
+  let xorshiftstate_63 = ref 88172645463325252;;
   let xorshift_63   () = let t = !xorshiftstate_63 in
                          let t = t lxor (t lsl 13) in
                          let t = t lxor (t lsr  7) in
@@ -10,8 +10,8 @@ module Lib__random : sig
                          xorshiftstate_63 := t;
                          t;;
 
-  let n_ready_rnd_bits = ref 0
-  let   ready_rnd_bits = ref 0
+  let n_ready_rnd_bits = ref 0;;
+  let   ready_rnd_bits = ref 0;;
 
   let [@inline always] random_bool () =
     if !n_ready_rnd_bits = 0 then (ready_rnd_bits := xorshift_63 ();
@@ -26,10 +26,10 @@ module Lib__random : sig
   let one_shl_48 = Int.shift_left 1 48;;
   let max_int48  = one_shl_48 - 1;;
   let random_int48 () = (xorshift_63 ()) land max_int48;;
-  
+
   let max_float48 = Float.of_int one_shl_48;;
   let random_float () = Float.of_int (random_int48 ()) /. max_float48;;
-    
+
   (*  n_ground_random_bools/4  _____________________________________  *)
   NondetPred_4(n_ground_random_bools,n,v0,v1,selection)
     if not (pl_is_ground v0 && pl_is_ground v1) then
@@ -43,7 +43,7 @@ module Lib__random : sig
 
   (*  getrand/1  ___________________________________________________  *)
   NondetPred_1(getrand,d) alt |> pl_unify_int63 !xorshiftstate_63 d cc;;
-  
+
   (*  setrand/1  ___________________________________________________  *)
   DetPred_1(setrand,s)   xorshiftstate_63 := pl_get_UInt63 ~me s;;
 
@@ -55,7 +55,8 @@ module Lib__random : sig
     if      p >= 1.0 then true
     else if p >  0.0 then p > random_float ()
     else if p =  0.0 then false
-    else plThrow__error__domain_error__not_less_than_zero ~me (`Float p)
+    else
+      plThrow__error__domain_error__not_less_than_zero ~me (`Float p);;
 
   SemidetPred_1(maybe,f)
     match pl_get_number ~me f with
@@ -63,7 +64,8 @@ module Lib__random : sig
     | n          -> n |> plNUM_to_IEEEfp ~me |> aux__random_maybe ~me;;
 
   (*  maybe/2  _____________________________________________________  *)
-  let unsafe__f_of_z (z:Z.t) : float = float_of_int (unsafe__int_of_z z)
+  let unsafe__f_of_z (z:Z.t) : float =
+    float_of_int (unsafe__int_of_z z);;
 
   SemidetPred_2(maybe,lb,ub)
     (match (pl_get_number ~me lb, pl_get_number ~me ub) with
@@ -86,21 +88,21 @@ module Lib__random : sig
     then alt |> plFail
     else let f_diff = Z.to_float diff in
          let z = Z.(add lo (of_float (f_diff *. random_float ()))) in
-         alt |> pl_unify_integer z x cc
+         alt |> pl_unify_integer z x cc;;
 
   (*  random_member/2  _____________________________________________  *)
   NondetPred_2(random_member,x,list)
     match getList_of_plList ~me list with
-    | [] -> alt |> plFail
-    | [e] -> alt |> plUnify x e cc
+    | []    -> alt |> plFail
+    | [e]   -> alt |> plUnify x e cc
     | [e;f] -> alt |> plUnify x (if random_bool () then e else f) cc
-    | xs -> alt |> plUnify x List.(nth xs (random_int (length xs))) cc;;
+    | xs -> plUnify x List.(nth xs (random_int (length xs))) cc alt;;
 
   (*  random_select/3  _____________________________________________  *)
   let rec aux__random_select pre i = function
     | []               -> invalid_arg "random_select"
     | x::xs when i > 0 -> aux__random_select (x::pre) (i-1) xs
-    | x::xs            -> (x,plList_of_list (List.rev_append pre xs))
+    | x::xs            -> (x,plList_of_list (List.rev_append pre xs));;
 
   NondetPred_3(random_select,list,x,xs)
     match getList_of_plList ~me list with
@@ -108,12 +110,13 @@ module Lib__random : sig
     | [e]  -> alt |> plUnify e x (pl_unify_Nil xs cc)
     | list -> let i = random_int (List.length list) in
               let (el,rest) = list |> aux__random_select [] i in
-              alt |> plUnify xs rest (plUnify x el cc)
+              alt |> plUnify xs rest (plUnify x el cc);;
 
   (*  random_numlist/4  ____________________________________________  *)
   NondetPred_4(random_numlist,p,lb,ub,list)
     let     p =  plTerm_to_IEEEfp ~me p in
-    if      p <  0.0 then plThrow__error__domain_error__not_less_than_zero ~me (`Float p)
+    if p < 0.0 then
+      plThrow__error__domain_error__not_less_than_zero ~me (`Float p)
     else if p =  0.0 then alt |> pl_unify_Nil list cc
     else if p >= 1.0 then alt |> aux__numlist ~me ~lb ~ub ~list cc
     else let  (lo,hi) = (pl_get_Z ~me lb,pl_get_Z ~me ub) in
@@ -123,19 +126,18 @@ module Lib__random : sig
                 if   random_float () < p
                 then nums := (plIntTerm i) :: !nums
               done
-         else begin let hi = hi |> ref in
-                    while Z.leq lo !hi do
-                      if   random_float () < p
-                      then nums := (plIntTerm_of_z !hi) :: !nums;
-                      hi := Z.pred !hi
-                    done;
-              end;
+         else (let hi = hi |> ref in
+               while Z.leq lo !hi do
+                 if   random_float () < p
+                 then nums := (plIntTerm_of_z !hi) :: !nums;
+                 hi := Z.pred !hi
+               done);
          alt |> plUnify_no_occ_chk list (plList_of_list !nums) cc
 
   (*  random_perm2/4  ______________________________________________  *)
   NondetPred_4(random_perm2,a,b,x,y)
     let (c,d) = if random_bool () then (a,b) else (b,a) in
-    alt |> plUnify x c (fun alt -> alt |> plUnify y d cc)
+    alt |> plUnify x c (fun alt -> alt |> plUnify y d cc);;
 
   (*  random_permutation/2  ________________________________________  *)
   let aux__permute_to ~me ~src ~n ~dst cc alt =     (* random shuffle *)
@@ -150,14 +152,18 @@ module Lib__random : sig
     match pl_skip_list_n list with
     | (0,#is_Nil) -> alt |> pl_unify_Nil perm cc
     | (1,#is_Nil) -> alt |> plUnify list perm cc
-    | (n,#is_Nil) -> alt |> aux__permute_to ~me ~src:list ~n ~dst:perm cc          (* mode: +,- *)
+    | (n,#is_Nil) -> alt |> aux__permute_to              (* mode: +,- *)
+                              ~me ~src:list ~n ~dst:perm cc
     | (_,#no_ListFront) ->
        match pl_skip_list_n perm with
-       | (n,#is_Nil)       -> alt |> aux__permute_to ~me ~src:perm ~n ~dst:list cc (* mode: -,+ *)
-       | (_,#no_ListFront) -> (* a lot of variables might get created here! $$$ *)
-                              alt |> aux__same_length_2 ~me list perm (fun alt ->
-                                         let (n,_) = pl_skip_list_n list in
-                                         alt |> aux__permute_to ~me ~src:list ~n ~dst:perm cc);;
+       | (n,#is_Nil) -> alt |> aux__permute_to           (* mode: -,+ *)
+                                 ~me ~src:perm ~n ~dst:list cc
+       | (_,#no_ListFront) ->
+          (* lots of variables might get created here! $$$ *)
+          alt |> aux__same_length_2 ~me list perm (fun alt ->
+                     let (n,_) = pl_skip_list_n list in
+                     alt |> aux__permute_to
+                              ~me ~src:list ~n ~dst:perm cc);;
 
   (*  random_subseq/3  _____________________________________________  *)
   let rec aux__random_subseq l1 l2 = function
@@ -167,12 +173,13 @@ module Lib__random : sig
                else aux__random_subseq     l1  (x::l2) xs;;
 
   NondetPred_3(random_subseq,xys,xs,ys)
-    let (xs,ys) = ((pl_get_var ~me xs) :> plTerm), ((pl_get_var ~me ys) :> plTerm) in
-    let (l1,l2) = xys |> getRevList_of_plList ~me |> aux__random_subseq [] [] in
-    alt |> plUnify xs l1 (fun alt -> alt |> plUnify ys l2 cc)
+    let (xs,ys) = (pl_get_var ~me xs,pl_get_var ~me ys) in
+    let (l1,l2) = getRevList_of_plList ~me xys
+                  |> aux__random_subseq [] [] in
+    alt |> plUnify xs l1 (plUnify ys l2 cc);;
 
   (***)
-    
+
   R_NN_1(getrand) R_NN_1(random) R_NN_2(random_member) R_1_1(setrand)
   R_NN_4(n_ground_random_bools) R_NN_3(random) R_NN_3(random_select)
   R_NN_3(random_subseq) R_NN_4(random_numlist) R_NN_4(random_perm2)

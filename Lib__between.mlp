@@ -1,42 +1,29 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
- *)
-
 module Lib__between : sig
-  V_Nx(between,3) V_Nx(repeat,1) V_Nx(numlist,2) V_Nx(numlist,3)
-  V_Nx(gen_int,1) V_Nx(gen_nat,1) V_Nx(gen_nat0,1) V_Nx(gen_nat1,1)
-
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(between);;
+  DEFINE_MODULE_NAMEx(between);;
 
   NondetPred_1(repeat,e)
     match e with
-    | `Int z when z_fits_uint z -> alt |>  aux__repeat_1 ~me ~n:(unsafe__int_of_z z) cc
-    | _________________________ -> let v = BasicArithmetic.eval_expr ~me e in
-                                   let n = pl_get_UInt63 ~me (v :> plTerm) in
-                                   alt |>  aux__repeat_1 ~me ~n cc;;
+    | `Int z when z_fits_uint z ->
+       alt |> aux__repeat_1 ~me ~n:(unsafe__int_of_z z) cc
+    | _ -> let v = BasicArithmetic.eval_expr ~me e in
+           let n = pl_get_UInt63 ~me (v :> plTerm) in
+           alt |>  aux__repeat_1 ~me ~n cc;;
 
-  NondetPred_1(gen_nat  ,x)        alt |> aux__gen_nat  ~me ~start:0 x cc
-  NondetPred_1(gen_nat0 ,x)        alt |> aux__gen_nat  ~me ~start:0 x cc
-  NondetPred_1(gen_nat1 ,x)        alt |> aux__gen_nat  ~me ~start:1 x cc
-  NondetPred_1(gen_int  ,x)        alt |> aux__gen_int  ~me          x cc
+  NondetPred_1(gen_nat ,x)       alt |> aux__gen_nat ~me ~start:0 x cc;;
+  NondetPred_1(gen_nat0,x)       alt |> aux__gen_nat ~me ~start:0 x cc;;
+  NondetPred_1(gen_nat1,x)       alt |> aux__gen_nat ~me ~start:1 x cc;;
+  NondetPred_1(gen_int ,x)       alt |> aux__gen_int ~me          x cc;;
+  NondetPred_3(between ,lb,ub,x) alt |> aux__between ~me  ~lb ~ub x cc;;
 
-  NondetPred_3(between,lb,ub,x)    alt |> aux__between  ~me ~lb ~ub x cc
-
-  NondetPred_2(numlist,   ub,xs)   alt |> aux__numlist  ~me ~lb:plIntTerm__1 ~ub ~list:xs cc
-  NondetPred_3(numlist,lb,ub,xs)   alt |> aux__numlist  ~me ~lb              ~ub ~list:xs cc
+  NondetPred_2(numlist,   ub,xs)  
+    let lb = plIntTerm__1 in
+    alt |> aux__numlist ~me ~lb ~ub ~list:xs cc;;
+  NondetPred_3(numlist,lb,ub,xs)
+    alt |> aux__numlist ~me ~lb ~ub ~list:xs cc;;
 
   (****)
 
-  R_NN_1(repeat) R_NN_1(gen_nat) R_NN_1(gen_nat0) R_NN_1(gen_nat1) R_NN_1(gen_int)
-  R_NN_2(numlist) R_NN_3(between) R_NN_3(numlist)
-
-  let register () = 
-    add_new_library_module_NU ~source:AdHoc "between";
-    REGISTER_ALL;;
+  R_NN_1(repeat) R_NN_1(gen_nat) R_NN_1(gen_nat0) R_NN_1(gen_nat1)
+  R_NN_1(gen_int) R_NN_2(numlist) R_NN_3(between) R_NN_3(numlist)
 end;;
 
