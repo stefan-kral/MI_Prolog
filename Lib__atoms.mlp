@@ -1,83 +1,67 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
- *)
-
 module Lib__atoms : sig
-  V_Nx(atom_suffix,2) V_Nx(atom_prefix,2) V_Nx(atom_commasub,2)
-  V_Nx(atom_split_sub,3) V_Nx(number_atom,2)
+  DEFINE_MODULE_NAMEx(atoms);;
 
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(atoms);;
-
-  (*  atom_commasub/2  _______________________________________________________________________  *)
+  (*  atom_commasub/2  _____________________________________________  *)
   NondetPred_2(atom_commasub,atom,sub)
     alt |> string_nondet_split_on_comma (pl_get_atom ~me atom)
-             (fun s alt -> alt |> pl_unify_atom s sub cc)
+             (fun s alt -> alt |> pl_unify_atom s sub cc);;
 
-  (*  atom_split_sub/3  ______________________________________________________________________  *)
+  (*  atom_split_sub/3  ____________________________________________  *)
   NondetPred_3(atom_split_sub,atom,ch,sub)
-    alt |> string_nondet_split_on_char (pl_get_atom ~me atom) (pl_get_character ~me ch)
-             (fun s alt -> alt |> pl_unify_atom s sub cc)
+    alt |> string_nondet_split_on_char
+             (pl_get_atom ~me atom)
+             (pl_get_character ~me ch)
+             (fun s alt -> alt |> pl_unify_atom s sub cc);;
 
-  (*  atom_prefix/2  _________________________________________________________________________  *)
+  (*  atom_prefix/2  _______________________________________________  *)
   NondetPred_2(atom_prefix,a12,a1)
     let s12 = a12 |> pl_get_atom ~me in
     let l12 = s12 |> String.length   in
     match pl_deref_atom ~me a1 with
-    | #is_atom as a1 -> let s1 = a1 |> functor_of_atom in                              (* check *)
-      	         	let l1 = s1 |> String.length   in
-                        alt |> plFailIf (l12 < l1 || caml_memneq s12 0 s1 l1) cc
-    | #is_var as a1 -> let lr = ref 0 in                                            (* generate *)
-                       let step alt1 = let l1 = get_int_and_incr lr in
-                                       if l12 > l1
-                                       then let s1 = String.sub s12 ~pos:0 ~len:l1 in
-                                            alt1 |> pl_bind_var_to_varfree a1 (plAtom s1) cc
-                                       else alt  |> pl_bind_var_to_varfree a1        a12  cc in
-                       alt |> plLoopAlt step |> step;;
+    | #is_atom as a1 ->
+       let s1 = a1 |> functor_of_atom in                     (* check *)
+       let l1 = s1 |> String.length   in
+       alt |> plFailIf (l12 < l1 || caml_memneq s12 0 s1 l1) cc
+         | #is_var as a1 ->
+            let lr = ref 0 in                             (* generate *)
+            let step alt1 =
+              let l1 = get_int_and_incr lr in
+              if l12 > l1
+              then let s1 = String.sub s12 ~pos:0 ~len:l1 in
+                   alt1 |> pl_bind_var_to_varfree a1 (plAtom s1) cc
+              else alt  |> pl_bind_var_to_varfree a1        a12  cc in
+            alt |> plLoopAlt step |> step;;
 
-  (*  atom_suffix/2  _________________________________________________________________________  *)
+  (*  atom_suffix/2  _______________________________________________  *)
   NondetPred_2(atom_suffix,a12,a2)
     let s12 = a12 |> pl_get_atom ~me in
     let l12 = s12 |> String.length   in
     match pl_deref_atom ~me a2 with
-    | #is_atom as a2 -> let s2 = a2 |> functor_of_atom in                              (* check *)
-      	                let l2 = s2 |> String.length   in
-                        alt |> plFailIf (l2 > l12 || caml_memneq s12 (l12 - l2) s2 l2) cc
-    | #is_var as a2 -> let lr = ref 0 in                                            (* generate *)
-                       let step alt1 = let l2 = get_int_and_incr lr in
-                                       if l12 > l2
-                                       then let s2 = String.sub s12 ~pos:(l12 - l2) ~len:l2 in
-                                            alt1 |> pl_bind_var_to_varfree a2 (plAtom s2) cc
-                                       else alt  |> pl_bind_var_to_varfree a2        a12  cc in
-                       alt |> plLoopAlt step |> step;;
+    | #is_atom as a2 ->
+       let s2 = a2 |> functor_of_atom in                     (* check *)
+       let l2 = s2 |> String.length   in
+       alt |> plFailIf (l2 > l12 || caml_memneq s12 (l12 - l2) s2 l2) cc
+    | #is_var as a2 ->
+       let lr = ref 0 in                                  (* generate *)
+       let step alt1 =
+         let l2 = get_int_and_incr lr in
+         if l12 > l2
+         then let s2 = String.sub s12 ~pos:(l12 - l2) ~len:l2 in
+              alt1 |> pl_bind_var_to_varfree a2 (plAtom s2) cc
+         else alt  |> pl_bind_var_to_varfree a2        a12  cc in
+       alt |> plLoopAlt step |> step;;
 
-  (*  number_atom/2  _________________________________________________________________________  *)
-  let plF1__number_atom_2__string ~me (* [num] *) (s:string) ctx alt =
-    ((pl_get_number_of_string ~me s):>plTerm)
-
-  let plF1__number_atom_2 ~me (* [num] *) atom ctx alt =
-    plF1__number_atom_2__string ~me (pl_get_atom ~me atom)
-
-  let plF2__number_atom_2 ~me num (* [atom] *) ctx alt =
-    plAtom (pl_get_string_of_number ~me num)
-
+  (*  number_atom/2  _______________________________________________  *)
   NondetPred_2(number_atom,num,atom)
     match pl_deref_atom ~me atom with
-    | #is_var  as v -> alt |> pl_bind_var_to_varfree v (plF2__number_atom_2 ~me num  ctx alt) cc
-    | #is_atom as a -> let n = plF1__number_atom_2__string ~me (functor_of_atom a) ctx alt in
-                       alt |> plUnify num n cc
-
+    | #is_var as v -> let str = pl_get_string_of_number ~me num in
+                      alt |> pl_bind_var_to_varfree v (plAtom str) cc
+    | #is_atom as a -> let str = functor_of_atom a in
+                       let n = pl_get_number_of_string ~me str in
+                       alt |> plUnify num n cc;;
   (* ___ *)
 
-  R_NN_2(atom_commasub) R_NN_2(atom_prefix) R_NN_2(atom_suffix) R_NN_2(number_atom)
-  R_NN_3(atom_split_sub)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "atoms";
-    REGISTER_ALL;;
+  R_NN_2(atom_commasub) R_NN_2(atom_prefix) R_NN_2(atom_suffix)
+  R_NN_2(number_atom) R_NN_3(atom_split_sub)
 end;;
 

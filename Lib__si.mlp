@@ -1,27 +1,10 @@
 module Lib__si : sig
-  #define P(x) V_01x(CONCAT(x,_si),1)
-    P(atom) P(atomic) P(callable) P(compound) P(float) P(ground) P(integer)
-    P(mutable) P(nonvar) P(number) (* P(ascending) P(descending) *)
-  #undef P
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(si);;
+  DEFINE_MODULE_NAMEx(si);;
 
-  #define T(t)   SemidetPred_1(CONCAT(t,_si),x)   CONCAT(pl_is_,t) ((pl_get_nonvar ~me x):>plTerm);; \
-                 SemidetPredV_of_SemidetPred_1(CONCAT(t,_si));; \
-                 NondetPredV_of_SemidetPred_1(CONCAT(t,_si));;
+  #define T(t)  SemidetPred_1(CONCAT(t,_si),x)                       \
+                  CONCAT(pl_is_,t) ((pl_get_nonvar ~me x):>plTerm);; \
+                R_01_1(CONCAT(t,_si));;
     T(atom) T(atomic) T(callable) T(compound) T(float) T(ground)
     T(integer) T(mutable) T(nonvar) T(number)
   #undef T
-
-  (***)
-
-  (* R_01x(ascending_si,1); R_01x(descending_si,1); R_01x(dif_si,2);; *)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "si";
-    R_01x(atomic_si,1); R_01x(atom_si,1); R_01x(callable_si,1); R_01x(compound_si,1);
-    R_01x(float_si,1); R_01x(ground_si,1); R_01x(integer_si,1); R_01x(mutable_si,1);
-    R_01x(nonvar_si,1); R_01x(number_si,1);
-    REGISTER_ALL;;
 end;;
