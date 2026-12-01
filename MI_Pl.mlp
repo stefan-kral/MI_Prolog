@@ -1785,35 +1785,14 @@ let plCopyTerm2_w_zero_based_varIDs' l r =
   (!i,`WithZeroBasedVars x_y)
 
 
-(* DO NOT IMPLEMENT `pl_deep_copy` LIKE THIS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-      let pl_deep_copy term =
-        let map = pl_copy_term_var_mapper ~nu_var:(fun x -> (x :> plTerm)) in
-        term |> pl_copy_term ~map;;
-
-   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
- *)
-
-let pl_deep_copy term =
-  let rec loop term : plTerm =
-    match pl_deref term with
-    | #is_var      as v ->
-(*       let id = get_var_id v in
-       Printf.printf "deep_copy: v_id = %d, ptr = %d\n%!" id (Obj.magic v : int); *)
-       v
-    | `Int x            -> `Int x                                   (* perform actual copy here *)
-    | `Nil ()           -> `Nil ()
-    | `Atom a           -> `Atom a
-    | `Float f          -> `Float f
-    | `Chrs(s,ofs,len)  -> mk_chrs ~str:s ~ofs ~len
-    | `Compound1(f,x)   -> let x = loop x in `Compound1(f,x)
-    | `Compound2(f,x,y) -> let x = loop x in `Compound2(f,x,loop y)
-    | `Cons(x,xs)       -> let x = loop x in `Cons(x,loop xs)
-    | `Pair(x,y)        -> let x = loop x in `Pair(x,loop y)
-    | `List(x,xs)       -> let x = loop x in `List(x,List.map ~f:loop xs)
-    | `CompoundN(f,xs)  -> `CompoundN(f,Array.map ~f:loop xs)
-    | #is_mutable       -> INVALID_ARG in
-  loop (term :> plTerm);;
+(* A structure copy that KEEPS variables as they are -- unlike copy_term/2
+   (plCopyTerm), which renames them.  Used to snapshot a term (e.g. a
+   goal_expansion result) out of a throw-away barrier while staying connected to
+   the surrounding (clause) variables.  This is pl_copy_term with the identity
+   variable map; pl_copy_term's own marking preserves sharing and tolerates
+   cyclic terms.  (It must NOT use pl_copy_term_var_mapper -- that writes the
+   shared plCopyTerm__tbl, which only plCopyTerm/plCopyTerm2 reset.) *)
+let pl_deep_copy term = pl_copy_term ~map:(fun v -> (v :> plTerm)) term
 
 (***)
 
@@ -6941,48 +6920,56 @@ let builtin_goal_expanders
    type_error(callable, _) once, at the boundary (aux__expand_goal). *)
 exception Not_callable of plTerm
 
+(* Call predicate f_arity(args) in a throw-away barrier whose bindings are
+   discarded afterwards; on its first solution return a deep copy of `result'
+   (detached from those bindings), else None.  Used to run a compile-time hook
+   such as goal_expansion/5 and copy its output out before backtracking undoes
+   it.  The barrier's plPushAlt already sets the trail horizon, so nothing here
+   touches plOnlyTrailLT by hand. *)
+let call_hook_capturing ~me ~sm f_arity args ~result =
+  let rc   = ref None in
+  let alt0 = make_alt000 () in
+  let alt1 = alt0 |> plPushAlt (fun _ -> ()) in       (* hook fails => rc stays None *)
+  run_handling_cut
+    (pl__call_if_exists_else_fail ~me f_arity args
+       { source_module = sm; cut_parent = alt1 }
+       (fun _ -> rc := Some (pl_deep_copy result)))
+    alt1;
+  !rc
+
 let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
     match pl_deref x with
-    | `Compound1(("\\+"|"once" as f),x) as c ->
+    | #is_var as x -> `Compound1("call",x)
+
+    | `Compound2(":",m,x) ->
+       let sm = Modules.find_or_create (pl_get_atom ~me m) in
+       `Compound2(":",m,loop ~sm x)
+
+    | `Compound1("\\+"|"once" as f,x) as c ->
        (* expand the inner goal; if it is simply not callable, keep `\+'/`once'
           unexpanded and let the type error surface at run time.  Everything
           else -- a real goal_expansion hook error, OCaml bugs, resource
           errors, a stray CutTo -- propagates. *)
        (try `Compound1(f, loop ~sm x) with Not_callable _ -> c)
 
-    | `Compound2(":",m,x) ->
-       `Compound2(":",m,loop ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x)
-
-    | `Compound2(("," | ";" | "->" | "*->" as f),x,y) ->
-       `Compound2(f,loop ~sm x,loop ~sm y)
-
-    | #is_var as x ->
-       `Compound1("call",x)
-
     | #no_callable_var as x -> raise (Not_callable (x :> plTerm))
 
+    | `Compound2("," | ";" | "->" | "*->" as f,x,y) ->
+       `Compound2(f,loop ~sm x,loop ~sm y)
+
     | #is_callable as c ->
-       (* Try the user hook goal_expansion/5.  We call it as a deterministic
-          Prolog goal binding `nu', and copy the result out (pl_deep_copy)
-          before the bindings are undone on backtracking. *)
-       let nu   = plFreshVar  () in
-       let alt0 = make_alt000 () in
-       plOnlyTrailLT := !plNextVarID;
-       let rc   = ref None in
-       let alt1 = alt0 |> plPushAlt (fun _ -> ()) in     (* hook fails => rc stays None *)
-       run_handling_cut
-         (pl__call_if_exists_else_fail ~me:k__toplevel_0 ("goal_expansion",5)
-            [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |]
-            {source_module = sm; cut_parent = alt1}
-            (fun _ -> rc := Some (pl_deep_copy nu)))
-         alt1;
-       (match !rc with
+       (* Try the user hook goal_expansion/5(Goal, _, Module, Expanded, _). *)
+       let nu = plFreshVar () in
+       (match call_hook_capturing ~me:k__toplevel_0 ~sm ("goal_expansion",5)
+                [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |] ~result:nu with
         | Some expanded -> loop ~sm expanded              (* re-expand the hook's result *)
         | None ->
-           (* no user goal_expansion/5 matched: hand the goal to the builtin
-              expander registered for the module it was imported from, if any *)
-           (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
+           (* no user goal_expansion/5 matched: hand the goal to
+              the builtin expander registered for the module
+              it was imported from, if any *)
+           (match functor_and_arity_of_callable c
+                  |> ModulePreds.find_opt sm.preds with
             | None -> (c :> plTerm)
             | Some(_,_,_,(Built_in props | General(props,_))) ->
                (match props.pp_imported_from with
@@ -6992,7 +6979,7 @@ let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
                     | None        -> (c :> plTerm))
                 | None -> (c :> plTerm)))) in
   try  loop ~sm goal
-  with Not_callable culprit -> plThrow__error__type_error__callable ~me culprit;;
+  with Not_callable x -> plThrow__error__type_error__callable ~me x;;
 
 (***)
 
