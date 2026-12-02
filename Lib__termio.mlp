@@ -1,63 +1,73 @@
 module Lib__termio : sig
-  V_Nx(read_from_atom,2) V_Nx(read_from_chars,2) V_Nx(read_from_codes,2)
-  V_Nx(read_term_from_atom,3) V_Nx(read_term_from_chars,3) V_Nx(read_term_from_codes,3)
-  V_Nx(write_term_to_atom,3) V_Nx(write_term_to_chars,3) V_Nx(write_term_to_codes,3)
-  V_Nx(write_to_atom,2) V_Nx(write_to_chars,2) V_Nx(write_to_codes,2)
-  V_Nx(print_to_atom,2) V_Nx(print_to_chars,2) V_Nx(print_to_codes,2)
-  V_Nx(writeq_to_atom,2) V_Nx(writeq_to_chars,2) V_Nx(write_canonical_to_atom,2)
-  V_Nx(writeq_to_codes,2) V_Nx(write_canonical_to_chars,2) V_Nx(write_canonical_to_codes,2)
+  DEFINE_MODULE_NAMEx(termio);;
 
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(termio);;
-
+  (*  read_from_atom/2, read_term_from_atom/3  ______________________ *)
+  (*  read_from_chars/2, read_term_from_chars/3 _____________________ *)
+  (*  read_from_codes/2, read_term_from_codes/3  ____________________ *)
   let aux__read_term_from_string ~me s ~term ~options cc alt =
-    alt |> aux__read_term ~me ~read:(fun () -> read_term_from_string ~me s) ~options term cc
+    let read () = read_term_from_string ~me s in
+    alt |> aux__read_term ~me ~read ~options term cc;;
 
-  #define X(x)                                                                                  \
-      NondetPred_3(CONCAT(read_term_from_,x),x,term,options)                                    \
-        alt |> aux__read_term_from_string ~me (CONCAT(pl_get_,x) ~me x) ~term ~options cc       \
-      NondetPred_2(CONCAT(read_from_     ,x),x,term)                                            \
-        alt |> aux__read_term_from_string ~me (CONCAT(pl_get_,x) ~me x) ~term ~options:plNIL cc \
+  #define X(x)                                                         \
+      NondetPred_3(CONCAT(read_term_from_,x),x,term,options)           \
+        alt |> aux__read_term_from_string ~me ~term ~options           \
+                 (CONCAT(pl_get_,x) ~me x) cc;;                        \
+      NondetPred_2(CONCAT(read_from_,x),x,term)                        \
+        alt |> aux__read_term_from_string ~me ~term ~options:plNIL     \
+                 (CONCAT(pl_get_,x) ~me x) cc;;                        \
       R_NN_2(CONCAT(read_from_,x)) R_NN_3(CONCAT(read_term_from_,x))
+
     X(atom) X(chars) X(codes)
   #undef X
 
-  (* writing terms to atoms, chars, and codes (possibly using given write options) *)
-  let aux__write_to_chars_or_codes ~me ~chars ~flags ~list ~term ?(var_name_assoc = []) cc alt =
-    try_Get_Chars_or_Codes ~me ~chars list |> ignore;
-    alt |> pl_unify_string ~chars (write_term_to_string ~flags ~var_name_assoc term) list cc
-
+  (*  write_term_to_atom/3  _________________________________________ *)
   NondetPred_3(write_term_to_atom,a,t,options)
-    let (flags,var_name_assoc) = process__write_options ~me ~allow_var_names:true ~options in
-    pl_unify_atom (write_term_to_string ~flags ~var_name_assoc t) (pl_deref_atom ~me a) cc alt
-  NondetPred_3(write_term_to_chars,list,term,options)
-    let (flags,var_name_assoc) = process__write_options ~me ~allow_var_names:true ~options in
-    alt |> aux__write_to_chars_or_codes ~me ~chars:true ~var_name_assoc ~flags ~list ~term cc
-  NondetPred_3(write_term_to_codes,list,term,options)
-    let (flags,var_name_assoc) = process__write_options ~me ~allow_var_names:true ~options in
-    alt |> aux__write_to_chars_or_codes ~me ~chars:false ~var_name_assoc ~flags ~list ~term cc
-  R_NN_3(write_term_to_atom) R_NN_3(write_term_to_chars) R_NN_3(write_term_to_codes)
+    let (flags,var_name_assoc) =
+      process__write_options ~me ~allow_var_names:true ~options in
+    let str = write_term_to_string ~flags ~var_name_assoc t in
+    pl_unify_atom str (pl_deref_atom ~me a) cc alt;;
+  R_NN_3(write_term_to_atom)
 
-  #define X(__name__,__flags_prefix__) \
-    NondetPred_2(CONCAT(__name__,_to_atom),atom,term)                                     \
-      let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in                 \
-      alt |> pl_unify_atom (write_term_to_string ~flags term) (pl_deref_atom ~me atom) cc \
-    NondetPred_2(CONCAT(__name__,_to_chars),list,term)                                    \
-      let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in                 \
-      alt |> aux__write_to_chars_or_codes ~me ~chars:true ~flags ~list ~term cc           \
-    NondetPred_2(CONCAT(__name__,_to_codes),list,term)                                    \
-      let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in                 \
-alt |> aux__write_to_chars_or_codes ~me ~chars:false ~flags ~list ~term cc                \
-    R_NN_2(CONCAT(__name__,_to_atom))                                                     \
-    R_NN_2(CONCAT(__name__,_to_chars))                                                    \
-    R_NN_2(CONCAT(__name__,_to_codes))
+  (*  write_term_to_chars/3, write_term_to_codes/3  _________________ *)
+  let aux__write_to_chars_or_codes ~me ~chars ~flags ~list ~term
+                                   ?(var_name_assoc = []) cc alt =
+    try_Get_Chars_or_Codes ~me ~chars list |> ignore;
+    let str = write_term_to_string ~flags ~var_name_assoc term in
+    alt |> pl_unify_string ~chars str list cc;;
+
+  #define X(__dst__,__is_chars__)                                      \
+      NondetPred_3(CONCAT(write_term_to_,__dst__),list,term,options)   \
+        let (flags,var_name_assoc) =                                   \
+          process__write_options ~me ~allow_var_names:true ~options in \
+        alt |> aux__write_to_chars_or_codes ~me ~chars:__is_chars__    \
+                              ~var_name_assoc ~flags ~list ~term cc;;  \
+      R_NN_3(CONCAT(write_term_to_,__dst__))
+
+    X(chars,true) X(codes,false)
+  #undef X
+
+  (*  print_to_atom/2, print_to_chars/2, print_to_codes/2  __________ *)
+  (*  write_to_atom/2, write_to_chars/2, write_to_codes/2  __________ *)
+  (*  writeq_to_atom/2, writeq_to_chars/2, writeq_to_codes/2  _______ *)
+  (*  write_canonical_to_atom/2, write_canonical_to_chars/2,
+      write_canonical_to_codes/2 ____________________________________ *)
+  #define X(__name__,__flags_prefix__)                                 \
+      NondetPred_2(CONCAT(__name__,_to_atom),atom,term)                \
+        let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
+        let str = write_term_to_string ~flags term in                  \
+        alt |> pl_unify_atom str (pl_deref_atom ~me atom) cc;;         \
+      NondetPred_2(CONCAT(__name__,_to_chars),list,term)               \
+        let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
+        alt |> aux__write_to_chars_or_codes ~me ~chars:true            \
+                                      ~flags ~list ~term cc;;          \
+      NondetPred_2(CONCAT(__name__,_to_codes),list,term)               \
+        let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
+        alt |> aux__write_to_chars_or_codes ~me ~chars:false           \
+                                       ~flags ~list ~term cc;;         \
+      R_NN_2(CONCAT(__name__,_to_atom))                                \
+      R_NN_2(CONCAT(__name__,_to_chars))                               \
+      R_NN_2(CONCAT(__name__,_to_codes))
 
     X(print,!) X(write,) X(writeq,) X(write_canonical,)
   #undef X
-
-  let register () = 
-    add_new_library_module_NU ~source:AdHoc "termio";
-    REGISTER_ALL;;
 end;;
-
