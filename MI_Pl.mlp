@@ -6279,12 +6279,6 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 
 (***)
 
-(* backtrackable set OCaml reference *)
-let b_set_caml_ref : 'a ref -> 'a -> unit = fun r v ->
-  let old_v = !r in
-  r := v;
-  entrail (fun () -> r := old_v);;
-
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   let old__top_of_trail = !trail_stack in
 
@@ -6321,10 +6315,12 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
      `active' (backtrackably) so exceptions raised by the continuation `cc' are
      no longer caught by this catch/3 -- only exceptions from `goal' are. *)
   let cc1 alt2 =
-    if alt2 == alt1
+    if   alt2 == alt1
     then raise DetSuccess
-    else (b_set_caml_ref active false; alt2 |> cc) in
-
+    else (active := false;
+          entrail (fun () -> active := true);
+          alt2 |> cc) in
+  
   let rec innerloop ccI altI =
     try  ccI altI
     with DetSuccess       -> alt |> cc
@@ -6336,9 +6332,6 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        | exn when !active -> exn |> recover_and_unify_or_reraise in
 
   innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
-
-(* TBD find out what it takes to define `time_out/3` using `catch/3` ... *)
-
 
 (*  CONTROL CONSTRUCTS  =================================================================  7.8  *)
 
@@ -6370,10 +6363,10 @@ NondetPred_8(call,a,b,c,d,e,f,g,h)   alt |> pl__call_8  ~me [|a;b;c;d;e;f;g;h|] 
 (*  (',')/2 - conjunction  ____________________________________________________________  7.8.5  *)
 (*  (;)/2 - disjunction / if-then-else  ________________________________________  7.8.6, 7.8.8  *)
 (*  (->)/2 - if-then  _________________________________________________________________  7.8.7  *)
-PlainNondetPred_0(Cut   ,"!")         failwith "(!)/0"
-PlainNondetPred_2(Conj  ,"," ,x,y)    failwith "(',')/2"
-PlainNondetPred_2(Disj  ,";" ,x,y)    failwith "(;)/2"
-PlainNondetPred_2(IfThen,"->",x,y)    failwith "(->)/2"
+PlainNondetPred_0(Cut   ,"!")         failwith "impossible (!)/0"
+PlainNondetPred_2(Conj  ,"," ,_,_)    failwith "impossible (',')/2"
+PlainNondetPred_2(Disj  ,";" ,_,_)    failwith "impossible (;)/2"
+PlainNondetPred_2(IfThen,"->",_,_)    failwith "impossible (->)/2"
 
 (*  catch/3  __________________________________________________________________________  7.8.9  *)
 NondetPred_3(catch,goal,catcher,recovery)
@@ -6398,7 +6391,6 @@ let all_builtin_and_control_structures ~ctx =
 
 let aux__freeze_3 ~me v goal att_goal ctx cc alt =
   let p_0 = prepare_for_execution ~me ~ctx goal in
-
   match pl_deref v with
   | #is_nonvar   -> alt |> p_0 ctx cc
   | #is_var as v ->
@@ -10518,6 +10510,7 @@ NondetPredV_of_NondetPred_1(do_compile);;
 end;; (*** MODULE PROLOG ENDS*)
 
 (*add_xMeta_predicate_declaration_for_predicate "prolog" "predicate_property" ":?";; *)
+
 
 plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
 
