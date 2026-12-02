@@ -6304,7 +6304,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        unbound variables where values were thrown (breaks e.g. clpz's
        with_local_attributes, which throws a result term). *)
     let t = pl_copy_term_and_intern_strings t in
-    backtrack_to old__top_of_trail; (* alt.top_of_trail; (* HACK *) *)
+    backtrack_to old__top_of_trail;
 
     if not (plUnifiable t catcher) then raise (PlEXN t);
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
@@ -6313,41 +6313,19 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
 
   let alt0 = alt in
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Failure) in          (* avoid runtime stack leak *)
-  let do_raise_DetSuccess = ref true in
 
-  let cc1 alt2 = (*print_endline "cc1 called\n"; *)
-                 match alt1 == alt2
-                 with  | false -> (* print_endline "  alt2 |> cc"; *)
-                                  b_set_caml_ref active false; alt2 |> cc
-                       | true  -> if !do_raise_DetSuccess
-                                  then ((* print_endline "  raise DetSuccess"; *) raise DetSuccess)
-                                  else ((* print_endline "  alt0 |> cc"; *) alt0 |> cc) in
+  (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
+     succeeded deterministically (no choicepoint pushed past our barrier): unwind
+     via DetSuccess so we leave `goal's recursion instead of leaking the runtime
+     stack.  Called back with a deeper alt => `goal' left choicepoints: clear
+     `active' (backtrackably) so exceptions raised by the continuation `cc' are
+     no longer caught by this catch/3 -- only exceptions from `goal' are. *)
+  let cc1 alt2 =
+    if alt2 == alt1
+    then raise DetSuccess
+    else (b_set_caml_ref active false; alt2 |> cc) in
 
-(*                if alt1 == alt then alt0 |> cc
-                else (b_set_caml_ref active false; alt |> cc) in
- *)
-(*
-  try  pl__call_1 ~me goal ctx cc1 alt1
-  with | e when let () = print_endline (Printf.sprintf "maybe catching %s (active = %s)" (Printexc.to_string e) (string_of_bool !active)) in false -> raise e
-  | DetSuccess          -> alt |> cc
-         | Failure             -> alt |> plFail
-         | CutTo(lvl,ccn,altn) ->
-            Printf.printf "caught cutto %d, alt1.depth = %d, alt.depth = %d\n" lvl alt1.depth alt.depth;
-        (* Printf.printf "  cc = 0x%x, cc1 = 0x%x, ccn = 0x%x\n" (Obj.magic cc:int) (Obj.magic cc1:int) (Obj.magic ccn:int); *)
-
-          (*          do_raise_DetSuccess := false;  *)
-
-          if lvl < alt.depth then raise (CutTo(lvl,ccn,altn));
-          (*        if lvl < alt.depth then raise (CutTo(lvl,ccn,altn)); *)
-(*          if !active then
-            if cc1 == ccn then innerloop cc  alt0
-            else               innerloop ccn (if altn == alt1 then alt0 else altn)
-          else *)
-            if cc1 == ccn then cc  alt0
-            else               ccn (if altn == alt1 then alt0 else altn)
-       | exn when !active -> exn |> recover_and_unify_or_reraise;;
-*)
-    let rec innerloop ccI altI =
+  let rec innerloop ccI altI =
     try  ccI altI
     with DetSuccess       -> alt |> cc
        | Failure          -> alt |> plFail
