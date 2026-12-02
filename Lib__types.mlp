@@ -117,8 +117,4 @@ module Lib__types : sig
 
   (***)
   R_NN_4(must_be) R_NN_3(illarg) R_NN_4(illarg)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "types";
-    REGISTER_ALL;;
 end;;
