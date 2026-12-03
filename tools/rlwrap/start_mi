@@ -35,6 +35,8 @@ fi
 #     words; the filter re-splits the last token itself.
 # -A: keep rlwrap's own ANSI handling out of the way of coloured output.
 # -a: always use the line editor.  -e '': empty substitute prompt.
+# -no-animation (to MI_Pl): the "thinking" spinner uses \b, which rlwrap's pty
+#     garbles; suppress it here (a plain TTY run via the fallback above keeps it).
 exec rlwrap -A -a -e '' -b "(){}[],;|!'\"%" \
   -f "$DIR/.rlwrap_completions" ${FILTER:+-z "$FILTER"} \
-  "$MI" "$@"
+  "$MI" -no-animation "$@"

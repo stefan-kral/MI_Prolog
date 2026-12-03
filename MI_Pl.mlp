@@ -222,6 +222,7 @@ let miFlag__toplevel_print_anon = 0b00010000000
 let miFlag__single_var_warnings = 0b00100000000
 let miFlag__trace_lib_loading   = 0b01000000000 (* off by default; opt-in trace *)
 let miFlag__trace_lib_imports   = 0b10000000000 (* ON by default                 *)
+let miFlag__no_animation        = 0b100000000000(* off by default; -no-animation *)
 
 let miFlags = ref (miFlag__single_var_warnings lor miFlag__trace_lib_imports)
 
@@ -576,7 +577,7 @@ let get_UNIX_r_tr_w        () = Unix.(let t = times () in (t |>       runtime_of
                                                            t |> total_runtime_of_UNIX_times,
                                                            gettimeofday ()))
 let set__itimer_PROF__noerr t =
-  if not TST_MI_FLAG(use_less_OS_signals) then
+  if not (TST_MI_FLAG(use_less_OS_signals) || TST_MI_FLAG(no_animation)) then
     Unix.(if t > 0.0 then itimer_PROF__t_start := get_UNIX_runtime ();
           try  ignore(setitimer ITIMER_PROF { it_value = t; it_interval = t })
           with | Unix_error _ -> ())
@@ -8428,7 +8429,8 @@ let mi_usage =
    \   -f              do not read initialization file (\"fast start\").\n\
    \   -noinfo         do not show informational messages.\n\
    \   -nologo         do not show logo upon startup.\n\
-   \   -Xrs            do not use OS signals whenever avoidable.\n\n\
+   \   -Xrs            do not use OS signals whenever avoidable.\n\
+   \   -no-animation   do not animate the \"thinking\" indicator (nicer under rlwrap).\n\n\
    \   -D<k>=<v>       set system property <k> to value <v>.\n\n\
    \   -l <file>       ensure <file> is loaded upon startup.\n\
    \   --goal <goal>   call <goal> after loading any files.\n\n\
@@ -8465,6 +8467,7 @@ let process_cmd_line_args () =
     | "-noinfo"     :: xs -> SET_MI_FLAG(no_info);             loop xs
     | "-nologo"     :: xs -> SET_MI_FLAG(no_logo);             loop xs
     | "-Xrs"        :: xs -> SET_MI_FLAG(use_less_OS_signals); loop xs
+    | "-no-animation":: xs -> SET_MI_FLAG(no_animation);       loop xs
     | "-l"     :: f :: xs -> files := f :: !files;             loop xs
     | "--goal" :: g :: xs -> goals := g :: !goals;             loop xs
     | ________ as x :: xs -> if define_env_key_val_pair x then loop xs else handle_bad_arg x in
