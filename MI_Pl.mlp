@@ -6517,7 +6517,7 @@ PlainNondetPred_2(Unify,"=",x,y)   alt |> plUnify x y cc;;
    for freeze/2).  Once entailed it is removed from every variable it was
    attached to, so no stale dif/2 shows up in residual goals.  All state
    changes are trailed. *)
-type dif_state = { mutable d_resolved : bool;
+type susp_state = { mutable d_resolved : bool;
                    mutable d_attached : plTerm list; }   (* AttVars holding the record *)
 
 (* None: X, Y not unifiable; Some vs: variables the mgu binds ([] <=> X == Y) *)
@@ -6541,7 +6541,7 @@ let dif_unifier_vars x y alt : plTerm list option =
       plFail cp);                                  (* undo the trial bindings *)
   !result;;
 
-let dif_attach st blocked (v:plTerm) alt =
+let susp_attach st blocked (v:plTerm) alt =
   match pl_deref v with
   | `AV a as av ->
      if not (List.memq blocked ~set:a.a_blocked) then begin
@@ -6560,7 +6560,7 @@ let dif_attach st blocked (v:plTerm) alt =
      st.d_attached <- a_var :: old_attached
   | _ -> ();;
 
-let dif_resolve st blocked =
+let susp_resolve st blocked =
   entrail (fun () -> st.d_resolved <- false);
   st.d_resolved <- true;
   st.d_attached |> List.iter ~f:(function
@@ -6573,9 +6573,9 @@ let dif_resolve st blocked =
 let dif_step st blocked x y cc alt =
   if st.d_resolved then alt |> cc else
   match dif_unifier_vars x y alt with
-  | None    -> dif_resolve st blocked; alt |> cc
+  | None    -> susp_resolve st blocked; alt |> cc
   | Some [] -> alt |> plFail
-  | Some vs -> vs |> List.iter ~f:(fun v -> dif_attach st blocked v alt);
+  | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
                alt |> cc;;
 
 NondetPred_2(dif,x,y)
@@ -6585,6 +6585,70 @@ NondetPred_2(dif,x,y)
                       g_closure       = (fun _ctx cc alt ->
                                            dif_step st blocked x y cc alt); } in
   alt |> dif_step st blocked x y cc;;
+
+(*  when/2  ________________________________________________________  *)
+(* when(Cond, Goal): call Goal (once) as soon as Cond holds, where
+     Cond ::= nonvar(X) | ground(X) | ?=(X,Y) | (Cond,Cond) | (Cond;Cond)
+   ?=(X,Y) holds once X and Y are identical or no longer unifiable.
+   The whole condition is validated up front (instantiation_error /
+   domain_error(when_condition,_)).  Same machinery as dif/2: one shared,
+   trailed suspension record, re-evaluated on wakeup; when Cond holds it is
+   removed from all its variables and Goal runs. Waits on
+     nonvar(X): X;  ground(X): one variable of X;  ?=(X,Y): the variables the
+     unifier binds;  (A,B): the first conjunct not yet true;  (A;B): both. *)
+let when_check_cond ~me cond =      (* culprit: the whole condition, as SWI *)
+  let rec loop c =
+    match pl_deref c with
+    | #is_var                               -> plThrow__error__instantiation_error ~me
+    | `Compound1(("nonvar" | "ground"),_)
+    | `Compound2("?=",_,_)                  -> ()
+    | `Compound2(("," | ";"),a,b)           -> loop a; loop b
+    | _                                     -> plThrow__error__domain_error__when_condition
+                                                 ~me cond in
+  loop cond;;
+
+(* None: Cond holds now; Some vs: the variables to wait on *)
+let rec when_eval c alt : plTerm list option =
+  match pl_deref c with
+  | `Compound1("nonvar",x) -> (match pl_deref x with
+                               | #is_var as v -> Some [v]
+                               | ____________ -> None)
+  | `Compound1("ground",x) -> (match pl_term_variables_rev x with
+                               | []   -> None
+                               | v::_ -> Some [(v :> plTerm)])
+  | `Compound2("?=",x,y)   -> (match dif_unifier_vars x y alt with
+                               | None | Some [] -> None
+                               | some_vs        -> some_vs)
+  | `Compound2(",",a,b)    -> (match when_eval a alt with
+                               | None -> when_eval b alt
+                               | wait -> wait)
+  | `Compound2(";",a,b)    -> (match when_eval a alt with
+                               | None    -> None
+                               | Some va -> (match when_eval b alt with
+                                             | None    -> None
+                                             | Some vb -> Some (va @ vb)))
+  | _ -> invalid_arg "when_eval: condition was validated";;
+
+let when_step st blocked cond goal ctx cc alt =
+  if st.d_resolved then alt |> cc else
+  match when_eval cond alt with
+  | None    -> susp_resolve st blocked;
+               alt |> goal ctx cc
+  | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
+               alt |> cc;;
+
+NondetPred_2(when,cond,goal)
+  when_check_cond ~me cond;
+  let p_0 = prepare_for_execution ~me ~ctx goal in
+  let residual_goal = if   all_builtin_and_control_structures ~ctx goal
+                      then goal
+                      else pl_Colon (plAtom ctx.source_module.name) goal in
+  let st = { d_resolved = false; d_attached = [] } in
+  let rec blocked = { g_goal          = `Compound2("when",cond,residual_goal);
+                      g_source_module = ctx.source_module;
+                      g_closure       = (fun ctx cc alt ->
+                                           when_step st blocked cond p_0 ctx cc alt); } in
+  alt |> when_step st blocked cond p_0 ctx cc;;
 
 (*  unify_with_occurs_check/2  ______________________________  8.2.2  *)
 NondetPred_2(unify_with_occurs_check,x,y)
@@ -9195,7 +9259,7 @@ R_NN_2(prolog_load_context) R_NN_2(expand_term) R_NN_2(phrase) R_NN_2(predicate_
 R_NN_2(get_byte) R_NN_2(peek_char) R_NN_2(get_char) R_NN_2(get_code) R_NN_2(peek_code)
 R_NN_2(peek_byte) R_NN_2(call) R_NN_2(read) R_NN_2(read_term) R_NN_2(char_code)
 R_NN_2(number_chars) R_NN_2(number_codes) R_NN_2(atom_chars) R_NN_2(atom_codes)
-R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(call_residue_vars)
+R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(when) R_NN_2(call_residue_vars)
 R_NN_2(call_cleanup)
 R_NN_2(copy_term) R_NN_3(copy_term) R_NN_2(term_variables)
 R_NN_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
@@ -9318,6 +9382,7 @@ let add_xMeta_predicate_declaration_for_predicate (m:string) (f:string) (decl:st
   X("findall","?0?")
   X("findnsols","??0?")
   X("freeze","?0")
+  X("when","?0")
   X("freezex","?00")
   X("once","0")
   X("phrase","2?")
