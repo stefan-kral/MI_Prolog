@@ -1215,7 +1215,15 @@ let trail_stack = ref []
 
 let last_attvar : is_AttVar option ref = ref None;;
 
+(* setup_call_cleanup/3 frames whose Goal exited NONdeterministically and whose
+   Cleanup has not run yet (newest first).  See scc_prune / setup_call_cleanup. *)
+type scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
+                   mutable f_done : bool;            (* Cleanup has run (or runs) *)
+                   f_run          : unit -> unit; }  (* run Cleanup synchronously *)
+let scc_pending : scc_frame list ref = ref []
+
 let plResetGlobalState () =
+  scc_pending := [];
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
@@ -2737,6 +2745,42 @@ and run_items items cc alt =
   | []          -> cc alt
   | run :: rest -> alt |> run (fun alt -> alt |> run_items rest cc)
 
+(* ===== setup_call_cleanup/3: pruning hook =====
+   A Goal that exited nondeterministically must get its Cleanup run when its
+   choicepoints are pruned.  A cut (!) raises CutTo through the frame, and
+   failure / exceptions pass the frame too -- those are handled there.  But
+   if-then(-else), \+ and once/1 prune by simply continuing with an older
+   choicepoint, so they call `scc_prune alt' (one load + compare when no frame
+   is pending).  Every pending frame whose sentinel is no longer on the chain
+   at/below `alt' is dead: run its Cleanup.                                    *)
+let scc_sentinel_alive (sentinel:pl_alt) (alt:pl_alt) =
+  let rec walk a = if a == sentinel then true
+                   else if a.depth <= sentinel.depth || a.alt == a then false
+                   else walk a.alt in
+  walk alt
+
+let scc_prune (alt:pl_alt) =
+  match !scc_pending with
+  | []     -> ()
+  | frames ->
+     let dead = List.filter frames ~f:(fun f ->
+                    not f.f_done && not (scc_sentinel_alive f.f_sentinel alt)) in
+     if dead <> [] then begin
+         let old = !scc_pending in
+         entrail (fun () -> scc_pending := old);
+         scc_pending := List.filter old ~f:(fun f -> not (List.memq f ~set:dead));
+         dead |> List.iter ~f:(fun f -> if not f.f_done then begin
+                                           f.f_done <- true; f.f_run () end)
+       end
+
+(* end of a toplevel query / directive: whatever is still pending is pruned *)
+let scc_prune_all () =
+  match !scc_pending with
+  | []     -> ()
+  | frames -> scc_pending := [];
+              frames |> List.iter ~f:(fun f -> if not f.f_done then begin
+                                                  f.f_done <- true; f.f_run () end)
+
 let prepare_icode_for_execution =
   let rec loop ~me = function
     | I_True           -> fun _   cc alt -> cc alt
@@ -2748,12 +2792,12 @@ let prepare_icode_for_execution =
                                                                   |> plPushAlt cc
                                                                   |> x ctx cc
     | I_IfThen(x,I_True) -> let x = loop ~me x in
-                            fun ctx cc alt -> x ctx (fun _ -> cc alt) alt
+                            fun ctx cc alt -> x ctx (fun _ -> scc_prune alt; cc alt) alt
 
     | I_And(x,y) -> let (x,y) = (loop ~me x,loop ~me y) in
                     fun ctx cc alt -> x ctx (fun alt -> y ctx cc alt) alt
     | I_IfThen(x,y) -> let (x,y) = (loop ~me x,loop ~me y) in
-                       fun ctx cc alt -> x ctx (fun _ -> y ctx cc alt) alt
+                       fun ctx cc alt -> x ctx (fun _ -> scc_prune alt; y ctx cc alt) alt
     | I_Or(x,z) -> let (x,z) = (loop ~me x,loop ~me z) in
                    fun ctx cc alt -> alt
                                      |> plPushAlt (fun alt -> alt |> z ctx cc)
@@ -2761,7 +2805,7 @@ let prepare_icode_for_execution =
     | I_IfThenElse(x,y,z) -> let (x,y,z) = (loop ~me x,loop ~me y,loop ~me z) in
                              fun ctx cc alt -> alt
                                                |> plPushAlt0 (fun alt -> z ctx cc alt)
-                                               |> x ctx (fun _ -> y ctx cc alt)
+                                               |> x ctx (fun _ -> scc_prune alt; y ctx cc alt)
     | I_SoftIfThenElse(x,y,z) ->
        (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
 
@@ -2778,7 +2822,7 @@ let prepare_icode_for_execution =
     | I_NotProvable(x) -> let x = loop ~me x in
                           fun ctx cc alt -> let alt1 = alt |> plPushAlt cc in
                                             let ctx = { ctx with cut_parent = alt1 } in
-                                            alt1 |> x ctx (fun _ -> plFail alt)
+                                            alt1 |> x ctx (fun _ -> scc_prune alt; plFail alt)
     | I_Call(sm,c) ->
        let (f,args,a) = functor_and_args_and_arity_of_callable c in
        let base =
@@ -4960,7 +5004,8 @@ let pl_run_goal goal ctx alt = (* => exn *)
   let x =
     try  run_handling_cut
            (pl__call_1 ~me:k__call_1 [|goal|] ctx
-              (fun alt1 -> alt1 |> flush_wakeups (fun _ -> if alt1 == alt then is_det := true)))
+              (fun alt1 -> alt1 |> flush_wakeups (fun _ -> if alt1 == alt then is_det := true;
+                                                          scc_prune alt)))
            alt;
          if not !result then `Failure else if !is_det then `Success1 else `SuccessN
     with | PlEXN e -> `EXN e in
@@ -6488,14 +6533,78 @@ NondetPred_2(call_residue_vars,goal,vars)
   alt |> pl__call_residue_vars ~me goal ctx (fun xs -> plUnify vars (plList_of_list xs) cc)
 
 
-NondetPred_2(call_cleanup,goal,cleanup)
-  failwith "call_cleanup";;
-(*
-  alt
+(*  setup_call_cleanup/3, call_cleanup/2  __________________________  *)
+(* setup_call_cleanup(Setup, Goal, Cleanup): once(Setup), then Goal; Cleanup
+   runs as once(Cleanup) exactly once, when Goal
+     - exits deterministically    -> right away, its bindings are kept;
+                                     Cleanup failing is ignored, its exception
+                                     propagates;
+     - fails                      -> on backtracking into our sentinel;
+     - raises an exception        -> Goal's exception wins over Cleanup's;
+     - is pruned after a nondeterministic exit: by a cut (CutTo passes this
+       frame), an exception from the continuation, if-then(-else) / \+ /
+       once/1 (scc_prune), or the end of a toplevel query / directive.
+   In the last three cases Cleanup runs synchronously: its bindings are undone
+   and its failure / exceptions are ignored.  The frame follows catch/3: a
+   sentinel choicepoint plus activation-local exceptions to unwind the OCaml
+   stack back here once Goal is finished.                                    *)
+let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
+  (match pl_deref goal    with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
+  (match pl_deref cleanup with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
 
-  |> pl__call_1 ~me goal ctx (fun alt1 ->
-         alt1 |> pl_unify_atom (string_of_bool (alt == alt1)) det cc);;
- *)
+  let run_cleanup_sync () =       (* once(Cleanup) to completion, then undone *)
+    let saved_only_trail_lt = !plOnlyTrailLT in
+    let cp = alt |> plPushAlt (fun _ -> ()) in
+    (try run_handling_cut
+           (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = cp } (fun _ -> plFail cp))
+           cp
+     with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt; raise OutOfTime
+        | _         -> plFail0 cp);
+    plOnlyTrailLT := saved_only_trail_lt in
+
+  alt |> pl__call_1 ~me [|setup|] ctx (fun _ ->        (* once(Setup) *)
+    let exception Scc_det in
+    let exception Scc_fail in
+    let alt0  = alt in
+    let alt1  = alt0 |> plPushAlt (fun _ -> raise Scc_fail) in
+    let frame = { f_sentinel = alt1; f_done = false; f_run = run_cleanup_sync } in
+
+    (* Goal's exit port: back on the sentinel => deterministic exit *)
+    let cc1 alt2 =
+      if   alt2 == alt1
+      then raise Scc_det
+      else begin let old = !scc_pending in             (* trailed: backtracking into *)
+                 entrail (fun () -> scc_pending := old); (* Goal un-registers it      *)
+                 scc_pending := frame :: old;
+                 alt2 |> cc
+           end in
+
+    let finish_sync () = if not frame.f_done then begin
+                             frame.f_done <- true; run_cleanup_sync () end in
+
+    let rec innerloop ccI altI =
+      try ccI altI with
+      | Scc_det  -> frame.f_done <- true;     (* once(Cleanup), keeping bindings *)
+                    let cont alt = alt |> cc in
+                    let alt_c = alt0 |> plPushAlt cont in
+                    alt_c |> run_handling_cut
+                               (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = alt_c }
+                                  (fun _ -> cont alt0))
+      | Scc_fail -> finish_sync ();
+                    plFail alt0
+      | CutTo(lvl,ccn,altn) as e ->
+         if   lvl < alt1.depth                 (* prunes our sentinel *)
+         then (finish_sync (); raise e)
+         else innerloop ccn altn
+      | e -> finish_sync (); raise e in
+
+    innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1);;
+
+NondetPred_3(setup_call_cleanup,setup,goal,cleanup)
+  alt |> pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc;;
+
+NondetPred_2(call_cleanup,goal,cleanup)
+  alt |> pl__setup_call_cleanup_3 ~me (`Atom "true") goal cleanup ctx cc;;
 
 
 (*  TERM UNIFICATION  =========================================  8.2  *)
@@ -7419,7 +7528,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let x = loop ~tail:false x in (* body observed locally by plFail *)
                                fun env ctx cc alt -> let alt1 = alt |> plPushAlt cc in
                                                      let ctx = { ctx with cut_parent = alt1 } in
-                                                     alt1 |> x env ctx (fun _ -> plFail alt)
+                                                     alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt)
 
 (*         | I_And(I_Call(_,`Compound1("var",`V id)),
                  I_And(I_Call(sm,`CompoundN("get_att1",[|`V id2; index; dst |])),
@@ -7471,7 +7580,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                               (fun env ctx cc alt -> x env ctx (fun alt -> y env ctx cc alt) alt)
 
          | I_IfThen(x,y)  -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
-                                 (fun env ctx cc alt -> x env ctx (fun _ -> y env ctx cc alt) alt)
+                                 (fun env ctx cc alt -> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt) alt)
 
          | I_Or(x,y) ->
             let (x,y) = (loop ~tail x,loop ~tail y) in
@@ -7504,7 +7613,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let (x,y,z) = (loop ~tail:false x,loop ~tail y,loop ~tail z) in
             (fun env ctx cc alt -> alt
                                    |> plPushAlt0 (fun alt -> z env ctx cc alt)
-                                   |> x env ctx (fun _ -> y env ctx cc alt))
+                                   |> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt))
 
          | I_SoftIfThenElse(x,y,z) ->
           (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
@@ -8436,11 +8545,11 @@ NondetPredV_of_SemidetPred_2(current_char_conversion);;
 PlainNondetPred_1(Not_Provable,"\\+",goal)
   alt
   |> plPushAlt cc
-  |> pl__call_1 ~me [|goal|] ctx (fun _ -> plFail alt);;
+  |> pl__call_1 ~me [|goal|] ctx (fun _ -> scc_prune alt; plFail alt);;
 
 (*  once/1  ________________________________________________  8.15.2  *)
 NondetPred_1(once,goal)
-  alt |> pl__call_1 ~me [|goal|] ctx (fun _ -> cc alt);;
+  alt |> pl__call_1 ~me [|goal|] ctx (fun _ -> scc_prune alt; cc alt);;
 
 (*  repeat/0  ______________________________________________  8.15.3  *)
 NondetPred_0(repeat)
@@ -9267,7 +9376,7 @@ R_NN_2(sort) R_NN_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
 R_NN_2(frozen) R_NN_2(statistics)
 
 R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase) R_NN_3(arg) R_NN_3(functor)
-R_NN_3(compare) R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex)
+R_NN_3(compare) R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
 R_NN_3(findall)
 
 R_NN_3(e_n_repeated)
@@ -9377,6 +9486,8 @@ let add_xMeta_predicate_declaration_for_predicate (m:string) (f:string) (decl:st
   X("call","7???????")
   X("call_residue_vars","0?")
   X("catch","0?0")
+  X("setup_call_cleanup","000")
+  X("call_cleanup","00")
   X("clause",":?")
   X("current_predicate",":")
   X("findall","?0?")
@@ -11153,7 +11264,8 @@ let rec main_loop () =
             match want_more with
             | true  -> print_string (if TST_MI_FLAG(w_ANSI_escs) then ";  " else "   ");
                        plFail alt
-            | false -> print_string ". \b. \b. \b\n\n"; det_exit := true
+            | false -> print_string ". \b. \b. \b\n\n"; det_exit := true;
+                       scc_prune_all ()
           end in
 (*    with x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
               Printf.printf "error(system_error0,camlEXN('%s'))\n\n" (Printexc.to_string x) in *)

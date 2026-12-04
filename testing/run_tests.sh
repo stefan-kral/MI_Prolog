@@ -50,7 +50,8 @@ else
            testing/regr_clpz_all_distinct.pl \
            testing/regr_copy_term.pl \
            testing/regr_dif.pl \
-           testing/regr_when.pl"
+           testing/regr_when.pl \
+           testing/regr_setup_call_cleanup.pl"
     XFAIL_FILES=""
 fi
 
