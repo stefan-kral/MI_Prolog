@@ -33,3 +33,13 @@
 :- Ns = [1|T], T = [2], \+ same_length(Ns, [_]).
 :- Ns = [1|T], T = [2], \+ same_length(Ns, [_,_,_]).
 :- Ns = [1|T], T = [2,3], findall(Q, (Q = [_,_,_], permutation(Ns, Q)), L), length(L, 6).
+
+% member/2, select/3, nth1/3 with an unbound element over a list where a
+% compound follows an atomic element: the binding to the atomic element was
+% not trailed per solution, so the compound one was skipped.
+:- findall(G, member(G, [a,f(1),c]), L), L == [a,f(1),c].
+:- findall(G, member(G, [true,f(1)]), L), L == [true,f(1)].
+:- findall(G, member(G, [1,g(x,y),[],h]), L), L == [1,g(x,y),[],h].
+:- findall(G-R, select(G, [a,f(1)], R), L), L == [a-[f(1)], f(1)-[a]].
+:- findall(G, nth1(_, [a,f(1)], G), L), L == [a,f(1)].
+:- findall(G, nth0(_, [a,f(1)], G), L), L == [a,f(1)].
