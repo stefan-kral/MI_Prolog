@@ -2714,12 +2714,19 @@ let pl_MaybeColon a b =
    the current unification has completed.                                        *)
 let pending_wakeups : (pl_cont -> pl_alt -> unit) list ref = ref []
 
+(* While an attribute hook (verify_attributes/3) runs we are still MID-unification:
+   its clause body is made of flush-wrapped I_Calls, which would otherwise drain
+   the queue early -- waking X's goal while a later arg (Y) is not yet bound.  So
+   flushing is suppressed (nestably) for the extent of the hook calls.            *)
+let wakeup_suppressed : int ref = ref 0
+
 let enqueue_wakeup (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
   let old = !pending_wakeups in
   pending_wakeups := old @ [run];
   entrail (fun () -> pending_wakeups := old)
 
 let rec flush_wakeups cc alt =
+  if !wakeup_suppressed > 0 then cc alt else
   match !pending_wakeups with
   | []  -> cc alt
   | ws  -> pending_wakeups := [];                        (* drain; re-check after, as
@@ -3032,7 +3039,14 @@ let pl__verify_attributes_2 (`AV v as x) (y:plTerm) ctx cc alt =
     | (m,verify_atts)::ms ->
        let nu  = plFreshVar () in
        let ctx = { ctx with source_module = m } in
+       (* suppress flushing for the hook's extent: we are still mid-unification.
+          restored forward (in the continuation) and on backtrack/exception
+          (trailed), so the queue is drained only once the unify completes.  *)
+       let saved = !wakeup_suppressed in
+       wakeup_suppressed := saved + 1;
+       entrail (fun () -> wakeup_suppressed := saved);
        alt |> !verify_atts [| x;y; nu |] ctx (fun alt ->
+                  wakeup_suppressed := saved;
                   alt |> loop (let  nu = getList_of_plList ~me nu in
                                if   nu = [] then acc
                                else (m,nu)::acc) ms) in
@@ -7361,6 +7375,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             let make_body_args = make_body_args args in
 
+            let base =
             (match ModulePreds.find_opt sm.preds (f,a) with
              | Some(f_nondet,_,_,(Built_in props | General(props,_))) ->
                 let meta_decls = List.filter_map ~f:(function PP_Meta_predicate(_,bools) -> Some bools
@@ -7392,6 +7407,11 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                 (fun env ctx cc alt ->
                   let ctx = { cut_parent = alt; source_module = sm } in       (* execute body in the right module *)
                   alt |> pl__call_1 ~me:pred_ind [|(make_body env)|] ctx cc)) in
+            (* wakeup point: flush deferred attributed-variable goals once this
+               body goal succeeds, before the clause continues -- so a terminal
+               =/2 inside \+ / -> wakes in time (mirrors I_Call in
+               prepare_icode_for_execution). *)
+            fun env ctx cc alt -> base env ctx (fun alt -> alt |> flush_wakeups cc) alt in
      let body_compiled = loop icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
