@@ -9389,8 +9389,9 @@ let aux__same_length_2 ~me xs ys cc alt =
     |     #is_LIST as xs, (#is_LIST as ys)  -> let l = length_of_LIST xs in
                                                alt |> plSucceedIf (l = length_of_LIST ys) cc
     | (   `Cons(_,list)), (#is_LIST as es)
-      | (#is_LIST as es), `Cons(_,list)     -> alt |> aux__list_length_2 ~me ~list cc
-                                                        ~len:(plIntTerm (length_of_LIST es))
+      | (#is_LIST as es), `Cons(_,list)     -> (* `list' is the TAIL: one element less *)
+                                               alt |> aux__list_length_2 ~me ~list cc
+                                                        ~len:(plIntTerm (length_of_LIST es - 1))
     | (    #is_var as v), `Cons(_,xs)
       |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons () in
                                                alt |> pl_bind_var_to_varfree v t (loop xs tl)

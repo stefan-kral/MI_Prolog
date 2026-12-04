@@ -24,3 +24,12 @@
 :- setof(K-V, member(K-V,[b-2,a-1,b-1]), L), L == [a-1,b-1,b-2].
 % setof fails when there are no solutions (unlike findall)
 :- \+ setof(X, (member(X,[1,2,3]), X > 5), _).
+
+% same_length/2 with a Cons cell whose tail is a (bound var to a) compact list:
+% the tail is one element SHORTER than the whole list (was off by one, which
+% made permutation/2 fail on incrementally built lists).
+:- Ns = [1|T], T = [2], same_length(Ns, [_,_]).
+:- Ns = [1|T], T = [2], same_length([_,_], Ns).
+:- Ns = [1|T], T = [2], \+ same_length(Ns, [_]).
+:- Ns = [1|T], T = [2], \+ same_length(Ns, [_,_,_]).
+:- Ns = [1|T], T = [2,3], findall(Q, (Q = [_,_,_], permutation(Ns, Q)), L), length(L, 6).
