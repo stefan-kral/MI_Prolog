@@ -7256,7 +7256,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
          | Some(_,_,Semidet(f_semidet,_),_) -> f_semidet
          | _ -> failwith "get_semidet" in
 
-       let rec loop x =
+       (* ~tail: this goal's success continuation is the clause's cc (an ancestor
+          / the caller will run the wakeup flush after the whole call), so a goal
+          in tail position needs no flush wrapper of its own.  A non-tail goal is
+          observed locally (a following goal, or a control decision like \+ / ->),
+          so its terminal I_Call must flush before that observation.              *)
+       let rec loop ~tail x =
          match x with (* => XXX this is _like_ prepare_for_execution: MOVE it there! *)
          | I_True  -> fun _ _   cc alt -> alt |> cc
          | I_False -> fun _ _   _  alt -> alt |> plFail
@@ -7267,7 +7272,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
          | I_NotProvable(x) ->
             (*            Printf.printf "compiling NOT ??? %s\n" (string_of_icode n); *)
 
-            let x = loop x in (* BOILER, a bit @ least! *)
+            let x = loop ~tail:false x in (* body observed locally by plFail *)
                                fun env ctx cc alt -> let alt1 = alt |> plPushAlt cc in
                                                      let ctx = { ctx with cut_parent = alt1 } in
                                                      alt1 |> x env ctx (fun _ -> plFail alt)
@@ -7280,7 +7285,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                  I_And(I_Call(sm,`CompoundN("get_att1",[|`V id2; index; dst |])),
                        y)) when id == id2 ->
             (*            Printf.printf "DETECTED var + get_att1\n"; *)
-            loop (I_And(I_Call(sm,`CompoundN("get_var_att1",[|`V id2; index; dst |])),y))
+            loop ~tail (I_And(I_Call(sm,`CompoundN("get_var_att1",[|`V id2; index; dst |])),y))
 
          | I_And(I_Call _,
                  I_And(I_Call _,y))
@@ -7288,7 +7293,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                     false) -> failwith "OJE"
 
          | I_And(I_Call(sm1,c1),I_And(I_Call(sm2,c2),y)) when callable_is_semidet sm1 c1 && callable_is_semidet sm2 c2 ->
-            let y = loop y in
+            let y = loop ~tail y in
 
             let (f1,args1,a1) = functor_and_args_and_arity_of_callable c1 in
             let (f2,args2,a2) = functor_and_args_and_arity_of_callable c2 in
@@ -7306,7 +7311,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
 
          | ( ( I_And(I_Call(sm,c),y) |
                  I_IfThen(I_Call(sm,c),y) ) ) when callable_is_semidet sm c ->
-            let y = loop y in
+            let y = loop ~tail y in
 
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             (*            Printf.printf "compiling AND/IF-THEN(%s) semidet (%s/%d)\n" (string_of_icode n) f a;*)
@@ -7318,14 +7323,14 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
               then alt |> y env ctx cc
               else alt |> plFail)
 
-         | I_And(x,y) -> let (x,y) = (loop x,loop y) in
+         | I_And(x,y) -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
                               (fun env ctx cc alt -> x env ctx (fun alt -> y env ctx cc alt) alt)
 
-         | I_IfThen(x,y)  -> let (x,y) = (loop x,loop y) in
+         | I_IfThen(x,y)  -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
                                  (fun env ctx cc alt -> x env ctx (fun _ -> y env ctx cc alt) alt)
 
          | I_Or(x,y) ->
-            let (x,y) = (loop x,loop y) in
+            let (x,y) = (loop ~tail x,loop ~tail y) in
             (fun env ctx cc alt ->
               x env ctx cc (alt |> plPushAlt (fun alt -> y env ctx cc alt)))
 
@@ -7344,7 +7349,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let make_body_args = make_body_args args in
 
             let f_semidet = get_semidet sm (f,a) in
-            let (y,z) = (loop y,loop z) in
+            let (y,z) = (loop ~tail y,loop ~tail z) in
             (fun env ctx cc alt ->
               if   f_semidet (make_body_args env) ctx alt
               then alt |> y env ctx cc
@@ -7352,7 +7357,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
 
          | I_IfThenElse(x,y,z) ->
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
-            let (x,y,z) = (loop x,loop y,loop z) in
+            let (x,y,z) = (loop ~tail:false x,loop ~tail y,loop ~tail z) in
             (fun env ctx cc alt -> alt
                                    |> plPushAlt0 (fun alt -> z env ctx cc alt)
                                    |> x env ctx (fun _ -> y env ctx cc alt))
@@ -7365,7 +7370,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
              alas, we don't have direct access to said successor nodes, as alternatives are
              single-linked, not double-linked.  to avoid walking down `alt2`--for finding `altX`
              in O(N) steps--we copy the _contents_ of `alt0` into `alt1`. *)
-            let (x,y,z) = (loop x, loop y, loop z) in
+            let (x,y,z) = (loop ~tail:false x, loop ~tail y, loop ~tail z) in
             (fun env ctx cc alt -> let alt0 = alt  in
                                    let alt1 = alt0 |> plPushAlt (fun alt -> z env ctx cc alt) in
                                    alt1 |> x env ctx (fun alt2 -> plOverwriteAlt ~dst:alt1 ~src:alt0;
@@ -7410,14 +7415,25 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (* wakeup point: flush deferred attributed-variable goals once this
                body goal succeeds, before the clause continues -- so a terminal
                =/2 inside \+ / -> wakes in time (mirrors I_Call in
-               prepare_icode_for_execution). *)
-            fun env ctx cc alt -> base env ctx (fun alt -> alt |> flush_wakeups cc) alt in
-     let body_compiled = loop icode in
+               prepare_icode_for_execution).  A tail goal needs no wrapper: its cc
+               is the clause's cc, and the caller flushes after the whole call --
+               so a tail-recursive predicate (e.g. app/3) allocates nothing extra. *)
+            if   tail
+            then base
+            else fun env ctx cc alt -> base env ctx (fun alt -> alt |> flush_wakeups cc) alt in
+     let body_compiled = loop ~tail:true icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
        let ctx = { ctx with source_module = sm } in       (* execute body in the right module *)
        let env = make_env () in
-       alt |> unify_head_args args env (fun alt -> body_compiled env ctx cc alt)) in
+       (* wakeup point after head unification, before the body -- so a head that
+          binds an attvar (head more instantiated than the call) wakes before the
+          first body goal / a leading cut.  Folded into the head continuation that
+          is allocated anyway, so the common (empty-queue) path adds no allocation. *)
+       alt |> unify_head_args args env
+                (fun alt -> match !pending_wakeups with
+                            | [] -> body_compiled env ctx cc alt
+                            | _  -> alt |> flush_wakeups (fun alt -> body_compiled env ctx cc alt))) in
   (clause, !missing)
 
 
