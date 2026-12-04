@@ -2903,8 +2903,8 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (d:is_PlainV
   let `V id = d in
   entrail (fun () -> block_ununsafe_set d 0 `V;
                      block_unsafe_set   d 1 id);
-  block_ununsafe_set d 0 `Mut;
   let (`Mut info) = s in
+  block_ununsafe_set d 0 `Mut;
   block_unsafe_set   d 1 info;;
 
 
@@ -6363,7 +6363,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     else (active := false;
           entrail (fun () -> active := true);
           alt2 |> cc) in
-  
+
   let rec innerloop ccI altI =
     try  ccI altI
     with DetSuccess       -> alt |> cc
@@ -7710,7 +7710,7 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
           if   not (dir_or_file_exists ~is_dir:false file_name)
           then source_sink
                |> plThrow__error__existence_error__source_sink ~me;
-  
+
           let fd = file_name |> if   is_text
                                 then open_in
                                 else open_in_bin in
@@ -7842,11 +7842,11 @@ let propertyTerms_of_plFD (x : pl_FD) =
     let xs = if   CONCAT(fd__,name) x                  \
              then `Atom STRINGIFY(name) :: xs          \
              else xs in
-        
+
     let xs = [] in
     C(type) C(tty) C(reposition) C(position) A(output)
     C(mode) A(input) C(id)
-    let xs = 
+    let xs =
       match x.file_name with
       | "" -> xs
       | s -> `Compound1("file_name",plAtom s) :: xs in
@@ -7949,117 +7949,123 @@ let [@inline always] aux__Try_GetPeek_Code ~me gp (stream,fd,info) : is_integer 
   try  plInt_of_char (if gp = GP_peek
                       then InputStreamWithUngetFromChannel.peek fd
                       else InputStreamWithUngetFromChannel.get  fd)
-  with End_of_file -> info.end_of_stream <- if gp = GP_get then Past else At; plInt__minus_one
+  with End_of_file -> info.end_of_stream <- if   gp = GP_get
+                                            then Past
+                                            else At;
+                      plInt__minus_one;;
 
 let [@inline always] aux__Try_GetPeek_Char ~me gp (stream,fd,info) : is_Atom =
   try  plChar_of_char (if gp = GP_peek
                        then InputStreamWithUngetFromChannel.peek fd
                        else InputStreamWithUngetFromChannel.get  fd)
-  with End_of_file -> info.end_of_stream <- if gp = GP_get then Past else At; plAtom__end_of_file
+  with End_of_file -> info.end_of_stream <- if   gp = GP_get
+                                            then Past
+                                            else At;
+                      plAtom__end_of_file;;
 
-let aux__Error_PastEndOfStream ~me stream =
-  plThrow__error__permission_error__input__past_end_of_stream stream ~me
+let aux__Error_PastEndOfStream ~me s =
+  plThrow__error__permission_error__input__past_end_of_stream s ~me;;
 
 let aux__Reset_InStream info =
   info.end_of_stream <- Not;
-  flush_channel_buffer info
+  flush_channel_buffer info;;
 
 let [@inline always] aux__GetPeek_Char ~me gp ((stream,fd,info) as stream_fd_info) : is_Atom =
   MARK_DID_IO;
   match info.end_of_stream with
-  | Not  -> aux__Try_GetPeek_Char ~me gp stream_fd_info
-  | At   -> if gp = GP_get then info.end_of_stream <- Past; plAtom__end_of_file
-  | Past -> match info.eof_action with
-            | CodeOnEOF  -> plAtom__end_of_file
-            | ErrorOnEOF -> aux__Error_PastEndOfStream ~me stream
-            | ResetOnEOF -> aux__Reset_InStream info; aux__Try_GetPeek_Char ~me gp stream_fd_info
+  | Not -> aux__Try_GetPeek_Char ~me gp stream_fd_info
+  | At -> if gp = GP_get then info.end_of_stream <- Past;
+          plAtom__end_of_file
+  | Past ->
+     match info.eof_action with
+     | CodeOnEOF  -> plAtom__end_of_file
+     | ErrorOnEOF -> aux__Error_PastEndOfStream ~me stream
+     | ResetOnEOF -> aux__Reset_InStream info;
+                     aux__Try_GetPeek_Char ~me gp stream_fd_info;;
 
 let [@inline always] aux__GetPeek_Code ~me gp ((stream,fd,info) as stream_fd_info) : is_integer =
   MARK_DID_IO;
   match info.end_of_stream with
-  | Not  -> aux__Try_GetPeek_Code ~me gp stream_fd_info
-  | At   -> if gp = GP_get then info.end_of_stream <- Past; plInt__minus_one
-  | Past -> match info.eof_action with
-            | CodeOnEOF  -> plInt__minus_one
-            | ErrorOnEOF -> aux__Error_PastEndOfStream ~me stream
-            | ResetOnEOF -> aux__Reset_InStream info; aux__Try_GetPeek_Code ~me gp stream_fd_info
+  | Not -> aux__Try_GetPeek_Code ~me gp stream_fd_info
+  | At -> if gp = GP_get then info.end_of_stream <- Past;
+          plInt__minus_one
+  | Past ->
+     match info.eof_action with
+     | CodeOnEOF  -> plInt__minus_one
+     | ErrorOnEOF -> aux__Error_PastEndOfStream ~me stream
+     | ResetOnEOF -> aux__Reset_InStream info;
+                     aux__Try_GetPeek_Code ~me gp stream_fd_info;;
 
-
-(*  get_char/1, peek_char/1  _______________________  8.12.1, 8.12.2  *)
 let [@inline always] pl_get_StdInTxtChannel ~me =
   let (stream,_,info) as stream_fd_info = !plCurrentInput in
   if   info.is_text then stream_fd_info
   else plThrow__error__permission_error__input__text_stream ~me stream
 
-let [@inline always] plF1__get_char_1 ~me : is_Atom =
-  pl_get_StdInTxtChannel ~me |> aux__GetPeek_Char ~me GP_get;;
-let [@inline always] plF1__peek_char_1 ~me : is_Atom =
-  pl_get_StdInTxtChannel ~me |> aux__GetPeek_Char ~me GP_peek;;
 
-NondetPred_1(get_char,x)    let x = pl_deref_in_character ~me x in
-                            alt |> pl0_unify_Atom (functor_of_Atom (plF1__get_char_1  ~me)) x cc;;
-NondetPred_1(peek_char,x)   let x = pl_deref_in_character ~me x in
-                            alt |> pl0_unify_Atom (functor_of_Atom (plF1__peek_char_1 ~me)) x cc;;
+(*  get_char/1, peek_char/1  _______________________  8.12.1, 8.12.2  *)
+#define X(__what__)                                                    \
+    NondetPred_1(CONCAT(__what__,_char),x)                             \
+      MARK_DID_IO;                                                     \
+      let x = pl_deref_in_character ~me x in                           \
+      let value = pl_get_StdInTxtChannel ~me                           \
+                  |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) in     \
+      alt |> pl0_unify_Atom (functor_of_Atom value) x cc;;
+
+  X(get) X(peek)
+#undef X
 
 (*  get_code/1, peek_code/1  ________________________  8.12.1, 8.12.2 *)
-let [@inline always] plF1__get_code_1  ~me =
-  pl_get_StdInTxtChannel ~me |> aux__GetPeek_Code ~me GP_get
+#define X(__what__)                                                    \
+    NondetPred_1(CONCAT(__what__,_code),x)                             \
+      MARK_DID_IO;                                                     \
+      let x = pl_deref_in_character_code ~me x in                      \
+      let value = pl_get_StdInTxtChannel ~me                           \
+                  |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) in     \
+      alt |> pl0_unify_integer_term value x cc;;
 
-let [@inline always] plF1__peek_code_1 ~me =
-  pl_get_StdInTxtChannel ~me |> aux__GetPeek_Code ~me GP_peek
-
-NondetPred_1(get_code,x)    let x = pl_deref_in_character_code ~me x in
-                            alt |> pl0_unify_integer_term (plF1__get_code_1  ~me) x cc
-
-NondetPred_1(peek_code,x)   let x = pl_deref_in_character_code ~me x in
-                            alt |> pl0_unify_integer_term (plF1__peek_code_1 ~me) x cc
+  X(get) X(peek)
+#undef X
 
 (*  get_char/2, peek_char/2  _______________________  8.12.1, 8.12.2  *)
-let [@inline always] plF2__get_char_2  ~me s_or_a =
-  pl_get_InTxtChannel ~alias:Maybe ~me s_or_a |> aux__GetPeek_Char ~me GP_get
+#define X(__what__)                                                    \
+    NondetPred_2(CONCAT(__what__,_char),s_or_a,x)                      \
+      MARK_DID_IO;                                                     \
+      let x = pl_deref_in_character ~me x in                           \
+      let v = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a              \
+              |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) in         \
+      alt |> pl0_unify_Atom (functor_of_Atom v) x cc;;
 
-let [@inline always] plF2__peek_char_2 ~me s_or_a =
-  pl_get_InTxtChannel ~alias:Maybe ~me s_or_a |> aux__GetPeek_Char ~me GP_peek
-
-NondetPred_2(get_char,s_or_a,x)    let x = pl_deref_in_character ~me x in
-                                   let v = plF2__get_char_2 ~me s_or_a in
-                                   alt |> pl0_unify_Atom (functor_of_Atom v) x cc
-
-NondetPred_2(peek_char,s_or_a,x)   let x = pl_deref_in_character ~me x in
-                                   let v = plF2__peek_char_2 ~me s_or_a in
-                                   alt |> pl0_unify_Atom (functor_of_Atom v) x cc
+  X(get) X(peek)
+#undef X
 
 (*  get_code/2, peek_code/2  _______________________  8.12.1, 8.12.2  *)
-let [@inline always] plF2__get_code_2  ~me s_or_a =
-  MARK_DID_IO;
-  pl_get_InTxtChannel ~alias:Maybe ~me s_or_a |> aux__GetPeek_Code ~me GP_get
+#define X(__what__)                                                    \
+    NondetPred_2(CONCAT(__what__,_code),s_or_a,x)                      \
+      MARK_DID_IO;                                                     \
+      let x = x |> pl_deref_in_character_code ~me in                   \
+      let v = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a              \
+              |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) in         \
+      alt |> pl0_unify_integer_term v x cc;;
 
-let [@inline always] plF2__peek_code_2 ~me s_or_a =
-  MARK_DID_IO;
-  pl_get_InTxtChannel ~alias:Maybe ~me s_or_a |> aux__GetPeek_Code ~me GP_peek
-
-NondetPred_2(get_code,s_or_a,x)    let x = x      |> pl_deref_in_character_code ~me in
-                                   let v = s_or_a |> plF2__get_code_2           ~me in
-                                   alt |> pl0_unify_integer_term v x cc
-
-NondetPred_2(peek_code,s_or_a,x)   let x = x      |> pl_deref_in_character_code ~me in
-                                   let v = s_or_a |> plF2__peek_code_2          ~me in
-                                   alt |> pl0_unify_integer_term v x cc
+  X(get) X(peek)
+#undef X
 
 (*  put_char/1, put_code/1  ________________________________  8.12.3  *)
 let [@inline always] pl_Out_Char_on_CurOut ~me x =
   MARK_DID_IO;
   let (stream,fd,info) = !plCurrentOutput in
-  if info.is_text then output_char fd x
-  else                 plThrow__error__permission_error__output__binary_stream ~me stream
+  if   info.is_text
+  then output_char fd x
+  else stream
+       |> plThrow__error__permission_error__output__binary_stream ~me;;
 
 let [@inline always] pl_Out_Byte_on_CurOut ~me x =
   MARK_DID_IO;
   let (stream,fd,info) = !plCurrentOutput in
   if   not info.is_text
   then output_byte fd x
-  else plThrow__error__permission_error__output__text_stream
-         ~me stream;;
+  else stream
+       |> plThrow__error__permission_error__output__text_stream ~me;;
 
 DetPred_1(put_char,v)
   pl_Out_Char_on_CurOut ~me (pl_get_character ~me v);;
@@ -8069,12 +8075,12 @@ DetPred_1(put_code,v)
 (*  put_char/2, put_code/2  ________________________________  8.12.3  *)
 let pl_Out_Char_on_S_or_A ~me ~s_or_a x =
   MARK_DID_IO;
-  x |> output_char (let (_,fd,_) = pl_get_OutTxtChannel
-                                     ~alias:Maybe ~me s_or_a in fd);;
+  let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
+  x |> output_char fd;;
 
 DetPred_2(put_char,s_or_a,v)
   pl_Out_Char_on_S_or_A ~me ~s_or_a (pl_get_character ~me v);;
-  DetPred_2(put_code,s_or_a,v)
+DetPred_2(put_code,s_or_a,v)
   pl_Out_Char_on_S_or_A ~me ~s_or_a (pl_get_character_code ~me v);;
 
 (*  nl/0, nl/1  ____________________________________________  8.12.4  *)
@@ -8084,49 +8090,47 @@ DetPred_1(nl,s_or_a)   pl_Out_Char_on_S_or_A '\n' ~me ~s_or_a;;
 
 (*  BYTE INPUT / OUTPUT  =====================================  8.13  *)
 
+let aux__GetPeek_Byte = aux__GetPeek_Code;;
+
 (*  get_byte/1, peek_byte/1 ________________________________  8.13.1  *)
 let [@inline always] pl_get_StdInBinChannel ~me =
   let (stream,_,info)   as stream_fd_info = !plCurrentInput in
-  if not info.is_text then stream_fd_info
-  else plThrow__error__permission_error__input__binary_stream ~me stream
+  if info.is_text then
+    plThrow__error__permission_error__input__binary_stream ~me stream;
+  stream_fd_info;;
 
-let [@inline always] aux__GetPeek_Byte ~me gp x = aux__GetPeek_Code ~me gp x
+#define X(__what__)                                                    \
+    NondetPred_1(CONCAT(__what__,_byte),x)                             \
+      let x = pl_deref_in_byte ~me x in                                \
+      let value = pl_get_StdInBinChannel ~me                           \
+                  |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) in     \
+      alt |> pl0_unify_integer_term value x cc;;
 
-let [@inline always] plF1__get_byte_1  ~me = pl_get_StdInBinChannel ~me
-                                             |> aux__GetPeek_Byte ~me GP_get
-let [@inline always] plF1__peek_byte_1 ~me = pl_get_StdInBinChannel ~me
-                                             |> aux__GetPeek_Byte ~me GP_peek
-
-NondetPred_1(get_byte,x)    let x = pl_deref_in_byte ~me x in
-                            alt |> pl0_unify_integer_term (plF1__get_byte_1 ~me) x cc
-
-NondetPred_1(peek_byte,x)   let x = pl_deref_in_byte ~me x in
-                            alt |> pl0_unify_integer_term (plF1__peek_byte_1 ~me) x cc
-
+  X(get) X(peek)
+#undef X
 
 (*  get_byte/2, peek_byte/2  _______________________________  8.13.2  *)
-let [@inline always] plF2__get_byte_2  ~me s_or_a = pl_get_InBinChannel ~alias:Maybe ~me s_or_a
-                                                    |> aux__GetPeek_Byte ~me GP_get
+#define X(__what__)                                                    \
+    NondetPred_2(CONCAT(__what__,_byte),s_or_a,x)                      \
+      let x = x |> pl_deref_in_byte ~me in                             \
+      let v = pl_get_InBinChannel ~alias:Maybe ~me s_or_a              \
+              |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) in         \
+      alt |> pl0_unify_integer_term v x cc;;
 
-let [@inline always] plF2__peek_byte_2 ~me s_or_a = pl_get_InBinChannel ~alias:Maybe ~me s_or_a
-                                                    |> aux__GetPeek_Byte ~me GP_peek
-
-NondetPred_2(get_byte,s_or_a,x)    let x = x      |> pl_deref_in_byte ~me in
-                                   let v = s_or_a |> plF2__get_byte_2 ~me in
-                                   alt |> pl0_unify_integer_term v x cc
-
-NondetPred_2(peek_byte,s_or_a,x)   let x = x      |> pl_deref_in_byte  ~me in
-                                   let v = s_or_a |> plF2__peek_byte_2 ~me in
-                                   alt |> pl0_unify_integer_term v x cc
+  X(get) X(peek)
+#undef X
 
 
 (*  put_byte/1, put_byte/2  ________________________________  8.13.3  *)
 let pl_Out_Byte_on_S_or_A ~me ~s_or_a x =
   MARK_DID_IO;
-  x |> output_byte (let (_,fd,_) = pl_get_OutBinChannel ~alias:Maybe ~me s_or_a in fd)
+  let (_,fd,_) = pl_get_OutBinChannel ~alias:Maybe ~me s_or_a in
+  x |> output_byte fd;;
 
-DetPred_1(put_byte       ,x)   pl_Out_Byte_on_CurOut ~me (pl_get_byte ~me x)
-DetPred_2(put_byte,s_or_a,x)   pl_Out_Byte_on_S_or_A ~me (pl_get_byte ~me x) ~s_or_a
+DetPred_1(put_byte,x)
+  pl_Out_Byte_on_CurOut ~me (pl_get_byte ~me x);;
+DetPred_2(put_byte,s_or_a,x)
+  pl_Out_Byte_on_S_or_A ~me (pl_get_byte ~me x) ~s_or_a;;
 
 (*  TERM INPUT / OUTPUT  =====================================  8.14  *)
 
@@ -8137,7 +8141,8 @@ let get_ks_vs_of_kvs =
     | (k,v)::kvs -> loop (k::ks) (v::vs) kvs in
   fun kvs -> loop [] [] kvs;; (* IDIOM? useful elsewhere? *)
 
-let pl_unify_list l rs cc alt = alt |> plUnify l (plList_of_list rs) cc;;
+let pl_unify_list l rs cc alt =
+  alt |> plUnify l (plList_of_list rs) cc;;
 
 let aux__read_term ~me ~read (t:plTerm) ~options cc alt =
   let (sngletons,var_names,vars) = process__read_options_list ~me options in
@@ -8162,29 +8167,37 @@ let aux__read_term_from_S_or_A ~me ~s_or_a term options cc alt =
      | `Atom "end_of_file" when info.eof_action = ResetOnEOF -> aux__Reset_InStream info
      | _____________________________________________________ -> ());
     r in
-  alt |> aux__read_term ~me ~read ~options term cc
+  alt |> aux__read_term ~me ~read ~options term cc;;
 
-NondetPred_2(read     ,s_or_a,x     )   aux__read_term_from_S_or_A ~me ~s_or_a x plNIL cc alt
-NondetPred_3(read_term,s_or_a,x,opts)   aux__read_term_from_S_or_A ~me ~s_or_a x opts  cc alt
+NondetPred_2(read,s_or_a,x)
+  aux__read_term_from_S_or_A ~me ~s_or_a x plNIL cc alt;;
+NondetPred_3(read_term,s_or_a,x,opts)
+  aux__read_term_from_S_or_A ~me ~s_or_a x opts  cc alt;;
 
 (*  read/1, read_term/2  ___________________________________  8.14.1  *)
 let aux__read_term_from_current_input ~me term options cc alt =
   let (s_or_a,_,_) = !plCurrentInput in
   alt |> aux__read_term_from_S_or_A ~me ~s_or_a term options cc;;
 
-NondetPred_1(read     ,x     )   aux__read_term_from_current_input ~me x plNIL cc alt
-NondetPred_2(read_term,x,opts)   aux__read_term_from_current_input ~me x opts  cc alt
+NondetPred_1(read,x)
+  aux__read_term_from_current_input ~me x plNIL cc alt;;
+NondetPred_2(read_term,x,opts)
+  aux__read_term_from_current_input ~me x opts  cc alt;;
 
 (*  write/1, writeq/1  _____________________________________  8.14.2  *)
-DetPred_1(write       ,x)    plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.write
-DetPred_2(write,s_or_a,x)    plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.write
+DetPred_1(write,x)
+  plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.write;;
+DetPred_2(write,s_or_a,x)
+  plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.write;;
 
 (*  writeq/1, writeq/2  ____________________________________  8.14.2  *)
-DetPred_1(writeq       ,x)   plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.writeq
-DetPred_2(writeq,s_or_a,x)   plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.writeq
+DetPred_1(writeq,x)
+  plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.writeq;;
+DetPred_2(writeq,s_or_a,x)
+  plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.writeq;;
 
 (*  write_canonical/1, write_canonical/2  __________________  8.14.2  *)
-DetPred_1(write_canonical       ,x)
+DetPred_1(write_canonical,x)
   plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.write_canonical
 DetPred_2(write_canonical,s_or_a,x)
   plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.write_canonical
@@ -8202,7 +8215,7 @@ DetPred_3(write_term,s_or_a,x,options)
 DetPred_3(op,pre,fix,op_or_ops)
   let bad_create = plThrow__error__permission_error__create__operator ~me
   and bad_modify = plThrow__error__permission_error__modify__operator ~me
-  and (pre, fix) = (pl_get_op_prio ~me pre, pl_get_op_spec ~me fix)    in
+  and (pre,fix) = (pl_get_op_prio ~me pre, pl_get_op_spec ~me fix)    in
   (match pl_get_nonvar ~me op_or_ops with
    | #is_atom     as op  -> [op]
    | #no_atom_var as ops -> getList_of_plList ~me ops)
@@ -8220,14 +8233,16 @@ DetPred_3(op,pre,fix,op_or_ops)
 
 (*  current_op/3  __________________________________________  8.14.4  *)
 NondetPred_3(current_op,pre,fix,op)
-  let (pre,fix,op) = (pl_deref_op_prio ~me pre, pl_deref_op_spec ~me fix, pl_deref_atom ~me op) in
+  let pre = pre |> pl_deref_op_prio ~me
+  and fix = fix |> pl_deref_op_spec ~me
+  and op  = op  |> pl_deref_atom    ~me in
   let sel = match op with
-            | #is_var       -> PlOperators.to_list ()                          (* take snapshot *)
+            | #is_var -> PlOperators.to_list ()      (* take snapshot *)
             | #is_atom as a -> let op = functor_of_atom a in
                                match PlOperators.find_opt op with
                                | None   -> []
                                | Some v -> [(op,v)] in
-  let list = List.concat_map sel                                     (* prepare for enumeration *)
+  let list = List.concat_map sel           (* prepare for enumeration *)
                ~f:(fun (op,value) ->
                  let (pre_p,in_p,post_p,flags) = PlOperators.kdb_vec_of_int value in
                  PlOpXSpec.[ (is_FX,FX,pre_p); (is_FY,FY,pre_p);
@@ -8320,7 +8335,7 @@ NondetPred_3(atom_concat,a1,a2,a12)
           | 0  -> alt |> pl_bind_var_to_varfree a2 (`Atom "")
                            (fun alt -> alt |> pl_unify_atom s12 a1 cc)
           | l2 -> lr := l1 + 1;
-                  let s1 = String.sub s12 ~pos:0  ~len:l1 
+                  let s1 = String.sub s12 ~pos:0  ~len:l1
                   and s2 = String.sub s12 ~pos:l1 ~len:l2 in
                   alt1 |> pl_bind_var_to_varfree a1 (plAtom s1)
                             (fun alt -> alt |> pl_unify_atom s2 a2 cc) in
