@@ -9,6 +9,8 @@
 % Compiling unification into abstract machine code.
 
 
+data(_).
+
 benchmark(_Data, Size) :-
 	u(X, [1,_], [X], Code),
 	size(Code, 0, Size).

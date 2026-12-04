@@ -26,6 +26,10 @@
 # engine's LOGIC rather than its autoload policy, without clashing with programs
 # that ship their own list predicates.
 #
+# SWI runs with --traditional: in SWI-7 mode `[]` is a reserved non-atom
+# constant, so old programs testing list ends with atom/1 / atomic/1 (e.g.
+# reducer) silently fail there. Traditional mode restores ISO `[]` == '[]'.
+#
 # Usage:   sh bench/diff_check.sh [name ...]      (default: all of main.pl)
 #          MI_PL=./MI_Pl.byte sh bench/diff_check.sh nreverse tak
 set -u
@@ -60,7 +64,7 @@ build_src() { # nm srcfile -> $TMP/nm.pl with portability prelude, ensure_loaded
 run_engine() { # eng nm ; echoes kind on fd1 via files
   s="$TMP/$2.pl"
   case $1 in
-    swi)    o=$(timeout "$TO" swipl -q -g "(run->halt;halt)" -t halt "$DRV" "$s" </dev/null 2>&1);;
+    swi)    o=$(timeout "$TO" swipl --traditional -q -g "(run->halt;halt)" -t halt "$DRV" "$s" </dev/null 2>&1);;
     scryer) o=$(timeout "$TO" scryer-prolog -g "(run->halt;halt)" "$DRV" "$s" </dev/null 2>&1);;
     mi)     o=$(timeout "$TO" "$MI" -noinfo -nologo --goal "['$DRV'],['${s%.pl}'], run, halt" </dev/null 2>&1);;
   esac

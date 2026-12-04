@@ -12,7 +12,7 @@ data([1,2,3,4,5,6,7,8,9]).
 queen(Data, Out) :-
     same_length(Data,Out),
     safe(Out),
-    permx(Data, Out).
+    qperm(Data, Out).
 /*
 queen(Data, Out) :-
 	queen_2(Data, [], Out).

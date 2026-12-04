@@ -9,8 +9,9 @@
 
 data(_).
 
-benchmark(_Data, _Out) :-
-    chat_parser.
+% parse every sentence of the query set; the list of parses is the result
+benchmark(_Data, Out) :-
+    findall(Y, chat_parser(_, Y), Out).
 
 chat_parser(X,Y) :- 
     input_string(X),

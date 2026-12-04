@@ -43,7 +43,7 @@ mintime() { m=9999; i=0; while [ "$i" -lt "$REPS" ]; do v=$(walltime "$1");
 cmd() { # eng nm count -> the shell command string
   s="$TMP/$2.pl"
   case $1 in
-    swi)    printf "swipl -q -g 'runN(%s),halt' -t halt '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
+    swi)    printf "swipl --traditional -q -g 'runN(%s),halt' -t halt '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     scryer) printf "scryer-prolog -g 'runN(%s),halt' '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     mi)     printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
   esac; }

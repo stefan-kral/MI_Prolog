@@ -1,7 +1,7 @@
 (:-set_prolog_flag(redefine_warnings,off)).
 (:-[boyer],bench(100)).
 (:-[browse],bench(100)).
-(:-[chat_parser],bench(100)).
+(:-[chat_parser2],bench(100)).
 (:-[crypt],bench(10000)).
 (:-[deriv],bench(100000)).
 (:-[dynamic_unit_clause],bench(10000)).
