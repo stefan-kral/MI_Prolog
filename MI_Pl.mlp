@@ -6504,7 +6504,87 @@ NondetPred_2(call_cleanup,goal,cleanup)
 PlainNondetPred_2(Unify,"=",x,y)   alt |> plUnify x y cc;;
 
 (*  dif/2  _________________________________________________________  *)
-NondetPred_2(dif,x,y)   failwith "dif NYI";;
+(* dif(X,Y): X and Y must never become identical.
+
+   Decision by a TRIAL unification X = Y under a fresh choicepoint, then
+   undone by backtracking into it (same trick as (\=)/2):
+     - X = Y fails                 -> dif is entailed: succeed, drop suspensions
+     - X = Y binds no variable     -> X == Y: fail
+     - otherwise                   -> suspend on every variable the unifier
+                                      binds (and on var targets of such bindings)
+   One suspension record (pl_BlockedGoal) is SHARED by all those variables and
+   re-runs the check when any of them is bound or aliased (deferred wakeup, as
+   for freeze/2).  Once entailed it is removed from every variable it was
+   attached to, so no stale dif/2 shows up in residual goals.  All state
+   changes are trailed. *)
+type dif_state = { mutable d_resolved : bool;
+                   mutable d_attached : plTerm list; }   (* AttVars holding the record *)
+
+(* None: X, Y not unifiable; Some vs: variables the mgu binds ([] <=> X == Y) *)
+let dif_unifier_vars x y alt : plTerm list option =
+  let vars = ((pl_term_variables_rev x) :> plTerm list)
+             @ ((pl_term_variables_rev y) :> plTerm list) in
+  (* finite trees (occurs_check true/error): X = f(X) is simply impossible *)
+  let occ_chk = if !plFlag__occurs_check = OC_Skip then OC_Skip else OC_Fail in
+  let result = ref None in
+  let cp = alt |> plPushAlt (fun _ -> ()) in       (* unify fails -> just return *)
+  cp |> plUnify_generic ~occ_chk x y (fun _ ->
+      let add v acc = if List.memq v ~set:acc then acc else v :: acc in
+      (* NB: binding a PlainVar to a constant may overwrite it IN PLACE, so
+         "bound" is "no longer an unbound variable", not "deref moved". *)
+      let bound = List.fold_left vars ~init:[] ~f:(fun acc v ->
+                      match pl_deref v with
+                      | #is_var as d when d == v -> acc
+                      | #is_var as d             -> add d (add v acc)
+                      | ________________________ -> add v acc) in
+      result := Some bound;
+      plFail cp);                                  (* undo the trial bindings *)
+  !result;;
+
+let dif_attach st blocked (v:plTerm) alt =
+  match pl_deref v with
+  | `AV a as av ->
+     if not (List.memq blocked ~set:a.a_blocked) then begin
+         let old_blocked = a.a_blocked and old_attached = st.d_attached in
+         entrail (fun () -> a.a_blocked <- old_blocked;
+                            st.d_attached <- old_attached);
+         a.a_blocked   <- blocked :: old_blocked;
+         st.d_attached <- av :: old_attached
+       end
+  | `V id as v ->
+     let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
+     pl_maybe_entrail_PlainVar v;
+     pl_link_PlainVar v a_var;
+     let old_attached = st.d_attached in
+     entrail (fun () -> st.d_attached <- old_attached);
+     st.d_attached <- a_var :: old_attached
+  | _ -> ();;
+
+let dif_resolve st blocked =
+  entrail (fun () -> st.d_resolved <- false);
+  st.d_resolved <- true;
+  st.d_attached |> List.iter ~f:(function
+      | `AV a when List.memq blocked ~set:a.a_blocked ->
+         let old_blocked = a.a_blocked in
+         entrail (fun () -> a.a_blocked <- old_blocked);
+         a.a_blocked <- List.filter old_blocked ~f:(fun e -> e != blocked)
+      | _ -> ());;
+
+let dif_step st blocked x y cc alt =
+  if st.d_resolved then alt |> cc else
+  match dif_unifier_vars x y alt with
+  | None    -> dif_resolve st blocked; alt |> cc
+  | Some [] -> alt |> plFail
+  | Some vs -> vs |> List.iter ~f:(fun v -> dif_attach st blocked v alt);
+               alt |> cc;;
+
+NondetPred_2(dif,x,y)
+  let st = { d_resolved = false; d_attached = [] } in
+  let rec blocked = { g_goal          = `Compound2("dif",x,y);
+                      g_source_module = ctx.source_module;
+                      g_closure       = (fun _ctx cc alt ->
+                                           dif_step st blocked x y cc alt); } in
+  alt |> dif_step st blocked x y cc;;
 
 (*  unify_with_occurs_check/2  ______________________________  8.2.2  *)
 NondetPred_2(unify_with_occurs_check,x,y)
@@ -10929,12 +11009,18 @@ let rec main_loop () =
 
     residual_goals |> List.iter ~f:print_term;
 
+    (* a blocked goal may be shared by several variables (dif/2): print once *)
+    let printed = ref [] in
     allVars (* r.variables *)
     |> List.iter
          ~f:(fun v ->
            match pl_deref v with
            | `AV a -> (*Printf.printf "{|blocked|=%d, id=%d} " (List.length a.a_blocked) a.a_id; *)
-                      a.a_blocked |> List.iter ~f:(fun e -> print_term e.g_goal)
+                      a.a_blocked |> List.iter ~f:(fun e ->
+                          if not (List.memq e ~set:!printed) then begin
+                              printed := e :: !printed;
+                              print_term e.g_goal
+                            end)
            | #no_AttVar -> ());
 
     if !first then Buffer.add_string outbuf "true";
