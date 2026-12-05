@@ -3294,29 +3294,29 @@ compound: (arity,functor,arguments-left-to-right)
 
 let rec plTermCompare p q =
   match pl_deref2 p q with
-  | (p,q) when p == q (* identical pointers *) -> 0
+  | (p,q) when p == q -> 0                      (* identical pointers *)
 
   (* comparisons of two values having the same internal type *)
-  | #is_var as p, (#is_var as q) -> Int.compare (get_var_id p) (get_var_id q)
+  | #is_var as p, (#is_var as q) ->
+     Int.compare (get_var_id p) (get_var_id q)
   | `Float f, `Float g -> Float.compare f g
   | `Mut x, `Mut y -> Int.compare x.m_id y.m_id
   | `Int i, `Int j -> Z.compare i j
 
-  (* comparisons of two atoms *)
-  | #is_Nil, #is_Nil -> 0
+  | #is_Nil, #is_Nil -> 0                      (* comparing two atoms *)
   | #is_Nil, `Atom t -> String.compare "[]" t
   | `Atom s, #is_Nil -> String.compare s "[]"
   | `Atom s, `Atom t -> String.compare s t
 
-  (* comparisons of two values of arity 2, which have different internal type *)
+  (* comparing A/2 with B/2, A and B having different internal types *)
   |          #is_CONS, #is_pair          ->  1
-  |          #is_pair, #is_CONS          -> -1                  (* (-) @< '.' *)
+  |          #is_pair, #is_CONS          -> -1          (* (-) @< '.' *)
   | `Compound2(f,_,_), #is_pair          -> String.compare f "-"
   | `Compound2(f,_,_), #is_CONS          -> String.compare f "."
   |          #is_pair, `Compound2(f,_,_) -> String.compare "-" f
   |          #is_CONS, `Compound2(f,_,_) -> String.compare "." f
 
-  (* handle compounds, which are represented by different internal types  *)
+  (* handle compounds, represented by different internal types  *)
   | #is_compound2, #is_compound1     ->  1
   | #is_compoundN, #is_compound1_2   ->  1
   | #is_compound1,   #is_compound2_N -> -1
@@ -3336,22 +3336,29 @@ let rec plTermCompare p q =
   |     #is_atom, (               #is_compound) -> -1
 
   (* comparisons of two compound1 or two compound2 terms *)
-  | `Compound1(f,_), `Compound1(g,_) when f <> g -> String.compare f g
-  | `Compound1(_,x), `Compound1(_,u) -> plTermCompare x u
+  | `Compound1(f,x), `Compound1(g,u) ->
+     (match String.compare f g with
+      |  0  -> plTermCompare x u
+      | cmp -> cmp)
 
-  | `Compound2(f,_,_), `Compound2(g,_,_) when f <> g -> String.compare f g
-  | `Compound2(_,x,y), `Compound2(_,u,v) -> plTermCompare2 (x,y) (u,v)
+  | `Compound2(f,x,y), `Compound2(g,u,v) ->
+     (match String.compare f g with
+      |  0  -> plTermCompare2 (x,y) (u,v)
+      | cmp -> cmp)
 
-  (* comparisons of two compound2 terms having special internal representation *)
+  | `Pair(x,y), `Pair(u,v) -> plTermCompare2 (x,y) (u,v)
+
+  (* comparisons of two compound2 w/special internal representation *)
   |   `List(l,[]), `List(r,[])     -> plTermCompare  l r
-  | #is_CONS as l, (#is_CONS as r) -> plTermCompare2 (args_of_CONS l) (args_of_CONS r)
-  |    `Pair(x,y), `Pair(u,v)      -> plTermCompare2 (x,y) (u,v)
+  | #is_CONS as l, (#is_CONS as r) ->
+     plTermCompare2 (args_of_CONS l) (args_of_CONS r)
 
   (* comparison of two compound terms of some arity N > 2 *)
-  | `CompoundN(f,xs), `CompoundN(g,ys) -> let (n,m) = Array.(length xs,length ys) in
-                                          if      n <> m then Int.compare    n m
-                                          else if f <> g then String.compare f g
-                                          else plTermCompare_N__unsafe xs ys 0 n
+  | `CompoundN(f,xs), `CompoundN(g,ys) ->
+     let (n,m) = Array.(length xs,length ys) in
+     if      n <> m then Int.compare    n m
+     else if f <> g then String.compare f g
+     else plTermCompare_N__unsafe xs ys 0 n
 and plTermCompare2 (x,y) (u,v) = let  t = plTermCompare x u in
                                  if   t <> 0 then t
                                  else plTermCompare y v
