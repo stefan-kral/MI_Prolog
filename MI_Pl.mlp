@@ -11180,7 +11180,20 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
            permission error. Later clauses this consult (already in
            maybe_recompile) append as usual. Dynamic predicates and builtins are
            left untouched -- their runtime clauses must survive a reconsult. *)
+        (* The old definition is emptied IN PLACE (same entry, same ref):
+           callers compiled earlier -- other files, or clauses of this file
+           read before this predicate -- hold that ref, so they must see the
+           new clauses.  (Removing the entry and creating a new one left them
+           calling the old code.) *)
         (match ModulePreds.find_opt sm.preds (f,a) with
+         | Some(fr_nondet,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+              when is_reload
+                   && props.pp_bits land pl_pp__dynamic = 0
+                   && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
+            props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
+            pd.pd_dir     <- A_to_Z;
+            pd.pd_clauses <- [];
+            fr_nondet     := pl_dyn_call pd f
          | Some(_,_,_,General(props,_))
               when is_reload
                    && props.pp_bits land pl_pp__dynamic = 0
