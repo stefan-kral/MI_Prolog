@@ -433,8 +433,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
 and p2_c0_body v20 v21 v22 v23 v24 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "5552fea280d7118e5a8074dd769944fc" (fun () ->
-  let batch = "5552fea280d7118e5a8074dd769944fc" in
+let () = Jit.register "aa03c1249c6044c3411cf1dd02b8c0ea" (fun () ->
+  let batch = "aa03c1249c6044c3411cf1dd02b8c0ea" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -90,7 +90,7 @@ let r62 = Jit.find_ref "user" "is" 2
 let k63 : Z.t = (Z.of_string "0")
 (* 0 *)
 let k65 : plTerm = (plIntTerm 0)
-let r66 = Jit.find_ref "user" ">" 2
+let s66 = Jit.find_semidet "user" ">" 2
 (* [m,u,i,i,u] *)
 let k69 : plTerm = (Jit.cons_chain [(`Atom "m" : plTerm); (`Atom "u" : plTerm); (`Atom "i" : plTerm); (`Atom "i" : plTerm); (`Atom "u" : plTerm)] (`Nil () : plTerm))
 (* [m,u,i,i,u] *)
@@ -672,7 +672,7 @@ and p6_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
  | Some z -> plUnify v5 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk60 alt) alt
  | None -> !r62 [| v5; ((pl_callable "-" [| v1; k61 |]) :> plTerm) |] { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk60 alt) alt))) in (match (try Some (Z.compare (Jit.int_of v1) k63) with Jit.Not_int -> None) with
  | Some c -> if c > 0 then kk64 alt else plFail alt
- | None -> !r66 [| v1; k65 |] { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk64 alt) alt))
+ | None -> (if s66 [| v1; k65 |] ctx alt then kk64 alt else plFail alt)))
 
 
 (* ==========================================================================
@@ -732,8 +732,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "dba6a57d084f4c139065d230b9e76d4d" (fun () ->
-  let batch = "dba6a57d084f4c139065d230b9e76d4d" in
+let () = Jit.register "b1305e5df37c2ed3509291fc737424a2" (fun () ->
+  let batch = "b1305e5df37c2ed3509291fc737424a2" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

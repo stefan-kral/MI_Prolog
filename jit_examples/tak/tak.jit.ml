@@ -6,7 +6,7 @@ let m1 = Jit.module_ "user"
 let k2 : plTerm = ((pl_callable "triple" [| (plIntTerm 18); (plIntTerm 12); (plIntTerm 6) |]) :> plTerm)
 (* triple(18,12,6) *)
 let k3 : plTerm = ((pl_callable "triple" [| (plIntTerm 18); (plIntTerm 12); (plIntTerm 6) |]) :> plTerm)
-let r5 = Jit.find_ref "user" "=<" 2
+let s5 = Jit.find_semidet "user" "=<" 2
 let k6 : Z.t = (Z.of_string "1")
 (* 1 *)
 let k8 : plTerm = (plIntTerm 1)
@@ -59,7 +59,7 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       plUnify v2 v3 cc alt) alt else raise (CutTo (cp.depth, (fun alt ->
       plUnify v2 v3 cc alt), cp)))) in (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
  | Some c -> if c <= 0 then kk4 alt else plFail alt
- | None -> !r5 [| v0; v1 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk4 alt) alt))
+ | None -> (if s5 [| v0; v1 |] ctx alt then kk4 alt else plFail alt)))
 
 (* clause 1:  tak(V0,V1,V2,V3):-V9isV0-1,tak(V9,V1,V2,V4),V8isV1-1,tak(V8,V2,V0,V5),V7isV2-1,tak(V7,V0,V1,V6),tak(V4,V5,V6,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -161,8 +161,8 @@ and p1_c0_slow a0 (ctx:pl_context) cc alt =
 and p1_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "352b531d94e4740c0a341f15ed570cfa" (fun () ->
-  let batch = "352b531d94e4740c0a341f15ed570cfa" in
+let () = Jit.register "6d8b3e22cee1a8899d65b7c9b38caf99" (fun () ->
+  let batch = "6d8b3e22cee1a8899d65b7c9b38caf99" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

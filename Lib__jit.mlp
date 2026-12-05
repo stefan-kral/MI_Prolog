@@ -166,6 +166,11 @@ let register key f = Stdlib.Hashtbl.replace installers key f
 
 let module_ name = Modules.find_or_create name
 
+let find_semidet (m:string) (f:string) (a:int) : plSemidetPred_N =
+  match ModulePreds.find_opt (module_ m).preds (f,a) with
+  | Some (_,_,Semidet(fs,_),_) -> fs
+  | _ -> failwith (Printf.sprintf "Jit.find_semidet: %s:%s/%d" m f a)
+
 let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
   match ModulePreds.find_opt (module_ m).preds (f,a) with
   | Some (r,_,_,_) -> r
@@ -268,6 +273,15 @@ let ref_var g (sm:pl_module) (f:string) (a:int) =
      let v = fresh g "r" in
      g.refs <- (key,v) :: g.refs;
      Printf.bprintf g.consts "let %s = Jit.find_ref %S %S %d\n" v sm.name f a; v
+
+(* the semidet implementation of a built-in, hoisted (one per batch) *)
+let semidet_var g (sm:pl_module) (f:string) (a:int) =
+  let key = ("\000semidet:" ^ sm.name, f, a) in
+  match Stdlib.List.assoc_opt key g.refs with
+  | Some v -> v
+  | None   -> let v = fresh g "s" in
+              g.refs <- (key,v) :: g.refs;
+              Printf.bprintf g.consts "let %s = Jit.find_semidet %S %S %d\n" v sm.name f a; v
 
 let is_var t = match pl_deref t with #is_var -> true | _ -> false
 let vid t = match pl_deref t with `V id -> unsafe__int_of_obj id
@@ -520,6 +534,21 @@ and call g ~var ~tail sm (c:is_callable) k =
      clause goes on (as aux_compile_body): e.g. clpz propagation must run
      before a following \+ / -> decides *)
   let flushed k = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
+  (* a semidet built-in (var/1, ==/2, @</2, ...) in a non-tail position is
+     called as a test: no continuation closure, no wakeup flush (it binds
+     nothing), no call port -- exactly as the interpreter's I_And/I_IfThen/
+     I_IfThenElse(semidet, ...) paths.  In tail position it stays a generic
+     call (no closure there anyway), again as in the interpreter, so call
+     ports and inference counts agree. *)
+  let semidet = not tail &&
+                  (match ModulePreds.find_opt sm.preds (f,a) with
+                   | Some(_,_,Semidet(fs,_),Built_in _) -> obj_is_block fs
+                   | _ -> false) in
+  let semidet_call k =
+    let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+    with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s alt else plFail alt)"
+                           (semidet_var g sm f a) args_s k) in
+  let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   match f, a with
   | "true", 0 -> Printf.sprintf "%s alt" k
   | "=", 2 when is_inline_builtin sm (f,a) ->
@@ -541,9 +570,9 @@ and call g ~var ~tail sm (c:is_callable) k =
              Printf.sprintf "(match (try Some (Z.compare %s %s) with Jit.Not_int -> None) with\n\
                              \ | Some c -> if %s then %s alt else plFail alt\n\
                              \ | None -> %s)" x y (Stdlib.List.assoc op cmp_ops) k
-               (generic ~counted:false k))
-      | _ -> generic ~counted:false k)
-  | _ -> generic ~counted:(not (is_inline_builtin sm (f,a))) k
+               (fallback ~counted:false k))
+      | _ -> fallback ~counted:false k)
+  | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
 
 (* ------------------------- predicates & clauses ------------------------- *)
 
