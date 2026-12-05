@@ -7239,60 +7239,56 @@ NondetPred_2(keysort,kvs0,kvs)
 (*  TERM CREATION AND DECOMPOSITION  ==========================  8.5  *)
 
 (*  functor/3  ______________________________________________  8.5.1  *)
-let plF1__functor_3 ~me (* [term] *) funktor arity =
-  let n = arity |> pl_get_UInt ~me in                           (*3abd*)
-  if   Z.(gt n (of_int pl_max_arity))
-  then plThrow__error__representation_error__max_arity ~me;
-
-  let n = unsafe__int_of_z n in
-  match pl_get_nonvar funktor ~me with
-  | #is_atomic as t when n = 0 -> t
-  | #is_Nil    -> pl_callable_w_freshVars "[]" n
-  | `Atom s    -> pl_callable_w_freshVars   s  n
-  | #is_number -> plThrow__error__type_error__atom ~me funktor    (*3e*)
-  | #is_compound                                                  (*3c*)
-    | #is_mutable -> plThrow__error__type_error__atomic ~me funktor;;
-
-let plF2'3__functor_3__nonvar ~me (term:is_nonvar) (* [funktor] [arity] *) =
-  match term with
-  | #is_atomic as f   -> (f        , plIntTerm__0)
-  | `Compound1(v,_)   -> (plAtom v , plIntTerm__1)
-  | `Pair _           -> (`Atom "-", plIntTerm__2)
-  | #is_CONS          -> (`Atom ".", plIntTerm__2)
-  | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
-  | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
-  | #is_mutable       -> plThrow__error__type_error__compound ~me term
-
-let plF2'3__functor_3 ~me term (* [funktor] [arity] *) =
-  plF2'3__functor_3__nonvar ~me (pl_get_nonvar ~me term)
-
-NondetPred_3(functor,term,funktor,arity)
+SemidetPred_3(functor,term,funktr,arity)
   match pl_deref term with
   | #is_nonvar as n ->
-     let (f,a) = plF2'3__functor_3 ~me (n:>plTerm) in
-     alt |> plUnify_no_occ_chk funktor f (plUnify_no_occ_chk arity a cc)
+     (match n with
+      | #is_atomic as f   -> (f        , plIntTerm__0)
+      | `Compound1(v,_)   -> (plAtom v , plIntTerm__1)
+      | `Pair _           -> (`Atom "-", plIntTerm__2)
+      | #is_CONS          -> (`Atom ".", plIntTerm__2)
+      | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
+      | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
+      | #is_mutable       -> plThrow__error__type_error__compound ~me term)
+     |> fun (f,a) -> pl_unify funktr f ctx alt && pl_unify arity a ctx alt
+
   | #is_var as v ->
-     let t = plF1__functor_3 ~me funktor arity in
-     alt |> plUnify_no_occ_chk (v:>plTerm) t cc
+     let  n = arity |> pl_get_UInt ~me in                       (*3abd*)
+     if   Z.(gt n (of_int pl_max_arity))
+     then plThrow__error__representation_error__max_arity ~me;
+
+     let n = unsafe__int_of_z n in
+     (match pl_get_nonvar funktr ~me with
+      | #is_atomic as t when n = 0 -> t
+      | #is_Nil    -> pl_callable_w_freshVars "[]" n
+      | `Atom s    -> pl_callable_w_freshVars   s  n
+      | #is_number -> plThrow__error__type_error__atom ~me funktr (*3e*)
+      | #is_compound                                              (*3c*)
+        | #is_mutable -> plThrow__error__type_error__atomic ~me funktr
+     )|> fun t -> pl_unify t v ctx alt;;
 
 (*  arg/3  __________________________________________________  8.5.2  *)
-NondetPred_3(arg,index,cmpnd,subterm)
+
+SemidetPred_3(arg,index,cmpnd,subterm)
   let z = pl_get_Z ~me index in
   (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
   let i = unsafe__int_of_z z in
+  (* we treat `z' as though is was a small integer.
+     in particular we compare `t' to some small integers.
+     _if_ such a match succeeds, we know that z _is_ in-fact
+     a small integer, because big integers are being pointed to.
+     and pointers like 0, 1 or 2 do not exist... *)
   (match (i,pl_get_compound ~me cmpnd) with
-   | (0,_) | (2,#is_Compound1) -> None
-   | (1,(`Compound1(_,x) | `Pair(x,_) | `Compound2(_,x,_))) -> Some(x)
-   | (1,(#is_CONS as x)) -> Some(head_of_CONS x)
-   | (2,(#is_CONS as x)) -> Some(tail_of_CONS x)
-   | (2,(`Compound2(_,_,x) | `Pair(_,x))) -> Some(x)
+   | (0,_) | (2,#is_Compound1) -> plTerm_NULL
+   | (1,(`Compound1(_,x) | `Pair(x,_) | `Compound2(_,x,_))) -> x
+   | (1,(#is_CONS as x)) -> head_of_CONS x
+   | (2,(#is_CONS as x)) -> tail_of_CONS x
+   | (2,(`Compound2(_,_,x) | `Pair(_,x))) -> x
    | (_, `CompoundN(_,xs))
-        when z_fits_uint z && i <= Array.length xs ->
-      Some(ARRAY_GET(xs,i-1))
-   | _ when Z.sign z > 0 -> None
+        when z_fits_uint z && i <= Array.length xs -> ARRAY_GET(xs,i-1)
+   | _ when Z.sign z > 0 -> plTerm_NULL
    | _ -> plThrow__error__domain_error__not_less_than_zero ~me index
-  ) |> function | Some(x) -> alt |> plUnify subterm x cc
-                | None    -> alt |> plFail;;
+  ) |> fun x -> x != plTerm_NULL && pl_unify subterm x ctx alt;;
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
 PlainNondetPred_2(Univ,"=..",term,list)
@@ -9768,6 +9764,14 @@ let register_builtin_Dx f_nondet s_det f a =
              pp_imported_from = None;
              pp_list          = [pl_pp_determinism_det] } in
   PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Det((Obj.magic 0),s_det),Built_in(pp));;
+
+let register_builtin_Sx f_nondet s_semidet f a =
+  let pp = { pp_bits          = pl_pp__built_in + pl_pp__static + pl_pp__private;
+             pp_imported_from = None;
+             pp_list          = [pl_pp_determinism_semidet] } in
+  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Semidet((Obj.magic 0),s_semidet),Built_in(pp));;
+
+
 let register_builtin_Nx f_nondet s_nondet f a =
   let pp = { pp_bits          = pl_pp__built_in + pl_pp__static + pl_pp__private;
              pp_imported_from = None;
@@ -9880,13 +9884,14 @@ R_NN_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
 R_NN_2(sort) R_NN_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
 R_NN_2(frozen) R_NN_2(statistics)
 
-R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase) R_NN_3(arg) R_NN_3(functor)
+R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase)
+R_01_3(arg) R_01_3(functor)
+
 R_NN_3(compare) R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
 R_NN_3(call_with_inference_limit) R_NN_3(call_with_depth_limit)
 R_NN_3(findall)
 
 R_NN_3(e_n_repeated)
-
 
 R_NN_4(call) R_NN_4(open) R_NN_4(findnsols)
 

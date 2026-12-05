@@ -339,12 +339,21 @@
 #undef  SemidetPredV_of_SemidetPred_0
 #undef  SemidetPredV_of_SemidetPred_1
 #undef  SemidetPredV_of_SemidetPred_2
-#define SemidetPredV_of_SemidetPred_0(f)  let S_n(f,0) ___args___ ctx alt = \
-                                            Sx_n(f,0)             ctx alt;;
-#define SemidetPredV_of_SemidetPred_1(f)  let S_n(f,1) ___args___ ctx alt = \
-                                            Sx_n(f,1) A(0)        ctx alt;;
-#define SemidetPredV_of_SemidetPred_2(f)  let S_n(f,2) ___args___ ctx alt = \
-                                            Sx_n(f,2) A(0) A(1)   ctx alt;;
+#undef  SemidetPredV_of_SemidetPred_3
+#undef  SemidetPredV_of_SemidetPred_4
+#undef  SemidetPredV_of_SemidetPred_5
+#define SemidetPredV_of_SemidetPred_0(f) \
+  let S_n(f,0) ___args___ ctx alt = Sx_n(f,0) ctx alt;;
+#define SemidetPredV_of_SemidetPred_1(f) \
+  let S_n(f,1) ___args___ ctx alt = Sx_n(f,1) A(0)  ctx alt;;
+#define SemidetPredV_of_SemidetPred_2(f) \
+  let S_n(f,2) ___args___ ctx alt = Sx_n(f,2) A(0) A(1)  ctx alt;;
+#define SemidetPredV_of_SemidetPred_3(f) \
+  let S_n(f,3) ___args___ ctx alt = Sx_n(f,3) A(0) A(1) A(2)  ctx alt;;
+#define SemidetPredV_of_SemidetPred_4(f) \
+  let S_n(f,4) ___args___ ctx alt = Sx_n(f,4) A(0) A(1) A(2) A(3) ctx alt;;
+#define SemidetPredV_of_SemidetPred_5(f) \
+  let S_n(f,5) ___args___ ctx alt = Sx_n(f,5) A(0) A(1) A(2) A(3) A(4)  ctx alt;;
 
 #undef  DetPredV_of_DetPred_0
 #undef  DetPredV_of_DetPred_1
