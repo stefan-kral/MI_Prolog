@@ -40,8 +40,17 @@ let reject fmt = Printf.ksprintf (fun s -> raise (Reject s)) fmt
 
 (* ---------------- runtime support used by generated code ---------------- *)
 
-exception Slow
-let dummy : plTerm = `Nil ()
+exception Not_int       (* int_of: not an integer -> use the built-in *)
+let nil : plTerm = `Nil ()
+
+(* outcome of a synchronous head-unification step (generated code does
+   `open Jit.Status') *)
+module Status = struct
+  type t = Ok          (* unified *)
+         | Fail        (* cannot unify: backtrack *)
+         | Slow        (* undecided here: redo the head on the generic slow path *)
+end
+open Status
 let verbose_ref = ref false
 
 let bind_plain (v:plTerm) (t:plTerm) =
@@ -66,57 +75,69 @@ let occurs_quick (v:plTerm) (t:plTerm) : int =
 
 (* bind an unbound plain var to a term that may contain variables;
    if it might occur in it (and the occurs_check flag cares) -> slow path *)
-let bind_checked (v:plTerm) (t:plTerm) : int =
+let bind_checked (v:plTerm) (t:plTerm) : Status.t =
   if   !plFlag__occurs_check = OC_Skip || occurs_quick v t = 0
-  then (bind_plain v t; 1)
-  else 2
+  then (bind_plain v t; Ok)
+  else Slow
 
 let var_id (t:plTerm) = match t with `V id -> unsafe__int_of_obj id | _ -> -1
 
 (* status of an atomic pattern against a dereffed non-plain-var term *)
-let atomic_status (t:plTerm) (c:plTerm) : int =
+let atomic_status (t:plTerm) (c:plTerm) : Status.t =
   match t with
-  | `AV _ | `Mut _ -> 2
-  | _              -> if plIdenticalTo t c then 1 else 0
+  | `AV _ | `Mut _ -> Slow
+  | _              -> if plIdenticalTo t c then Ok else Fail
 
 (* a compound pattern f/n did not match canonically: same functor in another
    representation (=> slow path decides), attvar (=> slow), else failure *)
-let compound_mismatch (t:plTerm) (f:string) (n:int) : int =
+let compound_mismatch (t:plTerm) (f:string) (n:int) : Status.t =
   match t with
-  | `AV _ | `Mut _    -> 2
-  | #is_callable as c -> if functor_and_arity_of_callable c = (f,n) then 2 else 0
-  | _                 -> 0
+  | `AV _ | `Mut _    -> Slow
+  | #is_callable as c -> if functor_and_arity_of_callable c = (f,n) then Slow else Fail
+  | _                 -> Fail
 
-(* synchronous unification: 1 ok, 0 failure, 2 "take the slow path".
-   Binds plain variables only (trailed); partial bindings before 0/2 are
-   undone by backtracking (0) or redone idempotently by the slow path (2). *)
-let unify_sync (a:plTerm) (b:plTerm) : int =
+(* synchronous unification.  Binds plain variables only (trailed); partial
+   bindings before Fail/Slow are undone by backtracking (Fail) or redone
+   idempotently by the slow path (Slow). *)
+let unify_sync (a:plTerm) (b:plTerm) : Status.t =
   let budget = ref 10_000 in                    (* cyclic terms -> slow path *)
   let rec u a b =
     decr budget;
-    if !budget < 0 then 2 else
+    if !budget < 0 then Slow else
     let a = pl_deref a and b = pl_deref b in
-    if a == b then 1 else
+    if a == b then Ok else
     match a, b with
-    | `V _, `V _          -> if var_id a > var_id b then bind_plain a b else bind_plain b a; 1
-    | `V _, #is_atomic    -> bind_plain a b; 1
-    | #is_atomic, `V _    -> bind_plain b a; 1
+    | `V _, `V _          -> if var_id a > var_id b then bind_plain a b else bind_plain b a; Ok
+    | `V _, #is_atomic    -> bind_plain a b; Ok
+    | #is_atomic, `V _    -> bind_plain b a; Ok
     | `V _, _             -> bind_checked a b
     | _, `V _             -> bind_checked b a
     | (`AV _ | `Mut _), _
-    | _, (`AV _ | `Mut _) -> 2
+    | _, (`AV _ | `Mut _) -> Slow
     | (#is_CONS as x), (#is_CONS as y) ->
-       let r = u (head_of_CONS x) (head_of_CONS y) in
-       if r <> 1 then r else u (tail_of_CONS x) (tail_of_CONS y)
+       (match u (head_of_CONS x) (head_of_CONS y) with
+        | Ok -> u (tail_of_CONS x) (tail_of_CONS y)
+        | r  -> r)
     | (#is_compound as x), (#is_compound as y) ->
        let (f,xs,n) = functor_and_args_and_arity_of_callable (x :> is_callable)
        and (g,ys,m) = functor_and_args_and_arity_of_callable (y :> is_callable) in
-       if f <> g || n <> m then 0 else
-       let rec args i = if i >= n then 1
-                        else let r = u xs.(i) ys.(i) in if r <> 1 then r else args (i+1) in
+       if f <> g || n <> m then Fail else
+       let rec args i = if i >= n then Ok
+                        else match u xs.(i) ys.(i) with Ok -> args (i+1) | r -> r in
        args 0
-    | _ -> if plIdenticalTo a b then 1 else 0 in
+    | _ -> if plIdenticalTo a b then Ok else Fail in
   u a b
+
+(* head argument against a constant: an atomic one (identity), or a ground
+   compound one (unification) *)
+let[@inline] match_atomic (e:plTerm) (c:plTerm) : Status.t =
+  match pl_deref e with
+  | `V _ as v -> bind_plain (v :> plTerm) c; Ok
+  | t         -> atomic_status t c
+let[@inline] match_ground (e:plTerm) (c:plTerm) : Status.t =
+  match pl_deref e with
+  | `V _ as v -> bind_plain (v :> plTerm) c; Ok
+  | t         -> unify_sync t c
 
 (* build [X|Xs] as the engine's body compiler does (compile_copyterm):
    compact `List when the tail is [] or itself a compact list -- the list
@@ -133,7 +154,11 @@ let cons (x:plTerm) (xs:plTerm) : plTerm =
    (=/2, the result of is/2) keep the inlined plUnify. *)
 let[@inline never] unify (x:plTerm) (y:plTerm) cc alt = plUnify x y cc alt
 
-let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Slow
+(* [X1,...,Xn|T] as `Cons cells (hoisted constants) *)
+let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
+  Stdlib.List.fold_right (fun x acc -> (`Cons (x, acc) : plTerm)) xs t
+
+let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not_int
 
 (* ------------------------------ registry ------------------------------- *)
 
@@ -210,8 +235,20 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
 
 let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
 
-let add_const g (ty:string) (expr:string) =
+let comment_safe (s:string) =
+  let b = Stdlib.Buffer.create (Stdlib.String.length s) in
+  Stdlib.String.iteri (fun i c ->
+      Stdlib.Buffer.add_char b c;
+      if (c = '(' || c = '*') && i + 1 < Stdlib.String.length s
+         && ((c = '(' && s.[i+1] = '*') || (c = '*' && s.[i+1] = ')'))
+      then Stdlib.Buffer.add_char b ' ') s;
+  Stdlib.Buffer.contents b
+
+let add_const ?comment g (ty:string) (expr:string) =
   let nm = fresh g "k" in
+  (match comment with
+   | Some c -> Printf.bprintf g.consts "(* %s *)\n" c
+   | None   -> ());
   Printf.bprintf g.consts "let %s : %s = %s\n" nm ty expr; nm
 
 let mod_var g (name:string) =
@@ -249,13 +286,20 @@ let rec ground_expr t : string =
   match pl_deref t with
   | `Nil ()       -> "(`Nil () : plTerm)"
   | `Atom s       -> Printf.sprintf "(`Atom %S : plTerm)" s
-  | `Int z        -> if Z.fits_int z then Printf.sprintf "(plIntTerm (%d))" (Z.to_int z)
+  | `Int z        -> if Z.fits_int z then (let i = Z.to_int z in
+                                          if i < 0 then Printf.sprintf "(plIntTerm (%d))" i
+                                          else Printf.sprintf "(plIntTerm %d)" i)
                      else Printf.sprintf "(plIntTerm_of_z (Z.of_string %S))" (Z.to_string z)
   | `Float f      -> Printf.sprintf "(`Float (Int64.float_of_bits (%LdL)) : plTerm)"
                        (Int64.bits_of_float f)
   | `Chrs(s,i,n)  -> Printf.sprintf "(`Chrs (%S, %d, %d) : plTerm)" s i n
-  | #is_CONS as c -> Printf.sprintf "(`Cons (%s, %s) : plTerm)"
-                       (ground_expr (head_of_CONS c)) (ground_expr (tail_of_CONS c))
+  | #is_CONS as c ->                     (* [X1,...,Xn|T] as Jit.cons_chain *)
+     let rec items acc t = match pl_deref t with
+       | #is_CONS as c -> items (head_of_CONS c :: acc) (tail_of_CONS c)
+       | t             -> (Stdlib.List.rev acc, t) in
+     let (xs, tl) = items [] (c :> plTerm) in
+     Printf.sprintf "(Jit.cons_chain [%s] %s)"
+       (Stdlib.String.concat "; " (Stdlib.List.map ground_expr xs)) (ground_expr tl)
   | #is_compound as c ->
      let (f,args,_) = functor_and_args_and_arity_of_callable (c :> is_callable) in
      Printf.sprintf "((pl_callable %S [| %s |]) :> plTerm)" f
@@ -268,8 +312,11 @@ let rec build g (var : int -> string) t : string =
   if is_var t then var (vid t)
   else if is_ground t then
     (match t with
-     | `Nil () -> "Jit.dummy"
-     | _       -> add_const g "plTerm" (ground_expr t))
+     | `Nil () -> "Jit.nil"
+     | _       ->
+        let txt = pl_writeq_to_string t in
+        let txt = if Stdlib.String.length txt > 70 then Stdlib.String.sub txt 0 66 ^ " ..." else txt in
+        add_const g "plTerm" ~comment:(comment_safe txt) (ground_expr t))
   else match t with
     | #is_CONS as c -> Printf.sprintf "(Jit.cons %s %s)"
                          (build g var (head_of_CONS c)) (build g var (tail_of_CONS c))
@@ -286,71 +333,103 @@ let rec term_vars acc t =
   | #is_compound as c -> Stdlib.Array.fold_left term_vars acc (args_of_callable (c :> is_callable))
   | _                 -> acc
 
-(* ---- synchronous head unification: int-status expressions (1/0/2) ----
-   Head variables live in refs `rvN' (non-escaping => registers);
-   `bound' tracks which ones already hold a value.                          *)
-let rec head_step g (bound : (int, unit) Stdlib.Hashtbl.t) (e:string) (p:plTerm) : string =
+(* ---- synchronous head unification ----
+   Every head argument becomes one step.  A variable seen for the first time
+   simply names its argument (`let vN = aI in').  Any other step is an
+   expression of type Jit.Status.t -- paired with the head variables it binds
+   for the first time, `let st, v1, v0 = <step> in' (ocamlopt compiles such
+   tuples to jumps with arguments; nothing is allocated).  `bound' holds the
+   head variables that already have a name.                                 *)
+type hstep = Alias of int                  (* first occurrence of variable N *)
+           | Step of string * int list     (* status expression, variables it binds *)
+
+let nils k = Stdlib.String.concat ", " (Stdlib.List.init k (fun _ -> "Jit.nil"))
+let vname i = Printf.sprintf "v%d" i
+let vnames vs = Stdlib.String.concat ", " (Stdlib.List.map vname vs)
+(* a status (and the variables bound so far) as the value of a step *)
+let ret st vs = if vs = [] then st else Printf.sprintf "(%s, %s)" st (vnames vs)
+let ret_nils st k = if k = 0 then st else Printf.sprintf "(%s, %s)" st (nils k)
+let multi_line s = Stdlib.String.contains s '\n'
+
+(* sequence steps; `err' gives the code for a failed status `st' *)
+let rec seq ind ~(err:string) (items : (hstep * string) list) (final:string) : string =
+  match items with
+  | [] -> final
+  | (Alias i, e) :: rest ->
+     Printf.sprintf "let %s = %s in\n%s%s" (vname i) e ind (seq ind ~err rest final)
+  | (Step (c, vs), _) :: rest ->
+     let head =
+       if vs = [] && not (multi_line c) then Printf.sprintf "match %s with" c
+       else Printf.sprintf "let %s = %s in\n%smatch st with"
+              (if vs = [] then "st" else "st, " ^ vnames vs) c ind in
+     Printf.sprintf "%s%s | Ok ->\n%s%s" head err ind (seq ind ~err rest final)
+
+let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
     let i = vid p in
-    if Stdlib.Hashtbl.mem bound i
-    then Printf.sprintf "(Jit.unify_sync !rv%d %s)" i e
-    else (Stdlib.Hashtbl.replace bound i (); Printf.sprintf "(rv%d := %s; 1)" i e)
+    if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync %s %s" (vname i) e, [])
+    else (Stdlib.Hashtbl.replace bound i (); Alias i)
   end else match p with
   | `Nil _ | `Atom _ | `Int _ | `Float _ ->
-     let c = build g (fun _ -> assert false) p in
-     Printf.sprintf "(match pl_deref %s with `V _ as v -> Jit.bind_plain (v :> plTerm) %s; 1 \
-                     | t -> Jit.atomic_status t %s)" e c c
+     Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
-     let c = build g (fun _ -> assert false) p in
-     Printf.sprintf "(match pl_deref %s with `V _ as v -> Jit.bind_plain (v :> plTerm) %s; 1 \
-                     | t -> Jit.unify_sync t %s)" e c c
-  | #is_CONS as c ->
-     let h = fresh g "h" and tl = fresh g "t" in
+     Step (Printf.sprintf "Jit.match_ground %s %s" e (build g (fun _ -> assert false) p), [])
+  | #is_CONS | #is_compound ->
      let before = Stdlib.Hashtbl.copy bound in
-     let sh = head_step g bound h (head_of_CONS c) in
-     let st = head_step g bound tl (tail_of_CONS c) in
-     let construct = construct_and_bind g before bound p in
-     Printf.sprintf "(match pl_deref %s with\n\
-                     \  | #is_CONS as c -> let %s = head_of_CONS c and %s = tail_of_CONS c in\n\
-                     \                     let s = %s in if s <> 1 then s else %s\n\
-                     \  | `V _ as v -> %s\n\
-                     \  | `AV _ | `Mut _ -> 2\n\
-                     \  | _ -> 0)" e h tl sh st construct
-  | #is_compound as c ->
-     let (f,args,n) = functor_and_args_and_arity_of_callable (c :> is_callable) in
-     let xs = Stdlib.Array.map (fun _ -> fresh g "x") args in
-     let before = Stdlib.Hashtbl.copy bound in
-     let steps = Stdlib.Array.mapi (fun i a -> head_step g bound xs.(i) a) args in
-     let chain = Stdlib.Array.fold_right
-                   (fun s acc -> Printf.sprintf "let s = %s in if s <> 1 then s else %s" s acc)
-                   steps "1" in
-     let pat = match n, f with
-       | 1, _   -> Printf.sprintf "`Compound1 (%S, %s)" f xs.(0)
-       | 2, "-" -> Printf.sprintf "`Pair (%s, %s)" xs.(0) xs.(1)
-       | 2, _   -> Printf.sprintf "`Compound2 (%S, %s, %s)" f xs.(0) xs.(1)
-       | _      -> Printf.sprintf "`CompoundN (%S, xs) when Array.length xs = %d" f n in
-     let bind_xs = if n <= 2 then "" else
-         Stdlib.String.concat "" (Stdlib.Array.to_list
-                             (Stdlib.Array.mapi (fun i x -> Printf.sprintf "let %s = xs.(%d) in " x i) xs)) in
-     let construct = construct_and_bind g before bound p in
-     Printf.sprintf "(match pl_deref %s with\n\
-                     \  | %s -> %s%s\n\
-                     \  | `V _ as v -> %s\n\
-                     \  | t -> Jit.compound_mismatch t %S %d)" e pat bind_xs chain construct f n
+     let ind' = ind ^ "      " in
+     (* a sub-term: a new variable is named directly, anything else is a step
+        on a fresh name *)
+     let component prefix q =
+       if is_var q && not (Stdlib.Hashtbl.mem bound (vid q))
+       then (Stdlib.Hashtbl.replace bound (vid q) (); (vname (vid q), None))
+       else let x = fresh g prefix in (x, Some (head_step g bound ind' x q)) in
+     let (pat, bind_xs, comps, fn) = match p with
+       | #is_CONS as c ->
+          let (h, hs) = component "h" (head_of_CONS c) in
+          let (t, ts) = component "t" (tail_of_CONS c) in
+          ("#is_CONS as c", Printf.sprintf "let %s = head_of_CONS c and %s = tail_of_CONS c in" h t,
+           [ (hs, h); (ts, t) ], None)
+       | #is_compound as c ->
+          let (f,args,n) = functor_and_args_and_arity_of_callable (c :> is_callable) in
+          let cs = Stdlib.Array.to_list (Stdlib.Array.map (component "x") args) in
+          let xs = Stdlib.List.map fst cs in
+          let x i = Stdlib.List.nth xs i in
+          let pat = match n, f with
+            | 1, _   -> Printf.sprintf "`Compound1 (%S, %s)" f (x 0)
+            | 2, "-" -> Printf.sprintf "`Pair (%s, %s)" (x 0) (x 1)
+            | 2, _   -> Printf.sprintf "`Compound2 (%S, %s, %s)" f (x 0) (x 1)
+            | _      -> Printf.sprintf "`CompoundN (%S, xs) when Array.length xs = %d" f n in
+          let bind_xs = if n <= 2 then "" else
+              Stdlib.String.concat " " (Stdlib.List.mapi (fun i x -> Printf.sprintf "let %s = xs.(%d) in" x i) xs) in
+          (pat, bind_xs, Stdlib.List.map (fun (x, st) -> (st, x)) cs, Some (f, n))
+       | _ -> assert false in
+     let news = Stdlib.List.filter (fun i -> Stdlib.Hashtbl.mem bound i && not (Stdlib.Hashtbl.mem before i))
+                  (Stdlib.List.rev (term_vars [] p)) in
+     let k = Stdlib.List.length news in
+     let steps = Stdlib.List.filter_map (fun (st, x) -> Option.map (fun st -> (st, x)) st) comps in
+     let matched =
+       let b = seq ind' ~err:(Printf.sprintf " (Fail | Slow) as st -> %s" (ret_nils "st" k)) steps (ret "Ok" news) in
+       let b = if bind_xs = "" then b else bind_xs ^ "\n" ^ ind' ^ b in
+       if steps = [] then b else "(" ^ b ^ ")" in
+     (* the var branch: build the pattern from fresh variables and bind it *)
+     let olds = Stdlib.List.exists (fun i -> Stdlib.Hashtbl.mem before i) (term_vars [] p) in
+     let fresh_vs = if news = [] then "" else
+         Printf.sprintf "let %s in "
+           (Stdlib.String.concat " and " (Stdlib.List.map (fun i -> vname i ^ " = plFreshVar ()") news)) in
+     let term = build g vname p in
+     let construct =
+       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked (v :> plTerm) %s" term) news)
+       else Printf.sprintf "%sJit.bind_plain (v :> plTerm) %s; %s" fresh_vs term (ret "Ok" news) in
+     let other = match fn with
+       | None -> Printf.sprintf "| `AV _ | `Mut _ -> %s\n%s  | _ -> %s" (ret_nils "Slow" k) ind (ret_nils "Fail" k)
+       | Some (f, n) -> Printf.sprintf "| t -> %s" (ret_nils (Printf.sprintf "Jit.compound_mismatch t %S %d" f n) k) in
+     Step (Printf.sprintf "match pl_deref %s with\n\
+                           %s  | %s ->\n%s%s\n\
+                           %s  | `V _ as v ->\n%s%s\n\
+                           %s  %s"
+             e ind pat ind' matched ind ind' construct ind other, news)
   | _ -> reject "unsupported head term"
-
-(* var branch of a structured head argument: fresh vars for the variables
-   first bound inside this pattern, build it, bind (occurs check if it
-   contains variables bound before) *)
-and construct_and_bind g before after p =
-  let vs = term_vars [] p in
-  let news = Stdlib.List.filter (fun i -> Stdlib.Hashtbl.mem after i && not (Stdlib.Hashtbl.mem before i)) vs in
-  let olds = Stdlib.List.exists (fun i -> Stdlib.Hashtbl.mem before i) vs in
-  let inits = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "rv%d := plFreshVar (); " i) news) in
-  let term = build g (fun i -> Printf.sprintf "!rv%d" i) p in
-  if olds then Printf.sprintf "(%sJit.bind_checked (v :> plTerm) %s)" inits term
-  else Printf.sprintf "(%sJit.bind_plain (v :> plTerm) %s; 1)" inits term
 
 (* ---- body: CPS expression of type unit, `alt' in scope; k : pl_alt -> unit ---- *)
 let with_k g (k:string) (f : string -> string) =
@@ -450,7 +529,7 @@ and call g ~var ~tail sm (c:is_callable) k =
      (match zexpr g var args.(1) with
       | None   -> generic ~counted:false k
       | Some z -> with_k g k (fun k ->
-                      Printf.sprintf "(match (try Some %s with Jit.Slow -> None) with\n\
+                      Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
                                       \ | Some z -> plUnify %s (plIntTerm_of_z z) %s alt\n\
                                       \ | None -> %s)" z (build g var args.(0)) (flushed k)
                         (generic ~counted:false k)))
@@ -460,7 +539,7 @@ and call g ~var ~tail sm (c:is_callable) k =
      (match zexpr g var args.(0), zexpr g var args.(1) with
       | Some x, Some y ->
          with_k g k (fun k ->
-             Printf.sprintf "(match (try Some (Z.compare %s %s) with Jit.Slow -> None) with\n\
+             Printf.sprintf "(match (try Some (Z.compare %s %s) with Jit.Not_int -> None) with\n\
                              \ | Some c -> if %s then %s alt else plFail alt\n\
                              \ | None -> %s)" x y (Stdlib.List.assoc op cmp_ops) k
                (generic ~counted:false k))
@@ -503,20 +582,13 @@ let unquote_vars (s:string) =             (* 'V12' -> V12 *)
     end else (Stdlib.Buffer.add_char b s.[i]; go (i+1)) in
   go 0; Stdlib.Buffer.contents b
 
-let comment_safe (s:string) =
-  let b = Stdlib.Buffer.create (Stdlib.String.length s) in
-  Stdlib.String.iteri (fun i c ->
-      Stdlib.Buffer.add_char b c;
-      if (c = '(' || c = '*') && i + 1 < Stdlib.String.length s
-         && ((c = '(' && s.[i+1] = '*') || (c = '*' && s.[i+1] = ')'))
-      then Stdlib.Buffer.add_char b ' ') s;
-  Stdlib.Buffer.contents b
-
 let clause_comment ((head, body) : plTerm * plTerm) =
   let t = match pl_deref body with
     | `Atom "true" -> rename_vars head
     | _            -> `Compound2 (":-", rename_vars head, rename_vars body) in
   comment_safe (unquote_vars (pl_writeq_to_string t)) ^ "."
+
+let term_comment t = comment_safe (unquote_vars (pl_writeq_to_string (rename_vars t)))
 
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let n = p.p_a in
@@ -534,31 +606,32 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let var i = Printf.sprintf "v%d" i in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
   let body_vars = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) bvars) in
-  (* fast path *)
-  let bound = Stdlib.Hashtbl.create 8 in
-  let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> head_step g bound (Printf.sprintf "a%d" i) a) head) in
-  let chain = Stdlib.List.fold_right
-                (fun s acc -> Printf.sprintf "let s = %s in if s <> 1 then s else\n    %s" s acc) steps "1" in
-  let refs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let rv%d = ref Jit.dummy in " i) hvars) in
-  let derefs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = !rv%d in " i i) hvars) in
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
   (* the body is a function of the head variables, shared by both paths *)
-  let hparams = Stdlib.String.concat " " (Stdlib.List.map (Printf.sprintf "v%d") hvars) in
+  let hparams = Stdlib.String.concat " " (Stdlib.List.map vname hvars) in
   let body_fn =
     Printf.sprintf "(* body (head variables bound by either path) *)\n\
-                    and %s_body %s (ctx:pl_context) cc alt =\n  %s\n  %s\n"
-      cname hparams body_vars body_s in
-  let call_body = Printf.sprintf "%s_body %s ctx cc alt" cname hparams in
+                    and %s_body %s(ctx:pl_context) cc alt =\n  %s%s\n"
+      cname (if hparams = "" then "" else hparams ^ " ")
+      (if body_vars = "" then "" else body_vars ^ "\n  ") body_s in
+  let call_body = Printf.sprintf "%s_body %s%sctx cc alt" cname hparams (if hparams = "" then "" else " ") in
+  (* fast path: one step per head argument *)
+  let bound = Stdlib.Hashtbl.create 8 in
+  let slow_call = Printf.sprintf "%s_slow %s%sctx cc alt" cname params (if params = "" then "" else " ") in
+  let err = Printf.sprintf "\n  | Fail -> plFail alt | Slow -> %s" slow_call in
+  let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a ->
+                  let e = Printf.sprintf "a%d" i in (head_step g bound "  " e a, e, i, a)) head) in
+  let rec chain = function
+    | [] -> call_body
+    | (st, e, i, a) :: rest ->
+       Printf.sprintf "(* arg %d: %s *)\n  %s" (i+1) (term_comment a)
+         (seq "  " ~err [ (st, e) ] (chain rest)) in
   let fast =
-    Printf.sprintf "(* fast path: synchronous head unification (1 = ok, 0 = fail, 2 = slow path) *)\n\
-                    and %s %s (ctx:pl_context) cc alt =\n\
-                    \  match !pending_wakeups with _ :: _ -> %s_slow %s ctx cc alt | [] ->\n\
-                    \  %s\n\
-                    \  let st = (%s) in\n\
-                    \  if st = 1 then begin\n    %s\n    %s end\n\
-                    \  else if st = 0 then plFail alt\n\
-                    \  else %s_slow %s ctx cc alt\n"
-      cname params cname params refs chain derefs call_body cname params in
+    Printf.sprintf "(* fast path: synchronous head unification; on Slow redo the head generically *)\n\
+                    and %s %s(ctx:pl_context) cc alt =\n\
+                    \  match !pending_wakeups with _ :: _ -> %s | [] ->\n\
+                    \  %s\n"
+      cname (if params = "" then "" else params ^ " ") slow_call (chain steps) in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
@@ -567,8 +640,9 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in
   let slow =
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
-                    and %s_slow %s (ctx:pl_context) cc alt =\n  %s\n  %s\n"
-      cname params hv_fresh slow_head in
+                    and %s_slow %s(ctx:pl_context) cc alt =\n  %s%s\n"
+      cname (if params = "" then "" else params ^ " ")
+      (if hv_fresh = "" then "" else hv_fresh ^ "\n  ") slow_head in
   (cname, fast ^ slow ^ body_fn)
 
 (* "guard clause": head made of distinct variables, body  Test, !, Rest
@@ -643,7 +717,7 @@ let gen_pred g (p:pred) =
         | Some (alias, cond, committed) ->
            (* alt == ctx.cut_parent here: no choicepoint pushed since entry *)
            Printf.sprintf "(match !pending_wakeups with _ :: _ -> %s | [] ->\n\
-                           \   %s(match (try Some (%s) with Jit.Slow -> None) with\n\
+                           \   %s(match (try Some (%s) with Jit.Not_int -> None) with\n\
                            \    | Some true -> %s\n\
                            \    | Some false -> %s\n\
                            \    | None -> %s))"
@@ -671,16 +745,18 @@ let gen_pred g (p:pred) =
             (Stdlib.String.concat " | " (Stdlib.List.map (fun (f,n) ->
                  Printf.sprintf "(%S, %d) -> %s" f n (try_ (pick (( = ) (CFun(f,n)))))) funs))
             (try_ any_only) in
-      Printf.sprintf "match pl_deref a0 with\n\
-                      \  | #is_var -> %s\n\
-                      \  | `Nil _ -> %s\n\
-                      \  | #is_CONS -> %s\n\
-                      \  | `Atom s -> %s\n\
-                      \  | `Int z -> %s\n\
-                      \  | #is_compound as c -> %s\n\
-                      \  | _ -> %s"
-        (try_ (Stdlib.List.map fst cls)) (try_ (pick (( = ) CNil))) (try_ (pick (( = ) CCons)))
-        atom_case int_case fun_case (try_ any_only)
+      (* arms that do what the default does are left out *)
+      let default = try_ any_only in
+      let arms = [ "#is_var", try_ (Stdlib.List.map fst cls);
+                   "`Nil _", try_ (pick (( = ) CNil));
+                   "#is_CONS", try_ (pick (( = ) CCons));
+                   "`Atom s", atom_case;
+                   "`Int z", int_case;
+                   "#is_compound as c", fun_case ] in
+      Printf.sprintf "match pl_deref a0 with\n%s  | _ -> %s"
+        (Stdlib.String.concat "" (Stdlib.List.filter_map (fun (pat, code) ->
+             if code = default then None else Some (Printf.sprintf "  | %s -> %s\n" pat code)) arms))
+        default
     end in
   let header =
     Printf.sprintf "\n(* %s\n   %s:%s/%d\n\n%s\n   %s *)\n"
@@ -779,9 +855,15 @@ let recursive_groups g (code : (string * string) list) : string =
     end in
   Stdlib.List.iter (fun v -> if not (Stdlib.Hashtbl.mem index v) then strong v) names;
   Stdlib.List.rev !comps
-  |> Stdlib.List.mapi (fun i comp ->
-         Printf.sprintf "\nlet rec jit_group%d () = ()\n%s" i
-           (Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.List.assoc v code) comp)))
+  |> Stdlib.List.map (fun comp ->
+         (* every predicate's code is a chain of `and' definitions: the
+            group's first one becomes `let rec' *)
+         let s = Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.List.assoc v code) comp) in
+         let rec find i = if i + 5 > Stdlib.String.length s then None
+                          else if Stdlib.String.sub s i 5 = "\nand " then Some i else find (i+1) in
+         match find 0 with
+         | Some i -> "\n" ^ Stdlib.String.sub s 0 i ^ "\nlet rec " ^ Stdlib.String.sub s (i+5) (Stdlib.String.length s - i - 5)
+         | None   -> s)
   |> Stdlib.String.concat ""
 
 (* generate, compile, load and install a batch; returns rejected predicates *)
@@ -816,7 +898,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         Printf.sprintf "  Jit.install batch %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
           p.p_sm.name p.p_f p.p_a p.p_fn args) preds) in
     let core = Printf.sprintf
-        "[@@@warning \"-a\"]\nopen MI_Pl\n%s\n%s\n"
+        "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\n%s\n%s\n"
         (Stdlib.Buffer.contents g.consts) code in
     let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ core ^ installs)) in
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
