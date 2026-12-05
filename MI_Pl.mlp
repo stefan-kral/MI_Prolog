@@ -705,7 +705,10 @@ and pl_alt = { mutable alt            : pl_alt;
                mutable cont           : pl_cont; }
 and pl_cont = pl_alt -> unit
 and pl_context = { source_module : pl_module; (* sm cp *)
-                   cut_parent    : pl_alt;  }
+                   cut_parent    : pl_alt;
+                   depth         : int;  }   (* call depth: for call_with_depth_limit/3.
+                                                Field 1 (cut_parent) is patched in place
+                                                by UPDATE_CTX: keep the field order. *)
 and pl_args = plTerm array
 and  plNondetPred = pl_context -> pl_cont -> pl_alt ->   unit    (* sm cp cc alt -> unit   *)
 and plSemidetPred = pl_context            -> pl_alt ->   bool    (* sm cp    alt -> bool   *)
@@ -1222,8 +1225,37 @@ type scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *
                    f_run          : unit -> unit; }  (* run Cleanup synchronously *)
 let scc_pending : scc_frame list ref = ref []
 
+(* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
+   every call port (see call_port).  limits_active is false unless some limit
+   frame is active, so the common path is one load and one branch.            *)
+type depth_frame = { df_base             : int;    (* (ctx:pl_context).depth of the frame's call *)
+                     df_limit            : int;
+                     mutable df_max      : int;    (* deepest relative depth seen *)
+                     mutable df_exceeded : bool; }
+let limits_active  = ref false
+let infer_count    = ref 0                        (* counted while limits_active *)
+let infer_deadline = ref max_int                  (* exceeded when count > deadline *)
+let depth_frame : depth_frame option ref = ref None  (* innermost active depth frame *)
+(* backtracking into a choicepoint (a redo) is an inference too, so loops
+   driven by a built-in generator (repeat, between/3, length/2, ...) are
+   caught.  Set once PlEXN exists (see limits_check). *)
+let limits_redo_hook : (unit -> unit) ref = ref (fun () -> ())
+(* > 0 while an internal helper uses a throw-away choicepoint only to undo a
+   trial unification (plUnifiable, dif/2's trial, compile-time hooks): those
+   plFail's are not Prolog redos, and must not raise mid-helper. *)
+let limits_suppressed = ref 0
+let with_limits_suppressed f =
+  incr limits_suppressed;
+  match f () with
+  | v               -> decr limits_suppressed; v
+  | exception e     -> decr limits_suppressed; raise e
+
 let plResetGlobalState () =
-  scc_pending := [];
+  scc_pending    := [];
+  limits_suppressed := 0;
+  limits_active  := false;
+  infer_deadline := max_int;
+  depth_frame    := None;
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
@@ -1284,6 +1316,7 @@ let [@inline always] plFail0 alt =
   plOnlyTrailLT   := alt.alt.next_var_id
 
 let [@inline always] plFail alt =
+  if !limits_active then !limits_redo_hook ();
   plFail0 alt;
   alt.cont alt.alt;;
 
@@ -2781,6 +2814,60 @@ let scc_prune_all () =
               frames |> List.iter ~f:(fun f -> if not f.f_done then begin
                                                   f.f_done <- true; f.f_run () end)
 
+(* ===== call port check for call_with_inference_limit/3, call_with_depth_limit/3 =====
+   `depth' is the (ctx:pl_context).depth the callee will run with.  Counts an inference and
+   raises Inference_limit_exceeded past the deadline; returns false (=> the call
+   fails) if it is deeper than the innermost depth frame allows.  The deepest
+   relative depth is recorded even when it exceeds the limit (as SWI).        *)
+(* as SWI, the overrun is an ordinary Prolog exception, so a catch/3 inside
+   Goal with a matching catcher sees it.  Its recovery then gets a grace of
+   1000 inferences (SWI lifts the limit altogether, so catch(loop,_,loop)
+   runs forever there); the frame restores the real deadline on exit.     *)
+let limits_overrun () =
+  infer_deadline := !infer_count + 1000;
+  raise (PlEXN (`Atom "inference_limit_exceeded"))
+
+let limits_check depth =
+  incr infer_count;
+  if !infer_count > !infer_deadline then limits_overrun ();
+  match !depth_frame with
+  | None   -> true
+  | Some f -> let d = depth - f.df_base in
+              if d > f.df_max then f.df_max <- d;
+              if d > f.df_limit then begin f.df_exceeded <- true; false end else true
+
+let [@inline always] call_port depth = not !limits_active || limits_check depth
+
+let () = limits_redo_hook := (fun () ->
+    if !limits_suppressed = 0 then begin
+        incr infer_count;
+        if !infer_count > !infer_deadline then limits_overrun ()
+      end)
+
+(* NB: inline built-ins have no call port -- like SWI, which compiles them to
+   VM instructions: the semidet fast-path ones (</2, var/1, ...) plus these: *)
+let is_inline_builtin (sm:pl_module) (f,a) =
+  (match (f,a) with
+   | ("=",2) | ("is",2) | ("\\=",2) | ("true",0) -> true   (* NB: fail/0 counts,
+                                       so (repeat, ..., fail) loops are caught *)
+   | _ -> false)
+  && (match ModulePreds.find_opt sm.preds (f,a) with
+      | Some(_,_,_,Built_in _) -> true
+      | _                      -> false)
+
+(* the Goal of a limit frame: depth 1, but not an extra inference (its first
+   predicate call is counted at its own call port)                          *)
+let depth_port depth =
+  match !depth_frame with
+  | None   -> true
+  | Some f -> let d = depth - f.df_base in
+              if d > f.df_max then f.df_max <- d;
+              if d > f.df_limit then begin f.df_exceeded <- true; false end else true
+
+let update_limits_active () =
+  limits_active := (!infer_deadline <> max_int
+                    || (match !depth_frame with None -> false | Some _ -> true))
+
 let prepare_icode_for_execution =
   let rec loop ~me = function
     | I_True           -> fun _   cc alt -> cc alt
@@ -2825,11 +2912,12 @@ let prepare_icode_for_execution =
                                             alt1 |> x ctx (fun _ -> scc_prune alt; plFail alt)
     | I_Call(sm,c) ->
        let (f,args,a) = functor_and_args_and_arity_of_callable c in
+       let counted = not (is_inline_builtin sm (f,a)) in
        let base =
         (match ModulePreds.find_opt sm.preds (f,a) with
          | Some(f_nd,_,_,(Built_in props | General(props,_))) ->
             if props.pp_bits land pl_pp__meta_predicate = 0 then
-              fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt} in
+              fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
                                 !f_nd args ctx cc alt
             else begin
                 (*              Printf.printf "prepare call %s/%d\n" f a;*)
@@ -2841,22 +2929,24 @@ let prepare_icode_for_execution =
                     (*              let margs = args_of_callable x (* (pl_get_callable ~me x) *)
                                     |> Array.map ~f:pl_deref in *)
                     let modul = plAtom sm.name in
-                    fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt} in
+                    fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
                                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                                            else g) bools args in
                                       !f_nd args ctx cc alt
-                 | _ -> fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt} in
+                 | _ -> fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
                                           !f_nd args ctx cc alt)
               end
          | _______________ ->
-            fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt} in
+            fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
                               match ModulePreds.find_opt sm.preds (f,a) with
                               | None             -> alt |> pl__UnknownPredicate ~me f a ctx cc
                               | Some(f_nd,_,_,_) -> alt |> !f_nd args ctx cc) in
        (* wakeup point: once this goal succeeds, run the attributed-variable goals
           its (head-)unifications deferred, before proceeding -- SICStus $wakeup,
           checked at the proceed so a terminal =/2 inside \+ / -> wakes in time. *)
-       fun ctx cc alt -> base ctx (fun alt -> alt |> flush_wakeups cc) alt in
+       fun ctx cc alt -> if   not counted || call_port ((ctx:pl_context).depth + 1)
+                         then base ctx (fun alt -> alt |> flush_wakeups cc) alt
+                         else plFail alt in
   loop;;
 
 let prepare_for_execution ~me ~ctx goal : plNondetPred = (* CTX threading OK? *)
@@ -2876,7 +2966,7 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
     let (sm,goal) = (match ModulePreds.strip_module_opt X(0) with                                         \
                      | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)                \
                      | (None     ,goal) -> (ctx.source_module           ,goal)) in            \
-    let ctx = { source_module = sm; cut_parent = alt } in                                     \
+    let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth } in                  \
     let c = pl0_get_callable ~me goal in \
     let f = functor_of_callable c in \
     let xargs = args_of_callable c in \
@@ -2900,7 +2990,7 @@ let [@inline always] pl__call_1x ~me arg ctx cc alt =
   let (sm,goal) = (match ModulePreds.strip_module_opt arg with
                    | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)
                    | (None     ,goal) -> (ctx.source_module           ,goal)) in
-  let ctx = { source_module = sm; cut_parent = alt } in
+  let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth } in
   let c = pl0_get_nonvar ~me goal in
   alt |> pl__prepare_and_call_1 ~me (c :> plTerm) ctx cc;;
 
@@ -3032,7 +3122,7 @@ let pl_wakeup_delayed =
   let rec loop es cc alt =
     match es with
     | []    -> alt |> cc
-    | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt } in
+    | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt; depth = 0 } in
                alt |> e.g_closure ctx (fun alt -> alt |> loop es cc) in
   fun blocked cc alt -> alt |> loop blocked cc;;
 
@@ -3107,7 +3197,7 @@ let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:p
   | `V _ as v -> pl_maybe_entrail_PlainVar v;
                  pl_overwrite_var v other;
                  alt |> cc
-  | `AV v as x -> let ctx = { source_module = pl_module__user; cut_parent = alt } in
+  | `AV v as x -> let ctx = { source_module = pl_module__user; cut_parent = alt; depth = 0 } in
                   alt |> pl__verify_attributes_2 x other ctx (fun alt -> cc alt);;
 
 (***)
@@ -4934,7 +5024,7 @@ let dump_term x =
   let (f,arity0) = functor_and_arity_of_callable c in\
   let arity = arity0 + n in\
   let args = c |> args_of_callable in\
-  let ctx = { source_module = sm; cut_parent = Obj.magic 0 } in \
+  let ctx = { source_module = sm; cut_parent = Obj.magic 0; depth = 0 } in \
   let f_nd = (match ModulePreds.find_opt sm.preds (f,arity) with\
                     | None -> (* delay exn until 1st use *) fun _ ctx cc alt -> alt |> pl__UnknownPredicate ~me f arity ctx cc \
                    | Some(f_nd,_,_,_) -> !f_nd) in \
@@ -5272,7 +5362,7 @@ let rec plUnify_generic ~occ_chk x1 x2 cc alt =
 
   | ((`AV _ as x), (#is_AttVar | #is_nonvar as y)) | ((#is_nonvar as y), (`AV _ as x)) ->
      if   maybe_do_occurs_check ~occ_chk x y
-     then let ctx = { source_module = pl_module__user; cut_parent = alt } in
+     then let ctx = { source_module = pl_module__user; cut_parent = alt; depth = 0 } in
           alt |> pl__verify_attributes_2 x y ctx (fun alt -> cc alt)
      else alt |> plFail
 
@@ -5689,7 +5779,8 @@ let plUnifiable x y =
  		  alt            = alt; } in
   let alt = alt |> plPushAlt to_unit in
   (try
-    plUnify_generic ~occ_chk:OC_Fail (x:>plTerm) (y:>plTerm) (fun alt -> success := true; plFail alt) alt
+    with_limits_suppressed (fun () ->
+    plUnify_generic ~occ_chk:OC_Fail (x:>plTerm) (y:>plTerm) (fun alt -> success := true; plFail alt) alt)
   with e -> Printf.printf "unifiable: %s\n" (Printexc.to_string e); raise e);
   !success;;
 
@@ -5847,7 +5938,7 @@ end = struct
   (* consult the file at `path' into module `into' *)
   let consult_into ~into path =
     let alt0 = make_alt000 () in
-    let ctx0 = { source_module = into; cut_parent = alt0 } in
+    let ctx0 = { source_module = into; cut_parent = alt0; depth = 0 } in
     !plRef__compile_1 (`Atom path) ctx0 (fun _ -> ()) alt0
 
   let ensure_loaded ~me ~into spec =
@@ -6554,13 +6645,22 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
 
   let run_cleanup_sync () =       (* once(Cleanup) to completion, then undone *)
     let saved_only_trail_lt = !plOnlyTrailLT in
+    (* outside any inference/depth limit: when Goal was aborted by an
+       inference overrun, Cleanup must still be able to run (as SWI) *)
+    let saved_deadline = !infer_deadline and saved_frame = !depth_frame in
+    infer_deadline := max_int; depth_frame := None; update_limits_active ();
+    let restore_limits () = infer_deadline := saved_deadline;
+                            depth_frame    := saved_frame;
+                            update_limits_active () in
     let cp = alt |> plPushAlt (fun _ -> ()) in
     (try run_handling_cut
            (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = cp } (fun _ -> plFail cp))
            cp
-     with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt; raise OutOfTime
+     with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt;
+                       restore_limits (); raise OutOfTime
         | _         -> plFail0 cp);
-    plOnlyTrailLT := saved_only_trail_lt in
+    plOnlyTrailLT := saved_only_trail_lt;
+    restore_limits () in
 
   alt |> pl__call_1 ~me [|setup|] ctx (fun _ ->        (* once(Setup) *)
     let exception Scc_det in
@@ -6600,6 +6700,122 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
 
     innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1);;
 
+(*  call_with_inference_limit/3  ___________________________________  *)
+(* call_with_inference_limit(Goal, Limit, Result), as SWI:
+     Result = !                         Goal succeeded deterministically
+     Result = true                      Goal succeeded leaving choicepoints
+     Result = inference_limit_exceeded  Goal was aborted after Limit
+                                        inferences (bindings undone; det)
+   The budget applies per solution: it is re-armed when backtracking into
+   Goal.  Nested limits: the tightest deadline applies, and the innermost
+   active frame reports the overrun.  An inference is one call port (user
+   predicates and built-ins alike; SWI inlines some built-ins, so exact
+   counts differ).  The overrun is thrown as the Prolog exception
+   inference_limit_exceeded (catch/3 inside Goal can intercept it, as in
+   SWI).  Frame as catch/3: sentinel choicepoint + activation-local
+   exceptions; the outer deadline is restored on exit, and the inner one
+   re-armed on redo via a trail entry.                                      *)
+let pl__get_limit ~me x =
+  match pl_deref x with
+  | #is_var             -> plThrow__error__instantiation_error ~me
+  | `Int z when Z.sign z < 0 -> plThrow__error__domain_error__not_less_than_zero ~me (`Int z)
+  | `Int z              -> if Z.fits_int z then Z.to_int z else max_int / 2
+  | t                   -> plThrow__error__type_error__integer ~me t;;
+
+let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
+  let lim = pl__get_limit ~me limit in
+  let exception Il_det in
+  let exception Il_fail in
+  let alt0 = alt in
+  let outer_deadline = !infer_deadline and outer_frame = !depth_frame in
+  entrail (fun () -> infer_deadline := outer_deadline;        (* backtracking past *)
+                     depth_frame    := outer_frame;           (* the whole frame   *)
+                     update_limits_active ());
+  let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
+  let arm () = d0 := !infer_deadline;
+               infer_deadline := min !infer_deadline (!infer_count + lim);
+               update_limits_active () in
+  let disarm () = infer_deadline := !d0; update_limits_active () in
+  arm ();
+  let active = ref true in                     (* Goal is running (not exited) *)
+  let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
+  let cc1 alt2 =
+    if   alt2 == alt1
+    then raise Il_det
+    else begin disarm ();
+               active := false;
+               entrail (fun () -> active := true; arm ());    (* redo: fresh budget *)
+               alt2 |> plUnify result (`Atom "true") cc
+         end in
+  let rec innerloop ccI altI =
+    try ccI altI with
+    | Il_det  -> disarm ();
+                 alt0 |> plUnify result (`Atom "!") cc
+    | Il_fail -> disarm ();
+                 plFail alt0
+    | PlEXN (`Atom "inference_limit_exceeded") when !active ->
+       plFail0 alt1;                           (* undo Goal's bindings, drop its CPs *)
+       disarm ();
+       alt0 |> plUnify result (`Atom "inference_limit_exceeded") cc
+    | CutTo(lvl,ccn,altn) as e ->
+       if lvl < alt1.depth then raise e else innerloop ccn altn in
+  (* Goal itself is at depth 1, even if it is just `true' *)
+  innerloop (fun alt -> if   depth_port ((ctx:pl_context).depth + 1)
+                        then pl__call_1 ~me [|goal|] ctx cc1 alt
+                        else plFail alt) alt1;;
+
+NondetPred_3(call_with_inference_limit,goal,limit,result)
+  alt |> pl__call_with_inference_limit_3 ~me goal limit result ctx cc;;
+
+(*  call_with_depth_limit/3  _______________________________________  *)
+(* call_with_depth_limit(Goal, Limit, Result), as SWI: a call deeper than
+   Limit (Goal itself is depth 1) fails.  On success Result is the deepest
+   depth reached so far (cumulative over backtracking, including attempts
+   beyond Limit).  If Goal finally fails and the limit was hit, the call
+   succeeds once with Result = depth_limit_exceeded; otherwise it fails.
+   Depth comes from (ctx:pl_context).depth, i.e. the logical nesting of the proof, so it
+   is unaffected by last-call optimisation.  Nested depth limits are
+   independent: the outer one sees the inner call, not its proof.         *)
+let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
+  let lim = pl__get_limit ~me limit in
+  let exception Dl_det in
+  let exception Dl_fail in
+  let alt0 = alt in
+  let outer_deadline = !infer_deadline and outer_frame = !depth_frame in
+  entrail (fun () -> infer_deadline := outer_deadline;
+                     depth_frame    := outer_frame;
+                     update_limits_active ());
+  let f = { df_base = (ctx:pl_context).depth; df_limit = lim; df_max = 0; df_exceeded = false } in
+  let d0 = ref outer_frame in
+  let arm () = d0 := !depth_frame; depth_frame := Some f; update_limits_active () in
+  let disarm () = depth_frame := !d0; update_limits_active () in
+  arm ();
+  let alt1 = alt0 |> plPushAlt (fun _ -> raise Dl_fail) in
+  let cc1 alt2 =
+    if   alt2 == alt1
+    then raise Dl_det
+    else begin disarm ();
+               entrail (fun () -> arm ());                      (* redo *)
+               alt2 |> plUnify result (plIntTerm f.df_max) cc
+         end in
+  let rec innerloop ccI altI =
+    try ccI altI with
+    | Dl_det  -> disarm ();
+                 alt0 |> plUnify result (plIntTerm f.df_max) cc
+    | Dl_fail -> disarm ();
+                 if   f.df_exceeded
+                 then alt0 |> plUnify result (`Atom "depth_limit_exceeded") cc
+                 else plFail alt0
+    | CutTo(lvl,ccn,altn) as e ->
+       if lvl < alt1.depth then raise e else innerloop ccn altn in
+  (* Goal itself is at depth 1, even if it is just `true' *)
+  innerloop (fun alt -> if   depth_port ((ctx:pl_context).depth + 1)
+                        then pl__call_1 ~me [|goal|] ctx cc1 alt
+                        else plFail alt) alt1;;
+
+NondetPred_3(call_with_depth_limit,goal,limit,result)
+  alt |> pl__call_with_depth_limit_3 ~me goal limit result ctx cc;;
+
 NondetPred_3(setup_call_cleanup,setup,goal,cleanup)
   alt |> pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc;;
 
@@ -6637,6 +6853,7 @@ let dif_unifier_vars x y alt : plTerm list option =
   let occ_chk = if !plFlag__occurs_check = OC_Skip then OC_Skip else OC_Fail in
   let result = ref None in
   let cp = alt |> plPushAlt (fun _ -> ()) in       (* unify fails -> just return *)
+  with_limits_suppressed @@ fun () ->
   cp |> plUnify_generic ~occ_chk x y (fun _ ->
       let add v acc = if List.memq v ~set:acc then acc else v :: acc in
       (* NB: binding a PlainVar to a constant may overwrite it IN PLACE, so
@@ -7243,9 +7460,10 @@ let call_hook_capturing ~me ~sm f_arity args ~result =
   let rc   = ref None in
   let alt0 = make_alt000 () in
   let alt1 = alt0 |> plPushAlt (fun _ -> ()) in       (* hook fails => rc stays None *)
+  with_limits_suppressed @@ fun () ->
   run_handling_cut
     (pl__call_if_exists_else_fail ~me f_arity args
-       { source_module = sm; cut_parent = alt1 }
+       { source_module = sm; cut_parent = alt1; depth = 0 }
        (fun _ -> rc := Some (pl_deep_copy result)))
     alt1;
   !rc
@@ -7632,6 +7850,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
          | I_Call(sm,c) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             let make_body_args = make_body_args args in
+            let counted = not (is_inline_builtin sm (f,a)) in
 
             let base =
             (match ModulePreds.find_opt sm.preds (f,a) with
@@ -7643,7 +7862,8 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                  | bools::_ ->
                     let modul = plAtom sm.name in
                     fun env ctx cc alt ->
-                      let ctx = {source_module=sm; cut_parent=alt} in
+                      let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+                      if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
                       let args = make_body_args env in
                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                            else g) bools args in
@@ -7657,13 +7877,16 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                            (*let args_str = call_args_to_string args in *)
                            (* ADD_TO_PROFILING(Printf.sprintf "CALL(%s/%d,%s)" f a args_str);*)
                            let ctx = { cut_parent    = alt;
-                                       source_module = sm } in (* execute body in the right module *)
+                                       source_module = sm;
+                                       depth         = (ctx:pl_context).depth + 1 } in (* execute body in the right module *)
+                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc)
              | _ ->
                 missing := (plModPfxPredIndicator_of_string (plAtom sm.name) f a) :: !missing;
                 let make_body = compile_copyterm (c:>plTerm) in
                 (fun env ctx cc alt ->
-                  let ctx = { cut_parent = alt; source_module = sm } in       (* execute body in the right module *)
+                  (* meta-call: its own I_Call does the call port and depth+1 *)
+                  let ctx = { cut_parent = alt; source_module = sm; depth = (ctx:pl_context).depth } in
                   alt |> pl__call_1 ~me:pred_ind [|(make_body env)|] ctx cc)) in
             (* wakeup point: flush deferred attributed-variable goals once this
                body goal succeeds, before the clause continues -- so a terminal
@@ -9377,6 +9600,7 @@ R_NN_2(frozen) R_NN_2(statistics)
 
 R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase) R_NN_3(arg) R_NN_3(functor)
 R_NN_3(compare) R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
+R_NN_3(call_with_inference_limit) R_NN_3(call_with_depth_limit)
 R_NN_3(findall)
 
 R_NN_3(e_n_repeated)
@@ -9488,6 +9712,8 @@ let add_xMeta_predicate_declaration_for_predicate (m:string) (f:string) (decl:st
   X("catch","0?0")
   X("setup_call_cleanup","000")
   X("call_cleanup","00")
+  X("call_with_inference_limit","0??")
+  X("call_with_depth_limit","0??")
   X("clause",":?")
   X("current_predicate",":")
   X("findall","?0?")
@@ -11021,7 +11247,7 @@ let rec main_loop () =
   let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in
 
   let alt000 = make_alt000 () in
-  let ctx = { source_module = sm; cut_parent = alt000 } in
+  let ctx = { source_module = sm; cut_parent = alt000; depth = 0 } in
   let rt = ref None in
 
   let n_sols = ref 0 in
@@ -11503,7 +11729,7 @@ let main () =
       (try
          let oc  = open_out tmp in output_string oc src; close_out oc;
          let cp  = make_alt000 () in
-         let ctx = { source_module = pl_module__user; cut_parent = cp } in
+         let ctx = { source_module = pl_module__user; cut_parent = cp; depth = 0 } in
          !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) cp
        with e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
                    (Printexc.to_string e));
@@ -11527,7 +11753,7 @@ let main () =
          let goal = rt.read_term in
          let sm = Modules.find !plFlag__typein_module |> get_option ~me:"main startup" in
          let alt000 = make_alt000 () in
-         let ctx = { source_module = sm; cut_parent = alt000 } in
+         let ctx = { source_module = sm; cut_parent = alt000; depth = 0 } in
 
          (* a failed, erroring or malformed --goal exits with a non-zero status
             (useful for scripting); a succeeding goal continues as before. *)
@@ -11543,7 +11769,7 @@ let main () =
   (match !mi_env__miplrc with
    | "" -> mi_maybe_show_info (fun () -> print_remark "  found no .miplrc file")
    | nm -> try let alt000 = make_alt000 () in
-               let ctx000 = { source_module = pl_module__user; cut_parent = alt000 } in
+               let ctx000 = { source_module = pl_module__user; cut_parent = alt000; depth = 0 } in
                (*print_endline "before run..."; *)
                Lib__prolog.plDx__run_1 (plAtom nm) ctx000 alt000;
                (*print_endline "after run..." *)
