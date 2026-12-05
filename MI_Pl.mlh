@@ -329,12 +329,21 @@
 #undef  NondetPredV_of_SemidetPred_0
 #undef  NondetPredV_of_SemidetPred_1
 #undef  NondetPredV_of_SemidetPred_2
+#undef  NondetPredV_of_SemidetPred_3
+#undef  NondetPredV_of_SemidetPred_4
+#undef  NondetPredV_of_SemidetPred_5
 #define NondetPredV_of_SemidetPred_0(f)   let N_n(f,0) ___args___ ctx cc alt = \
                                             alt |> plSucceedIf (Sx_n(f,0) ctx alt) cc
 #define NondetPredV_of_SemidetPred_1(f)   let N_n(f,1) ___args___ ctx cc alt = \
                                             alt |> plSucceedIf (Sx_n(f,1) A(0) ctx alt) cc
 #define NondetPredV_of_SemidetPred_2(f)   let N_n(f,2) ___args___ ctx cc alt = \
                                             alt |> plSucceedIf (Sx_n(f,2) A(0) A(1) ctx alt) cc
+#define NondetPredV_of_SemidetPred_3(f)   let N_n(f,3) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,3) A(0) A(1) A(2) ctx alt) cc
+#define NondetPredV_of_SemidetPred_4(f)   let N_n(f,4) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,4) A(0) A(1) A(2) A(3) ctx alt) cc
+#define NondetPredV_of_SemidetPred_5(f)   let N_n(f,5) ___args___ ctx cc alt = \
+                                            alt |> plSucceedIf (Sx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx alt) cc
 
 #undef  SemidetPredV_of_SemidetPred_0
 #undef  SemidetPredV_of_SemidetPred_1

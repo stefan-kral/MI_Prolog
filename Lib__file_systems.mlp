@@ -87,6 +87,7 @@ end = struct
   (*  current_directory/2  _________________________________________  *)
   NondetPred_2(current_directory,old_dir,new_dir)
     let old_dir = old_dir |> pl_deref_atom ~me in
+    let new_dir = pl_get_atom ~me new_dir in
     let x = Unix.(let src = plCallUNIX ~me ~f:getcwd () in
                   plCallUNIX ~me ~f:chdir new_dir; plAtom src) in
     alt |> plUnify old_dir x cc;;

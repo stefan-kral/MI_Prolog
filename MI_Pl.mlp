@@ -9765,11 +9765,15 @@ let register_builtin_Dx f_nondet s_det f a =
              pp_list          = [pl_pp_determinism_det] } in
   PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Det((Obj.magic 0),s_det),Built_in(pp));;
 
-let register_builtin_Sx f_nondet s_semidet f a =
+(* f_nondet: the CPS form (plN__f_a), f_semidet: the semidet form over an
+   argument array (plS__f_a) -- used by the interpreter's and the JIT's
+   semidet paths --, sx_semidet: the OCaml name of the semidet form with
+   single arguments (plSx__f_a) *)
+let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
   let pp = { pp_bits          = pl_pp__built_in + pl_pp__static + pl_pp__private;
              pp_imported_from = None;
              pp_list          = [pl_pp_determinism_semidet] } in
-  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Semidet((Obj.magic 0),s_semidet),Built_in(pp));;
+  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Semidet(f_semidet,sx_semidet),Built_in(pp));;
 
 
 let register_builtin_Nx f_nondet s_nondet f a =
@@ -9932,12 +9936,6 @@ NondetPredV_of_DetPred_1(bx_delete_file);; register_builtin_Dx plN__bx_delete_fi
 R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
 
 (***)
-
-let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
-  let pp = { pp_bits          = pl_pp__built_in + pl_pp__static + pl_pp__private;
-             pp_imported_from = None;
-             pp_list          = [PP_Determinism("semidet")] } in
-  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Semidet(f_semidet,sx_semidet),Built_in(pp));;
 
 
 (*HEREEE*)

@@ -732,8 +732,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "e2ba85528305b4c0308e94f4a513842a" (fun () ->
-  let batch = "e2ba85528305b4c0308e94f4a513842a" in
+let () = Jit.register "cdaf08b4aa28080acf106cbb32b8b9d7" (fun () ->
+  let batch = "cdaf08b4aa28080acf106cbb32b8b9d7" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

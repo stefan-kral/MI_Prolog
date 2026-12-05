@@ -257,8 +257,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
 and p3_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "6707a3ca047370c4e6aa56b316f623aa" (fun () ->
-  let batch = "6707a3ca047370c4e6aa56b316f623aa" in
+let () = Jit.register "8f910e47cbc98b8da27e19c26c1d85dc" (fun () ->
+  let batch = "8f910e47cbc98b8da27e19c26c1d85dc" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
