@@ -6,7 +6,7 @@ OCAMLOPT_VERSION   := `ocamlopt --version`
 ZARITH := `ocamlfind query zarith`
 
 # Prolog sources embedded into the binary as bootstrap builtins (bagof/setof, ...)
-BOOTSTRAP_PL := bagof_setof.pl
+BOOTSTRAP_PL := bagof_setof.pl builtins_extra.pl
 
 #Lib.%.ml: Lib.%.mlp
 #	cppo -n $< > $@
@@ -37,7 +37,7 @@ bootstrap_prolog.inc.ml: $(BOOTSTRAP_PL)
 	done
 	printf '];;\n' >> $@
 
-MI_Pl.ml: bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard *.mlh)
+MI_Pl.ml: bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard Builtins__*.mlp) $(wildcard *.mlh)
 	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \

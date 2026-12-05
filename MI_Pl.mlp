@@ -4138,7 +4138,8 @@ end = struct
    (1000, XFY, [","]);
    ( 900,  FY, ["\\+"]);
    ( 700, XFX, [  "=";   "==";  "=:="; "=<"; "<" ; "@=<"; "@<" ;
-                "\\="; "\\=="; "=\\=";  ">"; ">="; "@>" ; "@>="; "is"; "=.."]);
+                "\\="; "\\=="; "=\\=";  ">"; ">="; "@>" ; "@>="; "is"; "=..";
+                "=@="; "\\=@=" (* non-ISO: variant, as SWI-Prolog, Scryer *) ]);
    ( 550, XFY, [":"]);
    ( 500, YFX, ["+"; "-"; "/\\"; "\\/"]);
    ( 400, YFX, ["*"; "/"; "//"; "div" (* Cor.2 *); "rem"; "mod"; "<<"; ">>"]);
@@ -9700,6 +9701,12 @@ DetPred_0(jit_status)
     (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
     (Stdlib.Hashtbl.length Jit.counters);;
 
+#include "Builtins__format.mlp"
+
+NondetPredV_of_NondetPred_3(bx_numbervars);; R_Nx(bx_numbervars,"$bx_numbervars",3)
+R_NN_3(format) R_NN_2(term_to_atom) R_NN_3(atom_to_term)
+NondetPredV_of_NondetPred_1(bx_tmp_file);;      R_Nx(bx_tmp_file,"$bx_tmp_file",1)
+NondetPredV_of_NondetPred_2(bx_finish_output);; R_Nx(bx_finish_output,"$bx_finish_output",2)
 
 R_NN_0(repeat)
 
@@ -9766,6 +9773,10 @@ R_Dx_2(set_prolog_flag) R_Dx_2(set_stream_position) R_Dx_2(use_module) R_Dx_2(wr
 R_Dx_2(write_canonical) R_Dx_2(write_term) R_Dx_2(writeq) R_Dx_2(true)
 
 R_Dx_3(write_term) R_Dx_3(op) R_Dx_3(true)
+
+R_Dx_1(format) R_Dx_2(format) R_Dx_1(print) R_Dx_2(print)
+NondetPredV_of_DetPred_1(bx_check_sink);;  register_builtin_Dx plN__bx_check_sink_1  "plDx__bx_check_sink_1"  "$bx_check_sink" 1;;
+NondetPredV_of_DetPred_1(bx_delete_file);; register_builtin_Dx plN__bx_delete_file_1 "plDx__bx_delete_file_1" "$bx_delete_file" 1;;
 
 R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
 

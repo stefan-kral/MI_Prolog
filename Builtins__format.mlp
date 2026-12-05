@@ -1,0 +1,308 @@
+(* ==========================================================================
+   format/1,2,3, print/1,2, term_to_atom/2, atom_to_term/3
+   and the native helpers of with_output_to/2 (bootstrap builtins_extra.pl)
+   ========================================================================== *)
+
+let bx_error ~me (kind:plTerm) : 'a =
+  ignore me;
+  plThrow (`Compound2("error", kind, plFreshVar ()))
+
+let bx_format_error ~me (msg:string) : 'a =
+  bx_error ~me (`Compound1("format", `Atom msg))
+
+let bx_type_error ~me (ty:string) (culprit:plTerm) : 'a =
+  bx_error ~me (`Compound2("type_error", `Atom ty, culprit))
+
+let bx_domain_error ~me (dom:string) (culprit:plTerm) : 'a =
+  bx_error ~me (`Compound2("domain_error", `Atom dom, culprit))
+
+(* as SWI-Prolog: error(format_argument_type(Directive, Arg), _) *)
+let bx_arg_error ~me (d:char) (arg:plTerm) : 'a =
+  bx_error ~me (`Compound2("format_argument_type", `Atom (Stdlib.String.make 1 d), arg))
+
+(* '$bx_numbervars'(?Term, +Start, ?End): bind the (plain) variables of Term,
+   left to right, to '$VAR'(Start), '$VAR'(Start+1), ...; End is the next
+   number.  Attributed variables are left alone.  (For =@= -- the public
+   numbervars/1,3 are in library(terms).) *)
+NondetPred_3(bx_numbervars,t,s,e)
+  let n0 = pl_get_Int63 ~me s in
+  let vars = Stdlib.List.filter (fun v -> match (v :> plTerm) with `V _ -> true | _ -> false)
+               (pl_term_variables t) in
+  let rec loop vs n alt =
+    match vs with
+    | []      -> alt |> plUnify e (plIntTerm n) cc
+    | v :: vs -> alt |> plUnify (v :> plTerm) (`Compound1("$VAR", plIntTerm n)) (loop vs (n+1)) in
+  alt |> loop vars n0;;
+
+(* ---- text of an atom / code list / char list / compact char list ---- *)
+let bx_text ~me (x:plTerm) : string =
+  match pl_deref x with
+  | #is_var           -> plThrow__error__instantiation_error ~me
+  | #is_Nil           -> ""
+  | `Atom s           -> s
+  | `Chrs(s,o,n)      -> Stdlib.String.sub s o n
+  | (`Int _ | `Float _) as n -> pl_get_string_of_number ~me n
+  | #is_CONS as l     -> (match pl_deref (head_of_CONS l) with
+                          | `Int _ -> pl_get_codes ~me (l :> plTerm)
+                          | _      -> pl_get_chars ~me (l :> plTerm))
+  | t                 -> bx_type_error ~me "text" t
+
+(* ---- format/2 directives into a string ---- *)
+let bx_radix (z:Z.t) (base:int) ~(upper:bool) : string =
+  let digits = if upper then "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+               else "0123456789abcdefghijklmnopqrstuvwxyz" in
+  if Z.equal z Z.zero then "0" else begin
+    let b = Z.of_int base in
+    let rec go z acc = if Z.equal z Z.zero then acc
+                       else let (q, r) = Z.div_rem z b in
+                            go q (Stdlib.String.make 1 digits.[Z.to_int r] ^ acc) in
+    (if Z.sign z < 0 then "-" else "") ^ go (Z.abs z) ""
+  end
+
+(* integer with a decimal point N digits from the right, optionally grouped *)
+let bx_int_digits (z:Z.t) (n:int) ~(group:bool) : string =
+  let neg = Z.sign z < 0 in
+  let s = Z.to_string (Z.abs z) in
+  let s = if n > 0 && Stdlib.String.length s <= n
+          then Stdlib.String.make (n + 1 - Stdlib.String.length s) '0' ^ s else s in
+  let len = Stdlib.String.length s in
+  let ip = Stdlib.String.sub s 0 (len - n) and fp = Stdlib.String.sub s (len - n) n in
+  let ip = if not group then ip else begin
+      let b = Stdlib.Buffer.create (Stdlib.String.length ip + 8) in
+      let l = Stdlib.String.length ip in
+      Stdlib.String.iteri (fun i c ->
+          if i > 0 && (l - i) mod 3 = 0 then Stdlib.Buffer.add_char b ',';
+          Stdlib.Buffer.add_char b c) ip;
+      Stdlib.Buffer.contents b
+    end in
+  (if neg then "-" else "") ^ ip ^ (if n > 0 then "." ^ fp else "")
+
+let bx_float_of ~me (x:plTerm) : float =
+  match pl_deref x with
+  | `Int z   -> Z.to_float z
+  | `Float f -> f
+  | #is_var  -> plThrow__error__instantiation_error ~me
+  | t        -> bx_type_error ~me "evaluable" t
+
+let bx_format_to_string ~me (fmt:plTerm) (args:plTerm) : string =
+  let f = bx_text ~me fmt in
+  let args = ref (if pl_is_list args then getList_of_plList ~me args else [args]) in
+  let next_arg () = match !args with
+    | []      -> bx_format_error ~me "not enough arguments"
+    | x :: xs -> args := xs; x in
+  let out = Stdlib.Buffer.create 64 in
+  (* column bookkeeping: start of the current line and of the current
+     column segment, fill points (buffer position, char), last column stop *)
+  let line_start = ref 0 and seg_start = ref 0 and fills = ref [] and last_stop = ref 0 in
+  let emit s =
+    Stdlib.Buffer.add_string out s;
+    match Stdlib.String.rindex_opt s '\n' with
+    | Some i -> line_start := Stdlib.Buffer.length out - (Stdlib.String.length s - i - 1);
+                seg_start := !line_start; fills := []; last_stop := 0
+    | None   -> () in
+  let column_stop target =
+    let len = Stdlib.Buffer.length out in
+    let col = len - !line_start in
+    let pad = target - col in
+    if pad > 0 then begin
+      let seg = Stdlib.Buffer.sub out !seg_start (len - !seg_start) in
+      let fills = Stdlib.List.rev !fills in
+      Stdlib.Buffer.truncate out !seg_start;
+      (match fills with
+       | [] -> Stdlib.Buffer.add_string out seg;
+               Stdlib.Buffer.add_string out (Stdlib.String.make pad ' ')
+       | _  ->
+          let k = Stdlib.List.length fills in
+          let pos = ref 0 in
+          Stdlib.List.iteri (fun i (p, c) ->
+              let p = p - !seg_start in
+              Stdlib.Buffer.add_string out (Stdlib.String.sub seg !pos (p - !pos));
+              let n = pad / k + (if i = k - 1 then pad mod k else 0) in
+              Stdlib.Buffer.add_string out (Stdlib.String.make n c);
+              pos := p) fills;
+          Stdlib.Buffer.add_string out
+            (Stdlib.String.sub seg !pos (Stdlib.String.length seg - !pos)))
+    end;
+    last_stop := (if pad > 0 then target else Stdlib.Buffer.length out - !line_start);
+    seg_start := Stdlib.Buffer.length out;
+    fills := [] in
+  let n = Stdlib.String.length f in
+  let i = ref 0 in
+  while !i < n do
+    let c = f.[!i] in
+    if c <> '~' then begin emit (Stdlib.String.make 1 c); incr i end
+    else begin
+      incr i;
+      if !i >= n then bx_format_error ~me "truncated format specification";
+      (* numeric argument: digits, `*' (from the arguments) or `c (a char) *)
+      let num = ref None and fill_char = ref None in
+      if f.[!i] = '*' then begin
+        (match pl_deref (next_arg ()) with
+         | `Int z when Z.sign z >= 0 && Z.fits_int z -> num := Some (Z.to_int z)
+         | t -> bx_arg_error ~me '*' t);
+        incr i
+      end else if f.[!i] = '`' then begin
+        if !i + 1 >= n then bx_format_error ~me "truncated format specification";
+        fill_char := Some f.[!i + 1];
+        i := !i + 2
+      end else begin
+        let j = !i in
+        while !i < n && f.[!i] >= '0' && f.[!i] <= '9' do incr i done;
+        if !i > j then num := Some (int_of_string (Stdlib.String.sub f j (!i - j)))
+      end;
+      if !i >= n then bx_format_error ~me "truncated format specification";
+      let d = f.[!i] in
+      incr i;
+      let numd dflt = match !num with Some k -> k | None -> dflt in
+      (match d with
+       | '~' -> emit "~"
+       | 'w' -> emit (write_term_to_string ~flags:PlWriteTermFlags.write (next_arg ()))
+       | 'p' -> emit (write_term_to_string ~flags:!PlWriteTermFlags.print (next_arg ()))
+       | 'q' -> emit (write_term_to_string ~flags:PlWriteTermFlags.writeq (next_arg ()))
+       | 'a' -> (match pl_deref (next_arg ()) with
+                 | #is_var -> plThrow__error__instantiation_error ~me
+                 | `Atom s -> emit s
+                 | #is_Nil -> emit "[]"
+                 | (`Int _ | `Float _) as x -> emit (pl_get_string_of_number ~me x)
+                 | t -> bx_arg_error ~me 'a' t)
+       | 'd' | 'D' ->
+          (match pl_deref (next_arg ()) with
+           | `Int z -> emit (bx_int_digits z (numd 0) ~group:(d = 'D'))
+           | #is_var -> plThrow__error__instantiation_error ~me
+           | t -> bx_arg_error ~me d t)
+       | 'f' | 'e' | 'g' ->
+          let x = bx_float_of ~me (next_arg ()) in
+          let p = numd 6 in
+          emit (match d with 'f' -> Printf.sprintf "%.*f" p x
+                           | 'e' -> Printf.sprintf "%.*e" p x
+                           | _   -> Printf.sprintf "%.*g" p x)
+       | 'n' -> for _ = 1 to numd 1 do emit "\n" done
+       | 'c' -> (match pl_deref (next_arg ()) with
+                 | `Int z when Z.fits_int z && Z.sign z >= 0 ->
+                    let b = Stdlib.Buffer.create 4 in
+                    (try Stdlib.Buffer.add_utf_8_uchar b (Uchar.of_int (Z.to_int z))
+                     with Invalid_argument _ -> bx_format_error ~me "~c: not a character code");
+                    let s = Stdlib.Buffer.contents b in
+                    for _ = 1 to numd 1 do emit s done
+                 | t -> bx_arg_error ~me 'c' t)
+       | 'r' | 'R' ->
+          let base = match !num with
+            | Some b when b >= 2 && b <= 36 -> b
+            | _ -> bx_format_error ~me "~r/~R need a radix argument 2..36 (e.g. ~8r)" in
+          (match pl_deref (next_arg ()) with
+           | `Int z -> emit (bx_radix z base ~upper:(d = 'R'))
+           | t -> bx_arg_error ~me d t)
+       | 's' -> emit (bx_text ~me (next_arg ()))
+       | 'i' -> ignore (next_arg ())
+       | 't' -> let ch = match !fill_char, !num with
+                  | Some ch, _ -> ch
+                  | None, Some k when k > 0 && k < 256 -> Char.chr k
+                  | _ -> ' ' in
+                fills := (Stdlib.Buffer.length out, ch) :: !fills
+       | '|' -> column_stop (match !num with
+                             | Some k -> k
+                             | None   -> Stdlib.Buffer.length out - !line_start)
+       | '+' -> column_stop (!last_stop + numd 8)
+       | _   -> bx_error ~me (`Compound2("existence_error", `Atom "format_character",
+                                           `Atom (Stdlib.String.make 1 d))))
+    end
+  done;
+  if !args <> [] then bx_format_error ~me "too many arguments";
+  Stdlib.Buffer.contents out
+
+let bx_write_current_output ~me (s:string) =
+  MARK_DID_IO;
+  let (term,fd,info) = !plCurrentOutput in
+  if info.is_text then output_string fd s
+  else plThrow__error__permission_error__output__binary_stream ~me term
+
+(* unify a sink atom(A) / string(S) / codes(Cs) / codes(Cs,T) / chars(Cs) /
+   chars(Cs,T) with text; None if sink is no such term *)
+let bx_unify_sink (sink:plTerm) (s:string) cc alt : bool =
+  let with_tail ~chars tail =
+    let rec go i acc = if i < 0 then acc
+      else go (i-1) (`Cons ((if chars then plCharTerm_of_char s.[i] else plIntTerm (Char.code s.[i])), acc) : plTerm) in
+    go (Stdlib.String.length s - 1) tail in
+  match pl_deref sink with
+  | `Compound1("atom", a)     -> plUnify a (plAtom s) cc alt; true
+  | `Compound1("string", x)   -> plUnify x (plChars_of_string s) cc alt; true
+  | `Compound1("chars", x)    -> plUnify x (plChars_of_string s) cc alt; true
+  | `Compound1("codes", x)    -> plUnify x (plCodes_of_string s) cc alt; true
+  | `Compound2("chars", x, t) -> plUnify x (with_tail ~chars:true  t) cc alt; true
+  | `Compound2("codes", x, t) -> plUnify x (with_tail ~chars:false t) cc alt; true
+  | _ -> false
+
+let bx_is_sink (sink:plTerm) =
+  match pl_deref sink with
+  | `Compound1(("atom"|"string"|"chars"|"codes"), _) | `Compound2(("chars"|"codes"), _, _) -> true
+  | _ -> false
+
+(* print/1,2: write_term with portray(true), numbervars(true), quoted(true) *)
+DetPred_1(print,x)
+  bx_write_current_output ~me (write_term_to_string ~flags:!PlWriteTermFlags.print x);;
+DetPred_2(print,s_or_a,x)
+  MARK_DID_IO;
+  let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
+  output_string fd (write_term_to_string ~flags:!PlWriteTermFlags.print x);;
+
+DetPred_1(format,f)
+  bx_write_current_output ~me (bx_format_to_string ~me f plNIL);;
+
+DetPred_2(format,f,args)
+  bx_write_current_output ~me (bx_format_to_string ~me f args);;
+
+NondetPred_3(format,sink,f,args)
+  let s = bx_format_to_string ~me f args in
+  if bx_is_sink sink then ignore (bx_unify_sink sink s cc alt)
+  else begin
+    MARK_DID_IO;
+    let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me sink in
+    output_string fd s;
+    cc alt
+  end;;
+
+(* term_to_atom(?Term, ?Atom) *)
+NondetPred_2(term_to_atom,t,a)
+  match pl_deref a with
+  | #is_var ->
+     (match pl_deref t with
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _       -> alt |> plUnify a (plAtom (write_term_to_string ~flags:PlWriteTermFlags.writeq t)) cc)
+  | _ ->
+     let s = bx_text ~me a in
+     let r = read_term_from_string ~me (s ^ " .") in
+     alt |> plUnify t r.read_term cc;;
+
+(* atom_to_term(+Atom, -Term, -Bindings) *)
+NondetPred_3(atom_to_term,a,t,bs)
+  let s = bx_text ~me a in
+  let r = read_term_from_string ~me (s ^ " .") in
+  let bindings = Stdlib.List.fold_left (fun acc (v, name) ->
+                     (`Cons (`Compound2("=", `Atom name, v), acc) : plTerm))
+                   plNIL (Stdlib.List.rev r.variable_names) in
+  alt |> plUnify t r.read_term (fun alt -> alt |> plUnify bs bindings cc);;
+
+(* ---- helpers of with_output_to/2 (bootstrap builtins_extra.pl) ---- *)
+DetPred_1(bx_check_sink,sink)
+  match pl_deref sink with
+  | #is_var -> plThrow__error__instantiation_error ~me
+  | _ when bx_is_sink sink -> ()
+  | t -> bx_type_error ~me "output" t;;
+
+NondetPred_1(bx_tmp_file,f)
+  let name = Filename.temp_file "mipl_out_" ".txt" in
+  alt |> plUnify f (plAtom name) cc;;
+
+DetPred_1(bx_delete_file,f)
+  (try Sys.remove (bx_text ~me f) with Sys_error _ -> ());;
+
+(* read file F as text, delete it, unify the text with Sink *)
+NondetPred_2(bx_finish_output,f,sink)
+  let name = bx_text ~me f in
+  let s = try let ic = open_in_bin name in
+              let n = in_channel_length ic in
+              let s = really_input_string ic n in
+              close_in ic; s
+          with Sys_error _ -> "" in
+  (try Sys.remove name with Sys_error _ -> ());
+  if not (bx_unify_sink sink s cc alt) then bx_domain_error ~me "output_sink" sink;;
