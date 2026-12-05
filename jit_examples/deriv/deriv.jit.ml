@@ -34,10 +34,9 @@ let k27 : plTerm = (plIntTerm 2)
 let k28 : plTerm = (plIntTerm 2)
 (* 2 *)
 let k29 : plTerm = (plIntTerm 2)
-let k30 : Z.t = (Z.of_string "1")
-(* 1 *)
-let k32 : plTerm = (plIntTerm 1)
-let r33 = Jit.find_ref "user" "is" 2
+let o31 = Jit.op2 "-"
+let k32 : is_number = (Jit.num_const (plIntTerm 1))
+let k33 : Z.t = (Z.of_string "1")
 (* 1 *)
 let k41 : plTerm = (plIntTerm 1)
 (* 1 *)
@@ -322,14 +321,14 @@ and p4_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p4_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
   (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
-      (let kk31 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v1) (v2) (v4) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k30) with Jit.Not_int -> None) with
- | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk31 alt | _ -> flush_wakeups kk31 alt) else plFail alt
- | None -> !r33 [| v3; ((pl_callable "-" [| v0; k32 |]) :> plTerm) |] { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk31 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
-      (let kk31 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v1) (v2) (v4) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k30) with Jit.Not_int -> None) with
- | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk31 alt | _ -> flush_wakeups kk31 alt) else plFail alt
- | None -> !r33 [| v3; ((pl_callable "-" [| v0; k32 |]) :> plTerm) |] { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk31 alt) alt))), cp)))
+      (let kk30 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v1) (v2) (v4) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k33) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk30 alt | _ -> flush_wakeups kk30 alt) else plFail alt
+ | None -> let[@inline never] general () = (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = k32 in o31 ~me:Jit.me_is n1 n2) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk30 alt | _ -> flush_wakeups kk30 alt) else plFail alt) in general ()))) alt else raise (CutTo (cp.depth, (fun alt ->
+      (let kk30 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v1) (v2) (v4) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k33) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk30 alt | _ -> flush_wakeups kk30 alt) else plFail alt
+ | None -> let[@inline never] general () = (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = k32 in o31 ~me:Jit.me_is n1 n2) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk30 alt | _ -> flush_wakeups kk30 alt) else plFail alt) in general ()))), cp)))
 
 (* clause 5:  d(-V0,V1,-V2):-!,d(V0,V1,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -655,8 +654,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
 and p5_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "aec6f66c2fb11a224f0c48b2dcbc1e63" (fun () ->
-  let batch = "aec6f66c2fb11a224f0c48b2dcbc1e63" in
+let () = Jit.register "6c515cb118bfd62b8c5eca1225a9e2ea" (fun () ->
+  let batch = "6c515cb118bfd62b8c5eca1225a9e2ea" in
   Jit.install batch "user" "divide10" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "times10" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

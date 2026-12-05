@@ -6177,6 +6177,12 @@ module BasicArithmetic : sig
   val finiteFloat_of_Z : me:plTerm -> Z.t -> float
 
   val eval_expr  : me:plTerm -> plTerm -> is_number
+
+  (* for the JIT: the function of an evaluable functor (None: not one), and
+     the value of a leaf -- the same code eval_expr uses *)
+  val op1 : string -> (me:plTerm -> is_number -> is_number) option
+  val op2 : string -> (me:plTerm -> is_number -> is_number -> is_number) option
+  val num : me:plTerm -> plTerm -> is_number
   val eval_add   : me:plTerm -> plTerm -> plTerm -> is_number
   val eval_mul   : me:plTerm -> plTerm -> plTerm -> is_number
 
@@ -6314,23 +6320,53 @@ end = struct
   #define F(fFUN)         plArithFun_2f  ~me           (Float.fFUN)  x y
   #define I(iFUN)         plArithFun_2i  ~me     iFUN                x y
 
-  let eval_1 ~me (f:string) (x:is_number) : is_number = match f with
-    | "+" -> X_X(Fun.id,Fun.id) | "-" -> X_X(Z.neg,Float.neg) | "round" -> F_I(Float.round)
-    | "\\" -> plArithFun_1_i_to_i ~me z_lognot x | "abs" -> X_X(Z.abs,Float.abs)
-    | "acos" -> FI_F(acos) | "asin" -> FI_F(asin) | "atan" -> FI_F(atan) | "ceiling" -> F_I(ceil)
-    | "cos" -> FI_F(cos) | "exp" -> FI_F(exp) | "float" -> FI_F(Fun.id) | "floor" -> F_I(floor)
-    | "float_fractional_part" -> F_F(fun x -> fst (modf x)) | "truncate" -> F_I(Float.trunc)
-    | "float_integer_part" -> F_F(fun x -> snd (modf x)) | "sin" -> FI_F(sin) | "tan" -> FI_F(tan)
-    | "log" -> FI_F(f_log) | "sign" -> X_X(z_sign,f_sign) | "sqrt" -> FI_F(sqrt)
-    | f -> eval_error ~me f 1;;
+  (* the evaluable functors: ONE definition each.  op1_fn/op2_fn give the
+     function of a name (for an unknown name: one that raises the
+     type_error(evaluable,_)); eval_1/eval_2 (the interpreter) call it right
+     away, the JIT looks it up once, when the code is generated/loaded. *)
+  let op1_fn (f:string) : me:plTerm -> is_number -> is_number = match f with
+    | "+" -> (fun ~me x -> X_X(Fun.id,Fun.id)) | "-" -> (fun ~me x -> X_X(Z.neg,Float.neg))
+    | "round" -> (fun ~me x -> F_I(Float.round))
+    | "\\" -> (fun ~me x -> plArithFun_1_i_to_i ~me z_lognot x)
+    | "abs" -> (fun ~me x -> X_X(Z.abs,Float.abs))
+    | "acos" -> (fun ~me x -> FI_F(acos)) | "asin" -> (fun ~me x -> FI_F(asin))
+    | "atan" -> (fun ~me x -> FI_F(atan)) | "ceiling" -> (fun ~me x -> F_I(ceil))
+    | "cos" -> (fun ~me x -> FI_F(cos)) | "exp" -> (fun ~me x -> FI_F(exp))
+    | "float" -> (fun ~me x -> FI_F(Fun.id)) | "floor" -> (fun ~me x -> F_I(floor))
+    | "float_fractional_part" -> (fun ~me x -> F_F(fun x -> fst (modf x)))
+    | "truncate" -> (fun ~me x -> F_I(Float.trunc))
+    | "float_integer_part" -> (fun ~me x -> F_F(fun x -> snd (modf x)))
+    | "sin" -> (fun ~me x -> FI_F(sin)) | "tan" -> (fun ~me x -> FI_F(tan))
+    | "log" -> (fun ~me x -> FI_F(f_log)) | "sign" -> (fun ~me x -> X_X(z_sign,f_sign))
+    | "sqrt" -> (fun ~me x -> FI_F(sqrt))
+    | f -> (fun ~me _ -> eval_error ~me f 1)
 
-  let eval_2 ~me f x y : is_number = match f with
-    | "**" -> F(pow) | "/" -> F(div) | "atan2" -> F(atan2) | "+" -> FI(add) | "xor" -> I(z_logxor)
-    | "-" -> FI(sub) | "max" -> FI(max) | "min" -> FI(min) | "//" -> I(z_div) | "div" -> I(z_fdiv)
-    | "gcd" -> I(z_gcd) | "lcm" -> I(z_lcm)
-    | "mod" -> I(z_mod) | "rem" -> I(z_rem) | "*" -> FI(mul) | "<<" -> I(z_shl) | ">>" -> I(z_shr)
-    | "/\\" -> I(z_logand) | "\\/" -> I(z_logor) | "^" -> plArithFun_2_Int_Power ~me x y
-    | f -> eval_error ~me f 2;;
+  let op2_fn (f:string) : me:plTerm -> is_number -> is_number -> is_number = match f with
+    | "**" -> (fun ~me x y -> F(pow)) | "/" -> (fun ~me x y -> F(div))
+    | "atan2" -> (fun ~me x y -> F(atan2)) | "+" -> (fun ~me x y -> FI(add))
+    | "xor" -> (fun ~me x y -> I(z_logxor)) | "-" -> (fun ~me x y -> FI(sub))
+    | "max" -> (fun ~me x y -> FI(max)) | "min" -> (fun ~me x y -> FI(min))
+    | "//" -> (fun ~me x y -> I(z_div)) | "div" -> (fun ~me x y -> I(z_fdiv))
+    | "gcd" -> (fun ~me x y -> I(z_gcd)) | "lcm" -> (fun ~me x y -> I(z_lcm))
+    | "mod" -> (fun ~me x y -> I(z_mod)) | "rem" -> (fun ~me x y -> I(z_rem))
+    | "*" -> (fun ~me x y -> FI(mul)) | "<<" -> (fun ~me x y -> I(z_shl))
+    | ">>" -> (fun ~me x y -> I(z_shr)) | "/\\" -> (fun ~me x y -> I(z_logand))
+    | "\\/" -> (fun ~me x y -> I(z_logor)) | "^" -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
+    | f -> (fun ~me _ _ -> eval_error ~me f 2)
+
+  let eval_1 ~me (f:string) (x:is_number) : is_number = op1_fn f ~me x
+  let eval_2 ~me f x y : is_number = op2_fn f ~me x y
+
+  (* the names op1_fn/op2_fn know.  Only an optimization hint for the JIT: a
+     name missing here makes it fall back to the generic is/2, a name too
+     many still raises the right error *)
+  let op1_names = [ "+"; "-"; "round"; "\\"; "abs"; "acos"; "asin"; "atan"; "ceiling"; "cos";
+                    "exp"; "float"; "floor"; "float_fractional_part"; "truncate";
+                    "float_integer_part"; "sin"; "tan"; "log"; "sign"; "sqrt" ]
+  let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min"; "//"; "div"; "gcd";
+                    "lcm"; "mod"; "rem"; "*"; "<<"; ">>"; "/\\"; "\\/"; "^" ]
+  let op1 f = if List.mem f ~set:op1_names then Some (op1_fn f) else None
+  let op2 f = if List.mem f ~set:op2_names then Some (op2_fn f) else None
 
   #define EVAL_Compound2       `Compound2(f,x,y) -> \
                                  (match pl_deref2 x y with                                    \
@@ -6403,6 +6439,13 @@ end = struct
                                           else raise Exit in
     try  loop t
     with Exit -> eval_expr_DAG ~me t;;
+
+  (* a leaf of a compiled expression: a number, else evaluate (a variable
+     bound to an expression at run time, pi, an error) *)
+  let num ~me (t:plTerm) : is_number =
+    match pl_deref t with
+    | #is_number as n -> n
+    | t               -> eval_expr ~me t
 
   #undef EVAL_COMPOUND2
   #undef EVAL_PAIR

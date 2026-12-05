@@ -155,6 +155,20 @@ let cons (x:plTerm) (xs:plTerm) : plTerm =
    (=/2, the result of is/2) keep the inlined plUnify. *)
 let[@inline never] unify (x:plTerm) (y:plTerm) cc alt = plUnify x y cc alt
 
+(* compiled arithmetic: the evaluator's own function of an evaluable functor
+   (looked up once, when a plugin is loaded), and the value of a leaf *)
+let op1 (f:string) = match BasicArithmetic.op1 f with
+  | Some g -> g | None -> failwith ("Jit.op1: " ^ f)
+let op2 (f:string) = match BasicArithmetic.op2 f with
+  | Some g -> g | None -> failwith ("Jit.op2: " ^ f)
+let num_const (t:plTerm) : is_number = match t with
+  | #is_number as n -> n | _ -> invalid_arg "Jit.num_const"
+(* the context terms of the built-ins, so that errors are the same *)
+let me_is  = k__is_2
+let me_cmp = function
+  | "<"  -> k__Arith_LT_2  | ">"  -> k__Arith_GT_2  | "=<" -> k__Arith_LEQ_2
+  | ">=" -> k__Arith_GEQ_2 | "=:=" -> k__Arith_EQ_2 | _    -> k__Arith_NEQ_2
+
 (* [X1,...,Xn|T] as `Cons cells (hoisted constants) *)
 let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
   Stdlib.List.fold_right (fun x acc -> (`Cons (x, acc) : plTerm)) xs t
@@ -276,6 +290,15 @@ let ref_var g (sm:pl_module) (f:string) (a:int) =
      let v = fresh g "r" in
      Stdlib.Hashtbl.replace g.refs key v;
      Printf.bprintf g.consts "let %s = Jit.find_ref %S %S %d\n" v sm.name f a; v
+
+(* the evaluator function of an evaluable functor, hoisted (one per batch) *)
+let arith_op_var g (n:int) (f:string) =
+  let key = ("\000arith", f, n) in
+  match Stdlib.Hashtbl.find_opt g.refs key with
+  | Some v -> v
+  | None   -> let v = fresh g "o" in
+              Stdlib.Hashtbl.replace g.refs key v;
+              Printf.bprintf g.consts "let %s = Jit.op%d %S\n" v n f; v
 
 (* the semidet implementation of a built-in, hoisted (one per batch) *)
 let semidet_var g (sm:pl_module) (f:string) (a:int) =
@@ -517,6 +540,30 @@ let rec zexpr g (var : int -> string) e : string option =
   | `Compound1("-",a) -> Option.map (Printf.sprintf "(Z.neg %s)") (zexpr g var a)
   | _ -> None
 
+(* is_number expression for an arithmetic expression: the evaluator's
+   functions called directly, no term built, no lookup by name at run time.
+   Arguments are evaluated left to right (let-bound), as eval_expr does.
+   A leaf that is not an evaluable compound goes through BasicArithmetic.num
+   (a number, else eval_expr: a variable bound to an expression at run
+   time, pi, the errors). *)
+let rec nexpr g (var : int -> string) (me:string) e : string =
+  let e = pl_deref e in
+  let leaf t = Printf.sprintf "(BasicArithmetic.num ~me:%s %s)" me t in
+  let bin f x y =
+    let o = arith_op_var g 2 f in
+    Printf.sprintf "(let n1 = %s in let n2 = %s in %s ~me:%s n1 n2)"
+      (nexpr g var me x) (nexpr g var me y) o me in
+  if is_var e then leaf (var (vid e))
+  else match e with
+  | `Int _ | `Float _ ->
+     add_const g "is_number" (Printf.sprintf "(Jit.num_const %s)" (ground_expr e))
+  | `Compound1(f,x) when BasicArithmetic.op1 f <> None ->
+     let o = arith_op_var g 1 f in
+     Printf.sprintf "(let n1 = %s in %s ~me:%s n1)" (nexpr g var me x) o me
+  | `Compound2(f,x,y) when BasicArithmetic.op2 f <> None -> bin f x y
+  | `Pair(x,y) -> bin "-" x y
+  | _ -> leaf (build g var e)
+
 let cmp_ops = [ "<", "c < 0"; ">", "c > 0"; "=<", "c <= 0"; ">=", "c >= 0";
                 "=:=", "c = 0"; "=\\=", "c <> 0" ]
 
@@ -610,25 +657,40 @@ and call g ~var ~tail sm (c:is_callable) k =
      if tail then Printf.sprintf "(if %s then %s alt else plFail alt)" u k
      else with_k g k (fun k -> Printf.sprintf "(if %s then %s else plFail alt)" u (then_flushed k))
   | "is", 2 when is_inline_builtin sm (f,a) ->
-     (match zexpr g var args.(1) with
-      | None   -> generic ~counted:false k
-      | Some z -> with_k g k (fun k ->
-                      Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
-                                      \ | Some z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
-                                      \ | None -> %s)" z (build g var args.(0))
-                        (if tail then k ^ " alt" else then_flushed k)
-                        (generic ~counted:false k)))
+     (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
+     let lhs = build g var args.(0) in
+     with_k g k (fun k ->
+         let go = if tail then k ^ " alt" else then_flushed k in
+         let compiled =
+           Printf.sprintf "(let n = %s in if pl_unify %s (n :> plTerm) ctx alt then %s else plFail alt)"
+             (nexpr g var "Jit.me_is" args.(1)) lhs go in
+         match zexpr g var args.(1) with
+         | None   -> compiled
+         | Some z ->
+            (* the general case out of line: keeps the hot function small *)
+            Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
+                            \ | Some z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
+                            \ | None -> let[@inline never] general () = %s in general ())" z lhs go compiled)
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops
                && (match ModulePreds.find_opt sm.preds (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
-     (match zexpr g var args.(0), zexpr g var args.(1) with
-      | Some x, Some y ->
-         with_k g k (fun k ->
-             Printf.sprintf "(match (try Some (Z.compare %s %s) with Jit.Not_int -> None) with\n\
-                             \ | Some c -> if %s then %s alt else plFail alt\n\
-                             \ | None -> %s)" x y (Stdlib.List.assoc op cmp_ops) k
-               (fallback ~counted:false k))
-      | _ -> fallback ~counted:false k)
+     (* 1. integers on Z.t; 2. the evaluator's functions and its comparison
+        (the right side is evaluated first, as in the built-in) *)
+     with_k g k (fun k ->
+         let me = Printf.sprintf "(Jit.me_cmp %S)" op in
+         let me_v = add_const g "plTerm" me in
+         let rel = match op with "<" -> "(<)" | ">" -> "(>)" | "=<" -> "(<=)" | ">=" -> "(>=)"
+                               | "=:=" -> "(=)" | _ -> "(<>)" in
+         let compiled =
+           Printf.sprintf "(let n2 = %s in let n1 = %s in\n\
+                           \  if BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2 then %s alt else plFail alt)"
+             (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel k in
+         match zexpr g var args.(0), zexpr g var args.(1) with
+         | Some x, Some y ->
+            Printf.sprintf "(match (try Some (Z.compare %s %s) with Jit.Not_int -> None) with\n\
+                            \ | Some c -> if %s then %s alt else plFail alt\n\
+                            \ | None -> let[@inline never] general () = %s in general ())" x y (Stdlib.List.assoc op cmp_ops) k compiled
+         | _ -> compiled)
   | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
 
 (* ------------------------- predicates & clauses ------------------------- *)

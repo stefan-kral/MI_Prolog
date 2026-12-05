@@ -83,14 +83,12 @@ let k56 : plTerm = (Jit.cons_chain [(Jit.cons_chain [(`Atom "a" : plTerm); (`Ato
 let k57 : plTerm = (Jit.cons_chain [(`Atom "m" : plTerm); (`Atom "i" : plTerm)] (`Nil () : plTerm))
 (* [[a,m,i]] *)
 let k58 : plTerm = (Jit.cons_chain [(Jit.cons_chain [(`Atom "a" : plTerm); (`Atom "m" : plTerm); (`Atom "i" : plTerm)] (`Nil () : plTerm))] (`Nil () : plTerm))
-let k59 : Z.t = (Z.of_string "1")
-(* 1 *)
-let k61 : plTerm = (plIntTerm 1)
-let r62 = Jit.find_ref "user" "is" 2
-let k63 : Z.t = (Z.of_string "0")
-(* 0 *)
-let k65 : plTerm = (plIntTerm 0)
-let s66 = Jit.find_semidet "user" ">" 2
+let o60 = Jit.op2 "-"
+let k61 : is_number = (Jit.num_const (plIntTerm 1))
+let k62 : Z.t = (Z.of_string "1")
+let k64 : plTerm = (Jit.me_cmp ">")
+let k65 : is_number = (Jit.num_const (plIntTerm 0))
+let k66 : Z.t = (Z.of_string "0")
 (* [m,u,i,i,u] *)
 let k69 : plTerm = (Jit.cons_chain [(`Atom "m" : plTerm); (`Atom "u" : plTerm); (`Atom "i" : plTerm); (`Atom "i" : plTerm); (`Atom "u" : plTerm)] (`Nil () : plTerm))
 (* [m,u,i,i,u] *)
@@ -665,14 +663,15 @@ and p6_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p6_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in let v5 = plFreshVar () in 
-  (let kk64 = (fun alt ->
-      (let kk60 = (fun alt ->
+  (let kk63 = (fun alt ->
+      (let kk59 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v4) (v5) (v2) { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v3) (v4) (v0) { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v1) k59) with Jit.Not_int -> None) with
- | Some z -> if pl_unify v5 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk60 alt | _ -> flush_wakeups kk60 alt) else plFail alt
- | None -> !r62 [| v5; ((pl_callable "-" [| v1; k61 |]) :> plTerm) |] { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk60 alt) alt))) in (match (try Some (Z.compare (Jit.int_of v1) k63) with Jit.Not_int -> None) with
- | Some c -> if c > 0 then kk64 alt else plFail alt
- | None -> (if s66 [| v1; k65 |] ctx alt then (match !pending_wakeups with [] -> kk64 alt | _ -> flush_wakeups kk64 alt) else plFail alt)))
+      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v3) (v4) (v0) { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v1) k62) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v5 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk59 alt | _ -> flush_wakeups kk59 alt) else plFail alt
+ | None -> let[@inline never] general () = (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = k61 in o60 ~me:Jit.me_is n1 n2) in if pl_unify v5 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk59 alt | _ -> flush_wakeups kk59 alt) else plFail alt) in general ()))) in (match (try Some (Z.compare (Jit.int_of v1) k66) with Jit.Not_int -> None) with
+ | Some c -> if c > 0 then kk63 alt else plFail alt
+ | None -> let[@inline never] general () = (let n2 = k65 in let n1 = (BasicArithmetic.num ~me:k64 v1) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k64 n1 (>) n2 then kk63 alt else plFail alt) in general ()))
 
 
 (* ==========================================================================
@@ -732,8 +731,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "da292cf0e1694c60d7c97deb8664554c" (fun () ->
-  let batch = "da292cf0e1694c60d7c97deb8664554c" in
+let () = Jit.register "37e467f9dfffd7ce120f35e4b9e6e43e" (fun () ->
+  let batch = "37e467f9dfffd7ce120f35e4b9e6e43e" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

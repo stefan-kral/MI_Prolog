@@ -6,10 +6,9 @@ let k1 : plTerm = (plIntTerm 0)
 (* 0 *)
 let k2 : plTerm = (plIntTerm 0)
 let m3 = Jit.module_ "user"
-let k4 : Z.t = (Z.of_string "1")
-(* 1 *)
-let k6 : plTerm = (plIntTerm 1)
-let r7 = Jit.find_ref "user" "is" 2
+let o5 = Jit.op2 "-"
+let k6 : is_number = (Jit.num_const (plIntTerm 1))
+let k7 : Z.t = (Z.of_string "1")
 let s9 = Jit.find_semidet "user" "arg" 3
 let k11 : Z.t = (Z.of_string "0")
 (* 1 *)
@@ -6577,10 +6576,10 @@ and p0_c1_body v0 v1 v2 (ctx:pl_context) cc alt =
   (let kk10 = (fun alt ->
       (let kk8 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p9 (v5) (v4) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk5 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v3) (v1) (v2) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k4) with Jit.Not_int -> None) with
- | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk5 alt | _ -> flush_wakeups kk5 alt) else plFail alt
- | None -> !r7 [| v3; ((pl_callable "-" [| v0; k6 |]) :> plTerm) |] { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk5 alt) alt))) alt) alt else plFail alt)) in (if s9 [| v0; v2; v4 |] ctx alt then (match !pending_wakeups with [] -> kk8 alt | _ -> flush_wakeups kk8 alt) else plFail alt))) in (if s9 [| v0; v1; v5 |] ctx alt then (match !pending_wakeups with [] -> kk10 alt | _ -> flush_wakeups kk10 alt) else plFail alt))
+      (let kk4 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v3) (v1) (v2) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k7) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt
+ | None -> let[@inline never] general () = (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = k6 in o5 ~me:Jit.me_is n1 n2) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt) in general ()))) alt) alt else plFail alt)) in (if s9 [| v0; v2; v4 |] ctx alt then (match !pending_wakeups with [] -> kk8 alt | _ -> flush_wakeups kk8 alt) else plFail alt))) in (if s9 [| v0; v1; v5 |] ctx alt then (match !pending_wakeups with [] -> kk10 alt | _ -> flush_wakeups kk10 alt) else plFail alt))
 
 (* ==========================================================================
    user:rewrite/2
@@ -6988,8 +6987,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (let kk785 = (fun alt ->
       (if pl_unify v0 k783 ctx alt then cc alt else plFail alt)) in (if pl_unify v2 k784 ctx alt then (match !pending_wakeups with [] -> kk785 alt | _ -> flush_wakeups kk785 alt) else plFail alt))) in (if pl_unify v3 k786 ctx alt then (match !pending_wakeups with [] -> kk787 alt | _ -> flush_wakeups kk787 alt) else plFail alt))) in (if pl_unify v4 k788 ctx alt then (match !pending_wakeups with [] -> kk789 alt | _ -> flush_wakeups kk789 alt) else plFail alt))) in (if pl_unify v1 k790 ctx alt then (match !pending_wakeups with [] -> kk791 alt | _ -> flush_wakeups kk791 alt) else plFail alt))
 
-let () = Jit.register "b9873c7ab1c9cfad38c1d227d0f2a980" (fun () ->
-  let batch = "b9873c7ab1c9cfad38c1d227d0f2a980" in
+let () = Jit.register "ed2d5152e11a74257139b5b7b1444fe3" (fun () ->
+  let batch = "ed2d5152e11a74257139b5b7b1444fe3" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

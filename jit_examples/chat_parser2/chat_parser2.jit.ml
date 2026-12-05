@@ -2783,10 +2783,9 @@ let k1549 : plTerm = (`Atom "sin" : plTerm)
 let k1550 : plTerm = (plIntTerm 1)
 (* sin *)
 let k1551 : plTerm = (`Atom "sin" : plTerm)
-let k1552 : Z.t = (Z.of_string "1")
-(* 1 *)
-let k1553 : plTerm = (plIntTerm 1)
-let r1554 = Jit.find_ref "user" ">" 2
+let k1552 : plTerm = (Jit.me_cmp ">")
+let k1553 : is_number = (Jit.num_const (plIntTerm 1))
+let k1554 : Z.t = (Z.of_string "1")
 (* plu *)
 let k1555 : plTerm = (`Atom "plu" : plTerm)
 (* plu *)
@@ -4555,9 +4554,10 @@ and p115_c1_slow a0 a1 (ctx:pl_context) cc alt =
   Jit.unify a0 v0 (fun alt -> Jit.unify a1 k1556 (fun alt -> flush_wakeups (fun alt -> p115_c1_body v0 ctx cc alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p115_c1_body v0 (ctx:pl_context) cc alt =
-  (match (try Some (Z.compare (Jit.int_of v0) k1552) with Jit.Not_int -> None) with
+  (match (try Some (Z.compare (Jit.int_of v0) k1554) with Jit.Not_int -> None) with
  | Some c -> if c > 0 then cc alt else plFail alt
- | None -> !r1554 [| v0; k1553 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt)
+ | None -> let[@inline never] general () = (let n2 = k1553 in let n1 = (BasicArithmetic.num ~me:k1552 v0) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k1552 n1 (>) n2 then cc alt else plFail alt) in general ())
 
 
 (* ==========================================================================
@@ -18694,8 +18694,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
 and p135_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "b9008135bd2ee4caa314080664b7d9c1" (fun () ->
-  let batch = "b9008135bd2ee4caa314080664b7d9c1" in
+let () = Jit.register "154dd8a84c45a0c24424abbe50da51d2" (fun () ->
+  let batch = "154dd8a84c45a0c24424abbe50da51d2" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

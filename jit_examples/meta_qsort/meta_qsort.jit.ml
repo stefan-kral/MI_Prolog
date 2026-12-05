@@ -61,7 +61,7 @@ let k75 : plTerm = (`Atom "true" : plTerm)
 let k76 : plTerm = (`Atom "true" : plTerm)
 (* true *)
 let k77 : plTerm = (`Atom "true" : plTerm)
-let r78 = Jit.find_ref "user" "=<" 2
+let k78 : plTerm = (Jit.me_cmp "=<")
 
 
 
@@ -489,7 +489,8 @@ and p6_c1_slow a0 (ctx:pl_context) cc alt =
 and p6_c1_body v1 v0 (ctx:pl_context) cc alt =
   (match (try Some (Z.compare (Jit.int_of v1) (Jit.int_of v0)) with Jit.Not_int -> None) with
  | Some c -> if c <= 0 then cc alt else plFail alt
- | None -> !r78 [| v1; v0 |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt)
+ | None -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k78 v0) in let n1 = (BasicArithmetic.num ~me:k78 v1) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k78 n1 (<=) n2 then cc alt else plFail alt) in general ())
 
 
 (* ==========================================================================
@@ -909,8 +910,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
 and p5_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "612f1b47af6e3eedd459df51fcf87b9d" (fun () ->
-  let batch = "612f1b47af6e3eedd459df51fcf87b9d" in
+let () = Jit.register "c609390fc66cc8f0c4b942ce8b76c826" (fun () ->
+  let batch = "c609390fc66cc8f0c4b942ce8b76c826" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

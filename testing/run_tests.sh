@@ -60,7 +60,8 @@ else
            testing/regr_clpz_fixes.pl \
            testing/regr_writeq_ops.pl \
            testing/regr_format.pl \
-           testing/regr_semidet_unify.pl"
+           testing/regr_semidet_unify.pl \
+           testing/regr_jit_arith.pl"
     XFAIL_FILES=""
 fi
 
