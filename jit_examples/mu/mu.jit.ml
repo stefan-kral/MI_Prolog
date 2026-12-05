@@ -669,10 +669,10 @@ and p6_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
       (let kk60 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v4) (v5) (v2) { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v3) (v4) (v0) { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v1) k59) with Jit.Not_int -> None) with
- | Some z -> plUnify v5 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk60 alt) alt
+ | Some z -> if pl_unify v5 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk60 alt | _ -> flush_wakeups kk60 alt) else plFail alt
  | None -> !r62 [| v5; ((pl_callable "-" [| v1; k61 |]) :> plTerm) |] { source_module = m23; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk60 alt) alt))) in (match (try Some (Z.compare (Jit.int_of v1) k63) with Jit.Not_int -> None) with
  | Some c -> if c > 0 then kk64 alt else plFail alt
- | None -> (if s66 [| v1; k65 |] ctx alt then kk64 alt else plFail alt)))
+ | None -> (if s66 [| v1; k65 |] ctx alt then (match !pending_wakeups with [] -> kk64 alt | _ -> flush_wakeups kk64 alt) else plFail alt)))
 
 
 (* ==========================================================================
@@ -732,8 +732,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "b1305e5df37c2ed3509291fc737424a2" (fun () ->
-  let batch = "b1305e5df37c2ed3509291fc737424a2" in
+let () = Jit.register "e2ba85528305b4c0308e94f4a513842a" (fun () ->
+  let batch = "e2ba85528305b4c0308e94f4a513842a" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

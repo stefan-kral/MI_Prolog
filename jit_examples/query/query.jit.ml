@@ -1463,12 +1463,12 @@ and p4_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (match (try Some (Z.compare (Jit.int_of v5) (Jit.int_of v4)) with Jit.Not_int -> None) with
  | Some c -> if c < 0 then cc alt else plFail alt
  | None -> !r204 [| v5; v4 |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt)) in (match (try Some (Z.mul k205 (Jit.int_of v3)) with Jit.Not_int -> None) with
- | Some z -> plUnify v4 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk206 alt) alt
+ | Some z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk206 alt | _ -> flush_wakeups kk206 alt) else plFail alt
  | None -> !r3 [| v4; ((pl_callable "*" [| k207; v3 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk206 alt) alt))) in (match (try Some (Z.mul k208 (Jit.int_of v1)) with Jit.Not_int -> None) with
- | Some z -> plUnify v5 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk209 alt) alt
+ | Some z -> if pl_unify v5 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk209 alt | _ -> flush_wakeups kk209 alt) else plFail alt
  | None -> !r3 [| v5; ((pl_callable "*" [| k210; v1 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk209 alt) alt))) in (match (try Some (Z.compare (Jit.int_of v1) (Jit.int_of v3)) with Jit.Not_int -> None) with
  | Some c -> if c > 0 then kk211 alt else plFail alt
- | None -> (if s212 [| v1; v3 |] ctx alt then kk211 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
+ | None -> (if s212 [| v1; v3 |] ctx alt then (match !pending_wakeups with [] -> kk211 alt | _ -> flush_wakeups kk211 alt) else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -1524,8 +1524,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
 and p5_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "a8a6b45a7d1a6e6357526cd2a74fc0d5" (fun () ->
-  let batch = "a8a6b45a7d1a6e6357526cd2a74fc0d5" in
+let () = Jit.register "cbdcb7a4c426122c934125d2f3241667" (fun () ->
+  let batch = "cbdcb7a4c426122c934125d2f3241667" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

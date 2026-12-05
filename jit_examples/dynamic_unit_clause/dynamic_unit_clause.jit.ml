@@ -8,16 +8,16 @@ let r3 = Jit.find_ref "user" "retractall" 1
 (* [14,89,37,43,33,41,95,98,32,36,86,72,97,18,29,23,40,39,61,80,26,99 ... *)
 let k4 : plTerm = (Jit.cons_chain [(plIntTerm 14); (plIntTerm 89); (plIntTerm 37); (plIntTerm 43); (plIntTerm 33); (plIntTerm 41); (plIntTerm 95); (plIntTerm 98); (plIntTerm 32); (plIntTerm 36); (plIntTerm 86); (plIntTerm 72); (plIntTerm 97); (plIntTerm 18); (plIntTerm 29); (plIntTerm 23); (plIntTerm 40); (plIntTerm 39); (plIntTerm 61); (plIntTerm 80); (plIntTerm 26); (plIntTerm 99); (plIntTerm 15); (plIntTerm 51); (plIntTerm 45); (plIntTerm 1); (plIntTerm 17); (plIntTerm 52); (plIntTerm 46); (plIntTerm 57); (plIntTerm 70); (plIntTerm 81); (plIntTerm 34); (plIntTerm 35); (plIntTerm 87); (plIntTerm 92); (plIntTerm 49); (plIntTerm 21); (plIntTerm 96); (plIntTerm 8); (plIntTerm 56); (plIntTerm 3); (plIntTerm 100); (plIntTerm 9); (plIntTerm 4); (plIntTerm 63); (plIntTerm 11); (plIntTerm 50); (plIntTerm 67); (plIntTerm 42); (plIntTerm 75); (plIntTerm 90); (plIntTerm 38); (plIntTerm 22); (plIntTerm 79); (plIntTerm 24); (plIntTerm 73); (plIntTerm 48); (plIntTerm 10); (plIntTerm 82); (plIntTerm 88); (plIntTerm 6); (plIntTerm 5); (plIntTerm 20); (plIntTerm 93); (plIntTerm 62); (plIntTerm 13); (plIntTerm 60); (plIntTerm 69); (plIntTerm 64); (plIntTerm 31); (plIntTerm 47); (plIntTerm 83); (plIntTerm 27); (plIntTerm 84); (plIntTerm 58); (plIntTerm 19); (plIntTerm 77); (plIntTerm 71); (plIntTerm 30); (plIntTerm 85); (plIntTerm 66); (plIntTerm 44); (plIntTerm 65); (plIntTerm 25); (plIntTerm 76); (plIntTerm 12); (plIntTerm 94); (plIntTerm 28); (plIntTerm 54); (plIntTerm 53); (plIntTerm 68); (plIntTerm 2); (plIntTerm 91); (plIntTerm 7); (plIntTerm 55); (plIntTerm 16); (plIntTerm 78); (plIntTerm 59); (plIntTerm 74)] (`Nil () : plTerm))
 (* 'Foo' *)
-let k5 : plTerm = (`Atom "Foo" : plTerm)
-let r6 = Jit.find_ref "user" "assertz" 1
+let k6 : plTerm = (`Atom "Foo" : plTerm)
+let r7 = Jit.find_ref "user" "assertz" 1
 (* 42 *)
-let k7 : plTerm = (plIntTerm 42)
+let k8 : plTerm = (plIntTerm 42)
 (* 31 *)
-let k8 : plTerm = (plIntTerm 31)
-let r9 = Jit.find_ref "user" "is" 2
+let k9 : plTerm = (plIntTerm 31)
+let r10 = Jit.find_ref "user" "is" 2
 (* 'Foo' *)
-let k10 : plTerm = (`Atom "Foo" : plTerm)
-let r11 = Jit.find_ref "user" "dynamic_clause" 3
+let k11 : plTerm = (`Atom "Foo" : plTerm)
+let r12 = Jit.find_ref "user" "dynamic_clause" 3
 
 
 
@@ -73,8 +73,8 @@ and p2_c1_slow a0 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p2_c1_body v1 v0 (ctx:pl_context) cc alt =
   let v2 = plFreshVar () in 
-  !r9 [| v2; ((pl_callable "mod" [| ((pl_callable "+" [| v1; k7 |]) :> plTerm); k8 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then !r6 [| ((pl_callable "dynamic_clause" [| v1; k5; v2 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+  !r10 [| v2; ((pl_callable "mod" [| ((pl_callable "+" [| v1; k8 |]) :> plTerm); k9 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r7 [| ((pl_callable "dynamic_clause" [| v1; k6; v2 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt
 
 
@@ -102,10 +102,10 @@ and p0_c0_slow a0 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p0_c0_body v0 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in let v3 = plFreshVar () in let v2 = plFreshVar () in let v1 = plFreshVar () in 
-  plUnify v1 k4 (fun alt -> flush_wakeups (fun alt ->
+  (let kk5 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then !r3 [| ((pl_callable "dynamic_clause" [| v2; v3; v4 |]) :> plTerm) |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v1) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      plUnify v0 k1 cc alt) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt
+      (if pl_unify v0 k1 ctx alt then cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) in (if pl_unify v1 k4 ctx alt then (match !pending_wakeups with [] -> kk5 alt | _ -> flush_wakeups kk5 alt) else plFail alt))
 
 
 (* ==========================================================================
@@ -173,7 +173,7 @@ and p4_c1_slow a0 a1 (ctx:pl_context) cc alt =
   Jit.unify a0 (Jit.cons v3 v2) (fun alt -> Jit.unify a1 (Jit.cons v1 v0) (fun alt -> flush_wakeups (fun alt -> p4_c1_body v3 v2 v1 v0 ctx cc alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p4_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
-  (if not !limits_active || limits_check (ctx.depth + 1) then !r11 [| v3; k10; v1 |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+  (if not !limits_active || limits_check (ctx.depth + 1) then !r12 [| v3; k11; v1 |] { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v2) (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
 
 
@@ -230,8 +230,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
 and p3_c0_body v0 (ctx:pl_context) cc alt =
   (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "29ef1e3e195d5a75a08939d58ea60d88" (fun () ->
-  let batch = "29ef1e3e195d5a75a08939d58ea60d88" in
+let () = Jit.register "833a1416609aabdaed7e9b7d749608e7" (fun () ->
+  let batch = "833a1416609aabdaed7e9b7d749608e7" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

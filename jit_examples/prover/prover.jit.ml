@@ -822,11 +822,11 @@ and p8_c1 a0 (ctx:pl_context) cc alt =
   (* arg 1: fs([V2&V1|V0],V3,V4,V5) *)
   let st, v2, v1, v0, v3, v4, v5 = match pl_deref a0 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
-        (let x92 = xs.(0) in let v3 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
-        let st, v2, v1, v0 = match pl_deref x92 with
+        (let x93 = xs.(0) in let v3 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
+        let st, v2, v1, v0 = match pl_deref x93 with
           | #is_CONS as c ->
-              (let h93 = head_of_CONS c and v0 = tail_of_CONS c in
-              let st, v2, v1 = match pl_deref h93 with
+              (let h94 = head_of_CONS c and v0 = tail_of_CONS c in
+              let st, v2, v1 = match pl_deref h94 with
                 | `Compound2 ("&", v2, v1) ->
                     (Ok, v2, v1)
                 | `V _ as v ->
@@ -855,10 +855,10 @@ and p8_c1_body v2 v1 v0 v3 v4 v5 (ctx:pl_context) cc alt =
   let v7 = plFreshVar () in let v6 = plFreshVar () in let v8 = plFreshVar () in 
   (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v2) (v8) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v1) (v6) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      plUnify v7 ((pl_callable "fs" [| v0; v3; v4; v5 |]) :> plTerm) (fun alt -> flush_wakeups (fun alt ->
+      (let kk92 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v8) (v1) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v8) (v6) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v2) (v6) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt) alt) alt else plFail alt)) alt) alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v2) (v6) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) in (if pl_unify v7 ((pl_callable "fs" [| v0; v3; v4; v5 |]) :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk92 alt | _ -> flush_wakeups kk92 alt) else plFail alt))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -1214,8 +1214,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
 and p9_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "f3ad30faa2df6580ed79a8a6052ac87b" (fun () ->
-  let batch = "f3ad30faa2df6580ed79a8a6052ac87b" in
+let () = Jit.register "05c1b2270bbb503145c8a17254bf0ff1" (fun () ->
+  let batch = "05c1b2270bbb503145c8a17254bf0ff1" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

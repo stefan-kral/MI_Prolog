@@ -534,6 +534,10 @@ and call g ~var ~tail sm (c:is_callable) k =
      clause goes on (as aux_compile_body): e.g. clpz propagation must run
      before a following \+ / -> decides *)
   let flushed k = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
+  (* continue with k after a semidet test that may have bound attributed
+     variables (=/2): run the goals it woke first.  k must be a name. *)
+  let then_flushed k =
+    Printf.sprintf "(match !pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k in
   (* a semidet built-in (var/1, ==/2, @</2, ...) in a non-tail position is
      called as a test: no continuation closure, no wakeup flush (it binds
      nothing), no call port -- exactly as the interpreter's I_And/I_IfThen/
@@ -546,20 +550,24 @@ and call g ~var ~tail sm (c:is_callable) k =
                    | _ -> false) in
   let semidet_call k =
     let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
-    with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s alt else plFail alt)"
-                           (semidet_var g sm f a) args_s k) in
+    with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s else plFail alt)"
+                           (semidet_var g sm f a) args_s (then_flushed k)) in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   match f, a with
   | "true", 0 -> Printf.sprintf "%s alt" k
   | "=", 2 when is_inline_builtin sm (f,a) ->
-     Printf.sprintf "plUnify %s %s %s alt" (build g var args.(0)) (build g var args.(1)) (flushed k)
+     (* semidet unification: no continuation closure *)
+     let u = Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)) in
+     if tail then Printf.sprintf "(if %s then %s alt else plFail alt)" u k
+     else with_k g k (fun k -> Printf.sprintf "(if %s then %s else plFail alt)" u (then_flushed k))
   | "is", 2 when is_inline_builtin sm (f,a) ->
      (match zexpr g var args.(1) with
       | None   -> generic ~counted:false k
       | Some z -> with_k g k (fun k ->
                       Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
-                                      \ | Some z -> plUnify %s (plIntTerm_of_z z) %s alt\n\
-                                      \ | None -> %s)" z (build g var args.(0)) (flushed k)
+                                      \ | Some z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
+                                      \ | None -> %s)" z (build g var args.(0))
+                        (if tail then k ^ " alt" else then_flushed k)
                         (generic ~counted:false k)))
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops
                && (match ModulePreds.find_opt sm.preds (f,a) with

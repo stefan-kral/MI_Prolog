@@ -59,7 +59,8 @@ else
            testing/regr_ite_trail.pl \
            testing/regr_clpz_fixes.pl \
            testing/regr_writeq_ops.pl \
-           testing/regr_format.pl"
+           testing/regr_format.pl \
+           testing/regr_semidet_unify.pl"
     XFAIL_FILES=""
 fi
 

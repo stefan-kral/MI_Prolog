@@ -92,7 +92,7 @@ and p0_c1_body v1 v0 v2 v3 v4 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v2) (v3) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v2) (v3) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)), cp)))) in (match (try Some (Z.compare (Jit.int_of v1) (Jit.int_of v2)) with Jit.Not_int -> None) with
  | Some c -> if c <= 0 then kk2 alt else plFail alt
- | None -> (if s3 [| v1; v2 |] ctx alt then kk2 alt else plFail alt)))
+ | None -> (if s3 [| v1; v2 |] ctx alt then (match !pending_wakeups with [] -> kk2 alt | _ -> flush_wakeups kk2 alt) else plFail alt)))
 
 (* clause 2:  partition([V1|V0],V2,V3,[V1|V4]):-partition(V0,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -257,8 +257,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
 and p3_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "e7a93a05a0abf0cc508c9c398c9119d0" (fun () ->
-  let batch = "e7a93a05a0abf0cc508c9c398c9119d0" in
+let () = Jit.register "6707a3ca047370c4e6aa56b316f623aa" (fun () ->
+  let batch = "6707a3ca047370c4e6aa56b316f623aa" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

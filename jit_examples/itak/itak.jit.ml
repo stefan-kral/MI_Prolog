@@ -145,8 +145,8 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| ((pl_callable "tak" [| v7; v0; v1; v6 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| ((pl_callable "tak" [| v4; v5; v6; v3 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
-let () = Jit.register "f3daccb9d5d61d33f9f46ac9c0d12786" (fun () ->
-  let batch = "f3daccb9d5d61d33f9f46ac9c0d12786" in
+let () = Jit.register "c9cd476ee4ec23b59dbbb9320a718e09" (fun () ->
+  let batch = "c9cd476ee4ec23b59dbbb9320a718e09" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

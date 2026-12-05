@@ -527,7 +527,7 @@ and p0_c0_slow a0 (ctx:pl_context) cc alt =
 and p0_c0_body v0 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in 
   (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v1) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let alt1 = alt in let alt = plPushAlt (fun alt -> cc alt) alt1 in (let kk3 = (fun _ -> scc_prune alt1; let alt = alt1 in (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v1) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if s4 [| v1 |] ctx alt then kk3 alt else plFail alt)))) alt) alt else plFail alt)
+      (let alt1 = alt in let alt = plPushAlt (fun alt -> cc alt) alt1 in (let kk3 = (fun _ -> scc_prune alt1; let alt = alt1 in (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v1) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if s4 [| v1 |] ctx alt then (match !pending_wakeups with [] -> kk3 alt | _ -> flush_wakeups kk3 alt) else plFail alt)))) alt) alt else plFail alt)
 
 (* ==========================================================================
    user:interpret/2
@@ -568,7 +568,7 @@ and p1_c0_body v1 v0 (ctx:pl_context) cc alt =
   (let kk5 = (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
       plFail alt) alt else raise (CutTo (cp.depth, (fun alt ->
-      plFail alt), cp)))) in (if s6 [| v1 |] ctx alt then kk5 alt else plFail alt))
+      plFail alt), cp)))) in (if s6 [| v1 |] ctx alt then (match !pending_wakeups with [] -> kk5 alt | _ -> flush_wakeups kk5 alt) else plFail alt))
 
 (* clause 1:  interpret((V2,V1),V0):-!,interpret(V2,V3),(nonvar(V3)->V0=(V3,V1);interpret(V1,V0)). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -595,9 +595,9 @@ and p1_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
   let v3 = plFreshVar () in 
   (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v2) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let alt7 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt7 in (let kk8 = (fun _ -> scc_prune alt7; let alt = alt7 in plUnify v0 ((pl_callable "," [| v3; v1 |]) :> plTerm) cc alt) in (if s4 [| v3 |] ctx alt then kk8 alt else plFail alt)))) alt) alt else plFail alt)) alt else raise (CutTo (cp.depth, (fun alt ->
+      (let alt7 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt7 in (let kk8 = (fun _ -> scc_prune alt7; let alt = alt7 in (if pl_unify v0 ((pl_callable "," [| v3; v1 |]) :> plTerm) ctx alt then cc alt else plFail alt)) in (if s4 [| v3 |] ctx alt then (match !pending_wakeups with [] -> kk8 alt | _ -> flush_wakeups kk8 alt) else plFail alt)))) alt) alt else plFail alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v2) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let alt7 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt7 in (let kk8 = (fun _ -> scc_prune alt7; let alt = alt7 in plUnify v0 ((pl_callable "," [| v3; v1 |]) :> plTerm) cc alt) in (if s4 [| v3 |] ctx alt then kk8 alt else plFail alt)))) alt) alt else plFail alt)), cp)))
+      (let alt7 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt7 in (let kk8 = (fun _ -> scc_prune alt7; let alt = alt7 in (if pl_unify v0 ((pl_callable "," [| v3; v1 |]) :> plTerm) ctx alt then cc alt else plFail alt)) in (if s4 [| v3 |] ctx alt then (match !pending_wakeups with [] -> kk8 alt | _ -> flush_wakeups kk8 alt) else plFail alt)))) alt) alt else plFail alt)), cp)))
 
 (* clause 2:  interpret((V2;V1),V0):-!,interpret_disjunction(V2,V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -713,7 +713,7 @@ and p1_c6_body v1 v0 (ctx:pl_context) cc alt =
   (let kk19 = (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
       plFail alt) alt else raise (CutTo (cp.depth, (fun alt ->
-      plFail alt), cp)))) in (if s20 [| v1 |] ctx alt then kk19 alt else plFail alt))
+      plFail alt), cp)))) in (if s20 [| v1 |] ctx alt then (match !pending_wakeups with [] -> kk19 alt | _ -> flush_wakeups kk19 alt) else plFail alt))
 
 (* clause 7:  interpret(V1,V0):-is_built_in(V1),!,interpret_built_in(V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -796,8 +796,8 @@ and p7_c0_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in 
   (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v4) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
-      (let alt82 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt82 in (let kk83 = (fun _ -> scc_prune alt82; let alt = alt82 in plUnify v3 ((pl_callable "->" [| v4; v0 |]) :> plTerm) cc alt) in (if s4 [| v4 |] ctx alt then kk83 alt else plFail alt)))) alt else raise (CutTo (cp.depth, (fun alt ->
-      (let alt82 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt82 in (let kk83 = (fun _ -> scc_prune alt82; let alt = alt82 in plUnify v3 ((pl_callable "->" [| v4; v0 |]) :> plTerm) cc alt) in (if s4 [| v4 |] ctx alt then kk83 alt else plFail alt)))), cp)))) alt) alt else plFail alt)
+      (let alt82 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt82 in (let kk83 = (fun _ -> scc_prune alt82; let alt = alt82 in (if pl_unify v3 ((pl_callable "->" [| v4; v0 |]) :> plTerm) ctx alt then cc alt else plFail alt)) in (if s4 [| v4 |] ctx alt then (match !pending_wakeups with [] -> kk83 alt | _ -> flush_wakeups kk83 alt) else plFail alt)))) alt else raise (CutTo (cp.depth, (fun alt ->
+      (let alt82 = alt in let alt = plPushAlt (fun alt -> (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt82 in (let kk83 = (fun _ -> scc_prune alt82; let alt = alt82 in (if pl_unify v3 ((pl_callable "->" [| v4; v0 |]) :> plTerm) ctx alt then cc alt else plFail alt)) in (if s4 [| v4 |] ctx alt then (match !pending_wakeups with [] -> kk83 alt | _ -> flush_wakeups kk83 alt) else plFail alt)))), cp)))) alt) alt else plFail alt)
 
 (* clause 1:  interpret_disjunction((V1->V0),V2,V3):-!,interpret(V2,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -919,8 +919,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
 and p5_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "1da8721840bd23cd6e041f440e5b1755" (fun () ->
-  let batch = "1da8721840bd23cd6e041f440e5b1755" in
+let () = Jit.register "159930288acdd55d3622460c4fa68675" (fun () ->
+  let batch = "159930288acdd55d3622460c4fa68675" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

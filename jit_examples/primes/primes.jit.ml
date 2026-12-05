@@ -6,20 +6,20 @@ let m1 = Jit.module_ "user"
 let k2 : plTerm = (plIntTerm 2)
 (* 2 *)
 let k3 : plTerm = (plIntTerm 2)
-let k4 : Z.t = (Z.of_string "0")
+let k5 : Z.t = (Z.of_string "0")
 (* 0 *)
-let k5 : plTerm = (plIntTerm 0)
-let s7 = Jit.find_semidet "user" "=\\=" 2
-(* 98 *)
-let k9 : plTerm = (plIntTerm 98)
+let k6 : plTerm = (plIntTerm 0)
+let s8 = Jit.find_semidet "user" "=\\=" 2
 (* 98 *)
 let k10 : plTerm = (plIntTerm 98)
-let k11 : Z.t = (Z.of_string "98")
-let k12 : Z.t = (Z.of_string "1")
+(* 98 *)
+let k11 : plTerm = (plIntTerm 98)
+let k12 : Z.t = (Z.of_string "98")
+let k13 : Z.t = (Z.of_string "1")
 (* 1 *)
-let k14 : plTerm = (plIntTerm 1)
-let r15 = Jit.find_ref "user" "is" 2
-let s17 = Jit.find_semidet "user" "=<" 2
+let k15 : plTerm = (plIntTerm 1)
+let r16 = Jit.find_ref "user" "is" 2
+let s18 = Jit.find_semidet "user" "=<" 2
 
 
 
@@ -83,12 +83,12 @@ and p2_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p2_c1_body v0 v2 v1 v3 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in 
-  (let kk6 = (fun alt ->
+  (let kk7 = (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
-      plUnify v3 (Jit.cons v2 v4) (fun alt -> flush_wakeups (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) (v1) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt else raise (CutTo (cp.depth, (fun alt ->
-      plUnify v3 (Jit.cons v2 v4) (fun alt -> flush_wakeups (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) (v1) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt), cp)))) in (if s7 [| ((pl_callable "mod" [| v2; v0 |]) :> plTerm); k5 |] ctx alt then kk6 alt else plFail alt))
+      (let kk4 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) (v1) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if pl_unify v3 (Jit.cons v2 v4) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt))) alt else raise (CutTo (cp.depth, (fun alt ->
+      (let kk4 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) (v1) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if pl_unify v3 (Jit.cons v2 v4) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt))), cp)))) in (if s8 [| ((pl_callable "mod" [| v2; v0 |]) :> plTerm); k6 |] ctx alt then (match !pending_wakeups with [] -> kk7 alt | _ -> flush_wakeups kk7 alt) else plFail alt))
 
 (* clause 2:  remove(V0,[V2|V1],V3):-remove(V0,V1,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -169,8 +169,8 @@ and p3_c1 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: [V1|V0] *)
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
-        (let h8 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.unify_sync v1 h8 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        (let h9 = head_of_CONS c and v0 = tail_of_CONS c in
+        match Jit.unify_sync v1 h9 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
         (Ok, v0))
     | `V _ as v ->
         let v0 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v0), v0)
@@ -212,8 +212,8 @@ and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 3: [V0|V2] *)
   let st, v2 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h18 = head_of_CONS c and v2 = tail_of_CONS c in
-        match Jit.unify_sync v0 h18 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        (let h19 = head_of_CONS c and v2 = tail_of_CONS c in
+        match Jit.unify_sync v0 h19 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
         (Ok, v2))
     | `V _ as v ->
         let v2 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v0 v2), v2)
@@ -229,18 +229,18 @@ and p5_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p5_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
   let v3 = plFreshVar () in 
-  (let kk16 = (fun alt ->
+  (let kk17 = (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
-      (let kk13 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.add (Jit.int_of v0) k12) with Jit.Not_int -> None) with
- | Some z -> plUnify v3 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk13 alt) alt
- | None -> !r15 [| v3; ((pl_callable "+" [| v0; k14 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk13 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
-      (let kk13 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.add (Jit.int_of v0) k12) with Jit.Not_int -> None) with
- | Some z -> plUnify v3 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk13 alt) alt
- | None -> !r15 [| v3; ((pl_callable "+" [| v0; k14 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk13 alt) alt))), cp)))) in (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
- | Some c -> if c <= 0 then kk16 alt else plFail alt
- | None -> (if s17 [| v0; v1 |] ctx alt then kk16 alt else plFail alt)))
+      (let kk14 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.add (Jit.int_of v0) k13) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk14 alt | _ -> flush_wakeups kk14 alt) else plFail alt
+ | None -> !r16 [| v3; ((pl_callable "+" [| v0; k15 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk14 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
+      (let kk14 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.add (Jit.int_of v0) k13) with Jit.Not_int -> None) with
+ | Some z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk14 alt | _ -> flush_wakeups kk14 alt) else plFail alt
+ | None -> !r16 [| v3; ((pl_callable "+" [| v0; k15 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk14 alt) alt))), cp)))) in (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
+ | Some c -> if c <= 0 then kk17 alt else plFail alt
+ | None -> (if s18 [| v0; v1 |] ctx alt then (match !pending_wakeups with [] -> kk17 alt | _ -> flush_wakeups kk17 alt) else plFail alt)))
 
 (* clause 1:  integers(V0,V1,[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -330,7 +330,7 @@ and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
 let rec p4 a0 (ctx:pl_context) cc alt =
   match pl_deref a0 with
   | #is_var -> p4_c0 a0 ctx cc alt
-  | `Int z -> if Z.equal z k11 then p4_c0 a0 ctx cc alt else plFail alt
+  | `Int z -> if Z.equal z k12 then p4_c0 a0 ctx cc alt else plFail alt
   | _ -> plFail alt
 
 (* clause 0:  data(98). *)
@@ -338,18 +338,18 @@ let rec p4 a0 (ctx:pl_context) cc alt =
 and p4_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: 98 *)
-  match Jit.match_atomic a0 k9 with
+  match Jit.match_atomic a0 k10 with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 ctx cc alt | Ok ->
   p4_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k10 (fun alt -> flush_wakeups (fun alt -> p4_c0_body ctx cc alt) alt) alt
+  Jit.unify a0 k11 (fun alt -> flush_wakeups (fun alt -> p4_c0_body ctx cc alt) alt) alt
 (* body (head variables bound by either path) *)
 and p4_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "2f2ba23e6c35145634d82d759bef0c46" (fun () ->
-  let batch = "2f2ba23e6c35145634d82d759bef0c46" in
+let () = Jit.register "fa53a5c3c0f5daddd89af09ca65bde1f" (fun () ->
+  let batch = "fa53a5c3c0f5daddd89af09ca65bde1f" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

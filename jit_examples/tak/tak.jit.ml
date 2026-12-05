@@ -31,7 +31,7 @@ let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match pl_deref a0 with
   | _ -> (match !pending_wakeups with _ :: _ -> p2_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 ctx cc alt) alt) | [] ->
    let v0 = a0 in let v1 = a1 in let v2 = a2 in let v3 = a3 in (match (try Some ((let c = Z.compare (Jit.int_of v0) (Jit.int_of v1) in c <= 0)) with Jit.Not_int -> None) with
-    | Some true -> plUnify v2 v3 cc alt
+    | Some true -> (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)
     | Some false -> p2_c1 a0 a1 a2 a3 ctx cc alt
     | None -> p2_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 ctx cc alt) alt)))
 
@@ -56,10 +56,10 @@ and p2_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
   (let kk4 = (fun alt ->
       (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
-      plUnify v2 v3 cc alt) alt else raise (CutTo (cp.depth, (fun alt ->
-      plUnify v2 v3 cc alt), cp)))) in (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
+      (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)) alt else raise (CutTo (cp.depth, (fun alt ->
+      (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)), cp)))) in (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
  | Some c -> if c <= 0 then kk4 alt else plFail alt
- | None -> (if s5 [| v0; v1 |] ctx alt then kk4 alt else plFail alt)))
+ | None -> (if s5 [| v0; v1 |] ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt)))
 
 (* clause 1:  tak(V0,V1,V2,V3):-V9isV0-1,tak(V9,V1,V2,V4),V8isV1-1,tak(V8,V2,V0,V5),V7isV2-1,tak(V7,V0,V1,V6),tak(V4,V5,V6,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -88,11 +88,11 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (let kk7 = (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v7) (v0) (v1) (v6) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v4) (v5) (v6) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v2) k6) with Jit.Not_int -> None) with
- | Some z -> plUnify v7 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk7 alt) alt
+ | Some z -> if pl_unify v7 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk7 alt | _ -> flush_wakeups kk7 alt) else plFail alt
  | None -> !r9 [| v7; ((pl_callable "-" [| v2; k8 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk7 alt) alt))) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v1) k10) with Jit.Not_int -> None) with
- | Some z -> plUnify v8 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk11 alt) alt
+ | Some z -> if pl_unify v8 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk11 alt | _ -> flush_wakeups kk11 alt) else plFail alt
  | None -> !r9 [| v8; ((pl_callable "-" [| v1; k12 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk11 alt) alt))) alt) alt else plFail alt)) in (match (try Some (Z.sub (Jit.int_of v0) k13) with Jit.Not_int -> None) with
- | Some z -> plUnify v9 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk14 alt) alt
+ | Some z -> if pl_unify v9 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk14 alt | _ -> flush_wakeups kk14 alt) else plFail alt
  | None -> !r9 [| v9; ((pl_callable "-" [| v0; k15 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk14 alt) alt))
 
 
@@ -161,8 +161,8 @@ and p1_c0_slow a0 (ctx:pl_context) cc alt =
 and p1_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "6d8b3e22cee1a8899d65b7c9b38caf99" (fun () ->
-  let batch = "6d8b3e22cee1a8899d65b7c9b38caf99" in
+let () = Jit.register "93fc1ff5de5642f638ccb3a07f3b8a32" (fun () ->
+  let batch = "93fc1ff5de5642f638ccb3a07f3b8a32" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

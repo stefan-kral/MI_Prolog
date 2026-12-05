@@ -3169,9 +3169,29 @@ let pl__call_goals_in_list' ~me goals ctx cc alt = (* no flatten needed! *)
 
 
 
-let pl__verify_attributes_2 (`AV v as x) (y:plTerm) ctx cc alt =
+(* Run a hook goal ONCE, synchronously, under a throw-away choicepoint:
+   true  -> it succeeded; its bindings are kept, its choicepoints dropped
+            (setup_call_cleanup frames it left behind are pruned);
+   false -> it failed; its bindings are undone.
+   Exceptions propagate.  The trail horizon (plOnlyTrailLT) never goes down,
+   so a caller's trail mark (pl_trail_mark) stays valid. *)
+let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
+  let saved_lt = !plOnlyTrailLT in
+  let ok = ref false in
+  let cp = alt |> plPushAlt to_unit in
+  run_handling_cut (g (fun _ -> ok := true)) cp;
+  if !plOnlyTrailLT < saved_lt then plOnlyTrailLT := saved_lt;
+  if !ok then scc_prune alt;
+  !ok
+
+(* x (an attributed variable) is about to be bound to y: run every module's
+   verify_attributes/3 hook once (it may fail the unification), bind x, and
+   DEFER the goals the hooks returned and the blocked (freeze) goals to the
+   next wakeup point.  Semidet: true iff the unification may go on.  ctx is
+   the caller's context (depth for the limits); hooks run in their module. *)
+let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt) : bool =
   let me = k__Unify_2 in
-  let rec loop acc list alt =
+  let rec loop acc list =
     match list with
     | [] -> (* bind the attvar now; DEFER the woken goals to the next wakeup point *)
        let old_ptr     = v.a_ptr     in
@@ -3187,22 +3207,29 @@ let pl__verify_attributes_2 (`AV v as x) (y:plTerm) ctx cc alt =
              alt |> pl__call_goals_in_list' ~me acc { ctx with cut_parent = alt } cc);
        if old_blocked <> [] then
          enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
-       alt |> cc
+       true
     | (m,verify_atts)::ms ->
        let nu  = plFreshVar () in
-       let ctx = { ctx with source_module = m } in
-       (* suppress flushing for the hook's extent: we are still mid-unification.
-          restored forward (in the continuation) and on backtrack/exception
-          (trailed), so the queue is drained only once the unify completes.  *)
+       (* suppress flushing for the hook's extent: we are still mid-unification
+          (restored right after the hook; trailed for backtracking/exceptions) *)
        let saved = !wakeup_suppressed in
        wakeup_suppressed := saved + 1;
        entrail (fun () -> wakeup_suppressed := saved);
-       alt |> !verify_atts [| x;y; nu |] ctx (fun alt ->
-                  wakeup_suppressed := saved;
-                  alt |> loop (let  nu = getList_of_plList ~me nu in
-                               if   nu = [] then acc
-                               else (m,nu)::acc) ms) in
-  alt |> loop [] !all_modules_with_attributes;;
+       let ok =
+         try pl_run_hook_once (fun cc cp ->
+                 cp |> !verify_atts [| x;y; nu |] { ctx with source_module = m; cut_parent = cp } cc) alt
+         with e -> wakeup_suppressed := saved; raise e in
+       wakeup_suppressed := saved;
+       ok && loop (let  nu = getList_of_plList ~me nu in
+                   if   nu = [] then acc
+                   else (m,nu)::acc) ms in
+  loop [] !all_modules_with_attributes
+
+(* context for unifications that have none (plUnify): depth 0 *)
+let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0 }
+
+let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
+  if pl_verify_attributes_sd x y ctx alt then cc alt else plFail alt
 
 (***)
 
@@ -3215,8 +3242,7 @@ let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:p
   | `V _ as v -> pl_maybe_entrail_PlainVar v;
                  pl_overwrite_var v other;
                  alt |> cc
-  | `AV v as x -> let ctx = { source_module = pl_module__user; cut_parent = alt; depth = 0 } in
-                  alt |> pl__verify_attributes_2 x other ctx (fun alt -> cc alt);;
+  | `AV _ as x -> if pl_verify_attributes_sd x other unify_ctx0 alt then cc alt else plFail alt;;
 
 (***)
 
@@ -5383,109 +5409,188 @@ let maybe_do_occurs_check ~occ_chk p q =
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
 
-let rec plUnify_generic ~occ_chk x1 x2 cc alt =
+(* =====================================================================
+   SEMIDET UNIFICATION
+
+     pl_unify ?occ_chk x y ctx alt : bool
+
+   true   x and y are unified; the bindings are trailed.  Goals woken by
+          binding attributed variables (freeze, dif, when, clpz, the goals
+          returned by verify_attributes/3) are queued in pending_wakeups:
+          run flush_wakeups before the next goal looks at the bindings.
+   false  not unifiable.  SOME BINDINGS MAY HAVE BEEN MADE ALREADY (trailed):
+          the caller must not go on as if nothing happened -- it fails
+          (plFail alt), or undoes them with a trail mark it took before:
+
+              let m = pl_trail_mark () in
+              if pl_unify x y ctx alt then (pl_trail_commit m; ...)
+              else (pl_undo_to m; ...)
+
+   Errors (occurs_check=error, mutables, errors in hooks) are raised.
+   ctx and alt are only used to run verify_attributes/3 hooks (each once,
+   under a choicepoint on top of alt; ctx.depth for the limits).
+   ?occ_chk defaults to the occurs_check flag.
+   ===================================================================== *)
+
+(* a trail mark: undo every binding made after it (pl_undo_to), or keep
+   them (pl_trail_commit).  Taking it moves the trail horizon up, so that
+   ALL bindings from now on are trailed (also of variables newer than the
+   last choicepoint -- those are not trailed otherwise).  Commit only if no
+   choicepoint pushed since the mark is still alive. *)
+type pl_trail_mark = { tm_trail       : (unit -> unit) list;
+                       tm_only_lt     : int;
+                       tm_last_attvar : is_AttVar option; }
+
+let [@inline always] pl_trail_mark () =
+  let m = { tm_trail = !trail_stack; tm_only_lt = !plOnlyTrailLT; tm_last_attvar = !last_attvar } in
+  plOnlyTrailLT := !plNextVarID;
+  m
+
+let [@inline always] pl_undo_to m =
+  backtrack_to m.tm_trail;
+  if !last_attvar != m.tm_last_attvar then last_attvar := m.tm_last_attvar;
+  plOnlyTrailLT := m.tm_only_lt
+
+let [@inline always] pl_trail_commit m =
+  plOnlyTrailLT := m.tm_only_lt
+
+let [@inline always] pl_bind_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) =
+  let `V id = p in
+  let id = unsafe__int_of_obj id in
+  INCR_N_TRAILCHECKS;
+  if   id >= !plOnlyTrailLT then ()
+  else begin INCR_N_TRAILED_AFTER_CHECK;
+             entrail (fun () -> block_ununsafe_set p 0 `V;
+                                block_ununsafe_set p 1 id);
+       end;
+  block_ununsafe_set p 0 (block_unsafe_get q 0);
+  block_unsafe_set   p 1 (block_unsafe_get q 1)
+
+(* an attributed variable without attributes: bind it, defer its blocked goals *)
+let [@inline always] pl_bind_AttVar_only_blocked (`AV v) n =
+  let blocked = v.a_blocked in
+  if  blocked = []
+  then begin let old_ptr = v.a_ptr in
+             entrail (fun () -> v.a_ptr <- old_ptr);
+             v.a_ptr <- n
+       end
+  else begin let old_ptr = v.a_ptr in
+             entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+             v.a_blocked <- [];
+             v.a_ptr     <- n;
+             enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed blocked cc)  (* DEFER *)
+       end
+
+let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
   match pl_deref2 x1 x2 with
-  | (p,q) when p == q      -> alt |> cc
+  | (p,q) when p == q      -> true
   | `V i as p, (`V j as q) -> let i : int = Obj.magic i
                               and j : int = Obj.magic j in
-                              begin if   i <> j
-                                    then let (p,q) = if i < j then (q,p) else (p,q) in
-                                         begin pl_maybe_entrail_PlainVar(p);
-                                               (* We do NOT overwrite here.
-                                                  A link must be created! *)
-                                               pl_link_PlainVar p q;
-                                         end
-                              end;
-                              alt |> cc
+                              if   i <> j
+                              then begin let (p,q) = if i < j then (q,p) else (p,q) in
+                                         pl_maybe_entrail_PlainVar(p);
+                                         (* We do NOT overwrite here.
+                                            A link must be created! *)
+                                         pl_link_PlainVar p q
+                                   end;
+                              true
 
   | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_Chars | #is_AttVar) as q))
     | (((#is_Chars | #is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
-     alt |> plUnify_PlainVar_with_atomic_or_AttVar p q cc
+     pl_maybe_entrail_PlainVar(p);
+     pl_overwrite_var p q;
+     true
 
   | (#is_PlainVar as p), q | q, (#is_PlainVar as p) ->
-     if   maybe_do_occurs_check ~occ_chk p q
-     then alt |> pl_bind_var_to_varfree p q cc
-     else alt |> plFail
+     maybe_do_occurs_check ~occ_chk p q
+     && begin pl_maybe_entrail_PlainVar p;
+              pl_overwrite_var p (q :> plTerm);
+              true
+        end
 
   | ((`AV v) as a), (#is_nonvar as n) | (#is_nonvar as n, ((`AV v) as a)) when v.a_atts = [] ->
-     if   maybe_do_occurs_check ~occ_chk a n
-     then alt |> plUnify_AttVar_with_atomic__only_blocked a n cc
-     else alt |> plFail
+     maybe_do_occurs_check ~occ_chk a n
+     && (pl_bind_AttVar_only_blocked a n; true)
 
   | ((`AV _ as x), (#is_AttVar | #is_nonvar as y)) | ((#is_nonvar as y), (`AV _ as x)) ->
-     if   maybe_do_occurs_check ~occ_chk x y
-     then let ctx = { source_module = pl_module__user; cut_parent = alt; depth = 0 } in
-          alt |> pl__verify_attributes_2 x y ctx (fun alt -> cc alt)
-     else alt |> plFail
+     maybe_do_occurs_check ~occ_chk x y
+     && pl_verify_attributes_sd x (y :> plTerm) ctx alt
 
   | #is_mutable, #is_mutable -> plThrow__error__permission_error__access ~me:k__Unify_2
                                   (`Atom "mutables are opaque") plInt__0 (* ad-HACK! *)
-  | #is_mutable, _ | _, #is_mutable -> plFail alt
+  | #is_mutable, _ | _, #is_mutable -> false
 
-  | `Atom  x, `Atom  y -> alt |> plSucceedIf (String.equal x y) cc
-  | `Float x, `Float y -> alt |> plSucceedIf ( Float.equal x y) cc
-  | `Int   x, `Int   y -> alt |> plSucceedIf (     Z.equal x y) cc
-  | `Nil  (), `Nil  () -> alt |> cc
+  | `Atom  x, `Atom  y -> String.equal x y
+  | `Float x, `Float y ->  Float.equal x y
+  | `Int   x, `Int   y ->      Z.equal x y
+  | `Nil  (), `Nil  () -> true
 
-  | #is_Nil      , #no_Nil       -> alt |> plFail
-  | #is_Atom     , #no_Atom      -> alt |> plFail
-  | #is_float    , #no_float     -> alt |> plFail
-  | #is_integer  , #no_integer   -> alt |> plFail
-  | #is_compound , #no_compound  -> alt |> plFail
-  | #is_Compound1, #no_Compound1 -> alt |> plFail
-  | #is_Compound2, #no_Compound2 -> alt |> plFail
-  | #is_CONS     , #no_CONS      -> alt |> plFail
-  | #is_pair     , #no_pair      -> alt |> plFail
-  | #is_CompoundN, #no_CompoundN -> alt |> plFail
+  | #is_Nil      , #no_Nil       -> false
+  | #is_Atom     , #no_Atom      -> false
+  | #is_float    , #no_float     -> false
+  | #is_integer  , #no_integer   -> false
+  | #is_compound , #no_compound  -> false
+  | #is_Compound1, #no_Compound1 -> false
+  | #is_Compound2, #no_Compound2 -> false
+  | #is_CONS     , #no_CONS      -> false
+  | #is_pair     , #no_pair      -> false
+  | #is_CompoundN, #no_CompoundN -> false
 
   | (`List(x,xs), `List(y,ys)) ->
-     let rec loop xs ys alt =
+     let rec loop xs ys =
        match (xs,ys) with
-       |     ([],[])     -> alt |> cc
-       |  (x::xs,y::ys)  -> alt |> plUnify_generic ~occ_chk x y (loop xs ys)
-       | (_____________) -> alt |> plFail in
-     alt |> loop (x::xs) (y::ys)
+       |     ([],[])     -> true
+       |  (x::xs,y::ys)  -> pl_unify_gen ~occ_chk ctx alt x y && loop xs ys
+       | (_____________) -> false in
+     loop (x::xs) (y::ys)
 
   | `Compound1(f,_),   `Compound1(g,_)
     | `Compound2(f,_,_), `Compound2(g,_,_)
-    | `CompoundN(f,_),   `CompoundN(g,_)   when f <> g -> alt |> plFail
+    | `CompoundN(f,_),   `CompoundN(g,_)   when f <> g -> false
 
   | `Compound1(_,x1), `Compound1(_,y1) ->
-     alt |> plUnify_generic ~occ_chk x1 y1 cc
+     pl_unify_gen ~occ_chk ctx alt x1 y1
 
-  | (#is_CONS as x, (#is_CONS as y)) ->
-     alt |> plUnify_generic ~occ_chk (head_of_CONS x) (head_of_CONS y)
-              (plUnify_generic ~occ_chk (tail_of_CONS x) (tail_of_CONS y) cc)
+  | (#is_CONS as x, (#is_CONS as y)) ->                  (* the tail: a tail call *)
+     pl_unify_gen ~occ_chk ctx alt (head_of_CONS x) (head_of_CONS y)
+     && pl_unify_gen ~occ_chk ctx alt (tail_of_CONS x) (tail_of_CONS y)
 
   | `Compound2(_,x1,x2), `Compound2(_,y1,y2)
     | `Pair(x1,x2), `Pair(y1,y2) ->
-     alt |> plUnify_generic ~occ_chk x1 y1 (plUnify_generic ~occ_chk x2 y2 cc)
+     pl_unify_gen ~occ_chk ctx alt x1 y1 && pl_unify_gen ~occ_chk ctx alt x2 y2
 
   | `CompoundN(_,xs), `CompoundN(_,ys) ->
      let n  = Array.length xs in
-     if  n <> Array.length ys then alt |> plFail
-     else let ir = ref 0 in
-          let rec loop alt =
-            let  i = get_int_and_incr ir in
-            if   i < n
-            then alt |> plUnify_generic ~occ_chk ARRAY_GET(xs,i) ARRAY_GET(ys,i) loop
-            else alt |> cc in
-          alt |> loop;;
+     n = Array.length ys
+     && (let rec loop i = i >= n
+                          || (pl_unify_gen ~occ_chk ctx alt ARRAY_GET(xs,i) ARRAY_GET(ys,i)
+                              && loop (i+1)) in
+         loop 0)
 
-let [@inline always] plUnify x y cc alt =
-  match ((x:>plTerm),(y:>plTerm)) with
+(* the common cases inline, the rest out of line *)
+let [@inline always] pl_unify ?(occ_chk = !plFlag__occurs_check) (x:plTerm) (y:plTerm)
+                              (ctx:pl_context) (alt:pl_alt) : bool =
+  match (x, y) with
   | ((`V id as v,(`Int y)) | (`Int y,((`V id) as v))) when z_fits_int y && obj_is_int id ->
      pl_maybe_entrail_and_overwrite_PlainVar_with_int v (unsafe__int_of_z y);
-     cc alt
+     true
 
   | ((`V id as v,(#is_atomic as y)) | (#is_atomic as y,((`V id) as v)))
        when obj_is_int id ->
-     alt |> plUnify_PlainVar_with_atomic v y cc
+     pl_bind_PlainVar_with_atomic v y;
+     true
 
   | (((`AV v) as x,(#is_atomic as a)) | (#is_atomic as a,((`AV v) as x)))
-       when v.a_atts = [] -> alt |> plUnify_AttVar_with_atomic__only_blocked x a cc
+       when v.a_atts = [] -> pl_bind_AttVar_only_blocked x a; true
 
-  | (x,y) -> alt |> plUnify_generic ~occ_chk:!plFlag__occurs_check (x:>plTerm) (y:>plTerm) cc;;
+  | (x,y) -> pl_unify_gen ~occ_chk ctx alt x y
+
+(* ---- the CPS forms, now thin wrappers ---- *)
+let plUnify_generic ~occ_chk x1 x2 cc alt =
+  if pl_unify_gen ~occ_chk unify_ctx0 alt x1 x2 then cc alt else plFail alt
+
+let [@inline always] plUnify x y cc alt =
+  if pl_unify (x:>plTerm) (y:>plTerm) unify_ctx0 alt then cc alt else plFail alt
 
 let plUnify_opt x opt cc alt = opt |> function None   -> alt |> plFail
                                              | Some y -> alt |> plUnify x y cc;;
@@ -6888,6 +6993,11 @@ NondetPred_2(call_cleanup,goal,cleanup)
 
 (*  (=)/2 – Prolog unify  ___________________________________  8.2.1  *)
 PlainNondetPred_2(Unify,"=",x,y)   alt |> plUnify x y cc;;
+(* =/2 is semidet: its Semidet entry lets the interpreter's and the JIT's
+   semidet paths call it as a test (pl_unify with the caller's ctx) *)
+let plSx__Unify_2 (x:plTerm) (y:plTerm) (ctx:pl_context) (alt:pl_alt) = pl_unify x y ctx alt
+let plS__Unify_2 (args:plTerm array) (ctx:pl_context) (alt:pl_alt) =
+  pl_unify ARRAY_GET(args,0) ARRAY_GET(args,1) ctx alt
 
 (*  dif/2  _________________________________________________________  *)
 (* dif(X,Y): X and Y must never become identical.
@@ -7839,15 +7949,25 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
 
             let f1_semidet = get_semidet sm1 (f1,a1) in
             let f2_semidet = get_semidet sm2 (f2,a2) in
+            (* a semidet goal may bind attributed variables (=/2): the goals it
+               woke run before the next goal looks at anything *)
             (fun env ctx cc alt ->
+              let rest alt =
+                if   f2_semidet (make_body_args2 env) ctx alt
+                then (match !pending_wakeups with
+                      | [] -> alt |> y env ctx cc
+                      | _  -> alt |> flush_wakeups (fun alt -> y env ctx cc alt))
+                else alt |> plFail in
               if   f1_semidet (make_body_args1 env) ctx alt
-                   && f2_semidet (make_body_args2 env) ctx alt
-              then alt |> y env ctx cc
+              then (match !pending_wakeups with
+                    | [] -> rest alt
+                    | _  -> alt |> flush_wakeups rest)
               else alt |> plFail)
 
          | ( ( I_And(I_Call(sm,c),y) |
-                 I_IfThen(I_Call(sm,c),y) ) ) when callable_is_semidet sm c ->
+                 I_IfThen(I_Call(sm,c),y) ) as n ) when callable_is_semidet sm c ->
             let y = loop ~tail y in
+            let if_then = (match n with I_IfThen _ -> true | _ -> false) in
 
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             (*            Printf.printf "compiling AND/IF-THEN(%s) semidet (%s/%d)\n" (string_of_icode n) f a;*)
@@ -7856,7 +7976,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let f_semidet = get_semidet sm (f,a) in
             (fun env ctx cc alt ->
               if   f_semidet (make_body_args env) ctx alt
-              then alt |> y env ctx cc
+              then (match !pending_wakeups with
+                    | [] -> alt |> y env ctx cc
+                    | _  -> (* woken goals: part of the condition of ( C -> T ) *)
+                            if   if_then
+                            then alt |> flush_wakeups (fun _ -> scc_prune alt; y env ctx cc alt)
+                            else alt |> flush_wakeups (fun alt -> y env ctx cc alt))
               else alt |> plFail)
 
          | I_And(x,y) -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
@@ -7886,10 +8011,31 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
 
             let f_semidet = get_semidet sm (f,a) in
             let (y,z) = (loop ~tail y,loop ~tail z) in
+            (* no choicepoint: a trail mark instead (in locals, no allocation).
+               A failing semidet goal (=/2) may have bound variables before it
+               failed -- also ones newer than the last choicepoint, which are
+               only trailed because the mark moves the trail horizon up -- they
+               are undone before Else. *)
             (fun env ctx cc alt ->
+              let tr = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar in
+              plOnlyTrailLT := !plNextVarID;
               if   f_semidet (make_body_args env) ctx alt
-              then alt |> y env ctx cc
-              else alt |> z env ctx cc)
+              then (match !pending_wakeups with
+                    | [] -> plOnlyTrailLT := lt;              (* commit *)
+                            alt |> y env ctx cc
+                    | _  -> (* woken goals are part of the condition: if they
+                               fail, Else runs (with the bindings undone) *)
+                            let cp = alt |> plPushAlt (fun alt ->
+                                                backtrack_to tr;
+                                                if !last_attvar != la then last_attvar := la;
+                                                plOnlyTrailLT := lt;
+                                                alt |> z env ctx cc) in
+                            cp |> flush_wakeups (fun _ -> scc_prune alt; y env ctx cc alt))
+              else begin backtrack_to tr;
+                         if !last_attvar != la then last_attvar := la;
+                         plOnlyTrailLT := lt;
+                         alt |> z env ctx cc
+                   end)
 
          | I_IfThenElse(x,y,z) ->
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
@@ -9748,7 +9894,7 @@ R_NN_5(call) R_NN_5(sub_atom)
 
 R_Nx(Not_Provable,"\\+",1)
 
-R_Nx(Univ,"=..",2) R_Nx(DCG_arrow,"-->",2) R_Nx(Unify,"=",2) R_Nx(Not_Unifiable,"\\=",2)
+R_Nx(Univ,"=..",2) R_Nx(DCG_arrow,"-->",2) R_Nx(Not_Unifiable,"\\=",2)
 R_Nx(DCG_dotdotdot, "...",2)
 R_Nx(DCG_seq, "seq",3)
 
@@ -9790,6 +9936,8 @@ let register_builtin_Sx f_nondet f_semidet sx_semidet f a =
 
 
 (*HEREEE*)
+register_builtin_Sx plN__Unify_2 plS__Unify_2 "plSx__Unify_2" "=" 2;;
+
 #define X(ml,pl,a)   register_builtin_Sx CONCAT4(plN__,ml,_,a) \
                                          CONCAT4(plS__,ml,_,a) \
                                          STRINGIFY(CONCAT4(plSx__,ml,_,a)) pl a;;

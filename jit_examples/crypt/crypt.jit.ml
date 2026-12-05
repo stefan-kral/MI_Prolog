@@ -535,7 +535,7 @@ and p1_c1_body v1 v0 v2 v3 v5 v4 (ctx:pl_context) cc alt =
       !r21 [| v5; ((pl_callable "mod" [| v7; k26 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v6; ((pl_callable "//" [| v7; k25 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v2) (v6) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Z.mul (Jit.int_of v1) (Jit.int_of v2)) (Jit.int_of v3)) with Jit.Not_int -> None) with
- | Some z -> plUnify v7 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk27 alt) alt
+ | Some z -> if pl_unify v7 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk27 alt | _ -> flush_wakeups kk27 alt) else plFail alt
  | None -> !r21 [| v7; ((pl_callable "+" [| ((pl_callable "*" [| v1; v2 |]) :> plTerm); v3 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk27 alt) alt))
 
 
@@ -639,13 +639,13 @@ and p10_c0_body v1 v0 v3 v2 v4 v6 v5 (ctx:pl_context) cc alt =
       !r21 [| v6; ((pl_callable "mod" [| v8; k79 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v7; ((pl_callable "//" [| v8; k78 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Z.add (Jit.int_of v1) (Jit.int_of v3)) (Jit.int_of v4)) with Jit.Not_int -> None) with
- | Some z -> plUnify v8 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk80 alt) alt
+ | Some z -> if pl_unify v8 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk80 alt | _ -> flush_wakeups kk80 alt) else plFail alt
  | None -> !r21 [| v8; ((pl_callable "+" [| ((pl_callable "+" [| v1; v3 |]) :> plTerm); v4 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk80 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
       (let kk80 = (fun alt ->
       !r21 [| v6; ((pl_callable "mod" [| v8; k79 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v7; ((pl_callable "//" [| v8; k78 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Z.add (Jit.int_of v1) (Jit.int_of v3)) (Jit.int_of v4)) with Jit.Not_int -> None) with
- | Some z -> plUnify v8 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk80 alt) alt
+ | Some z -> if pl_unify v8 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk80 alt | _ -> flush_wakeups kk80 alt) else plFail alt
  | None -> !r21 [| v8; ((pl_callable "+" [| ((pl_callable "+" [| v1; v3 |]) :> plTerm); v4 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk80 alt) alt))), cp)))
 
 (* clause 1:  sum2([],V0,0,V0):-!. *)
@@ -740,13 +740,13 @@ and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       !r21 [| v5; ((pl_callable "//" [| v6; k86 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v4; ((pl_callable "mod" [| v6; k85 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Jit.int_of v1) (Jit.int_of v2)) with Jit.Not_int -> None) with
- | Some z -> plUnify v6 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk87 alt) alt
+ | Some z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk87 alt | _ -> flush_wakeups kk87 alt) else plFail alt
  | None -> !r21 [| v6; ((pl_callable "+" [| v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk87 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
       (let kk87 = (fun alt ->
       !r21 [| v5; ((pl_callable "//" [| v6; k86 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v4; ((pl_callable "mod" [| v6; k85 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Jit.int_of v1) (Jit.int_of v2)) with Jit.Not_int -> None) with
- | Some z -> plUnify v6 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk87 alt) alt
+ | Some z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk87 alt | _ -> flush_wakeups kk87 alt) else plFail alt
  | None -> !r21 [| v6; ((pl_callable "+" [| v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk87 alt) alt))), cp)))
 
 (* clause 4:  sum2([V1|V0],[],V2,[V4|V3]):-!,V6isV1+V2,V5isV6//10,V4isV6mod 10,sum2([],V0,V5,V3). *)
@@ -793,13 +793,13 @@ and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       !r21 [| v5; ((pl_callable "//" [| v6; k89 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v4; ((pl_callable "mod" [| v6; k88 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Jit.int_of v1) (Jit.int_of v2)) with Jit.Not_int -> None) with
- | Some z -> plUnify v6 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk90 alt) alt
+ | Some z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk90 alt | _ -> flush_wakeups kk90 alt) else plFail alt
  | None -> !r21 [| v6; ((pl_callable "+" [| v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk90 alt) alt))) alt else raise (CutTo (cp.depth, (fun alt ->
       (let kk90 = (fun alt ->
       !r21 [| v5; ((pl_callable "//" [| v6; k89 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       !r21 [| v4; ((pl_callable "mod" [| v6; k88 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt) alt) alt) in (match (try Some (Z.add (Jit.int_of v1) (Jit.int_of v2)) with Jit.Not_int -> None) with
- | Some z -> plUnify v6 (plIntTerm_of_z z) (fun alt -> flush_wakeups kk90 alt) alt
+ | Some z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk90 alt | _ -> flush_wakeups kk90 alt) else plFail alt
  | None -> !r21 [| v6; ((pl_callable "+" [| v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk90 alt) alt))), cp)))
 
 (* clause 5:  sum2([],[],V0,[V0]). *)
@@ -1115,8 +1115,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
 and p9_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "e873c7d73829bba3f0305b4906621657" (fun () ->
-  let batch = "e873c7d73829bba3f0305b4906621657" in
+let () = Jit.register "f96ad6a555f246d60a4fd267aac19ed7" (fun () ->
+  let batch = "f96ad6a555f246d60a4fd267aac19ed7" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);
