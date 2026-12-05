@@ -9,7 +9,7 @@ gen() {   # gen NAME SOURCE-FILE   (consulted from its own directory)
   mkdir -p "$out"
   cp "$src" "$out/$name.pl"
   ( cd "$(dirname "$src")" && timeout 300 "$MI" -noinfo -nologo --goal \
-      "use_module(library(lists)), use_module(library(between)), \
+      "use_module(library(lists)), use_module(library(between)), use_module(library(compat)), \
        consult('$(basename "$src")'), \
        jit_source_file('$(pwd)/../$out/$name.jit.ml'), jit_verbose(true), jit_all, halt" \
       </dev/null 2>&1 ) | sed 's/\x1b\[[0-9;]*m//g' | grep '^% jit' | grep -v 'ocamlopt' > "$out/jit.log"

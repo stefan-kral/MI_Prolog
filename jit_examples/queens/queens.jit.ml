@@ -468,8 +468,8 @@ and p6_c0_body  (ctx:pl_context) cc alt =
   
   cc alt
 
-let () = Jit.register "41412c5486d50db36dda99b091f420eb" (fun () ->
-  let batch = "41412c5486d50db36dda99b091f420eb" in
+let () = Jit.register "ee55f4594088dff7883e3f100d2c044e" (fun () ->
+  let batch = "ee55f4594088dff7883e3f100d2c044e" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

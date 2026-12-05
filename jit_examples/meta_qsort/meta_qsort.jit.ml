@@ -894,8 +894,8 @@ and p5_c0_body v0 (ctx:pl_context) cc alt =
   
   cc alt
 
-let () = Jit.register "dc8272f575239593a45c390aba7768b9" (fun () ->
-  let batch = "dc8272f575239593a45c390aba7768b9" in
+let () = Jit.register "e895f55dbaf8a749abfe0ac0b5396484" (fun () ->
+  let batch = "e895f55dbaf8a749abfe0ac0b5396484" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

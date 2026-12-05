@@ -10320,6 +10320,7 @@ end;;
 #include "Lib__atts.mlp"
 #include "Lib__between.mlp"
 #include "Lib__blackboard.mlp"
+#include "Lib__compat.mlp"
 #include "Lib__file_systems.mlp"
 #include "Lib__floats.mlp"
 #include "Lib__gc.mlp"
@@ -10346,6 +10347,7 @@ end;;
   prepackaged_libraries := ("atts", Lib__atts.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("between", Lib__between.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("blackboard", Lib__blackboard.register) :: !prepackaged_libraries;;
+  prepackaged_libraries := ("compat", Lib__compat.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("file_systems", Lib__file_systems.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("floats", Lib__floats.register) :: !prepackaged_libraries;;
   prepackaged_libraries := ("gc", Lib__gc.register) :: !prepackaged_libraries;;

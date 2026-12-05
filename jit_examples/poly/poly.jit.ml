@@ -1298,8 +1298,8 @@ and p13_c0_body v0 (ctx:pl_context) cc alt =
   
   plUnify v0 k154 cc alt
 
-let () = Jit.register "a5050c1066c051e0118de430c0ded61a" (fun () ->
-  let batch = "a5050c1066c051e0118de430c0ded61a" in
+let () = Jit.register "0337022fa87fa2b1d2e21239ad754aba" (fun () ->
+  let batch = "0337022fa87fa2b1d2e21239ad754aba" in
   Jit.install batch "user" "poly_exp" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "test_poly" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "term_mul" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -228,8 +228,8 @@ and p3_c0_body  (ctx:pl_context) cc alt =
   
   cc alt
 
-let () = Jit.register "cad48fbf10d1110e2c12b8f812cdf39c" (fun () ->
-  let batch = "cad48fbf10d1110e2c12b8f812cdf39c" in
+let () = Jit.register "360f2feecbe044447ab9e7615837ce0b" (fun () ->
+  let batch = "360f2feecbe044447ab9e7615837ce0b" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "concatenate" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

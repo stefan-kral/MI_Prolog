@@ -1,0 +1,43 @@
+module Lib__compat : sig
+  DEFINE_MODULE_NAMEx(compat);;
+
+  (* library(compat): predicates other Prolog systems provide as built-ins.
+     - forall(:Cond, :Action)   for every solution of Cond, Action succeeds;
+                                defined as \+ (Cond, \+ Action), so no
+                                bindings are left.  Goals run in the
+                                caller's module.
+     - name(?AtomOrNumber, ?Codes)
+                                DEC-10 name/2: like atom_codes/2 or
+                                number_codes/2; with an unbound first
+                                argument, Codes (or chars) that read as a
+                                number give a number, others an atom.      *)
+
+  (* --- forall/2 --------------------------------------------------------- *)
+
+  NondetPred_2(forall,cond,action)
+    let goal = `Compound1("\\+", `Compound2(",", cond, `Compound1("\\+", action))) in
+    alt |> pl__call_1 ~me [| goal |] ctx cc;;
+
+  (* --- name/2 ----------------------------------------------------------- *)
+
+  NondetPred_2(name,x,codes)
+    match pl_deref x with
+    | (`Int _ | `Float _) as n ->
+       alt |> pl_unify_string ~chars:false (pl_get_string_of_number ~me n) codes cc
+    | `Atom s -> alt |> pl_unify_string ~chars:false s codes cc
+    | `Nil _  -> alt |> pl_unify_string ~chars:false "[]" codes cc
+    | #is_var as v ->
+       (* a list of codes -- or of chars, as SWI also accepts *)
+       let got = try try_Get_Chars_or_Codes ~me ~chars:false codes
+                 with PlEXN _ -> try_Get_Chars_or_Codes ~me ~chars:true codes in
+       (match got with
+        | Ground s ->
+           let t = try (pl_get_number_of_string ~me s :> plTerm)
+                   with PlEXN _ -> `Atom s in
+           alt |> plUnify (v :> plTerm) t cc
+        | NonGround_w_len _ -> plThrow__error__instantiation_error ~me)
+    | _ -> plThrow__error__type_error ~me (`Atom "atomic") x;;
+
+  (***)
+  R_NN_2(forall) R_NN_2(name)
+end;;

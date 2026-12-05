@@ -1,3 +1,1 @@
-% jit: not compiled: user:make_dummy_name/2 (calls unknown user:name/2)
-% jit: not compiled: user:inst_vars_list/2 (calls unknown user:name/2)
-% jit: 26 of 28 predicates compiled
+% jit: 28 of 28 predicates compiled

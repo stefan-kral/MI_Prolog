@@ -5241,8 +5241,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       plUnify v2 k1000 (fun alt -> flush_wakeups (fun alt ->
       plUnify v0 k999 cc alt) alt) alt) alt) alt) alt) alt) alt) alt
 
-let () = Jit.register "05183b220635a960a94d2a8c72891974" (fun () ->
-  let batch = "05183b220635a960a94d2a8c72891974" in
+let () = Jit.register "0f51f8346a2d05a6c95ed061fd96296f" (fun () ->
+  let batch = "0f51f8346a2d05a6c95ed061fd96296f" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

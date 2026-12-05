@@ -54,7 +54,8 @@ else
            testing/regr_setup_call_cleanup.pl \
            testing/regr_limits.pl \
            testing/regr_jit.pl \
-           testing/regr_jit_invalidate.pl"
+           testing/regr_jit_invalidate.pl \
+           testing/regr_compat.pl"
     XFAIL_FILES=""
 fi
 
