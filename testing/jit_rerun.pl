@@ -6,7 +6,10 @@
 jit_rerun(File, Jit) :-
     consult(File),
     write('=== RERUN ==='), nl,
-    ( Jit == true -> jit_all ; true ),
+    (   Jit == true -> jit_all
+    ;   Jit == auto -> jit_auto(2)       % compile while the directives run
+    ;   true
+    ),
     open(File, read, S),
     jit_rerun_loop(S),
     close(S).

@@ -1227,6 +1227,11 @@ type scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *
                       returns the exception Cleanup raised, if any *)
 let scc_pending : scc_frame list ref = ref []
 
+(* JIT (Lib__jit.mlp) invalidation hook: called with module name, functor and
+   arity right before a predicate's clauses or properties change (assert to an
+   existing predicate, abolish, reconsult, dynamic/1); drops its jitted code *)
+let jit_invalidate_hook : (string -> string -> int -> unit) ref = ref (fun _ _ _ -> ())
+
 (* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
    every call port (see call_port).  limits_active is false unless some limit
    frame is active, so the common path is one load and one branch.            *)
@@ -6441,7 +6446,8 @@ let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
 
      (match property with
       | `Discontiguous    -> add_or pl_pp__discontiguous (pl_pp__discontiguous, "discontiguous")
-      | `Dynamic          -> add_or pl_pp__dynamic       (pl_pp__static       , "static"       )
+      | `Dynamic          -> !jit_invalidate_hook sm.name f a;
+                             add_or pl_pp__dynamic       (pl_pp__static       , "static"       )
       | `Singlefile       -> add_or pl_pp__singlefile    (pl_pp__multifile    , "multifile"    )
       | `Multifile        -> add_or pl_pp__multifile     (pl_pp__singlefile   , "singlefile"   )
       | `Private          -> add_or pl_pp__private       (pl_pp__public       , "public"       )
@@ -7984,6 +7990,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
             PredIndHashtbl.replace sm.preds.r_w (f,a) (ref (pl_dyn_call pd f),[],Det(Obj.magic 0, "NYI"),General(props,p))
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ }))
        when props.pp_bits land pl_pp__static = 0 ->
+     !jit_invalidate_hook sm.name f a;
      set_dyn_clause_direction pd az;
      pd.pd_clauses <- new_clause :: pd.pd_clauses
   | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
@@ -8024,7 +8031,8 @@ DetPred_1(abolish,pred_ind)
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm:ctx.source_module in
   let (f,a) as f_a  = pl_get_predicate_indicator   ~me pred_ind in
   match ModulePreds.find_opt sm.preds f_a with
-  | Some(_,_,_,p) when not (pl_predicate_is_static p) -> PredIndHashtbl.remove sm.preds.r_w f_a
+  | Some(_,_,_,p) when not (pl_predicate_is_static p) -> !jit_invalidate_hook sm.name f a;
+                                                         PredIndHashtbl.remove sm.preds.r_w f_a
   | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
   | None   -> ();;
 
@@ -9637,6 +9645,25 @@ DetPred_1(jit_verbose,flag)
 DetPred_1(jit_source_file,file)
   Jit.source_file := Some (pl_get_atom ~me file);;
 
+(* jit_auto(+N): compile predicates automatically once one of them has been
+   called N times (0 = off); jit_auto(true/false) = 1000 / off *)
+DetPred_1(jit_auto,n)
+  Jit.set_auto (match pl_deref n with
+                | `Atom "true"  -> 1000
+                | `Atom "false" -> 0
+                | _             -> pl_get_Int63 ~me n);;
+
+(* jit_reset: drop all jitted code and counters; predicates run as before *)
+DetPred_0(jit_reset)
+  Jit.set_auto 0; Jit.reset_all ();;
+
+(* jit_status: how many predicates are jitted, in how many batches *)
+DetPred_0(jit_status)
+  Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
+    (Stdlib.Hashtbl.length Jit.installed) (Stdlib.Hashtbl.length Jit.batches)
+    (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
+    (Stdlib.Hashtbl.length Jit.counters);;
+
 
 R_NN_0(repeat)
 
@@ -9693,7 +9720,7 @@ R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(put_byte) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 
@@ -10887,6 +10914,9 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
          | [] -> ()
          | _::_ -> printf "! unbalanced conditionals!\n");
 
+        (* JIT auto mode: (re)attach call counters once this file's
+           predicates are complete (after this recompile) *)
+        (Fun.protect ~finally:(fun () -> Jit.after_consult ()) @@ fun () ->
         maybe_recompile
         |> PlTermHashtbl.iter (fun what () ->
                match what with
@@ -10923,7 +10953,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                       props.pp_bits <- props.pp_bits lor pl_pp__exported
 
                    | _ -> failwith "maybe_recompile: idk")
-               | _ -> failwith "maybe_recompile: idk2");
+               | _ -> failwith "maybe_recompile: idk2"));
 
         !pending |> List.rev |> List.iter ~f:(fun f -> f ())
 
@@ -11190,6 +11220,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
               when is_reload
                    && props.pp_bits land pl_pp__dynamic = 0
                    && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
+            !jit_invalidate_hook sm.name f a;
             props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
             pd.pd_dir     <- A_to_Z;
             pd.pd_clauses <- [];
@@ -11198,6 +11229,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
               when is_reload
                    && props.pp_bits land pl_pp__dynamic = 0
                    && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
+            !jit_invalidate_hook sm.name f a;
             PredIndHashtbl.remove sm.preds.r_w (f,a)
          | _ -> ());
 

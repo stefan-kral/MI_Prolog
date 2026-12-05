@@ -17,7 +17,21 @@
        (plUnify); unification is idempotent, so redoing it is harmless;
      - integer fast paths for is/2 and arithmetic comparison (Z.t under a
        type guard), falling back to the built-in.
-   Predicates outside the supported subset are rejected (left as they are).  *)
+   Predicates outside the supported subset are rejected (left as they are).
+
+   Prolog interface:
+     jit(PIs)            compile PI / M:PI / list as one batch
+     jit_all             all consulted, non-dynamic predicates of the module
+     jit_auto(N)         compile automatically once a predicate had N calls
+                         (true = 1000, false/0 = off)
+     jit_reset           drop all jitted code, counters off
+     jit_status          print what is jitted / counting
+     jit_verbose(Bool)   show compiler commands, rejections, invalidations
+     jit_source_file(F)  also write the next batch's source to F
+   A batch is dropped (engine code restored) when one of its predicates
+   changes: assert to it, abolish, reconsult, dynamic/1.  Plugins are cached
+   per build in $TMPDIR/mi_prolog_jit_<uid>/<build>/; without ocamlopt or
+   MI_Pl.cmi/.cmx next to the binary the JIT says so and stays off.          *)
 
 module Jit = struct
 
@@ -28,6 +42,7 @@ let reject fmt = Printf.ksprintf (fun s -> raise (Reject s)) fmt
 
 exception Slow
 let dummy : plTerm = `Nil ()
+let verbose_ref = ref false
 
 let bind_plain (v:plTerm) (t:plTerm) =
   match v with
@@ -112,16 +127,18 @@ let cons (x:plTerm) (xs:plTerm) : plTerm =
   | `List(y,ys) -> `List (x, y :: ys)
   | _           -> `Cons (x, xs)
 
+(* plUnify is [@inline always] in the engine; the generated slow paths call
+   this out-of-line copy instead -- inlining it at hundreds of rarely taken
+   call sites made plugins ~5x larger and 3x slower to compile.  Hot sites
+   (=/2, the result of is/2) keep the inlined plUnify. *)
+let[@inline never] unify (x:plTerm) (y:plTerm) cc alt = plUnify x y cc alt
+
 let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Slow
 
 (* ------------------------------ registry ------------------------------- *)
 
 let installers : (string, unit -> unit) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
 let register key f = Stdlib.Hashtbl.replace installers key f
-
-(* the engine's own implementation of every jitted predicate *)
-let originals : (string * string * int, plNondetPred_N) Stdlib.Hashtbl.t =
-  Stdlib.Hashtbl.create 64
 
 let module_ name = Modules.find_or_create name
 
@@ -130,17 +147,49 @@ let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
   | Some (r,_,_,_) -> r
   | None           -> failwith (Printf.sprintf "Jit.find_ref: %s:%s/%d" m f a)
 
-let install (m:string) (f:string) (a:int) (impl:plNondetPred_N) =
+(* every jitted predicate: its ref, the engine's implementation it replaced,
+   the jitted one, and its batch (members call each other directly, so a
+   batch is installed and dropped as a whole) *)
+type installed = { i_ref : plNondetPred_N ref; i_orig : plNondetPred_N;
+                   i_impl : plNondetPred_N; i_batch : string }
+let installed : (string * string * int, installed) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
+let batches   : (string, (string * string * int) list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
+
+let install (batch:string) (m:string) (f:string) (a:int) (impl:plNondetPred_N) =
   let r = find_ref m f a in
-  if not (Stdlib.Hashtbl.mem originals (m,f,a)) then
-    Stdlib.Hashtbl.replace originals (m,f,a) !r;
+  let orig = match Stdlib.Hashtbl.find_opt installed (m,f,a) with
+    | Some i when !r == i.i_impl -> i.i_orig          (* re-install: keep the original *)
+    | _                          -> !r in
+  Stdlib.Hashtbl.replace installed (m,f,a) { i_ref = r; i_orig = orig; i_impl = impl; i_batch = batch };
+  let members = Option.value ~default:[] (Stdlib.Hashtbl.find_opt batches batch) in
+  if not (Stdlib.List.mem (m,f,a) members) then
+    Stdlib.Hashtbl.replace batches batch ((m,f,a) :: members);
   r := impl
 
-(* put the engine's implementation back (e.g. before the predicate changes) *)
-let uninstall (m:string) (f:string) (a:int) =
-  match Stdlib.Hashtbl.find_opt originals (m,f,a) with
-  | Some orig -> (find_ref m f a) := orig; Stdlib.Hashtbl.remove originals (m,f,a)
-  | None      -> ()
+(* put the engine's implementation back -- unless something else has replaced
+   the jitted code meanwhile (e.g. the end-of-consult recompile) *)
+let uninstall_one key =
+  match Stdlib.Hashtbl.find_opt installed key with
+  | Some i -> if !(i.i_ref) == i.i_impl then i.i_ref := i.i_orig;
+              Stdlib.Hashtbl.remove installed key
+  | None   -> ()
+
+let drop_batch batch =
+  (match Stdlib.Hashtbl.find_opt batches batch with
+   | Some members -> Stdlib.List.iter uninstall_one members
+   | None         -> ());
+  Stdlib.Hashtbl.remove batches batch
+
+(* a predicate is about to change: drop the batch it belongs to *)
+let invalidate (m:string) (f:string) (a:int) =
+  if Stdlib.Hashtbl.length installed > 0 then
+    match Stdlib.Hashtbl.find_opt installed (m,f,a) with
+    | Some i -> if !verbose_ref then Printf.printf "%% jit: %s:%s/%d changed, dropping its batch\n%!" m f a;
+                drop_batch i.i_batch
+    | None   -> ()
+
+let reset_all () =
+  Stdlib.List.iter drop_batch (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys batches))
 
 (* ------------------------------ generator ------------------------------ *)
 
@@ -155,7 +204,9 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable n    : int;
              mutable mods : (string * string) list;
              mutable refs : ((string * string * int) * string) list;
-             batch        : pred list; }
+             batch        : pred list;
+             mutable cur  : string;                   (* predicate being generated *)
+             mutable edges : (string * string) list; } (* direct calls within the batch *)
 
 let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
 
@@ -377,6 +428,7 @@ and call g ~var ~tail sm (c:is_callable) k =
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1 }"
                  (mod_var g sm.name) in
     let target = Stdlib.List.find_opt (fun p -> p.p_sm == sm && p.p_f = f && p.p_a = a) g.batch in
+    (match target with Some p -> g.edges <- (g.cur, p.p_fn) :: g.edges | None -> ());
     let invoke = match target with
       | Some p -> Printf.sprintf "%s %s %s %s alt"
                     p.p_fn (if a = 0 then "" else Stdlib.String.concat " " (Stdlib.Array.to_list
@@ -490,27 +542,34 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let refs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let rv%d = ref Jit.dummy in " i) hvars) in
   let derefs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = !rv%d in " i i) hvars) in
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
+  (* the body is a function of the head variables, shared by both paths *)
+  let hparams = Stdlib.String.concat " " (Stdlib.List.map (Printf.sprintf "v%d") hvars) in
+  let body_fn =
+    Printf.sprintf "(* body (head variables bound by either path) *)\n\
+                    and %s_body %s (ctx:pl_context) cc alt =\n  %s\n  %s\n"
+      cname hparams body_vars body_s in
+  let call_body = Printf.sprintf "%s_body %s ctx cc alt" cname hparams in
   let fast =
     Printf.sprintf "(* fast path: synchronous head unification (1 = ok, 0 = fail, 2 = slow path) *)\n\
                     and %s %s (ctx:pl_context) cc alt =\n\
                     \  match !pending_wakeups with _ :: _ -> %s_slow %s ctx cc alt | [] ->\n\
                     \  %s\n\
                     \  let st = (%s) in\n\
-                    \  if st = 1 then begin\n    %s%s\n    %s end\n\
+                    \  if st = 1 then begin\n    %s\n    %s end\n\
                     \  else if st = 0 then plFail alt\n\
                     \  else %s_slow %s ctx cc alt\n"
-      cname params cname params refs chain derefs body_vars body_s cname params in
+      cname params cname params refs chain derefs call_body cname params in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
-                    (fun (i,b) acc -> Printf.sprintf "plUnify a%d %s (fun alt -> %s) alt" i b acc)
-                    unifs (Printf.sprintf "flush_wakeups (fun alt -> %s) alt" body_s) in
+                    (fun (i,b) acc -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
+                    unifs (Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
   let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in
   let slow =
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
-                    and %s_slow %s (ctx:pl_context) cc alt =\n  %s%s\n  %s\n"
-      cname params hv_fresh body_vars slow_head in
-  (cname, fast ^ slow)
+                    and %s_slow %s (ctx:pl_context) cc alt =\n  %s\n  %s\n"
+      cname params hv_fresh slow_head in
+  (cname, fast ^ slow ^ body_fn)
 
 (* "guard clause": head made of distinct variables, body  Test, !, Rest
    where Test is a conjunction of integer comparisons.  Such a clause needs
@@ -546,6 +605,7 @@ let guard_code g ~var tests : string option =
   else Some (Stdlib.String.concat " && " (Stdlib.List.map Option.get conds))
 
 let gen_pred g (p:pred) =
+  g.cur <- p.p_fn;
   let n = p.p_a in
   let params = Stdlib.String.concat " " (Stdlib.List.init n (Printf.sprintf "a%d")) in
   let clauses = Stdlib.List.mapi (fun j c -> (gen_clause g p j c, c)) p.p_clauses in
@@ -654,21 +714,75 @@ let eligible (sm:pl_module) (f,a) : pred =
 
 let exe_dir () = Filename.dirname Sys.executable_name
 
-let cache_dir () =
-  let d = Filename.concat (Filename.get_temp_dir_name ())
-            (Printf.sprintf "mi_prolog_jit_%d" (Unix.getuid ())) in
-  if not (Sys.file_exists d) then (try Unix.mkdir d 0o700 with Unix.Unix_error _ -> ());
-  d
+(* None if the JIT can work here, else why not (checked once) *)
+let unavailable = lazy (
+  let need f = Sys.file_exists (Filename.concat (exe_dir ()) f) in
+  if not (Sys.file_exists mi_path_to_ocamlopt) then
+    Some (Printf.sprintf "the OCaml compiler this binary was built with (%s) is missing"
+            mi_path_to_ocamlopt)
+  else if not (need "MI_Pl.cmi" && need "MI_Pl.cmx") then
+    Some (Printf.sprintf "MI_Pl.cmi/MI_Pl.cmx are missing next to the executable (%s)" (exe_dir ()))
+  else None)
 
 let build_id = lazy (
-  let cmx = Filename.concat (exe_dir ()) "MI_Pl.cmx" in
-  if Sys.file_exists cmx then Digest.to_hex (Digest.file cmx)
-  else failwith "MI_Pl.cmx not found next to the executable")
+  Stdlib.String.sub (Digest.to_hex (Digest.file (Filename.concat (exe_dir ()) "MI_Pl.cmx"))) 0 12)
 
-let verbose = ref false
+(* $TMPDIR/mi_prolog_jit_<uid>/<build>/; plugins of other builds are useless
+   (they would not load), so their directories are removed on first use *)
+let cache_dir = lazy (
+  let base = Filename.concat (Filename.get_temp_dir_name ())
+               (Printf.sprintf "mi_prolog_jit_%d" (Unix.getuid ())) in
+  let mk d = if not (Sys.file_exists d) then (try Unix.mkdir d 0o700 with Unix.Unix_error _ -> ()) in
+  mk base;
+  let id = Lazy.force build_id in
+  (try Stdlib.Array.iter (fun e ->
+           let d = Filename.concat base e in
+           if e <> id && Stdlib.String.length e = 12 && Sys.is_directory d then begin
+             Stdlib.Array.iter (fun f -> try Sys.remove (Filename.concat d f) with _ -> ()) (Sys.readdir d);
+             (try Unix.rmdir d with _ -> ())
+           end) (Sys.readdir base)
+   with _ -> ());
+  let d = Filename.concat base id in
+  mk d; d)
+
+let verbose = verbose_ref
 
 (* jit_source_file(F): also write the next batch's generated source to F *)
 let source_file : string option ref = ref None
+
+(* one `let rec' per strongly connected component of the batch's direct-call
+   graph, callees first: ocamlopt is slow on one huge recursive group *)
+let recursive_groups g (code : (string * string) list) : string =
+  let names = Stdlib.List.map fst code in
+  let succ v = Stdlib.List.sort_uniq compare
+                 (Stdlib.List.filter_map (fun (a,b) -> if a = v then Some b else None) g.edges) in
+  (* Tarjan; components come out callees-first *)
+  let index = Stdlib.Hashtbl.create 64 and low = Stdlib.Hashtbl.create 64
+  and on_stack = Stdlib.Hashtbl.create 64 and stack = ref [] and counter = ref 0
+  and comps = ref [] in
+  let rec strong v =
+    Stdlib.Hashtbl.replace index v !counter; Stdlib.Hashtbl.replace low v !counter; incr counter;
+    stack := v :: !stack; Stdlib.Hashtbl.replace on_stack v ();
+    Stdlib.List.iter (fun w ->
+        if not (Stdlib.Hashtbl.mem index w) then begin
+          strong w;
+          Stdlib.Hashtbl.replace low v (min (Stdlib.Hashtbl.find low v) (Stdlib.Hashtbl.find low w))
+        end else if Stdlib.Hashtbl.mem on_stack w then
+          Stdlib.Hashtbl.replace low v (min (Stdlib.Hashtbl.find low v) (Stdlib.Hashtbl.find index w)))
+      (succ v);
+    if Stdlib.Hashtbl.find low v = Stdlib.Hashtbl.find index v then begin
+      let rec pop acc = match !stack with
+        | w :: rest -> stack := rest; Stdlib.Hashtbl.remove on_stack w;
+                       if w = v then w :: acc else pop (w :: acc)
+        | [] -> acc in
+      comps := pop [] :: !comps
+    end in
+  Stdlib.List.iter (fun v -> if not (Stdlib.Hashtbl.mem index v) then strong v) names;
+  Stdlib.List.rev !comps
+  |> Stdlib.List.mapi (fun i comp ->
+         Printf.sprintf "\nlet rec jit_group%d () = ()\n%s" i
+           (Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.List.assoc v code) comp)))
+  |> Stdlib.String.concat ""
 
 (* generate, compile, load and install a batch; returns rejected predicates *)
 let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
@@ -680,35 +794,40 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
   (* generate; a predicate that cannot be generated is dropped from the batch
      and the batch is regenerated (others may have called it directly) *)
   let rec attempt preds =
-    let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = []; refs = []; batch = preds } in
+    let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = []; refs = []; batch = preds;
+              cur = ""; edges = [] } in
     let bad = ref None in
     let code = Stdlib.List.map (fun p ->
-                   if !bad <> None then "" else
-                   try gen_pred g p
-                   with Reject why -> bad := Some (p, why); "") preds in
+                   if !bad <> None then (p.p_fn, "") else
+                   try (p.p_fn, gen_pred g p)
+                   with Reject why -> bad := Some (p, why); (p.p_fn, "")) preds in
     match !bad with
     | Some (p, why) ->
        rejected := (Printf.sprintf "%s:%s/%d" p.p_sm.name p.p_f p.p_a, why) :: !rejected;
        attempt (Stdlib.List.filter (fun q -> q != p) preds)
-    | None -> (preds, g, Stdlib.String.concat "" code) in
+    | None -> (preds, g, recursive_groups g code) in
   let (preds, g, code) = attempt preds in
+  (match Lazy.force unavailable with
+   | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
+   | _ -> ());
   if preds <> [] then begin
     let installs = Stdlib.String.concat "" (Stdlib.List.map (fun p ->
         let args = Stdlib.String.concat " " (Stdlib.List.init p.p_a (Printf.sprintf "args.(%d)")) in
-        Printf.sprintf "  Jit.install %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
+        Printf.sprintf "  Jit.install batch %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
           p.p_sm.name p.p_f p.p_a p.p_fn args) preds) in
     let core = Printf.sprintf
-        "[@@@warning \"-a\"]\nopen MI_Pl\n%s\nlet rec jit_dummy () = ()\n%s\n"
+        "[@@@warning \"-a\"]\nopen MI_Pl\n%s\n%s\n"
         (Stdlib.Buffer.contents g.consts) code in
     let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ core ^ installs)) in
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
-    let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n%s  ())\n" core key installs in
+    let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n%s  ())\n"
+                core key key installs in
     (match !source_file with
      | Some f -> source_file := None;
                  let oc = open_out f in output_string oc src; close_out oc
      | None   -> ());
     if not (Stdlib.Hashtbl.mem installers key) then begin
-      let dir = cache_dir () in
+      let dir = Lazy.force cache_dir in
       let ml = Filename.concat dir (unit_name ^ ".ml")
       and cmxs = Filename.concat dir (unit_name ^ ".cmxs")
       and log = Filename.concat dir (unit_name ^ ".log") in
@@ -730,5 +849,91 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
      | None -> failwith "jit: plugin did not register")
   end;
   Stdlib.List.rev !rejected
+
+(* ------------------------------- auto mode -------------------------------
+   jit_auto(N): every consulted predicate of a user module gets a counting
+   wrapper.  When one reaches N calls, all predicates of its module called so
+   far are compiled as one batch (callers and callees together, so they call
+   each other directly).  Predicates loaded later are wrapped at the end of
+   their consult.  Errors switch auto mode off with a warning.              *)
+let auto_threshold = ref 0                        (* 0 = off *)
+type counter = { c_ref : plNondetPred_N ref; c_orig : plNondetPred_N;
+                 c_wrap : plNondetPred_N; c_n : int ref; c_sm : pl_module }
+let counters : (string * string * int, counter) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
+let auto_rejected : (string * string * int, unit) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
+
+let unwrap key =
+  match Stdlib.Hashtbl.find_opt counters key with
+  | Some c -> if !(c.c_ref) == c.c_wrap then c.c_ref := c.c_orig;
+              Stdlib.Hashtbl.remove counters key
+  | None   -> ()
+
+let unwrap_all () = Stdlib.List.iter unwrap (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys counters))
+
+let auto_off why =
+  auto_threshold := 0;
+  unwrap_all ();
+  Printf.printf "%% jit: auto mode off: %s\n%!" why
+
+let trigger (sm:pl_module) =
+  let hot = Stdlib.Hashtbl.fold (fun key c acc ->
+                if c.c_sm == sm && !(c.c_n) > 0 then key :: acc else acc) counters [] in
+  Stdlib.List.iter unwrap hot;
+  let want = Stdlib.List.map (fun (_,f,a) -> (sm,(f,a))) hot in
+  match compile_batch want with
+  | rejected ->
+     (* remember the rejected ones, so they are not wrapped again *)
+     Stdlib.List.iter (fun (_,f,a) ->
+         if not (Stdlib.Hashtbl.mem installed (sm.name,f,a)) then
+           Stdlib.Hashtbl.replace auto_rejected (sm.name,f,a) ()) hot;
+     if !verbose then
+       Printf.printf "%% jit: auto: compiled %d predicates of module %s\n%!"
+         (Stdlib.List.length want - Stdlib.List.length rejected) sm.name
+  | exception Stdlib.Failure msg -> auto_off msg
+
+let wrap (sm:pl_module) ((f,a) as fa) =
+  let key = (sm.name,f,a) in
+  if not (Stdlib.Hashtbl.mem counters key || Stdlib.Hashtbl.mem installed key
+          || Stdlib.Hashtbl.mem auto_rejected key) then
+    match PredIndHashtbl.find_opt sm.preds.r_w fa with
+    | Some(r,_,_,General(props,{ pi_interpreted = Some _; _ }))
+         when props.pp_bits land pl_pp__dynamic = 0
+              && props.pp_bits land pl_pp__static <> 0
+              && props.pp_imported_from = None ->
+       let orig = !r and n = ref 0 in
+       let counting args ctx cc alt =
+         incr n;
+         if !n = !auto_threshold then begin
+           trigger sm;
+           !r args ctx cc alt                 (* the jitted code, if compiled *)
+         end else orig args ctx cc alt in
+       Stdlib.Hashtbl.replace counters key { c_ref = r; c_orig = orig; c_wrap = counting; c_n = n; c_sm = sm };
+       r := counting
+    | _ -> ()
+
+(* user modules: `user' and modules consulted from outside the library dir *)
+let user_module (sm:pl_module) =
+  sm.name = "user"
+  || (match sm.source with
+      | File (path, _) -> not (Stdlib.String.starts_with ~prefix:(Filename.concat mi_path_to_rts "library") path)
+      | AdHoc          -> false)
+
+let wrap_all () =
+  Stdlib.List.iter (fun sm ->
+      if user_module sm then
+        PredIndHashtbl.iter (fun fa _ -> wrap sm fa) sm.preds.r_w) (Modules.all ())
+
+let after_consult () = if !auto_threshold > 0 then wrap_all ()
+
+let set_auto n =
+  if n <= 0 then (auto_threshold := 0; unwrap_all ())
+  else begin
+    auto_threshold := n;
+    match Lazy.force unavailable with
+    | Some why -> auto_off why
+    | None     -> wrap_all ()
+  end
+
+let () = jit_invalidate_hook := (fun m f a -> invalidate m f a; unwrap (m,f,a))
 
 end
