@@ -69,8 +69,7 @@ let occurs_quick (v:plTerm) (t:plTerm) : int =
     match t with
     | #is_var | #is_atomic | `Mut _ -> ()
     | #is_CONS as c -> walk (head_of_CONS c); walk (tail_of_CONS c)
-    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable))
-    | _ -> () in
+    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable)) in
   try walk t; 0 with Occurs -> 1 | Exit -> 2
 
 (* bind an unbound plain var to a term that may contain variables;
@@ -808,7 +807,7 @@ let build_id = lazy (
 let cache_dir = lazy (
   let base = Filename.concat (Filename.get_temp_dir_name ())
                (Printf.sprintf "mi_prolog_jit_%d" (Unix.getuid ())) in
-  let mk d = if not (Sys.file_exists d) then (try Unix.mkdir d 0o700 with Unix.Unix_error _ -> ()) in
+  let mk d = if not (Sys.file_exists d) then Unix.(try mkdir d ~perm:0o700 with Unix_error _ -> ()) in
   mk base;
   let id = Lazy.force build_id in
   (try Stdlib.Array.iter (fun e ->
