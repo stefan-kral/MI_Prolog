@@ -5394,14 +5394,14 @@ and p36_c0_body v1 v0 (ctx:pl_context) cc alt =
 (* ==========================================================================
    user:benchmark/2
 
-   %% clause 0:  benchmark(V1,V0):-analyze_strees([stree(main/0,(main:-qsort([1,2],V48,[]),true;fail),(main:-true),[],1),stree(qsort/3,(qsort(V4,V2,V3):-V4=[V7|V9],part(V9,V7,V5,V8),qsort(V8,V6,V3),qsort(V5,V2,[V7|V6]),true;V4=[],V3=V2,true;fail),(qsort(V10,V11,V12):-true),[],1),stree(part/4,(part(V13,V14,V15,V16):-'$cut_load'(V17),'$cut_part/4_1'(V13,V14,V15,V16,V17),true;fail),(part(V18,V19,V20,V21):-true),[stree('$cut_part/4_1'/5,('$cut_part/4_1'(V24,V26,V23,V22,V27):-V24=[V28|V25],'$fac_$cut_part/4_1/5_2'(V25,V26,V23,V22,V27,V28),true;V24=[],V23=[],V22=[],true;fail),('$cut_part/4_1'(V29,V30,V31,V32,V33):-true),[stree('$fac_$cut_part/4_1/5_2'/6,('$fac_$cut_part/4_1/5_2'(V34,V35,V36,V39,V41,V38):-V36=[V38|V40],V38=<V35,'$cut_shallow'(V41),part(V34,V35,V40,V39),true;V39=[V38|V37],part(V34,V35,V36,V37),true;fail),('$fac_$cut_part/4_1/5_2'(V42,V43,V44,V45,V46,V47):-true),[],1)],1)],1)],V0).
+   %% clause 0:  benchmark(V1,V0):-analyze_strees([stree(main/0,(main:-qsort([1,2],V48,[]),true;fail),(main:-true),[],1),stree(qsort/3,(qsort(V4,V2,V3):-V4=[V7|V9],part(V9,V7,V5,V8),qsort(V8,V6,V3),qsort(V5,V2,[V7|V6]),true;V4=[],V3=V2,true;fail),(qsort(V10,V11,V12):-true),[],1),stree(part/4,(part(V13,V14,V15,V16):-'$cut_load'(V17),'$cut_part/4_1'(V13,V14,V15,V16,V17),true;fail),(part(V18,V19,V20,V21):-true),[ ...
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p11 a0 a1 (ctx:pl_context) cc alt =
   match pl_deref a0 with
   | _ -> p11_c0 a0 a1 ctx cc alt
 
-(* clause 0:  benchmark(V1,V0):-analyze_strees([stree(main/0,(main:-qsort([1,2],V48,[]),true;fail),(main:-true),[],1),stree(qsort/3,(qsort(V4,V2,V3):-V4=[V7|V9],part(V9,V7,V5,V8),qsort(V8,V6,V3),qsort(V5,V2,[V7|V6]),true;V4=[],V3=V2,true;fail),(qsort(V10,V11,V12):-true),[],1),stree(part/4,(part(V13,V14,V15,V16):-'$cut_load'(V17),'$cut_part/4_1'(V13,V14,V15,V16,V17),true;fail),(part(V18,V19,V20,V21):-true),[stree('$cut_part/4_1'/5,('$cut_part/4_1'(V24,V26,V23,V22,V27):-V24=[V28|V25],'$fac_$cut_part/4_1/5_2'(V25,V26,V23,V22,V27,V28),true;V24=[],V23=[],V22=[],true;fail),('$cut_part/4_1'(V29,V30,V31,V32,V33):-true),[stree('$fac_$cut_part/4_1/5_2'/6,('$fac_$cut_part/4_1/5_2'(V34,V35,V36,V39,V41,V38):-V36=[V38|V40],V38=<V35,'$cut_shallow'(V41),part(V34,V35,V40,V39),true;V39=[V38|V37],part(V34,V35,V36,V37),true;fail),('$fac_$cut_part/4_1/5_2'(V42,V43,V44,V45,V46,V47):-true),[],1)],1)],1)],V0). *)
+(* clause 0:  benchmark(V1,V0):-analyze_strees([stree(main/0,(main:-qsort([1,2],V48,[]),true;fail),(main:-true),[],1),stree(qsort/3,(qsort(V4,V2,V3):-V4=[V7|V9],part(V9,V7,V5,V8),qsort(V8,V6,V3),qsort(V5,V2,[V7|V6]),true;V4=[],V3=V2,true;fail),(qsort(V10,V11,V12):-true),[],1),stree(part/4,(part(V13,V14,V15,V16):-'$cut_load'(V17),'$cut_part/4_1'(V13,V14,V15,V16,V17),true;fail),(part(V18,V19,V20,V21):-true),[ ... *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p11_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p11_c0_slow a0 a1 ctx cc alt | [] ->
@@ -5691,8 +5691,8 @@ and p50_c0_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p31 (v2) (((pl_callable "/" [| v1; v0 |]) :> plTerm)) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (if not !limits_active || limits_check (ctx.depth + 1) then p52 (k289) (v0) (v5) (v4) (v3) (k290) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (if s24 [| v4; v1; v0 |] ctx alt then (match !pending_wakeups with [] -> kk291 alt | _ -> flush_wakeups kk291 alt) else plFail alt))
 
-let () = Jit.register "28a8c2d1f0df77d6dfb83513c55b1ad2" (fun () ->
-  let batch = "28a8c2d1f0df77d6dfb83513c55b1ad2" in
+let () = Jit.register "fbb9fc937a686945c9e3d7bdf65675b6" (fun () ->
+  let batch = "fbb9fc937a686945c9e3d7bdf65675b6" in
   Jit.install batch "user" "make_key" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "analyze_closure" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -6988,8 +6988,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (let kk785 = (fun alt ->
       (if pl_unify v0 k783 ctx alt then cc alt else plFail alt)) in (if pl_unify v2 k784 ctx alt then (match !pending_wakeups with [] -> kk785 alt | _ -> flush_wakeups kk785 alt) else plFail alt))) in (if pl_unify v3 k786 ctx alt then (match !pending_wakeups with [] -> kk787 alt | _ -> flush_wakeups kk787 alt) else plFail alt))) in (if pl_unify v4 k788 ctx alt then (match !pending_wakeups with [] -> kk789 alt | _ -> flush_wakeups kk789 alt) else plFail alt))) in (if pl_unify v1 k790 ctx alt then (match !pending_wakeups with [] -> kk791 alt | _ -> flush_wakeups kk791 alt) else plFail alt))
 
-let () = Jit.register "89159e81773d81e1a50ff537df30fbe9" (fun () ->
-  let batch = "89159e81773d81e1a50ff537df30fbe9" in
+let () = Jit.register "b9873c7ab1c9cfad38c1d227d0f2a980" (fun () ->
+  let batch = "b9873c7ab1c9cfad38c1d227d0f2a980" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

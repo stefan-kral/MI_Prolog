@@ -1067,8 +1067,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
 and p12_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "c449b0db6c9fc248607a77086db69cd0" (fun () ->
-  let batch = "c449b0db6c9fc248607a77086db69cd0" in
+let () = Jit.register "eb659b3cb994ac3d5dbb299bfa2b4f2d" (fun () ->
+  let batch = "eb659b3cb994ac3d5dbb299bfa2b4f2d" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

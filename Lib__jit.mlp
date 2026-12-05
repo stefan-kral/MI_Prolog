@@ -28,6 +28,8 @@
      jit_status          print what is jitted / counting
      jit_verbose(Bool)   show compiler commands, rejections, invalidations
      jit_source_file(F)  also write the next batch's source to F
+   Environment: MI_JIT_TIMING=1 prints the time of each phase of a batch
+   (generate, digest, compile, dynlink, install) on stderr.
    A batch is dropped (engine code restored) when one of its predicates
    changes: assert to it, abolish, reconsult, dynamic/1.  Plugins are cached
    per build in $TMPDIR/mi_prolog_jit_<uid>/<build>/; without ocamlopt or
@@ -231,9 +233,10 @@ type pred = { p_sm      : pl_module;
 
 type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, refs *)
              mutable n    : int;
-             mutable mods : (string * string) list;
-             mutable refs : ((string * string * int) * string) list;
-             batch        : pred list;
+             mods         : (string, string) Stdlib.Hashtbl.t;              (* module -> var *)
+             refs         : (string * string * int, string) Stdlib.Hashtbl.t; (* pred -> var *)
+             mutable batch : pred list;
+             batch_tbl    : (string * string * int, pred) Stdlib.Hashtbl.t;  (* = batch, by name *)
              mutable cur  : string;                   (* predicate being generated *)
              mutable edges : (string * string) list; } (* direct calls within the batch *)
 
@@ -256,43 +259,61 @@ let add_const ?comment g (ty:string) (expr:string) =
   Printf.bprintf g.consts "let %s : %s = %s\n" nm ty expr; nm
 
 let mod_var g (name:string) =
-  match Stdlib.List.assoc_opt name g.mods with
+  match Stdlib.Hashtbl.find_opt g.mods name with
   | Some v -> v
   | None   -> let v = fresh g "m" in
-              g.mods <- (name,v) :: g.mods;
+              Stdlib.Hashtbl.replace g.mods name v;
               Printf.bprintf g.consts "let %s = Jit.module_ %S\n" v name; v
 
 let ref_var g (sm:pl_module) (f:string) (a:int) =
   let key = (sm.name,f,a) in
-  match Stdlib.List.assoc_opt key g.refs with
+  match Stdlib.Hashtbl.find_opt g.refs key with
   | Some v -> v
   | None   ->
      (match ModulePreds.find_opt sm.preds (f,a) with
       | None   -> reject "calls unknown %s:%s/%d" sm.name f a
       | Some _ -> ());
      let v = fresh g "r" in
-     g.refs <- (key,v) :: g.refs;
+     Stdlib.Hashtbl.replace g.refs key v;
      Printf.bprintf g.consts "let %s = Jit.find_ref %S %S %d\n" v sm.name f a; v
 
 (* the semidet implementation of a built-in, hoisted (one per batch) *)
 let semidet_var g (sm:pl_module) (f:string) (a:int) =
   let key = ("\000semidet:" ^ sm.name, f, a) in
-  match Stdlib.List.assoc_opt key g.refs with
+  match Stdlib.Hashtbl.find_opt g.refs key with
   | Some v -> v
   | None   -> let v = fresh g "s" in
-              g.refs <- (key,v) :: g.refs;
+              Stdlib.Hashtbl.replace g.refs key v;
               Printf.bprintf g.consts "let %s = Jit.find_semidet %S %S %d\n" v sm.name f a; v
 
 let is_var t = match pl_deref t with #is_var -> true | _ -> false
 let vid t = match pl_deref t with `V id -> unsafe__int_of_obj id
                                 | _     -> invalid_arg "Jit.vid"
 
+(* groundness of (sub)terms, memoized by physical identity: build/head_step
+   ask it at every level of a term, which is quadratic on long lists (e.g.
+   clpz's matches/1 table) without the memo.  Cleared per batch. *)
+module PhysTbl = Stdlib.Hashtbl.Make (struct
+    type t = plTerm
+    let equal = ( == )
+    let hash  = Stdlib.Hashtbl.hash
+  end)
+let ground_memo : bool PhysTbl.t = PhysTbl.create 1024
+
 let rec is_ground t =
   match pl_deref t with
-  | #is_var           -> false
-  | #is_CONS as c     -> is_ground (head_of_CONS c) && is_ground (tail_of_CONS c)
-  | #is_compound as c -> Stdlib.Array.for_all is_ground (args_of_callable (c :> is_callable))
-  | _                 -> true
+  | #is_var -> false
+  | (#is_CONS | #is_compound) as t ->
+     let t = (t :> plTerm) in
+     (match PhysTbl.find_opt ground_memo t with
+      | Some b -> b
+      | None   ->
+         let b = match t with
+           | #is_CONS as c     -> is_ground (head_of_CONS c) && is_ground (tail_of_CONS c)
+           | #is_compound as c -> Stdlib.Array.for_all is_ground (args_of_callable (c :> is_callable))
+           | _                 -> true in
+         PhysTbl.replace ground_memo t b; b)
+  | _ -> true
 
 (* OCaml expression for a ground term *)
 let rec ground_expr t : string =
@@ -377,6 +398,20 @@ let rec seq ind ~(err:string) (items : (hstep * string) list) (final:string) : s
               (if vs = [] then "st" else "st, " ^ vnames vs) c ind in
      Printf.sprintf "%s%s | Ok ->\n%s%s" head err ind (seq ind ~err rest final)
 
+(* head arguments with more nodes than this are unified as a whole *)
+let big_head_term = 40
+
+let term_size_exceeds (limit:int) (t:plTerm) : bool =
+  let n = ref 0 in
+  let rec walk t =
+    incr n;
+    if !n > limit then raise Exit;
+    match pl_deref t with
+    | #is_CONS as c     -> walk (head_of_CONS c); walk (tail_of_CONS c)
+    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable))
+    | _                 -> () in
+  try walk t; false with Exit -> true
+
 let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
@@ -388,6 +423,18 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
      Step (Printf.sprintf "Jit.match_ground %s %s" e (build g (fun _ -> assert false) p), [])
+  | _ when term_size_exceeds big_head_term p ->
+     (* a big structure (e.g. clpz's matches/1 table): matching it node by
+        node would nest one match per node -- quadratic generation, huge
+        code.  Instead build it (new variables fresh) and unify once. *)
+     let news = Stdlib.List.filter (fun i -> not (Stdlib.Hashtbl.mem bound i))
+                  (Stdlib.List.rev (term_vars [] p)) in
+     Stdlib.List.iter (fun i -> Stdlib.Hashtbl.replace bound i ()) news;
+     let fresh_vs = if news = [] then "" else
+         Printf.sprintf "let %s in "
+           (Stdlib.String.concat " and " (Stdlib.List.map (fun i -> vname i ^ " = plFreshVar ()") news)) in
+     Step (Printf.sprintf "(%s%s)" fresh_vs
+             (ret (Printf.sprintf "Jit.unify_sync %s %s" e (build g vname p)) news), news)
   | #is_CONS | #is_compound ->
      let before = Stdlib.Hashtbl.copy bound in
      let ind' = ind ^ "      " in
@@ -519,7 +566,9 @@ and call g ~var ~tail sm (c:is_callable) k =
     let kk = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1 }"
                  (mod_var g sm.name) in
-    let target = Stdlib.List.find_opt (fun p -> p.p_sm == sm && p.p_f = f && p.p_a = a) g.batch in
+    let target = match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
+      | Some p when p.p_sm == sm -> Some p
+      | _ -> None in
     (match target with Some p -> g.edges <- (g.cur, p.p_fn) :: g.edges | None -> ());
     let invoke = match target with
       | Some p -> Printf.sprintf "%s %s %s %s alt"
@@ -618,13 +667,18 @@ let unquote_vars (s:string) =             (* 'V12' -> V12 *)
     end else (Stdlib.Buffer.add_char b s.[i]; go (i+1)) in
   go 0; Stdlib.Buffer.contents b
 
+(* comments show at most this much of a clause / head argument *)
+let comment_max = 400
+let shorten s = if Stdlib.String.length s <= comment_max then s
+                else Stdlib.String.sub s 0 (comment_max - 4) ^ " ..."
+
 let clause_comment ((head, body) : plTerm * plTerm) =
   let t = match pl_deref body with
     | `Atom "true" -> rename_vars head
     | _            -> `Compound2 (":-", rename_vars head, rename_vars body) in
-  comment_safe (unquote_vars (pl_writeq_to_string t)) ^ "."
+  comment_safe (shorten (unquote_vars (pl_writeq_to_string t) ^ "."))
 
-let term_comment t = comment_safe (unquote_vars (pl_writeq_to_string (rename_vars t)))
+let term_comment t = comment_safe (shorten (unquote_vars (pl_writeq_to_string (rename_vars t))))
 
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let n = p.p_a in
@@ -794,15 +848,16 @@ let gen_pred g (p:pred) =
              if code = default then None else Some (Printf.sprintf "  | %s -> %s\n" pat code)) arms))
         default
     end in
+  let comments = Stdlib.List.map clause_comment p.p_src in
   let header =
     Printf.sprintf "\n(* %s\n   %s:%s/%d\n\n%s\n   %s *)\n"
       (Stdlib.String.make 74 '=') p.p_sm.name p.p_f p.p_a
-      (Stdlib.String.concat "\n" (Stdlib.List.mapi (fun j c -> Printf.sprintf "   %%%% clause %d:  %s" j (clause_comment c)) p.p_src))
+      (Stdlib.String.concat "\n" (Stdlib.List.mapi (fun j c -> Printf.sprintf "   %%%% clause %d:  %s" j c) comments))
       (Stdlib.String.make 74 '=') in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
                               and %s %s (ctx:pl_context) cc alt =\n  %s\n" header p.p_fn params dispatch in
   entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code),_) ->
-              Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (clause_comment (Stdlib.List.nth p.p_src j)) code) clauses)
+              Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (Stdlib.List.nth comments j) code) clauses)
 
 (* ------------------------- collecting predicates ------------------------- *)
 
@@ -866,8 +921,11 @@ let source_file : string option ref = ref None
    graph, callees first: ocamlopt is slow on one huge recursive group *)
 let recursive_groups g (code : (string * string) list) : string =
   let names = Stdlib.List.map fst code in
-  let succ v = Stdlib.List.sort_uniq compare
-                 (Stdlib.List.filter_map (fun (a,b) -> if a = v then Some b else None) g.edges) in
+  let adj = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun (a,b) -> Stdlib.Hashtbl.add adj a b) g.edges;
+  let succ v = Stdlib.List.sort_uniq compare (Stdlib.Hashtbl.find_all adj v) in
+  let code_tbl = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun (v, c) -> Stdlib.Hashtbl.replace code_tbl v c) code;
   (* Tarjan; components come out callees-first *)
   let index = Stdlib.Hashtbl.create 64 and low = Stdlib.Hashtbl.create 64
   and on_stack = Stdlib.Hashtbl.create 64 and stack = ref [] and counter = ref 0
@@ -894,9 +952,12 @@ let recursive_groups g (code : (string * string) list) : string =
   |> Stdlib.List.map (fun comp ->
          (* every predicate's code is a chain of `and' definitions: the
             group's first one becomes `let rec' *)
-         let s = Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.List.assoc v code) comp) in
-         let rec find i = if i + 5 > Stdlib.String.length s then None
-                          else if Stdlib.String.sub s i 5 = "\nand " then Some i else find (i+1) in
+         let s = Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.Hashtbl.find code_tbl v) comp) in
+         let n = Stdlib.String.length s in
+         let rec find i = if i + 5 > n then None
+                          else if s.[i] = '\n' && s.[i+1] = 'a' && s.[i+2] = 'n' && s.[i+3] = 'd'
+                                  && s.[i+4] = ' ' then Some i
+                          else find (i+1) in
          match find 0 with
          | Some i -> "\n" ^ Stdlib.String.sub s 0 i ^ "\nlet rec " ^ Stdlib.String.sub s (i+5) (Stdlib.String.length s - i - 5)
          | None   -> s)
@@ -904,27 +965,61 @@ let recursive_groups g (code : (string * string) list) : string =
 
 (* generate, compile, load and install a batch; returns rejected predicates *)
 let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
+  let t0 = Unix.gettimeofday () in
+  let lap = let last = ref t0 in fun what ->
+    let now = Unix.gettimeofday () in
+    if Sys.getenv_opt "MI_JIT_TIMING" <> None then
+      Printf.eprintf "JITTIME %-12s %7.1f ms\n%!" what (1000. *. (now -. !last));
+    last := now in
   let rejected = ref [] in
+  PhysTbl.reset ground_memo;
   let preds = Stdlib.List.filter_map (fun (sm,(f,a)) ->
                   try Some (eligible sm (f,a))
                   with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected; None) want in
   let preds = Stdlib.List.mapi (fun i p -> { p with p_fn = Printf.sprintf "p%d" i }) preds in
+  lap "eligible";
   (* generate; a predicate that cannot be generated is dropped from the batch
      and the batch is regenerated (others may have called it directly) *)
-  let rec attempt preds =
-    let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = []; refs = []; batch = preds;
-              cur = ""; edges = [] } in
-    let bad = ref None in
-    let code = Stdlib.List.map (fun p ->
-                   if !bad <> None then (p.p_fn, "") else
-                   try (p.p_fn, gen_pred g p)
-                   with Reject why -> bad := Some (p, why); (p.p_fn, "")) preds in
-    match !bad with
-    | Some (p, why) ->
-       rejected := (Printf.sprintf "%s:%s/%d" p.p_sm.name p.p_f p.p_a, why) :: !rejected;
-       attempt (Stdlib.List.filter (fun q -> q != p) preds)
-    | None -> (preds, g, recursive_groups g code) in
+  (* generate every predicate once.  A rejected one is dropped from the batch;
+     only the predicates that called it directly are generated again (a
+     rejection does not depend on the rest of the batch). *)
+  let attempt preds =
+    let tbl = Stdlib.Hashtbl.create 64 in
+    Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
+    let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
+              batch_tbl = tbl; cur = ""; edges = [] } in
+    let code = Stdlib.Hashtbl.create 64 in
+    let gen p = match gen_pred g p with
+      | c                    -> Stdlib.Hashtbl.replace code p.p_fn c; None
+      | exception Reject why -> Some (p, why) in
+    let bad = Stdlib.List.filter_map gen preds in
+    let preds =
+      if bad = [] then preds else begin
+        Stdlib.List.iter (fun (p, why) ->
+            rejected := (Printf.sprintf "%s:%s/%d" p.p_sm.name p.p_f p.p_a, why) :: !rejected;
+            Stdlib.Hashtbl.remove tbl (p.p_sm.name, p.p_f, p.p_a)) bad;
+        let bad_fns = Stdlib.List.map (fun (p, _) -> p.p_fn) bad in
+        let preds = Stdlib.List.filter (fun q -> not (Stdlib.List.mem_assq q bad)) preds in
+        g.batch <- preds;
+        let affected = Stdlib.List.sort_uniq compare
+                         (Stdlib.List.filter_map (fun (caller, callee) ->
+                              if Stdlib.List.mem callee bad_fns then Some caller else None) g.edges) in
+        g.edges <- Stdlib.List.filter (fun (caller, callee) ->
+                       not (Stdlib.List.mem caller affected || Stdlib.List.mem callee bad_fns)) g.edges;
+        Stdlib.List.iter (fun p ->
+            if Stdlib.List.mem p.p_fn affected then
+              match gen p with
+              | None -> ()
+              | Some (_, why) -> failwith ("jit: internal: rejected on regeneration: " ^ why)) preds;
+        preds
+      end in
+    lap "gen_preds";
+    let code = Stdlib.List.map (fun p -> (p.p_fn, Stdlib.Hashtbl.find code p.p_fn)) preds in
+    let r = recursive_groups g code in
+    lap "rec_groups";
+    (preds, g, r) in
   let (preds, g, code) = attempt preds in
+  lap "generate";
   (match Lazy.force unavailable with
    | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
    | _ -> ());
@@ -936,7 +1031,9 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let core = Printf.sprintf
         "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\n%s\n%s\n"
         (Stdlib.Buffer.contents g.consts) code in
+    lap "assemble";
     let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ core ^ installs)) in
+    lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
     let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n%s  ())\n"
                 core key key installs in
@@ -959,12 +1056,15 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         if Sys.command cmd <> 0 then
           failwith (Printf.sprintf "jit: ocamlopt failed, see %s" log)
       end;
+      lap "compile";
       (try Dynlink.loadfile cmxs
-       with Dynlink.Error e -> failwith ("jit: " ^ Dynlink.error_message e))
+       with Dynlink.Error e -> failwith ("jit: " ^ Dynlink.error_message e));
+      lap "dynlink"
     end;
     (match Stdlib.Hashtbl.find_opt installers key with
      | Some install -> install ()
-     | None -> failwith "jit: plugin did not register")
+     | None -> failwith "jit: plugin did not register");
+    lap "install"
   end;
   Stdlib.List.rev !rejected
 

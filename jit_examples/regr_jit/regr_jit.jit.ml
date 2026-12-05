@@ -1382,8 +1382,8 @@ and p26_c0_slow a0 (ctx:pl_context) cc alt =
 and p26_c0_body v0 (ctx:pl_context) cc alt =
   (let alt = plPushAlt (fun alt -> (let alt = plPushAlt (fun alt -> (if pl_unify v0 k116 ctx alt then cc alt else plFail alt)) alt in (if pl_unify v0 k115 ctx alt then cc alt else plFail alt))) alt in (if pl_unify v0 k114 ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "39878207275db1f6627a2c7054f824cb" (fun () ->
-  let batch = "39878207275db1f6627a2c7054f824cb" in
+let () = Jit.register "69e86eaef0eb9b1c53272e7cac0bcd5d" (fun () ->
+  let batch = "69e86eaef0eb9b1c53272e7cac0bcd5d" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

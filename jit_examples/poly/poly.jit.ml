@@ -1363,8 +1363,8 @@ and p13_c0_slow a0 (ctx:pl_context) cc alt =
 and p13_c0_body v0 (ctx:pl_context) cc alt =
   (if pl_unify v0 k91 ctx alt then cc alt else plFail alt)
 
-let () = Jit.register "3fe449717a9c101f6679405d08f247ee" (fun () ->
-  let batch = "3fe449717a9c101f6679405d08f247ee" in
+let () = Jit.register "2cf257467beb5527929dc5ce4f83e54d" (fun () ->
+  let batch = "2cf257467beb5527929dc5ce4f83e54d" in
   Jit.install batch "user" "poly_exp" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "test_poly" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "term_mul" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

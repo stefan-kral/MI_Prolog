@@ -2155,8 +2155,8 @@ and p26_c0_slow a0 (ctx:pl_context) cc alt =
 and p26_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "4da542fdfc0c731238d906c8ba11fd96" (fun () ->
-  let batch = "4da542fdfc0c731238d906c8ba11fd96" in
+let () = Jit.register "1ba361ea424226264e827e35d03d6240" (fun () ->
+  let batch = "1ba361ea424226264e827e35d03d6240" in
   Jit.install batch "user" "intersect_vars" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "extract_disj" 7 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);

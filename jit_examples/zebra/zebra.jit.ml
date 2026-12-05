@@ -279,14 +279,14 @@ and p3_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
 (* ==========================================================================
    user:benchmark/2
 
-   %% clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51],V1=[house(V41,norwegian,V42,V43,V44)|V40],next_to(house(V32,V33,V34,V35,chesterfields),house(V36,V37,fox,V38,V39),V1),next_to(house(V24,V25,V26,V27,kools),house(V28,V29,horse,V30,V31),V1),member(house(V21,V22,V23,orange_juice,lucky_strikes),V1),member(house(V18,japanese,V19,V20,parliaments),V1),next_to(house(V10,norwegian,V11,V12,V13),house(blue,V14,V15,V16,V17),V1),member(house(V6,V7,zebra,V8,V9),V1),member(house(V2,V3,V4,water,V5),V1).
+   %% clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51 ...
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
   match pl_deref a0 with
   | _ -> p0_c0 a0 a1 ctx cc alt
 
-(* clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51],V1=[house(V41,norwegian,V42,V43,V44)|V40],next_to(house(V32,V33,V34,V35,chesterfields),house(V36,V37,fox,V38,V39),V1),next_to(house(V24,V25,V26,V27,kools),house(V28,V29,horse,V30,V31),V1),member(house(V21,V22,V23,orange_juice,lucky_strikes),V1),member(house(V18,japanese,V19,V20,parliaments),V1),next_to(house(V10,norwegian,V11,V12,V13),house(blue,V14,V15,V16,V17),V1),member(house(V6,V7,zebra,V8,V9),V1),member(house(V2,V3,V4,water,V5),V1). *)
+(* clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51 ... *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
@@ -433,8 +433,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
 and p2_c0_body v20 v21 v22 v23 v24 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 v18 v19 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "dfa3c22026e19a5cae9df9583d1702db" (fun () ->
-  let batch = "dfa3c22026e19a5cae9df9583d1702db" in
+let () = Jit.register "d5b56b9d50a8554da2ab2968c66262bc" (fun () ->
+  let batch = "d5b56b9d50a8554da2ab2968c66262bc" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);
