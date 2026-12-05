@@ -4535,6 +4535,19 @@ let atom_needs_quotes (s:string) =
  * brackets, given the priority level termpri. In that
  * case a space need to be inserted before the left bracket.
 *)
+(* does the written form of term begin with a non-negative number?  (then a
+   prefix minus in front of it would make it a negative number literal);
+   conservative: a bracketed left operand may also answer true *)
+let rec starts_with_nonneg_number term =
+  match pl_deref term with
+  | `Int i   -> Z.sign i >= 0
+  | `Float f -> not (Float.sign_bit f)
+  | #is_compound2 as t when PlOperators.is_infix_op (functor_of_compound t) ->
+     starts_with_nonneg_number (fst (args_of_compound2 t))
+  | `Compound1(f,x) when PlOperators.is_postfix_op f && not (PlOperators.is_prefix_op f) ->
+     starts_with_nonneg_number x
+  | _ -> false
+
 let need_space term_pri term =
   match pl_deref term with
   | `Atom(f) -> f |> PlOperators.find_opt |> Option.is_some
@@ -4692,7 +4705,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
   let write_num ~is_neg s = let  needs_brackets = false in
                             if   needs_brackets
                             then puts " ("
-                            else if (if is_neg then is_graphicLastChar !last
+                            else if (if is_neg then is_graphicLastChar !last || !last = Ident
                                      else (!last = Num || !last = Ident))
                             then putc ' ';
                             puts s;
@@ -4793,10 +4806,23 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     	 let needs_brackets = pre_pri >= term_pri ||
                                 (is_lterm && PlOpXSpec.is_FY spec && pre_pri+1 = term_pri) in
     	 let pre_pri1 = pre_pri + Bool.to_int (PlOpXSpec.is_FY spec) in
-         begin if needs_brackets then begin putc ' '; putc_solo '(' end;
+         begin if needs_brackets then begin
+                 (* a space only where "(" would otherwise turn the token
+                    before it into a functor: f (- a), not at the start *)
+                 (match !last with Solo | Num -> () | _ -> putc ' ');
+                 putc_solo '('
+               end;
   	       write_functor f;
-    	       if need_space pre_pri1 arg then putc ' ';
-    	       write_term ~is_lterm ~term_pri:pre_pri1 ~atom_pri:0 arg;
+               if f = "-" && starts_with_nonneg_number arg then begin
+                 (* "- 1" and "- 1^2" read as the number -1 (6.3.4.1):
+                    -(1) is written "- (1)", -(1^2) "- (1^2)" *)
+                 putc ' '; putc_solo '(';
+                 write_term ~term_pri:1201 arg;
+                 putc_solo ')'
+               end else begin
+    	         if need_space pre_pri1 arg then putc ' ';
+    	         write_term ~is_lterm ~term_pri:pre_pri1 ~atom_pri:0 arg
+               end;
                if needs_brackets then putc_solo ')'
     	 end
        else if PlOpXSpec.is_POSTFIX spec && post_pri >= 0 then
