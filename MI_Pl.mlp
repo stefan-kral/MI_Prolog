@@ -9593,6 +9593,47 @@ let register_builtin_Fx f a (func_args:int list) =
 NondetPred_1(get_depth,v)
   alt |> pl_unify_int63 alt.depth v cc;;
 
+#include "Lib__jit.mlp"
+
+(* jit(+Spec): compile the predicates in Spec (PI, M:PI, or a list of them)
+   to native code as one batch.  Predicates outside the supported subset are
+   reported and left as they are. *)
+let jit_report rejected =
+  rejected |> Stdlib.List.iter (fun (pi, why) ->
+                  Printf.printf "%% jit: not compiled: %s (%s)\n%!" pi why)
+
+DetPred_1(jit,spec)
+  let rec items sm t acc =
+    match pl_deref t with
+    | `Nil _                    -> acc
+    | #is_CONS as c             -> items sm (head_of_CONS c) (items sm (tail_of_CONS c) acc)
+    | `Compound2(":",m,t)       -> items (Modules.find_or_create (pl_get_atom ~me m)) t acc
+    | `Compound2("/",f,a)       -> (sm, (pl_get_atom ~me f, pl_get_Int63 ~me a)) :: acc
+    | #is_var                   -> plThrow__error__instantiation_error ~me
+    | t                         -> plThrow__error__type_error__predicate_indicator ~me t in
+  let want = items ctx.source_module spec [] in
+  (try jit_report (Jit.compile_batch want)
+   with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
+
+(* jit_all: compile every consulted, non-dynamic predicate of the current
+   module as one batch *)
+DetPred_0(jit_all)
+  let sm = ctx.source_module in
+  let want = PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
+                 match info with
+                 | General(props,{ pi_interpreted = Some _; _ })
+                      when props.pp_imported_from = None -> (sm, fa) :: acc
+                 | _ -> acc) sm.preds.r_w [] in
+  (try
+     let rejected = Jit.compile_batch want in
+     if !Jit.verbose then jit_report rejected;
+     Printf.printf "%% jit: %d of %d predicates compiled\n%!"
+       (Stdlib.List.length want - Stdlib.List.length rejected) (Stdlib.List.length want)
+   with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
+
+DetPred_1(jit_verbose,flag)
+  Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;
+
 
 R_NN_0(repeat)
 
@@ -9649,7 +9690,7 @@ R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(put_byte) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 

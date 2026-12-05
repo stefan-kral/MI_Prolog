@@ -1,0 +1,10 @@
+% driver for bench/jit_bench.sh: print the first result, then time N runs
+:- use_module(library(between)).
+:- use_module(library(lists)).
+jit_drv_run(N) :-
+    data(D), ( benchmark(D, R0) -> true ; R0 = 'FAILED' ),
+    write(result), write(' '), writeq(R0), nl,
+    statistics(runtime, [T0,_]),
+    ( between(1, N, _), (benchmark(D, _) -> true), fail ; true ),
+    statistics(runtime, [T1,_]),
+    T is T1 - T0, write(time_ms(T)), nl.

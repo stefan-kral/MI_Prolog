@@ -1,0 +1,155 @@
+% -*- prolog -*-
+% JIT: predicates compiled with jit/1 must behave exactly as before.
+% (needs the ocamlopt this binary was built with; see Lib__jit.mlp)
+
+:- use_module(library(lists)).
+:- use_module(library(clpz)).
+
+% --- the predicates under test ------------------------------------------------
+app([], L, L).
+app([X|L1], L2, [X|L3]) :- app(L1, L2, L3).
+
+nrev([], []).
+nrev([X|L0], L) :- nrev(L0, L1), app(L1, [X], L).
+
+len([], 0).
+len([_|T], N) :- len(T, N0), N is N0 + 1.
+
+% first-argument indexing over atoms, integers, structures, lists
+kind(a, atom_a).
+kind(b, atom_b).
+kind(1, one).
+kind(2, two).
+kind(f(_), f1).
+kind(g(_,_), g2).
+kind([], nil).
+kind([_|_], cons).
+kind(X, any(X)).
+
+% guard clauses (tak style) and a guard that cannot be decided on integers
+max(X, Y, X) :- X >= Y, !.
+max(_, Y, Y).
+
+tak(X,Y,Z,A) :- X =< Y, !, Z = A.
+tak(X,Y,Z,A) :-
+    X1 is X - 1, tak(X1,Y,Z,A1),
+    Y1 is Y - 1, tak(Y1,Z,X,A2),
+    Z1 is Z - 1, tak(Z1,X,Y,A3),
+    tak(A1,A2,A3,A).
+
+% control constructs
+ite(X, R) :- ( X > 0 -> R = pos ; X < 0 -> R = neg ; R = zero ).
+it(X, R) :- ( X = a -> R = yes ), true.
+neg(X) :- \+ X = a.
+disj(X) :- ( X = 1 ; X = 2 ; X = 3 ).
+cut_in_body(X) :- member(X, [1,2,3]), X >= 2, !.
+cut_disj(X) :- ( X = 1, ! ; X = 2 ).
+first(X, [X|_]) :- !.
+first(X, [_|T]) :- first(X, T).
+nested(X, R) :- ( member(X, [1,2,3]), X > 1 -> ( X =:= 2 -> R = two ; R = other ) ; R = none ).
+
+% head unification corner cases
+same(X, X).
+pair(X-Y, Y-X).
+deep(f(g(X), [X|T]), T).
+bigint(123456789012345678901234567890).
+flt(1.5).
+str("abc").
+
+% occurs check (flag error by default): a head that would build X = f(X)
+occ(X, f(X)).
+
+% arithmetic: integer fast path and fallback (floats, //, errors)
+arith(X, Y) :- Y is X * 2 + 1.
+arith2(X, Y) :- Y is X // 2.
+cmp(X, Y) :- X < Y.
+
+% calls into other modules / built-ins / meta-calls
+meta(G) :- call(G).
+lst(L, N) :- length(L, N).
+fz(X, Y) :- freeze(X, Y = woken).
+
+:- jit([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
+        cut_in_body/1, cut_disj/1, first/2, nested/2, same/2, pair/2, deep/2,
+        bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2]).
+
+% --- tests ---------------------------------------------------------------------
+:- app([1,2], [3], L), L == [1,2,3].
+:- findall(X-Y, app(X, Y, [a,b]), L), L == [[]-[a,b], [a]-[b], [a,b]-[]].
+:- app(X, [c], [a,b,c]), X == [a,b].
+:- \+ app([1], [2], [1,3]).
+:- nrev([1,2,3,4,5], L), L == [5,4,3,2,1].
+:- len([a,b,c], N), N == 3.
+:- app("ab", "c", L), L == "abc".                       % compact strings
+:- L = [1|T], T = [2], app(L, [3], R), R == [1,2,3].     % Cons via bound var
+
+:- findall(K, kind(a, K), L), L == [atom_a, any(a)].
+:- findall(K, kind(2, K), L), L == [two, any(2)].
+:- findall(K, kind(f(z), K), L), L == [f1, any(f(z))].
+:- findall(K, kind([], K), L), L == [nil, any([])].
+:- findall(K, kind([q], K), L), L == [cons, any([q])].
+:- findall(K, kind(zz, K), L), L == [any(zz)].
+:- findall(X-K, kind(X, K), L), length(L, 9).
+
+:- max(3, 2, M), M == 3.
+:- max(2, 3, M), M == 3.
+:- max(2.5, 1, M), M == 2.5.                             % guard on floats: slow path
+:- findall(M, max(5, 1, M), L), L == [5].                % committed, no 2nd answer
+:- tak(18, 12, 6, A), A == 7.
+
+:- ite(5, R), R == pos.
+:- ite(-5, R), R == neg.
+:- ite(0, R), R == zero.
+:- it(a, R), R == yes.
+:- \+ it(b, _).
+:- neg(b), \+ neg(a).
+:- findall(X, disj(X), L), L == [1,2,3].
+:- findall(X, cut_in_body(X), L), L == [2].
+:- findall(X, cut_disj(X), L), L == [1].
+:- first(X, [a,b,c]), X == a.
+:- findall(X, first(X, [a,b]), L), L == [a].
+:- nested(_, R), R == two.
+
+:- same(f(X), f(Y)), X == Y.
+:- \+ same(a, b).
+:- pair(1-2, P), P == 2-1.
+:- deep(f(g(1), [1,2,3]), T), T == [2,3].
+:- \+ deep(f(g(1), [2,3]), _).
+:- deep(A, [z]), A = f(g(Q), [Q2|_]), Q == Q2.
+:- bigint(X), X =:= 123456789012345678901234567890.
+:- bigint(123456789012345678901234567890).
+:- flt(X), X == 1.5.
+:- \+ flt(1).
+:- str(S), S == "abc".
+
+:- catch(occ(X, X), E, true), nonvar(E), E = error(occurs_check(_,_),_).
+
+:- arith(3, Y), Y == 7.
+:- arith(1.5, Y), Y =:= 4.0.                              % float: fallback
+:- arith(1000000000000000000000, Y), Y =:= 2000000000000000000001.
+:- arith2(7, Y), Y == 3.
+:- catch(arith(foo, _), error(type_error(evaluable, foo/0), _), true).
+:- catch(arith(_, _), error(instantiation_error, _), true).
+:- cmp(1, 2), \+ cmp(2, 1), cmp(1, 2.5).
+
+:- meta(X = 1), X == 1.
+:- lst(L, 2), length(L, 2).
+:- fz(X, Y), var(Y), X = 1, Y == woken.
+
+% attributed variables in head positions: woken goals, dif, clpz
+:- freeze(X, Y = woken), app([1], [2], [X|_]), Y == woken.
+:- dif(X, 1), \+ app([1], [], [X]).
+:- X in 0..5, \+ app([7], [], [X]).
+:- X in 0..5, app([3], [], [X]), X == 3.
+:- freeze(X, true), kind(X, K), K == atom_a, X == a.
+
+% limits and exceptions through jitted code
+:- call_with_inference_limit(len([a,b,c], _), 1000, R), R == !.
+:- length(L, 100000), call_with_inference_limit(len(L, _), 1000, R),
+   R == inference_limit_exceeded.
+:- call_with_depth_limit(nrev([1,2,3], _), 100, R), integer(R).
+:- catch(meta(throw(x)), E, true), E == x.
+:- setup_call_cleanup(true, disj(X), true), X == 1.
+
+% deep recursion (CPS: no OCaml stack problem in the head fast path)
+:- length(L, 200000), len(L, N), N == 200000.

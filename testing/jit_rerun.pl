@@ -1,0 +1,40 @@
+% Differential JIT testing: consult a test file normally (its directives run
+% once, output ignored by the caller), then -- optionally after jit_all --
+% re-run every non-declaration directive and report each one's outcome.
+% testing/jit_diff.sh compares the re-run without and with the JIT.
+
+jit_rerun(File, Jit) :-
+    consult(File),
+    write('=== RERUN ==='), nl,
+    ( Jit == true -> jit_all ; true ),
+    open(File, read, S),
+    jit_rerun_loop(S),
+    close(S).
+
+jit_rerun_loop(S) :-
+    read_term(S, T, []),
+    (   T == end_of_file -> true
+    ;   (   T = (:- G), \+ jit_rerun_decl(G)
+        ->  jit_rerun_directive(G)
+        ;   true
+        ),
+        jit_rerun_loop(S)
+    ).
+
+jit_rerun_decl(G) :- var(G), !, fail.
+jit_rerun_decl(use_module(_)).
+jit_rerun_decl(use_module(_,_)).
+jit_rerun_decl(ensure_loaded(_)).
+jit_rerun_decl(dynamic(_)).
+jit_rerun_decl(discontiguous(_)).
+jit_rerun_decl(op(_,_,_)).
+jit_rerun_decl(module(_,_)).
+jit_rerun_decl(set_prolog_flag(_,_)).
+jit_rerun_decl(initialization(_)).
+jit_rerun_decl(meta_predicate(_)).
+
+jit_rerun_directive(G) :-
+    (   catch(G, E, (write('EXCEPTION: '), writeq(E), nl, fail))
+    ->  write(ok), nl
+    ;   write('FAILED: '), writeq(G), nl
+    ).

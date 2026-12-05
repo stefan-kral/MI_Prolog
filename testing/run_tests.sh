@@ -52,7 +52,8 @@ else
            testing/regr_dif.pl \
            testing/regr_when.pl \
            testing/regr_setup_call_cleanup.pl \
-           testing/regr_limits.pl"
+           testing/regr_limits.pl \
+           testing/regr_jit.pl"
     XFAIL_FILES=""
 fi
 
