@@ -22,10 +22,12 @@
 
 #undef R_01_0
 #undef R_01_1
+#undef R_01_2
+#undef R_01_3
 #define R_01_0(f)   SemidetPredV_of_SemidetPred_0(f);; NondetPredV_of_SemidetPred_0(f);; registering_actions := (fun () -> R_01x(f,0)) :: !registering_actions;;
 #define R_01_1(f)   SemidetPredV_of_SemidetPred_1(f);; NondetPredV_of_SemidetPred_1(f);; registering_actions := (fun () -> R_01x(f,1)) :: !registering_actions;;
 #define R_01_2(f)   SemidetPredV_of_SemidetPred_2(f);; NondetPredV_of_SemidetPred_2(f);; registering_actions := (fun () -> R_01x(f,2)) :: !registering_actions;;
-
+#define R_01_3(f)   SemidetPredV_of_SemidetPred_3(f);; NondetPredV_of_SemidetPred_3(f);; registering_actions := (fun () -> R_01x(f,3)) :: !registering_actions;;
 
 #undef R_NN_0
 #undef R_NN_1

@@ -29,10 +29,11 @@ end = struct
   let plCallUNIX ~me ~f x =
     Unix.(try  f x
           with | Unix_error(e,_,_) ->
-                  let me = `Compound2("system_error_info",(e |> error_message |> plAtom),me) in
+                  let msg = plAtom (error_message e) in
+                  let me  = `Compound2("system_error_info",msg,me) in
                   plThrow__error__system_error ~me);;
 
-  (*  file_property/3  _______________________________________________________________________  *)
+  (*  file_property/3  _____________________________________________  *)
   NondetPred_3(file_property,filename,property,value)
     let filnam = filename |> pl_get_atom ~me
     and value  = value    |> pl_get_var  ~me in
@@ -78,45 +79,53 @@ end = struct
                             alt |> pl_unify_atom k property (fun alt ->
                                        alt |> plUnify_no_occ_chk value v cc))
 
-  (*  current_directory/1  ___________________________________________________________________  *)
-  let plF1__current_directory_2 ~me = plAtom (plCallUNIX ~me ~f:Unix.getcwd ())
 
-  NondetPred_1(current_directory,x)   alt |> plUnify x (plF1__current_directory_2 ~me) cc
+  (*  current_directory/1  _________________________________________  *)
+  NondetPred_1(current_directory,x)
+    alt |> plUnify x (plAtom (plCallUNIX ~me ~f:Unix.getcwd ())) cc;;
 
-  (*  current_directory/2  ___________________________________________________________________  *)
-  let plF1__current_directory_2__string ~me (* [old_dir] *) (new_dir:string) =
-    Unix.(let src = plCallUNIX ~me ~f:getcwd () in plCallUNIX ~me ~f:chdir new_dir; plAtom src)
-  let plF1__current_directory_2 ~me (* [old_dir] *) new_dir =
-    plF1__current_directory_2__string ~me (pl_get_atom  new_dir ~me)
-
+  (*  current_directory/2  _________________________________________  *)
   NondetPred_2(current_directory,old_dir,new_dir)
     let old_dir = old_dir |> pl_deref_atom ~me in
-    alt |> plUnify old_dir (plF1__current_directory_2 ~me new_dir) cc;;
+    let x = Unix.(let src = plCallUNIX ~me ~f:getcwd () in
+                  plCallUNIX ~me ~f:chdir new_dir; plAtom src) in
+    alt |> plUnify old_dir x cc;;
 
-  (*  make_directory/2  ______________________________________________________________________  *)
+  (*  make_directory/2  ____________________________________________  *)
   DetPred_1(make_directory,x)
-    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:(fun x -> Unix.mkdir x ~perm:0o755);;
+    pl_get_atom ~me x
+    |> plCallUNIX ~me ~f:(fun x -> Unix.mkdir x ~perm:0o755);;
 
-  (*  delete_directory/1, delete_file/1  _____________________________________________________  *)
-  DetPred_1(delete_directory,x)  x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.rmdir;;
-  DetPred_1(delete_file,x)       x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.unlink;;
+  (*  delete_directory/1  __________________________________________  *)
+  DetPred_1(delete_directory,x)
+    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.rmdir;;
+  
+  (*  delete_file/1  _______________________________________________  *)
+  DetPred_1(delete_file,x)
+    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.unlink;;
 
-  (*  directory_exists/1, file_exists/1  _____________________________________________________  *)
-  SemidetPred_1(directory_exists,x)   x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:true
-  SemidetPred_1(file_exists     ,x)   x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:false
+  (*  directory_exists/1  __________________________________________  *)
+  SemidetPred_1(directory_exists,x)
+    x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:true;;
+
+  (*  file_exists/1  _______________________________________________  *)
+  SemidetPred_1(file_exists,x)
+    x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:false;;
+
   SemidetPredV_of_SemidetPred_1(directory_exists);;
   SemidetPredV_of_SemidetPred_1(file_exists);;
   NondetPredV_of_SemidetPred_1(directory_exists);;
   NondetPredV_of_SemidetPred_1(file_exists);;
 
-  
-  (*  rename_directory/2, rename_file/2   ____________________________________________________  *)
+  (*  rename_directory/2, rename_file/2   __________________________  *)
   let rename_dir_or_file ~me old_name new_name =
     (pl_get_atom ~me old_name, pl_get_atom ~me new_name)
     |> plCallUNIX ~me ~f:(fun (src,dst) -> Unix.rename ~src ~dst)
 
-  DetPred_2(rename_directory,old_name,new_name)   rename_dir_or_file old_name new_name ~me
-  DetPred_2(rename_file     ,old_name,new_name)   rename_dir_or_file old_name new_name ~me
+  DetPred_2(rename_directory,old_name,new_name)
+    rename_dir_or_file old_name new_name ~me;;
+  DetPred_2(rename_file,old_name,new_name)
+    rename_dir_or_file old_name new_name ~me;;
 
   (***)
   NondetPredV_of_DetPred_1(delete_directory);;
@@ -131,7 +140,8 @@ end = struct
   DetPredV_of_DetPred_2(rename_file);;
   DetPredV_of_DetPred_1(make_directory);;
   
-  R_NN_1(current_directory) R_NN_2(current_directory) R_NN_3(file_property)
+  R_NN_1(current_directory) R_NN_2(current_directory)
+  R_NN_3(file_property)
 
   let register () =
     add_new_library_module_NU ~source:AdHoc "file_systems";

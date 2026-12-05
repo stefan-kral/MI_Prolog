@@ -1,39 +1,30 @@
-(*
-  open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
- *)
-
 module Lib__floats : sig
-  V_Nx(e,1) V_Nx(epsilon,1) V_Nx(f_log10,2) V_Nx(f_log2,2) V_Nx(maximum,1) V_Nx(min_positive,1)
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(floats);;
+  DEFINE_MODULE_NAMEx(floats);;
 
-  #define K(f,num)   NondetPred_1(f,x)   let x = pl_get_var ~me x in        \
-                                         let n = `Float(Float.(num)) in      \
-                                         alt |> pl_bind_var_to_varfree x n cc \
-                     NondetPredV_of_NondetPred_1(f)
-    K(e,exp 1.0) K(epsilon,epsilon) K(maximum,max_float) K(min_positive,min_float)
+  #define K(f,num)                                                     \
+      NondetPred_1(f,x)   let x = pl_get_var ~me x in                  \
+                          let n = `Float(Float.(num)) in               \
+                          alt |> pl_bind_var_to_varfree x n cc;;       \
+      NondetPredV_of_NondetPred_1(f)
+                          
+    K(e,exp 1.0) K(epsilon,epsilon)
+    K(maximum,max_float) K(min_positive,min_float)
   #undef K
 
-  (*  f_log2/2, f_log10/2  ___________________________________________________________________  *)
-  let plF2__f_log2_2 ~me x (* [y] *) =           (* 1.0 /. Float.log  2.0 = 1.44269504088896339 *)
-    `Float (Float.log (pl_get_f ~me x) *. 1.44269504088896339)
-  let plF2__f_log10_2 ~me x (* [y] *) =          (* 1.0 /. Float.log 10.0 = 0.43429448190325176 *)
-    `Float (Float.log (pl_get_f ~me x) *. 0.43429448190325176)
+  (*  f_log2/2  ____________________________________________________  *)
+  NondetPred_2(f_log2 ,x,y)
+    let k =  1.44269504088896339 in        (* = 1.0 /. Float.log  2.0 *)
+    let f = `Float (Float.log (pl_get_f ~me x) *. k) in
+    alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
 
-  NondetPred_2(f_log2 ,x,y)   let f = plF2__f_log2_2 ~me x in
-                              alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
-  NondetPred_2(f_log10,x,y)   let f = plF2__f_log10_2 ~me x in
-                              alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
+  (*  f_log10/2  ___________________________________________________  *)
+  NondetPred_2(f_log10,x,y)
+    let k = 0.43429448190325176 in         (* = 1.0 /. Float.log 10.0 *)
+    let f = `Float (Float.log (pl_get_f ~me x) *. k) in
+    alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
 
-  R_NN_1(e) R_NN_1(epsilon) R_NN_1(maximum) R_NN_1(min_positive) R_NN_2(f_log2) R_NN_2(f_log10)
-
-  let register () = 
-    add_new_library_module_NU ~source:AdHoc "floats";
-    REGISTER_ALL;;
+  (***)
+  R_NN_1(e) R_NN_1(epsilon) R_NN_1(maximum)
+  R_NN_1(min_positive) R_NN_2(f_log2) R_NN_2(f_log10)
 end;;
 

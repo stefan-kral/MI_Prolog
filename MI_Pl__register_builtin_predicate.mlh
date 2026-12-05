@@ -1,7 +1,9 @@
 #undef R_Dx
-#define R_Dx(f,a)     register_builtin_Dx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plDx__,f,_,a)) STRINGIFY(f) a;;
 #undef R_Nx
+#undef R_Sx
+#define R_Dx(f,a)     register_builtin_Dx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plDx__,f,_,a)) STRINGIFY(f) a;;
 #define R_Nx(f,pl,a)  register_builtin_Nx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plNx__,f,_,a)) pl a;;
+#define R_Sx(f,pl,a)  register_builtin_Sx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plSx__,f,_,a)) pl a;;
 
 #undef  R_NN
 #define R_NN(f,n) R_Nx(f,STRINGIFY(f),n)
@@ -30,5 +32,14 @@
 #define R_NN_3(f)   NondetPredV_of_NondetPred_3(f);; R_Nx(f,STRINGIFY(f),3)
 #define R_NN_4(f)   NondetPredV_of_NondetPred_4(f);; R_Nx(f,STRINGIFY(f),4)
 #define R_NN_5(f)   NondetPredV_of_NondetPred_5(f);; R_Nx(f,STRINGIFY(f),5)
+
+#undef R_01_0
+#undef R_01_1
+#undef R_01_2
+#undef R_01_3
+#define R_01_0(f)   SemidetPredV_of_SemidetPred_0(f) NondetPredV_of_SemidetPred_0(f);; R_Sx(f,STRINGIFY(f),0)
+#define R_01_1(f)   SemidetPredV_of_SemidetPred_1(f) NondetPredV_of_SemidetPred_1(f);; R_Sx(f,STRINGIFY(f),1)
+#define R_01_2(f)   SemidetPredV_of_SemidetPred_2(f) NondetPredV_of_SemidetPred_2(f);; R_Sx(f,STRINGIFY(f),2)
+#define R_01_3(f)   SemidetPredV_of_SemidetPred_3(f) NondetPredV_of_SemidetPred_3(f);; R_Sx(f,STRINGIFY(f),3)
 
 
