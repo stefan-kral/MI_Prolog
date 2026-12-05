@@ -51,7 +51,7 @@ MI_Pl.byte:	MI_Pl.ml
 
 MI_Pl.opt:	MI_Pl.ml caml_lowlevel_aux_funs.o
 # -w  +A-4-27-70-32-39-42-48 
-	ocamlopt.opt  -opaque  -I +dynlink -I +unix -Oclassic -linkall -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa dynlink.cmxa caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.opt
+	ocamlopt.opt  -I +dynlink -I +unix -Oclassic -linkall -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa dynlink.cmxa caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.opt
 #	ocamlopt.opt -w +a-4-27-39-42-44-53-69 -I +unix -I `ocamlfind query zarith` -i MI_Pl.ml > MI_Pl.inferred
 #	`./MI_Pl` is a convenience symlink; the engine finds its runtime library
 #	in `library/` next to the executable (see mi_path_to_rts in MI_Pl.mlp).
