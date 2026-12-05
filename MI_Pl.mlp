@@ -7097,7 +7097,7 @@ NondetPred_2(keysort,kvs0,kvs)
 
 (*  functor/3  ______________________________________________  8.5.1  *)
 let plF1__functor_3 ~me (* [term] *) funktor arity =
-  let n = arity |> pl_get_UInt ~me in                                                     (*3abd*)
+  let n = arity |> pl_get_UInt ~me in                           (*3abd*)
   if   Z.(gt n (of_int pl_max_arity))
   then plThrow__error__representation_error__max_arity ~me;
 
@@ -7133,49 +7133,52 @@ NondetPred_3(functor,term,funktor,arity)
      alt |> plUnify_no_occ_chk (v:>plTerm) t cc
 
 (*  arg/3  __________________________________________________  8.5.2  *)
-let [@inline always] plE3__arg_3 ~me index cmpnd (* [subterm] *) =
-  let z = pl_get_Z ~me index in
-  let i = unsafe__int_of_z z in            (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
-  match (i,pl_get_compound ~me cmpnd) with
-  | (0,_) | (2,#is_Compound1) -> plTerm_NULL
-  | (1,(`Compound1(_,x) | `Pair(x,_) | `Compound2(_,x,_))) -> x
-  | (1,(#is_CONS as x)) -> head_of_CONS x
-  | (2,(#is_CONS as x)) -> tail_of_CONS x
-  | (2,(`Compound2(_,_,x) | `Pair(_,x))) -> x
-  | (_, `CompoundN(_,xs)) when z_fits_uint z && i <= Array.length xs -> ARRAY_GET(xs,i-1)
-  | _ when Z.sign z > 0 -> plTerm_NULL
-  | _ ->
-     plThrow__error__domain_error__not_less_than_zero ~me index;;
-
 NondetPred_3(arg,index,cmpnd,subterm)
-  let  x  = plE3__arg_3 ~me index cmpnd in
-  if   x != plTerm_NULL
-  then alt |> plUnify subterm x cc
-  else alt |> plFail;;
+  let z = pl_get_Z ~me index in
+  (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
+  let i = unsafe__int_of_z z in
+  (match (i,pl_get_compound ~me cmpnd) with
+   | (0,_) | (2,#is_Compound1) -> None
+   | (1,(`Compound1(_,x) | `Pair(x,_) | `Compound2(_,x,_))) -> Some(x)
+   | (1,(#is_CONS as x)) -> Some(head_of_CONS x)
+   | (2,(#is_CONS as x)) -> Some(tail_of_CONS x)
+   | (2,(`Compound2(_,_,x) | `Pair(_,x))) -> Some(x)
+   | (_, `CompoundN(_,xs))
+        when z_fits_uint z && i <= Array.length xs ->
+      Some(ARRAY_GET(xs,i-1))
+   | _ when Z.sign z > 0 -> None
+   | _ -> plThrow__error__domain_error__not_less_than_zero ~me index
+  ) |> function | Some(x) -> alt |> plUnify subterm x cc
+                | None    -> alt |> plFail;;
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
-let plF1__Univ_2 ~me (* [term] *) list =
-  match getList_of_plList ~me list with
-  | []    -> plThrow__error__domain_error__non_empty_list ~me list
-  | [x]   -> pl_get_atomic ~me x
-  | x::xs -> pl_callable (pl_get_atom ~me x) (Array.of_list xs)
-
-let plF2__Univ_2__nonvar ~me (term:is_nonvar) (* [list] *) =
-  match term with
-  | #is_mutable  as m -> plThrow__error__type_error__compound ~me m
-  | #is_atomic   as a -> `List(a,[])
-  | #is_compound as c -> `List(plAtom (functor_of_compound c), argList_of_compound c)
-let plF2__Univ_2 ~me term (* [list] *) = plF2__Univ_2__nonvar (pl_get_nonvar ~me term)
-
 PlainNondetPred_2(Univ,"=..",term,list)
   match pl_deref term with
-  | #is_nonvar as n -> pl_ensure__is_list_or_partial_list ~me list;
-                       alt |> plUnify list (plF2__Univ_2__nonvar n ~me) cc
-  | #is_var  as var -> alt |> plUnify var  (plF1__Univ_2      list ~me) cc
+  | #is_nonvar as n ->
+     pl_ensure__is_list_or_partial_list ~me list;
+     let l = match n with
+       | #is_mutable as m ->
+          plThrow__error__type_error__compound ~me m
+       | #is_atomic as a ->
+          `List(a,[])
+       | #is_compound as c ->
+          let f    = c |> functor_of_compound |> plAtom
+          and args = c |> argList_of_compound in
+          `List(f, args) in
+     alt |> plUnify list l cc
+  | #is_var as var ->
+     let t = match getList_of_plList ~me list with
+       | [] -> plThrow__error__domain_error__non_empty_list ~me list
+       | [x] -> pl_get_atomic ~me x
+       | x::xs -> let f    = x  |> pl_get_atom ~me
+                  and args = xs |> Array.of_list in
+                  pl_callable f args in
+     alt |> plUnify var t cc;;
 
 (*  (-->)/2  _______________________________________________________  *)
 PlainNondetPred_2(DCG_arrow,"-->",h,b)
-  plThrow__error__permission_error__access__private_procedure ~me (`Compound2("-->",h,b))
+  (`Compound2("-->",h,b))
+  |> plThrow__error__permission_error__access__private_procedure ~me;;
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (d:is_PlainVar) t =
   let `V id = d in
@@ -7240,7 +7243,8 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
                        |> pl0_unify_Nil list (plUnify xs0 xs cc);;
 
 (*  copy_term/2  ____________________________________________  8.5.4  *)
-NondetPred_2(copy_term,s,d)   alt |> plUnify d (plCopyTerm s) cc;;
+NondetPred_2(copy_term,s,d)
+  alt |> plUnify d (plCopyTerm s) cc;;
 
 (*  copy_term/3  ___________________________________________________  *)
 let aux__attribute_goal_2 ~me v conj ctx cc alt =
