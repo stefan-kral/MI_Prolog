@@ -148,7 +148,8 @@ type pred = { p_sm      : pl_module;
               p_f       : string;
               p_a       : int;
               p_fn      : string;                          (* OCaml name *)
-              p_clauses : (plTerm array * i_code) list; }  (* head args, body *)
+              p_clauses : (plTerm array * i_code) list;    (* head args, body *)
+              p_src     : (plTerm * plTerm) list; }        (* head, body: for comments *)
 
 type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, refs *)
              mutable n    : int;
@@ -341,7 +342,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
                                else raise (CutTo (cp.depth, %s, cp)))" cut k k
   | I_And(x,y) ->
      body g ~var ~cut ~tail:false x
-       (Printf.sprintf "(fun alt -> %s)" (body g ~var ~cut ~tail y k))
+       (Printf.sprintf "(fun alt ->\n      %s)" (body g ~var ~cut ~tail y k))
   | I_IfThen(x,y) ->
      let a0 = fresh g "alt" in
      Printf.sprintf "(let %s = alt in %s)" a0
@@ -428,6 +429,43 @@ let classify (p:plTerm) =
   | #is_compound as c -> let (f,n) = functor_and_arity_of_callable (c :> is_callable) in CFun(f,n)
   | _             -> Any
 
+(* the clause as Prolog text for a comment; variable N is shown as VN,
+   matching the OCaml names vN / rvN of the generated code *)
+let rec rename_vars t : plTerm =
+  match pl_deref t with
+  | #is_var as v      -> `Atom (Printf.sprintf "V%d" (vid (v :> plTerm)))
+  | #is_CONS as c     -> `Cons (rename_vars (head_of_CONS c), rename_vars (tail_of_CONS c))
+  | #is_compound as c -> let (f,args,_) = functor_and_args_and_arity_of_callable (c :> is_callable) in
+                         (pl_callable f (Stdlib.Array.map rename_vars args) :> plTerm)
+  | t                 -> t
+
+let unquote_vars (s:string) =             (* 'V12' -> V12 *)
+  let b = Stdlib.Buffer.create (Stdlib.String.length s) and n = Stdlib.String.length s in
+  let rec go i =
+    if i >= n then () else
+    if s.[i] = '\'' && i + 2 < n && s.[i+1] = 'V' && s.[i+2] >= '0' && s.[i+2] <= '9' then begin
+      let j = ref (i+2) in
+      while !j < n && s.[!j] >= '0' && s.[!j] <= '9' do incr j done;
+      if !j < n && s.[!j] = '\'' then (Stdlib.Buffer.add_string b (Stdlib.String.sub s (i+1) (!j-i-1)); go (!j+1))
+      else (Stdlib.Buffer.add_char b s.[i]; go (i+1))
+    end else (Stdlib.Buffer.add_char b s.[i]; go (i+1)) in
+  go 0; Stdlib.Buffer.contents b
+
+let comment_safe (s:string) =
+  let b = Stdlib.Buffer.create (Stdlib.String.length s) in
+  Stdlib.String.iteri (fun i c ->
+      Stdlib.Buffer.add_char b c;
+      if (c = '(' || c = '*') && i + 1 < Stdlib.String.length s
+         && ((c = '(' && s.[i+1] = '*') || (c = '*' && s.[i+1] = ')'))
+      then Stdlib.Buffer.add_char b ' ') s;
+  Stdlib.Buffer.contents b
+
+let clause_comment ((head, body) : plTerm * plTerm) =
+  let t = match pl_deref body with
+    | `Atom "true" -> rename_vars head
+    | _            -> `Compound2 (":-", rename_vars head, rename_vars body) in
+  comment_safe (unquote_vars (pl_writeq_to_string t)) ^ "."
+
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let n = p.p_a in
   let params = Stdlib.String.concat " " (Stdlib.List.init n (Printf.sprintf "a%d")) in
@@ -448,16 +486,17 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let bound = Stdlib.Hashtbl.create 8 in
   let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> head_step g bound (Printf.sprintf "a%d" i) a) head) in
   let chain = Stdlib.List.fold_right
-                (fun s acc -> Printf.sprintf "let s = %s in if s <> 1 then s else %s" s acc) steps "1" in
+                (fun s acc -> Printf.sprintf "let s = %s in if s <> 1 then s else\n    %s" s acc) steps "1" in
   let refs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let rv%d = ref Jit.dummy in " i) hvars) in
   let derefs = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = !rv%d in " i i) hvars) in
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
   let fast =
-    Printf.sprintf "and %s %s (ctx:pl_context) cc alt =\n\
+    Printf.sprintf "(* fast path: synchronous head unification (1 = ok, 0 = fail, 2 = slow path) *)\n\
+                    and %s %s (ctx:pl_context) cc alt =\n\
                     \  match !pending_wakeups with _ :: _ -> %s_slow %s ctx cc alt | [] ->\n\
                     \  %s\n\
                     \  let st = (%s) in\n\
-                    \  if st = 1 then begin %s%s\n    %s end\n\
+                    \  if st = 1 then begin\n    %s%s\n    %s end\n\
                     \  else if st = 0 then plFail alt\n\
                     \  else %s_slow %s ctx cc alt\n"
       cname params cname params refs chain derefs body_vars body_s cname params in
@@ -468,7 +507,8 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                     unifs (Printf.sprintf "flush_wakeups (fun alt -> %s) alt" body_s) in
   let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in
   let slow =
-    Printf.sprintf "and %s_slow %s (ctx:pl_context) cc alt =\n  %s%s\n  %s\n"
+    Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
+                    and %s_slow %s (ctx:pl_context) cc alt =\n  %s%s\n  %s\n"
       cname params hv_fresh body_vars slow_head in
   (cname, fast ^ slow)
 
@@ -582,8 +622,15 @@ let gen_pred g (p:pred) =
         (try_ (Stdlib.List.map fst cls)) (try_ (pick (( = ) CNil))) (try_ (pick (( = ) CCons)))
         atom_case int_case fun_case (try_ any_only)
     end in
-  let entry = Printf.sprintf "and %s %s (ctx:pl_context) cc alt =\n  %s\n" p.p_fn params dispatch in
-  entry ^ Stdlib.String.concat "" (Stdlib.List.map (fun ((_,code),_) -> code) clauses)
+  let header =
+    Printf.sprintf "\n(* %s\n   %s:%s/%d\n\n%s\n   %s *)\n"
+      (Stdlib.String.make 74 '=') p.p_sm.name p.p_f p.p_a
+      (Stdlib.String.concat "\n" (Stdlib.List.mapi (fun j c -> Printf.sprintf "   %%%% clause %d:  %s" j (clause_comment c)) p.p_src))
+      (Stdlib.String.make 74 '=') in
+  let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
+                              and %s %s (ctx:pl_context) cc alt =\n  %s\n" header p.p_fn params dispatch in
+  entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code),_) ->
+              Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (clause_comment (Stdlib.List.nth p.p_src j)) code) clauses)
 
 (* ------------------------- collecting predicates ------------------------- *)
 
@@ -599,7 +646,8 @@ let eligible (sm:pl_module) (f,a) : pred =
                        let icode = try prepare_for_execution__to_icode ~me:(`Atom "jit") ~sm c.pc_body
                                    with _ -> reject "body not callable" in
                        (head, icode)) pd.pd_clauses in
-     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses }
+     let src = Stdlib.List.map (fun (c:pl_interp_clause) -> ((c.pc_head :> plTerm), c.pc_body)) pd.pd_clauses in
+     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src }
   | _ -> reject "not a consulted (interpreted) predicate"
 
 (* ------------------------- compile & load ------------------------- *)
@@ -618,6 +666,9 @@ let build_id = lazy (
   else failwith "MI_Pl.cmx not found next to the executable")
 
 let verbose = ref false
+
+(* jit_source_file(F): also write the next batch's generated source to F *)
+let source_file : string option ref = ref None
 
 (* generate, compile, load and install a batch; returns rejected predicates *)
 let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
@@ -652,6 +703,10 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ core ^ installs)) in
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
     let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n%s  ())\n" core key installs in
+    (match !source_file with
+     | Some f -> source_file := None;
+                 let oc = open_out f in output_string oc src; close_out oc
+     | None   -> ());
     if not (Stdlib.Hashtbl.mem installers key) then begin
       let dir = cache_dir () in
       let ml = Filename.concat dir (unit_name ^ ".ml")

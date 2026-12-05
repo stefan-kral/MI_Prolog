@@ -9634,6 +9634,9 @@ DetPred_0(jit_all)
 DetPred_1(jit_verbose,flag)
   Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;
 
+DetPred_1(jit_source_file,file)
+  Jit.source_file := Some (pl_get_atom ~me file);;
+
 
 R_NN_0(repeat)
 
@@ -9690,7 +9693,7 @@ R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(put_byte) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 
