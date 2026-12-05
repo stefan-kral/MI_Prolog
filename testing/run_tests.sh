@@ -56,7 +56,8 @@ else
            testing/regr_jit.pl \
            testing/regr_jit_invalidate.pl \
            testing/regr_compat.pl \
-           testing/regr_ite_trail.pl"
+           testing/regr_ite_trail.pl \
+           testing/regr_clpz_fixes.pl"
     XFAIL_FILES=""
 fi
 

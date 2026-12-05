@@ -2546,16 +2546,23 @@ select_var_ff([V|Vs], Var, RVars) :-
     ).
 
 
+% NB: like find_ff/4, skip the elements already bound -- an integer smaller
+% (larger) than every bound would otherwise be "selected", and
+% choice_order_variable/7 does get_atts/2 on it (uninstantiation_error)
 find_min([], Var, Var).
 find_min([V|Vs], CM, Min) :-
-    (  min_lt(V, CM)
+    (  nonvar(V)
+    -> find_min(Vs, CM, Min)
+    ;  min_lt(V, CM)
     -> find_min(Vs, V,  Min)
     ;  find_min(Vs, CM, Min)
     ).
 
 find_max([],    Var, Var).
 find_max([V|Vs], CM, Max) :-
-    (  max_gt(V, CM)
+    (  nonvar(V)
+    -> find_max(Vs, CM, Max)
+    ;  max_gt(V, CM)
     -> find_max(Vs, V,  Max)
     ;  find_max(Vs, CM, Max)
     ).
@@ -2592,7 +2599,9 @@ find_ffX([V|Vs], CM,  S0, FF, Vars0) :-
 
 find_ffc([], Var, Var).
 find_ffc([V|Vs], Prev, FFC) :-
-        (   ffc_lt(V, Prev) ->
+        (   nonvar(V) ->
+            find_ffc(Vs, Prev, FFC)
+        ;   ffc_lt(V, Prev) ->
             find_ffc(Vs, V,    FFC)
         ;   find_ffc(Vs, Prev, FFC)
         ).
@@ -2903,6 +2912,7 @@ scalar_product(Cs, Vs, Op, Value) :-
 single_value(V, V)    :- var(V), !, non_monotonic(V).
 single_value(V, V)    :- integer(V).
 single_value(?(V), V) :- fd_variable(V).
+single_value(#(V), V) :- fd_variable(V).     % (as upstream; cumulative/2 uses #Area)
 
 coeff_var_plusterm(C, V, T0, T0+(C* #V)).
 
@@ -4806,6 +4816,14 @@ put_terminatingD(X, Xats,XatsM, Dom, Ps, Queue) :-
     ).
 
 
+% like put_terminatingD_xdom_neq/6, but Dom may be a singleton: then bind X
+% (x_leq_y_plus_c left a variable with a one-element domain unbound)
+put_terminatingD_xdom_q(X, Xats,XatsM, Dom, Ps, Queue) :-
+    (  domain_singleton(Dom, F)
+    -> unsafe_assign_value_q(X, F, Ps, Queue)
+    ;  put_terminatingD_xdom_neq(X, Xats,XatsM, Dom, Ps, Queue)
+    ).
+
 put_terminatingD_xdom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
     XDom = dom_inf_sup(Dom,_,_),
     Xats = t(LeftRightSpread,OldDom0,_,Q),
@@ -5055,8 +5073,7 @@ put_full(X, Dom, Ps) :-
        %format("putting dom: ~w\n", [Dom]),
        (  OldDom == Dom
        -> true
-       ;  write(?),
-          new_queue(Q), % TODO: queue?
+       ;  new_queue(Q), % TODO: queue?
           trigger_props(Ps, X, OldDom, Dom, Q),
           do_queue(Q)
        )
@@ -5189,16 +5206,23 @@ kill(MState, Ps) :-
 kill_entailed(p(Prop)) :-
         propagator_state(Prop, MState),
         kill(MState).
+% the auxiliary variables may be bound by now: del_attr/2 (as upstream)
+% is a no-op for them, put_atts/2 raises an uninstantiation_error
 kill_entailed(a(V)) :-
-        put_atts(V,-clpz(_)).
+        del_clpz_attr(V).
 kill_entailed(a(X,B)) :-
         (   X == B -> true
-        ;   put_atts(B,-clpz(_))
+        ;   del_clpz_attr(B)
         ).
 kill_entailed(a(X,Y,B)) :-
         (   X == B -> true
         ;   Y == B -> true
-        ;   put_atts(B,-clpz(_))
+        ;   del_clpz_attr(B)
+        ).
+
+del_clpz_attr(V) :-
+        (   var(V) -> put_atts(V,-clpz(_))
+        ;   true
         ).
 
 no_reactivation(rel_tuple(_,_)).  % currently not in use
@@ -5231,8 +5255,8 @@ do_queue.              % NOP
 maplist__call([]).
 maplist__call([G|Gs]) :-
     (  G = (X=Y)
-    -> write(X=Y),nl,X = Y
-    ;  write(goal=G),nl,call(G)
+    -> X = Y
+    ;  call(G)
     ),
     maplist__call(Gs).
 
@@ -5469,19 +5493,27 @@ relation_tuple(Relation, Tuple) :-
             )
         ).
 
-tuple_domain([], _) --> [].
-tuple_domain([T|Ts], Relation0) -->
-        { maplist(list_first_rest, Relation0, Firsts, Relation1) },
-        (   var(T) ->
-            (   Firsts = [Unique] -> T = Unique
-            ;   { list_to_domain(Firsts, FDom),
-                  fd_get(T, TDom, TPs),
-                  domains_intersection(TDom, FDom, TDom1) },
-                fd_put(T, TDom1, TPs)
-            )
-        ;   []
+% (was a half-converted DCG: tuple_domain/2 called tuple_domain//2 as a
+% predicate, which made tuples_in/2 raise an existence error)
+tuple_domain(Tuple, Relation) :-
+        new_queue(Q),
+        tuple_domain_q(Tuple, Relation, Q),
+        do_queue(Q).
+
+list_first_rest([L|Ls], L, Ls).
+
+tuple_domain_q([], _, _).
+tuple_domain_q([T|Ts], Relation0, Q) :-
+        maplist(list_first_rest, Relation0, Firsts, Relation1),
+        (   Firsts = [Unique] -> T = Unique
+        ;   var(T) ->
+            list_to_domain(Firsts, FDom),
+            fd_get(T, TDom, TPs),
+            domains_intersection(TDom, FDom, TDom1),
+            fd_put_q(T, TDom1, TPs, Q)
+        ;   true
         ),
-        tuple_domain(Ts, Relation1).
+        tuple_domain_q(Ts, Relation1, Q).
 
 tuple_freeze(Tuple, Relation) :-
         put_atts(R,clpz_relation(Relation)),
@@ -5578,7 +5610,6 @@ run_propagator(pcircuit(Vs), _MState, _Q) :-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 run_propagator(pgeq(A,B), MState, Q) :-
-    write(run_propagator(pgeq(A,B))),nl,
     (  A == B
     -> kill(MState)
     ;  nonvar(A)
@@ -5631,7 +5662,7 @@ run_propagator(rel_tuple(R,Tuple), MState, Q) :-
        ;  Changed
        -> put_atts(R,clpz_relation(Us)),
           disable_queue,
-          tuple_domain(Tuple, Us, Q, _),   % [SK] update tuple_domain
+          tuple_domain_q(Tuple, Us, Q),
           enable_queue
        ;  true
        )
@@ -5792,7 +5823,7 @@ run_mpropagator(x_leq_y_plus_c(X-Xm,Y-Ym,C), _MProp, MState, Q) :-
        -> YS1 is YSup + C,
           (  domain_remove_greater_thanX(XD, YS1, XD1)
           -> %bb_inc(case1a),
-             put_terminatingD_xdom_neq(X,Xats,Xm, XD1, XPs, Q),
+             put_terminatingD_xdom_q(X,Xats,Xm, XD1, XPs, Q),
              Changed = yes
           ;  XD1 = XD
 %             bb_inc(case1b)
@@ -5806,7 +5837,7 @@ run_mpropagator(x_leq_y_plus_c(X-Xm,Y-Ym,C), _MProp, MState, Q) :-
        -> XI1 is XInf - C,
           (  domain_remove_smaller_thanX(YD, XI1, YD2)
           -> %bb_inc(case2a),
-             put_terminatingD_xdom_neq(Y,Yats,Ym, YD2, YPs1, Q),
+             put_terminatingD_xdom_q(Y,Yats,Ym, YD2, YPs1, Q),
              Changed = yes
 
           ;  YD2 = YD
@@ -7537,6 +7568,7 @@ vlowlink_min_lowlink(V, VP) :-  % [SK] TODO //2 => /2
 
 call_successor(g0_successors     ,V,Tos) :- g0_successors(V,Tos).
 call_successor(circuit_successors,V,Tos) :- circuit_successors(V,Tos).
+call_successor(gcc_successors    ,V,Tos) :- gcc_successors(V,Tos).   % was missing: gcc failed
 %call_successor(Succ,V,Tos) :- throw(call_successor(Succ,V,Tos)).
 
 scc_(V) -->
