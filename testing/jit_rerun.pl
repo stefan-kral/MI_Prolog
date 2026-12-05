@@ -3,16 +3,27 @@
 % re-run every non-declaration directive and report each one's outcome.
 % testing/jit_diff.sh compares the re-run without and with the JIT.
 
-jit_rerun(File, Jit) :-
+jit_rerun(File, Jit) :- jit_rerun(File, Jit, []).
+
+% Libs: library modules to jit as well (with Jit == true), e.g. [clpz]
+jit_rerun(File, Jit, Libs) :-
     consult(File),
     write('=== RERUN ==='), nl,
-    (   Jit == true -> jit_all
+    (   Jit == true -> jit_all, jit_rerun_libs(Libs)
     ;   Jit == auto -> jit_auto(2)       % compile while the directives run
     ;   true
     ),
     open(File, read, S),
     jit_rerun_loop(S),
     close(S).
+
+jit_rerun_libs([]).
+jit_rerun_libs([M|Ms]) :-
+    (   catch(call(M:current_predicate(_/_)), _, fail)   % loaded by the file?
+    ->  call(M:jit_all)
+    ;   true
+    ),
+    jit_rerun_libs(Ms).
 
 jit_rerun_loop(S) :-
     read_term(S, T, []),

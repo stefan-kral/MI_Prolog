@@ -2634,7 +2634,6 @@ let [@inline always] plPushAlt3 cc1 cc2 cc3 alt = INCR_N_CHOICEPOINTS;
 let [@inline always] plPushAlt4 cc1 cc2 cc3 cc4 alt = INCR_N_CHOICEPOINTS;
                                                       plOnlyTrailLT := !plNextVarID;
                                                       X(cc1) X(cc2) X(cc3) X(cc4) alt;;
-let [@inline always] plPushAlt0 cc alt = INCR_N_CHOICEPOINTS; X(cc) alt;;
 
 let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 
@@ -2910,7 +2909,7 @@ let prepare_icode_for_execution =
                                      |> x ctx cc
     | I_IfThenElse(x,y,z) -> let (x,y,z) = (loop ~me x,loop ~me y,loop ~me z) in
                              fun ctx cc alt -> alt
-                                               |> plPushAlt0 (fun alt -> z ctx cc alt)
+                                               |> plPushAlt (fun alt -> z ctx cc alt)
                                                |> x ctx (fun _ -> scc_prune alt; y ctx cc alt)
     | I_SoftIfThenElse(x,y,z) ->
        (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
@@ -7869,7 +7868,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
             let (x,y,z) = (loop ~tail:false x,loop ~tail y,loop ~tail z) in
             (fun env ctx cc alt -> alt
-                                   |> plPushAlt0 (fun alt -> z env ctx cc alt)
+                                   |> plPushAlt (fun alt -> z env ctx cc alt)
                                    |> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt))
 
          | I_SoftIfThenElse(x,y,z) ->

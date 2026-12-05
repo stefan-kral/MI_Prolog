@@ -4,6 +4,8 @@
 #
 # Usage:  sh testing/jit_diff.sh [file.pl ...]     (default: the regression suite)
 #         JIT_MODE=auto sh testing/jit_diff.sh      (jit_auto(2) instead of jit_all)
+#         JIT_LIBS=clpz sh testing/jit_diff.sh      (also jit these library modules,
+#                                                    where a test file loads them)
 cd "$(dirname "$0")/.." || exit 1
 MI=./MI_Pl.opt
 TO=${TO:-300}
@@ -17,12 +19,12 @@ for f in $FILES; do
   J=${JIT_MODE:-true}
   for mode in false $J; do
     timeout -k 2 "$TO" $MI -noinfo -nologo \
-      --goal "['testing/jit_rerun'], jit_rerun('$f', $mode), halt" </dev/null 2>&1 \
+      --goal "['testing/jit_rerun'], jit_rerun('$f', $mode, [${JIT_LIBS:-}]), halt" </dev/null 2>&1 \
       | sed 's/\x1b\[[0-9;]*m//g' | sed -n '/^=== RERUN ===/,$p' \
       | grep -v '^% jit: \|_[0-9][0-9]*\b\|jit_rerun(' > "$TMP/out.$( [ $mode = false ] && echo false || echo true )"
   done
   jitline=$(timeout -k 2 "$TO" $MI -noinfo -nologo \
-      --goal "['testing/jit_rerun'], jit_rerun('$f', $J), jit_status, halt" </dev/null 2>&1 | grep -o '% jit: [0-9]* of [0-9]* predicates compiled\|% jit: [0-9]* predicates in [0-9]* batches' | tail -1)
+      --goal "['testing/jit_rerun'], jit_rerun('$f', $J, [${JIT_LIBS:-}]), jit_status, halt" </dev/null 2>&1 | grep -o '% jit: [0-9]* of [0-9]* predicates compiled\|% jit: [0-9]* predicates in [0-9]* batches' | tail -1)
   oks=$(grep -c '^ok$' "$TMP/out.true")
   if cmp -s "$TMP/out.false" "$TMP/out.true"; then
     printf '  same  %-42s %4s ok   %s\n' "$f" "$oks" "$jitline"

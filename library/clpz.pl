@@ -1472,13 +1472,18 @@ xdomain_supremum(dom_inf_sup(Dom,_,Sup0), Sup) :-
     ).
 */
 
-findom_fininf_removed(L-U, L, L1-U) :-
-    L < U,
-    z_succ(L,L1).
+% NB: the version that just failed for a singleton L-L (and took the
+% else-branch "Dom = R" in the split/3 clause) relied on the binding X = L
+% surviving the failed if-then-else condition -- an engine bug, now fixed.
+findom_fininf_removed(L-U, L, Dom) :-
+    (  L < U -> z_succ(L,L1), Dom = L1-U
+    ;           Dom = empty
+    ).
 findom_fininf_removed(split(S,L0,R), X, Dom) :-
-    (  findom_fininf_removed(L0,X,L)
-    -> Dom = split(S,L,R)
-    ;  Dom = R
+    findom_fininf_removed(L0,X,L),
+    (  L == empty
+    -> Dom = R
+    ;  Dom = split(S,L,R)
     ).
 
 /*
