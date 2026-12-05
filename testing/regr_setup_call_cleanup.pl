@@ -69,3 +69,26 @@ p_nest :- setup_call_cleanup(true, gen(_), log(co)),
 % --- a directive that ends with Goal's choicepoints still open ------------
 :- setup_call_cleanup(true, gen(_), log(c)).
 :- taken([c]).
+
+% --- pruned / failed Goal: Cleanup's bindings and exceptions (as SWI) -----
+% pruning keeps Cleanup's bindings
+p_cut_bind(Y) :- setup_call_cleanup(true, gen(_), Y = c), !.
+:- p_cut_bind(Y), Y == c.
+:- ( setup_call_cleanup(true, gen(_), Y = c) -> true ; true ), Y == c.
+:- once(setup_call_cleanup(true, gen(_), Y = c)), Y == c.
+% ... failure (and \+) undo them, as everything else
+:- \+ setup_call_cleanup(true, fail, _ = c).
+:- \+ \+ setup_call_cleanup(true, gen(_), Y = c), var(Y).
+% Cleanup's exception propagates when Goal is pruned or fails
+p_cut_throw :- setup_call_cleanup(true, gen(_), throw(oops)), !.
+:- catch(p_cut_throw, E, true), E == oops.
+:- catch(( setup_call_cleanup(true, gen(_), throw(oops)) -> fail ; true ), E, true), E == oops.
+:- catch(once(setup_call_cleanup(true, gen(_), throw(oops))), E, true), E == oops.
+:- catch(setup_call_cleanup(true, fail, throw(oops)), E, true), E == oops.
+% ... but Goal's own exception wins
+:- catch(setup_call_cleanup(true, throw(g), throw(c)), E, true), E == g.
+% several frames pruned at once: all Cleanups run, the first exception
+% (innermost frame) propagates
+p_two :- setup_call_cleanup(true, gen(_), (log(outer), throw(outer))),
+         setup_call_cleanup(true, gen(_), (log(inner), throw(inner))), !.
+:- catch(p_two, E, true), E == inner, taken([inner,outer]).

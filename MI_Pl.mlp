@@ -1222,7 +1222,9 @@ let last_attvar : is_AttVar option ref = ref None;;
    Cleanup has not run yet (newest first).  See scc_prune / setup_call_cleanup. *)
 type scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
                    mutable f_done : bool;            (* Cleanup has run (or runs) *)
-                   f_run          : unit -> unit; }  (* run Cleanup synchronously *)
+                   f_run          : bool -> exn option; }
+                   (* run Cleanup synchronously: ~keep its bindings?
+                      returns the exception Cleanup raised, if any *)
 let scc_pending : scc_frame list ref = ref []
 
 (* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
@@ -2802,17 +2804,29 @@ let scc_prune (alt:pl_alt) =
          let old = !scc_pending in
          entrail (fun () -> scc_pending := old);
          scc_pending := List.filter old ~f:(fun f -> not (List.memq f ~set:dead));
-         dead |> List.iter ~f:(fun f -> if not f.f_done then begin
-                                           f.f_done <- true; f.f_run () end)
+         (* every dead frame gets its Cleanup; then the first exception (if
+            any) is raised here, as if from the pruning construct (as SWI) *)
+         let first_exn = ref None in
+         dead |> List.iter ~f:(fun f ->
+                     if not f.f_done then begin
+                         f.f_done <- true;
+                         match f.f_run true, !first_exn with
+                         | Some e, None -> first_exn := Some e
+                         | _            -> ()
+                       end);
+         match !first_exn with Some e -> raise e | None -> ()
        end
 
-(* end of a toplevel query / directive: whatever is still pending is pruned *)
-let scc_prune_all () =
+(* end of a toplevel query: whatever is still pending is pruned.  The answer
+   has been given already, so Cleanup's bindings are dropped and its
+   exceptions are returned for the toplevel to report (SWI prints them). *)
+let scc_prune_all () : exn list =
   match !scc_pending with
-  | []     -> ()
+  | []     -> []
   | frames -> scc_pending := [];
-              frames |> List.iter ~f:(fun f -> if not f.f_done then begin
-                                                  f.f_done <- true; f.f_run () end)
+              frames |> List.filter_map ~f:(fun f ->
+                            if f.f_done then None
+                            else begin f.f_done <- true; f.f_run false end)
 
 (* ===== call port check for call_with_inference_limit/3, call_with_depth_limit/3 =====
    `depth' is the (ctx:pl_context).depth the callee will run with.  Counts an inference and
@@ -6643,7 +6657,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
   (match pl_deref goal    with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
   (match pl_deref cleanup with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
 
-  let run_cleanup_sync () =       (* once(Cleanup) to completion, then undone *)
+  (* once(Cleanup) to completion.  ~keep: keep its bindings (pruning: !, ->,
+     \+, once/1), else undo them (failure / exception of Goal).  Its choice-
+     points are dropped either way; its exception is returned, not raised. *)
+  let run_cleanup_sync keep =
     let saved_only_trail_lt = !plOnlyTrailLT in
     (* outside any inference/depth limit: when Goal was aborted by an
        inference overrun, Cleanup must still be able to run (as SWI) *)
@@ -6653,14 +6670,18 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                             depth_frame    := saved_frame;
                             update_limits_active () in
     let cp = alt |> plPushAlt (fun _ -> ()) in
-    (try run_handling_cut
-           (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = cp } (fun _ -> plFail cp))
-           cp
-     with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt;
-                       restore_limits (); raise OutOfTime
-        | _         -> plFail0 cp);
+    let exn =
+      try run_handling_cut
+            (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = cp }
+               (fun _ -> if not keep then plFail cp))   (* keep: just return *)
+            cp;
+          None
+      with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt;
+                        restore_limits (); raise OutOfTime
+         | e         -> plFail0 cp; Some e in
     plOnlyTrailLT := saved_only_trail_lt;
-    restore_limits () in
+    restore_limits ();
+    exn in
 
   alt |> pl__call_1 ~me [|setup|] ctx (fun _ ->        (* once(Setup) *)
     let exception Scc_det in
@@ -6679,8 +6700,8 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                  alt2 |> cc
            end in
 
-    let finish_sync () = if not frame.f_done then begin
-                             frame.f_done <- true; run_cleanup_sync () end in
+    let finish_sync keep = if   frame.f_done then None
+                           else begin frame.f_done <- true; run_cleanup_sync keep end in
 
     let rec innerloop ccI altI =
       try ccI altI with
@@ -6690,13 +6711,14 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                     alt_c |> run_handling_cut
                                (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = alt_c }
                                   (fun _ -> cont alt0))
-      | Scc_fail -> finish_sync ();
-                    plFail alt0
+      | Scc_fail -> (match finish_sync false with   (* Cleanup's exception wins *)
+                     | Some e -> raise e               (* over failing (as SWI)   *)
+                     | None   -> plFail alt0)
       | CutTo(lvl,ccn,altn) as e ->
          if   lvl < alt1.depth                 (* prunes our sentinel *)
-         then (finish_sync (); raise e)
+         then (match finish_sync true with Some ce -> raise ce | None -> raise e)
          else innerloop ccn altn
-      | e -> finish_sync (); raise e in
+      | e -> ignore (finish_sync false); raise e in   (* Goal's exception wins *)
 
     innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1);;
 
@@ -11492,6 +11514,11 @@ let rec main_loop () =
                        plFail alt
             | false -> print_string ". \b. \b. \b\n\n"; det_exit := true;
                        scc_prune_all ()
+                       |> List.iter ~f:(fun e ->
+                              Printf.printf "%% Warning: cleanup raised %s\n%!"
+                                (match e with
+                                 | PlEXN t -> pl_writeq_to_string t
+                                 | e       -> Printexc.to_string e))
           end in
 (*    with x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
               Printf.printf "error(system_error0,camlEXN('%s'))\n\n" (Printexc.to_string x) in *)
