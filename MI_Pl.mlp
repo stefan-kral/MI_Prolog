@@ -9734,13 +9734,16 @@ NondetPred_2(predicate_property,pred_skel,property)
 
 
 (*  statistics/2  ____________________________________________________________________________  *)
+(* [Total, SinceLast] in whole milliseconds, as SWI and SICStus: always
+   integers, so that T1 - T0 stays an integer (sub-10ms values used to be
+   floats).  SinceLast: the difference of the rounded values, so the
+   SinceLast parts of successive calls add up to Total. *)
 let aux_statistics__time (t_start,tr_prev) t v cc alt =
   let t_prev = !tr_prev in
   tr_prev := t;
-  let f x = if      x < 0.001 then `Float ((Float.round (x *. 1e5)) *. 1e-2)
-            else if x <  0.01 then `Float ((Float.round (x *. 1e4)) *. 1e-1)
-            else                   plIntTerm_of_f (x *. 1e3) in
-  alt |> plUnify_no_occ_chk v (`List(f (t -. t_start), [f (t -. t_prev)])) cc;;
+  let ms x = Float.round ((x -. t_start) *. 1e3) in
+  alt |> plUnify_no_occ_chk v (`List(plIntTerm_of_f (ms t),
+                                     [plIntTerm_of_f (ms t -. ms t_prev)])) cc;;
 
 #define D(NAME, INITIAL_VALUE, GET_NEWVAL)                      \
   let CONCAT(aux_statistics__,NAME) =                           \
@@ -9756,14 +9759,14 @@ let aux_statistics__time (t_start,tr_prev) t v cc alt =
   let all_statistics_keys = "backtracks,choicepoints,occurs_checks,\
                              trailchecks,trailed,trailed_after_check,\
                              update_mutable_trailchecks,update_mutable_trailed_after_check,\
-                             runtime,total_runtime,walltime";;
+                             runtime,total_runtime,walltime,cputime";;
 #else
-  let all_statistics_keys = "runtime,total_runtime,walltime";;
+  let all_statistics_keys = "runtime,total_runtime,walltime,cputime";;
 #endif
 
 if String.contains all_statistics_keys ' ' then failwith "`all_statistics_keys` contains space character(s)!";;
 
-let aux_statistics_2 (key:string) (value:plTerm) cc alt =
+let aux_statistics_2 ~me (key:string) (value:plTerm) cc alt =
   match key with
   #ifdef COLLECT_RUNTIME_STATISTICS
     #define X(x) | STRINGIFY(x) -> alt |> pl_unify_int63 !CONCAT(n_,x) value cc
@@ -9775,14 +9778,15 @@ let aux_statistics_2 (key:string) (value:plTerm) cc alt =
   |       "runtime" -> alt |> aux_statistics__runtime         value cc
   | "total_runtime" -> alt |> aux_statistics__total_runtime   value cc
   |      "walltime" -> alt |> aux_statistics__walltime        value cc
-  | _______________ -> failwith "domain error? statistics/2";;
+  |       "cputime" -> alt |> plUnify_no_occ_chk value (`Float (get_UNIX_runtime ())) cc
+  | _______________ -> plThrow__error__domain_error ~me (`Atom "statistics_key") (plAtom key);;
 
 NondetPred_2(statistics,key,value)
   match pl_deref_atom ~me key with
-  | #is_atom as a -> alt |> aux_statistics_2 (functor_of_atom a) value cc
+  | #is_atom as a -> alt |> aux_statistics_2 ~me (functor_of_atom a) value cc
   | #is_var  as v -> alt |> string_nondet_split_on_comma all_statistics_keys (fun s alt ->
                                 alt |> pl_bind_var_to_varfree v (plAtom s) (fun alt ->
-                                           alt |> aux_statistics_2 s value cc));;
+                                           alt |> aux_statistics_2 ~me s value cc));;
 
 (***)
 
