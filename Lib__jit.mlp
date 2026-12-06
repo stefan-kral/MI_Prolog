@@ -399,6 +399,14 @@ let rec term_vars acc t =
   | #is_compound as c -> Stdlib.Array.fold_left term_vars acc (args_of_callable (c :> is_callable))
   | _                 -> acc
 
+(* a semidet built-in or library predicate (as the interpreter's fast paths
+   take them): Some owner -- "" for a built-in, else the library's OCaml module *)
+let semidet_entry sm (f,a) =
+  match ModulePreds.find_opt sm.preds (f,a) with
+  | Some(_,_,Semidet(fs,_),Built_in _) when obj_is_block fs -> Some ""
+  | Some(_,_,Semidet(fs,_),General(_, { pi_caml_module_name = m; _ })) when obj_is_block fs && m <> "" -> Some m
+  | _ -> None
+
 let rec count_var id acc t =
   match pl_deref t with
   | #is_var as v      -> if vid (v :> plTerm) = id then acc + 1 else acc
@@ -432,9 +440,10 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
             if f = "is" && a = 2 && is_inline_builtin sm (f,a) then
               (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)] } else None)
             else if (tail && i = last) then None
-            else match ModulePreds.find_opt sm.preds (f,a) with
-              | Some(_,_,Semidet(fs,_),Built_in _) when obj_is_block fs ->
+            else match semidet_entry sm (f,a) with
+              | Some owner ->
                  let fits ff =
+                   if ff.ff_owner <> owner then None else
                    let outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) (Stdlib.List.init a Fun.id) in
                    let direct = Stdlib.List.filter first_occ outs in
                    if ff.ff_unify_outs || Stdlib.List.length direct = Stdlib.List.length outs
@@ -699,10 +708,7 @@ and call g ~var ~tail sm (c:is_callable) k =
      I_IfThenElse(semidet, ...) paths.  In tail position it stays a generic
      call (no closure there anyway), again as in the interpreter, so call
      ports and inference counts agree. *)
-  let semidet = not tail &&
-                  (match ModulePreds.find_opt sm.preds (f,a) with
-                   | Some(_,_,Semidet(fs,_),Built_in _) -> obj_is_block fs
-                   | _ -> false) in
+  let semidet = not tail && semidet_entry sm (f,a) <> None in
   let semidet_call k =
     let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
     with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s else plFail alt)"

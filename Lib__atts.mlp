@@ -1,5 +1,6 @@
 module Lib__atts : sig
   (*  V_Nx(get_atts,2) V_1x(put_atts,2) *)
+  val fn__get_att1_3 : plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(atts);;
@@ -59,16 +60,21 @@ maintain a mask of all modules being used for attvars (int63)
     | (ix,v) :: xs when index = ix -> Some v
     | _ :: xs                      -> find_first_with_index_opt index xs;;
 
-  NondetPred_3(get_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
+  let aux__get_att1 ~me v index : plTerm =
     match pl_get_var ~me v with
-    | `V  _ -> alt |> plFail
-(*  | `AV a -> let `Int (index:int) = Obj.magic index in (* pl0_get_Int63 ~me index in*) *)
-(*               failwith "x";*)
+    | `V  _ -> plTerm_NULL
     | `AV a -> let index = pl_get_Int63 ~me index in    (* pl0_ is justified?! *)
                match find_first_with_index_opt index a.a_atts with
-               | Some v -> alt |> plUnify x v cc
-               | None   -> alt |> plFail;;
-  NondetPredV_of_NondetPred_3(get_att1);;
+               | Some v -> v
+               | None   -> plTerm_NULL
+
+  SemidetPred_3(get_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
+    let y = aux__get_att1 ~me v index in
+    y != plTerm_NULL && pl_unify x y ctx alt;;
+
+  (* get_att1(+,+,-) *)
+  let fn__get_att1_3 v index (_:pl_context) (_:pl_alt) : plTerm = aux__get_att1 ~me:k__get_att1_3 v index
+  let () = register_functional ~owner:ml_module_name "get_att1" [| FF_in; FF_in; FF_out |] "Lib__atts.fn__get_att1_3" ~unify_outs:true;;
 
   NondetPred_3(get_var_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
     match pl_deref v with
@@ -155,7 +161,7 @@ maintain a mask of all modules being used for attvars (int63)
   NondetPredV_of_NondetPred_2(get_atts);;
      *)
   R_NN_2(get_atts) R_NN_2(put_atts)
-  R_NN_3(get_var_att1) R_NN_3(get_att1)
+  R_NN_3(get_var_att1) R_01_3(get_att1)
   
   let register () =
     add_new_library_module_NU ~source:AdHoc "atts";

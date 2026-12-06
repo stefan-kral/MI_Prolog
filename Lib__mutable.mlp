@@ -1,5 +1,7 @@
 module Lib__mutable : sig
-  V_01x(mutable,1) V_Nx(create_mutable,2) V_Nx(get_mutable,2) V_1x(update_mutable,2)
+  V_01x(mutable,1) V_Nx(create_mutable,2) V_01x(get_mutable,2)
+  val fn__get_mutable_2 : plTerm -> pl_context -> pl_alt -> plTerm
+  V_1x(update_mutable,2)
 
   val register: unit -> unit
 end = struct
@@ -29,7 +31,11 @@ end = struct
   let plF1__get_mutable_2 ~me (* [v] *) s ctx alt =
     let `Mut m = pl_get_mutable ~me s in m.m_dat
 
-  NondetPred_2(get_mutable,v,s)   alt |> plUnify v (plF1__get_mutable_2 ~me s ctx alt) cc;;
+  SemidetPred_2(get_mutable,v,s)   pl_unify v (plF1__get_mutable_2 ~me s ctx alt) ctx alt;;
+
+  (* get_mutable(-,+) *)
+  let fn__get_mutable_2 s ctx alt : plTerm = plF1__get_mutable_2 ~me:k__get_mutable_2 s ctx alt
+  let () = register_functional ~owner:ml_module_name "get_mutable" [| FF_out; FF_in |] "Lib__mutable.fn__get_mutable_2" ~unify_outs:true;;
 
   NondetPred_2(maybe_get_mutable,v,s)
     match pl_deref s with
@@ -85,7 +91,7 @@ end = struct
   (***)
 
   R_NN_2(maybe_get_mutable)
-  R_NN_2(pop_mutable) R_NN_2(create_mutable) R_NN_2(get_mutable)
+  R_NN_2(pop_mutable) R_NN_2(create_mutable) R_01_2(get_mutable)
 
   let register () = 
     add_new_library_module_NU ~source:AdHoc "mutable";

@@ -5,6 +5,8 @@
 % results (and the errors) must be the same.
 
 :- use_module(library(lists)).
+:- use_module(library(ints)).
+:- use_module(library(mutable)).
 
 try(G, R) :- catch((G -> R = ok(G) ; R = failed), E, (E = error(F, _) -> R = error(F) ; R = ball(E))).
 
@@ -43,6 +45,27 @@ arg_sum(T, I, S0, S) :- arg(I, T, X), S1 is S0 + X, I1 is I - 1, arg_sum(T, I1, 
 is_fresh(X, R) :- Y is X * 2 + 1, Z is Y - X, R = Y-Z.
 is_reuse(X, R) :- Y is X + 1, Y is X + 1, R = Y.
 is_err(X, R) :- Y is X + 1, R = Y.
+
+% (=..)/2, both directions
+univ_dec(T, R) :- T =.. L, R = L.
+univ_cons(L, R) :- T =.. L, R = T.
+univ_both(T, R) :- T =.. [F|As], length(As, N), R = F/N.               % output not fresh-var
+univ_round(T, R) :- T =.. L, T2 =.. L, R = T2.
+univ_fresh_both(R) :- T =.. L, R = T-L.
+
+% atom_length/2
+alen(A, R) :- atom_length(A, N), R = N.
+alen_bound(A, N) :- atom_length(A, N), true.
+
+% succ/2, both directions
+succ_up(X, R) :- succ(X, S), R = S.
+succ_down(S, R) :- succ(X, S), R = X.
+succ_chain(X, R) :- succ(X, A), succ(A, B), succ(C, B), R = C.
+
+% get_mutable/2
+mut(V, R) :- create_mutable(V, M), get_mutable(X, M), R = X.
+mut_bound(V, W) :- create_mutable(V, M), get_mutable(W, M), true.
+mut_err(R) :- get_mutable(X, notmut), R = X.
 
 :- try(cmp_fresh(1, 2, R), T), T == ok(cmp_fresh(1,2,<)).
 :- try(cmp_fresh(b, a, R), T), T == ok(cmp_fresh(b,a,>)).
@@ -104,3 +127,43 @@ is_err(X, R) :- Y is X + 1, R = Y.
 :- try(is_reuse(1, R), T), T == ok(is_reuse(1,2)).
 :- try(is_err(a, R), T), T == error(type_error(evaluable, a/0)).
 :- try(is_err(_, R), T), T == error(instantiation_error).
+
+:- try(univ_dec(f(a, b), R), T), T == ok(univ_dec(f(a,b),[f,a,b])).
+:- try(univ_dec(abc, R), T), T == ok(univ_dec(abc,[abc])).
+:- try(univ_dec(7, R), T), T == ok(univ_dec(7,[7])).
+:- try(univ_dec([x], R), T), T = ok(univ_dec(_,[F,x,[]])), F == '.'.
+:- try(univ_dec(_, R), T), T == error(instantiation_error).
+:- try(univ_cons([g, 1, 2], R), T), T == ok(univ_cons([g,1,2],g(1,2))).
+:- try(univ_cons([abc], R), T), T == ok(univ_cons([abc],abc)).
+:- try(univ_cons([3], R), T), T == ok(univ_cons([3],3)).
+:- try(univ_cons([], R), T), T == error(domain_error(non_empty_list, [])).
+:- try(univ_cons([f(x), 1], R), T), T == error(type_error(atom, f(x))).
+:- try(univ_cons([_, 1], R), T), T == error(instantiation_error).
+:- try(univ_cons(_, R), T), T == error(instantiation_error).
+:- try(univ_cons([g|_], R), T), T == error(instantiation_error).
+:- try(univ_both(h(1, 2, 3), R), T), T == ok(univ_both(h(1,2,3),h/3)).
+:- try(univ_round(k(a, Z), R), T), T = ok(univ_round(k(a,Z1),k(a,Z2))), Z1 == Z2.
+:- try(univ_fresh_both(R), T), T == error(instantiation_error).
+:- try(alen(hello, R), T), T == ok(alen(hello,5)).
+:- try(alen('', R), T), T == ok(alen('',0)).
+:- try(alen(_, R), T), T == error(instantiation_error).
+:- try(alen(f(x), R), T), T = error(type_error(_, f(x))).
+:- try(alen_bound(abc, 3), T), T == ok(alen_bound(abc,3)).
+:- try(alen_bound(abc, 4), T), T == failed.
+:- try(alen_bound(abc, -1), T), T = error(_).
+:- try(alen_bound(abc, x), T), T = error(type_error(integer, x)).
+:- try(succ_up(3, R), T), T == ok(succ_up(3,4)).
+:- try(succ_up(0, R), T), T == ok(succ_up(0,1)).
+:- try(succ_up(4611686018427387903, R), T), T = ok(succ_up(_,S)), S =:= 4611686018427387904.
+:- try(succ_up(-1, R), T), T = error(_).
+:- try(succ_up(a, R), T), T = error(type_error(integer, a)).
+:- try(succ_up(_, R), T), T == error(instantiation_error).
+:- try(succ_down(4, R), T), T == ok(succ_down(4,3)).
+:- try(succ_down(0, R), T), T == failed.
+:- try(succ_down(_, R), T), T == error(instantiation_error).
+:- try(succ_down(a, R), T), T = error(type_error(integer, a)).
+:- try(succ_chain(5, R), T), T == ok(succ_chain(5,6)).
+:- try(mut(v(1), R), T), T == ok(mut(v(1),v(1))).
+:- try(mut_bound(a, a), T), T == ok(mut_bound(a,a)).
+:- try(mut_bound(a, b), T), T == failed.
+:- try(mut_err(R), T), T = error(_).

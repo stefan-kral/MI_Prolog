@@ -15,10 +15,12 @@ module Lib__ints : sig
   V_Nx(byte,1) V_Nx(even,1) V_01x(is_minus_one,1) V_01x(is_small,1) V_Nx(n,1) V_Nx(n0,1)
   V_Nx(n0_doublefactorial,2) V_Nx(n0_factorial,2) V_Nx(n0_fibonacci,2) V_Nx(n0_lucasnumber,2)
   V_Nx(n0_n0_binomial,3) V_Nx(n0_primorial,2) V_Nx(n0_weight,2) V_Nx(n_log2,2) V_Nx(n_log2up,2)
-  V_Nx(n_lsb,2) V_Nx(n_msb,2) V_Nx(odd,1) V_Nx(z,1) V_Nx(z_z_gcd,3) V_Nx(n0_bits,2) V_Nx(succ,2)
+  V_Nx(n_lsb,2) V_Nx(n_msb,2) V_Nx(odd,1) V_Nx(z,1) V_Nx(z_z_gcd,3) V_Nx(n0_bits,2) V_01x(succ,2)
   V_Nx(bits_combined,2) V_Nx(z_z_lcm,3) V_Nx(z_z_sum,3) V_01x(test_bit,2)
   (*  V_Nx(nth0_bit_of,3) *)
   V_01x(is_power_of_two,1)
+  val fn__succ_2_E1 : plTerm -> pl_context -> pl_alt -> plTerm
+  val fn__succ_2_F2 : plTerm -> pl_context -> pl_alt -> plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(ints);;
@@ -183,22 +185,27 @@ STH FASTER THAN IN01XS??
        else plThrow__error__domain_error__not_less_than_zero ~me:k__succ_2 (x :> plTerm)
     | _ -> x |> pl_get_UInt ~me:k__succ_2 |> Z.succ |> plIntTerm_of_z;;
 
-  NondetPred_2(succ,x,s)
+  SemidetPred_2(succ,x,s)
     match (x,s) with
     | ((`V x) as d),(`Int s) when obj_is_int x && z_fits_uint s ->
-       let  s = unsafe__int_of_z s in
-       let  s0 = pred s in
-       if   s0 >= 0
-       then begin pl_maybe_entrail_and_overwrite_PlainVar_with_int d s0;
-                  alt |> cc
-            end
-       else alt |> plFail
+       let  s0 = pred (unsafe__int_of_z s) in
+       s0 >= 0 && (pl_maybe_entrail_and_overwrite_PlainVar_with_int d s0; true)
     | _ -> let  x = x |> pl_deref_UInt ~me in
            if   pl0_is_var x
            then let s' = plE1__succ_2 s ctx alt in
-                if s' == plTerm_NULL then alt |> plFail
-                else alt |> pl_bind_var_to_varfree (Obj.magic x : is_var) s' cc
-           else alt |> pl_unify_integer_term (Obj.magic (plF2__succ_2 x ctx alt) : is_integer) s cc;;
+                s' != plTerm_NULL && pl_unify (x :> plTerm) s' ctx alt
+           else pl_unify (plF2__succ_2 x ctx alt) s ctx alt;;
+
+  (* succ(-,+), succ(+,-): the JIT's functional forms *)
+  let fn__succ_2_E1 s ctx alt : plTerm = plE1__succ_2 s ctx alt
+  let fn__succ_2_F2 x ctx alt : plTerm =
+    let x = x |> pl_deref_UInt ~me:k__succ_2 in
+    if   pl0_is_var x
+    then plE1__succ_2 (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
+    else plF2__succ_2 x ctx alt
+  let () =
+    register_functional ~owner:ml_module_name "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_E1" ~unify_outs:false;
+    register_functional ~owner:ml_module_name "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_F2" ~unify_outs:false;;
 
   NondetPred_2(z_succ,z0,z)   alt |> pl_unify_integer (Z.succ (pl_get_Z ~me z0)) z cc;;
   NondetPred_2(z_pred,z1,z)   alt |> pl_unify_integer (Z.pred (pl_get_Z ~me z1)) z cc;;
@@ -312,7 +319,7 @@ STH FASTER THAN IN01XS??
   R_NN_3(z_z_sum) R_NN_3(z_z_lcm) R_NN_2(n0_factorial) R_NN_2(n0_fibonacci)
   R_NN_2(n0_lucasnumber) R_NN_2(n0_primorial) R_NN_2(n0_doublefactorial) R_NN_3(n0_n0_binomial)
   R_NN_2(n_lsb) R_NN_2(n_msb) R_NN_2(n0_bit) R_NN_2(n0_weight) R_NN_2(n_log2) R_NN_2(n_log2up)
-  R_NN_2(succ) R_NN_1(odd) R_NN_1(even) R_NN_1(n) R_NN_1(n0) R_NN_1(z) R_NN_1(byte) R_NN_2(n0_sqrt)
+  R_01_2(succ) R_NN_1(odd) R_NN_1(even) R_NN_1(n) R_NN_1(n0) R_NN_1(z) R_NN_1(byte) R_NN_2(n0_sqrt)
 
   let register () =
     add_new_library_module_NU ~source:AdHoc "ints";

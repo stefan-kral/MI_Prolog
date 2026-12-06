@@ -2878,13 +2878,15 @@ let () = limits_redo_hook := (fun () ->
 type ff_mode = FF_in | FF_out
 type functional_form = { ff_modes      : ff_mode array;
                          ff_fn         : string;        (* OCaml name *)
-                         ff_unify_outs : bool }
+                         ff_unify_outs : bool;
+                         ff_owner      : string }       (* "": a built-in, else the
+                                                           OCaml module of the library *)
 let functional_forms : (string * int, functional_form list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
-let register_functional f (modes : ff_mode array) fn ~unify_outs =
+let register_functional ?(owner = "") f (modes : ff_mode array) fn ~unify_outs =
   let key = (f, Array.length modes) in
   let old = Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms key) in
   Stdlib.Hashtbl.replace functional_forms key
-    (old @ [ { ff_modes = modes; ff_fn = fn; ff_unify_outs = unify_outs } ])
+    (old @ [ { ff_modes = modes; ff_fn = fn; ff_unify_outs = unify_outs; ff_owner = owner } ])
 let pl_null  : plTerm = plTerm_NULL
 let pl_null2 : plTerm * plTerm = (plTerm_NULL, plTerm_NULL)
 
@@ -7384,28 +7386,40 @@ SemidetPred_3(arg,index,cmpnd,subterm)
 let fn__arg_3 index cmpnd (_:pl_context) (_:pl_alt) : plTerm = aux__arg_3 ~me:k__arg_3 index cmpnd
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
-PlainNondetPred_2(Univ,"=..",term,list)
+let aux__univ_list ~me (n:is_nonvar) : plTerm =
+  match n with
+  | #is_mutable as m -> plThrow__error__type_error__compound ~me m
+  | #is_atomic as a  -> `List(a,[])
+  | #is_compound as c ->
+     let f    = c |> functor_of_compound |> plAtom
+     and args = c |> argList_of_compound in
+     `List(f, args)
+
+let aux__univ_term ~me list : plTerm =
+  match getList_of_plList ~me list with
+  | [] -> plThrow__error__domain_error__non_empty_list ~me list
+  | [x] -> (pl_get_atomic ~me x :> plTerm)
+  | x::xs -> let f    = x  |> pl_get_atom ~me
+             and args = xs |> Array.of_list in
+             pl_callable f args
+
+PlainSemidetPred_2(Univ,"=..",term,list)
   match pl_deref term with
   | #is_nonvar as n ->
      pl_ensure__is_list_or_partial_list ~me list;
-     let l = match n with
-       | #is_mutable as m ->
-          plThrow__error__type_error__compound ~me m
-       | #is_atomic as a ->
-          `List(a,[])
-       | #is_compound as c ->
-          let f    = c |> functor_of_compound |> plAtom
-          and args = c |> argList_of_compound in
-          `List(f, args) in
-     alt |> plUnify list l cc
+     pl_unify list (aux__univ_list ~me n) ctx alt
   | #is_var as var ->
-     let t = match getList_of_plList ~me list with
-       | [] -> plThrow__error__domain_error__non_empty_list ~me list
-       | [x] -> pl_get_atomic ~me x
-       | x::xs -> let f    = x  |> pl_get_atom ~me
-                  and args = xs |> Array.of_list in
-                  pl_callable f args in
-     alt |> plUnify var t cc;;
+     pl_unify (var :> plTerm) (aux__univ_term ~me list) ctx alt;;
+SemidetPredV_of_SemidetPred_2(Univ) NondetPredV_of_SemidetPred_2(Univ);;
+
+(* +T =.. -L;  a variable T: the built-in's own error *)
+let fn__univ_2_dec term ctx alt : plTerm =
+  match pl_deref term with
+  | #is_nonvar as n -> aux__univ_list ~me:k__Univ_2 n
+  | _ -> let l = plFreshVar () in
+         if plSx__Univ_2 term l ctx alt then pl_deref l else pl_null
+(* -T =.. +L *)
+let fn__univ_2_cons list (_:pl_context) (_:pl_alt) : plTerm = aux__univ_term ~me:k__Univ_2 list
 
 (*  (-->)/2  _______________________________________________________  *)
 PlainNondetPred_2(DCG_arrow,"-->",h,b)
@@ -9084,9 +9098,14 @@ NondetPred_0(repeat)
 (*  ATOMIC TERM PROCESSING  ==================================  8.16  *)
 
 (*  atom_length/2  _________________________________________  8.16.1  *)
-NondetPred_2(atom_length,atom,len)
+SemidetPred_2(atom_length,atom,len)
   let l = String.length (pl_get_atom ~me atom) in
-  alt |> pl_unify_int63 l (pl_deref_UInt ~me len) cc;;
+  let len = pl_deref_UInt ~me len in
+  pl_unify (len :> plTerm) (plIntTerm l) ctx alt;;
+
+(* atom_length(+,-) *)
+let fn__atom_length_2 atom (_:pl_context) (_:pl_alt) : plTerm =
+  plIntTerm (String.length (pl_get_atom ~me:k__atom_length_2 atom))
 
 (*  atom_concat/3  _________________________________________  8.16.2  *)
 NondetPred_3(atom_concat,a1,a2,a12)
@@ -9416,7 +9435,7 @@ NondetPredV_of_DetPred_7(true);;
 NondetPredV_of_NondetPred_0(Cut);;
 NondetPredV_of_NondetPred_1(Not_Provable);;
 #define X(x) NondetPredV_of_NondetPred_2(x);;
-  X(Conj) X(Disj) X(IfThen) X(Not_Unifiable) X(Unify) X(Univ) X(DCG_arrow)
+  X(Conj) X(Disj) X(IfThen) X(Not_Unifiable) X(Unify) X(DCG_arrow)
   X(DCG_dotdotdot)
 #undef X
 NondetPredV_of_NondetPred_3(DCG_seq);;
@@ -9977,7 +9996,7 @@ R_NN_2(number_chars) R_NN_2(number_codes) R_NN_2(atom_chars) R_NN_2(atom_codes)
 R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(when) R_NN_2(call_residue_vars)
 R_NN_2(call_cleanup)
 R_NN_2(copy_term) R_NN_3(copy_term) R_NN_2(term_variables)
-R_NN_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
+R_01_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
 R_NN_2(sort) R_NN_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
 R_NN_2(frozen) R_NN_2(statistics)
 
@@ -9987,7 +10006,10 @@ R_01_3(arg) R_01_3(functor)
 let () =
   register_functional "compare" [| FF_out; FF_in; FF_in |] "fn__compare_3" ~unify_outs:false;
   register_functional "functor" [| FF_in; FF_out; FF_out |] "fn__functor_3" ~unify_outs:false;
-  register_functional "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3"     ~unify_outs:true;;
+  register_functional "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3"     ~unify_outs:true;
+  register_functional "=.."     [| FF_in; FF_out |]         "fn__univ_2_dec"  ~unify_outs:false;
+  register_functional "=.."     [| FF_out; FF_in |]         "fn__univ_2_cons" ~unify_outs:false;
+  register_functional "atom_length" [| FF_in; FF_out |]     "fn__atom_length_2" ~unify_outs:false;;
 
 R_01_3(compare)
 R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
@@ -10002,7 +10024,7 @@ R_NN_5(call) R_NN_5(sub_atom)
 
 R_Nx(Not_Provable,"\\+",1)
 
-R_Nx(Univ,"=..",2) R_Nx(DCG_arrow,"-->",2) R_Nx(Not_Unifiable,"\\=",2)
+R_Sx(Univ,"=..",2) R_Nx(DCG_arrow,"-->",2) R_Nx(Not_Unifiable,"\\=",2)
 R_Nx(DCG_dotdotdot, "...",2)
 R_Nx(DCG_seq, "seq",3)
 
