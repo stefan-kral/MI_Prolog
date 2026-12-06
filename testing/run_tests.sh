@@ -61,7 +61,7 @@ else
            testing/regr_writeq_ops.pl \
            testing/regr_format.pl \
            testing/regr_semidet_unify.pl \
-           testing/regr_jit_arith.pl testing/regr_jit_functional.pl testing/regr_read_minus_float.pl testing/regr_statistics.pl testing/regr_jit_positional.pl"
+           testing/regr_jit_arith.pl testing/regr_jit_functional.pl testing/regr_read_minus_float.pl testing/regr_statistics.pl testing/regr_jit_positional.pl testing/regr_member.pl"
     XFAIL_FILES=""
 fi
 
