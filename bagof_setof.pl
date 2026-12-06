@@ -61,18 +61,16 @@ strip_module_(Goal, M, M, Goal).
     
 findall_with_existential(Template, Goal, PairedSolutions, Witnesses0, Witnesses) :-
     (  nonvar(Goal),
-       write({findall_with_existential(Goal)}),
        strip_module(Goal, M, Goal1),
-       (  Goal1 = _ ^ _  ) ->
-       rightmost_power(Goal1, Goal2, ExistentialVars0),
+       (  Goal1 = _ ^ _  )
+    -> rightmost_power(Goal1, Goal2, ExistentialVars0),
        term_variables(ExistentialVars0, ExistentialVars),
        sort(Witnesses0, Witnesses1),
        sort(ExistentialVars, ExistentialVars1),
        set_difference(Witnesses1, ExistentialVars1, Witnesses),
-       Goal2 = Goal3, % expand_goal(M:Goal2, M, Goal3),
+       expand_goal(M:Goal2, M, Goal3),
        findall(Witnesses-Template, Goal3, PairedSolutions)
-    ;  write({no_hat}),
-       Witnesses = Witnesses0,
+    ;  Witnesses = Witnesses0,
        findall(Witnesses-Template, Goal, PairedSolutions)
     ).
 
