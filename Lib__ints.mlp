@@ -6,6 +6,8 @@ open MI_Pl;;
 #include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__ints : sig
+  (* positional semidet/det forms (the JIT calls them directly) *)
+  V_01x(is_byte,1) V_01x(perfectpower,1)
   V_01x(eq_minus_one,1) V_01x(neq_minus_one,1)
 
   (* TBD add conversion to/fro different bases using Zarith *)

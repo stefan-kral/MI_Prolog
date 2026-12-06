@@ -1,4 +1,6 @@
 module Lib__mutable : sig
+  (* positional semidet/det forms (the JIT calls them directly) *)
+  V_1x(push_mutable,2)
   V_01x(mutable,1) V_Nx(create_mutable,2) V_01x(get_mutable,2)
   val fn__get_mutable_2 : plTerm -> pl_context -> pl_alt -> plTerm
   V_1x(update_mutable,2)

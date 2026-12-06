@@ -368,10 +368,18 @@
 #undef  DetPredV_of_DetPred_1
 #undef  DetPredV_of_DetPred_2
 #undef  DetPredV_of_DetPred_3
+#undef  DetPredV_of_DetPred_4
+#undef  DetPredV_of_DetPred_5
+#undef  DetPredV_of_DetPred_6
+#undef  DetPredV_of_DetPred_7
 #define DetPredV_of_DetPred_0(f)  let D_n(f,0) ___args___ ctx alt = Dx_n(f,0)                ctx alt;;
 #define DetPredV_of_DetPred_1(f)  let D_n(f,1) ___args___ ctx alt = Dx_n(f,1) A(0)           ctx alt;;
 #define DetPredV_of_DetPred_2(f)  let D_n(f,2) ___args___ ctx alt = Dx_n(f,2) A(0) A(1)      ctx alt;;
 #define DetPredV_of_DetPred_3(f)  let D_n(f,3) ___args___ ctx alt = Dx_n(f,3) A(0) A(1) A(2) ctx alt;;
+#define DetPredV_of_DetPred_4(f)  let D_n(f,4) ___args___ ctx alt = Dx_n(f,4) A(0) A(1) A(2) A(3) ctx alt;;
+#define DetPredV_of_DetPred_5(f)  let D_n(f,5) ___args___ ctx alt = Dx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx alt;;
+#define DetPredV_of_DetPred_6(f)  let D_n(f,6) ___args___ ctx alt = Dx_n(f,6) A(0) A(1) A(2) A(3) A(4) A(5) ctx alt;;
+#define DetPredV_of_DetPred_7(f)  let D_n(f,7) ___args___ ctx alt = Dx_n(f,7) A(0) A(1) A(2) A(3) A(4) A(5) A(6) ctx alt;;
 
 #undef  NondetPredV_of_NondetPred_0
 #undef  NondetPredV_of_NondetPred_1

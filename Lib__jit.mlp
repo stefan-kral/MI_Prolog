@@ -185,6 +185,7 @@ let module_ name = Modules.find_or_create name
 let find_semidet (m:string) (f:string) (a:int) : plSemidetPred_N =
   match ModulePreds.find_opt (module_ m).preds (f,a) with
   | Some (_,_,Semidet(fs,_),_) -> fs
+  | Some (_,_,Det(fd,_),_)     -> (fun args ctx alt -> fd args ctx alt; true)
   | _ -> failwith (Printf.sprintf "Jit.find_semidet: %s:%s/%d" m f a)
 
 let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
@@ -403,9 +404,46 @@ let rec term_vars acc t =
    take them): Some owner -- "" for a built-in, else the library's OCaml module *)
 let semidet_entry sm (f,a) =
   match ModulePreds.find_opt sm.preds (f,a) with
-  | Some(_,_,Semidet(fs,_),Built_in _) when obj_is_block fs -> Some ""
-  | Some(_,_,Semidet(fs,_),General(_, { pi_caml_module_name = m; _ })) when obj_is_block fs && m <> "" -> Some m
+  | Some(_,_,d,owner) ->
+     let block = match d with Semidet(fs,_) -> obj_is_block fs | Det(fd,_) -> obj_is_block fd | _ -> false in
+     (match owner with
+      | _ when not block -> None
+      | Built_in _ -> Some ""
+      | General(_, { pi_caml_module_name = m; _ }) when m <> "" -> Some m
+      | _ -> None)
+  | None -> None
+
+(* ---- positional calls of semidet/det predicates ----
+   A Semidet/Det entry names the OCaml function that takes the arguments one
+   by one (plSx__f_a, plDx__f_a), so a call needs no argument array.  The
+   name is only a string in the predicate table: it is checked (compiled
+   against MI_Pl, once per build, cached) before the JIT uses it; an entry
+   whose name does not resolve keeps the array form.  See check_positional. *)
+type positional = { pos_name : string;           (* qualified OCaml name *)
+                    pos_type : string;           (* its expected type *)
+                    pos_det  : bool }
+
+let positional_of_entry (f,a) = function
+  | (_,_,(Semidet(_,n) | Det(_,n) as d),owner)
+    when n <> "" && (match d with Semidet(fs,_) -> obj_is_block fs | Det(fd,_) -> obj_is_block fd | _ -> false) ->
+     let det = (match d with Det _ -> true | _ -> false) in
+     let q = match owner with
+       | Built_in _ -> Some n
+       | General(_, { pi_caml_module_name = m; _ }) when m <> "" -> Some (m ^ "." ^ n)
+       | _ -> None in
+     Option.map (fun q -> { pos_name = q; pos_det = det;
+                            pos_type = Printf.sprintf "%s_%d" (if det then "plDetPred" else "plSemidetPred") a }) q
   | _ -> None
+
+(* qualified name -> does it resolve, with the right type? *)
+let positional_ok : (string, bool) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 256
+
+let positional sm (f,a) =
+  match ModulePreds.find_opt sm.preds (f,a) with
+  | None -> None
+  | Some e -> (match positional_of_entry (f,a) e with
+               | Some p when Stdlib.Hashtbl.find_opt positional_ok p.pos_name = Some true -> Some p
+               | _ -> None)
 
 let rec count_var id acc t =
   match pl_deref t with
@@ -710,9 +748,18 @@ and call g ~var ~tail sm (c:is_callable) k =
      ports and inference counts agree. *)
   let semidet = not tail && semidet_entry sm (f,a) <> None in
   let semidet_call k =
-    let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
-    with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s else plFail alt)"
-                           (semidet_var g sm f a) args_s (then_flushed k)) in
+    let ctx_s = Printf.sprintf "(ctx_in %s ctx)" (mod_var g sm.name) in
+    match positional sm (f,a) with
+    | Some p ->
+       let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
+                                                (Stdlib.Array.map (fun t -> "(" ^ build g var t ^ ")") args)) in
+       with_k g k (fun k ->
+           if p.pos_det then Printf.sprintf "(%s %s %s alt; %s)" p.pos_name args_s ctx_s (then_flushed k)
+           else Printf.sprintf "(if %s %s %s alt then %s else plFail alt)" p.pos_name args_s ctx_s (then_flushed k))
+    | None ->
+       let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+       with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] %s alt then %s else plFail alt)"
+                              (semidet_var g sm f a) args_s ctx_s (then_flushed k)) in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
@@ -1071,6 +1118,85 @@ let cache_dir = lazy (
 
 let verbose = verbose_ref
 
+(* check_positional (): every positional name of a Semidet/Det entry in any
+   module that is not known yet is compiled once, as
+     let _ = (Lib__ints.plSx__succ_2 : plSemidetPred_2)
+   against MI_Pl; a line that does not compile marks its name bad (and is
+   dropped for the next round).  The verdicts are cached per build.  Bad
+   names are registration slips: jit_positional_bad/1 lists them, a test
+   expects none. *)
+let positional_cache () = Filename.concat (Lazy.force cache_dir) "positional_names"
+let positional_loaded = ref false
+
+let all_positionals () =
+  let seen = Stdlib.Hashtbl.create 256 in
+  Stdlib.List.iter (fun m ->
+      Stdlib.List.iter (fun (pi, e) ->
+          match positional_of_entry pi e with
+          | Some p -> Stdlib.Hashtbl.replace seen p.pos_name p
+          | None -> ()) (ModulePreds.to_list m.preds)) (Modules.all ());
+  Stdlib.Hashtbl.fold (fun _ p acc -> p :: acc) seen []
+  |> Stdlib.List.sort (fun p q -> Stdlib.compare p.pos_name q.pos_name)
+
+let check_positional () =
+  if not !positional_loaded then begin
+    positional_loaded := true;
+    (try let ic = open_in (positional_cache ()) in
+         (try while true do
+              let l = input_line ic in
+              if Stdlib.String.length l > 2 then
+                Stdlib.Hashtbl.replace positional_ok (Stdlib.String.sub l 2 (Stdlib.String.length l - 2)) (l.[0] = '1')
+            done with End_of_file -> ());
+         close_in ic
+     with Sys_error _ -> ())
+  end;
+  let todo = Stdlib.List.filter (fun p -> not (Stdlib.Hashtbl.mem positional_ok p.pos_name)) (all_positionals ()) in
+  if todo <> [] then begin
+    let dir = Lazy.force cache_dir in
+    let ml = Filename.concat dir "positional_check.ml" and log = Filename.concat dir "positional_check.log" in
+    let rec round ps n =
+      if ps = [] || n = 0 then ps else begin
+        let oc = open_out ml in
+        output_string oc "open MI_Pl\n";
+        Stdlib.List.iter (fun p -> Printf.fprintf oc "let _ = (%s : %s)\n" p.pos_name p.pos_type) ps;
+        close_out oc;
+        let cmd = Printf.sprintf "%s -c -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
+                    (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
+                    (Filename.quote (exe_dir ())) (Filename.quote ml)
+                    (Filename.quote (Filename.concat dir "positional_check.cmx")) (Filename.quote log) in
+        if Sys.command cmd = 0 then ps
+        else begin
+          (* the first error: File "...", line N -- line 1 is the open *)
+          let line = try let ic = open_in log in
+                         let rec find () = let l = input_line ic in
+                           try Scanf.sscanf l "File %S, line %d" (fun _ n -> n) with _ -> find () in
+                         let n = (try find () with End_of_file -> 0) in close_in ic; n
+                     with Sys_error _ -> 0 in
+          if line < 2 || line > Stdlib.List.length ps + 1 then []   (* cannot tell: trust none *)
+          else begin
+            let bad = Stdlib.List.nth ps (line - 2) in
+            Stdlib.Hashtbl.replace positional_ok bad.pos_name false;
+            round (Stdlib.List.filter (fun p -> p != bad) ps) (n - 1)
+          end
+        end
+      end in
+    let good = round todo 64 in
+    Stdlib.List.iter (fun p -> if not (Stdlib.Hashtbl.mem positional_ok p.pos_name)
+                               then Stdlib.Hashtbl.replace positional_ok p.pos_name
+                                      (Stdlib.List.memq p good)) todo;
+    (try let oc = open_out_gen [Open_append; Open_creat] 0o600 (positional_cache ()) in
+         Stdlib.List.iter (fun p -> Printf.fprintf oc "%c %s\n"
+                                      (if Stdlib.Hashtbl.find positional_ok p.pos_name then '1' else '0')
+                                      p.pos_name) todo;
+         close_out oc
+     with Sys_error _ -> ())
+  end
+
+let positional_bad () =
+  check_positional ();
+  Stdlib.List.filter (fun p -> Stdlib.Hashtbl.find_opt positional_ok p.pos_name = Some false) (all_positionals ())
+  |> Stdlib.List.map (fun p -> p.pos_name)
+
 (* jit_source_file(F): also write the next batch's generated source to F *)
 let source_file : string option ref = ref None
 
@@ -1130,6 +1256,8 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     last := now in
   let rejected = ref [] in
   PhysTbl.reset ground_memo;
+  check_positional ();
+  lap "positional";
   let preds = Stdlib.List.filter_map (fun (sm,(f,a)) ->
                   try Some (eligible sm (f,a))
                   with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected; None) want in

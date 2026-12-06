@@ -1,7 +1,7 @@
 #undef R_Dx
 #undef R_Nx
 #undef R_Sx
-#define R_Dx(f,a)     register_builtin_Dx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plDx__,f,_,a)) STRINGIFY(f) a;;
+#define R_Dx(f,a)     register_builtin_Dx CONCAT4(plN__,f,_,a) CONCAT4(plD__,f,_,a) STRINGIFY(CONCAT4(plDx__,f,_,a)) STRINGIFY(f) a;;
 #define R_Nx(f,pl,a)  register_builtin_Nx CONCAT4(plN__,f,_,a) STRINGIFY(CONCAT4(plNx__,f,_,a)) pl a;;
 #define R_Sx(f,pl,a)  register_builtin_Sx CONCAT4(plN__,f,_,a) CONCAT4(plS__,f,_,a) STRINGIFY(CONCAT4(plSx__,f,_,a)) pl a;;
 

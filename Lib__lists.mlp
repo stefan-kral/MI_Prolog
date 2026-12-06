@@ -5,6 +5,8 @@
 #include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__lists : sig
+  (* positional semidet/det forms (the JIT calls them directly) *)
+  V_01x(is_integers,1)
   V_Nx(member,2) V_Nx(memberchk,2) V_Nx(select,3) V_Nx(selectchk,3) V_Nx(reverse,2)
   V_Nx(same_length,2) V_Nx(head,2) V_Nx(tail,2) V_Nx(cons,3) V_Nx(last,2) V_Nx(append_item,3)
   V_Nx(append,2) V_Nx(append,3)

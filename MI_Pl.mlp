@@ -3256,6 +3256,13 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
 (* context for unifications that have none (plUnify): depth 0 *)
 let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0 }
 
+(* the context a goal of module `sm' runs in, for calls that do not build a
+   new frame (semidet/det fast paths): built-ins such as assertz/1 or
+   library(blackboard) read ctx.source_module, which is the module of the
+   clause's *caller*, not of the clause, when the two differ *)
+let [@inline always] ctx_in (sm:pl_module) (ctx:pl_context) =
+  if ctx.source_module == sm then ctx else { ctx with source_module = sm }
+
 let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
   if pl_verify_attributes_sd x y ctx alt then cc alt else plFail alt
 
@@ -7994,15 +8001,20 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                 then (fun args ctx cc alt -> alt |> unify_head_args args [||]          cc)
                 else (fun args ctx cc alt -> alt |> unify_head_args args (make_env ()) cc)
     | _ ->
+       (* semidet and det predicates (a det one is a semidet one that always
+          succeeds) run without a frame of their own *)
        let callable_is_semidet sm c = let (f,a) = functor_and_arity_of_callable c in
                                       match ModulePreds.find_opt sm.preds (f,a) with
                                       | Some(_,_,Semidet(f_semidet,_),_) ->
                                          obj_is_block f_semidet
+                                      | Some(_,_,Det(f_det,_),_) ->
+                                         obj_is_block f_det
                                       | _ -> false in
 
-       let get_semidet sm (f,a) =
+       let get_semidet sm (f,a) : plSemidetPred_N =
          match ModulePreds.find_opt sm.preds (f,a) with
          | Some(_,_,Semidet(f_semidet,_),_) -> f_semidet
+         | Some(_,_,Det(f_det,_),_) -> (fun args ctx alt -> f_det args ctx alt; true)
          | _ -> failwith "get_semidet" in
 
        (* ~tail: this goal's success continuation is the clause's cc (an ancestor
@@ -8056,12 +8068,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                woke run before the next goal looks at anything *)
             (fun env ctx cc alt ->
               let rest alt =
-                if   f2_semidet (make_body_args2 env) ctx alt
+                if   f2_semidet (make_body_args2 env) (ctx_in sm2 ctx) alt
                 then (match !pending_wakeups with
                       | [] -> alt |> y env ctx cc
                       | _  -> alt |> flush_wakeups (fun alt -> y env ctx cc alt))
                 else alt |> plFail in
-              if   f1_semidet (make_body_args1 env) ctx alt
+              if   f1_semidet (make_body_args1 env) (ctx_in sm1 ctx) alt
               then (match !pending_wakeups with
                     | [] -> rest alt
                     | _  -> alt |> flush_wakeups rest)
@@ -8078,7 +8090,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
 
             let f_semidet = get_semidet sm (f,a) in
             (fun env ctx cc alt ->
-              if   f_semidet (make_body_args env) ctx alt
+              if   f_semidet (make_body_args env) (ctx_in sm ctx) alt
               then (match !pending_wakeups with
                     | [] -> alt |> y env ctx cc
                     | _  -> (* woken goals: part of the condition of ( C -> T ) *)
@@ -8122,7 +8134,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (fun env ctx cc alt ->
               let tr = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar in
               plOnlyTrailLT := !plNextVarID;
-              if   f_semidet (make_body_args env) ctx alt
+              if   f_semidet (make_body_args env) (ctx_in sm ctx) alt
               then (match !pending_wakeups with
                     | [] -> plOnlyTrailLT := lt;              (* commit *)
                             alt |> y env ctx cc
@@ -9875,11 +9887,11 @@ let pl_pp_determinism_det     = PP_Determinism("det");;
 let pl_pp_determinism_semidet = PP_Determinism("semidet");;
 let pl_pp_determinism_nondet  = PP_Determinism("nondet");;
 
-let register_builtin_Dx f_nondet s_det f a =
+let register_builtin_Dx f_nondet f_det s_det f a =
   let pp = { pp_bits          = pl_pp__built_in + pl_pp__static + pl_pp__private;
              pp_imported_from = None;
              pp_list          = [pl_pp_determinism_det] } in
-  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Det((Obj.magic 0),s_det),Built_in(pp));;
+  PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Det(f_det,s_det),Built_in(pp));;
 
 (* f_nondet: the CPS form (plN__f_a), f_semidet: the semidet form over an
    argument array (plS__f_a) -- used by the interpreter's and the JIT's
@@ -9964,6 +9976,15 @@ DetPred_1(jit_auto,n)
 DetPred_0(jit_reset)
   Jit.set_auto 0; Jit.reset_all ();;
 
+(* jit_positional_bad(L): the OCaml names in Semidet/Det entries (of all
+   modules so far) that do not resolve -- registration slips; the JIT calls
+   those predicates through their array form.  [] if the JIT is unavailable. *)
+NondetPred_1(jit_positional_bad,l)
+  let names = match Lazy.force Jit.unavailable with
+    | Some _ -> []
+    | None   -> Jit.positional_bad () in
+  alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
+
 (* jit_status: how many predicates are jitted, in how many batches *)
 DetPred_0(jit_status)
   Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
@@ -9989,7 +10010,7 @@ R_NN_1(compile) R_NN_1(consult)
 
 R_NN_1(get_depth)
 
-R_Dx(ensure_loaded,1)
+DetPredV_of_DetPred_1(ensure_loaded) R_Dx(ensure_loaded,1)
 R_Nx(Consult,".",2) R_Nx(Cut,"!",0) R_Nx(IfThen,"->",2) R_Nx(Conj,",",2) R_Nx(Disj,";",2)
 
 R_NN(call,6) R_NN(call,7) R_NN(call,8)
@@ -10034,16 +10055,16 @@ R_Nx(DCG_seq, "seq",3)
 
 (***)
 
-#define R_Dx_0(f)   NondetPredV_of_DetPred_0(f);; R_Dx(f,0)
-#define R_Dx_1(f)   NondetPredV_of_DetPred_1(f);; R_Dx(f,1)
-#define R_Dx_2(f)   NondetPredV_of_DetPred_2(f);; R_Dx(f,2)
-#define R_Dx_3(f)   NondetPredV_of_DetPred_3(f);; R_Dx(f,3)
+#define R_Dx_0(f)   DetPredV_of_DetPred_0(f) NondetPredV_of_DetPred_0(f);; R_Dx(f,0)
+#define R_Dx_1(f)   DetPredV_of_DetPred_1(f) NondetPredV_of_DetPred_1(f);; R_Dx(f,1)
+#define R_Dx_2(f)   DetPredV_of_DetPred_2(f) NondetPredV_of_DetPred_2(f);; R_Dx(f,2)
+#define R_Dx_3(f)   DetPredV_of_DetPred_3(f) NondetPredV_of_DetPred_3(f);; R_Dx(f,3)
 
 R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(put_byte) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 
@@ -10055,9 +10076,10 @@ R_Dx_2(write_canonical) R_Dx_2(write_term) R_Dx_2(writeq) R_Dx_2(true)
 R_Dx_3(write_term) R_Dx_3(op) R_Dx_3(true)
 
 R_Dx_1(format) R_Dx_2(format) R_Dx_1(print) R_Dx_2(print)
-NondetPredV_of_DetPred_1(bx_check_sink);;  register_builtin_Dx plN__bx_check_sink_1  "plDx__bx_check_sink_1"  "$bx_check_sink" 1;;
-NondetPredV_of_DetPred_1(bx_delete_file);; register_builtin_Dx plN__bx_delete_file_1 "plDx__bx_delete_file_1" "$bx_delete_file" 1;;
+DetPredV_of_DetPred_1(bx_check_sink) NondetPredV_of_DetPred_1(bx_check_sink);;  register_builtin_Dx plN__bx_check_sink_1 plD__bx_check_sink_1 "plDx__bx_check_sink_1"  "$bx_check_sink" 1;;
+DetPredV_of_DetPred_1(bx_delete_file) NondetPredV_of_DetPred_1(bx_delete_file);; register_builtin_Dx plN__bx_delete_file_1 plD__bx_delete_file_1 "plDx__bx_delete_file_1" "$bx_delete_file" 1;;
 
+DetPredV_of_DetPred_4(true) DetPredV_of_DetPred_5(true) DetPredV_of_DetPred_6(true) DetPredV_of_DetPred_7(true)
 R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
 
 (***)
@@ -10304,7 +10326,9 @@ let aux__same_length_2 ~me xs ys cc alt =
 
 ignore (Modules.add_library ~source:AdHoc "xclpz");;
 
-module Lib__prolog_xclpz : sig
+module Lib__xclpz : sig
+  (* positional semidet/det forms (the JIT calls them directly) *)
+  V_01x(cis_geq,2) V_01x(cis_geq_numeric,2) V_01x(cis_gt,2) V_01x(cis_gt_numeric,2) V_01x(cis_leq_numeric,2) V_01x(cis_lt_numeric,2) V_01x(domain_equals,2) V_01x(eq_dot,1) V_01x(eq_empty,1) V_01x(eq_no,1) V_01x(eq_upto_ground,1) V_01x(eq_yes,1) V_01x(global_constraint,1) V_01x(neq_empty,1) V_01x(neq_free,1)
 end = struct
   DEFINE_MODULE_NAME(xclpz);;
 
@@ -10695,6 +10719,8 @@ end;;
 ignore (Modules.add_library ~source:AdHoc "prolog");;
 
 module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
+  (* positional semidet/det forms (the JIT calls them directly) *)
+  V_1x(caml_failwith,1) V_1x(dump_info,0) V_1x(trail_nop,0) V_1x(write_file_from_atom,2) V_01x(export_to,2) V_01x(transform_to_builtin_as,2)
   V_1x(run,1) V_Nx(do_compile,1) V_Nx(nondet_nop,0) V_1x(det_nop,0) V_01x(semidet_nop,0)
   V_Nx(project_attributes,2) V_Nx(attribute_goal,2)
   V_01x(attvar,1) V_01x(plainvar,1) V_Nx(var_id,2)
