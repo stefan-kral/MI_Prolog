@@ -1,22 +1,11 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
- *)
-
-(*let k__module__pairs = Option.get (lookup_module "pairs");; *)
-
 (* TBD implement merge_pairs *)
 module Lib__pairs : sig
-  V_Nx(group_values_to_pairs,3) V_Nx(map_keys_to_pairs,3) V_Nx(map_values_to_pairs,3)
+(*  V_Nx(group_values_to_pairs,3) V_Nx(map_keys_to_pairs,3) V_Nx(map_values_to_pairs,3)
   V_Nx(pair_flipped,2) V_Nx(pair_key,2) V_Nx(pair_value,2) V_Nx(pair_key_value,3)
   V_Nx(key_value_pair,3)
   V_Nx(pairs_to_keys,2) V_Nx(pairs_to_values,2) V_Nx(pairs_to_keys_and_values,3)
-
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(pairs);;
+ *)
+  DEFINE_MODULE_NAMEx(pairs);;
 
   NondetPred_3(group_values_to_pairs,goal,values,pairs)
     let pairs = pl_get_var ~me pairs in
@@ -82,33 +71,38 @@ end = struct
   NondetPred_3(map_values_to_pairs,goal,vs,kvs)
     aux__map_X_to_pairs_3 ~me ~keys:false goal vs kvs ctx cc alt;;
 
-  NondetPred_2(pair_flipped,kv,vk)
+  SemidetPred_2(pair_flipped,kv,vk)
     match (pl_deref_pair ~me kv, pl_deref_pair ~me vk) with
-    |   `Pair(k,v) , #is_var      -> alt |> plUnify vk (`Pair(v,k)) cc
-    |      #is_var , `Pair(v,k)   -> alt |> plUnify kv (`Pair(k,v)) cc
-    | `Pair(k0,v0) , `Pair(v1,k1) -> alt |> plUnify k0 k1 (fun alt -> plUnify v0 v1 cc alt)
-    |      #is_var , #is_var      -> let (k,v) = (plFreshVar () , plFreshVar ()) in
-                                     let (x,y) = (   `Pair(k,v) , `Pair(v,k)   ) in
-                                     alt |> plUnify kv x (fun alt -> plUnify vk y cc alt);;
-  NondetPred_2(pair_key,kv,k)
-    match kv |> pl_deref_pair ~me with
-    | #is_var as kv -> alt |> plUnify kv (pl_Pair k (plFreshVar ())) cc
-    | `Pair(a,_)    -> alt |> plUnify a k cc;;
-  NondetPred_2(pair_value,kv,v)
-    match kv |> pl_deref_pair ~me with
-    | #is_var as kv -> alt |> plUnify kv (pl_Pair (plFreshVar ()) v) cc
-    | `Pair(_,b)    -> alt |> plUnify b v cc;;
+    |   `Pair(k,v), #is_var      -> pl_unify vk (`Pair(v,k)) ctx alt
+    |      #is_var, `Pair(v,k)   -> pl_unify kv (`Pair(k,v)) ctx alt
+    | `Pair(k0,v0), `Pair(v1,k1) -> pl_unify k0 k1 ctx alt
+                                    && pl_unify v0 v1 ctx alt
+    | #is_var , #is_var ->
+       let (k,v) = (plFreshVar (), plFreshVar ()) in
+       let (x,y) = (   `Pair(k,v), `Pair(v,k)   ) in
+       pl_unify kv x ctx alt && pl_unify vk y ctx alt;;
 
-  let aux__pair_key_value_3 ~me ~kv ~k ~v cc alt =
-    match kv |> pl_deref_pair ~me with
-    | #is_var as kv -> alt |> plUnify kv (pl_Pair k v) cc
-    | `Pair(a,b)    -> alt |> plUnify a k (fun alt -> plUnify b v cc alt);;
+  SemidetPred_2(pair_key,kv,k)
+    match pl_deref_pair ~me kv with
+    | #is_var as kv -> pl_unify kv (pl_Pair k (plFreshVar ())) ctx alt
+    | `Pair(a,_)    -> pl_unify a k ctx alt;;
+  SemidetPred_2(pair_value,kv,v)
+    match pl_deref_pair ~me kv with
+    | #is_var as kv -> pl_unify kv (pl_Pair (plFreshVar ()) v) ctx alt
+    | `Pair(_,b)    -> pl_unify b v ctx alt;;
 
-  NondetPred_3(pair_key_value,kv,k,v)   alt |> aux__pair_key_value_3 ~me ~kv ~k ~v cc;;
-  NondetPred_3(key_value_pair,k,v,kv)   alt |> aux__pair_key_value_3 ~me ~kv ~k ~v cc;;
+  let aux__pair_key_value_3 ~me ~kv ~k ~v ctx alt =
+    match kv |> pl_deref_pair ~me with
+    | #is_var as kv -> pl_unify kv (pl_Pair k v) ctx alt
+    | `Pair(a,b)    -> pl_unify a k ctx alt && pl_unify b v ctx alt;;
+
+  SemidetPred_3(pair_key_value,kv,k,v)
+    aux__pair_key_value_3 ~me ~kv ~k ~v ctx alt;;
+  SemidetPred_3(key_value_pair,k,v,kv)
+    aux__pair_key_value_3 ~me ~kv ~k ~v ctx alt;;
 
   (* a variant without reverse list at the end would be better! *)
-  let aux__pairs_to_X_2 ~me ~ix0 kvs xs cc alt =
+  let aux__pairs_to_X_2 ~me ~ix0 kvs xs ctx alt =
     let add_1 t acc = let `Pair p = pl_get_pair ~me t in (block_unsafe_get p ix0) :: acc in
     let rec loop_H acc ps =
       match ps with
@@ -122,35 +116,40 @@ end = struct
       | `Cons(p,ps)  -> loop_I (add_1 p acc) ps in
     let  xs =  xs |> pl_get_var ~me in
     let kvs = kvs |> loop_I [] |> List.rev |> plList_of_list in
-    alt |> plUnify xs kvs cc;;
-  NondetPred_2(pairs_to_keys  ,kvs,ks)    alt |> aux__pairs_to_X_2 ~me ~ix0:0 kvs ks cc;;
-  NondetPred_2(pairs_to_values,kvs,vs)    alt |> aux__pairs_to_X_2 ~me ~ix0:1 kvs vs cc;;
+    pl_unify (xs:>plTerm) kvs ctx alt;;
+  SemidetPred_2(pairs_to_keys  ,kvs,ks)
+    aux__pairs_to_X_2 ~me ~ix0:0 kvs ks ctx alt;;
+  SemidetPred_2(pairs_to_values,kvs,vs)
+    aux__pairs_to_X_2 ~me ~ix0:1 kvs vs ctx alt;;
 
-  NondetPred_3(pairs_to_keys_and_values,pairs,keys,values)
+  SemidetPred_3(pairs_to_keys_and_values,pairs,keys,values)
     let rec loop_H ks vs = function
       | []      -> (ks,vs)
       | kv::kvs -> let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
     and loop_I ks vs kvs =
       match pl_get_ListFront ~me ~entire:pairs kvs with
-      | #is_Nil       -> (ks,vs)
-      | `Chrs(s,o,_)  -> ignore (pl_get_pair ~me (plCharTerm_of_char (s.[o]))); (ks,vs)
-      | `List(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
-      | `Cons(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in loop_I (k::ks) (v::vs) kvs in
+      | #is_Nil -> (ks,vs)
+      | `Chrs(s,o,_) ->
+         ignore (pl_get_pair ~me (plCharTerm_of_char (s.[o]))); (* ??? *)
+         (ks,vs)
+      | `List(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in
+                         loop_H (k::ks) (v::vs) kvs
+      | `Cons(kv,kvs) -> let `Pair(k,v) = pl_get_pair ~me kv in
+                         loop_I (k::ks) (v::vs) kvs in
     let     keys  = keys   |> pl_get_var ~me
     and   values  = values |> pl_get_var ~me in
     let (ks0,vs0) = pairs  |> loop_I [] [] in
-    alt |> plUnify keys (ks0 |> plList_of_rev_list) (fun alt ->
-               alt |> plUnify values (vs0 |> plList_of_rev_list) cc);;
+    pl_unify  (values:>plTerm) (plList_of_rev_list vs0) ctx alt
+    && pl_unify (keys:>plTerm) (plList_of_rev_list ks0) ctx alt;;
 
   (***)
 
-  R_NN_2(pair_flipped) R_NN_2(pair_key) R_NN_2(pair_value)
-  R_NN_2(pairs_to_keys) R_NN_2(pairs_to_values)
+  R_01_2(pair_key) R_01_2(pair_value)
+  R_01_3(pair_key_value) R_01_3(key_value_pair)
+  R_01_2(pair_flipped)
+  R_01_2(pairs_to_keys) R_01_2(pairs_to_values)
+  R_01_3(pairs_to_keys_and_values)
+  
   R_NN_3(group_values_to_pairs) R_NN_3(map_keys_to_pairs) R_NN_3(map_values_to_pairs)
-  R_NN_3(pair_key_value) R_NN_3(pairs_to_keys_and_values) R_NN_3(key_value_pair)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "pairs";
-    REGISTER_ALL;;
 end;;
 

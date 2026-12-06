@@ -206,6 +206,7 @@ STH FASTER THAN IN01XS??
     if   pl0_is_var x
     then plE1__succ_2 ~me (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 ~me x ctx alt
+
   let () =
     register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_oi" ~unify_outs:false;
     register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_io" ~unify_outs:false;;

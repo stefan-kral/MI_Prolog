@@ -16,7 +16,8 @@ module Lib__types : sig
     | `Float x, `Float y -> Float.(x <= y)
     | _                  -> false
 
-  (* check `culprit' against a rangeterm; domain_error(range, culprit) if out *)
+  (* check `culprit' against a rangeterm;
+     domain_error(range, culprit) if out *)
   let aux__check_range ~me ~culprit range =
     let ok = match pl_deref range with
       | `Compound2("between", l, u) -> num_le l culprit && num_le culprit u

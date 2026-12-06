@@ -1,16 +1,6 @@
-(*
-open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
-
-         *)
 module Lib__timeout : sig
   V_Nx(time_out,3)
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(timeout);;                                     (* SICStus 4 style timeouts *)
+  DEFINE_MODULE_NAMEx(timeout);;                                     (* SICStus 4 style timeouts *)
 
   NondetPred_3(time_out,goal,time_ms,result)
     (* interval timer management (pt.1): ensure that calls to `time_out/3` are not nested. ******)
@@ -37,8 +27,4 @@ end = struct
               | exn        -> set_timer 0.0; exn |> raise;;
 
   R_NN_3(time_out)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "timeout";
-    REGISTER_ALL;; (* let register () = !registering_actions |> List.iter ~f:(fun f -> f ());; *)
 end;;

@@ -17,8 +17,10 @@
 
 #undef R_1_0
 #undef R_1_1
+#undef R_1_2
 #define R_1_0(f)   DetPredV_of_DetPred_0(f);; NondetPredV_of_DetPred_0(f);; registering_actions := (fun () -> R_1x(f,0)) :: !registering_actions;;
 #define R_1_1(f)   DetPredV_of_DetPred_1(f);; NondetPredV_of_DetPred_1(f);; registering_actions := (fun () -> R_1x(f,1)) :: !registering_actions;;
+#define R_1_2(f)   DetPredV_of_DetPred_2(f);; NondetPredV_of_DetPred_2(f);; registering_actions := (fun () -> R_1x(f,2)) :: !registering_actions;;
 
 #undef R_01_0
 #undef R_01_1

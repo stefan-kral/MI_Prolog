@@ -1,36 +1,33 @@
 module Lib__terms : sig
   (* positional semidet/det forms (the JIT calls them directly) *)
   V_01x(free_of_var,2)
+
   DEFINE_MODULE_NAMEx(terms);;
 
-  (*  term_order/3  __________________________________________________________________________  *)
-  NondetPred_3(term_order,x,y,ord)
-    alt |> plSucceedIf (aux__compare_3 ~me ord x y ctx alt) cc;;
+  (*  term_order/3  ________________________________________________  *)
+  SemidetPred_3(term_order,x,y,ord) aux__compare_3 ~me ord x y ctx alt;;
 
-  (*  free_of_var/2  _________________________________________________________________________  *)
-  SemidetPred_2(free_of_var, var, term)    pl_varterm_not_occurs_in var term;;
-  SemidetPredV_of_SemidetPred_2(free_of_var);;
-  NondetPredV_of_SemidetPred_2(free_of_var);;
+  (*  free_of_var/2  _______________________________________________  *)
+  SemidetPred_2(free_of_var,var,t) pl_varterm_not_occurs_in var t;;
 
   (*  term_functornames/2  _________________________________________  *)
-  let plF2__term_functornames_2 ~me term (* [list] *) =
-    term
-    |> pl_term_functors_rev ~map_el:(fun x _ -> x)
-    |> plList_of_rev_list 
+  let fn__term_functornames_2_io ~me term (* [list] *) ctx alt =
+    let map_el x _ = x in
+    term |> pl_term_functors_rev ~map_el |> plList_of_rev_list;;
 
-  NondetPred_2(term_functornames,term,list)
+  SemidetPred_2(term_functornames,term,list)
     pl_ensure__is_list_or_partial_list ~me list;
-    plUnify_no_occ_chk list (plF2__term_functornames_2 ~me term) cc alt
+    let x = fn__term_functornames_2_io ~me term ctx alt in
+    pl_unify list x ctx alt;;
 
   (*  term_functors/2  _____________________________________________  *)
-  let plF2__term_functors_2 ~me term (* [list] *) =
-    term
-    |> pl_term_functors_rev ~map_el:plPredicateIndicator
-    |> plList_of_rev_list
+  let fn__term_functors_2_io ~me term (* [list] *) ctx alt =
+    let map_el = plPredicateIndicator in
+    term |> pl_term_functors_rev ~map_el |> plList_of_rev_list;;
 
-  NondetPred_2(term_functors,term,list)
+  SemidetPred_2(term_functors,term,list)
     pl_ensure__is_list_or_partial_list ~me list;
-    plUnify_no_occ_chk list (plF2__term_functors_2 ~me term) cc alt
+    pl_unify list (fn__term_functors_2_io ~me term ctx alt) ctx alt;;
 
   (*  numbervars/1, numbervars/3  __________________________________  *)
   let aux__numbervars_3 t ~i0 ~i_opt cc alt =
@@ -49,67 +46,28 @@ module Lib__terms : sig
 
     (* if requested, also return `Next_Index` (which is last_index+1) *)
     match i_opt with None   -> alt |> cc
-                   | Some v -> alt |> pl_unify_integer !i1 v cc
+                   | Some v -> alt |> pl_unify_integer !i1 v cc;;
 
   NondetPred_3(numbervars,term,ix0,ix)
-    alt |> aux__numbervars_3 term cc ~i_opt:(Some ix) ~i0:(pl_get_Z ~me ix0)
+    let i0 = pl_get_Z ~me ix0 in
+    alt |> aux__numbervars_3 term cc ~i_opt:(Some ix) ~i0;;
   NondetPred_1(numbervars,term)
-    alt |> aux__numbervars_3 term cc ~i_opt: None     ~i0:Z.zero
+    alt |> aux__numbervars_3 term cc ~i_opt: None     ~i0:Z.zero;;
 
   (**  same_functor/2  _____________________________________________  *)
-  let same_predind (f1,a1) (f2,a2) = Int.equal a1 a2 &&
-                                       String.equal f1 f2    [@@inline]
+  let same_predind (f1,a1) (f2,a2) = Int.equal a1 a2
+                                     && String.equal f1 f2  [@@inline];;
 
-  NondetPred_2(same_functor,x,y)
+  SemidetPred_2(same_functor,x,y)
     match (pl_deref_callable ~me x, pl_deref_callable ~me y) with
     | (#is_var, #is_var) -> plThrow__error__instantiation_error ~me
-    | (#is_callable as c), (#is_var as v) | (#is_var as v), (#is_callable as c) ->
+    | (#is_callable as c), (#is_var as v)
+      | (#is_var as v), (#is_callable as c) ->
        let (f,a) = functor_and_arity_of_callable c in
-       alt |> pl_bind_var_to_varfree v (pl_callable_w_freshVars f a) cc
+       pl_bind_var_to_varfreeNU v (pl_callable_w_freshVars f a) ctx alt
     | #is_callable as x, (#is_callable as y) ->
        let p = functor_and_arity_of_callable x in
-       alt |> plSucceedIf (same_predind p (functor_and_arity_of_callable y)) cc
-
-  (*  same_functor/3  ______________________________________________  *)
-  NondetPred_3(same_functor,x,y,arity)
-    match (pl_deref_callable ~me x, pl_deref_callable ~me y) with
-    | (#is_var, #is_var) -> plThrow__error__instantiation_error ~me
-    | (#is_callable as c), (#is_var as v) | (#is_var as v), (#is_callable as c) ->
-       let (f,a) = functor_and_arity_of_callable c in
-       let cc1 alt = alt |> pl_unify_int63 a arity cc in
-       alt |> pl_bind_var_to_varfree v (pl_callable_w_freshVars f a) cc1
-    | #is_callable as x, (#is_callable as y) ->
-       let (_,a) as p = functor_and_arity_of_callable x in
-       let cc1 alt = alt |> pl_unify_int63 a arity cc in
-       alt |> plSucceedIf (same_predind p (functor_and_arity_of_callable y)) cc1
-
-  (*  same_functor/4  ______________________________________________  *)
-  NondetPred_4(same_functor,x,y,funktor,arity)
-    match (pl_deref_callable ~me x, pl_deref_callable ~me y,
-           (pl_deref_atomic ~me funktor, pl_deref_Z ~me arity)) with
-    | (#is_var,#is_var,((#is_var,_) | (_,#is_var))) -> plThrow__error__instantiation_error ~me
-    | ((#is_callable as c),(#is_var as v),(funktor,arity))
-      | ((#is_var as v),(#is_callable as c),(funktor,arity)) ->
-       let (f,a) = functor_and_arity_of_callable c in
-       let cc1 alt = alt |> pl_unify_int63 a arity (fun alt ->
-                                alt |> pl_unify_atom f funktor cc) in
-       alt |> pl_bind_var_to_varfree v (pl_callable_w_freshVars f a) cc1
-    | (#is_callable as x,(#is_callable as y),(funktor,arity)) ->
-       let (f,a) as p = functor_and_arity_of_callable x in
-       let cc1 alt = alt |> pl_unify_int63 a arity (fun alt ->
-                                alt |> pl_unify_atom f funktor cc) in
-       alt |> plSucceedIf (same_predind p (functor_and_arity_of_callable y)) cc1
-    | ((#is_var as x),(#is_var as y),(#is_atomic as funktor,`Int arity)) ->
-       if not (z_fits_uint arity) then alt |> plFail
-       else let a = unsafe__int_of_z arity in
-            if  a > pl_max_arity then plThrow__error__representation_error__max_arity ~me;
-            match funktor with
-            | #is_atom as atom ->
-               let f = functor_of_atom atom in
-               alt |> pl_bind_var_to_varfree x (pl_callable_w_freshVars f a) (fun alt ->
-                          alt |> plUnify_no_occ_chk y (pl_callable_w_freshVars f a) cc)
-            | #is_atomic when a <> 0 -> alt |> plFail
-            | #is_atomic as t -> alt |> pl_bind_var_to_varfree x t (fun alt -> alt |> plUnify y t cc)
+       same_predind p (functor_and_arity_of_callable y);;
 
   (*  sub_term/2  __________________________________________________  *)
   NondetPred_2(sub_term,sub,term)
@@ -124,26 +82,28 @@ module Lib__terms : sig
     alt |> loop term
 
   (*  term_hash/2  _________________________________________________  *)
-  let plF2__term_hash_2 ~me term (* [hash] *) =
-    plIntTerm (PlTermHash.hash term)
+  let fn__term_hash_2_io ~me term (* [hash] *) ctx alt =
+    plIntTerm (PlTermHash.hash term);;
 
-  NondetPred_2(term_hash,term,hash)
-    let hash_value = plF2__term_hash_2 ~me term in
-    alt |> pl_bind_var_to_varfree (pl_get_var ~me hash) hash_value cc
+  SemidetPred_2(term_hash,term,hash)
+    pl_unify hash (fn__term_hash_2_io ~me term ctx alt) ctx alt;;
 
   (*  term_size/2, term_dagsize/2, term_refcount/2  ________________  *)
-  NondetPred_2(term_size,t,sz)
-    alt |> pl_unify_integer (pl_term_size t) (pl_deref_UInt ~me sz) cc
+  SemidetPred_2(term_size,t,sz)
+    let size = pl_term_size t in
+    pl_unify_integerNU size (pl_deref_UInt ~me sz) ctx alt;;
 
-  NondetPred_2(term_dagsize,t,sz)
-    alt |> pl_unify_int63 (pl_term_dagsize t) (pl_deref_UInt ~me sz) cc
+  SemidetPred_2(term_dagsize,t,sz)
+    let dagsize = pl_term_dagsize t in
+    pl_unify_int63NU dagsize (pl_deref_UInt ~me sz) ctx alt;;
 
-  NondetPred_2(term_refcount,t,n)
-    alt |> pl_unify_int63 (pl_term_refcount t) (pl_deref_UInt ~me n) cc
+  SemidetPred_2(term_refcount,t,n)
+    let refcount = pl_term_refcount t in
+    pl_unify_int63NU refcount (pl_deref_UInt ~me n) ctx alt;;
 
   (*  term_depth/2  ________________________________________________  *)
-  NondetPred_2(term_depth,t,sz)
-    alt |> pl_unify_int63 (pl_term_depth t) (pl_deref_UInt ~me sz) cc
+  SemidetPred_2(term_depth,t,sz)
+    pl_unify_int63NU (pl_term_depth t) (pl_deref_UInt ~me sz) ctx alt;;
 
   (*  length_bound/2  ______________________________________________  *)
   NondetPred_2(length_bound,list,bound)
@@ -153,24 +113,21 @@ module Lib__terms : sig
     else let b = unsafe__int_of_z b in
          let (n,t) = pl_limited_skip_list_n list ~lim:b in
          match t with
-         | #is_Nil     -> alt |> cc
          | #no_Nil_var -> alt |> plFail
-         | #is_var     -> let rec loop n xs alt =
-                            (if   n <= 0
-                             then alt
-                             else alt |> plPushAlt (fun alt ->
-                                             alt |> pl_unify_CONS xs (fun _ xs alt ->
-                                                        alt |> loop (n-1) xs)))
-                            |> pl_unify_Nil xs cc in
-                          alt |> loop (b-n) t;;
+         | #is_Nil -> alt |> cc
+         | #is_var ->
+            let rec loop n xs alt =
+              (if   n <= 0
+               then alt
+               else alt |> plPushAlt (fun alt ->
+                               alt |> pl_unify_CONS xs (fun _ xs alt ->
+                                          alt |> loop (n-1) xs)))
+              |> pl_unify_Nil xs cc in
+            alt |> loop (b-n) t;;
 
-  R_NN_1(numbervars) R_NN_3(numbervars) R_NN_2(length_bound) R_NN_2(same_functor)
-  R_NN_2(sub_term) R_NN_2(term_depth) R_NN_2(term_dagsize) R_NN_3(same_functor)
-  R_NN_4(same_functor) R_NN_2(term_hash) R_NN_2(term_size) R_NN_2(term_functors)
-  R_NN_2(term_functornames) R_NN_3(term_order) R_NN_2(term_refcount)
+  R_NN_1(numbervars) R_NN_3(numbervars) R_NN_2(length_bound) R_NN_2(sub_term)
 
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "terms";
-    R_01x(free_of_var,2);
-    REGISTER_ALL;;
+  R_01_2(term_functornames) R_01_3(term_order) R_01_2(term_hash)
+  R_01_2(term_size) R_01_2(term_functors) R_01_2(term_depth) R_01_2(free_of_var)
+  R_01_2(term_dagsize) R_01_2(term_refcount) R_01_2(same_functor)
 end;;

@@ -3299,6 +3299,14 @@ let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:p
                  alt |> cc
   | `AV _ as x -> if pl_verify_attributes_sd x other unify_ctx0 alt then cc alt else plFail alt;;
 
+let [@inline] pl_bind_var_to_varfreeNU (var_term:is_var) other ctx (alt:pl_alt) =
+  let other = (other :> plTerm) in
+  match var_term with
+  | `V _ as v -> pl_maybe_entrail_PlainVar v;
+                 pl_overwrite_var v other;
+                 true
+  | `AV _ as x -> pl_verify_attributes_sd x other unify_ctx0 alt;;
+
 (***)
 
 let plCountVariables (x:plTerm) = (* obsolete? superseded by? *)
@@ -4655,7 +4663,6 @@ let need_space term_pri term =
 
 
 module PlWriteTermFlags : sig
-
   type t = { ignore_ops : bool;
              numbervars : bool;
              portrayed  : bool;
@@ -5432,6 +5439,21 @@ let [@inline always] pl0_unify_int63 (i:int) t cc alt =
   | #is_var    as v -> alt |> pl_bind_var_to_varfree v (plInt i) cc
   | #no_integer_var -> alt |> plFail;;
 
+let [@inline always] pl0_unify_int63NU (i:int) t ctx alt =
+  match (t :> plTerm) with
+  | `Int z          -> z == Z.of_int i
+  | #is_var    as v -> pl_bind_var_to_varfreeNU v (plInt i) ctx alt
+  | #no_integer_var -> false;;
+
+
+let pl0_unify_floatNU (f:float) t ctx alt =
+  match (t :> plTerm) with
+  | #no_float_var -> false
+  | `Float g      -> Float.equal f g
+  | #is_var  as v -> pl_bind_var_to_varfreeNU v (`Float f) ctx alt;;
+
+
+
 let [@inline always] pl0_unify_int0 t cc alt = alt |> pl0_unify_byte 0 t cc;;
 
 let [@inline always] pl0_unify_integer z t cc alt =
@@ -5442,6 +5464,16 @@ let [@inline always] pl0_unify_integer z t cc alt =
        | #no_integer_var -> alt |> plFail
        | `Int i          -> alt |> plSucceedIf (z |> Z.equal i) cc
        | #is_var    as v -> alt |> pl_bind_var_to_varfree v (z |> plInt_of_z) cc;;
+
+let [@inline always] pl0_unify_integerNU z t ctx alt =
+  let  t = (t :> plTerm) in
+  if   z |> z_fits_int
+  then pl0_unify_int63NU (unsafe__int_of_z z) t ctx alt
+  else match (t :> plTerm) with
+       | #no_integer_var -> false
+       | `Int i          -> Z.equal i z
+       | #is_var    as v -> pl_bind_var_to_varfreeNU v (plInt_of_z z) ctx alt;;
+
 
 let [@inline always] pl0_unify_integer_term (s:is_integer) t cc alt =
   alt |> pl0_unify_integer (let `Int z = s in z) t cc;;
@@ -5822,6 +5854,17 @@ let pl_unify_CONS01 (t:plTerm) cc alt =
         X(x,float) X(x,int63) X(x,integer) X(x,integer_term) X(x,number)
   (*2*) X(x y,CompoundN) X(x y,callable)
 #undef X
+
+#define X(args,name) let [@inline always] CONCAT(pl_unify_,CONCAT(name,NU)) args t ctx alt = \
+                       CONCAT(pl0_unify_,CONCAT(name,NU)) args (pl_deref (t:>plTerm)) ctx alt;;
+(*  (*0*) X(,CONS) X(,Nil) X(,int0) X(,pair) X(,Compound1__n) X(,CompoundN__split_3) *)
+    (*1*) X(x,int63) X(x,integer) X(x,float)
+     (*  X(x,Atom) X(x,char) X(x,atom) X(x,byte) X(x,Compound1) X(x,Compound2)
+         X(x,integer_term) X(x,number) *)
+      (*2*) (* X(x y,CompoundN) X(x y,callable) *)
+#undef X
+
+
 
 let [@inline always] pl_unify_2CONS (es:plTerm) (fs:plTerm) cc alt =
   alt |> pl_unify_CONS es (fun x xs alt ->
@@ -7334,8 +7377,10 @@ let plAtom_LT = (`Atom "<" : plTerm)
 let plAtom_EQ = (`Atom "=" : plTerm)
 let plAtom_GT = (`Atom ">" : plTerm)
 let order_of_compare x y =
-  let c = plTermCompare x y in
-  if c < 0 then plAtom_LT else if c > 0 then plAtom_GT else plAtom_EQ
+  let     c = plTermCompare x y in
+  if      c < 0 then plAtom_LT
+  else if c > 0 then plAtom_GT
+  else               plAtom_EQ;;
 
 let aux__compare_3 ~me ord x y ctx alt =
   match pl_deref_atom ~me ord with
@@ -7350,12 +7395,13 @@ let aux__compare_3 ~me ord x y ctx alt =
 SemidetPred_3(compare,ord,x,y) aux__compare_3 ~me ord x y ctx alt;;
 
 (* compare(-,+,+) *)
-let fn__compare_3_oii ~me:(_:plTerm) x y (_:pl_context) (_:pl_alt) : plTerm = order_of_compare x y
+let fn__compare_3_oii ~me:(_:plTerm) x y (_:pl_context) (_:pl_alt) : plTerm =
+  order_of_compare x y;;
 
 (*  sort/2  ________________________________________  [Cor.2]  8.4.3  *)
-NondetPred_2(sort,xs0,xs)
+SemidetPred_2(sort,xs0,xs)
   pl_ensure__is_list_or_partial_list ~me xs;
-  alt |> plUnify xs (pl__aux_sort_2 ~me ~uniq:true xs0) cc;;
+  pl_unify xs (pl__aux_sort_2 ~me ~uniq:true xs0) ctx alt;;
 
 (*  keysort/2  _____________________________________  [Cor.2]  8.4.4  *)
 let aux__keysort_2 ~me kvs0 =
@@ -7368,9 +7414,10 @@ let pl_ensure__is_list_or_partial_list__of_pairs ~me kvs =
   kvs |> plList_iter ~me ~may_be_partial:true
            ~f:(fun x -> x |> pl_deref_pair ~me |> ignore);;
 
-NondetPred_2(keysort,kvs0,kvs)
+SemidetPred_2(keysort,kvs0,kvs)
   pl_ensure__is_list_or_partial_list__of_pairs ~me kvs;
-  alt |> plUnify kvs (aux__keysort_2 ~me kvs0) cc;;
+  pl_unify kvs (aux__keysort_2 ~me kvs0) ctx alt;;
+
 
 (*  TERM CREATION AND DECOMPOSITION  ==========================  8.5  *)
 
@@ -7386,26 +7433,26 @@ let aux__functor_of_nonvar ~me (n:is_nonvar) : plTerm * plTerm =
   | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm)
 
 (* functor(-T,+N,+A): the term *)
-let aux__functor_construct ~me funktr arity : plTerm =
+let aux__functor_construct ~me funktor arity : plTerm =
   let  n = arity |> pl_get_UInt ~me in                       (*3abd*)
   if   Z.(gt n (of_int pl_max_arity))
   then plThrow__error__representation_error__max_arity ~me;
   let n = unsafe__int_of_z n in
-  match pl_get_nonvar funktr ~me with
+  match pl_get_nonvar funktor ~me with
   | #is_atomic as t when n = 0 -> (t :> plTerm)
   | #is_Nil    -> pl_callable_w_freshVars "[]" n
   | `Atom s    -> pl_callable_w_freshVars   s  n
-  | #is_number -> plThrow__error__type_error__atom ~me funktr (*3e*)
+  | #is_number -> plThrow__error__type_error__atom ~me funktor (*3e*)
   | #is_compound                                              (*3c*)
-    | #is_mutable -> plThrow__error__type_error__atomic ~me funktr
+    | #is_mutable -> plThrow__error__type_error__atomic ~me funktor
 
-SemidetPred_3(functor,term,funktr,arity)
+SemidetPred_3(functor,term,funktor,arity)
   match pl_deref term with
   | #is_nonvar as n ->
-     aux__functor_of_nonvar ~me n
-     |> fun (f,a) -> pl_unify funktr f ctx alt && pl_unify arity a ctx alt
-
-  | #is_var as v -> pl_unify (aux__functor_construct ~me funktr arity) v ctx alt;;
+     let (f,a) = aux__functor_of_nonvar ~me n in
+     pl_unify funktor f ctx alt && pl_unify arity a ctx alt
+  | #is_var as v ->
+     pl_unify (aux__functor_construct ~me funktor arity) v ctx alt;;
 
 (* functor(+,-,-); a variable: the built-in's error (the outputs are fresh) *)
 let fn__functor_3_ioo ~me t (_:pl_context) (_:pl_alt) : plTerm * plTerm =
@@ -7418,7 +7465,6 @@ let fn__functor_3_oii ~me name arity (_:pl_context) (_:pl_alt) : plTerm =
   aux__functor_construct ~me name arity
 
 (*  arg/3  __________________________________________________  8.5.2  *)
-
 let aux__arg_3 ~me index cmpnd : plTerm =
   let z = pl_get_Z ~me index in
   (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
@@ -7445,31 +7491,29 @@ SemidetPred_3(arg,index,cmpnd,subterm)
   x != plTerm_NULL && pl_unify subterm x ctx alt;;
 
 (* arg(+,+,-) *)
-let fn__arg_3_iio ~me index cmpnd (_:pl_context) (_:pl_alt) : plTerm = aux__arg_3 ~me index cmpnd
+let fn__arg_3_iio ~me index cmpnd (_:pl_context) (_:pl_alt) : plTerm =
+  aux__arg_3 ~me index cmpnd;;
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
 let aux__univ_list ~me (n:is_nonvar) : plTerm =
   match n with
-  | #is_mutable as m -> plThrow__error__type_error__compound ~me m
-  | #is_atomic as a  -> `List(a,[])
+  | #is_mutable  as m -> plThrow__error__type_error__compound ~me m
+  | #is_atomic   as a -> `List(a,[])
   | #is_compound as c ->
      let f    = c |> functor_of_compound |> plAtom
      and args = c |> argList_of_compound in
-     `List(f, args)
+     `List(f, args);;
 
 let aux__univ_term ~me list : plTerm =
   match getList_of_plList ~me list with
-  | [] -> plThrow__error__domain_error__non_empty_list ~me list
-  | [x] -> (pl_get_atomic ~me x :> plTerm)
-  | x::xs -> let f    = x  |> pl_get_atom ~me
-             and args = xs |> Array.of_list in
-             pl_callable f args
+  | []    -> plThrow__error__domain_error__non_empty_list ~me list
+  | [x]   -> (pl_get_atomic ~me x :> plTerm)
+  | x::xs -> pl_callable (pl_get_atom ~me x) (Array.of_list xs);;
 
 PlainSemidetPred_2(Univ,"=..",term,list)
   match pl_deref term with
-  | #is_nonvar as n ->
-     pl_ensure__is_list_or_partial_list ~me list;
-     pl_unify list (aux__univ_list ~me n) ctx alt
+  | #is_nonvar as n -> pl_ensure__is_list_or_partial_list ~me list;
+                       pl_unify list (aux__univ_list ~me n) ctx alt
   | #is_var as var ->
      pl_unify (var :> plTerm) (aux__univ_term ~me list) ctx alt;;
 SemidetPredV_of_SemidetPred_2(Univ) NondetPredV_of_SemidetPred_2(Univ);;
@@ -7478,9 +7522,10 @@ SemidetPredV_of_SemidetPred_2(Univ) NondetPredV_of_SemidetPred_2(Univ);;
 let fn__univ_2_io ~me term (_:pl_context) (_:pl_alt) : plTerm =
   match pl_deref term with
   | #is_nonvar as n -> aux__univ_list ~me n
-  | _ -> aux__univ_term ~me (plFreshVar ())     (* the outputs are fresh: an error *)
+  | _ -> aux__univ_term ~me (plFreshVar ());;  (* the outputs are fresh: an error *)
 (* -T =.. +L *)
-let fn__univ_2_oi ~me list (_:pl_context) (_:pl_alt) : plTerm = aux__univ_term ~me list
+let fn__univ_2_oi ~me list (_:pl_context) (_:pl_alt) : plTerm =
+  aux__univ_term ~me list;;
 
 (*  (-->)/2  _______________________________________________________  *)
 PlainNondetPred_2(DCG_arrow,"-->",h,b)
@@ -8380,13 +8425,17 @@ NondetPred_1(retract,x)
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
 DetPred_1(abolish,pred_ind)
-  let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm:ctx.source_module in
-  let (f,a) as f_a  = pl_get_predicate_indicator   ~me pred_ind in
+  let  sm           = ctx.source_module in  
+  let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
+  let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
   match ModulePreds.find_opt sm.preds f_a with
-  | Some(_,_,_,p) when not (pl_predicate_is_static p) -> !jit_invalidate_hook sm.name f a;
-                                                         PredIndHashtbl.remove sm.preds.r_w f_a
-  | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
-  | None   -> ();;
+  | Some(_,_,_,p) when not (pl_predicate_is_static p) ->
+     !jit_invalidate_hook sm.name f a;
+     PredIndHashtbl.remove sm.preds.r_w f_a
+  | Some _ ->
+     pred_ind
+     |> plThrow__error__permission_error__modify__static_procedure ~me
+  | None -> ();;
 
 (*  retractall/1  __________________________________  [Cor.2]  8.9.5  *)
 DetPred_1(retractall,head)
@@ -9072,9 +9121,9 @@ DetPred_2(writeq,s_or_a,x)
 
 (*  write_canonical/1, write_canonical/2  __________________  8.14.2  *)
 DetPred_1(write_canonical,x)
-  plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.write_canonical
+  plWriteTermToCurrentOutput  x ~me ~flags:PlWriteTermFlags.write_canonical;;
 DetPred_2(write_canonical,s_or_a,x)
-  plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.write_canonical
+  plWriteTermToStream ~s_or_a x ~me ~flags:PlWriteTermFlags.write_canonical;;
 
 (*  write_term/2, write_term/3  ____________________________  8.14.2  *)
 DetPred_2(write_term       ,x,options)
@@ -10076,7 +10125,7 @@ R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(when) R_NN_2(call_resi
 R_NN_2(call_cleanup)
 R_NN_2(copy_term) R_NN_3(copy_term) R_NN_2(term_variables)
 R_01_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
-R_NN_2(sort) R_NN_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
+R_01_2(sort) R_01_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
 R_NN_2(frozen) R_NN_2(statistics)
 
 R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase)
@@ -10164,28 +10213,28 @@ register_builtin_Sx plN__Unify_2 plS__Unify_2 "plSx__Unify_2" "=" 2;;
 #undef Y
 
 
-let add_xMeta_predicate_declaration_for_builtin (f:string) (decl:string) =
+let add_xMeta_pred_decl_for_builtin (f:string) (decl:string) =
   (* decl is a string of chars '?' | ':' | '0'..'9',
      anything different than '?' indicates module-prefixing *)
   let a = String.length decl in
   match PredIndHashtbl.find_opt all_builtins (f,a) with
   | Some(_,_,_,Built_in(props)) ->
      props.pp_list <- PP_xMeta_predicate(decl) :: props.pp_list
-  | _ -> failwithf "add_xMeta_predicate_declaration_for_builtin %s/%d" f a;;
+  | _ -> failwithf "add_xMeta_pred_decl_for_builtin %s/%d" f a;;
 
 
-let add_xMeta_predicate_declaration_for_predicate (m:string) (f:string) (decl:string) =
+let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
   (* decl is a string of chars '?' | ':' | '0'..'9',
      anything different than '?' indicates module-prefixing *)
-  let m = Modules.find m |> get_option ~me:"add_xMeta_predicate_declaration_for_predicate" in
+  let m = Modules.find m |> get_option ~me:"add_xMeta_pred_decl_for" in
   let a = String.length decl in
   match PredIndHashtbl.find_opt m.preds.r_w (f,a) with
   | Some(_,_,_,General(props,_)) ->
      props.pp_list <- PP_xMeta_predicate(decl) :: props.pp_list
-  | _ -> failwithf "add_xMeta_predicate_declaration_for_predicate %s/%d" f a;;
+  | _ -> failwithf "add_xMeta_pred_decl_for_pred %s/%d" f a;;
 
 
-#define X(name,decl)   add_xMeta_predicate_declaration_for_builtin name decl;;
+#define X(name,decl)   add_xMeta_pred_decl_for_builtin name decl;;
   X(",","00")
   X("->","00")
   X(";","00")
@@ -11745,7 +11794,7 @@ NondetPredV_of_NondetPred_1(do_compile);;
     R_NN(do_compile,1); R_01x(transform_to_builtin_as,2); R_01x(export_to,2);;
 end;; (*** MODULE PROLOG ENDS*)
 
-(*add_xMeta_predicate_declaration_for_predicate "prolog" "predicate_property" ":?";; *)
+(*add_xMeta_pred_decl_for "prolog" "predicate_property" ":?";; *)
 
 
 plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;

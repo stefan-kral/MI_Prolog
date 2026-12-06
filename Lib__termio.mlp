@@ -49,8 +49,8 @@ module Lib__termio : sig
   (*  print_to_atom/2, print_to_chars/2, print_to_codes/2  __________ *)
   (*  write_to_atom/2, write_to_chars/2, write_to_codes/2  __________ *)
   (*  writeq_to_atom/2, writeq_to_chars/2, writeq_to_codes/2  _______ *)
-  (*  write_canonical_to_atom/2, write_canonical_to_chars/2,
-      write_canonical_to_codes/2 ____________________________________ *)
+  (*  write_canonical_to_atom/2, write_canonical_to_chars/2, ________
+      ___________________________________  write_canonical_to_codes/2 *)
   #define X(__name__,__flags_prefix__)                                 \
       NondetPred_2(CONCAT(__name__,_to_atom),atom,term)                \
         let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \

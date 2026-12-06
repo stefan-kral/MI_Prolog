@@ -1,12 +1,12 @@
 module Lib__time : sig
   DEFINE_MODULE_NAMEx(time);;
-  open Printf
 
   (* TBD export duration_to_string to Prolog *)
   let duration_to_string t_f =
     let (t_i,t_ms,t_us) = (int_of_float t_f, t_f *. 1e3, t_f *. 1e6) in
     let u_seconds = if TST_MI_FLAG(w_UTF8) then "μs" else "us" in
-    let open Float in
+    let sprintf = Printf.sprintf
+    and round   = Float.round in
     let (h,m) = (t_i / 3600, (t_i mod 3600) / 60) in
     if      t_i >= 3600 then sprintf "%dh%dm"  h m
     else if t_i >= 60   then sprintf "%dm%ds"  m (t_i mod 60)
@@ -29,7 +29,7 @@ module Lib__time : sig
                let (r_1,t_1,w_1) =  now  () in       (* new timestamp *)
                entrail (fun () ->             (* upon re-execution... *)
                    t_stamp := now ());         (* ...update timestamp *)
-               let delta = fun v_1 v_0 ->
+               let delta v_1 v_0 =
                  ((plNUM_of_f ~me (v_1 -. v_0)) :> plTerm) in
                let delta_r = delta r_1 r_0
                and delta_t = delta t_1 t_0
@@ -37,13 +37,16 @@ module Lib__time : sig
                let list = [(r,delta_r); (t,delta_t); (w,delta_w)] in
                alt |> plUnifyN list cc);;
 
+  (*  call_runtime_totalruntime_walltime/4  ________________________  *)
   NondetPred_4(call_runtime_totalruntime_walltime,g,r,t,w)
     alt |> aux__call_runtime_totalruntime_walltime ~me g r t w ctx cc;;
 
+  (*  call_time/2  _________________________________________________  *)
   NondetPred_2(call_time,g,rt)                   (* "g" is for "goal" *)
     let (t,w) = (plFreshVar (), plFreshVar ()) in
     alt |> aux__call_runtime_totalruntime_walltime ~me g rt t w ctx cc;;
 
+  (*  time/1  ______________________________________________________  *)
   NondetPred_1(time,goal)  (* `goal` may succeed nondeterministically *)
     let now  () = get_UNIX_r_tr_w () in
     let t_stamp = ref (now ()) in

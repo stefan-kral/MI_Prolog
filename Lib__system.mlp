@@ -2,32 +2,31 @@ module Lib__system : sig
   (* positional semidet/det forms (the JIT calls them directly) *)
   V_1x(sleep,1)
   DEFINE_MODULE_NAMEx(system);;
-  open BasicArithmetic;;
 
   (*  now/1, now_f/1  _______________________________________________ *)
-  NondetPred_1(now,(t:plTerm))
-    alt |> pl_unify_int63 (int_of_float (Unix.gettimeofday ())) t cc;;
+  SemidetPred_1(now,(t:plTerm))
+    pl_unify_int63NU (int_of_float (Unix.gettimeofday ())) t ctx alt;;
 
-  NondetPred_1(now_f,(t:plTerm))
-    alt |> pl_unify_float (Unix.gettimeofday ()) t cc;;
+  SemidetPred_1(now_f,(t:plTerm))
+    pl_unify_floatNU (Unix.gettimeofday ()) t ctx alt;;
 
   (*  sleep/1  ______________________________________________________ *)
   DetPred_1(sleep,(t_secs:plTerm))
-    let  t = plTerm_to_IEEEfp ~me t_secs in
+    let  t = BasicArithmetic.plTerm_to_IEEEfp ~me t_secs in
     if   t >= 0.0
     then Unix.sleepf t
     else plThrow__error__domain_error__not_less_than_zero ~me t_secs;;
 
   (*  environ/2  ____________________________________________________ *)
   let get_environment =
-    let open String in
     let cached = ref [||] in
     let init_cache () =
       match Unix.environment () with
-      | [||] -> failwith "get_environment: empty environment"
-      | env0 -> let split s = let l1  = index s '=' in
+      | [||] -> ()
+      | env0 -> let open String in
+                let split s = let l1  = index s '=' in
                               let l12 = succ l1     in
-                              (sub s ~pos:0   ~len:l1,
+                              (sub s ~pos: 0  ~len:l1,
                                sub s ~pos:l12 ~len:(length s - l12)) in
                 let env = Array.map ~f:split env0 in
                 Array.sort ~cmp:(fun (i,_) (j,_) -> compare i j) env;
@@ -58,8 +57,8 @@ module Lib__system : sig
                         f       r.tm_mday ; f    r.tm_hour;
                         f       r.tm_min  ; f    r.tm_sec ; |]));;
 
-  NondetPred_1(datime,(x:plTerm))
-    alt |> plUnify_no_occ_chk x (aux__localtime (Unix.time ())) cc;;
+  SemidetPred_1(datime,(x:plTerm))
+    pl_unify x (aux__localtime (Unix.time ())) ctx alt;;
 
   (*  datime/2  _____________________________________________________ *)
   let check_timestamp ~(me:plTerm) (z:Z.t) =
@@ -69,7 +68,7 @@ module Lib__system : sig
     else plThrow__error__representation_error__datetime ~me;;
 
   (* 1:N mapping; somewhat relational; similar to number_chars/2 *)
-  NondetPred_2(datime,(ts:plTerm),(dt:plTerm)) (* timestamp, datetime *)
+  SemidetPred_2(datime,(ts:plTerm),(dt:plTerm)) (* timestamp,datetime *)
     match (pl_deref_integer ~me ts, pl_deref_compound ~me dt) with
     | (#is_var,dt) when not (pl_is_ground (dt:>plTerm)) ->
        plThrow__error__instantiation_error ~me
@@ -77,7 +76,7 @@ module Lib__system : sig
        (try  z |> check_timestamp ~me |> Z.to_float |> aux__localtime
         with | Unix.Unix_error _ ->
                 plThrow__error__representation_error__datetime ~me)
-       |> fun t -> alt |> plUnify_no_occ_chk dt t cc
+       |> fun t -> pl_unify (dt:>plTerm) t ctx alt
     | (#is_var as v, `CompoundN("datime",[|yr;mth;d;hr;min;s|])) ->
        let f x =
          let y = pl_get_Z ~me x in
@@ -90,10 +89,10 @@ module Lib__system : sig
              with Unix_error _ ->
                plThrow__error__representation_error__datetime ~me)
        |> fun (t,_) -> let ts = check_timestamp ~me (Z.of_float t) in
-                       alt |> pl_unify_integer ts v cc
-    | (#is_var,___) -> alt |> plFail;;
+                       pl_unify_integerNU ts v ctx alt
+    | (#is_var,_) -> false;;
 
   (***)
-  R_NN_1(datime) R_NN_2(datime) R_NN_2(environ)
-  R_NN_1(now) R_NN_1(now_f) R_1_1(sleep)
+  R_01_1(datime) R_01_2(datime) R_NN_2(environ)
+  R_01_1(now) R_01_1(now_f) R_1_1(sleep)
 end;;

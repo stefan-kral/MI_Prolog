@@ -1,10 +1,8 @@
 module Lib__mutable : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__mutable.preds.mlh"
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(mutable);;
 
+  DEFINE_MODULE_NAMEx(mutable);;
 
   (*  mutable/1  ___________________________________________________  *)
   SemidetPred_1(mutable,x)
@@ -53,11 +51,11 @@ end = struct
 
   DetPred_2(update_mutable,v,m)
     let `Mut m = pl_get_mutable ~me m in
-    aux__update_mutable ~me v ~m ~alt;;
+    aux__update_mutable ~me ~m ~alt v;;
 
   DetPred_2(push_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
-    aux__update_mutable ~me (`Cons(v,m.m_dat)) ~m ~alt;;
+    aux__update_mutable ~me ~m ~alt (`Cons(v,m.m_dat));;
 
   SemidetPred_2(pop_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
@@ -71,8 +69,4 @@ end = struct
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__mutable.preds.mlh"
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "mutable";
-    REGISTER_ALL;;
 end;;
