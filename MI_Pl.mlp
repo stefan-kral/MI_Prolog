@@ -8605,8 +8605,9 @@ DetPred_1(set_output,s_or_a)
   plCurrentOutput := pl_get_OutChannel ~alias:Maybe ~me s_or_a;;
 
 
-let map_i_o_channel ~i ~o = function ReadBin(_,t) | ReadTxt(_,t) -> i t
-                                   | Append t | Write t          -> o t
+let map_i_o_channel ~i ~o = function
+  | ReadBin(_,t) | ReadTxt(_,t) -> i t
+  | Append t | Write t          -> o t;;
 
 let dir_or_file_exists ~is_dir s =
   Sys.(file_exists s && is_dir = is_directory s);;
@@ -11952,7 +11953,8 @@ let rec main_loop () =
 
 	   | Some name ->
               let s = pl_term_size v in
-              if  s > Z.of_int 500 then begin
+
+              if  s > Z.of_int 5000 then begin
                  output_comma_unless_first ();
                  let ground = if pl_is_ground v then "ground" else "non_ground" in
                  Printf.bprintf outbuf "%s = BIG(size=%s,%s)" name (Z.to_string s) ground;

@@ -50,9 +50,19 @@ rightmost_power(Term, FinalTerm, Xs) :-
     ;  Xs = [], FinalTerm = Term
     ).
 
+strip_module(Goal0,M,Goal) :-
+    strip_module_(Goal0,user,M,Goal).
+
+strip_module_(M0:Goal0, _, M, Goal) :-
+    !,
+    strip_module_(Goal0, M0, M, Goal).
+strip_module_(Goal, M, M, Goal).
+
+    
 findall_with_existential(Template, Goal, PairedSolutions, Witnesses0, Witnesses) :-
     (  nonvar(Goal),
-       Goal = Goal1, % loader:strip_module(Goal, M, Goal1),
+       write({findall_with_existential(Goal)}),
+       strip_module(Goal, M, Goal1),
        (  Goal1 = _ ^ _  ) ->
        rightmost_power(Goal1, Goal2, ExistentialVars0),
        term_variables(ExistentialVars0, ExistentialVars),
@@ -61,7 +71,8 @@ findall_with_existential(Template, Goal, PairedSolutions, Witnesses0, Witnesses)
        set_difference(Witnesses1, ExistentialVars1, Witnesses),
        Goal2 = Goal3, % expand_goal(M:Goal2, M, Goal3),
        findall(Witnesses-Template, Goal3, PairedSolutions)
-    ;  Witnesses = Witnesses0,
+    ;  write({no_hat}),
+       Witnesses = Witnesses0,
        findall(Witnesses-Template, Goal, PairedSolutions)
     ).
 
@@ -88,6 +99,7 @@ iterate_variants_and_sort([_|GroupSolutions], Ws, Solution) :-
 
 :- meta_predicate(setofX(?,0,?)).
 setofX(Template, Goal, Solution) :-
+    write({setofX}),
     can_be_list(Solution,setof/3),
     term_variables(Template, TemplateVars),
     term_variables(Goal, GoalVars),
