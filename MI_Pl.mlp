@@ -4443,8 +4443,10 @@ let shift_token ~me next_tokens tok stack =
   | T_float s ->
       let v = finiteFloat_of_IEEEfp ~me (float_of_string s) in
       (match stack with
-       | ((T_name "-"),_,_,_)::stack -> shift (`Float (-. v)) (T_float ("-" ^ s)) stack
-       | ___________________________ -> shift (`Float     v)  (T_float        s ) stack );;
+       | ((T_name "-"),_,_,spec)::(_::_ as stack)
+            when not (PlOpXSpec.is_INFIX spec) -> shift (`Float (-. v)) (T_float ("-" ^ s)) stack
+       | ((T_name "-"),_,_,____)::[]                                       -> shift (`Float (-. v)) (T_float ("-" ^ s)) []
+       | _________________________________________________________________ -> shift (`Float     v)  (T_float        s ) stack );;
 
 (***)
 
