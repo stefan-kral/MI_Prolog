@@ -438,6 +438,20 @@ let positional_of_entry (f,a) = function
 (* qualified name -> does it resolve, with the right type? *)
 let positional_ok : (string, bool) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 256
 
+(* a functional form is used only if its function and its ~me resolve *)
+let functional_ok ff =
+  Stdlib.Hashtbl.find_opt positional_ok ff.ff_fn = Some true
+  && Stdlib.Hashtbl.find_opt positional_ok ff.ff_me = Some true
+
+let functional_names () =
+  Stdlib.Hashtbl.fold (fun _ ffs acc ->
+      Stdlib.List.fold_left (fun acc ff ->
+          let count m = Stdlib.Array.fold_left (fun n x -> if x = m then n + 1 else n) 0 ff.ff_modes in
+          { pos_name = ff.ff_fn; pos_det = false;
+            pos_type = Printf.sprintf "plFunctional_%d_%d" (count FF_in) (count FF_out) }
+          :: { pos_name = ff.ff_me; pos_det = false; pos_type = "plTerm" } :: acc) acc ffs)
+    functional_forms []
+
 let positional sm (f,a) =
   match ModulePreds.find_opt sm.preds (f,a) with
   | None -> None
@@ -481,7 +495,7 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
             else match semidet_entry sm (f,a) with
               | Some owner ->
                  let fits ff =
-                   if ff.ff_owner <> owner then None else
+                   if ff.ff_owner <> owner || not (functional_ok ff) then None else
                    let outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) (Stdlib.List.init a Fun.id) in
                    let direct = Stdlib.List.filter first_occ outs in
                    if ff.ff_unify_outs || Stdlib.List.length direct = Stdlib.List.length outs
@@ -811,7 +825,7 @@ and call g ~var ~tail sm (c:is_callable) k =
        | [(_,n,_)] -> n
        | _ -> "(" ^ Stdlib.String.concat ", " (Stdlib.List.map (fun (_,n,_) -> n) names) ^ ")" in
      let first = (fun (_,n,_) -> n) (Stdlib.List.hd names) in
-     let call_s = Printf.sprintf "%s %s ctx alt" ff.ff_fn
+     let call_s = Printf.sprintf "%s ~me:%s %s ctx alt" ff.ff_fn ff.ff_me
                     (Stdlib.String.concat " " (Stdlib.List.map (fun j -> "(" ^ build g var args.(j) ^ ")") ins)) in
      let unifs = Stdlib.List.filter_map (fun (j,n,u) -> if u then Some (j,n) else None) names in
      let rest = if unifs = [] then k ^ " alt" else
@@ -1136,6 +1150,7 @@ let all_positionals () =
           match positional_of_entry pi e with
           | Some p -> Stdlib.Hashtbl.replace seen p.pos_name p
           | None -> ()) (ModulePreds.to_list m.preds)) (Modules.all ());
+  Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace seen p.pos_name p) (functional_names ());
   Stdlib.Hashtbl.fold (fun _ p acc -> p :: acc) seen []
   |> Stdlib.List.sort (fun p q -> Stdlib.compare p.pos_name q.pos_name)
 

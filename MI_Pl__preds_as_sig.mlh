@@ -1,14 +1,15 @@
 (* A library's predicate list (Lib__X.preds.mlh) as signature items: the
-   positional functions the JIT calls by name.  Usage, in `sig ... end':
+   positional functions the JIT calls by name, and each predicate's k__f_n
+   (the ~me the JIT passes to the functional forms).  Usage, in `sig ... end':
      #include "MI_Pl__preds_as_sig.mlh"
      #include "Lib__X.preds.mlh"                                          *)
 #undef  SEMIDET
 #undef  DET
 #undef  NONDET
 #undef  FUNCTIONAL
-#define SEMIDET(f,n)  V_01x(f,n)
-#define DET(f,n)      V_1x(f,n)
-#define NONDET(f,n)   V_Nx(f,n)
+#define SEMIDET(f,n)  V_01x(f,n) val CONCAT4(k__,f,_,n) : plTerm;;
+#define DET(f,n)      V_1x(f,n)  val CONCAT4(k__,f,_,n) : plTerm;;
+#define NONDET(f,n)   V_Nx(f,n)  val CONCAT4(k__,f,_,n) : plTerm;;
 (* FUNCTIONAL(f, fn, modes, ins, outs, unify_outs, never_fails): a functional
    form fn of the predicate f (see register_functional), with `ins' inputs and
    `outs' outputs; exported for the JIT *)

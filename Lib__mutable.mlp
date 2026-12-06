@@ -24,7 +24,7 @@ end = struct
     | ___________ -> pl_unify (v :> plTerm) m ctx alt;;
 
   (* create_mutable(+,-): a fresh output never fails *)
-  let fn__create_mutable_2_io s ctx alt : plTerm = plF2__create_mutable_2 ~me:k__create_mutable_2 s ctx alt
+  let fn__create_mutable_2_io = plF2__create_mutable_2
 
   (*  get_mutable/2  _______________________________________________________________________  *)
   let plF1__get_mutable_2 ~me (* [v] *) s ctx alt =
@@ -33,7 +33,7 @@ end = struct
   SemidetPred_2(get_mutable,v,s)   pl_unify v (plF1__get_mutable_2 ~me s ctx alt) ctx alt;;
 
   (* get_mutable(-,+) *)
-  let fn__get_mutable_2_oi s ctx alt : plTerm = plF1__get_mutable_2 ~me:k__get_mutable_2 s ctx alt
+  let fn__get_mutable_2_oi = plF1__get_mutable_2
 
   NondetPred_2(maybe_get_mutable,v,s)
     match pl_deref s with

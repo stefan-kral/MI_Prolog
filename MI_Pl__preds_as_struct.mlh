@@ -19,7 +19,9 @@
   let CONCAT4(plN__,f,_,n) = nondet_of_det CONCAT4(plD__,f,_,n);; \
   registering_actions := (fun () -> R_1x(f,n)) :: !registering_actions;;
 #define FUNCTIONAL(f,fn,modes,nIn,nOut,uo,nf) \
-  let () = register_functional ~owner:ml_module_name ~ins:(nIn) ~outs:(nOut) ~never_fails:(nf) STRINGIFY(f) modes \
+  let () = register_functional ~owner:ml_module_name ~ins:(nIn) ~outs:(nOut) ~never_fails:(nf) \
+                               ~me:(ml_module_name ^ ".k__" ^ STRINGIFY(f) ^ "_" ^ string_of_int (Array.length modes)) \
+                               STRINGIFY(f) modes \
                                (ml_module_name ^ "." ^ STRINGIFY(fn)) ~unify_outs:(uo);;
 #define NONDET(f,n) \
   let CONCAT4(plN__,f,_,n) = CONCAT(nondet_array_,n) CONCAT4(plNx__,f,_,n);; \

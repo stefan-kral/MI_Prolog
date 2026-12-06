@@ -21,8 +21,9 @@ module Lib__ints : sig
   V_Nx(bits_combined,2) V_Nx(z_z_lcm,3) V_Nx(z_z_sum,3) V_01x(test_bit,2)
   (*  V_Nx(nth0_bit_of,3) *)
   V_01x(is_power_of_two,1)
-  val fn__succ_2_oi : plTerm -> pl_context -> pl_alt -> plTerm
-  val fn__succ_2_io : plTerm -> pl_context -> pl_alt -> plTerm
+  val fn__succ_2_oi : plFunctional_1_1
+  val fn__succ_2_io : plFunctional_1_1
+  val k__succ_2 : plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(ints);;
@@ -171,21 +172,21 @@ STH FASTER THAN IN01XS??
   NondetPredV_of_SemidetPred_2(test_bit);;
 
   DEFINE_K_n(succ,2);;
-  let [@inline always] plE1__succ_2 s ctx alt =    (* return value in 1st argument *)
-    let  s = pl_get_UInt ~me:k__succ_2 s in
+  let [@inline always] plE1__succ_2 ~me s ctx alt =    (* return value in 1st argument *)
+    let  s = pl_get_UInt ~me s in
     if   s |> z_eq_0
     then plTerm_NULL
     else plIntTerm_of_z (Z.pred s);;
 
-  let [@inline always] plF2__succ_2 x ctx alt =    (* return value in 2nd argument *)
+  let [@inline always] plF2__succ_2 ~me x ctx alt =    (* return value in 2nd argument *)
     match x with (* TBD WIP missing pl_deref ? *)
     | `Int z when z_fits_int z ->
        let i  = unsafe__int_of_z z in
        let i1 = succ i in
        if      i1 >  0 then plIntTerm i1
        else if i  >= 0 then plIntTerm__max_small_int_plus_one
-       else plThrow__error__domain_error__not_less_than_zero ~me:k__succ_2 (x :> plTerm)
-    | _ -> x |> pl_get_UInt ~me:k__succ_2 |> Z.succ |> plIntTerm_of_z;;
+       else plThrow__error__domain_error__not_less_than_zero ~me (x :> plTerm)
+    | _ -> x |> pl_get_UInt ~me |> Z.succ |> plIntTerm_of_z;;
 
   SemidetPred_2(succ,x,s)
     match (x,s) with
@@ -194,20 +195,20 @@ STH FASTER THAN IN01XS??
        s0 >= 0 && (pl_maybe_entrail_and_overwrite_PlainVar_with_int d s0; true)
     | _ -> let  x = x |> pl_deref_UInt ~me in
            if   pl0_is_var x
-           then let s' = plE1__succ_2 s ctx alt in
+           then let s' = plE1__succ_2 ~me s ctx alt in
                 s' != plTerm_NULL && pl_unify (x :> plTerm) s' ctx alt
-           else pl_unify (plF2__succ_2 x ctx alt) s ctx alt;;
+           else pl_unify (plF2__succ_2 ~me x ctx alt) s ctx alt;;
 
   (* succ(-,+), succ(+,-): the JIT's functional forms *)
-  let fn__succ_2_oi s ctx alt : plTerm = plE1__succ_2 s ctx alt
-  let fn__succ_2_io x ctx alt : plTerm =
-    let x = x |> pl_deref_UInt ~me:k__succ_2 in
+  let fn__succ_2_oi ~me s ctx alt : plTerm = plE1__succ_2 ~me s ctx alt
+  let fn__succ_2_io ~me x ctx alt : plTerm =
+    let x = x |> pl_deref_UInt ~me in
     if   pl0_is_var x
-    then plE1__succ_2 (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
-    else plF2__succ_2 x ctx alt
+    then plE1__succ_2 ~me (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
+    else plF2__succ_2 ~me x ctx alt
   let () =
-    register_functional ~owner:ml_module_name "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_oi" ~unify_outs:false;
-    register_functional ~owner:ml_module_name "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_io" ~unify_outs:false;;
+    register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_oi" ~unify_outs:false;
+    register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_io" ~unify_outs:false;;
 
   NondetPred_2(z_succ,z0,z)   alt |> pl_unify_integer (Z.succ (pl_get_Z ~me z0)) z cc;;
   NondetPred_2(z_pred,z1,z)   alt |> pl_unify_integer (Z.pred (pl_get_Z ~me z1)) z cc;;

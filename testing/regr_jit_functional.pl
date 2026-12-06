@@ -185,3 +185,15 @@ cmut_bt(R) :- create_mutable(a, M), ( update_mutable(b, M), fail ; get_mutable(R
 :- try((freeze(M, fail), cmut_bound(1, M)), T), T == failed.
 :- try((freeze(M, mutable(M)), cmut_bound(1, M)), T), T = ok(_).
 :- try(cmut_bt(R), T), T == ok(cmut_bt(a)).
+
+% the error context (~me) of a functional form: the predicate's, jitted too
+ctx(G, C) :- catch(G, error(_, C0), true), C0 == C.
+:- ctx(arg_fresh(a, f(a), _), arg/3).
+:- ctx(fun_dec(_, _), functor/3).
+:- ctx(fun_build(f, x, _), functor/3).
+:- ctx(univ_dec(_, _), (=..)/2).
+:- ctx(univ_cons([], _), (=..)/2).
+:- ctx(alen(_, _), atom_length/2).
+:- ctx(succ_up(a, _), ints:succ/2).
+:- ctx(succ_down(a, _), ints:succ/2).
+:- ctx(mut_err(_), mutable:get_mutable/2).
