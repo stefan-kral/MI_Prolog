@@ -104,6 +104,14 @@ cmut_bt(R) :- create_mutable(a, M), ( update_mutable(b, M), fail ; get_mutable(R
 :- try(fun_half(f(a), R), T), T == failed.
 :- try(fun_build(f, 3, R), T), T = ok(fun_build(f,3,F)), F = f(_,_,_).
 :- try(fun_build(f, a, R), T), T == error(type_error(integer, a)).
+:- try(fun_build(foo, 0, R), T), T == ok(fun_build(foo,0,foo)).
+:- try(fun_build(7, 0, R), T), T == ok(fun_build(7,0,7)).
+:- try(fun_build('.', 2, R), T), T = ok(fun_build(_,2,[_|_])).
+:- try(fun_build(f(x), 1, R), T), T = error(type_error(_, f(x))).
+:- try(fun_build(f, -1, R), T), T = error(_).
+:- try(fun_build(_, 2, R), T), T == error(instantiation_error).
+:- try(fun_build(f, _, R), T), T == error(instantiation_error).
+:- try(fun_build(7, 1, R), T), T = error(type_error(_, 7)).
 
 :- try(arg_fresh(2, f(a, b, c), R), T), T == ok(arg_fresh(2,f(a,b,c),b)).
 :- try(arg_fresh(4, f(a, b, c), R), T), T == failed.

@@ -2874,7 +2874,9 @@ let () = limits_redo_hook := (fun () ->
    If ff_unify_outs, a goal whose output is some other term may still use the
    form and unify that term with the result (the built-in does just that).
    The JIT takes the first form of a built-in that fits a goal, and then does
-   not create the output variables at all: it let-binds the results.        *)
+   not create the output variables at all: it let-binds the results.
+   Names: fn__<pred>_<arity>_<mode>, one letter per argument, i(nput) or
+   o(utput): fn__functor_3_ioo is functor(+,-,-) (checked below).          *)
 type ff_mode = FF_in | FF_out
 type functional_form = { ff_modes      : ff_mode array;
                          ff_fn         : string;        (* OCaml name *)
@@ -2887,6 +2889,11 @@ let register_functional ?(owner = "") ?(never_fails = false) ?ins ?outs f (modes
   let count m = Array.fold_left ~f:(fun n x -> if x = m then n + 1 else n) ~init:0 modes in
   (match ins  with Some i when i <> count FF_in  -> failwith ("register_functional: inputs of " ^ fn)  | _ -> ());
   (match outs with Some o when o <> count FF_out -> failwith ("register_functional: outputs of " ^ fn) | _ -> ());
+  (* naming convention: the mode in the name, one letter per argument --
+     fn__functor_3_ioo is functor(+,-,-), fn__functor_3_oii functor(-,+,+) *)
+  let suffix = "_" ^ String.concat ~sep:"" (Array.to_list (Array.map ~f:(function FF_in -> "i" | FF_out -> "o") modes)) in
+  if not (String.ends_with ~suffix fn) then
+    failwith (Printf.sprintf "register_functional: %s should end in %s (its modes)" fn suffix);
   let key = (f, Array.length modes) in
   let old = Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms key) in
   Stdlib.Hashtbl.replace functional_forms key
@@ -7341,7 +7348,7 @@ let aux__compare_3 ~me ord x y ctx alt =
 SemidetPred_3(compare,ord,x,y) aux__compare_3 ~me ord x y ctx alt;;
 
 (* compare(-,+,+) *)
-let fn__compare_3 x y (_:pl_context) (_:pl_alt) : plTerm = order_of_compare x y
+let fn__compare_3_oii x y (_:pl_context) (_:pl_alt) : plTerm = order_of_compare x y
 
 (*  sort/2  ________________________________________  [Cor.2]  8.4.3  *)
 NondetPred_2(sort,xs0,xs)
@@ -7398,11 +7405,16 @@ SemidetPred_3(functor,term,funktr,arity)
      )|> fun t -> pl_unify t v ctx alt;;
 
 (* functor(+,-,-); a variable: the built-in's own error *)
-let fn__functor_3 t ctx alt : plTerm * plTerm =
+let fn__functor_3_ioo t ctx alt : plTerm * plTerm =
   match pl_deref t with
   | #is_nonvar as n -> aux__functor_of_nonvar ~me:k__functor_3 n
   | _ -> let f = plFreshVar () and a = plFreshVar () in
          if plSx__functor_3 t f a ctx alt then (pl_deref f, pl_deref a) else pl_null2
+
+(* functor(-,+,+): construct; never fails (wrong N/A: the built-in's errors) *)
+let fn__functor_3_oii name arity ctx alt : plTerm =
+  let t = plFreshVar () in
+  if plSx__functor_3 t name arity ctx alt then pl_deref t else pl_null
 
 (*  arg/3  __________________________________________________  8.5.2  *)
 
@@ -7432,7 +7444,7 @@ SemidetPred_3(arg,index,cmpnd,subterm)
   x != plTerm_NULL && pl_unify subterm x ctx alt;;
 
 (* arg(+,+,-) *)
-let fn__arg_3 index cmpnd (_:pl_context) (_:pl_alt) : plTerm = aux__arg_3 ~me:k__arg_3 index cmpnd
+let fn__arg_3_iio index cmpnd (_:pl_context) (_:pl_alt) : plTerm = aux__arg_3 ~me:k__arg_3 index cmpnd
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
 let aux__univ_list ~me (n:is_nonvar) : plTerm =
@@ -7462,13 +7474,13 @@ PlainSemidetPred_2(Univ,"=..",term,list)
 SemidetPredV_of_SemidetPred_2(Univ) NondetPredV_of_SemidetPred_2(Univ);;
 
 (* +T =.. -L;  a variable T: the built-in's own error *)
-let fn__univ_2_dec term ctx alt : plTerm =
+let fn__univ_2_io term ctx alt : plTerm =
   match pl_deref term with
   | #is_nonvar as n -> aux__univ_list ~me:k__Univ_2 n
   | _ -> let l = plFreshVar () in
          if plSx__Univ_2 term l ctx alt then pl_deref l else pl_null
 (* -T =.. +L *)
-let fn__univ_2_cons list (_:pl_context) (_:pl_alt) : plTerm = aux__univ_term ~me:k__Univ_2 list
+let fn__univ_2_oi list (_:pl_context) (_:pl_alt) : plTerm = aux__univ_term ~me:k__Univ_2 list
 
 (*  (-->)/2  _______________________________________________________  *)
 PlainNondetPred_2(DCG_arrow,"-->",h,b)
@@ -9158,7 +9170,7 @@ SemidetPred_2(atom_length,atom,len)
   pl_unify (len :> plTerm) (plIntTerm l) ctx alt;;
 
 (* atom_length(+,-) *)
-let fn__atom_length_2 atom (_:pl_context) (_:pl_alt) : plTerm =
+let fn__atom_length_2_io atom (_:pl_context) (_:pl_alt) : plTerm =
   plIntTerm (String.length (pl_get_atom ~me:k__atom_length_2 atom))
 
 (*  atom_concat/3  _________________________________________  8.16.2  *)
@@ -10071,12 +10083,13 @@ R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase)
 R_01_3(arg) R_01_3(functor)
 
 let () =
-  register_functional "compare" [| FF_out; FF_in; FF_in |] "fn__compare_3" ~unify_outs:false;
-  register_functional "functor" [| FF_in; FF_out; FF_out |] "fn__functor_3" ~unify_outs:false;
-  register_functional "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3"     ~unify_outs:true;
-  register_functional "=.."     [| FF_in; FF_out |]         "fn__univ_2_dec"  ~unify_outs:false;
-  register_functional "=.."     [| FF_out; FF_in |]         "fn__univ_2_cons" ~unify_outs:false;
-  register_functional "atom_length" [| FF_in; FF_out |]     "fn__atom_length_2" ~unify_outs:false;;
+  register_functional "compare" [| FF_out; FF_in; FF_in |] "fn__compare_3_oii" ~unify_outs:false;
+  register_functional "functor" [| FF_in; FF_out; FF_out |] "fn__functor_3_ioo" ~unify_outs:false;
+  register_functional "functor" [| FF_out; FF_in; FF_in |]  "fn__functor_3_oii" ~unify_outs:false ~never_fails:true;
+  register_functional "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3_iio"     ~unify_outs:true;
+  register_functional "=.."     [| FF_in; FF_out |]         "fn__univ_2_io"  ~unify_outs:false;
+  register_functional "=.."     [| FF_out; FF_in |]         "fn__univ_2_oi" ~unify_outs:false;
+  register_functional "atom_length" [| FF_in; FF_out |]     "fn__atom_length_2_io" ~unify_outs:false;;
 
 R_01_3(compare)
 R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)

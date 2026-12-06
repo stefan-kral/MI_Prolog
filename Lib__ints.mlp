@@ -21,8 +21,8 @@ module Lib__ints : sig
   V_Nx(bits_combined,2) V_Nx(z_z_lcm,3) V_Nx(z_z_sum,3) V_01x(test_bit,2)
   (*  V_Nx(nth0_bit_of,3) *)
   V_01x(is_power_of_two,1)
-  val fn__succ_2_E1 : plTerm -> pl_context -> pl_alt -> plTerm
-  val fn__succ_2_F2 : plTerm -> pl_context -> pl_alt -> plTerm
+  val fn__succ_2_oi : plTerm -> pl_context -> pl_alt -> plTerm
+  val fn__succ_2_io : plTerm -> pl_context -> pl_alt -> plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(ints);;
@@ -199,15 +199,15 @@ STH FASTER THAN IN01XS??
            else pl_unify (plF2__succ_2 x ctx alt) s ctx alt;;
 
   (* succ(-,+), succ(+,-): the JIT's functional forms *)
-  let fn__succ_2_E1 s ctx alt : plTerm = plE1__succ_2 s ctx alt
-  let fn__succ_2_F2 x ctx alt : plTerm =
+  let fn__succ_2_oi s ctx alt : plTerm = plE1__succ_2 s ctx alt
+  let fn__succ_2_io x ctx alt : plTerm =
     let x = x |> pl_deref_UInt ~me:k__succ_2 in
     if   pl0_is_var x
     then plE1__succ_2 (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 x ctx alt
   let () =
-    register_functional ~owner:ml_module_name "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_E1" ~unify_outs:false;
-    register_functional ~owner:ml_module_name "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_F2" ~unify_outs:false;;
+    register_functional ~owner:ml_module_name "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_oi" ~unify_outs:false;
+    register_functional ~owner:ml_module_name "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_io" ~unify_outs:false;;
 
   NondetPred_2(z_succ,z0,z)   alt |> pl_unify_integer (Z.succ (pl_get_Z ~me z0)) z cc;;
   NondetPred_2(z_pred,z1,z)   alt |> pl_unify_integer (Z.pred (pl_get_Z ~me z1)) z cc;;

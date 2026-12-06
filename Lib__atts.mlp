@@ -2,7 +2,7 @@ module Lib__atts : sig
   (* positional semidet/det forms (the JIT calls them directly) *)
   V_1x(del_att,2) V_1x(put_att1,3) V_01x(absent_att,2) V_01x(get_att1,3)
   (*  V_Nx(get_atts,2) V_1x(put_atts,2) *)
-  val fn__get_att1_3 : plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
+  val fn__get_att1_3_iio : plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(atts);;
@@ -75,8 +75,8 @@ maintain a mask of all modules being used for attvars (int63)
     y != plTerm_NULL && pl_unify x y ctx alt;;
 
   (* get_att1(+,+,-) *)
-  let fn__get_att1_3 v index (_:pl_context) (_:pl_alt) : plTerm = aux__get_att1 ~me:k__get_att1_3 v index
-  let () = register_functional ~owner:ml_module_name "get_att1" [| FF_in; FF_in; FF_out |] "Lib__atts.fn__get_att1_3" ~unify_outs:true;;
+  let fn__get_att1_3_iio v index (_:pl_context) (_:pl_alt) : plTerm = aux__get_att1 ~me:k__get_att1_3 v index
+  let () = register_functional ~owner:ml_module_name "get_att1" [| FF_in; FF_in; FF_out |] "Lib__atts.fn__get_att1_3_iio" ~unify_outs:true;;
 
   NondetPred_3(get_var_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
     match pl_deref v with
