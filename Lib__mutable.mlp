@@ -31,6 +31,19 @@ module Lib__mutable : sig
   SemidetPred_2(get_mutable,v,s)
     pl_unify v (fn__get_mutable_2_oi ~me s ctx alt) ctx alt;;
 
+  (*  maybe_get_mutable/2  _________________________________________  *)
+  (* like get_mutable/2, but fails (no type error) if S is no mutable;
+     used by clpz *)
+  let fn__maybe_get_mutable_2_oi ~me s (_:pl_context) (_:pl_alt) : plTerm =  (* mode(-,+) *)
+    match pl_deref s with
+    | `Mut m  -> m.m_dat
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _       -> plTerm_NULL;;
+
+  SemidetPred_2(maybe_get_mutable,v,s)
+    let x = fn__maybe_get_mutable_2_oi ~me s ctx alt in
+    x != plTerm_NULL && pl_unify v x ctx alt;;
+
   (*  update_mutable/2  ____________________________________________  *)
   let aux__update_mutable ~me v ~m ~alt =
     let ts     = !plOnlyTrailLT
