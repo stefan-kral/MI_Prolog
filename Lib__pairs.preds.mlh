@@ -1,0 +1,14 @@
+(* library(pairs): its predicates, the one place they are declared.
+   Expanded into Lib__pairs's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+SEMIDET(pair_key,2)
+SEMIDET(pair_value,2)
+SEMIDET(pair_key_value,3)
+SEMIDET(key_value_pair,3)
+SEMIDET(pair_flipped,2)
+SEMIDET(pairs_to_keys,2)
+SEMIDET(pairs_to_values,2)
+SEMIDET(pairs_to_keys_and_values,3)
+NONDET(group_values_to_pairs,3)
+NONDET(map_keys_to_pairs,3)
+NONDET(map_values_to_pairs,3)

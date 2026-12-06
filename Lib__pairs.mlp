@@ -1,10 +1,8 @@
 (* TBD implement merge_pairs *)
 module Lib__pairs : sig
-(*  V_Nx(group_values_to_pairs,3) V_Nx(map_keys_to_pairs,3) V_Nx(map_values_to_pairs,3)
-  V_Nx(pair_flipped,2) V_Nx(pair_key,2) V_Nx(pair_value,2) V_Nx(pair_key_value,3)
-  V_Nx(key_value_pair,3)
-  V_Nx(pairs_to_keys,2) V_Nx(pairs_to_values,2) V_Nx(pairs_to_keys_and_values,3)
- *)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__pairs.preds.mlh"
+
   DEFINE_MODULE_NAMEx(pairs);;
 
   NondetPred_3(group_values_to_pairs,goal,values,pairs)
@@ -144,12 +142,7 @@ module Lib__pairs : sig
 
   (***)
 
-  R_01_2(pair_key) R_01_2(pair_value)
-  R_01_3(pair_key_value) R_01_3(key_value_pair)
-  R_01_2(pair_flipped)
-  R_01_2(pairs_to_keys) R_01_2(pairs_to_values)
-  R_01_3(pairs_to_keys_and_values)
-  
-  R_NN_3(group_values_to_pairs) R_NN_3(map_keys_to_pairs) R_NN_3(map_values_to_pairs)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__pairs.preds.mlh"
 end;;
 

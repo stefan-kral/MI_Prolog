@@ -1,0 +1,8 @@
+(* library(blackboard): its predicates, the one place they are declared.
+   Expanded into Lib__blackboard's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(current_key,1)
+SEMIDET(bb_delete,2)
+SEMIDET(bb_get,2)
+DET(bb_inc,1)
+DET(bb_put,2)

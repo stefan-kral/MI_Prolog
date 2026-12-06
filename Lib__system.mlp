@@ -1,6 +1,7 @@
 module Lib__system : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_1x(sleep,1)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__system.preds.mlh"
+
   DEFINE_MODULE_NAMEx(system);;
 
   (*  now/1, now_f/1  _______________________________________________ *)
@@ -93,6 +94,7 @@ module Lib__system : sig
     | (#is_var,_) -> false;;
 
   (***)
-  R_01_1(datime) R_01_2(datime) R_NN_2(environ)
-  R_01_1(now) R_01_1(now_f) R_1_1(sleep)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__system.preds.mlh"
 end;;

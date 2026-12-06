@@ -1,7 +1,7 @@
 module Lib__blackboard : sig
-(*  V_Sx(bb_get,2) V_Dx(bb_delete,2) V_Dx(bb_put,2)
-  V_Nx(current_key,1) V_Dx(bb_inc,1)
- *)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__blackboard.preds.mlh"
+
   DEFINE_MODULE_NAMEx(blackboard);;
 
   (* modules may not use the blackboard at all. to save space
@@ -66,6 +66,7 @@ module Lib__blackboard : sig
       add_xMeta_pred_decl_for "blackboard" "current_key" ":") :: !registering_actions;;
   
   (* registering all predicates *)
-  R_NN_1(current_key) R_01_2(bb_delete) R_01_2(bb_get)
-  R_1_1(bb_inc) R_1_2(bb_put)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__blackboard.preds.mlh"
 end;;

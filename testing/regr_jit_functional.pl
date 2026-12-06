@@ -7,6 +7,7 @@
 :- use_module(library(lists)).
 :- use_module(library(ints)).
 :- use_module(library(mutable)).
+:- use_module(library(terms)).
 
 try(G, R) :- catch((G -> R = ok(G) ; R = failed), E, (E = error(F, _) -> R = error(F) ; R = ball(E))).
 
@@ -71,6 +72,12 @@ cmut(V, R) :- create_mutable(V, M), update_mutable(f(V), M), get_mutable(X, M), 
 cmut_bound(V, M) :- create_mutable(V, M), true.
 % maybe_get_mutable/2: fails (no error) on a non-mutable
 mmut(S, R) :- maybe_get_mutable(X, S), R = X.
+% library(terms): term_functors/2, term_functornames/2, term_hash/2 (+,-)
+tfun(T, R) :- term_functors(T, L), R = L.
+tfnames(T, R) :- term_functornames(T, L), R = L.
+tfun_bound(T, L) :- term_functors(T, L), true.
+thash(T, R) :- term_hash(T, H), R = H.
+thash_bound(T, H) :- term_hash(T, H), true.
 cmut_bt(R) :- create_mutable(a, M), ( update_mutable(b, M), fail ; get_mutable(R, M) ).
 
 :- try(cmp_fresh(1, 2, R), T), T == ok(cmp_fresh(1,2,<)).
@@ -203,3 +210,9 @@ ctx(G, C) :- catch(G, error(_, C0), true), C0 == C.
 :- try(mmut(notmut, R), T), T == failed.
 :- try(mmut(_, R), T), T == error(instantiation_error).
 :- create_mutable(a, M), maybe_get_mutable(a, M), \+ maybe_get_mutable(b, M).
+:- try(tfun(f(a, g(b)), R), T), T = ok(tfun(_, L)), sort(L, S), S == [a/0, b/0, f/2, g/1].
+:- try(tfnames(f(a, g(b)), R), T), T = ok(tfnames(_, L)), sort(L, S), S == [a, b, f, g].
+:- try(tfun_bound(f(a), foo), T), T = error(type_error(list, foo)).
+:- try(tfun(X, R), T), T = ok(_).
+:- thash(f(a, 1), H1), thash(f(a, 1), H2), integer(H1), H1 == H2.
+:- thash(f(a, 1), H), thash_bound(f(a, 1), H), \+ thash_bound(f(a, 1), foo).

@@ -1,0 +1,9 @@
+(* library(system): its predicates, the one place they are declared.
+   Expanded into Lib__system's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+SEMIDET(datime,1)
+SEMIDET(datime,2)
+NONDET(environ,2)
+SEMIDET(now,1)
+SEMIDET(now_f,1)
+DET(sleep,1)
