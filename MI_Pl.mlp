@@ -2862,6 +2862,32 @@ let () = limits_redo_hook := (fun () ->
         if !infer_count > !infer_deadline then limits_overrun ()
       end)
 
+(* ---- functional forms of built-ins (used by the JIT) -------------------
+   A built-in that computes some of its arguments from the others can also be
+   called as an OCaml function.  The inputs (ff_modes.(i) = FF_in) are passed
+   in order, then ctx and alt.  The result is the output (one FF_out) or the
+   tuple of the outputs (several, in order); pl_null (in the first component)
+   means that the goal fails.  The function
+     - raises exactly the errors of the built-in,
+     - binds no variable that existed before the call, wakes no goal,
+     - may assume that every output is a fresh variable.
+   If ff_unify_outs, a goal whose output is some other term may still use the
+   form and unify that term with the result (the built-in does just that).
+   The JIT takes the first form of a built-in that fits a goal, and then does
+   not create the output variables at all: it let-binds the results.        *)
+type ff_mode = FF_in | FF_out
+type functional_form = { ff_modes      : ff_mode array;
+                         ff_fn         : string;        (* OCaml name *)
+                         ff_unify_outs : bool }
+let functional_forms : (string * int, functional_form list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
+let register_functional f (modes : ff_mode array) fn ~unify_outs =
+  let key = (f, Array.length modes) in
+  let old = Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms key) in
+  Stdlib.Hashtbl.replace functional_forms key
+    (old @ [ { ff_modes = modes; ff_fn = fn; ff_unify_outs = unify_outs } ])
+let pl_null  : plTerm = plTerm_NULL
+let pl_null2 : plTerm * plTerm = (plTerm_NULL, plTerm_NULL)
+
 (* NB: inline built-ins have no call port -- like SWI, which compiles them to
    VM instructions: the semidet fast-path ones (</2, var/1, ...) plus these: *)
 let is_inline_builtin (sm:pl_module) (f,a) =
@@ -7242,22 +7268,27 @@ NondetPredV_of_SemidetPred_2(subsumes_term);;
 #undef P
 
 (*  compare/3 – three-way comparison  ______________  [Cor.2]  8.4.2  *)
-let aux__compare_3 ~me ord x y cc alt =
-  match pl_deref_atom ~me ord with
-  | #is_var as v ->
-     alt |> pl_unify_atom (match plTermCompare x y with
-                           | i when i < 0 -> "<"
-                           | i when i > 0 -> ">"
-                           | ____________ -> "=") v cc
-  | #is_atom as a ->
-     let res = (match functor_of_atom a with
-                | "<" -> plTermCompare x y < 0
-                | "=" -> plTermCompare x y = 0
-                | ">" -> plTermCompare x y > 0
-                | _ -> plThrow__error__domain_error__order ~me ord) in
-     alt |> plSucceedIf res cc;;
+let plAtom_LT = (`Atom "<" : plTerm)
+let plAtom_EQ = (`Atom "=" : plTerm)
+let plAtom_GT = (`Atom ">" : plTerm)
+let order_of_compare x y =
+  let c = plTermCompare x y in
+  if c < 0 then plAtom_LT else if c > 0 then plAtom_GT else plAtom_EQ
 
-NondetPred_3(compare,ord,x,y)   alt |> aux__compare_3 ~me ord x y cc;;
+let aux__compare_3 ~me ord x y ctx alt =
+  match pl_deref_atom ~me ord with
+  | #is_var as v -> pl_unify (v :> plTerm) (order_of_compare x y) ctx alt
+  | #is_atom as a ->
+     (match functor_of_atom a with
+      | "<" -> plTermCompare x y < 0
+      | "=" -> plTermCompare x y = 0
+      | ">" -> plTermCompare x y > 0
+      | _ -> plThrow__error__domain_error__order ~me ord);;
+
+SemidetPred_3(compare,ord,x,y) aux__compare_3 ~me ord x y ctx alt;;
+
+(* compare(-,+,+) *)
+let fn__compare_3 x y (_:pl_context) (_:pl_alt) : plTerm = order_of_compare x y
 
 (*  sort/2  ________________________________________  [Cor.2]  8.4.3  *)
 NondetPred_2(sort,xs0,xs)
@@ -7282,17 +7313,20 @@ NondetPred_2(keysort,kvs0,kvs)
 (*  TERM CREATION AND DECOMPOSITION  ==========================  8.5  *)
 
 (*  functor/3  ______________________________________________  8.5.1  *)
+let aux__functor_of_nonvar ~me (n:is_nonvar) : plTerm * plTerm =
+  match n with
+  | #is_atomic as f   -> ((f :> plTerm), plIntTerm__0)
+  | `Compound1(v,_)   -> (plAtom v , plIntTerm__1)
+  | `Pair _           -> (`Atom "-", plIntTerm__2)
+  | #is_CONS          -> (`Atom ".", plIntTerm__2)
+  | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
+  | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
+  | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm)
+
 SemidetPred_3(functor,term,funktr,arity)
   match pl_deref term with
   | #is_nonvar as n ->
-     (match n with
-      | #is_atomic as f   -> (f        , plIntTerm__0)
-      | `Compound1(v,_)   -> (plAtom v , plIntTerm__1)
-      | `Pair _           -> (`Atom "-", plIntTerm__2)
-      | #is_CONS          -> (`Atom ".", plIntTerm__2)
-      | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
-      | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
-      | #is_mutable       -> plThrow__error__type_error__compound ~me term)
+     aux__functor_of_nonvar ~me n
      |> fun (f,a) -> pl_unify funktr f ctx alt && pl_unify arity a ctx alt
 
   | #is_var as v ->
@@ -7310,9 +7344,16 @@ SemidetPred_3(functor,term,funktr,arity)
         | #is_mutable -> plThrow__error__type_error__atomic ~me funktr
      )|> fun t -> pl_unify t v ctx alt;;
 
+(* functor(+,-,-); a variable: the built-in's own error *)
+let fn__functor_3 t ctx alt : plTerm * plTerm =
+  match pl_deref t with
+  | #is_nonvar as n -> aux__functor_of_nonvar ~me:k__functor_3 n
+  | _ -> let f = plFreshVar () and a = plFreshVar () in
+         if plSx__functor_3 t f a ctx alt then (pl_deref f, pl_deref a) else pl_null2
+
 (*  arg/3  __________________________________________________  8.5.2  *)
 
-SemidetPred_3(arg,index,cmpnd,subterm)
+let aux__arg_3 ~me index cmpnd : plTerm =
   let z = pl_get_Z ~me index in
   (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
   let i = unsafe__int_of_z z in
@@ -7331,7 +7372,14 @@ SemidetPred_3(arg,index,cmpnd,subterm)
         when z_fits_uint z && i <= Array.length xs -> ARRAY_GET(xs,i-1)
    | _ when Z.sign z > 0 -> plTerm_NULL
    | _ -> plThrow__error__domain_error__not_less_than_zero ~me index
-  ) |> fun x -> x != plTerm_NULL && pl_unify subterm x ctx alt;;
+  )
+
+SemidetPred_3(arg,index,cmpnd,subterm)
+  let x = aux__arg_3 ~me index cmpnd in
+  x != plTerm_NULL && pl_unify subterm x ctx alt;;
+
+(* arg(+,+,-) *)
+let fn__arg_3 index cmpnd (_:pl_context) (_:pl_alt) : plTerm = aux__arg_3 ~me:k__arg_3 index cmpnd
 
 (*  (=..)/2 – "univ"  _______________________________________  8.5.3  *)
 PlainNondetPred_2(Univ,"=..",term,list)
@@ -9934,7 +9982,13 @@ R_NN_2(frozen) R_NN_2(statistics)
 R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase)
 R_01_3(arg) R_01_3(functor)
 
-R_NN_3(compare) R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
+let () =
+  register_functional "compare" [| FF_out; FF_in; FF_in |] "fn__compare_3" ~unify_outs:false;
+  register_functional "functor" [| FF_in; FF_out; FF_out |] "fn__functor_3" ~unify_outs:false;
+  register_functional "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3"     ~unify_outs:true;;
+
+R_01_3(compare)
+R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
 R_NN_3(call_with_inference_limit) R_NN_3(call_with_depth_limit)
 R_NN_3(findall)
 

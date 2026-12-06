@@ -3,7 +3,7 @@ module Lib__terms : sig
 
   (*  term_order/3  __________________________________________________________________________  *)
   NondetPred_3(term_order,x,y,ord)
-    alt |> aux__compare_3 ~me ord x y cc;;
+    alt |> plSucceedIf (aux__compare_3 ~me ord x y ctx alt) cc;;
 
   (*  free_of_var/2  _________________________________________________________________________  *)
   SemidetPred_2(free_of_var, var, term)    pl_varterm_not_occurs_in var term;;

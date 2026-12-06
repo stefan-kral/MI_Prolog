@@ -245,6 +245,13 @@ type pred = { p_sm      : pl_module;
               p_clauses : (plTerm array * i_code) list;    (* head args, body *)
               p_src     : (plTerm * plTerm) list; }        (* head, body: for comments *)
 
+(* a goal on the clause's top-level conjunction that computes some of its
+   arguments: by a functional form of a built-in (fp_form) or is/2 (None).
+   fp_direct: its outputs that are first occurrences -- never created as
+   variables, the goal let-binds them (the rest of the clause is in its
+   continuation, so every later use is in scope) *)
+type fplan = { fp_form : functional_form option; fp_direct : int list }
+
 type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, refs *)
              mutable n    : int;
              mods         : (string, string) Stdlib.Hashtbl.t;              (* module -> var *)
@@ -252,6 +259,8 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable batch : pred list;
              batch_tbl    : (string * string * int, pred) Stdlib.Hashtbl.t;  (* = batch, by name *)
              mutable cur  : string;                   (* predicate being generated *)
+             mutable direct : (Obj.t * fplan) list;   (* goals of the current body that
+                                                          let-bind their outputs, by identity *)
              mutable edges : (string * string) list; } (* direct calls within the batch *)
 
 let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
@@ -389,6 +398,56 @@ let rec term_vars acc t =
   | #is_CONS as c     -> term_vars (term_vars acc (head_of_CONS c)) (tail_of_CONS c)
   | #is_compound as c -> Stdlib.Array.fold_left term_vars acc (args_of_callable (c :> is_callable))
   | _                 -> acc
+
+let rec count_var id acc t =
+  match pl_deref t with
+  | #is_var as v      -> if vid (v :> plTerm) = id then acc + 1 else acc
+  | #is_CONS as c     -> count_var id (count_var id acc (head_of_CONS c)) (tail_of_CONS c)
+  | #is_compound as c -> Stdlib.Array.fold_left (count_var id) acc (args_of_callable (c :> is_callable))
+  | _                 -> acc
+
+let rec icode_vars acc = function
+  | I_True | I_False | I_Cut -> acc
+  | I_NotProvable x -> icode_vars acc x
+  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_vars (icode_vars acc x) y
+  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_vars (icode_vars (icode_vars acc x) y) z
+  | I_Call(_,c) -> term_vars acc (c :> plTerm)
+
+(* the goals of a body (generated with ~tail) that compute outputs, see
+   fplan; `seen': the variables known before the body (head, guard) *)
+let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
+  let rec spine = function I_And(x,y) -> spine x @ spine y | i -> [i] in
+  let goals = spine icode in
+  let last = Stdlib.List.length goals - 1 in
+  let seen = ref seen and plans = ref [] in
+  Stdlib.List.iteri (fun i goal ->
+      (match goal with
+       | I_Call(sm, c) ->
+          let (f,args,a) = functor_and_args_and_arity_of_callable c in
+          let first_occ j =
+            let t = args.(j) in
+            is_var t && not (Stdlib.List.mem (vid t) !seen)
+            && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1 in
+          let plan =
+            if f = "is" && a = 2 && is_inline_builtin sm (f,a) then
+              (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)] } else None)
+            else if (tail && i = last) then None
+            else match ModulePreds.find_opt sm.preds (f,a) with
+              | Some(_,_,Semidet(fs,_),Built_in _) when obj_is_block fs ->
+                 let fits ff =
+                   let outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) (Stdlib.List.init a Fun.id) in
+                   let direct = Stdlib.List.filter first_occ outs in
+                   if ff.ff_unify_outs || Stdlib.List.length direct = Stdlib.List.length outs
+                   then Some { fp_form = Some ff; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) direct }
+                   else None in
+                 Stdlib.List.find_map fits (Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)))
+              | _ -> None in
+          (match plan with Some p -> plans := (Obj.repr c, p) :: !plans | None -> ())
+       | _ -> ());
+      seen := icode_vars !seen goal) goals;
+  !plans
+
+let direct_vars plans = Stdlib.List.concat_map (fun (_,p) -> p.fp_direct) plans
 
 (* ---- synchronous head unification ----
    Every head argument becomes one step.  A variable seen for the first time
@@ -649,6 +708,7 @@ and call g ~var ~tail sm (c:is_callable) k =
     with_k g k (fun k -> Printf.sprintf "(if %s [| %s |] ctx alt then %s else plFail alt)"
                            (semidet_var g sm f a) args_s (then_flushed k)) in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
+  let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
   | "true", 0 -> Printf.sprintf "%s alt" k
   | "=", 2 when is_inline_builtin sm (f,a) ->
@@ -659,6 +719,17 @@ and call g ~var ~tail sm (c:is_callable) k =
   | "is", 2 when is_inline_builtin sm (f,a) ->
      (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
      let lhs = build g var args.(0) in
+     (match plan with
+      | Some { fp_direct = [v]; _ } ->
+         (* X first occurs here: X is the value, nothing to unify *)
+         let n = Printf.sprintf "((%s) :> plTerm)" (nexpr g var "Jit.me_is" args.(1)) in
+         let value = match zexpr g var args.(1) with
+           | None   -> n
+           | Some z -> Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
+                                       \ | Some z -> plIntTerm_of_z z\n\
+                                       \ | None -> let[@inline never] general () = %s in general ())" z n in
+         Printf.sprintf "(let %s = %s in\n      %s alt)" (var v) value k
+      | _ ->
      with_k g k (fun k ->
          let go = if tail then k ^ " alt" else then_flushed k in
          let compiled =
@@ -670,7 +741,33 @@ and call g ~var ~tail sm (c:is_callable) k =
             (* the general case out of line: keeps the hot function small *)
             Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
                             \ | Some z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
-                            \ | None -> let[@inline never] general () = %s in general ())" z lhs go compiled)
+                            \ | None -> let[@inline never] general () = %s in general ())" z lhs go compiled))
+  | _ when (match plan with Some { fp_form = Some _; _ } -> semidet | _ -> false) ->
+     (* a functional form: the outputs let-bound (first occurrences) or
+        unified with the results; no variable, no binding, no array *)
+     let ff, direct = match plan with Some { fp_form = Some ff; fp_direct } -> ff, fp_direct
+                                    | _ -> assert false in
+     let idx = Stdlib.List.init a Fun.id in
+     let ins = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_in) idx
+     and outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) idx in
+     let names = Stdlib.List.map (fun j ->
+                     let t = args.(j) in
+                     if is_var t && Stdlib.List.mem (vid t) direct then (j, var (vid t), false)
+                     else (j, fresh g "fo", true)) outs in
+     let pat = match names with
+       | [(_,n,_)] -> n
+       | _ -> "(" ^ Stdlib.String.concat ", " (Stdlib.List.map (fun (_,n,_) -> n) names) ^ ")" in
+     let first = (fun (_,n,_) -> n) (Stdlib.List.hd names) in
+     let call_s = Printf.sprintf "%s %s ctx alt" ff.ff_fn
+                    (Stdlib.String.concat " " (Stdlib.List.map (fun j -> "(" ^ build g var args.(j) ^ ")") ins)) in
+     let unifs = Stdlib.List.filter_map (fun (j,n,u) -> if u then Some (j,n) else None) names in
+     let rest = if unifs = [] then k ^ " alt" else
+         with_k g k (fun k ->
+             Printf.sprintf "(if %s then %s else plFail alt)"
+               (Stdlib.String.concat " && " (Stdlib.List.map (fun (j,n) ->
+                    Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(j)) n) unifs))
+               (then_flushed k)) in
+     Printf.sprintf "(let %s = %s in\n      if %s == pl_null then plFail alt else %s)" pat call_s first rest
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops
                && (match ModulePreds.find_opt sm.preds (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
@@ -746,15 +843,10 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let n = p.p_a in
   let params = Stdlib.String.concat " " (Stdlib.List.init n (Printf.sprintf "a%d")) in
   let hvars = Stdlib.Array.fold_left term_vars [] head |> Stdlib.List.rev in
-  let all_vars =
-    let rec icode_vars acc = function
-      | I_True | I_False | I_Cut -> acc
-      | I_NotProvable x -> icode_vars acc x
-      | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_vars (icode_vars acc x) y
-      | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_vars (icode_vars (icode_vars acc x) y) z
-      | I_Call(_,c) -> term_vars acc (c :> plTerm) in
-    icode_vars hvars icode in
-  let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars)) all_vars in
+  let all_vars = icode_vars hvars icode in
+  g.direct <- plan_body ~seen:hvars ~tail:true icode;
+  let dvars = direct_vars g.direct in
+  let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars) && not (Stdlib.List.mem i dvars)) all_vars in
   let var i = Printf.sprintf "v%d" i in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
   let body_vars = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) bvars) in
@@ -847,14 +939,11 @@ let gen_pred g (p:pred) =
        | Some cond ->
           let alias = Stdlib.String.concat "" (Stdlib.List.mapi (fun j a -> Printf.sprintf "let v%d = a%d in " (vid a) j)
                                                 (Stdlib.Array.to_list head)) in
-          let rec icode_vars acc = function
-            | I_True | I_False | I_Cut -> acc
-            | I_NotProvable x -> icode_vars acc x
-            | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_vars (icode_vars acc x) y
-            | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_vars (icode_vars (icode_vars acc x) y) z
-            | I_Call(_,c) -> term_vars acc (c :> plTerm) in
           let hv = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
-          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv)) (icode_vars [] rest) in
+          g.direct <- plan_body ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
+          let dvars = direct_vars g.direct in
+          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
+                        (icode_vars [] rest) in
           let fresh_b = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) bvars) in
           let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
           Some (alias, cond, fresh_b ^ body_s) in
@@ -1049,7 +1138,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let tbl = Stdlib.Hashtbl.create 64 in
     Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
     let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
-              batch_tbl = tbl; cur = ""; edges = [] } in
+              batch_tbl = tbl; cur = ""; edges = []; direct = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p = match gen_pred g p with
       | c                    -> Stdlib.Hashtbl.replace code p.p_fn c; None
