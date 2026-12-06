@@ -2879,14 +2879,25 @@ type ff_mode = FF_in | FF_out
 type functional_form = { ff_modes      : ff_mode array;
                          ff_fn         : string;        (* OCaml name *)
                          ff_unify_outs : bool;
+                         ff_never_fails: bool;          (* never returns pl_null *)
                          ff_owner      : string }       (* "": a built-in, else the
                                                            OCaml module of the library *)
 let functional_forms : (string * int, functional_form list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
-let register_functional ?(owner = "") f (modes : ff_mode array) fn ~unify_outs =
+let register_functional ?(owner = "") ?(never_fails = false) ?ins ?outs f (modes : ff_mode array) fn ~unify_outs =
+  let count m = Array.fold_left ~f:(fun n x -> if x = m then n + 1 else n) ~init:0 modes in
+  (match ins  with Some i when i <> count FF_in  -> failwith ("register_functional: inputs of " ^ fn)  | _ -> ());
+  (match outs with Some o when o <> count FF_out -> failwith ("register_functional: outputs of " ^ fn) | _ -> ());
   let key = (f, Array.length modes) in
   let old = Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms key) in
   Stdlib.Hashtbl.replace functional_forms key
-    (old @ [ { ff_modes = modes; ff_fn = fn; ff_unify_outs = unify_outs; ff_owner = owner } ])
+    (old @ [ { ff_modes = modes; ff_fn = fn; ff_unify_outs = unify_outs;
+               ff_never_fails = never_fails; ff_owner = owner } ])
+(* the types of functional forms, by number of inputs and outputs *)
+type plFunctional_1_1 = plTerm -> pl_context -> pl_alt -> plTerm
+type plFunctional_2_1 = plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
+type plFunctional_3_1 = plTerm -> plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
+type plFunctional_1_2 = plTerm -> pl_context -> pl_alt -> plTerm * plTerm
+type plFunctional_2_2 = plTerm -> plTerm -> pl_context -> pl_alt -> plTerm * plTerm
 let pl_null  : plTerm = plTerm_NULL
 let pl_null2 : plTerm * plTerm = (plTerm_NULL, plTerm_NULL)
 

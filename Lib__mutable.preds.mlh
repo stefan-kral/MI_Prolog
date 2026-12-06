@@ -1,8 +1,11 @@
 (* library(mutable): its predicates, the one place they are declared.
-   Expanded into Lib__mutable's signature and its registration. *)
+   Expanded into Lib__mutable's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
 SEMIDET(mutable,1)
-NONDET(create_mutable,2)
+SEMIDET(create_mutable,2)
+FUNCTIONAL(create_mutable, fn__create_mutable_2, [| FF_in; FF_out |], 1, 1, false, true)
 SEMIDET(get_mutable,2)
+FUNCTIONAL(get_mutable, fn__get_mutable_2, [| FF_out; FF_in |], 1, 1, true, false)
 NONDET(maybe_get_mutable,2)
 DET(update_mutable,2)
 DET(push_mutable,2)

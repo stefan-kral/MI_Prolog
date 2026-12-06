@@ -66,6 +66,10 @@ succ_chain(X, R) :- succ(X, A), succ(A, B), succ(C, B), R = C.
 mut(V, R) :- create_mutable(V, M), get_mutable(X, M), R = X.
 mut_bound(V, W) :- create_mutable(V, M), get_mutable(W, M), true.
 mut_err(R) :- get_mutable(X, notmut), R = X.
+% create_mutable(+,-): never fails with a fresh output
+cmut(V, R) :- create_mutable(V, M), update_mutable(f(V), M), get_mutable(X, M), R = X.
+cmut_bound(V, M) :- create_mutable(V, M), true.
+cmut_bt(R) :- create_mutable(a, M), ( update_mutable(b, M), fail ; get_mutable(R, M) ).
 
 :- try(cmp_fresh(1, 2, R), T), T == ok(cmp_fresh(1,2,<)).
 :- try(cmp_fresh(b, a, R), T), T == ok(cmp_fresh(b,a,>)).
@@ -167,3 +171,9 @@ mut_err(R) :- get_mutable(X, notmut), R = X.
 :- try(mut_bound(a, a), T), T == ok(mut_bound(a,a)).
 :- try(mut_bound(a, b), T), T == failed.
 :- try(mut_err(R), T), T = error(_).
+:- try(cmut(1, R), T), T == ok(cmut(1,f(1))).
+:- try(cmut(X, R), T), T = ok(cmut(A,f(B))), A == B.
+:- try(cmut_bound(1, x), T), T = error(_).
+:- try((freeze(M, fail), cmut_bound(1, M)), T), T == failed.
+:- try((freeze(M, mutable(M)), cmut_bound(1, M)), T), T = ok(_).
+:- try(cmut_bt(R), T), T == ok(cmut_bt(a)).

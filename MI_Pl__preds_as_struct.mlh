@@ -9,6 +9,7 @@
 #undef  SEMIDET
 #undef  DET
 #undef  NONDET
+#undef  FUNCTIONAL
 #define SEMIDET(f,n) \
   let CONCAT4(plS__,f,_,n) = CONCAT(semidet_array_,n) CONCAT4(plSx__,f,_,n);; \
   let CONCAT4(plN__,f,_,n) = nondet_of_semidet CONCAT4(plS__,f,_,n);; \
@@ -17,6 +18,9 @@
   let CONCAT4(plD__,f,_,n) = CONCAT(det_array_,n) CONCAT4(plDx__,f,_,n);; \
   let CONCAT4(plN__,f,_,n) = nondet_of_det CONCAT4(plD__,f,_,n);; \
   registering_actions := (fun () -> R_1x(f,n)) :: !registering_actions;;
+#define FUNCTIONAL(f,fn,modes,nIn,nOut,uo,nf) \
+  let () = register_functional ~owner:ml_module_name ~ins:(nIn) ~outs:(nOut) ~never_fails:(nf) STRINGIFY(f) modes \
+                               (ml_module_name ^ "." ^ STRINGIFY(fn)) ~unify_outs:(uo);;
 #define NONDET(f,n) \
   let CONCAT4(plN__,f,_,n) = CONCAT(nondet_array_,n) CONCAT4(plNx__,f,_,n);; \
   registering_actions := (fun () -> R_Nx(f,STRINGIFY(f),n)) :: !registering_actions;;

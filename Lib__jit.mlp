@@ -820,7 +820,8 @@ and call g ~var ~tail sm (c:is_callable) k =
                (Stdlib.String.concat " && " (Stdlib.List.map (fun (j,n) ->
                     Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(j)) n) unifs))
                (then_flushed k)) in
-     Printf.sprintf "(let %s = %s in\n      if %s == pl_null then plFail alt else %s)" pat call_s first rest
+     if ff.ff_never_fails then Printf.sprintf "(let %s = %s in\n      %s)" pat call_s rest
+     else Printf.sprintf "(let %s = %s in\n      if %s == pl_null then plFail alt else %s)" pat call_s first rest
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops
                && (match ModulePreds.find_opt sm.preds (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->

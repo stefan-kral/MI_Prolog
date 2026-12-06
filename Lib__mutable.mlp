@@ -1,7 +1,6 @@
 module Lib__mutable : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__mutable.preds.mlh"
-  val fn__get_mutable_2 : plTerm -> pl_context -> pl_alt -> plTerm
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(mutable);;
@@ -16,13 +15,16 @@ end = struct
            m_time     = !plOnlyTrailLT;
            m_alt_time = alt; }
 
-  NondetPred_2(create_mutable,s,v)
+  (* semidet: an attributed variable's verify_attributes/3 may reject it *)
+  SemidetPred_2(create_mutable,s,v)
     let v = pl_get_var ~me v in
     let m = plF2__create_mutable_2 ~me s ctx alt in
     match v with
-    | (`V _ as v) -> pl_entrail_and_overwrite_PlainVar_with_Mutable v m;
-                     cc alt
-    | ___________ -> alt |> pl_bind_var_to_varfree v m cc;;
+    | (`V _ as v) -> pl_entrail_and_overwrite_PlainVar_with_Mutable v m; true
+    | ___________ -> pl_unify (v :> plTerm) m ctx alt;;
+
+  (* create_mutable(+,-): a fresh output never fails *)
+  let fn__create_mutable_2 s ctx alt : plTerm = plF2__create_mutable_2 ~me:k__create_mutable_2 s ctx alt
 
   (*  get_mutable/2  _______________________________________________________________________  *)
   let plF1__get_mutable_2 ~me (* [v] *) s ctx alt =
@@ -32,7 +34,6 @@ end = struct
 
   (* get_mutable(-,+) *)
   let fn__get_mutable_2 s ctx alt : plTerm = plF1__get_mutable_2 ~me:k__get_mutable_2 s ctx alt
-  let () = register_functional ~owner:ml_module_name "get_mutable" [| FF_out; FF_in |] "Lib__mutable.fn__get_mutable_2" ~unify_outs:true;;
 
   NondetPred_2(maybe_get_mutable,v,s)
     match pl_deref s with

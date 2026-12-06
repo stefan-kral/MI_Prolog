@@ -5,6 +5,11 @@
 #undef  SEMIDET
 #undef  DET
 #undef  NONDET
+#undef  FUNCTIONAL
 #define SEMIDET(f,n)  V_01x(f,n)
 #define DET(f,n)      V_1x(f,n)
 #define NONDET(f,n)   V_Nx(f,n)
+(* FUNCTIONAL(f, fn, modes, ins, outs, unify_outs, never_fails): a functional
+   form fn of the predicate f (see register_functional), with `ins' inputs and
+   `outs' outputs; exported for the JIT *)
+#define FUNCTIONAL(f,fn,modes,ins,outs,uo,nf)  val fn : CONCAT4(plFunctional_,ins,_,outs);;
