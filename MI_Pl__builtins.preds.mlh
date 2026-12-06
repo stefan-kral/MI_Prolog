@@ -1,0 +1,16 @@
+(* The built-ins declared via the predicate list (see
+   MI_Pl__preds_as_builtins.mlh) -- the others are still registered by
+   the R_... lines in MI_Pl.mlp.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+
+(* byte input/output  8.13 *)
+SEMIDET(get_byte,1)
+FUNCTIONAL(get_byte, fn__get_byte_1_o, [| FF_out |], 0, 1, false, true)
+SEMIDET(get_byte,2)
+FUNCTIONAL(get_byte, fn__get_byte_2_io, [| FF_in; FF_out |], 1, 1, false, true)
+SEMIDET(peek_byte,1)
+FUNCTIONAL(peek_byte, fn__peek_byte_1_o, [| FF_out |], 0, 1, false, true)
+SEMIDET(peek_byte,2)
+FUNCTIONAL(peek_byte, fn__peek_byte_2_io, [| FF_in; FF_out |], 1, 1, false, true)
+DET(put_byte,1)
+DET(put_byte,2)

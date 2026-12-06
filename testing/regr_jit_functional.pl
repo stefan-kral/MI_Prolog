@@ -69,6 +69,8 @@ mut_err(R) :- get_mutable(X, notmut), R = X.
 % create_mutable(+,-): never fails with a fresh output
 cmut(V, R) :- create_mutable(V, M), update_mutable(f(V), M), get_mutable(X, M), R = X.
 cmut_bound(V, M) :- create_mutable(V, M), true.
+% maybe_get_mutable/2: fails (no error) on a non-mutable
+mmut(S, R) :- maybe_get_mutable(X, S), R = X.
 cmut_bt(R) :- create_mutable(a, M), ( update_mutable(b, M), fail ; get_mutable(R, M) ).
 
 :- try(cmp_fresh(1, 2, R), T), T == ok(cmp_fresh(1,2,<)).
@@ -197,3 +199,7 @@ ctx(G, C) :- catch(G, error(_, C0), true), C0 == C.
 :- ctx(succ_up(a, _), ints:succ/2).
 :- ctx(succ_down(a, _), ints:succ/2).
 :- ctx(mut_err(_), mutable:get_mutable/2).
+:- create_mutable(f(a), M), try(mmut(M, R), T), T = ok(mmut(_, f(a))).
+:- try(mmut(notmut, R), T), T == failed.
+:- try(mmut(_, R), T), T == error(instantiation_error).
+:- create_mutable(a, M), maybe_get_mutable(a, M), \+ maybe_get_mutable(b, M).

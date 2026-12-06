@@ -2039,9 +2039,9 @@ let pl_is_char t = pl0_is_char (pl_deref t)
   X(character        , is_Atom_var   , `Atom s as x when strlen s = 1  -> x, type_error, t)
   X(in_character     , is_Atom_var   , `Atom s as x when strlen s = 1  -> x, type_error, t)
   X(character_code   , is_integer_var, `Int  z as x when z_fits_byte z -> x, representation_error,)
-  X(in_character_code, is_integer_var, `Int  z as x when z_fits_byte z -> x, representation_error,)
+  X(in_character_code, is_integer_var, `Int  z as x when z_fits_byte z || Z.equal z Z.minus_one -> x, representation_error,)
   X(byte             , is_integer_var, `Int  z as x when z_fits_byte z -> x, type_error, t)
-  X(in_byte          , is_integer_var, `Int  z as x when z_fits_byte z -> x, type_error, t)
+  X(in_byte          , is_integer_var, `Int  z as x when z_fits_byte z || Z.equal z Z.minus_one -> x, type_error, t)  (* ISO: a byte or -1 *)
 #undef X
 
 let pl_deref_Z ~me t = pl_deref_integer ~me t   [@@inline]
@@ -2902,6 +2902,7 @@ let register_functional ?(owner = "") ?(never_fails = false) ?ins ?outs ~me f (m
     (old @ [ { ff_modes = modes; ff_fn = fn; ff_me = me; ff_unify_outs = unify_outs;
                ff_never_fails = never_fails; ff_owner = owner } ])
 (* the types of functional forms, by number of inputs and outputs *)
+type plFunctional_0_1 = me:plTerm -> pl_context -> pl_alt -> plTerm
 type plFunctional_1_1 = me:plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
 type plFunctional_2_1 = me:plTerm -> plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
 type plFunctional_3_1 = me:plTerm -> plTerm -> plTerm -> plTerm -> pl_context -> pl_alt -> plTerm
@@ -8923,7 +8924,7 @@ let [@inline always] aux__GetPeek_Code ~me gp ((stream,fd,info) as stream_fd_inf
 let [@inline always] pl_get_StdInTxtChannel ~me =
   let (stream,_,info) as stream_fd_info = !plCurrentInput in
   if   info.is_text then stream_fd_info
-  else plThrow__error__permission_error__input__text_stream ~me stream
+  else plThrow__error__permission_error__input__binary_stream ~me stream  (* ISO: the stream's type *)
 
 
 (*  get_char/1, peek_char/1  _______________________  8.12.1, 8.12.2  *)
@@ -9020,26 +9021,33 @@ let aux__GetPeek_Byte = aux__GetPeek_Code;;
 let [@inline always] pl_get_StdInBinChannel ~me =
   let (stream,_,info)   as stream_fd_info = !plCurrentInput in
   if info.is_text then
-    plThrow__error__permission_error__input__binary_stream ~me stream;
+    plThrow__error__permission_error__input__text_stream ~me stream;   (* ISO: the stream's type *)
   stream_fd_info;;
 
+(* semidet; the functional form get_byte(-) reads the byte (or -1) *)
 #define X(__what__)                                                    \
-    NondetPred_1(CONCAT(__what__,_byte),x)                             \
+    SemidetPred_1(CONCAT(__what__,_byte),x)                            \
       let x = pl_deref_in_byte ~me x in                                \
       let value = pl_get_StdInBinChannel ~me                           \
                   |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) in     \
-      alt |> pl0_unify_integer_term value x cc;;
+      pl_unify (x :> plTerm) (value :> plTerm) ctx alt;;               \
+    let CONCAT3(fn__,__what__,_byte_1_o) ~me (_:pl_context) (_:pl_alt) : plTerm = \
+      pl_get_StdInBinChannel ~me                                       \
+      |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
 
 (*  get_byte/2, peek_byte/2  _______________________________  8.13.2  *)
 #define X(__what__)                                                    \
-    NondetPred_2(CONCAT(__what__,_byte),s_or_a,x)                      \
+    SemidetPred_2(CONCAT(__what__,_byte),s_or_a,x)                     \
       let x = x |> pl_deref_in_byte ~me in                             \
       let v = pl_get_InBinChannel ~alias:Maybe ~me s_or_a              \
               |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) in         \
-      alt |> pl0_unify_integer_term v x cc;;
+      pl_unify (x :> plTerm) (v :> plTerm) ctx alt;;                   \
+    let CONCAT3(fn__,__what__,_byte_2_io) ~me s_or_a (_:pl_context) (_:pl_alt) : plTerm = \
+      pl_get_InBinChannel ~alias:Maybe ~me s_or_a                      \
+      |> aux__GetPeek_Byte ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
@@ -10107,8 +10115,8 @@ R_NN_0(repeat)
 
 R_NN_1(once) R_NN_1(call) R_NN_1(current_input) R_NN_1(current_output)
 R_NN_1(read) R_NN_1(current_predicate) R_NN_1(current_module) R_NN_1(current_stream)
-R_NN_1(get_byte) R_NN_1(get_char)
-R_NN_1(get_code) R_NN_1(peek_char) R_NN_1(peek_code) R_NN_1(peek_byte) R_NN_1(retract)
+R_NN_1(get_char)
+R_NN_1(get_code) R_NN_1(peek_char) R_NN_1(peek_code) R_NN_1(retract)
 (*R_NN(read_tokens,1) (* => termio *) *)
 R_NN_1(compile) R_NN_1(consult)
 
@@ -10119,8 +10127,8 @@ R_Nx(Consult,".",2) R_Nx(Cut,"!",0) R_Nx(IfThen,"->",2) R_Nx(Conj,",",2) R_Nx(Di
 
 R_NN(call,6) R_NN(call,7) R_NN(call,8)
 R_NN_2(prolog_load_context) R_NN_2(expand_term) R_NN_2(phrase) R_NN_2(predicate_property)
-R_NN_2(get_byte) R_NN_2(peek_char) R_NN_2(get_char) R_NN_2(get_code) R_NN_2(peek_code)
-R_NN_2(peek_byte) R_NN_2(call) R_NN_2(read) R_NN_2(read_term) R_NN_2(char_code)
+R_NN_2(peek_char) R_NN_2(get_char) R_NN_2(get_code) R_NN_2(peek_code)
+R_NN_2(call) R_NN_2(read) R_NN_2(read_term) R_NN_2(char_code)
 R_NN_2(number_chars) R_NN_2(number_codes) R_NN_2(atom_chars) R_NN_2(atom_codes)
 R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(when) R_NN_2(call_residue_vars)
 R_NN_2(call_cleanup)
@@ -10168,13 +10176,13 @@ R_Nx(DCG_seq, "seq",3)
 R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
-R_Dx_1(flush_output) R_Dx_1(put_byte) R_Dx_1(set_input) R_Dx_1(set_output)
+R_Dx_1(flush_output) R_Dx_1(set_input) R_Dx_1(set_output)
 R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 
 R_Dx_2(portray_clause)
-R_Dx_2(char_conversion) R_Dx_2(close) R_Dx_2(put_byte) R_Dx_2(put_char) R_Dx_2(put_code)
+R_Dx_2(char_conversion) R_Dx_2(close) R_Dx_2(put_char) R_Dx_2(put_code)
 R_Dx_2(set_prolog_flag) R_Dx_2(set_stream_position) R_Dx_2(use_module) R_Dx_2(write)
 R_Dx_2(write_canonical) R_Dx_2(write_term) R_Dx_2(writeq) R_Dx_2(true)
 
@@ -10186,6 +10194,10 @@ DetPredV_of_DetPred_1(bx_delete_file) NondetPredV_of_DetPred_1(bx_delete_file);;
 
 DetPredV_of_DetPred_4(true) DetPredV_of_DetPred_5(true) DetPredV_of_DetPred_6(true) DetPredV_of_DetPred_7(true)
 R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
+
+(* the built-ins declared via the predicate list *)
+#include "MI_Pl__preds_as_builtins.mlh"
+#include "MI_Pl__builtins.preds.mlh"
 
 (***)
 
