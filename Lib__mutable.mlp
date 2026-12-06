@@ -5,48 +5,39 @@ module Lib__mutable : sig
 end = struct
   DEFINE_MODULE_NAME(mutable);;
 
-  (*  mutable/1  _______________________________________________________________________  *)
-  SemidetPred_1(mutable,x)   x |> pl_is_mutable;;
 
-  (*  create_mutable/2  ____________________________________________________________________  *)
-  let plF2__create_mutable_2 ~me s (* [v] *) ctx alt =
+  (*  mutable/1  ___________________________________________________  *)
+  SemidetPred_1(mutable,x)
+    pl_is_mutable x;;
+
+  (*  create_mutable/2  ____________________________________________  *)
+  let fn__create_mutable_2_io ~me s (* [v] *) ctx alt =  (* mode(+,-) *)
     `Mut { m_id       = get_int_and_incr plNextVarID;
            m_dat      = pl_deref s;
            m_time     = !plOnlyTrailLT;
-           m_alt_time = alt; }
+           m_alt_time = alt; };;
 
-  (* semidet: an attributed variable's verify_attributes/3 may reject it *)
   SemidetPred_2(create_mutable,s,v)
     let v = pl_get_var ~me v in
-    let m = plF2__create_mutable_2 ~me s ctx alt in
+    let m = fn__create_mutable_2_io ~me s ctx alt in
     match v with
-    | (`V _ as v) -> pl_entrail_and_overwrite_PlainVar_with_Mutable v m; true
-    | ___________ -> pl_unify (v :> plTerm) m ctx alt;;
+    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_Mutable v m;
+                   true
+    | _ -> pl_unify (v :> plTerm) m ctx alt;;
 
-  (* create_mutable(+,-): a fresh output never fails *)
-  let fn__create_mutable_2_io = plF2__create_mutable_2
+  (*  get_mutable/2  _______________________________________________  *)
+  let fn__get_mutable_2_oi ~me (* [v] *) s ctx alt =     (* mode(-,+) *)
+    let `Mut m = pl_get_mutable ~me s in
+    m.m_dat;;
 
-  (*  get_mutable/2  _______________________________________________________________________  *)
-  let plF1__get_mutable_2 ~me (* [v] *) s ctx alt =
-    let `Mut m = pl_get_mutable ~me s in m.m_dat
+  SemidetPred_2(get_mutable,v,s)
+    pl_unify v (fn__get_mutable_2_oi ~me s ctx alt) ctx alt;;
 
-  SemidetPred_2(get_mutable,v,s)   pl_unify v (plF1__get_mutable_2 ~me s ctx alt) ctx alt;;
-
-  (* get_mutable(-,+) *)
-  let fn__get_mutable_2_oi = plF1__get_mutable_2
-
-  NondetPred_2(maybe_get_mutable,v,s)
-    match pl_deref s with
-    | `Mut m  -> alt |> plUnify v m.m_dat cc
-    | #is_var -> plThrow__error__instantiation_error ~me
-    | _______ -> alt |> plFail;;
-
-  (*  update_mutable/2  ____________________________________________________________________  *)
+  (*  update_mutable/2  ____________________________________________  *)
   let aux__update_mutable ~me v ~m ~alt =
-    let ts  = !plOnlyTrailLT
-    and ts0 = m.m_time    in
-
-    let alt_t  = alt
+    let ts     = !plOnlyTrailLT
+    and ts0    = m.m_time
+    and alt_t  = alt
     and alt_t0 = m.m_alt_time in
 
     if  alt_t0 != alt_t then (* ts0 != ts then *)
@@ -60,27 +51,21 @@ end = struct
       end;
     m.m_dat <- pl_deref v;;
 
-
   DetPred_2(update_mutable,v,m)
     let `Mut m = pl_get_mutable ~me m in
     aux__update_mutable ~me v ~m ~alt;;
 
   DetPred_2(push_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
-(*    match m.dat with
-    | `List _ -> incr n_list_push_mutable;
-    | `Cons _ -> incr n_cons_push_mutable;
-                 
- *)
     aux__update_mutable ~me (`Cons(v,m.m_dat)) ~m ~alt;;
 
-  NondetPred_2(pop_mutable,v,s)
+  SemidetPred_2(pop_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
     match pl_deref m.m_dat with
     | #is_CONS as dat -> let (hd,tl) = args_of_CONS dat in
                          aux__update_mutable ~me tl ~m ~alt;
-                         alt |> plUnify hd v cc
-    | _______________ -> alt |> plFail;;
+                         pl_unify hd v ctx alt
+    | _ -> false;;
 
   (***)
 

@@ -746,10 +746,6 @@ and call g ~var ~tail sm (c:is_callable) k =
     if counted
     then Printf.sprintf "(if not !limits_active || limits_check (ctx.depth + 1) then %s else plFail alt)" invoke
     else invoke in
-  (* a binding goal not in tail position flushes woken goals before the
-     clause goes on (as aux_compile_body): e.g. clpz propagation must run
-     before a following \+ / -> decides *)
-  let flushed k = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
   (* continue with k after a semidet test that may have bound attributed
      variables (=/2): run the goals it woke first.  k must be a name. *)
   let then_flushed k =
