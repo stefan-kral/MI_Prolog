@@ -1,0 +1,10 @@
+(* A library's predicate list (Lib__X.preds.mlh) as signature items: the
+   positional functions the JIT calls by name.  Usage, in `sig ... end':
+     #include "MI_Pl__preds_as_sig.mlh"
+     #include "Lib__X.preds.mlh"                                          *)
+#undef  SEMIDET
+#undef  DET
+#undef  NONDET
+#define SEMIDET(f,n)  V_01x(f,n)
+#define DET(f,n)      V_1x(f,n)
+#define NONDET(f,n)   V_Nx(f,n)

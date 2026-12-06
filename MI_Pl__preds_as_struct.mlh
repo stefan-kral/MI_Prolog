@@ -1,0 +1,22 @@
+(* A library's predicate list (Lib__X.preds.mlh) as definitions and
+   registrations: for each predicate f/n, defined positionally as
+   plSx__f_n / plDx__f_n / plNx__f_n (SemidetPred_n, DetPred_n, NondetPred_n),
+   its array forms plS__/plD__/plN__ and the registration (run by
+   REGISTER_ALL in the library's register ()).  Usage, in `struct ... end',
+   after the predicates' definitions:
+     #include "MI_Pl__preds_as_struct.mlh"
+     #include "Lib__X.preds.mlh"                                          *)
+#undef  SEMIDET
+#undef  DET
+#undef  NONDET
+#define SEMIDET(f,n) \
+  let CONCAT4(plS__,f,_,n) = CONCAT(semidet_array_,n) CONCAT4(plSx__,f,_,n);; \
+  let CONCAT4(plN__,f,_,n) = nondet_of_semidet CONCAT4(plS__,f,_,n);; \
+  registering_actions := (fun () -> R_01x(f,n)) :: !registering_actions;;
+#define DET(f,n) \
+  let CONCAT4(plD__,f,_,n) = CONCAT(det_array_,n) CONCAT4(plDx__,f,_,n);; \
+  let CONCAT4(plN__,f,_,n) = nondet_of_det CONCAT4(plD__,f,_,n);; \
+  registering_actions := (fun () -> R_1x(f,n)) :: !registering_actions;;
+#define NONDET(f,n) \
+  let CONCAT4(plN__,f,_,n) = CONCAT(nondet_array_,n) CONCAT4(plNx__,f,_,n);; \
+  registering_actions := (fun () -> R_Nx(f,STRINGIFY(f),n)) :: !registering_actions;;

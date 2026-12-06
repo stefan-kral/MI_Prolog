@@ -1,0 +1,9 @@
+(* library(mutable): its predicates, the one place they are declared.
+   Expanded into Lib__mutable's signature and its registration. *)
+SEMIDET(mutable,1)
+NONDET(create_mutable,2)
+SEMIDET(get_mutable,2)
+NONDET(maybe_get_mutable,2)
+DET(update_mutable,2)
+DET(push_mutable,2)
+NONDET(pop_mutable,2)

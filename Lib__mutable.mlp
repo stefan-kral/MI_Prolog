@@ -1,18 +1,13 @@
 module Lib__mutable : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_1x(push_mutable,2)
-  V_01x(mutable,1) V_Nx(create_mutable,2) V_01x(get_mutable,2)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__mutable.preds.mlh"
   val fn__get_mutable_2 : plTerm -> pl_context -> pl_alt -> plTerm
-  V_1x(update_mutable,2)
-
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(mutable);;
 
   (*  mutable/1  ___________________________________________________________________________  *)
   SemidetPred_1(mutable,x)   x |> pl_is_mutable;;
-  SemidetPredV_of_SemidetPred_1(mutable);;
-  NondetPredV_of_SemidetPred_1(mutable);;
 
   (*  create_mutable/2  ____________________________________________________________________  *)
   let plF2__create_mutable_2 ~me s (* [v] *) ctx alt =
@@ -68,8 +63,6 @@ end = struct
   DetPred_2(update_mutable,v,m)
     let `Mut m = pl_get_mutable ~me m in
     aux__update_mutable ~me v ~m ~alt;;
-  DetPredV_of_DetPred_2(update_mutable);;
-  NondetPredV_of_DetPred_2(update_mutable);;
 
   DetPred_2(push_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
@@ -79,8 +72,6 @@ end = struct
                  
  *)
     aux__update_mutable ~me (`Cons(v,m.m_dat)) ~m ~alt;;
-  DetPredV_of_DetPred_2(push_mutable);;
-  NondetPredV_of_DetPred_2(push_mutable);;
 
   NondetPred_2(pop_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
@@ -92,13 +83,10 @@ end = struct
 
   (***)
 
-  R_NN_2(maybe_get_mutable)
-  R_NN_2(pop_mutable) R_NN_2(create_mutable) R_01_2(get_mutable)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__mutable.preds.mlh"
 
-  let register () = 
+  let register () =
     add_new_library_module_NU ~source:AdHoc "mutable";
-    R_1x(push_mutable,2);
-    R_01x(mutable,1);
-    R_1x(update_mutable,2);
     REGISTER_ALL;;
 end;;

@@ -4942,6 +4942,37 @@ plRef_writeq_to_string := pl_writeq_to_string;;
 
 (***)
 
+(* ---- array forms of positional predicates, by arity ----------------------
+   A library declares its predicates once, in a list (Lib__X.preds.mlh); the
+   list is expanded twice, into the signature and into the registration (see
+   MI_Pl__preds_as_sig.mlh, MI_Pl__preds_as_struct.mlh).  cppo cannot call a
+   macro whose name it computed (CONCAT(R_01_,n)(f) stays as it is), so the
+   arity-dependent parts are these functions: CONCAT(semidet_array_,n) is
+   just a name. *)
+let [@inline always] semidet_array_0 f : plSemidetPred_N = fun _ ctx alt -> f ctx alt
+let [@inline always] semidet_array_1 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) ctx alt
+let [@inline always] semidet_array_2 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) ctx alt
+let [@inline always] semidet_array_3 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) ctx alt
+let [@inline always] semidet_array_4 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) ctx alt
+let [@inline always] semidet_array_5 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) ctx alt
+let [@inline always] det_array_0 f : plDetPred_N = fun _ ctx alt -> f ctx alt
+let [@inline always] det_array_1 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) ctx alt
+let [@inline always] det_array_2 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) ctx alt
+let [@inline always] det_array_3 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) ctx alt
+let [@inline always] det_array_4 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) ctx alt
+let [@inline always] det_array_5 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) ctx alt
+let [@inline always] nondet_array_0 f : plNondetPred_N = fun _ ctx cc alt -> f ctx cc alt
+let [@inline always] nondet_array_1 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) ctx cc alt
+let [@inline always] nondet_array_2 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) ctx cc alt
+let [@inline always] nondet_array_3 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) ctx cc alt
+let [@inline always] nondet_array_4 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) ctx cc alt
+let [@inline always] nondet_array_5 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) ctx cc alt
+(* the CPS form of a semidet / det predicate (array form) *)
+let [@inline always] nondet_of_semidet (s:plSemidetPred_N) : plNondetPred_N =
+  fun a ctx cc alt -> alt |> plSucceedIf (s a ctx alt) cc
+let [@inline always] nondet_of_det (d:plDetPred_N) : plNondetPred_N =
+  fun a ctx cc alt -> d a ctx alt; cc alt
+
 let register_library_predicate_NUQ ?(overwrite = false) ml_module_name k_id f_nondet ?(nondet_name = "") ?(pls = "plS") ?(pld = "plD") ?(pln = "plNf") fi_semidet_opt fi_det_opt =
   match k_id with
   | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as a),`Int z)) ->
