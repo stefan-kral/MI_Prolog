@@ -684,6 +684,23 @@ let rec nexpr g (var : int -> string) (me:string) e : string =
   | `Pair(x,y) -> bin "-" x y
   | _ -> leaf (build g var e)
 
+(* type tests (8.3) and term comparisons (8.4): pure tests -- they bind
+   nothing (so wake nothing) and do not read ctx.  Not at the end of a
+   clause the JIT puts the test inline (as the interpreter, no call port):
+   no call, no wakeup check, and the continuation once, inline, instead of
+   a closure.  The expressions are the built-ins' own (pl_is_<t>,
+   plTermCompare), so the semantics are the same. *)
+let pure_test f (args : string array) =
+  match f, Stdlib.Array.length args with
+  | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
+    | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
+     Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
+  | ("==" | "\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
+     let rel = match f with "==" -> "=" | "\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
+                          | "@=<" -> "<=" | _ -> ">=" in
+     Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
+  | _ -> None
+
 let cmp_ops = [ "<", "c < 0"; ">", "c > 0"; "=<", "c <= 0"; ">=", "c >= 0";
                 "=:=", "c = 0"; "=\\=", "c <> 0" ]
 
@@ -832,6 +849,10 @@ and call g ~var ~tail sm (c:is_callable) k =
                (then_flushed k)) in
      if ff.ff_never_fails then Printf.sprintf "(let %s = %s in\n      %s)" pat call_s rest
      else Printf.sprintf "(let %s = %s in\n      if %s == pl_null then plFail alt else %s)" pat call_s first rest
+  | _ when semidet && semidet_entry sm (f,a) = Some ""
+           && pure_test f (Stdlib.Array.make a "") <> None ->
+     let test = Option.get (pure_test f (Stdlib.Array.map (build g var) args)) in
+     Printf.sprintf "(if %s then %s alt else plFail alt)" test k
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops
                && (match ModulePreds.find_opt sm.preds (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
