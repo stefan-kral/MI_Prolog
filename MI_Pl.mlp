@@ -8138,16 +8138,6 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                                                      let ctx = { ctx with cut_parent = alt1 } in
                                                      alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt)
 
-(*         | I_And(I_Call(_,`Compound1("var",`V id)),
-                 I_And(I_Call(sm,`CompoundN("get_att1",[|`V id2; index; dst |])),
- *)
-
-         | I_And(I_Call(_,`Compound1("var",`V id)),
-                 I_And(I_Call(sm,`CompoundN("get_att1",[|`V id2; index; dst |])),
-                       y)) when id == id2 ->
-            (*            Printf.printf "DETECTED var + get_att1\n"; *)
-            loop ~tail (I_And(I_Call(sm,`CompoundN("get_var_att1",[|`V id2; index; dst |])),y))
-
          | I_And(I_Call _,
                  I_And(I_Call _,y))
               when ((* Printf.printf "aux_compile g1+g2 = %s\n" (string_of_icode (I_And(g1,g2))); *)

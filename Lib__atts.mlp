@@ -79,16 +79,6 @@ maintain a mask of all modules being used for attvars (int63)
   let fn__get_att1_3_iio ~me v index (_:pl_context) (_:pl_alt) : plTerm = aux__get_att1 ~me v index
   let () = register_functional ~owner:ml_module_name ~me:"Lib__atts.k__get_att1_3" "get_att1" [| FF_in; FF_in; FF_out |] "Lib__atts.fn__get_att1_3_iio" ~unify_outs:true;;
 
-  NondetPred_3(get_var_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
-    match pl_deref v with
-    | `AV a -> let index = pl_get_Int63 ~me index in    (* pl0_ is justified?! *)
-               begin match find_first_with_index_opt index a.a_atts with
-                     | Some v -> alt |> plUnify x v cc
-                     | None   -> alt |> plFail
-               end
-    | _____ -> alt |> plFail;;
-  NondetPredV_of_NondetPred_3(get_var_att1);;
-
   SemidetPred_2(absent_att,v,index)
     match pl_get_var ~me v with
     | `V  _ -> true
@@ -164,7 +154,7 @@ maintain a mask of all modules being used for attvars (int63)
   NondetPredV_of_NondetPred_2(get_atts);;
      *)
   R_NN_2(get_atts) R_NN_2(put_atts)
-  R_NN_3(get_var_att1) R_01_3(get_att1)
+  R_01_3(get_att1)
   
   let register () =
     add_new_library_module_NU ~source:AdHoc "atts";
