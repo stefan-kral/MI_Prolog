@@ -257,6 +257,7 @@ type pred = { p_sm      : pl_module;
 type fplan = { fp_form : functional_form option; fp_direct : int list }
 
 type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, refs *)
+             consts_memo  : (string, string) Stdlib.Hashtbl.t;  (* "type = expr" -> name *)
              mutable n    : int;
              mods         : (string, string) Stdlib.Hashtbl.t;              (* module -> var *)
              refs         : (string * string * int, string) Stdlib.Hashtbl.t; (* pred -> var *)
@@ -379,12 +380,25 @@ let decide g (goal:plTerm) (kind:plTerm) (why:string) : string =
     (comment_safe (pl_writeq_to_string kind))
     (if why = "" then "" else " -- " ^ comment_safe why)
 
+(* a toplevel constant of the batch; the same type and expression give the
+   same name (one definition per compilation unit) *)
 let add_const ?comment g (ty:string) (expr:string) =
-  let nm = fresh g "k" in
-  (match comment with
-   | Some c -> Printf.bprintf g.consts "(* %s *)\n" c
-   | None   -> ());
-  Printf.bprintf g.consts "let %s : %s = %s\n" nm ty expr; nm
+  let key = ty ^ " = " ^ expr in
+  match Stdlib.Hashtbl.find_opt g.consts_memo key with
+  | Some nm -> nm
+  | None ->
+     let nm = fresh g "k" in
+     Stdlib.Hashtbl.replace g.consts_memo key nm;
+     (match comment with
+      | Some c -> Printf.bprintf g.consts "(* %s *)\n" c
+      | None   -> ());
+     Printf.bprintf g.consts "let %s : %s = %s\n" nm ty expr; nm
+
+(* a Z.t constant: one that fits an int is (Z.of_int n) -- %identity, i.e.
+   the immediate itself, no code; only a big one is computed at load time *)
+let z_const g (z:Z.t) : string =
+  if Z.fits_int z && Z.to_int z <> min_int then Printf.sprintf "(Z.of_int (%d))" (Z.to_int z)
+  else add_const g "Z.t" (Printf.sprintf "(Z.of_string %S)" (Z.to_string z))
 
 let mod_var g (name:string) =
   match Stdlib.Hashtbl.find_opt g.mods name with
@@ -449,29 +463,46 @@ let rec is_ground t =
          PhysTbl.replace ground_memo t b; b)
   | _ -> true
 
-(* OCaml expression for a ground term *)
-let rec ground_expr t : string =
+(* OCaml expression for a ground term: a literal, which ocamlopt lays out as
+   static data -- nothing to allocate or compute when the plugin is loaded,
+   and equal literals (and equal subterms) are shared within the compilation
+   unit.  So: integers as (Z.of_int n), floats as exact hexadecimal literals,
+   lists as nested `Cons, arguments of arity >= 3 as a tuple (an immutable
+   block, laid out exactly as the array; Obj.magic is %identity).  The
+   representation is the one pl_callable / cons_chain build.  Only a big
+   integer or a non-finite float is computed at load time (a hoisted
+   constant), which makes the blocks containing it allocated there too. *)
+let rec ground_expr g t : string =
   match pl_deref t with
   | `Nil ()       -> "(`Nil () : plTerm)"
   | `Atom s       -> Printf.sprintf "(`Atom %S : plTerm)" s
-  | `Int z        -> if Z.fits_int z then (let i = Z.to_int z in
-                                          if i < 0 then Printf.sprintf "(plIntTerm (%d))" i
-                                          else Printf.sprintf "(plIntTerm %d)" i)
-                     else Printf.sprintf "(plIntTerm_of_z (Z.of_string %S))" (Z.to_string z)
+  | `Int z        -> Printf.sprintf "(`Int %s : plTerm)" (z_const g z)
+  | `Float f when Float.is_finite f -> Printf.sprintf "(`Float (%h) : plTerm)" f
   | `Float f      -> Printf.sprintf "(`Float (Int64.float_of_bits (%LdL)) : plTerm)"
                        (Int64.bits_of_float f)
   | `Chrs(s,i,n)  -> Printf.sprintf "(`Chrs (%S, %d, %d) : plTerm)" s i n
-  | #is_CONS as c ->                     (* [X1,...,Xn|T] as Jit.cons_chain *)
+  | #is_CONS as c ->                     (* [X1,...,Xn|T]: iterative, lists can be long *)
      let rec items acc t = match pl_deref t with
        | #is_CONS as c -> items (head_of_CONS c :: acc) (tail_of_CONS c)
        | t             -> (Stdlib.List.rev acc, t) in
      let (xs, tl) = items [] (c :> plTerm) in
-     Printf.sprintf "(Jit.cons_chain [%s] %s)"
-       (Stdlib.String.concat "; " (Stdlib.List.map ground_expr xs)) (ground_expr tl)
+     let b = Stdlib.Buffer.create 256 in
+     Stdlib.Buffer.add_char b '(';
+     Stdlib.List.iter (fun x -> Printf.bprintf b "`Cons (%s, " (ground_expr g x)) xs;
+     Stdlib.Buffer.add_string b (ground_expr g tl);
+     Stdlib.List.iter (fun _ -> Stdlib.Buffer.add_char b ')') xs;
+     Stdlib.Buffer.add_string b " : plTerm)";
+     Stdlib.Buffer.contents b
   | #is_compound as c ->
-     let (f,args,_) = functor_and_args_and_arity_of_callable (c :> is_callable) in
-     Printf.sprintf "((pl_callable %S [| %s |]) :> plTerm)" f
-       (Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map ground_expr args)))
+     let (f,args,n) = functor_and_args_and_arity_of_callable (c :> is_callable) in
+     let a = Stdlib.Array.map (ground_expr g) args in
+     (match n, f with
+      | 1, _   -> Printf.sprintf "(`Compound1 (%S, %s) : plTerm)" f a.(0)
+      | 2, "-" -> Printf.sprintf "(`Pair (%s, %s) : plTerm)" a.(0) a.(1)
+      | 2, "." -> Printf.sprintf "(`Cons (%s, %s) : plTerm)" a.(0) a.(1)
+      | 2, _   -> Printf.sprintf "(`Compound2 (%S, %s, %s) : plTerm)" f a.(0) a.(1)
+      | _      -> Printf.sprintf "(`CompoundN (%S, (Obj.magic (%s) : plTerm array)) : plTerm)" f
+                    (Stdlib.String.concat ", " (Stdlib.Array.to_list a)))
   | _ -> reject "unsupported constant"
 
 (* expression building term t; variables from `var' (id -> OCaml expr) *)
@@ -481,10 +512,11 @@ let rec build g (var : int -> string) t : string =
   else if is_ground t then
     (match t with
      | `Nil () -> "Jit.nil"
+     | `Atom _ | `Int _ | `Float _ | `Chrs _ -> ground_expr g t     (* inline: static data *)
      | _       ->
         let txt = pl_writeq_to_string t in
         let txt = if Stdlib.String.length txt > 70 then Stdlib.String.sub txt 0 66 ^ " ..." else txt in
-        add_const g "plTerm" ~comment:(comment_safe txt) (ground_expr t))
+        add_const g "plTerm" ~comment:(comment_safe txt) (ground_expr g t))
   else match t with
     | #is_CONS as c -> Printf.sprintf "(Jit.cons %s %s)"
                          (build g var (head_of_CONS c)) (build g var (tail_of_CONS c))
@@ -760,7 +792,7 @@ let rec zexpr g (var : int -> string) e : string option =
   let e = pl_deref e in
   if is_var e then Some (Printf.sprintf "(Jit.int_of %s)" (var (vid e)))
   else match e with
-  | `Int z -> Some (add_const g "Z.t" (Printf.sprintf "(Z.of_string %S)" (Z.to_string z)))
+  | `Int z -> Some (z_const g z)
   | `Compound2(op,a,b) when Stdlib.List.mem op arith_ops ->
      (match zexpr g var a, zexpr g var b with
       | Some x, Some y -> Some (Printf.sprintf "(%s %s %s)"
@@ -789,7 +821,10 @@ let rec nexpr g (var : int -> string) (me:string) e : string =
   if is_var e then leaf (var (vid e))
   else match e with
   | `Int _ | `Float _ ->
-     add_const g "is_number" (Printf.sprintf "(Jit.num_const %s)" (ground_expr e))
+     (match e with
+      | `Int z -> Printf.sprintf "(`Int %s : is_number)" (z_const g z)
+      | `Float f when Float.is_finite f -> Printf.sprintf "(`Float (%h) : is_number)" f
+      | _ -> add_const g "is_number" (Printf.sprintf "(Jit.num_const %s)" (ground_expr g e)))
   | `Compound1(f,x) when BasicArithmetic.op1 f <> None ->
      let o = arith_op_var g 1 f in
      Printf.sprintf "(let n1 = %s in %s ~me:%s n1)" (nexpr g var me x) o me
@@ -1007,8 +1042,9 @@ and call g ~var ~tail sm (c:is_callable) k =
      (* 1. integers on Z.t; 2. the evaluator's functions and its comparison
         (the right side is evaluated first, as in the built-in) *)
      with_k g k (fun k ->
-         let me = Printf.sprintf "(Jit.me_cmp %S)" op in
-         let me_v = add_const g "plTerm" me in
+         let me_v = match op with                (* = Jit.me_cmp op, by name *)
+           | "<"  -> "k__Arith_LT_2"  | ">"  -> "k__Arith_GT_2"  | "=<" -> "k__Arith_LEQ_2"
+           | ">=" -> "k__Arith_GEQ_2" | "=:=" -> "k__Arith_EQ_2" | _    -> "k__Arith_NEQ_2" in
          let rel = match op with "<" -> "(<)" | ">" -> "(>)" | "=<" -> "(<=)" | ">=" -> "(>=)"
                                | "=:=" -> "(=)" | _ -> "(<>)" in
          let compiled =
@@ -1204,7 +1240,7 @@ let gen_pred g (p:pred) =
             (try_ any_only) in
       let int_case = Stdlib.List.fold_right (fun z acc ->
                          Printf.sprintf "if Z.equal z %s then %s else %s"
-                           (add_const g "Z.t" (Printf.sprintf "(Z.of_string %S)" (Z.to_string z)))
+                           (z_const g z)
                            (try_ (pick (fun cl -> match cl with CInt y -> Z.equal y z | _ -> false))) acc)
                        ints (try_ any_only) in
       let fun_case = if funs = [] then try_ any_only else
@@ -1446,7 +1482,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
   let attempt preds =
     let tbl = Stdlib.Hashtbl.create 64 in
     Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
-    let g = { consts = Stdlib.Buffer.create 4096; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
+    let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [] } in
     let code = Stdlib.Hashtbl.create 64 in
