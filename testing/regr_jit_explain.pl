@@ -43,12 +43,12 @@ has(PI, Kind) :- jit_explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
 hasnt(PI, Kind) :- jit_explain(PI, Ds), \+ memberchk(decision(_, _, Kind, _), Ds).
 
 % --- flags --------------------------------------------------------------------
-flag_defaults([jit_big_head-40, jit_comments-true, jit_functional-true, jit_guards-true,
+flag_defaults([jit_align_labels-false, jit_big_head-40, jit_comments-true, jit_functional-true, jit_guards-true,
                jit_indexing-true, jit_inline_arith-true, jit_inline_tests-true,
                jit_positional-true]).
 
 :- flag_defaults(Ds), all(member(F-V, Ds), current_prolog_flag(F, V)).
-:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 8).
+:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 9).
 :- set_prolog_flag(jit_functional, false), current_prolog_flag(jit_functional, false),
    set_prolog_flag(jit_functional, true).
 :- set_prolog_flag(jit_big_head, 7), current_prolog_flag(jit_big_head, 7),
@@ -100,7 +100,9 @@ flag_defaults([jit_big_head-40, jit_comments-true, jit_functional-true, jit_guar
 % --- one at a time --------------------------------------------------------------
 one_off(F) :-
     flag_defaults(Ds), all(member(G-V, Ds), set_prolog_flag(G, V)),
-    ( F = jit_big_head -> set_prolog_flag(F, 0) ; set_prolog_flag(F, false) ),
+    ( F = jit_big_head -> set_prolog_flag(F, 0)
+    ; F = jit_align_labels -> set_prolog_flag(F, true)       % the default is false
+    ; set_prolog_flag(F, false) ),
     jit_reset, preds(Ps), jit(Ps),
     ex_all(R), expected(R).
 :- flag_defaults(Ds), all(member(F-_, Ds), one_off(F)).
