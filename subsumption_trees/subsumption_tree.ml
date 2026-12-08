@@ -157,7 +157,7 @@ let findextrema_f n test =
   let (v_0s,v_1s) = Z.(zero, (one lsl n) - one) in
   if not (test v_0s) then () (* corner cases *)
   else if test v_1s  then ()
-  else traverse_f_dfs v_1s v_1s;
+  else traverse_f_dfs v_1s v_1s ~cont:(fun _ -> ());
   !fs;;
 
 (***)
