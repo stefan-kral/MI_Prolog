@@ -68,12 +68,13 @@ findall_with_existential(Template, Goal, PairedSolutions, Witnesses0, Witnesses)
        sort(Witnesses0, Witnesses1),
        sort(ExistentialVars, ExistentialVars1),
        set_difference(Witnesses1, ExistentialVars1, Witnesses),
-       expand_goal(M:Goal2, M, Goal3),
-       findall(Witnesses-Template, Goal3, PairedSolutions)
+       % Goal2 is unqualified now: run it in M again, not in this module
+       findall(Witnesses-Template, M:Goal2, PairedSolutions)
     ;  Witnesses = Witnesses0,
        findall(Witnesses-Template, Goal, PairedSolutions)
     ).
 
+:- meta_predicate(bagofX(?,0,?)).   % Goal runs in the caller's module, as for setof
 bagofX(Template, Goal, Solution) :-
     can_be_list(Solution,bagof/3),
     term_variables(Template, TemplateVars),
@@ -97,7 +98,6 @@ iterate_variants_and_sort([_|GroupSolutions], Ws, Solution) :-
 
 :- meta_predicate(setofX(?,0,?)).
 setofX(Template, Goal, Solution) :-
-    write({setofX}),
     can_be_list(Solution,setof/3),
     term_variables(Template, TemplateVars),
     term_variables(Goal, GoalVars),

@@ -9775,6 +9775,26 @@ NondetPred_2(phrase,gr_body,xs0)   (* __________________________________________
 NondetPred_2(expand_term,term,x)   (* __________________________________________  expand_term/2 *)
   alt |> plUnify x (pl_expand_term ~me term) cc;;
 
+(*  expand_goal/2, expand_goal/3  _____________________________________________
+   The goal expansion a clause body gets when it is compiled (aux__expand_goal:
+   the user hook goal_expansion/5, then the expanders of the libraries the
+   predicates are imported from), applied to Goal:
+     expand_goal(+Goal, -Expanded)            in the context module (SWI, SICStus)
+     expand_goal(+Goal, +Module, -Expanded)   in Module (Scryer)
+   Control constructs are expanded inside; M:G is expanded in M (and stays
+   qualified).  A variable Goal is its own expansion. *)
+let aux__expand_goal_builtin ~me ~sm goal =
+  match pl_deref goal with
+  | #is_var as v -> (v :> plTerm)
+  | _            -> aux__expand_goal ~me ~sm goal
+
+NondetPred_2(expand_goal,goal,x)
+  alt |> plUnify x (aux__expand_goal_builtin ~me ~sm:ctx.source_module goal) cc;;
+
+NondetPred_3(expand_goal,goal,m,x)
+  let sm = Modules.find_or_create (pl_get_atom ~me m) in
+  alt |> plUnify x (aux__expand_goal_builtin ~me ~sm goal) cc;;
+
 (* TBD dcg semi-context?! *)
 
 (* get_export_list_of_module and report_lib_import now live inside `Loader'
@@ -10233,7 +10253,7 @@ DetPredV_of_DetPred_1(ensure_loaded) R_Dx(ensure_loaded,1)
 R_Nx(Consult,".",2) R_Nx(Cut,"!",0) R_Nx(IfThen,"->",2) R_Nx(Conj,",",2) R_Nx(Disj,";",2)
 
 R_NN(call,6) R_NN(call,7) R_NN(call,8)
-R_NN_2(prolog_load_context) R_NN_2(expand_term) R_NN_2(phrase) R_NN_2(predicate_property)
+R_NN_2(prolog_load_context) R_NN_2(expand_term) R_NN_2(expand_goal) R_NN_3(expand_goal) R_NN_2(phrase) R_NN_2(predicate_property)
 R_NN_2(peek_char) R_NN_2(get_char) R_NN_2(get_code) R_NN_2(peek_code)
 R_NN_2(call) R_NN_2(read) R_NN_2(read_term) R_NN_2(char_code)
 R_NN_2(number_chars) R_NN_2(number_codes) R_NN_2(atom_chars) R_NN_2(atom_codes)
