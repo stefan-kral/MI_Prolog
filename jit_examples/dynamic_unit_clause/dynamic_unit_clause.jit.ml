@@ -237,8 +237,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "ab48d27eaab27be47ae77d96061acf05" (fun () ->
-  let batch = "ab48d27eaab27be47ae77d96061acf05" in
+let () = Jit.register "bd17cfb818d8b5bcf05db2c0273f7195" (fun () ->
+  let batch = "bd17cfb818d8b5bcf05db2c0273f7195" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

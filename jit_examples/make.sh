@@ -15,10 +15,10 @@ gen() {   # gen NAME SOURCE-FILE   (consulted from its own directory)
        jit_source_file('$(pwd)/../$out/$name.jit.ml'), jit_verbose(true), jit_all, \
        write('=== EXPLAIN ==='), nl, jit_explain, halt" \
       </dev/null 2>&1 ) | sed 's/\x1b\[[0-9;]*m//g' > "$out/run.tmp"
-  sed '/^=== EXPLAIN ===$/,$d' "$out/run.tmp" | grep '^% jit' | grep -v 'ocamlopt' > "$out/jit.log"
+  sed '/^=== EXPLAIN ===$/,$d' "$out/run.tmp" | grep '^% jit' | grep -v '^% jit: .*ocamlopt.* -shared ' > "$out/jit.log"
   sed '1,/^=== EXPLAIN ===$/d' "$out/run.tmp" > "$out/explain.txt"
   rm -f "$out/run.tmp"
-  printf '%-22s %s\n' "$name" "$(grep 'predicates compiled' "$out/jit.log" | sed 's/% jit: //')"
+  printf '%-22s %s\n' "$name" "$(grep 'predicates compiled\|failed\|unavailable' "$out/jit.log" | sed 's/% jit: //')"
 }
 for p in $(sed -n 's/^(:-\[\([a-z_0-9]*\)\],bench(.*/\1/p' bench/main.pl); do
   gen "$p" "bench/$p.pl"

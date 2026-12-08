@@ -163,8 +163,7 @@ and p3_c1 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
         (let h5 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.unify_sync v1 h5 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+        ((Jit.unify_sync v1 h5), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v0), v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -209,8 +208,7 @@ and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v2 = match pl_deref a2 with
     | #is_CONS as c ->
         (let h8 = head_of_CONS c and v2 = tail_of_CONS c in
-        match Jit.unify_sync v0 h8 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v2))
+        ((Jit.unify_sync v0 h8), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v0 v2), v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -357,8 +355,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
 and p4_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "920b5efd633909dd07225a90d28e2cc0" (fun () ->
-  let batch = "920b5efd633909dd07225a90d28e2cc0" in
+let () = Jit.register "5014ce74f366d52c098dd035a6ace2a4" (fun () ->
+  let batch = "5014ce74f366d52c098dd035a6ace2a4" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

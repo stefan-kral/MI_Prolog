@@ -76,8 +76,7 @@ and p1_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st, v3 = match pl_deref a2 with
     | #is_CONS as c ->
         (let h3 = head_of_CONS c and v3 = tail_of_CONS c in
-        match Jit.unify_sync v2 h3 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v3))
+        ((Jit.unify_sync v2 h3), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v2 v3), v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -204,8 +203,7 @@ and p2_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v2 = match pl_deref a2 with
     | #is_CONS as c ->
         (let h4 = head_of_CONS c and v2 = tail_of_CONS c in
-        match Jit.match_ground h4 k5 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v2))
+        ((Jit.match_ground h4 k5), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons k5 v2); (Ok, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -438,8 +436,7 @@ and p3_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st, v4 = match pl_deref a3 with
     | #is_CONS as c ->
         (let h6 = head_of_CONS c and v4 = tail_of_CONS c in
-        match Jit.unify_sync v2 h6 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v4))
+        ((Jit.unify_sync v2 h6), v4))
     | `V _ as v ->
         let v4 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v2 v4), v4)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -1056,8 +1053,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
 and p12_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "49504ce07fabf91f865e5fcd34df5e4f" (fun () ->
-  let batch = "49504ce07fabf91f865e5fcd34df5e4f" in
+let () = Jit.register "62d81dadb2b9c2cd65582aebcede0afe" (fun () ->
+  let batch = "62d81dadb2b9c2cd65582aebcede0afe" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -40,27 +40,22 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
     | #is_CONS as c ->
         (let h1 = head_of_CONS c and t2 = tail_of_CONS c in
         match Jit.match_atomic h1 (`Atom "i" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        let st, v0 = match pl_deref t2 with
+        match pl_deref t2 with
           | #is_CONS as c ->
               (let h3 = head_of_CONS c and t4 = tail_of_CONS c in
               match Jit.match_atomic h3 (`Atom "i" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              let st, v0 = match pl_deref t4 with
+              match pl_deref t4 with
                 | #is_CONS as c ->
                     (let h5 = head_of_CONS c and v0 = tail_of_CONS c in
-                    match Jit.match_atomic h5 (`Atom "i" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                    (Ok, v0))
+                    ((Jit.match_atomic h5 (`Atom "i" : plTerm)), v0))
                 | `V _ as v ->
                     let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "i" : plTerm) v0); (Ok, v0)
                 | `AV _ | `Mut _ -> (Slow, Jit.nil)
-                | _ -> (Fail, Jit.nil) in
-              match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              (Ok, v0))
+                | _ -> (Fail, Jit.nil))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "i" : plTerm) (Jit.cons (`Atom "i" : plTerm) v0)); (Ok, v0)
           | `AV _ | `Mut _ -> (Slow, Jit.nil)
-          | _ -> (Fail, Jit.nil) in
-        match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+          | _ -> (Fail, Jit.nil))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "i" : plTerm) (Jit.cons (`Atom "i" : plTerm) (Jit.cons (`Atom "i" : plTerm) v0))); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -72,8 +67,7 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
     | #is_CONS as c ->
         (let h6 = head_of_CONS c and t7 = tail_of_CONS c in
         match Jit.match_atomic h6 (`Atom "u" : plTerm) with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v0 t7 with (Fail | Slow) as st -> st | Ok ->
-        Ok)
+        Jit.unify_sync v0 t7)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) (Jit.cons (`Atom "u" : plTerm) v0)
     | `AV _ | `Mut _ -> Slow
@@ -108,8 +102,7 @@ and p0_c1 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
         (let h9 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.unify_sync v1 h9 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+        ((Jit.unify_sync v1 h9), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v0), v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -150,17 +143,14 @@ and p2_c0 a0 a1 (ctx:pl_context) cc alt =
     | #is_CONS as c ->
         (let h10 = head_of_CONS c and t11 = tail_of_CONS c in
         match Jit.match_atomic h10 (`Atom "u" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        let st, v0 = match pl_deref t11 with
+        match pl_deref t11 with
           | #is_CONS as c ->
               (let h12 = head_of_CONS c and v0 = tail_of_CONS c in
-              match Jit.match_atomic h12 (`Atom "u" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              (Ok, v0))
+              ((Jit.match_atomic h12 (`Atom "u" : plTerm)), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "u" : plTerm) v0); (Ok, v0)
           | `AV _ | `Mut _ -> (Slow, Jit.nil)
-          | _ -> (Fail, Jit.nil) in
-        match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+          | _ -> (Fail, Jit.nil))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "u" : plTerm) (Jit.cons (`Atom "u" : plTerm) v0)); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -198,8 +188,7 @@ and p2_c1 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
         (let h13 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.unify_sync v1 h13 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+        ((Jit.unify_sync v1 h13), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v0), v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -268,8 +257,7 @@ and p5_c1 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
         (let h18 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.unify_sync v1 h18 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+        ((Jit.unify_sync v1 h18), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v0), v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -344,8 +332,7 @@ and p3_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v3 = match pl_deref a2 with
     | #is_CONS as c ->
         (let h14 = head_of_CONS c and v3 = tail_of_CONS c in
-        match Jit.unify_sync v1 h14 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v3))
+        ((Jit.unify_sync v1 h14), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v3), v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -384,8 +371,7 @@ and p8_c0 a0 a1 (ctx:pl_context) cc alt =
   let st, v1 = match pl_deref a0 with
     | #is_CONS as c ->
         (let h26 = head_of_CONS c and v1 = tail_of_CONS c in
-        match Jit.match_atomic h26 (`Atom "m" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v1))
+        ((Jit.match_atomic h26 (`Atom "m" : plTerm)), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "m" : plTerm) v1); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -396,8 +382,7 @@ and p8_c0 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
         (let h27 = head_of_CONS c and v0 = tail_of_CONS c in
-        match Jit.match_atomic h27 (`Atom "m" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v0))
+        ((Jit.match_atomic h27 (`Atom "m" : plTerm)), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "m" : plTerm) v0); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -566,14 +551,12 @@ and p6_c1 a0 a1 a2 (ctx:pl_context) cc alt =
         let st, v3 = match pl_deref h23 with
           | #is_CONS as c ->
               (let v3 = head_of_CONS c and t24 = tail_of_CONS c in
-              match Jit.unify_sync v0 t24 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              (Ok, v3))
+              ((Jit.unify_sync v0 t24), v3))
           | `V _ as v ->
               let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v3 v0), v3)
           | `AV _ | `Mut _ -> (Slow, Jit.nil)
           | _ -> (Fail, Jit.nil) in
-        match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        (Ok, v3, v2))
+        (st, v3, v2))
     | `V _ as v ->
         let v3 = plFreshVar () and v2 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons (Jit.cons v3 v0) v2), v3, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
@@ -665,8 +648,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "b90bdab743c7ab576f45ab75f3d6026a" (fun () ->
-  let batch = "b90bdab743c7ab576f45ab75f3d6026a" in
+let () = Jit.register "9a08220481e6ddbaadc93714cf59b823" (fun () ->
+  let batch = "9a08220481e6ddbaadc93714cf59b823" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

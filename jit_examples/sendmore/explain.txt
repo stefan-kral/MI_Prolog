@@ -1,14 +1,14 @@
-% jit: user:benchmark/2  (batch 8fd15cac52d1)
+% jit: user:benchmark/2  (batch baff2481dfb2)
 %   entry      => first_arg_indexing
 %   clause 0   top
 %                 => direct_call(p3)
-% jit: user:data/1  (batch 8fd15cac52d1)
+% jit: user:data/1  (batch baff2481dfb2)
 %   entry      => first_arg_indexing
-% jit: user:digit/1  (batch 8fd15cac52d1)
+% jit: user:digit/1  (batch baff2481dfb2)
 %   entry      => first_arg_indexing
-% jit: user:leftdigit/1  (batch 8fd15cac52d1)
+% jit: user:leftdigit/1  (batch baff2481dfb2)
 %   entry      => first_arg_indexing
-% jit: user:sumdigit/5  (batch 8fd15cac52d1)
+% jit: user:sumdigit/5  (batch baff2481dfb2)
 %   entry      => first_arg_indexing
 %   clause 0   V5 is V0+V1+V2
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -22,7 +22,7 @@
 %                 => inline_is(int_fast_path,unified)
 %   clause 0   V4=1
 %                 => inline_unify
-% jit: user:top/0  (batch 8fd15cac52d1)
+% jit: user:top/0  (batch baff2481dfb2)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   digit(V4)
 %                 => direct_call(p5)

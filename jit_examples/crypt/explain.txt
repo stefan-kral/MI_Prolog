@@ -1,8 +1,8 @@
-% jit: user:benchmark/2  (batch 67047cf6e02d)
+% jit: user:benchmark/2  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   crypt(V0)
 %                 => direct_call(p0)
-% jit: user:crypt/1  (batch 67047cf6e02d)
+% jit: user:crypt/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   odd(V15)
 %                 => direct_call(p4)
@@ -48,17 +48,17 @@
 %                 => direct_call(p5)
 %   clause 0   zero(V16)
 %                 => direct_call(p6)
-% jit: user:data/1  (batch 67047cf6e02d)
+% jit: user:data/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
-% jit: user:even/1  (batch 67047cf6e02d)
+% jit: user:even/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
-% jit: user:lefteven/1  (batch 67047cf6e02d)
+% jit: user:lefteven/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
-% jit: user:mult/3  (batch 67047cf6e02d)
+% jit: user:mult/3  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   mult(V0,V1,0,V2)
 %                 => direct_call(p1)
-% jit: user:mult/4  (batch 67047cf6e02d)
+% jit: user:mult/4  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   V3 is V1 mod 10
 %                 => inline_is(general,unified)
@@ -72,13 +72,13 @@
 %                 => inline_is(general,let_bound)  -- result is a first occurrence
 %   clause 1   mult(V0,V2,V6,V4)
 %                 => direct_call(p1)
-% jit: user:odd/1  (batch 67047cf6e02d)
+% jit: user:odd/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
-% jit: user:sum2/3  (batch 67047cf6e02d)
+% jit: user:sum2/3  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   sum2(V0,V1,0,V2)
 %                 => direct_call(p10)
-% jit: user:sum2/4  (batch 67047cf6e02d)
+% jit: user:sum2/4  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 0   V8 is V1+V3+V4
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -104,7 +104,7 @@
 %                 => inline_is(general,unified)
 %   clause 4   sum2([],V0,V5,V3)
 %                 => direct_call(p10)
-% jit: user:zero/1  (batch 67047cf6e02d)
+% jit: user:zero/1  (batch 1c7c714d6876)
 %   entry      => first_arg_indexing
 %   clause 1   zero(V0)
 %                 => direct_call(p6)

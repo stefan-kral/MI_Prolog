@@ -671,18 +671,33 @@ let ret st vs = if vs = [] then st else Printf.sprintf "(%s, %s)" st (vnames vs)
 let ret_nils st k = if k = 0 then st else Printf.sprintf "(%s, %s)" st (nils k)
 let multi_line s = Stdlib.String.contains s '\n'
 
-(* sequence steps; `err' gives the code for a failed status `st' *)
-let rec seq ind ~(err:string) (items : (hstep * string) list) (final:string) : string =
-  match items with
+(* sequence steps; `err' gives the code for a failed status `st'.
+   ?ok_vars: the value of the sequence is `ret Ok ok_vars' (a sub-term's
+   status and the variables it binds).  Then the last step needs no match:
+   its status is the result's, whatever the variables are on Fail/Slow (a
+   caller reads only the status then):
+     match <step> with (Fail | Slow) as st -> st | Ok -> Ok          ==>  <step>
+     match <step> with (Fail | Slow) as st -> (st, nil) | Ok -> (Ok, v2)
+                                                                ==>  (<step>, v2)
+     let st, v5 = <step> in match st with ... | Ok -> (Ok, v2, v5)
+                                ==>  let st, v5 = <step> in (st, v2, v5) *)
+let rec seq ?ok_vars ind ~(err:string) (items : (hstep * string) list) (final:string) : string =
+  match items, ok_vars with
+  | [], _ -> final
+  | [ (Step (c, vs), _) ], Some ok ->
+     if vs = ok then c
+     else if vs = [] then ret ("(" ^ c ^ ")") ok     (* c may be a match: keep `, v' out of it *)
+     else Printf.sprintf "let %s = %s in\n%s%s" ("st, " ^ vnames vs) c ind (ret "st" ok)
+  | _ -> match items with
   | [] -> final
   | (Alias i, e) :: rest ->
-     Printf.sprintf "let %s = %s in\n%s%s" (vname i) e ind (seq ind ~err rest final)
+     Printf.sprintf "let %s = %s in\n%s%s" (vname i) e ind (seq ?ok_vars ind ~err rest final)
   | (Step (c, vs), _) :: rest ->
      let head =
        if vs = [] && not (multi_line c) then Printf.sprintf "match %s with" c
        else Printf.sprintf "let %s = %s in\n%smatch st with"
               (if vs = [] then "st" else "st, " ^ vnames vs) c ind in
-     Printf.sprintf "%s%s | Ok ->\n%s%s" head err ind (seq ind ~err rest final)
+     Printf.sprintf "%s%s | Ok ->\n%s%s" head err ind (seq ?ok_vars ind ~err rest final)
 
 (* head arguments with more nodes than this are unified as a whole *)
 let big_head_term () = !plFlag__jit_big_head       (* Prolog flag jit_big_head *)
@@ -757,7 +772,7 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let k = Stdlib.List.length news in
      let steps = Stdlib.List.filter_map (fun (st, x) -> Option.map (fun st -> (st, x)) st) comps in
      let matched =
-       let b = seq ind' ~err:(Printf.sprintf " (Fail | Slow) as st -> %s" (ret_nils "st" k)) steps (ret "Ok" news) in
+       let b = seq ~ok_vars:news ind' ~err:(Printf.sprintf " (Fail | Slow) as st -> %s" (ret_nils "st" k)) steps (ret "Ok" news) in
        let b = if bind_xs = "" then b else bind_xs ^ "\n" ^ ind' ^ b in
        if steps = [] then b else "(" ^ b ^ ")" in
      (* the var branch: build the pattern from fresh variables and bind it *)

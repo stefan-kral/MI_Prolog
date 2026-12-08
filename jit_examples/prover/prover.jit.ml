@@ -189,8 +189,7 @@ and p2_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
     | #is_CONS as c ->
         (let h17 = head_of_CONS c and t18 = tail_of_CONS c in
         match Jit.unify_sync v0 h17 with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v1 t18 with (Fail | Slow) as st -> st | Ok ->
-        Ok)
+        Jit.unify_sync v1 t18)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) (Jit.cons v0 v1)
     | `AV _ | `Mut _ -> Slow
@@ -322,8 +321,7 @@ and p6_c2 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: -V0 *)
   let st = match pl_deref a1 with
     | `Compound1 ("-", x23) ->
-        (match Jit.unify_sync v0 x23 with (Fail | Slow) as st -> st | Ok ->
-        Ok)
+        (Jit.unify_sync v0 x23)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "-" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "-" 1 in
@@ -354,8 +352,7 @@ and p6_c3 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: +V0 *)
   let st = match pl_deref a1 with
     | `Compound1 ("+", x24) ->
-        (match Jit.unify_sync v0 x24 with (Fail | Slow) as st -> st | Ok ->
-        Ok)
+        (Jit.unify_sync v0 x24)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "+" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "+" 1 in
@@ -478,8 +475,7 @@ and p5_c2 a0 a1 a2 (ctx:pl_context) cc alt =
         match Jit.unify_sync v2 x19 with (Fail | Slow) as st -> st | Ok ->
         match Jit.unify_sync v3 x20 with (Fail | Slow) as st -> st | Ok ->
         match Jit.unify_sync v4 x21 with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v5 x22 with (Fail | Slow) as st -> st | Ok ->
-        Ok)
+        Jit.unify_sync v5 x22)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "fs" 4 in
@@ -741,14 +737,12 @@ and p8_c1 a0 (ctx:pl_context) cc alt =
                 | `V _ as v ->
                     let v2 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v2; v1 |]) :> plTerm); (Ok, v2, v1)
                 | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
-              match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              (Ok, v2, v1, v0))
+              (st, v2, v1, v0))
           | `V _ as v ->
               let v2 = plFreshVar () and v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "&" [| v2; v1 |]) :> plTerm) v0); (Ok, v2, v1, v0)
           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil)
           | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil) in
-        match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        (Ok, v2, v1, v0, v3, v4, v5))
+        (st, v2, v1, v0, v3, v4, v5))
     | `V _ as v ->
         let v2 = plFreshVar () and v1 = plFreshVar () and v0 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| (Jit.cons ((pl_callable "&" [| v2; v1 |]) :> plTerm) v0); v3; v4; v5 |]) :> plTerm); (Ok, v2, v1, v0, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -1139,8 +1133,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
 and p9_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "7d79ec8489f8f48f892d9b11f6fe437b" (fun () ->
-  let batch = "7d79ec8489f8f48f892d9b11f6fe437b" in
+let () = Jit.register "32b8458124314edeceb9ea4119970d43" (fun () ->
+  let batch = "32b8458124314edeceb9ea4119970d43" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

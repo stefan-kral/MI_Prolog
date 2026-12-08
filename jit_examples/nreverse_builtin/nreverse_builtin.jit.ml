@@ -130,8 +130,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
 and p2_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "fc067bcb0afc7dd74a85f5cd7540f5ad" (fun () ->
-  let batch = "fc067bcb0afc7dd74a85f5cd7540f5ad" in
+let () = Jit.register "c87362c6c6ab2c617e5155fe90fc36a4" (fun () ->
+  let batch = "c87362c6c6ab2c617e5155fe90fc36a4" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

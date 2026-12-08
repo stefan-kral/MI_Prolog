@@ -64,8 +64,7 @@ and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v3 = match pl_deref a2 with
     | #is_CONS as c ->
         (let h2 = head_of_CONS c and v3 = tail_of_CONS c in
-        match Jit.unify_sync v1 h2 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        (Ok, v3))
+        ((Jit.unify_sync v1 h2), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v3), v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -205,8 +204,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
 and p3_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "da3f9a8f4bea1aa1ad3c212f3c3c83b3" (fun () ->
-  let batch = "da3f9a8f4bea1aa1ad3c212f3c3c83b3" in
+let () = Jit.register "c4e8e6feedc0bc158dfc8997aefaa822" (fun () ->
+  let batch = "c4e8e6feedc0bc158dfc8997aefaa822" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "concatenate" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
