@@ -18,16 +18,34 @@ fi
 PRE=""
 for fv in ${JIT_FLAGS:-}; do PRE="${PRE}set_prolog_flag(${fv%%=*}, ${fv#*=}), "; done
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-n=0; bad=0
+n=0; bad=0; ab=0
 for f in $FILES; do
   n=$((n+1))
   J=${JIT_MODE:-true}
+  aborted=""
   for mode in false $J; do
+    side=$( [ $mode = false ] && echo false || echo true )
     timeout -k 2 "$TO" $MI -noinfo -nologo \
-      --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $mode, [${JIT_LIBS:-}]), halt" </dev/null 2>&1 \
-      | sed 's/\x1b\[[0-9;]*m//g' | sed -n '/^=== RERUN ===/,$p' \
-      | grep -v '^% jit: \|_[0-9][0-9]*\b\|jit_rerun(' > "$TMP/out.$( [ $mode = false ] && echo false || echo true )"
+      --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $mode, [${JIT_LIBS:-}]), halt" </dev/null \
+      > "$TMP/raw.$side" 2>&1
+    rc=$?
+    # a run that did not end by itself (timeout: 124, killed: 137, crash:
+    # other signals) is a failure -- its truncated output must not count
+    # as `same' when the other run broke off the same way
+    case $rc in
+      0|1) ;;
+      124) aborted="$aborted $side:timeout(${TO}s)" ;;
+      137) aborted="$aborted $side:killed" ;;
+      *)   aborted="$aborted $side:exit($rc)" ;;
+    esac
+    sed 's/\x1b\[[0-9;]*m//g' "$TMP/raw.$side" | sed -n '/^=== RERUN ===/,$p' \
+      | grep -v '^% jit: \|_[0-9][0-9]*\b\|jit_rerun(' > "$TMP/out.$side"
   done
+  if [ -n "$aborted" ]; then
+    ab=$((ab+1))
+    printf '  ABORT %-42s%s\n' "$f" "$aborted"
+    continue
+  fi
   jitline=$(timeout -k 2 "$TO" $MI -noinfo -nologo \
       --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $J, [${JIT_LIBS:-}]), jit_status, halt" </dev/null 2>&1 | grep -o '% jit: [0-9]* of [0-9]* predicates compiled\|% jit: [0-9]* predicates in [0-9]* batches' | tail -1)
   oks=$(grep -c '^ok$' "$TMP/out.true")
@@ -40,5 +58,5 @@ for f in $FILES; do
   fi
 done
 echo "--------------------------------------------------"
-echo "files: $n   differing: $bad"
-[ $bad -eq 0 ]
+echo "files: $n   differing: $bad   aborted: $ab"
+[ $bad -eq 0 ] && [ $ab -eq 0 ]
