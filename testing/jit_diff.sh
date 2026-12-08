@@ -38,6 +38,11 @@ for f in $FILES; do
       137) aborted="$aborted $side:killed" ;;
       *)   aborted="$aborted $side:exit($rc)" ;;
     esac
+    # a batch that did not compile leaves its predicates interpreted: the
+    # jitted run would silently compare the interpreter with itself
+    if grep -q 'jit: ocamlopt failed\|jit: unavailable\|jit: internal' "$TMP/raw.$side"; then
+      aborted="$aborted $side:jit_failed($(grep -o 'see [^ ]*\.log' "$TMP/raw.$side" | head -1 | sed 's/see //'))"
+    fi
     sed 's/\x1b\[[0-9;]*m//g' "$TMP/raw.$side" | sed -n '/^=== RERUN ===/,$p' \
       | grep -v '^% jit: \|_[0-9][0-9]*\b\|jit_rerun(' > "$TMP/out.$side"
   done
