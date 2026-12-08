@@ -30,10 +30,23 @@ if [ ! -x "$BIN" ]; then
     exit 2
 fi
 
-FAIL_RE='! goal FAILED|raised EXN|! bad goal|camlEXN|Fatal error'
+FAIL_RE='! goal FAILED|raised EXN|! bad goal|camlEXN|Fatal error|! run ABORTED'
 
-# run_file FILE  ->  echoes the binary's combined stdout+stderr for that test file
-run_file() { "$BIN" -noinfo -nologo --goal "['${1%.pl}'], halt" 2>&1; }
+# run_file FILE  ->  echoes the binary's combined stdout+stderr for that test
+# file.  A run that does not reach `halt' by itself (killed for memory, a
+# timeout -- TO seconds, default 600 --, a crash) adds a line matching
+# FAIL_RE: its output just stops, without any failure marker in it.
+TO=${TO:-600}
+run_file() {
+    timeout -k 2 "$TO" "$BIN" -noinfo -nologo --goal "['${1%.pl}'], halt" </dev/null 2>&1
+    rc=$?
+    case $rc in
+        0|1) ;;
+        124) echo "! run ABORTED: timeout after ${TO}s" ;;
+        137) echo "! run ABORTED: killed (memory, or no reaction to the timeout)" ;;
+        *)   echo "! run ABORTED: exit status $rc" ;;
+    esac
+}
 
 if [ "$#" -gt 0 ]; then
     FILES="$*"
@@ -61,8 +74,8 @@ else
            testing/regr_writeq_ops.pl \
            testing/regr_format.pl \
            testing/regr_semidet_unify.pl \
-           testing/regr_jit_arith.pl testing/regr_jit_functional.pl testing/regr_read_minus_float.pl testing/regr_statistics.pl testing/regr_jit_positional.pl testing/regr_member.pl testing/regr_byte_io.pl testing/regr_jit_explain.pl testing/regr_bagof_setof.pl"
-    XFAIL_FILES=""
+           testing/regr_jit_arith.pl testing/regr_jit_functional.pl testing/regr_read_minus_float.pl testing/regr_statistics.pl testing/regr_jit_positional.pl testing/regr_member.pl testing/regr_byte_io.pl testing/regr_jit_explain.pl testing/regr_bagof_setof.pl testing/regr_goal_expansion.pl"
+    XFAIL_FILES="testing/xfail_clpz_times.pl"
 fi
 
 total_fail=0
