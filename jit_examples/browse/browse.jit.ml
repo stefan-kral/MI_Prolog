@@ -643,14 +643,11 @@ and p6_c0 a0 a1 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
-  p6_c0_body v0 ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c0_slow a0 a1 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p6_c0_body v0 ctx cc alt) alt) alt) alt
-(* body (head variables bound by either path) *)
-and p6_c0_body v0 (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  p_match([V2|V1],V0):-(match(V0,V2),fail;true),p_match(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -707,14 +704,11 @@ and p4_c0 a0 a1 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
-  p4_c0_body v0 ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 a1 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p4_c0_body v0 ctx cc alt) alt) alt) alt
-(* body (head variables bound by either path) *)
-and p4_c0_body v0 (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  p_investigate([V2|V1],V0):-p_match(V0,V2),p_investigate(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1044,17 +1038,14 @@ and p12_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p12_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
-  p12_c0_body v0 ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p12_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 v0 (fun alt -> flush_wakeups (fun alt -> p12_c0_body v0 ctx cc alt) alt) alt
-(* body (head variables bound by either path) *)
-and p12_c0_body v0 (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "a03650e0bf6ad2bb02f692b6cd9c068c" (fun () ->
-  let batch = "a03650e0bf6ad2bb02f692b6cd9c068c" in
+let () = Jit.register "e6764e754cbb8a7b20381145731075bd" (fun () ->
+  let batch = "e6764e754cbb8a7b20381145731075bd" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

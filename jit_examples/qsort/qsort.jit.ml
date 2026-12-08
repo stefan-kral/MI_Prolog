@@ -38,14 +38,11 @@ and p0_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: [] *)
   match Jit.match_atomic a3 Jit.nil with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
-  p0_c0_body v0 ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p0_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 Jit.nil (fun alt -> Jit.unify a3 Jit.nil (fun alt -> flush_wakeups (fun alt -> p0_c0_body v0 ctx cc alt) alt) alt) alt) alt) alt
-(* body (head variables bound by either path) *)
-and p0_c0_body v0 (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 Jit.nil (fun alt -> Jit.unify a3 Jit.nil (fun alt -> flush_wakeups cc alt) alt) alt) alt) alt
 
 (* clause 1:  partition([V1|V0],V2,[V1|V3],V4):-V1=<V2,!,partition(V0,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -163,14 +160,11 @@ and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 3: V0 *)
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
-  p1_c0_body v0 ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v0 (fun alt -> flush_wakeups (fun alt -> p1_c0_body v0 ctx cc alt) alt) alt) alt) alt
-(* body (head variables bound by either path) *)
-and p1_c0_body v0 (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v0 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 1:  qsort([V1|V0],V2,V3):-partition(V0,V1,V4,V6),qsort(V6,V5,V3),qsort(V4,V2,[V1|V5]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -257,16 +251,13 @@ and p3_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: [27,74,17,33,94,18,46,83,65,2,32,53,28,85,99,47,28,82,6,11,55,29,39,81,90,37,10,0,66,51,7,21,85,27,31,63,75,4,95,99,11,28,61,74,18,92,40,53,59,8] *)
   match Jit.match_ground a0 k5 with
   | Fail -> plFail alt | Slow -> p3_c0_slow a0 ctx cc alt | Ok ->
-  p3_c0_body ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k5 (fun alt -> flush_wakeups (fun alt -> p3_c0_body ctx cc alt) alt) alt
-(* body (head variables bound by either path) *)
-and p3_c0_body (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 k5 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "b6cc4a5a4e3df001b4aef2912f3b2998" (fun () ->
-  let batch = "b6cc4a5a4e3df001b4aef2912f3b2998" in
+let () = Jit.register "862842d7b55f85c40902fc15a598e474" (fun () ->
+  let batch = "862842d7b55f85c40902fc15a598e474" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

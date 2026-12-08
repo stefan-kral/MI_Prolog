@@ -1,12 +1,12 @@
-% jit: user:area/2  (batch b5bc63654fd9)
+% jit: user:area/2  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
-% jit: user:benchmark/2  (batch b5bc63654fd9)
+% jit: user:benchmark/2  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
 %   clause 0   query(V0)
 %                 => direct_call(p4)
-% jit: user:data/1  (batch b5bc63654fd9)
+% jit: user:data/1  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
-% jit: user:density/2  (batch b5bc63654fd9)
+% jit: user:density/2  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
 %   clause 0   pop(V1,V3)
 %                 => direct_call(p3)
@@ -14,9 +14,9 @@
 %                 => direct_call(p2)
 %   clause 0   V0 is V3*100//V2
 %                 => inline_is(general,unified)
-% jit: user:pop/2  (batch b5bc63654fd9)
+% jit: user:pop/2  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
-% jit: user:query/1  (batch b5bc63654fd9)
+% jit: user:query/1  (batch 0a86f3ba4a22)
 %   entry      => first_arg_indexing
 %   clause 0   density(V0,V1)
 %                 => direct_call(p0)

@@ -1,4 +1,4 @@
-% jit: user:benchmark/2  (batch a03650e0bf6a)
+% jit: user:benchmark/2  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 0   init(100,10,4,[[a,a,a,b,b,b,b,a,a,a,a,a,b,b,a,a,a],[a,a,b,b,b,b,a,a,[a,a],[b,b]],[a,a,a,b,[b,a],b,a,b,a]],V12)
 %                 => direct_call(p0)
@@ -6,19 +6,19 @@
 %                 => direct_call(p10)
 %   clause 0   investigate(V11,[[star(V3),V10,star(V2),V10,a,star(V3),a,star(V2),star(V3)],[star(V3),star(V2),star(V2),star(V3),[star(V3)],[star(V2)]],[V9,V4,star(V5),[b,a],star(V6),V7,V8]])
 %                 => direct_call(p13)
-% jit: user:data/1  (batch a03650e0bf6a)
+% jit: user:data/1  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
-% jit: user:fill/3  (batch a03650e0bf6a)
+% jit: user:fill/3  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   V3 is V0-1
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   fill(V3,V1,V2)
 %                 => direct_call(p2)
-% jit: user:get_pats/3  (batch a03650e0bf6a)
+% jit: user:get_pats/3  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 0   get_pats(V0,V1,V2,V1)
 %                 => direct_call(p1)
-% jit: user:get_pats/4  (batch a03650e0bf6a)
+% jit: user:get_pats/4  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   V5 is V0-1
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -26,11 +26,11 @@
 %                 => direct_call(p1)
 %   clause 2   get_pats(V0,V2,V1,V2)
 %                 => direct_call(p1)
-% jit: user:init/5  (batch a03650e0bf6a)
+% jit: user:init/5  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 0   init(V0,V1,V1,V2,V3,V4)
 %                 => direct_call(p9)
-% jit: user:init/6  (batch a03650e0bf6a)
+% jit: user:init/6  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   fill(V1,[],V10)
 %                 => direct_call(p2)
@@ -50,7 +50,7 @@
 %                 => inline_is(int_fast_path,unified)
 %   clause 1   init(V7,V8,V2,V3,V4,V5)
 %                 => direct_call(p9)
-% jit: user:investigate/2  (batch a03650e0bf6a)
+% jit: user:investigate/2  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   property(V2,pattern,V3)
 %                 => direct_call(p7)
@@ -58,7 +58,7 @@
 %                 => direct_call(p4)
 %   clause 1   investigate(V1,V0)
 %                 => direct_call(p13)
-% jit: user:match/2  (batch a03650e0bf6a)
+% jit: user:match/2  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   var(V1)
 %                 => inline_test
@@ -82,19 +82,19 @@
 %                 => direct_call(p8)
 %   clause 3   match(V2,V0)
 %                 => direct_call(p8)
-% jit: user:p_investigate/2  (batch a03650e0bf6a)
+% jit: user:p_investigate/2  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   p_match(V0,V2)
 %                 => direct_call(p6)
 %   clause 1   p_investigate(V1,V0)
 %                 => direct_call(p4)
-% jit: user:p_match/2  (batch a03650e0bf6a)
+% jit: user:p_match/2  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   match(V0,V2)
 %                 => direct_call(p8)
 %   clause 1   p_match(V1,V0)
 %                 => direct_call(p6)
-% jit: user:property/3  (batch a03650e0bf6a)
+% jit: user:property/3  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   functor(V1,V2,V4)
 %                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
@@ -102,7 +102,7 @@
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
 %   clause 2   property(V0,V2,V3)
 %                 => direct_call(p7)
-% jit: user:randomize/3  (batch a03650e0bf6a)
+% jit: user:randomize/3  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   length(V0,V7)
 %                 => generic_call
@@ -114,7 +114,7 @@
 %                 => direct_call(p3)
 %   clause 1   randomize(V4,V1,V5)
 %                 => direct_call(p10)
-% jit: user:split/4  (batch a03650e0bf6a)
+% jit: user:split/4  (batch e6764e754cbb)
 %   entry      => first_arg_indexing
 %   clause 1   V5 is V0-1
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence

@@ -1,10 +1,10 @@
-% jit: user:benchmark/2  (batch b6cc4a5a4e3d)
+% jit: user:benchmark/2  (batch 862842d7b55f)
 %   entry      => first_arg_indexing
 %   clause 0   qsort(V1,V0,[])
 %                 => direct_call(p1)
-% jit: user:data/1  (batch b6cc4a5a4e3d)
+% jit: user:data/1  (batch 862842d7b55f)
 %   entry      => first_arg_indexing
-% jit: user:partition/4  (batch b6cc4a5a4e3d)
+% jit: user:partition/4  (batch 862842d7b55f)
 %   entry      => first_arg_indexing
 %   clause 1   V1=<V2
 %                 => inline_compare(int_fast_path)
@@ -12,7 +12,7 @@
 %                 => direct_call(p0)
 %   clause 2   partition(V0,V2,V3,V4)
 %                 => direct_call(p0)
-% jit: user:qsort/3  (batch b6cc4a5a4e3d)
+% jit: user:qsort/3  (batch 862842d7b55f)
 %   entry      => first_arg_indexing
 %   clause 1   partition(V0,V1,V4,V6)
 %                 => direct_call(p0)

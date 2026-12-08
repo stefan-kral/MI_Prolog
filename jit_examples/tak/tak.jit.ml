@@ -161,16 +161,13 @@ and p1_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: triple(18,12,6) *)
   match Jit.match_ground a0 k2 with
   | Fail -> plFail alt | Slow -> p1_c0_slow a0 ctx cc alt | Ok ->
-  p1_c0_body ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k2 (fun alt -> flush_wakeups (fun alt -> p1_c0_body ctx cc alt) alt) alt
-(* body (head variables bound by either path) *)
-and p1_c0_body (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "d455fbf43b1e36b34237b6635c604ca4" (fun () ->
-  let batch = "d455fbf43b1e36b34237b6635c604ca4" in
+let () = Jit.register "faa317929948582ae0d083eab22b6bbe" (fun () ->
+  let batch = "faa317929948582ae0d083eab22b6bbe" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

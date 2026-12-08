@@ -33,13 +33,10 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: [] *)
   match Jit.match_atomic a1 Jit.nil with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 ctx cc alt | Ok ->
-  p0_c0_body ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p0_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> flush_wakeups (fun alt -> p0_c0_body ctx cc alt) alt) alt) alt
-(* body (head variables bound by either path) *)
-and p0_c0_body (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  nreverse([V2|V1],V0):-nreverse(V1,V3),append(V3,[V2],V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -122,16 +119,13 @@ and p2_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30] *)
   match Jit.match_ground a0 k3 with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 ctx cc alt | Ok ->
-  p2_c0_body ctx cc alt
+  cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k3 (fun alt -> flush_wakeups (fun alt -> p2_c0_body ctx cc alt) alt) alt
-(* body (head variables bound by either path) *)
-and p2_c0_body (ctx:pl_context) cc alt =
-  cc alt
+  Jit.unify a0 k3 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "e3c0031a1bb6f9b2e4ef499cad656f74" (fun () ->
-  let batch = "e3c0031a1bb6f9b2e4ef499cad656f74" in
+let () = Jit.register "05b33ced7600c7e6ac7a9cd89299ab59" (fun () ->
+  let batch = "05b33ced7600c7e6ac7a9cd89299ab59" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

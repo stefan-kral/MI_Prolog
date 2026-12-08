@@ -1131,6 +1131,10 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
       cname (if hparams = "" then "" else hparams ^ " ")
       (if body_vars = "" then "" else body_vars ^ "\n  ") body_s in
   let call_body = Printf.sprintf "%s_body %s%sctx cc alt" cname hparams (if hparams = "" then "" else " ") in
+  (* a fact (body `cc alt'): both paths continue directly, no body function *)
+  let trivial = body_s = "cc alt" && body_vars = "" in
+  let body_fn = if trivial then "" else body_fn
+  and call_body = if trivial then "cc alt" else call_body in
   (* fast path: one step per head argument *)
   let bound = Stdlib.Hashtbl.create 8 in
   let slow_call = Printf.sprintf "%s_slow %s%sctx cc alt" cname params (if params = "" then "" else " ") in
@@ -1152,7 +1156,8 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
                     (fun (i,b) acc -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
-                    unifs (Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
+                    unifs (if trivial then "flush_wakeups cc alt"
+                     else Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
   let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in
   let slow =
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
