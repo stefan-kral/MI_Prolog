@@ -467,7 +467,8 @@ let rec is_ground t =
    static data -- nothing to allocate or compute when the plugin is loaded,
    and equal literals (and equal subterms) are shared within the compilation
    unit.  So: integers as (Z.of_int n), floats as exact hexadecimal literals,
-   lists as nested `Cons, arguments of arity >= 3 as a tuple (an immutable
+   proper lists as `List (X1, [X2; ...]), partial ones as nested `Cons,
+   arguments of arity >= 3 as a tuple (an immutable
    block, laid out exactly as the array; Obj.magic is %identity).  The
    representation is the one pl_callable / cons_chain build.  Only a big
    integer or a non-finite float is computed at load time (a hoisted
@@ -486,13 +487,20 @@ let rec ground_expr g t : string =
        | #is_CONS as c -> items (head_of_CONS c :: acc) (tail_of_CONS c)
        | t             -> (Stdlib.List.rev acc, t) in
      let (xs, tl) = items [] (c :> plTerm) in
+     (match xs, pl_deref tl with
+      | x :: rest, `Nil _ ->
+         (* a proper list: the engine's compact form `List (X1, [X2; ...; Xn])
+            (as Jit.cons builds it; the list built-ins are fastest on it) *)
+         Printf.sprintf "(`List (%s, [%s]) : plTerm)" (ground_expr g x)
+           (Stdlib.String.concat "; " (Stdlib.List.map (ground_expr g) rest))
+      | _ ->
      let b = Stdlib.Buffer.create 256 in
      Stdlib.Buffer.add_char b '(';
      Stdlib.List.iter (fun x -> Printf.bprintf b "`Cons (%s, " (ground_expr g x)) xs;
      Stdlib.Buffer.add_string b (ground_expr g tl);
      Stdlib.List.iter (fun _ -> Stdlib.Buffer.add_char b ')') xs;
      Stdlib.Buffer.add_string b " : plTerm)";
-     Stdlib.Buffer.contents b
+     Stdlib.Buffer.contents b)
   | #is_compound as c ->
      let (f,args,n) = functor_and_args_and_arity_of_callable (c :> is_callable) in
      let a = Stdlib.Array.map (ground_expr g) args in

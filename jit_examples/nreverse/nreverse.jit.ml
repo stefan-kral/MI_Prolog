@@ -3,7 +3,7 @@ open MI_Pl
 open Jit.Status
 let m1 = Jit.module_ "user"
 (* [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25 ... *)
-let k3 : plTerm = (`Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), `Cons ((`Int (Z.of_int (3)) : plTerm), `Cons ((`Int (Z.of_int (4)) : plTerm), `Cons ((`Int (Z.of_int (5)) : plTerm), `Cons ((`Int (Z.of_int (6)) : plTerm), `Cons ((`Int (Z.of_int (7)) : plTerm), `Cons ((`Int (Z.of_int (8)) : plTerm), `Cons ((`Int (Z.of_int (9)) : plTerm), `Cons ((`Int (Z.of_int (10)) : plTerm), `Cons ((`Int (Z.of_int (11)) : plTerm), `Cons ((`Int (Z.of_int (12)) : plTerm), `Cons ((`Int (Z.of_int (13)) : plTerm), `Cons ((`Int (Z.of_int (14)) : plTerm), `Cons ((`Int (Z.of_int (15)) : plTerm), `Cons ((`Int (Z.of_int (16)) : plTerm), `Cons ((`Int (Z.of_int (17)) : plTerm), `Cons ((`Int (Z.of_int (18)) : plTerm), `Cons ((`Int (Z.of_int (19)) : plTerm), `Cons ((`Int (Z.of_int (20)) : plTerm), `Cons ((`Int (Z.of_int (21)) : plTerm), `Cons ((`Int (Z.of_int (22)) : plTerm), `Cons ((`Int (Z.of_int (23)) : plTerm), `Cons ((`Int (Z.of_int (24)) : plTerm), `Cons ((`Int (Z.of_int (25)) : plTerm), `Cons ((`Int (Z.of_int (26)) : plTerm), `Cons ((`Int (Z.of_int (27)) : plTerm), `Cons ((`Int (Z.of_int (28)) : plTerm), `Cons ((`Int (Z.of_int (29)) : plTerm), `Cons ((`Int (Z.of_int (30)) : plTerm), (`Nil () : plTerm))))))))))))))))))))))))))))))) : plTerm)
+let k3 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm); (`Int (Z.of_int (10)) : plTerm); (`Int (Z.of_int (11)) : plTerm); (`Int (Z.of_int (12)) : plTerm); (`Int (Z.of_int (13)) : plTerm); (`Int (Z.of_int (14)) : plTerm); (`Int (Z.of_int (15)) : plTerm); (`Int (Z.of_int (16)) : plTerm); (`Int (Z.of_int (17)) : plTerm); (`Int (Z.of_int (18)) : plTerm); (`Int (Z.of_int (19)) : plTerm); (`Int (Z.of_int (20)) : plTerm); (`Int (Z.of_int (21)) : plTerm); (`Int (Z.of_int (22)) : plTerm); (`Int (Z.of_int (23)) : plTerm); (`Int (Z.of_int (24)) : plTerm); (`Int (Z.of_int (25)) : plTerm); (`Int (Z.of_int (26)) : plTerm); (`Int (Z.of_int (27)) : plTerm); (`Int (Z.of_int (28)) : plTerm); (`Int (Z.of_int (29)) : plTerm); (`Int (Z.of_int (30)) : plTerm)]) : plTerm)
 
 
 
@@ -204,8 +204,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
 and p3_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "c4e8e6feedc0bc158dfc8997aefaa822" (fun () ->
-  let batch = "c4e8e6feedc0bc158dfc8997aefaa822" in
+let () = Jit.register "5632abb2f4c63303af143c448cb48f2a" (fun () ->
+  let batch = "5632abb2f4c63303af143c448cb48f2a" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "concatenate" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

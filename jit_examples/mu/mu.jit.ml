@@ -4,16 +4,16 @@ open Jit.Status
 let m8 = Jit.module_ "user"
 let r15 = Jit.find_ref "user" "length" 2
 (* [i] *)
-let k16 : plTerm = (`Cons ((`Atom "i" : plTerm), (`Nil () : plTerm)) : plTerm)
+let k16 : plTerm = (`List ((`Atom "i" : plTerm), []) : plTerm)
 (* [i,u] *)
-let k17 : plTerm = (`Cons ((`Atom "i" : plTerm), `Cons ((`Atom "u" : plTerm), (`Nil () : plTerm))) : plTerm)
+let k17 : plTerm = (`List ((`Atom "i" : plTerm), [(`Atom "u" : plTerm)]) : plTerm)
 (* [m,i] *)
-let k19 : plTerm = (`Cons ((`Atom "m" : plTerm), `Cons ((`Atom "i" : plTerm), (`Nil () : plTerm))) : plTerm)
+let k19 : plTerm = (`List ((`Atom "m" : plTerm), [(`Atom "i" : plTerm)]) : plTerm)
 (* [[a,m,i]] *)
-let k20 : plTerm = (`Cons ((`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "m" : plTerm), `Cons ((`Atom "i" : plTerm), (`Nil () : plTerm)))) : plTerm), (`Nil () : plTerm)) : plTerm)
+let k20 : plTerm = (`List ((`List ((`Atom "a" : plTerm), [(`Atom "m" : plTerm); (`Atom "i" : plTerm)]) : plTerm), []) : plTerm)
 let o21 = Jit.op2 "-"
 (* [m,u,i,i,u] *)
-let k25 : plTerm = (`Cons ((`Atom "m" : plTerm), `Cons ((`Atom "u" : plTerm), `Cons ((`Atom "i" : plTerm), `Cons ((`Atom "i" : plTerm), `Cons ((`Atom "u" : plTerm), (`Nil () : plTerm)))))) : plTerm)
+let k25 : plTerm = (`List ((`Atom "m" : plTerm), [(`Atom "u" : plTerm); (`Atom "i" : plTerm); (`Atom "i" : plTerm); (`Atom "u" : plTerm)]) : plTerm)
 
 
 
@@ -648,8 +648,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "9a08220481e6ddbaadc93714cf59b823" (fun () ->
-  let batch = "9a08220481e6ddbaadc93714cf59b823" in
+let () = Jit.register "8aefa5680ce9ea7b4003e92fc51d0d59" (fun () ->
+  let batch = "8aefa5680ce9ea7b4003e92fc51d0d59" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

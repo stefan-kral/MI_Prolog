@@ -1059,8 +1059,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
 and p9_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "1c7c714d687638888928ed511cd5eac1" (fun () ->
-  let batch = "1c7c714d687638888928ed511cd5eac1" in
+let () = Jit.register "ec9f73f9ba381edf87a24c176547c115" (fun () ->
+  let batch = "ec9f73f9ba381edf87a24c176547c115" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

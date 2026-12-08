@@ -14,7 +14,7 @@ let k11 : plTerm = (`Compound2 ("/", (`Atom "qsort" : plTerm), (`Int (Z.of_int (
 (* main/0 *)
 let k12 : plTerm = (`Compound2 ("/", (`Atom "main" : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm)
 (* [1,2] *)
-let k13 : plTerm = (`Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), (`Nil () : plTerm))) : plTerm)
+let k13 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm)]) : plTerm)
 (* main:-true *)
 let k14 : plTerm = (`Compound2 (":-", (`Atom "main" : plTerm), (`Atom "true" : plTerm)) : plTerm)
 let o18 = Jit.op2 "+"
@@ -5622,8 +5622,8 @@ and p50_c0_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p52 ((`Int (Z.of_int (1)) : plTerm)) (v0) (v5) (v4) (v3) ((`Atom "true" : plTerm)) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (* jit: functor(V4,V1,V0) => positional(plSx__functor_3) -- no functional form fits (outputs must be first occurrences) *)
       (if plSx__functor_3 (v4) (v1) (v0) (ctx_in m1 ctx) alt then (match !pending_wakeups with [] -> kk49 alt | _ -> flush_wakeups kk49 alt) else plFail alt))
 
-let () = Jit.register "dc1f6cada84e1fcb91c92f8bcfd0e3b6" (fun () ->
-  let batch = "dc1f6cada84e1fcb91c92f8bcfd0e3b6" in
+let () = Jit.register "b3474d1bf922137827ba0b22a8ced6f3" (fun () ->
+  let batch = "b3474d1bf922137827ba0b22a8ced6f3" in
   Jit.install batch "user" "make_key" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "analyze_closure" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

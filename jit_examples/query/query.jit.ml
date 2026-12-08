@@ -1134,8 +1134,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
 and p5_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "2e8d404560a7e678f4e1fa016bd20a13" (fun () ->
-  let batch = "2e8d404560a7e678f4e1fa016bd20a13" in
+let () = Jit.register "b5bc63654fd9ddfd0ff00ef559c53d97" (fun () ->
+  let batch = "b5bc63654fd9ddfd0ff00ef559c53d97" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -6,9 +6,9 @@ let o2 = Jit.op2 "-"
 (* dummy([]) *)
 let k5 : plTerm = (`Compound1 ("dummy", (`Nil () : plTerm)) : plTerm)
 (* [b,a] *)
-let k7 : plTerm = (`Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), (`Nil () : plTerm))) : plTerm)
+let k7 : plTerm = (`List ((`Atom "b" : plTerm), [(`Atom "a" : plTerm)]) : plTerm)
 (* [[a,a,a,b,b,b,b,a,a,a,a,a,b,b,a,a,a],[a,a,b,b,b,b,a,a,[a,a],[b,b]] ... *)
-let k8 : plTerm = (`Cons ((`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), (`Nil () : plTerm)))))))))))))))))) : plTerm), `Cons ((`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), (`Nil () : plTerm))) : plTerm), `Cons ((`Cons ((`Atom "b" : plTerm), `Cons ((`Atom "b" : plTerm), (`Nil () : plTerm))) : plTerm), (`Nil () : plTerm))))))))))) : plTerm), `Cons ((`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), (`Nil () : plTerm))) : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "a" : plTerm), (`Nil () : plTerm)))))))))) : plTerm), (`Nil () : plTerm)))) : plTerm)
+let k8 : plTerm = (`List ((`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm)]) : plTerm), [(`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm)]) : plTerm); (`List ((`Atom "b" : plTerm), [(`Atom "b" : plTerm)]) : plTerm)]) : plTerm); (`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`List ((`Atom "b" : plTerm), [(`Atom "a" : plTerm)]) : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm)]) : plTerm)]) : plTerm)
 let r10 = Jit.find_ref "user" "arg" 3
 let r13 = Jit.find_ref "user" "append" 3
 let o20 = Jit.op2 "mod"
@@ -1053,8 +1053,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
 and p12_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "62d81dadb2b9c2cd65582aebcede0afe" (fun () ->
-  let batch = "62d81dadb2b9c2cd65582aebcede0afe" in
+let () = Jit.register "a03650e0bf6ad2bb02f692b6cd9c068c" (fun () ->
+  let batch = "a03650e0bf6ad2bb02f692b6cd9c068c" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

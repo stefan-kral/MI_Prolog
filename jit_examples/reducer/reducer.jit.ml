@@ -10,16 +10,16 @@ let o6 = Jit.op2 "mod"
 let o17 = Jit.op1 "-"
 let r29 = Jit.find_ref "user" "atomic" 1
 (* [+,-,*,//,mod] *)
-let k99 : plTerm = (`Cons ((`Atom "+" : plTerm), `Cons ((`Atom "-" : plTerm), `Cons ((`Atom "*" : plTerm), `Cons ((`Atom "//" : plTerm), `Cons ((`Atom "mod" : plTerm), (`Nil () : plTerm)))))) : plTerm)
+let k99 : plTerm = (`List ((`Atom "+" : plTerm), [(`Atom "-" : plTerm); (`Atom "*" : plTerm); (`Atom "//" : plTerm); (`Atom "mod" : plTerm)]) : plTerm)
 let r100 = Jit.find_ref "user" "member" 2
 (* [<,>,=<,>=,=\=,=:=] *)
-let k104 : plTerm = (`Cons ((`Atom "<" : plTerm), `Cons ((`Atom ">" : plTerm), `Cons ((`Atom "=<" : plTerm), `Cons ((`Atom ">=" : plTerm), `Cons ((`Atom "=\\=" : plTerm), `Cons ((`Atom "=:=" : plTerm), (`Nil () : plTerm))))))) : plTerm)
+let k104 : plTerm = (`List ((`Atom "<" : plTerm), [(`Atom ">" : plTerm); (`Atom "=<" : plTerm); (`Atom ">=" : plTerm); (`Atom "=\\=" : plTerm); (`Atom "=:=" : plTerm)]) : plTerm)
 (* [-] *)
-let k111 : plTerm = (`Cons ((`Atom "-" : plTerm), (`Nil () : plTerm)) : plTerm)
+let k111 : plTerm = (`List ((`Atom "-" : plTerm), []) : plTerm)
 (* [[]] *)
-let k116 : plTerm = (`Cons ((`Nil () : plTerm), (`Nil () : plTerm)) : plTerm)
+let k116 : plTerm = (`List ((`Nil () : plTerm), []) : plTerm)
 (* [fac(3),quick([3,1,2])] *)
-let k173 : plTerm = (`Cons ((`Compound1 ("fac", (`Int (Z.of_int (3)) : plTerm)) : plTerm), `Cons ((`Compound1 ("quick", (`Cons ((`Int (Z.of_int (3)) : plTerm), `Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), (`Nil () : plTerm)))) : plTerm)) : plTerm), (`Nil () : plTerm))) : plTerm)
+let k173 : plTerm = (`List ((`Compound1 ("fac", (`Int (Z.of_int (3)) : plTerm)) : plTerm), [(`Compound1 ("quick", (`List ((`Int (Z.of_int (3)) : plTerm), [(`Int (Z.of_int (1)) : plTerm); (`Int (Z.of_int (2)) : plTerm)]) : plTerm)) : plTerm)]) : plTerm)
 
 
 
@@ -5066,8 +5066,8 @@ and p36_c0_slow a0 (ctx:pl_context) cc alt =
 and p36_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "8c20dde720912656143255c06949484b" (fun () ->
-  let batch = "8c20dde720912656143255c06949484b" in
+let () = Jit.register "191d6632b6c7d4e2cd4c22fb3535556c" (fun () ->
+  let batch = "191d6632b6c7d4e2cd4c22fb3535556c" in
   Jit.install batch "user" "currylist" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "intersectv_list" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "notinv" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

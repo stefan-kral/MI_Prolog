@@ -6,7 +6,7 @@ let o2 = Jit.op2 "+"
 let r11 = Jit.find_ref "user" "name" 2
 let r12 = Jit.find_ref "user" "append" 3
 (* ['A'] *)
-let k26 : plTerm = (`Cons ((`Atom "A" : plTerm), (`Nil () : plTerm)) : plTerm)
+let k26 : plTerm = (`List ((`Atom "A" : plTerm), []) : plTerm)
 let r32 = Jit.find_ref "user" "sort" 2
 (* !,fail *)
 let k48 : plTerm = (`Compound2 (",", (`Atom "!" : plTerm), (`Atom "fail" : plTerm)) : plTerm)
@@ -2233,8 +2233,8 @@ and p26_c0_slow a0 (ctx:pl_context) cc alt =
 and p26_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "fe05912281f20f25aa1c7123266d4d05" (fun () ->
-  let batch = "fe05912281f20f25aa1c7123266d4d05" in
+let () = Jit.register "68ccb581c74d7f50137754d0f21ff582" (fun () ->
+  let batch = "68ccb581c74d7f50137754d0f21ff582" in
   Jit.install batch "user" "intersect_vars" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "extract_disj" 7 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);

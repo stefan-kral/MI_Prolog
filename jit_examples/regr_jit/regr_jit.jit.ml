@@ -5,10 +5,10 @@ let o4 = Jit.op2 "//"
 let m5 = Jit.module_ "user"
 let o10 = Jit.op2 "-"
 (* [1,2,3] *)
-let k13 : plTerm = (`Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), `Cons ((`Int (Z.of_int (3)) : plTerm), (`Nil () : plTerm)))) : plTerm)
+let k13 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm)]) : plTerm)
 let r14 = Jit.find_ref "user" "member" 2
 (* [a,b,c] *)
-let k22 : plTerm = (`Cons ((`Atom "a" : plTerm), `Cons ((`Atom "b" : plTerm), `Cons ((`Atom "c" : plTerm), (`Nil () : plTerm)))) : plTerm)
+let k22 : plTerm = (`List ((`Atom "a" : plTerm), [(`Atom "b" : plTerm); (`Atom "c" : plTerm)]) : plTerm)
 let r27 = Jit.find_ref "user" "freeze" 2
 let r31 = Jit.find_ref "user" "length" 2
 let k32 : Z.t = (Z.of_string "123456789012345678901234567890")
@@ -1325,8 +1325,8 @@ and p26_c0_body v0 (ctx:pl_context) cc alt =
       (if pl_unify v0 (`Int (Z.of_int (2)) : plTerm) ctx alt then cc alt else plFail alt))) alt in (* jit: V0=1 => inline_unify *)
       (if pl_unify v0 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "18e94b0a4cb83b5f1ed043aec330de47" (fun () ->
-  let batch = "18e94b0a4cb83b5f1ed043aec330de47" in
+let () = Jit.register "1dac44c76b3822d40106f47f181859e6" (fun () ->
+  let batch = "1dac44c76b3822d40106f47f181859e6" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

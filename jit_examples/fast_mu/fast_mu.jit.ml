@@ -7,14 +7,14 @@ let o5 = Jit.op2 "/\\"
 let o6 = Jit.op2 "-"
 let m8 = Jit.module_ "user"
 (* [i] *)
-let k11 : plTerm = (`Cons ((`Atom "i" : plTerm), (`Nil () : plTerm)) : plTerm)
+let k11 : plTerm = (`List ((`Atom "i" : plTerm), []) : plTerm)
 (* [i,u] *)
-let k12 : plTerm = (`Cons ((`Atom "i" : plTerm), `Cons ((`Atom "u" : plTerm), (`Nil () : plTerm))) : plTerm)
+let k12 : plTerm = (`List ((`Atom "i" : plTerm), [(`Atom "u" : plTerm)]) : plTerm)
 (* [m,i] *)
-let k33 : plTerm = (`Cons ((`Atom "m" : plTerm), `Cons ((`Atom "i" : plTerm), (`Nil () : plTerm))) : plTerm)
+let k33 : plTerm = (`List ((`Atom "m" : plTerm), [(`Atom "i" : plTerm)]) : plTerm)
 let r34 = Jit.find_ref "user" "length" 2
 (* [m,u,i,i,u] *)
-let k35 : plTerm = (`Cons ((`Atom "m" : plTerm), `Cons ((`Atom "u" : plTerm), `Cons ((`Atom "i" : plTerm), `Cons ((`Atom "i" : plTerm), `Cons ((`Atom "u" : plTerm), (`Nil () : plTerm)))))) : plTerm)
+let k35 : plTerm = (`List ((`Atom "m" : plTerm), [(`Atom "u" : plTerm); (`Atom "i" : plTerm); (`Atom "i" : plTerm); (`Atom "u" : plTerm)]) : plTerm)
 
 
 
@@ -771,8 +771,8 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "8744b44c096019a5dd52ad9ec743f850" (fun () ->
-  let batch = "8744b44c096019a5dd52ad9ec743f850" in
+let () = Jit.register "7c6f82b19aeaf3c27ec491fede796c46" (fun () ->
+  let batch = "7c6f82b19aeaf3c27ec491fede796c46" in
   Jit.install batch "user" "lower_bound" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 11 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) ctx cc alt);

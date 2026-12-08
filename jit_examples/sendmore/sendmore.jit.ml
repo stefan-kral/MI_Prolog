@@ -634,8 +634,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
 and p4_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "baff2481dfb22ad99275ed6562ec7a39" (fun () ->
-  let batch = "baff2481dfb22ad99275ed6562ec7a39" in
+let () = Jit.register "8093b23222927dd07c7d4bdd53436a03" (fun () ->
+  let batch = "8093b23222927dd07c7d4bdd53436a03" in
   Jit.install batch "user" "sumdigit" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "leftdigit" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

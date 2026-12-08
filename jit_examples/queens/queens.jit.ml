@@ -5,7 +5,7 @@ let m1 = Jit.module_ "user"
 let r2 = Jit.find_ref "user" "same_length" 2
 let o4 = Jit.op2 "+"
 (* [1,2,3,4,5,6,7,8,9] *)
-let k5 : plTerm = (`Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), `Cons ((`Int (Z.of_int (3)) : plTerm), `Cons ((`Int (Z.of_int (4)) : plTerm), `Cons ((`Int (Z.of_int (5)) : plTerm), `Cons ((`Int (Z.of_int (6)) : plTerm), `Cons ((`Int (Z.of_int (7)) : plTerm), `Cons ((`Int (Z.of_int (8)) : plTerm), `Cons ((`Int (Z.of_int (9)) : plTerm), (`Nil () : plTerm)))))))))) : plTerm)
+let k5 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm)]) : plTerm)
 let r7 = Jit.find_ref "user" "freeze" 2
 let o9 = Jit.op1 "abs"
 let o10 = Jit.op2 "-"
@@ -420,8 +420,8 @@ and p6_c0_slow a0 (ctx:pl_context) cc alt =
 and p6_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "46aa36ca841a6aab651c857ca03090aa" (fun () ->
-  let batch = "46aa36ca841a6aab651c857ca03090aa" in
+let () = Jit.register "7a3140fbb8029756fa52de21403f6939" (fun () ->
+  let batch = "7a3140fbb8029756fa52de21403f6939" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

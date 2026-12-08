@@ -7,7 +7,7 @@ let r10 = Jit.find_ref "user" "var" 1
 let o34 = Jit.op1 "-"
 let o61 = Jit.op2 "+"
 (* [h-1] *)
-let k97 : plTerm = (`Cons ((`Pair ((`Atom "h" : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm), (`Nil () : plTerm)) : plTerm)
+let k97 : plTerm = (`List ((`Pair ((`Atom "h" : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm), []) : plTerm)
 (* add(1,h) *)
 let k98 : plTerm = (`Compound2 ("add", (`Int (Z.of_int (1)) : plTerm), (`Atom "h" : plTerm)) : plTerm)
 (* tvar^h *)
@@ -2989,8 +2989,8 @@ and p27_c0_slow a0 (ctx:pl_context) cc alt =
 and p27_c0_body v0 (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "e97996ec4c694077ccf0c0af48052bee" (fun () ->
-  let batch = "e97996ec4c694077ccf0c0af48052bee" in
+let () = Jit.register "3ddb5bff13bf739063305462edc41ec9" (fun () ->
+  let batch = "3ddb5bff13bf739063305462edc41ec9" in
   Jit.install batch "user" "in_2" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "init" 8 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) ctx cc alt);
   Jit.install batch "user" "in" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
