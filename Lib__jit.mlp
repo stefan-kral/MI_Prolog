@@ -843,8 +843,8 @@ let pure_test f (args : string array) =
   | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
     | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
      Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
-  | ("==" | "\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
-     let rel = match f with "==" -> "=" | "\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
+  | ("==" | "\\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
+     let rel = match f with "==" -> "=" | "\\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
                           | "@=<" -> "<=" | _ -> ">=" in
      Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
   | _ -> None
