@@ -19,12 +19,6 @@ module Lib__lists : sig
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(lists);;
-(*
-  goal_expansion(append(Xs,Ys,Zs),_,_,append_item(Xs,[E],Zs), _) :-
-    nonvar(Ys),
-    Ys = [_|Ys0],
-    Ys0 == [].
-*)
 
   (*  correspond/4  __________________________________________________________________________  *)
   let get_unify_for (x:plTerm) =     (*  pick proper unify-procedure, based on the type of `x`  *)
