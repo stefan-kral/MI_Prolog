@@ -1325,20 +1325,25 @@ let gen_pred g (p:pred) =
             (Stdlib.String.concat " | " (Stdlib.List.map (fun (f,n) ->
                  Printf.sprintf "(%S, %d) -> %s" f n (try_ (pick (( = ) (CFun(f,n)))))) funs))
             (try_ any_only) in
-      let cons_case =
+      (* a list: with a variant _k among the candidates, one arm per
+         representation, head and tail taken from the pattern (no second
+         match in head_of_CONS / tail_of_CONS) *)
+      let cons_arms =
         let cands = pick (( = ) CCons) in
-        let code = try_ ~known:`Cons cands in
-        if Stdlib.List.exists (fun ((_,_,vk),_) -> vk = `Cons) cands
-        then Printf.sprintf "(let ah = head_of_CONS c and at = tail_of_CONS c in %s)" code
-        else try_ cands in
+        if Stdlib.List.exists (fun ((_,_,vk),_) -> vk = `Cons) cands then
+          let code = try_ ~known:`Cons cands in
+          [ "`Cons (ah, at)", code;
+            "`List (ah, xs)", Printf.sprintf "(let at = plList_of_list xs in %s)" code;
+            "#is_Chars as c", Printf.sprintf "(let ah = head_of_Chars c and at = tail_of_Chars c in %s)" code ]
+        else [ "#is_CONS", try_ cands ] in
       (* arms that do what the default does are left out *)
       let default = try_ any_only in
       let arms = [ "#is_var", try_ (Stdlib.List.map fst cls);
-                   "`Nil _", try_ ~known:`Atomic (pick (( = ) CNil));
-                   "#is_CONS as c", cons_case;
-                   "`Atom s", atom_case;
-                   "`Int z", int_case;
-                   "#is_compound as c", fun_case ] in
+                   "`Nil _", try_ ~known:`Atomic (pick (( = ) CNil)) ]
+                 @ cons_arms
+                 @ [ "`Atom s", atom_case;
+                     "`Int z", int_case;
+                     "#is_compound as c", fun_case ] in
       Printf.sprintf "match pl_deref a0 with\n%s  | _ -> %s"
         (Stdlib.String.concat "" (Stdlib.List.filter_map (fun (pat, code) ->
              if code = default then None else Some (Printf.sprintf "  | %s -> %s\n" pat code)) arms))

@@ -22,7 +22,9 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p0_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p0_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p0_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p0_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p0_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  nreverse([],[]). *)
@@ -130,7 +132,9 @@ let rec p2 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p2_c0 a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p2_c0_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p2_c0_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p2_c0_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p2_c0_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  data([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]). *)
@@ -156,8 +160,8 @@ and p2_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p2_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k3 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "2b3608bda79f20cd2f560b771e465771" (fun () ->
-  let batch = "2b3608bda79f20cd2f560b771e465771" in
+let () = Jit.register "2351376032c676704dd68886be0b6754" (fun () ->
+  let batch = "2351376032c676704dd68886be0b6754" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -46,7 +46,9 @@ let rec p7 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p7_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1 a0 a1 ctx cc alt) alt)
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p7_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p7_c1_k a0 ah at a1 ctx cc alt) alt))
+  | `Cons (ah, at) -> p7_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p7_c1_k a0 ah at a1 ctx cc alt) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p7_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p7_c1_k a0 ah at a1 ctx cc alt) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p7_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p7_c1_k a0 ah at a1 ctx cc alt) alt))
   | _ -> plFail alt
 
 (* clause 0:  includes([V0|V1],V0):-!. *)
@@ -1229,8 +1231,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "4ca2fb5b3c3a2a72f6ba7a752ac2e934" (fun () ->
-  let batch = "4ca2fb5b3c3a2a72f6ba7a752ac2e934" in
+let () = Jit.register "2a14fb365fb19149cd8314d583168158" (fun () ->
+  let batch = "2a14fb365fb19149cd8314d583168158" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

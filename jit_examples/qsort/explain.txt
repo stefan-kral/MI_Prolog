@@ -1,11 +1,11 @@
-% jit: user:benchmark/2  (batch 84465fad572a)
+% jit: user:benchmark/2  (batch 6aefde0ad8bb)
 %   entry      => first_arg_indexing
 %   clause 0   qsort(V1,V0,[])
 %                 => direct_call(p1)
-% jit: user:data/1  (batch 84465fad572a)
+% jit: user:data/1  (batch 6aefde0ad8bb)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:partition/4  (batch 84465fad572a)
+% jit: user:partition/4  (batch 6aefde0ad8bb)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -16,7 +16,7 @@
 %   clause 2   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 2   partition(V0,V2,V3,V4)
 %                 => direct_call(p0)
-% jit: user:qsort/3  (batch 84465fad572a)
+% jit: user:qsort/3  (batch 6aefde0ad8bb)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref

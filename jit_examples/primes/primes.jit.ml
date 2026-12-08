@@ -120,7 +120,9 @@ let rec p3 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p3_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p3_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p3_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p3_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p3_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p3_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  sift([],[]). *)
@@ -376,8 +378,8 @@ and p4_c0_k a0 (ctx:pl_context) cc alt =
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 (`Int (Z.of_int (98)) : plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "dae39934afc91e8fb1efdac183d54c5a" (fun () ->
-  let batch = "dae39934afc91e8fb1efdac183d54c5a" in
+let () = Jit.register "35961f9b97a55ce02f9db62d5996d162" (fun () ->
+  let batch = "35961f9b97a55ce02f9db62d5996d162" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

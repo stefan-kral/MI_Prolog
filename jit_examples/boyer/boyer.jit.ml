@@ -6029,8 +6029,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (if pl_unify v4 k557 ctx alt then (match !pending_wakeups with [] -> kk558 alt | _ -> flush_wakeups kk558 alt) else plFail alt))) in (* jit: V1=f(plus(plus(a,b),plus(c,zero))) => inline_unify *)
       (if pl_unify v1 k559 ctx alt then (match !pending_wakeups with [] -> kk560 alt | _ -> flush_wakeups kk560 alt) else plFail alt))
 
-let () = Jit.register "dca8d56969f94a00c120624a5847f37a" (fun () ->
-  let batch = "dca8d56969f94a00c120624a5847f37a" in
+let () = Jit.register "362ca5fdb2694e8d07c6380f0c843fd5" (fun () ->
+  let batch = "362ca5fdb2694e8d07c6380f0c843fd5" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

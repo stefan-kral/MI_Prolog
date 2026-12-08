@@ -312,7 +312,9 @@ let rec p6 a0 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p6_c0 a0 ctx cc (plPushAlt (fun alt -> p6_c1 a0 ctx cc alt) alt)
   | `Nil _ -> p6_c0_k a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p6_c1_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p6_c1_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p6_c1_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p6_c1_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  zero([]). *)
@@ -380,7 +382,9 @@ let rec p1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc alt) alt)
   | `Nil _ -> p1_c0_k a0 a1 a2 a3 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p1_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | `Cons (ah, at) -> p1_c1_k a0 ah at a1 a2 a3 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p1_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p1_c1_k a0 ah at a1 a2 a3 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  mult([],V0,V1,[V3,V2]):-V3 is V1 mod 10,V2 is V1//10. *)
@@ -576,7 +580,9 @@ let rec p10 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p10_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c3 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c4 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c5 a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt)) alt)
   | `Nil _ -> p10_c1_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c3_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c5_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p10_c0_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c4_k a0 ah at a1 a2 a3 ctx cc alt) alt)) alt))
+  | `Cons (ah, at) -> p10_c0_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c4_k a0 ah at a1 a2 a3 ctx cc alt) alt)) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p10_c0_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c4_k a0 ah at a1 a2 a3 ctx cc alt) alt)) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p10_c0_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p10_c4_k a0 ah at a1 a2 a3 ctx cc alt) alt)) alt))
   | _ -> p10_c2 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  sum2([V1|V0],[V3|V2],V4,[V6|V5]):-!,V8 is V1+V3+V4,V6 is V8 mod 10,V7 is V8//10,sum2(V0,V2,V7,V5). *)
@@ -1022,7 +1028,9 @@ let rec p0 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p0_c0_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p0_c0_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p0_c0_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p0_c0_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  crypt([V15,V0,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14]):-odd(V15),even(V0),even(V1),even(V3),mult([V1,V0,V15],V3,[V7,V6,V5,V4|V18]),lefteven(V4),odd(V5),even(V6),even(V7),zero(V18),lefteven(V2),mult([V1,V0,V15],V2,[V10,V9,V8|V17]),lefteven(V8),odd(V9),even(V10),zero(V17),sum2([V7,V6,V5,V4],[0,V10,V9,V8],[V14,V13,V12,V11|V16]),odd(V11),odd(V12),even(V13),even(V14),zero(V16). *)
@@ -1397,8 +1405,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "29d039d4b1fdd47d5bbd3111dd6df735" (fun () ->
-  let batch = "29d039d4b1fdd47d5bbd3111dd6df735" in
+let () = Jit.register "3ca06a7bed84ddfc7e700c7bc5a3b8fb" (fun () ->
+  let batch = "3ca06a7bed84ddfc7e700c7bc5a3b8fb" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

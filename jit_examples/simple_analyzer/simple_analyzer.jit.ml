@@ -34,7 +34,9 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p0_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p0_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p0_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p0_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p0_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  make_key([],[]). *)
@@ -590,7 +592,9 @@ let rec p30 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p30_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p30_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p30_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p30_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p30_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p30_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p30_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  unionv([],V0,V0). *)
@@ -675,7 +679,9 @@ and p69 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p69_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p69_c1 a0 a1 a2 a3 ctx cc alt) alt)
   | `Nil _ -> p69_c0_k a0 a1 a2 a3 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p69_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | `Cons (ah, at) -> p69_c1_k a0 ah at a1 a2 a3 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p69_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p69_c1_k a0 ah at a1 a2 a3 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  unionv_2([],V0,V1,[V0|V1]). *)
@@ -985,7 +991,9 @@ let rec p45 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p45_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p45_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p45_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p45_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p45_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p45_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p45_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  diffv([],V0,[]). *)
@@ -1070,7 +1078,9 @@ and p32 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p32_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p32_c1 a0 a1 a2 a3 ctx cc alt) alt)
   | `Nil _ -> p32_c0_k a0 a1 a2 a3 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p32_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | `Cons (ah, at) -> p32_c1_k a0 ah at a1 a2 a3 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p32_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p32_c1_k a0 ah at a1 a2 a3 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  diffv_2([],V0,V1,[V0]). *)
@@ -1344,7 +1354,9 @@ let rec p23 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p23_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p23_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p23_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p23_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p23_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p23_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p23_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  includev_2([],V0,[V0]). *)
@@ -2871,7 +2883,9 @@ let rec p55 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p55_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p55_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p55_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p55_c3 a0 a1 a2 ctx cc alt) alt)) alt)) alt)
   | `Nil _ -> p55_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p55_c1_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c2_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c3_k a0 ah at a1 a2 ctx cc alt) alt)) alt))
+  | `Cons (ah, at) -> p55_c1_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c2_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c3_k a0 ah at a1 a2 ctx cc alt) alt)) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p55_c1_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c2_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c3_k a0 ah at a1 a2 ctx cc alt) alt)) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p55_c1_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c2_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p55_c3_k a0 ah at a1 a2 ctx cc alt) alt)) alt))
   | _ -> plFail alt
 
 (* clause 0:  filter_dups([],V0,V1):-!,V0=V1. *)
@@ -3510,7 +3524,9 @@ let rec p44 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p44_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p44_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p44_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p44_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p44_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p44_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p44_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  subsetv([],V0). *)
@@ -4186,7 +4202,9 @@ let rec p40 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p40_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p40_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p40_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p40_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p40_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p40_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p40_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  intersectv([],V0,[]). *)
@@ -4271,7 +4289,9 @@ and p16 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p16_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 a3 ctx cc alt) alt)
   | `Nil _ -> p16_c0_k a0 a1 a2 a3 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p16_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | `Cons (ah, at) -> p16_c1_k a0 ah at a1 a2 a3 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p16_c1_k a0 ah at a1 a2 a3 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p16_c1_k a0 ah at a1 a2 a3 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  intersectv_2([],V0,V1,[]). *)
@@ -5480,7 +5500,9 @@ let rec p24 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p24_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p24_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
   | `Nil _ -> p24_c0_k a0 a1 a2 a3 a4 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p24_c1_k a0 ah at a1 a2 a3 a4 ctx cc alt)
+  | `Cons (ah, at) -> p24_c1_k a0 ah at a1 a2 a3 a4 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p24_c1_k a0 ah at a1 a2 a3 a4 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p24_c1_k a0 ah at a1 a2 a3 a4 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  traverse_strees([],V0,V0,V1,V1). *)
@@ -6171,7 +6193,9 @@ let rec p56 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p56_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p56_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p56_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p56_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p56_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p56_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p56_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  init_strees([],V0,V0). *)
@@ -6656,8 +6680,8 @@ and p50_c0_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p52 ((`Int (Z.of_int (1)) : plTerm)) (v0) (v5) (v4) (v3) ((`Atom "true" : plTerm)) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (* jit: functor(V4,V1,V0) => positional(plSx__functor_3) -- no functional form fits (outputs must be first occurrences) *)
       (if plSx__functor_3 (v4) (v1) (v0) (ctx_in m1 ctx) alt then (match !pending_wakeups with [] -> kk58 alt | _ -> flush_wakeups kk58 alt) else plFail alt))
 
-let () = Jit.register "b49f29590198ec65ae056778099e2163" (fun () ->
-  let batch = "b49f29590198ec65ae056778099e2163" in
+let () = Jit.register "0384c8d549a0e6a38fd3026d45f8cd79" (fun () ->
+  let batch = "0384c8d549a0e6a38fd3026d45f8cd79" in
   Jit.install batch "user" "make_key" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "analyze_closure" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

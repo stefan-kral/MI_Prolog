@@ -99,7 +99,9 @@ let rec p3 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p3_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p3_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p3_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p3_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p3_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p3_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  qperm([],[]). *)
@@ -234,7 +236,9 @@ let rec p5 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p5_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p5_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p5_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p5_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p5_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p5_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  nodiag([],V0,V1). *)
@@ -325,7 +329,9 @@ let rec p4 a0 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p4_c0 a0 ctx cc (plPushAlt (fun alt -> p4_c1 a0 ctx cc alt) alt)
   | `Nil _ -> p4_c0_k a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p4_c1_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p4_c1_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p4_c1_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p4_c1_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  safe([]). *)
@@ -456,7 +462,9 @@ let rec p6 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p6_c0 a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p6_c0_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p6_c0_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p6_c0_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p6_c0_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  data([1,2,3,4,5,6,7,8,9]). *)
@@ -482,8 +490,8 @@ and p6_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k5 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "f4e2e1e9ac7e0b2d2442079d38e59346" (fun () ->
-  let batch = "f4e2e1e9ac7e0b2d2442079d38e59346" in
+let () = Jit.register "b17cbd711e09b237a4cc589219c8f293" (fun () ->
+  let batch = "b17cbd711e09b237a4cc589219c8f293" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

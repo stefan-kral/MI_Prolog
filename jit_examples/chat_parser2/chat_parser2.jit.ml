@@ -4026,7 +4026,9 @@ let rec p28 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p28_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p28_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
   | `Nil _ -> p28_c1_k a0 a1 a2 a3 a4 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p28_c0_k a0 ah at a1 a2 a3 a4 ctx cc alt)
+  | `Cons (ah, at) -> p28_c0_k a0 ah at a1 a2 a3 a4 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p28_c0_k a0 ah at a1 a2 a3 a4 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p28_c0_k a0 ah at a1 a2 a3 a4 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  adjs([V1|V0],V2,V3,V4,V5):-pre_adj(V1,V2,V6,V4,V7),adjs(V0,V6,V3,V7,V5). *)
@@ -6868,7 +6870,9 @@ let rec p146 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p146_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p146_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt))
+  | `Cons (ah, at) -> p146_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p146_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p146_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt))
   | _ -> p146_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
 
 (* clause 0:  advs([V1|V0],V2,V3,V4,V5,V6,V7):-is_adv(V3),adverb(V1,V4,V8,V6,V9),advs(V0,V2,V3,V8,V5,V9,V7). *)
@@ -14007,7 +14011,9 @@ and p89 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p89_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p89_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
   | `Nil _ -> p89_c1_k a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p89_c0_k a0 ah at a1 a2 a3 a4 a5 a6 a7 ctx cc alt)
+  | `Cons (ah, at) -> p89_c0_k a0 ah at a1 a2 a3 a4 a5 a6 a7 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p89_c0_k a0 ah at a1 a2 a3 a4 a5 a6 a7 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p89_c0_k a0 ah at a1 a2 a3 a4 a5 a6 a7 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  verb_mods([V1|V0],V2,V3,V4,V5,V6,V7,V8):-verb_mod(V1,V2,V13,V5,V11,V7,V12),trace1(V15),myplus(V15,V13,V14),minus(V2,V14,V9),myplus(V13,V2,V10),verb_mods(V0,V9,V10,V4,V11,V6,V12,V8). *)
@@ -15259,7 +15265,9 @@ let rec p21 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p21_c0 a0 ctx cc (plPushAlt (fun alt -> p21_c1 a0 ctx cc (plPushAlt (fun alt -> p21_c2 a0 ctx cc (plPushAlt (fun alt -> p21_c3 a0 ctx cc (plPushAlt (fun alt -> p21_c4 a0 ctx cc (plPushAlt (fun alt -> p21_c5 a0 ctx cc (plPushAlt (fun alt -> p21_c6 a0 ctx cc (plPushAlt (fun alt -> p21_c7 a0 ctx cc (plPushAlt (fun alt -> p21_c8 a0 ctx cc (plPushAlt (fun alt -> p21_c9 a0 ctx cc (plPushAlt (fun alt -> p21_c10 a0 ctx cc (plPushAlt (fun alt -> p21_c11 a0 ctx cc (plPushAlt (fun alt -> p21_c12 a0 ctx cc (plPushAlt (fun alt -> p21_c13 a0 ctx cc (plPushAlt (fun alt -> p21_c14 a0 ctx cc (plPushAlt (fun alt -> p21_c15 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p21_c0_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt))
+  | `Cons (ah, at) -> p21_c0_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p21_c0_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p21_c0_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt))
   | _ -> plFail alt
 
 (* clause 0:  input_string([what,rivers,are,there,?]). *)
@@ -17901,8 +17909,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in 
   Jit.unify a0 ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "344f2850ce61cdc1d6f289df762500e2" (fun () ->
-  let batch = "344f2850ce61cdc1d6f289df762500e2" in
+let () = Jit.register "9af0096703c399686c125ee8e53d65c2" (fun () ->
+  let batch = "9af0096703c399686c125ee8e53d65c2" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

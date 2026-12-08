@@ -24,7 +24,9 @@ let rec p2 a0 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p2_c0 a0 ctx cc (plPushAlt (fun alt -> p2_c1 a0 ctx cc alt) alt)
   | `Nil _ -> p2_c0_k a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p2_c1_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p2_c1_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p2_c1_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p2_c1_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  init_dynamic_clause1([]). *)
@@ -131,7 +133,9 @@ let rec p4 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p4_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p4_c0_k a0 a1 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p4_c1_k a0 ah at a1 ctx cc alt)
+  | `Cons (ah, at) -> p4_c1_k a0 ah at a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p4_c1_k a0 ah at a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p4_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  dynamic_unit_clause([],[]). *)
@@ -273,8 +277,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "52ee68f88b602b1bd06bad1cb23cef40" (fun () ->
-  let batch = "52ee68f88b602b1bd06bad1cb23cef40" in
+let () = Jit.register "f7e2dee00e84f91037775a3b7156b099" (fun () ->
+  let batch = "f7e2dee00e84f91037775a3b7156b099" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

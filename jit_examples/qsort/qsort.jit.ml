@@ -22,7 +22,9 @@ let rec p0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt)
   | `Nil _ -> p0_c0_k a0 a1 a2 a3 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p0_c1_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c2_k a0 ah at a1 a2 a3 ctx cc alt) alt))
+  | `Cons (ah, at) -> p0_c1_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c2_k a0 ah at a1 a2 a3 ctx cc alt) alt)
+  | `List (ah, xs) -> (let at = plList_of_list xs in p0_c1_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c2_k a0 ah at a1 a2 a3 ctx cc alt) alt))
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p0_c1_k a0 ah at a1 a2 a3 ctx cc (plPushAlt (fun alt -> p0_c2_k a0 ah at a1 a2 a3 ctx cc alt) alt))
   | _ -> plFail alt
 
 (* clause 0:  partition([],V0,[],[]). *)
@@ -208,7 +210,9 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p1_c0_k a0 a1 a2 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p1_c1_k a0 ah at a1 a2 ctx cc alt)
+  | `Cons (ah, at) -> p1_c1_k a0 ah at a1 a2 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p1_c1_k a0 ah at a1 a2 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p1_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  qsort([],V0,V0). *)
@@ -327,7 +331,9 @@ let rec p3 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p3_c0 a0 ctx cc alt
-  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p3_c0_k a0 ah at ctx cc alt)
+  | `Cons (ah, at) -> p3_c0_k a0 ah at ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p3_c0_k a0 ah at ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p3_c0_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  data([27,74,17,33,94,18,46,83,65,2,32,53,28,85,99,47,28,82,6,11,55,29,39,81,90,37,10,0,66,51,7,21,85,27,31,63,75,4,95,99,11,28,61,74,18,92,40,53,59,8]). *)
@@ -353,8 +359,8 @@ and p3_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k7 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "84465fad572a23cacf94e3b20085b391" (fun () ->
-  let batch = "84465fad572a23cacf94e3b20085b391" in
+let () = Jit.register "6aefde0ad8bb4a3884108403a29f5fef" (fun () ->
+  let batch = "6aefde0ad8bb4a3884108403a29f5fef" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
