@@ -2588,10 +2588,15 @@ end = struct
                                   | None         -> export_new        s_predi m
                                   | Some d_predi -> ensure_compatible s_predi d_predi;;
 
+  (* `All: everything the module has -- but not its hooks: goal_expansion/5
+     belongs to the module it is defined in (its rules for the module's own
+     clauses and, for a library, for the callers of its predicates); imported,
+     it would also forbid the importer a hook of its own. *)
   let exported_indicators (m:pl_module) =
     match m.export_set with
     | `None     -> []
-    | `All      -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq m.preds.r_w))
+    | `All      -> List.of_seq (PredIndHashtbl.to_seq m.preds.r_w)
+                   |> List.filter_map ~f:(fun (fa,_) -> if fa = ("goal_expansion",5) then None else Some fa)
     | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl))
 
   (* peel the `M:' qualifier(s) off a goal/term; the three flavours differ only
@@ -6268,7 +6273,22 @@ end = struct
             if TST_MI_FLAG(trace_lib_loading) then
               Printf.printf "registering prepackaged library %s\n" name;
             (List.assoc name !prepackaged_libraries) ();
-            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
+            let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
+            (* its Prolog part, if any: <rts>/library/<name>_extra.pl, consulted
+               INTO the library's module (no module declaration of its own) --
+               e.g. goal_expansion/5 rules for the library's callers *)
+            let extra = Printf.sprintf "%s/library/%s_extra.pl" mi_path_to_rts name in
+            if Sys.file_exists extra then begin
+              if TST_MI_FLAG(trace_lib_loading) then
+                Printf.printf "consulting %s into library %s\n" extra name;
+              (* do_compile puts a file without module declaration into the
+                 typein module: make that the library's for this file *)
+              let old_typein = !plFlag__typein_module in
+              plFlag__typein_module := name;
+              Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein)
+                (fun () -> consult_into ~into:m extra)
+            end;
+            m
 (*       | Some("library", `Atom name)   (* a compiled .cmxs plugin -- disabled *)
             when (let get_lib_name n =
          Filename.(concat (dirname Sys.executable_name) ("Lib__" ^ n ^ ".cmxs")) in Sys.file_exists (get_lib_name name)) ->
@@ -7882,6 +7902,32 @@ let call_hook_capturing ?(accept = fun () -> true) ~me ~sm f_arity args ~result 
    warnings of goal expansion. *)
 let expansion_location : (string * int * int) option ref = ref None
 
+(* goal_expansion/5 of module hook_module for goal c, compiled in sm: Some
+   expansion, or None (no clause matched; or the first solution bound
+   variables of c -- then undone, ignored, warned about). *)
+let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_callable) : plTerm option =
+  let nu = plFreshVar () in
+  let goal_vars = pl_term_variables (c :> plTerm) in
+  let unbound () = List.for_all goal_vars ~f:(fun v -> pl_deref (v :> plTerm) == (v :> plTerm)) in
+  (* the barrier is never backtracked into: bindings of the first solution
+     stay unless undone here *)
+  let mark = pl_trail_mark () in
+  let r = call_hook_capturing ~accept:unbound ~me:k__toplevel_0 ~sm:hook_module ("goal_expansion",5)
+            [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |] ~result:nu in
+  (match r with `Rejected -> pl_undo_to mark | _ -> pl_trail_commit mark);
+  match r with
+  | `Result expanded -> Some expanded
+  | `Failed -> None
+  | `Rejected ->
+     Printf.printf "Warning: goal_expansion/5 in module %s bound variables of %s; expansion ignored%s\n%!"
+       hook_module.name (pl_writeq_to_string (c :> plTerm))
+       (match !expansion_location with
+        | None -> ""
+        | Some (file, l0, l1) ->
+           if l0 = l1 then Printf.sprintf " on line %d of %s" l1 file
+           else Printf.sprintf " between lines %d and %d of %s" l0 l1 file);
+     None
+
 let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
     match pl_deref x with
@@ -7904,45 +7950,42 @@ let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
        `Compound2(f,loop ~sm x,loop ~sm y)
 
     | #is_callable as c ->
-       (* Try the user hook goal_expansion/5(Goal, _, Module, Expanded, _).
+       (* the hooks goal_expansion/5(Goal, _, Module, Expanded, _), Module the
+          module compiling the goal (sm):
+            1. sm's own hook;
+            2. the hook of the module the predicate is imported from (a
+               library's rules for its callers, e.g. library/lists_extra.pl);
+            3. that module's builtin expander (OCaml), if any.
           A hook that binds variables of Goal (e.g. its head [E] unified with
           a variable argument) does not match Goal as written: those bindings
-          are undone after the hook, the expansion would replace a goal it
-          does not stand for.  Such a result is ignored, with a warning. *)
-       let nu = plFreshVar () in
-       let goal_vars = pl_term_variables (c :> plTerm) in
-       let unbound () = List.for_all goal_vars ~f:(fun v -> pl_deref (v :> plTerm) == (v :> plTerm)) in
-       (* the barrier is never backtracked into: bindings of the first
-          solution stay unless undone here *)
-       let mark = pl_trail_mark () in
-       let r = call_hook_capturing ~accept:unbound ~me:k__toplevel_0 ~sm ("goal_expansion",5)
-                 [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |] ~result:nu in
-       (match r with `Rejected -> pl_undo_to mark | _ -> pl_trail_commit mark);
-       (match r with
-        | `Result expanded -> loop ~sm expanded           (* re-expand the hook's result *)
-        | `Rejected ->
-           Printf.printf "Warning: goal_expansion/5 in module %s bound variables of %s; expansion ignored%s\n%!"
-             sm.name (pl_writeq_to_string (c :> plTerm))
-             (match !expansion_location with
-              | None -> ""
-              | Some (file, l0, l1) ->
-                 if l0 = l1 then Printf.sprintf " on line %d of %s" l1 file
-                 else Printf.sprintf " between lines %d and %d of %s" l0 l1 file);
-           (c :> plTerm)
-        | `Failed ->
-           (* no user goal_expansion/5 matched: hand the goal to
-              the builtin expander registered for the module
-              it was imported from, if any *)
-           (match functor_and_arity_of_callable c
-                  |> ModulePreds.find_opt sm.preds with
-            | None -> (c :> plTerm)
-            | Some(_,_,_,(Built_in props | General(props,_))) ->
-               (match props.pp_imported_from with
-                | Some m ->
-                   (match Hashtbl.find_opt builtin_goal_expanders m with
-                    | Some expand -> expand ~me ~sm (c :> plTerm)
-                    | None        -> (c :> plTerm))
-                | None -> (c :> plTerm)))) in
+          are undone, the result ignored, with a warning. *)
+       let imported_from =
+         match functor_and_arity_of_callable c |> ModulePreds.find_opt sm.preds with
+         | Some(_,_,_,(Built_in props | General(props,_))) -> props.pp_imported_from
+         | _ -> None in
+       let lib_hook =
+         match imported_from with
+         | Some m when m <> sm.name ->
+            (match Modules.find m with
+             | Some msm when ModulePreds.find_opt msm.preds ("goal_expansion",5) <> None -> Some msm
+             | _ -> None)
+         | _ -> None in
+       (match try_goal_expansion_hook ~hook_module:sm ~sm c with
+        | Some expanded -> loop ~sm expanded              (* re-expand the hook's result *)
+        | None ->
+        match (match lib_hook with
+               | Some msm -> try_goal_expansion_hook ~hook_module:msm ~sm c
+               | None -> None) with
+        | Some expanded -> loop ~sm expanded
+        | None ->
+           (* no goal_expansion/5 matched: hand the goal to the builtin
+              expander registered for the module it was imported from *)
+           (match imported_from with
+            | Some m ->
+               (match Hashtbl.find_opt builtin_goal_expanders m with
+                | Some expand -> expand ~me ~sm (c :> plTerm)
+                | None        -> (c :> plTerm))
+            | None -> (c :> plTerm))) in
   try  loop ~sm goal
   with Not_callable x -> plThrow__error__type_error__callable ~me x;;
 
