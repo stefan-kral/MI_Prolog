@@ -974,6 +974,28 @@ let plFlag__occurs_check  = ref OC_Error
 let plFlag__double_quotes = ref DQ_Chars
 let plFlag__unknown       = ref UNK_Error
 
+(* code generation of the JIT (Lib__jit.mlp): the Prolog flags jit_*.  A
+   change applies to the batches compiled after it (the plugin cache is keyed
+   by the generated code, so each setting gets its own plugin). *)
+type jit_flag = JF_bool of bool ref | JF_int of int ref
+let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_sync on the whole term *)
+let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)
+let plFlag__jit_functional   = ref true  (* functional forms of built-ins, outputs let-bound *)
+let plFlag__jit_positional   = ref true  (* semidet/det calls without argument array *)
+let plFlag__jit_inline_tests = ref true  (* type tests and ==, @<, ... inline *)
+let plFlag__jit_guards       = ref true  (* guard clauses (integer tests, !) without choicepoint *)
+let plFlag__jit_indexing     = ref true  (* first-argument indexing *)
+let plFlag__jit_comments     = ref true  (* each decision as a comment in the generated code *)
+let plFlags_jit =
+  [ "jit_big_head",     JF_int  plFlag__jit_big_head;
+    "jit_comments",     JF_bool plFlag__jit_comments;
+    "jit_functional",   JF_bool plFlag__jit_functional;
+    "jit_guards",       JF_bool plFlag__jit_guards;
+    "jit_indexing",     JF_bool plFlag__jit_indexing;
+    "jit_inline_arith", JF_bool plFlag__jit_inline_arith;
+    "jit_inline_tests", JF_bool plFlag__jit_inline_tests;
+    "jit_positional",   JF_bool plFlag__jit_positional ]
+
 (***)
 
 let charStrs_LUT256 = Array.init 256 ~f:(fun i -> String.make 1 (char_of_int i));;
@@ -9455,7 +9477,10 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
      (* maybe #is_Nil or `Atom _ *)
      plAtom !plFlag__typein_module
   | "unknown" -> get_current_unknown_flag_plTerm ()
-  | _ -> plThrow__error__domain_error__prolog_flag ~me flag;;
+  | s -> match Stdlib.List.assoc_opt s plFlags_jit with
+         | Some (JF_bool r) -> `Atom (if !r then "true" else "false")
+         | Some (JF_int r)  -> `Int (Z.of_int !r)
+         | None -> plThrow__error__domain_error__prolog_flag ~me flag;;
 
 let plFlags_all =
   "argv,bounded,char_conversion,debug,dialect,discontiguous_warnings,\
@@ -9464,7 +9489,8 @@ let plFlags_all =
    min_integer,min_tagged_integer,occurs_check,os_argv,\
    print_write_options,quoted_charset,redefine_warnings,\
    single_var_warnings,syntax_errors,toplevel_print_anon,\
-   toplevel_print_options,trace_lib_imports,typein_module,unknown";;
+   toplevel_print_options,trace_lib_imports,typein_module,unknown,"
+  ^ Stdlib.String.concat "," (Stdlib.List.map fst plFlags_jit);;
 
 if   String.contains plFlags_all ' '
 then failwith "`plFlags_all` contains space character(s)!";;
@@ -9529,6 +9555,15 @@ DetPred_2(set_prolog_flag,flag,value)
          | "unknown"            , `Atom "error"   -> plFlag__unknown := UNK_Error
          | "unknown"            , `Atom "fail"    -> plFlag__unknown := UNK_Fail
          | "unknown"            , `Atom "warning" -> plFlag__unknown := UNK_Warning
+         | _, `Atom ("true" | "false" as b)
+              when (match Stdlib.List.assoc_opt s plFlags_jit with Some (JF_bool _) -> true | _ -> false) ->
+            (match Stdlib.List.assoc_opt s plFlags_jit with
+             | Some (JF_bool r) -> r := (b = "true") | _ -> ())
+         | _, `Int z
+              when Z.sign z >= 0 && Z.fits_int z
+                   && (match Stdlib.List.assoc_opt s plFlags_jit with Some (JF_int _) -> true | _ -> false) ->
+            (match Stdlib.List.assoc_opt s plFlags_jit with
+             | Some (JF_int r) -> r := Z.to_int z | _ -> ())
          | _ -> if   pl__validate_prolog_flag_name s
                 then plThrow__error__domain_error__flag_value  ~me ~flag ~value
                 else plThrow__error__domain_error__prolog_flag ~me  flag
@@ -10076,7 +10111,7 @@ DetPred_1(jit_auto,n)
 
 (* jit_reset: drop all jitted code and counters; predicates run as before *)
 DetPred_0(jit_reset)
-  Jit.set_auto 0; Jit.reset_all ();;
+  Jit.set_auto 0; Jit.reset_all (); Stdlib.Hashtbl.reset Jit.rejections;;
 
 (* jit_positional_bad(L): the OCaml names in Semidet/Det entries (of all
    modules so far) that do not resolve -- registration slips; the JIT calls
@@ -10087,12 +10122,85 @@ NondetPred_1(jit_positional_bad,l)
     | None   -> Jit.positional_bad () in
   alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
 
-(* jit_status: how many predicates are jitted, in how many batches *)
+(* jit_status: how many predicates are jitted, in how many batches; how often
+   each kind of decision was taken in them; how many were rejected *)
 DetPred_0(jit_status)
   Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
     (Stdlib.Hashtbl.length Jit.installed) (Stdlib.Hashtbl.length Jit.batches)
     (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
-    (Stdlib.Hashtbl.length Jit.counters);;
+    (Stdlib.Hashtbl.length Jit.counters);
+  let counts = Stdlib.Hashtbl.create 16 in
+  Stdlib.Hashtbl.iter (fun _ notes ->
+      Stdlib.List.iter (fun (nt:Jit.note) ->
+          let k = match pl_deref nt.n_kind with
+            | `Atom s -> s
+            | #is_compound as c -> fst (functor_and_arity_of_callable (c :> is_callable))
+            | _ -> "?" in
+          Stdlib.Hashtbl.replace counts k (1 + Option.value ~default:0 (Stdlib.Hashtbl.find_opt counts k))) notes)
+    Jit.explanations;
+  if Stdlib.Hashtbl.length counts > 0 then
+    Printf.printf "%% jit: decisions: %s\n%!"
+      (Stdlib.String.concat ", "
+         (Stdlib.List.map (fun (k,n) -> Printf.sprintf "%s %d" k n)
+            (Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq counts)))));
+  if Stdlib.Hashtbl.length Jit.rejections > 0 then
+    Printf.printf "%% jit: %d rejected: %s\n%!" (Stdlib.Hashtbl.length Jit.rejections)
+      (Stdlib.String.concat ", "
+         (Stdlib.List.sort compare
+            (Stdlib.Hashtbl.fold (fun (m,f,a) _ acc -> Printf.sprintf "%s:%s/%d" m f a :: acc) Jit.rejections [])));;
+
+(* jit_explain(+PI, -Decisions): the decisions behind the generated code of
+   the jitted predicate PI (F/A or M:F/A) -- a list of
+     decision(Where, Goal, Kind, Why)
+   Where: entry or clause(J) (J counts from 0, as in the generated code);
+   Goal:  the goal, head subterm, `clause' or `entry' -- variables shown as
+          the atoms 'VN' (vN in the generated code);
+   Kind:  e.g. inline_unify, inline_is(int_fast_path,let_bound),
+          functional(fn__arg_3_iio), positional(Name), semidet_array,
+          direct_call(pN), generic_call, inline_test, inline_compare(_),
+          guard, unify_sync, first_arg_indexing, no_indexing;
+   Why:   an atom, '' if there is nothing to add.
+   A rejected predicate gives rejected(Why); one never compiled: failure.
+   jit_explain(+PI) prints the same. *)
+let jit_explain_key ~me ctx pi =
+  match pl_deref pi with
+  | `Compound2(":",m,`Compound2("/",f,a)) -> (pl_get_atom ~me m, pl_get_atom ~me f, pl_get_Int63 ~me a)
+  | `Compound2("/",f,a) -> (ctx.source_module.name, pl_get_atom ~me f, pl_get_Int63 ~me a)
+  | #is_var -> plThrow__error__instantiation_error ~me
+  | t -> plThrow__error__type_error__predicate_indicator ~me t
+
+let jit_decision_term (nt:Jit.note) : plTerm =
+  let where = if nt.n_clause < 0 then plAtom "entry"
+              else (pl_callable "clause" [| `Int (Z.of_int nt.n_clause) |] :> plTerm) in
+  (pl_callable "decision" [| where; nt.n_goal; nt.n_kind; plAtom nt.n_why |] :> plTerm)
+
+NondetPred_2(jit_explain,pi,decisions)
+  let key = jit_explain_key ~me ctx pi in
+  match Stdlib.Hashtbl.find_opt Jit.explanations key with
+  | Some notes -> alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
+  | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
+            | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
+            | None -> alt |> plFail;;
+
+DetPred_1(jit_explain,pi)
+  let (m,f,a) as key = jit_explain_key ~me ctx pi in
+  let w t = Jit.unquote_vars (pl_writeq_to_string t) in
+  match Stdlib.Hashtbl.find_opt Jit.explanations key with
+  | Some notes ->
+     let batch = match Stdlib.Hashtbl.find_opt Jit.installed key with
+       | Some i -> Stdlib.String.sub i.i_batch 0 (min 12 (Stdlib.String.length i.i_batch)) | None -> "?" in
+     Printf.printf "%% jit: %s:%s/%d  (batch %s)\n" m f a batch;
+     Stdlib.List.iter (fun (nt:Jit.note) ->
+         let where = if nt.n_clause < 0 then "entry" else Printf.sprintf "clause %d" nt.n_clause in
+         let why = if nt.n_why = "" then "" else "  -- " ^ nt.n_why in
+         match pl_deref nt.n_goal with
+         | `Atom ("entry" | "clause") ->
+            Printf.printf "%%   %-9s  => %s%s\n" where (w nt.n_kind) why
+         | g -> Printf.printf "%%   %-9s  %s\n%%   %-9s     => %s%s\n" where (w g) "" (w nt.n_kind) why) notes;
+     Printf.printf "%!"
+  | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
+            | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why
+            | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a;;
 
 #include "Builtins__format.mlp"
 
@@ -10167,7 +10275,7 @@ R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad) R_Dx_1(jit_explain) R_NN_2(jit_explain)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 

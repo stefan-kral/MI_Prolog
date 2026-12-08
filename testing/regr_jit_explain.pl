@@ -1,0 +1,109 @@
+% -*- prolog -*-
+% JIT: the Prolog flags jit_* and jit_explain/1,2.
+% - every flag reads back what was set; bad values are domain errors;
+% - jit_explain/2 reports the decisions behind the generated code, and they
+%   follow the flags;
+% - with each optimization switched off the jitted predicates still give the
+%   same answers.
+% (needs the ocamlopt this binary was built with; see Lib__jit.mlp)
+
+:- use_module(library(lists)).
+
+% --- the predicates under test ------------------------------------------------
+ex_len([], N, N).
+ex_len([_|T], N0, N) :- N1 is N0 + 1, ex_len(T, N1, N).
+
+ex_max(X, Y, Z) :- X >= Y, !, Z = X.
+ex_max(_, Y, Y).
+
+ex_arg(T, R) :- arg(1, T, A), atom(A), A \== z, functor(T, N, _), R = N-A.
+
+ex_half(T, N) :- functor(T, N, 2), atom(N).         % output not a first occurrence
+
+ex_big(f([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,X]), X).
+
+ex_dyn_user :- ex_dyn(_).
+:- dynamic(ex_dyn/1).
+ex_dyn(1).
+
+ex_all(R) :-
+    ex_len([a,b,c], 0, L),
+    ex_max(3, 7, M),
+    findall(X, ex_arg(f(x,y), X), A),
+    ( ex_half(g(1,2), H) -> true ; H = none ),
+    ex_big(f([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,b]), B),
+    R = [L, M, A, H, B].
+
+preds([ex_len/3, ex_max/3, ex_arg/2, ex_half/2, ex_big/2, ex_dyn/1, ex_dyn_user/0]).
+
+all(G, C) :- \+ (G, \+ C).
+:- dynamic(expected/1).
+
+has(PI, Kind) :- jit_explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
+hasnt(PI, Kind) :- jit_explain(PI, Ds), \+ memberchk(decision(_, _, Kind, _), Ds).
+
+% --- flags --------------------------------------------------------------------
+flag_defaults([jit_big_head-40, jit_comments-true, jit_functional-true, jit_guards-true,
+               jit_indexing-true, jit_inline_arith-true, jit_inline_tests-true,
+               jit_positional-true]).
+
+:- flag_defaults(Ds), all(member(F-V, Ds), current_prolog_flag(F, V)).
+:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 8).
+:- set_prolog_flag(jit_functional, false), current_prolog_flag(jit_functional, false),
+   set_prolog_flag(jit_functional, true).
+:- set_prolog_flag(jit_big_head, 7), current_prolog_flag(jit_big_head, 7),
+   set_prolog_flag(jit_big_head, 40).
+:- catch(set_prolog_flag(jit_guards, maybe), error(domain_error(flag_value, _), _), true).
+:- catch(set_prolog_flag(jit_big_head, -1), error(domain_error(flag_value, _), _), true).
+:- catch(set_prolog_flag(jit_big_head, x), error(domain_error(flag_value, _), _), true).
+
+% --- jit_explain with the defaults ---------------------------------------------
+:- ex_all(R0), retractall(expected(_)), assertz(expected(R0)).
+
+:- jit_reset, preds(Ps), jit(Ps).
+:- ex_all(R), expected(R).
+
+:- has(ex_len/3, first_arg_indexing).
+:- has(ex_len/3, inline_is(int_fast_path, let_bound)).
+:- has(ex_len/3, direct_call(_)).
+:- has(ex_max/3, inline_compare(int_fast_path)).
+:- has(ex_arg/2, functional(fn__arg_3_iio)).
+:- has(ex_arg/2, functional(fn__functor_3_ioo)).
+:- has(ex_arg/2, inline_test).
+:- has(ex_arg/2, inline_unify).
+:- jit_explain(ex_half/2, Ds),
+   memberchk(decision(clause(0), functor(_, _, 2), positional(_), Why), Ds),
+   sub_atom(Why, _, _, _, 'no functional form fits').
+:- has(ex_big/2, unify_sync).
+:- jit_explain(ex_dyn/1, rejected(dynamic)).
+:- has(ex_dyn_user/0, no_indexing).
+:- has(ex_dyn_user/0, generic_call).
+:- \+ jit_explain(ex_never_defined/7, _).
+% the goal is shown with its variables as 'VN' atoms (vN in the code)
+:- jit_explain(ex_len/3, Ds), memberchk(decision(clause(1), (V is W + 1), _, _), Ds),
+   atom(V), atom(W).
+:- jit_explain(user:ex_len/3, Ds), Ds = [decision(entry, entry, first_arg_indexing, '')|_].
+
+% --- every optimization off: other decisions, same answers ----------------------
+:- set_prolog_flag(jit_inline_arith, false), set_prolog_flag(jit_functional, false),
+   set_prolog_flag(jit_inline_tests, false), set_prolog_flag(jit_positional, false),
+   set_prolog_flag(jit_indexing, false), set_prolog_flag(jit_guards, false),
+   set_prolog_flag(jit_big_head, 1000), set_prolog_flag(jit_comments, false).
+:- jit_reset, preds(Ps), jit(Ps).
+:- ex_all(R), expected(R).
+:- hasnt(ex_len/3, inline_is(_, _)), has(ex_len/3, no_indexing).
+:- hasnt(ex_arg/2, functional(_)), hasnt(ex_arg/2, inline_test), has(ex_arg/2, semidet_array).
+:- hasnt(ex_max/3, inline_compare(_)).
+:- hasnt(ex_big/2, unify_sync).
+
+% --- one at a time --------------------------------------------------------------
+one_off(F) :-
+    flag_defaults(Ds), all(member(G-V, Ds), set_prolog_flag(G, V)),
+    ( F = jit_big_head -> set_prolog_flag(F, 0) ; set_prolog_flag(F, false) ),
+    jit_reset, preds(Ps), jit(Ps),
+    ex_all(R), expected(R).
+:- flag_defaults(Ds), all(member(F-_, Ds), one_off(F)).
+:- set_prolog_flag(jit_big_head, 0), jit_reset, preds(Ps), jit(Ps), has(ex_arg/2, functional(_)).
+
+% back to the defaults for what follows
+:- flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)), jit_reset.
