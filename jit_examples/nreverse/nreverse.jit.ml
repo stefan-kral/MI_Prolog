@@ -3,7 +3,9 @@ open MI_Pl
 open Jit.Status
 let m1 = Jit.module_ "user"
 (* [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25 ... *)
-let k3 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm); (`Int (Z.of_int (10)) : plTerm); (`Int (Z.of_int (11)) : plTerm); (`Int (Z.of_int (12)) : plTerm); (`Int (Z.of_int (13)) : plTerm); (`Int (Z.of_int (14)) : plTerm); (`Int (Z.of_int (15)) : plTerm); (`Int (Z.of_int (16)) : plTerm); (`Int (Z.of_int (17)) : plTerm); (`Int (Z.of_int (18)) : plTerm); (`Int (Z.of_int (19)) : plTerm); (`Int (Z.of_int (20)) : plTerm); (`Int (Z.of_int (21)) : plTerm); (`Int (Z.of_int (22)) : plTerm); (`Int (Z.of_int (23)) : plTerm); (`Int (Z.of_int (24)) : plTerm); (`Int (Z.of_int (25)) : plTerm); (`Int (Z.of_int (26)) : plTerm); (`Int (Z.of_int (27)) : plTerm); (`Int (Z.of_int (28)) : plTerm); (`Int (Z.of_int (29)) : plTerm); (`Int (Z.of_int (30)) : plTerm)]) : plTerm)
+let k4 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm); (`Int (Z.of_int (10)) : plTerm); (`Int (Z.of_int (11)) : plTerm); (`Int (Z.of_int (12)) : plTerm); (`Int (Z.of_int (13)) : plTerm); (`Int (Z.of_int (14)) : plTerm); (`Int (Z.of_int (15)) : plTerm); (`Int (Z.of_int (16)) : plTerm); (`Int (Z.of_int (17)) : plTerm); (`Int (Z.of_int (18)) : plTerm); (`Int (Z.of_int (19)) : plTerm); (`Int (Z.of_int (20)) : plTerm); (`Int (Z.of_int (21)) : plTerm); (`Int (Z.of_int (22)) : plTerm); (`Int (Z.of_int (23)) : plTerm); (`Int (Z.of_int (24)) : plTerm); (`Int (Z.of_int (25)) : plTerm); (`Int (Z.of_int (26)) : plTerm); (`Int (Z.of_int (27)) : plTerm); (`Int (Z.of_int (28)) : plTerm); (`Int (Z.of_int (29)) : plTerm); (`Int (Z.of_int (30)) : plTerm)]) : plTerm)
+(* [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,2 ... *)
+let k5 : plTerm = (`List ((`Int (Z.of_int (2)) : plTerm), [(`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm); (`Int (Z.of_int (10)) : plTerm); (`Int (Z.of_int (11)) : plTerm); (`Int (Z.of_int (12)) : plTerm); (`Int (Z.of_int (13)) : plTerm); (`Int (Z.of_int (14)) : plTerm); (`Int (Z.of_int (15)) : plTerm); (`Int (Z.of_int (16)) : plTerm); (`Int (Z.of_int (17)) : plTerm); (`Int (Z.of_int (18)) : plTerm); (`Int (Z.of_int (19)) : plTerm); (`Int (Z.of_int (20)) : plTerm); (`Int (Z.of_int (21)) : plTerm); (`Int (Z.of_int (22)) : plTerm); (`Int (Z.of_int (23)) : plTerm); (`Int (Z.of_int (24)) : plTerm); (`Int (Z.of_int (25)) : plTerm); (`Int (Z.of_int (26)) : plTerm); (`Int (Z.of_int (27)) : plTerm); (`Int (Z.of_int (28)) : plTerm); (`Int (Z.of_int (29)) : plTerm); (`Int (Z.of_int (30)) : plTerm)]) : plTerm)
 
 
 
@@ -18,8 +20,8 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc alt) alt)
-  | `Nil _ -> p1_c0 a0 a1 a2 ctx cc alt
-  | #is_CONS -> p1_c1 a0 a1 a2 ctx cc alt
+  | `Nil _ -> p1_c0_k a0 a1 a2 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p1_c1_k a0 ah at a1 a2 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  concatenate([],V0,V0). *)
@@ -29,6 +31,16 @@ and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: V0 *)
+  match Jit.unify_sync v0 a2 with
+  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  cc alt
+(* fast path, the first argument known from the index: [] *)
+and p1_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V0 *)
@@ -69,6 +81,28 @@ and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   p1_c1_body v1 v0 v2 v3 ctx cc alt
+(* fast path, the first argument known from the index: [V1|V0] *)
+and p1_c1_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p1_c1_slow a0 a1 a2 ctx cc alt | [] ->
+  (* arg 1, head: V1 *)
+  let v1 = ah in
+  (* arg 1, tail: V0 *)
+  let v0 = at in
+  (* arg 2: V2 *)
+  let v2 = a1 in
+  (* arg 3: [V1|V3] *)
+  let st, v3 = match pl_deref a2 with
+    | #is_CONS as c ->
+        (let h3 = head_of_CONS c and v3 = tail_of_CONS c in
+        ((Jit.unify_sync v1 h3), v3))
+    | `V _ as v ->
+        let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v3), v3)
+    | `AV _ | `Mut _ -> (Slow, Jit.nil)
+    | _ -> (Fail, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  p1_c1_body v1 v0 v2 v3 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in 
@@ -90,8 +124,8 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 ctx cc alt) alt)
-  | `Nil _ -> p0_c0 a0 a1 ctx cc alt
-  | #is_CONS -> p0_c1 a0 a1 ctx cc alt
+  | `Nil _ -> p0_c0_k a0 a1 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p0_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  nreverse([],[]). *)
@@ -101,6 +135,14 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: [] *)
+  match Jit.match_atomic a1 Jit.nil with
+  | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 ctx cc alt | Ok ->
+  cc alt
+(* fast path, the first argument known from the index: [] *)
+and p0_c0_k a0 a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: [] *)
   match Jit.match_atomic a1 Jit.nil with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 ctx cc alt | Ok ->
@@ -124,6 +166,17 @@ and p0_c1 a0 a1 (ctx:pl_context) cc alt =
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p0_c1_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  p0_c1_body v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V2|V1] *)
+and p0_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p0_c1_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V2 *)
+  let v2 = ah in
+  (* arg 1, tail: V1 *)
+  let v1 = at in
   (* arg 2: V0 *)
   let v0 = a1 in
   p0_c1_body v2 v1 v0 ctx cc alt
@@ -180,7 +233,7 @@ let rec p3 a0 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p3_c0 a0 ctx cc alt
-  | #is_CONS -> p3_c0 a0 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p3_c0_k a0 ah at ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  data([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]). *)
@@ -188,15 +241,26 @@ let rec p3 a0 (ctx:pl_context) cc alt =
 and p3_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p3_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30] *)
-  match Jit.match_ground a0 k3 with
+  match Jit.match_ground a0 k4 with
+  | Fail -> plFail alt | Slow -> p3_c0_slow a0 ctx cc alt | Ok ->
+  cc alt
+(* fast path, the first argument known from the index: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30] *)
+and p3_c0_k a0 ah at (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p3_c0_slow a0 ctx cc alt | [] ->
+  (* arg 1, head: 1 *)
+  match Jit.match_atomic ah (`Int (Z.of_int (1)) : plTerm) with
+  | Fail -> plFail alt | Slow -> p3_c0_slow a0 ctx cc alt | Ok ->
+  (* arg 1, tail: [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30] *)
+  match Jit.match_ground at k5 with
   | Fail -> plFail alt | Slow -> p3_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k3 (fun alt -> flush_wakeups cc alt) alt
+  Jit.unify a0 k4 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "d39c3cdb49f7888ecaf517a496d256c1" (fun () ->
-  let batch = "d39c3cdb49f7888ecaf517a496d256c1" in
+let () = Jit.register "2626da7cbb99360633dab5625084dc1c" (fun () ->
+  let batch = "2626da7cbb99360633dab5625084dc1c" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "concatenate" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

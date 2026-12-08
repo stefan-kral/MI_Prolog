@@ -64,6 +64,7 @@ flag_defaults([jit_big_head-40, jit_comments-true, jit_functional-true, jit_guar
 :- ex_all(R), expected(R).
 
 :- has(ex_len/3, first_arg_indexing).
+:- has(ex_len/3, first_arg_known).            % [] and [_|T]: variants _k
 :- has(ex_len/3, inline_is(int_fast_path, let_bound)).
 :- has(ex_len/3, direct_call(_)).
 :- has(ex_max/3, inline_compare(int_fast_path)).
@@ -104,6 +105,30 @@ one_off(F) :-
     ex_all(R), expected(R).
 :- flag_defaults(Ds), all(member(F-_, Ds), one_off(F)).
 :- set_prolog_flag(jit_big_head, 0), jit_reset, preds(Ps), jit(Ps), has(ex_arg/2, functional(_)).
+
+% --- first argument known from the index (variants _k) --------------------------
+ex_k([], nil).
+ex_k([H|T], c(H, T)).
+ex_k(a, atom_a).
+ex_k(7, seven).
+ex_k(X, any(X)).
+ex_k2([X, X|_], same).                         % head and tail both further steps
+ex_k2([_|T], tail(T)).
+:- jit_reset, flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)),
+   jit([ex_k/2, ex_k2/2]), has(ex_k/2, first_arg_known), has(ex_k2/2, first_arg_known).
+:- findall(R, ex_k([], R), L), L == [nil, any([])].
+:- findall(R, ex_k([1,2], R), L), L == [c(1, [2]), any([1,2])].
+:- findall(R, ex_k(a, R), L), L == [atom_a, any(a)].
+:- findall(R, ex_k(7, R), L), L == [seven, any(7)].
+:- findall(R, ex_k(b, R), L), L == [any(b)].
+:- findall(X-R, ex_k(X, R), L), length(L, 5).
+:- findall(R, ex_k2([q, q, r], R), L), L == [same, tail([q, r])].
+:- findall(R, ex_k2([q, p], R), L), L == [tail([p])].
+:- findall(R, ex_k2("aab", R), L), L = [same, tail(_)].       % compact string
+% attributed variables inside the known list: the slow path takes over
+:- freeze(X, Y = woken), ex_k2([X, q], R), Y == woken, R == same.
+:- dif(X, q), \+ ex_k2([X, q], same).
+:- freeze(T, W = woken), findall(R-W, ex_k([1|T], R), L), L = [c(1, _)-_, any(_)-_].
 
 % back to the defaults for what follows
 :- flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)), jit_reset.

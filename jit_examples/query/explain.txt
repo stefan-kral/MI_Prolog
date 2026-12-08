@@ -1,12 +1,37 @@
-% jit: user:area/2  (batch 0a86f3ba4a22)
+% jit: user:area/2  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
-% jit: user:benchmark/2  (batch 0a86f3ba4a22)
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 2   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 3   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 4   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 5   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 6   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 7   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 8   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 9   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 10  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 11  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 12  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 13  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 14  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 15  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 16  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 17  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 18  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 19  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 20  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 21  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 22  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 23  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 24  => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:benchmark/2  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
 %   clause 0   query(V0)
 %                 => direct_call(p4)
-% jit: user:data/1  (batch 0a86f3ba4a22)
+% jit: user:data/1  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
-% jit: user:density/2  (batch 0a86f3ba4a22)
+% jit: user:density/2  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
 %   clause 0   pop(V1,V3)
 %                 => direct_call(p3)
@@ -14,9 +39,34 @@
 %                 => direct_call(p2)
 %   clause 0   V0 is V3*100//V2
 %                 => inline_is(general,unified)
-% jit: user:pop/2  (batch 0a86f3ba4a22)
+% jit: user:pop/2  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
-% jit: user:query/1  (batch 0a86f3ba4a22)
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 2   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 3   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 4   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 5   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 6   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 7   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 8   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 9   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 10  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 11  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 12  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 13  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 14  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 15  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 16  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 17  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 18  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 19  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 20  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 21  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 22  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 23  => first_arg_known  -- index matched the first argument: its step left out
+%   clause 24  => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:query/1  (batch 1286c22177fa)
 %   entry      => first_arg_indexing
 %   clause 0   density(V0,V1)
 %                 => direct_call(p0)

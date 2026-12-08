@@ -29,7 +29,7 @@ let rec p1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt) else p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)
+  | `Int z -> if Z.equal z (Z.of_int (0)) then p1_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt) else p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)
   | _ -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  get_pats(0,V0,[],V1):-!. *)
@@ -39,6 +39,18 @@ and p1_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 1: 0 *)
   match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
   | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: [] *)
+  match Jit.match_atomic a2 Jit.nil with
+  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  (* arg 4: V1 *)
+  let v1 = a3 in
+  p1_c0_body v0 v1 ctx cc alt
+(* fast path, the first argument known from the index: 0 *)
+and p1_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
@@ -167,7 +179,7 @@ let rec p2 a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p2_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p2_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt) else p2_c1 a0 a1 a2 ctx cc alt
+  | `Int z -> if Z.equal z (Z.of_int (0)) then p2_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt) else p2_c1 a0 a1 a2 ctx cc alt
   | _ -> p2_c1 a0 a1 a2 ctx cc alt
 
 (* clause 0:  fill(0,V0,V0):-!. *)
@@ -177,6 +189,16 @@ and p2_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: 0 *)
   match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: V0 *)
+  match Jit.unify_sync v0 a2 with
+  | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  p2_c0_body v0 ctx cc alt
+(* fast path, the first argument known from the index: 0 *)
+and p2_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V0 *)
@@ -237,7 +259,7 @@ let rec p9 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p9_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p9_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt) else p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt
+  | `Int z -> if Z.equal z (Z.of_int (0)) then p9_c0_k a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt) else p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt
   | _ -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  init(0,V0,V1,V2,V3,V4):-!. *)
@@ -247,6 +269,21 @@ and p9_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: 0 *)
   match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
   | Fail -> plFail alt | Slow -> p9_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: V1 *)
+  let v1 = a2 in
+  (* arg 4: V2 *)
+  let v2 = a3 in
+  (* arg 5: V3 *)
+  let v3 = a4 in
+  (* arg 6: V4 *)
+  let v4 = a5 in
+  p9_c0_body v0 v1 v2 v3 v4 ctx cc alt
+(* fast path, the first argument known from the index: 0 *)
+and p9_c0_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p9_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -377,7 +414,7 @@ let rec p3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p3_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p3_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt) else p3_c1 a0 a1 a2 a3 ctx cc alt
+  | `Int z -> if Z.equal z (Z.of_int (0)) then p3_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt) else p3_c1 a0 a1 a2 a3 ctx cc alt
   | _ -> p3_c1 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  split(0,[V1|V0],V1,V0):-!. *)
@@ -387,6 +424,28 @@ and p3_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 1: 0 *)
   match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
   | Fail -> plFail alt | Slow -> p3_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  (* arg 2: [V1|V0] *)
+  let st, v1, v0 = match pl_deref a1 with
+    | #is_CONS as c ->
+        let v1 = head_of_CONS c and v0 = tail_of_CONS c in
+        (Ok, v1, v0)
+    | `V _ as v ->
+        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+    | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
+    | _ -> (Fail, Jit.nil, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> p3_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  (* arg 3: V1 *)
+  match Jit.unify_sync v1 a2 with
+  | Fail -> plFail alt | Slow -> p3_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  (* arg 4: V0 *)
+  match Jit.unify_sync v0 a3 with
+  | Fail -> plFail alt | Slow -> p3_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
+  p3_c0_body v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: 0 *)
+and p3_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p3_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: [V1|V0] *)
   let st, v1, v0 = match pl_deref a1 with
     | #is_CONS as c ->
@@ -472,8 +531,8 @@ let rec p8 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p8_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c3 a0 a1 ctx cc alt) alt)) alt)) alt)
-  | `Nil _ -> p8_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c2 a0 a1 ctx cc alt) alt)
-  | #is_CONS -> p8_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c3 a0 a1 ctx cc alt) alt)) alt)
+  | `Nil _ -> p8_c0_k a0 a1 ctx cc (plPushAlt (fun alt -> p8_c2 a0 a1 ctx cc alt) alt)
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p8_c1_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p8_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p8_c3_k a0 ah at a1 ctx cc alt) alt)) alt))
   | _ -> p8_c2 a0 a1 ctx cc alt
 
 (* clause 0:  match([],[]):-!. *)
@@ -483,6 +542,14 @@ and p8_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p8_c0_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: [] *)
+  match Jit.match_atomic a1 Jit.nil with
+  | Fail -> plFail alt | Slow -> p8_c0_slow a0 a1 ctx cc alt | Ok ->
+  p8_c0_body ctx cc alt
+(* fast path, the first argument known from the index: [] *)
+and p8_c0_k a0 a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p8_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: [] *)
   match Jit.match_atomic a1 Jit.nil with
   | Fail -> plFail alt | Slow -> p8_c0_slow a0 a1 ctx cc alt | Ok ->
@@ -509,6 +576,26 @@ and p8_c1 a0 a1 (ctx:pl_context) cc alt =
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p8_c1_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: [V1|V0] *)
+  let st, v1, v0 = match pl_deref a1 with
+    | #is_CONS as c ->
+        let v1 = head_of_CONS c and v0 = tail_of_CONS c in
+        (Ok, v1, v0)
+    | `V _ as v ->
+        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+    | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
+    | _ -> (Fail, Jit.nil, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> p8_c1_slow a0 a1 ctx cc alt | Ok ->
+  p8_c1_body v3 v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V3|V2] *)
+and p8_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p8_c1_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V3 *)
+  let v3 = ah in
+  (* arg 1, tail: V2 *)
+  let v2 = at in
   (* arg 2: [V1|V0] *)
   let st, v1, v0 = match pl_deref a1 with
     | #is_CONS as c ->
@@ -605,6 +692,26 @@ and p8_c3 a0 a1 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p8_c3_slow a0 a1 ctx cc alt | Ok ->
   p8_c3_body v3 v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V3|V2] *)
+and p8_c3_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p8_c3_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V3 *)
+  let v3 = ah in
+  (* arg 1, tail: V2 *)
+  let v2 = at in
+  (* arg 2: [V1|V0] *)
+  let st, v1, v0 = match pl_deref a1 with
+    | #is_CONS as c ->
+        let v1 = head_of_CONS c and v0 = tail_of_CONS c in
+        (Ok, v1, v0)
+    | `V _ as v ->
+        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+    | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
+    | _ -> (Fail, Jit.nil, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> p8_c3_slow a0 a1 ctx cc alt | Ok ->
+  p8_c3_body v3 v2 v1 v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p8_c3_slow a0 a1 (ctx:pl_context) cc alt =
   let v3 = plFreshVar () in let v2 = plFreshVar () in let v1 = plFreshVar () in let v0 = plFreshVar () in 
@@ -630,8 +737,8 @@ let rec p6 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p6_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p6_c1 a0 a1 ctx cc alt) alt)
-  | `Nil _ -> p6_c0 a0 a1 ctx cc alt
-  | #is_CONS -> p6_c1 a0 a1 ctx cc alt
+  | `Nil _ -> p6_c0_k a0 a1 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p6_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  p_match([],V0). *)
@@ -641,6 +748,13 @@ and p6_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  cc alt
+(* fast path, the first argument known from the index: [] *)
+and p6_c0_k a0 a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p6_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   cc alt
@@ -664,6 +778,17 @@ and p6_c1 a0 a1 (ctx:pl_context) cc alt =
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p6_c1_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  p6_c1_body v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V2|V1] *)
+and p6_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p6_c1_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V2 *)
+  let v2 = ah in
+  (* arg 1, tail: V1 *)
+  let v1 = at in
   (* arg 2: V0 *)
   let v0 = a1 in
   p6_c1_body v2 v1 v0 ctx cc alt
@@ -691,8 +816,8 @@ let rec p4 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p4_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 ctx cc alt) alt)
-  | `Nil _ -> p4_c0 a0 a1 ctx cc alt
-  | #is_CONS -> p4_c1 a0 a1 ctx cc alt
+  | `Nil _ -> p4_c0_k a0 a1 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p4_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  p_investigate([],V0). *)
@@ -702,6 +827,13 @@ and p4_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  cc alt
+(* fast path, the first argument known from the index: [] *)
+and p4_c0_k a0 a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   cc alt
@@ -728,6 +860,17 @@ and p4_c1 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   p4_c1_body v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V2|V1] *)
+and p4_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p4_c1_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V2 *)
+  let v2 = ah in
+  (* arg 1, tail: V1 *)
+  let v1 = at in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  p4_c1_body v2 v1 v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c1_slow a0 a1 (ctx:pl_context) cc alt =
   let v2 = plFreshVar () in let v1 = plFreshVar () in let v0 = plFreshVar () in 
@@ -751,7 +894,7 @@ let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p10_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p10_c1 a0 a1 a2 ctx cc alt) alt)
-  | `Nil _ -> p10_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p10_c1 a0 a1 a2 ctx cc alt) alt)
+  | `Nil _ -> p10_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p10_c1 a0 a1 a2 ctx cc alt) alt)
   | _ -> p10_c1 a0 a1 a2 ctx cc alt
 
 (* clause 0:  randomize([],[],V0):-!. *)
@@ -761,6 +904,16 @@ and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 2: [] *)
+  match Jit.match_atomic a1 Jit.nil with
+  | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 3: V0 *)
+  let v0 = a2 in
+  p10_c0_body v0 ctx cc alt
+(* fast path, the first argument known from the index: [] *)
+and p10_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p10_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: [] *)
   match Jit.match_atomic a1 Jit.nil with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 ctx cc alt | Ok ->
@@ -828,8 +981,8 @@ let rec p7 a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p7_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p7_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p7_c2 a0 a1 a2 ctx cc alt) alt)) alt)
-  | `Nil _ -> p7_c0 a0 a1 a2 ctx cc alt
-  | #is_CONS -> p7_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p7_c2 a0 a1 a2 ctx cc alt) alt)
+  | `Nil _ -> p7_c0_k a0 a1 a2 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p7_c1_k a0 ah at a1 a2 ctx cc (plPushAlt (fun alt -> p7_c2_k a0 ah at a1 a2 ctx cc alt) alt))
   | _ -> plFail alt
 
 (* clause 0:  property([],V0,V1):-fail. *)
@@ -839,6 +992,15 @@ and p7_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p7_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: V1 *)
+  let v1 = a2 in
+  p7_c0_body v0 v1 ctx cc alt
+(* fast path, the first argument known from the index: [] *)
+and p7_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p7_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -867,6 +1029,19 @@ and p7_c1 a0 a1 a2 (ctx:pl_context) cc alt =
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p7_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  (* arg 2: V2 *)
+  let v2 = a1 in
+  (* arg 3: V3 *)
+  let v3 = a2 in
+  p7_c1_body v1 v0 v2 v3 ctx cc alt
+(* fast path, the first argument known from the index: [V1|V0] *)
+and p7_c1_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p7_c1_slow a0 a1 a2 ctx cc alt | [] ->
+  (* arg 1, head: V1 *)
+  let v1 = ah in
+  (* arg 1, tail: V0 *)
+  let v0 = at in
   (* arg 2: V2 *)
   let v2 = a1 in
   (* arg 3: V3 *)
@@ -907,6 +1082,19 @@ and p7_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 3: V3 *)
   let v3 = a2 in
   p7_c2_body v1 v0 v2 v3 ctx cc alt
+(* fast path, the first argument known from the index: [V1|V0] *)
+and p7_c2_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p7_c2_slow a0 a1 a2 ctx cc alt | [] ->
+  (* arg 1, head: V1 *)
+  let v1 = ah in
+  (* arg 1, tail: V0 *)
+  let v0 = at in
+  (* arg 2: V2 *)
+  let v2 = a1 in
+  (* arg 3: V3 *)
+  let v3 = a2 in
+  p7_c2_body v1 v0 v2 v3 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p7_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in 
@@ -928,8 +1116,8 @@ let rec p13 a0 a1 (ctx:pl_context) cc alt =
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p13_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p13_c1 a0 a1 ctx cc alt) alt)
-  | `Nil _ -> p13_c0 a0 a1 ctx cc alt
-  | #is_CONS -> p13_c1 a0 a1 ctx cc alt
+  | `Nil _ -> p13_c0_k a0 a1 ctx cc alt
+  | #is_CONS as c -> (let ah = head_of_CONS c and at = tail_of_CONS c in p13_c1_k a0 ah at a1 ctx cc alt)
   | _ -> plFail alt
 
 (* clause 0:  investigate([],V0):-!. *)
@@ -939,6 +1127,13 @@ and p13_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: [] *)
   match Jit.match_atomic a0 Jit.nil with
   | Fail -> plFail alt | Slow -> p13_c0_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  p13_c0_body v0 ctx cc alt
+(* fast path, the first argument known from the index: [] *)
+and p13_c0_k a0 a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      match !pending_wakeups with _ :: _ -> p13_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: V0 *)
   let v0 = a1 in
   p13_c0_body v0 ctx cc alt
@@ -965,6 +1160,17 @@ and p13_c1 a0 a1 (ctx:pl_context) cc alt =
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p13_c1_slow a0 a1 ctx cc alt | Ok ->
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  p13_c1_body v2 v1 v0 ctx cc alt
+(* fast path, the first argument known from the index: [V2|V1] *)
+and p13_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
+      match !pending_wakeups with _ :: _ -> p13_c1_slow a0 a1 ctx cc alt | [] ->
+  (* arg 1, head: V2 *)
+  let v2 = ah in
+  (* arg 1, tail: V1 *)
+  let v1 = at in
   (* arg 2: V0 *)
   let v0 = a1 in
   p13_c1_body v2 v1 v0 ctx cc alt
@@ -1044,8 +1250,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "e6764e754cbb8a7b20381145731075bd" (fun () ->
-  let batch = "e6764e754cbb8a7b20381145731075bd" in
+let () = Jit.register "13169e0b7897fb2625770f98feb18027" (fun () ->
+  let batch = "13169e0b7897fb2625770f98feb18027" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

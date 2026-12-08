@@ -1,14 +1,33 @@
-% jit: user:benchmark/2  (batch 2c43efe9c5cb)
+% jit: user:benchmark/2  (batch d216ac07076a)
 %   entry      => first_arg_indexing
 %   clause 0   top
 %                 => direct_call(p3)
-% jit: user:data/1  (batch 2c43efe9c5cb)
+% jit: user:data/1  (batch d216ac07076a)
 %   entry      => first_arg_indexing
-% jit: user:digit/1  (batch 2c43efe9c5cb)
+% jit: user:digit/1  (batch d216ac07076a)
 %   entry      => first_arg_indexing
-% jit: user:leftdigit/1  (batch 2c43efe9c5cb)
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 2   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 3   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 4   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 5   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 6   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 7   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 8   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 9   => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:leftdigit/1  (batch d216ac07076a)
 %   entry      => first_arg_indexing
-% jit: user:sumdigit/5  (batch 2c43efe9c5cb)
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 2   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 3   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 4   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 5   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 6   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 7   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 8   => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:sumdigit/5  (batch d216ac07076a)
 %   entry      => first_arg_indexing
 %   clause 0   V5 is V0+V1+V2
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -22,7 +41,7 @@
 %                 => inline_is(int_fast_path,unified)
 %   clause 0   V4=1
 %                 => inline_unify
-% jit: user:top/0  (batch 2c43efe9c5cb)
+% jit: user:top/0  (batch d216ac07076a)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   digit(V4)
 %                 => direct_call(p5)
