@@ -1,0 +1,416 @@
+% jit: user:benchmark/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   try(V3,V1)
+%                 => direct_call(p30)
+%   clause 0   try(V2,V0)
+%                 => direct_call(p30)
+% jit: user:concatenate/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   concatenate(V0,V2,V3)
+%                 => direct_call(p12)
+% jit: user:curry/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   var(V0)
+%                 => inline_test
+%   clause 0   atomic(V0)
+%                 => inline_test
+%   clause 1   currylist(V1,V0,V2)
+%                 => direct_call(p0)
+% jit: user:currylist/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   curry(V1,V4)
+%                 => direct_call(p19)
+%   clause 1   currylist(V0,V2,[V4|V3])
+%                 => direct_call(p0)
+% jit: user:data/1  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+% jit: user:diffv/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   diffv_2(V2,V1,V0,V3)
+%                 => direct_call(p34)
+% jit: user:diffv_2/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V5,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   diffv_3(V5,V2,V3,V1,V0,V4)
+%                 => direct_call(p35)
+% jit: user:diffv_3/6  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   diffv(V1,[V2|V3],V4)
+%                 => direct_call(p10)
+%   clause 1   diffv(V1,V3,V4)
+%                 => direct_call(p10)
+%   clause 2   diffv_2(V3,V0,V1,V4)
+%                 => direct_call(p34)
+% jit: user:eval/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0 is V1+V2
+%                 => inline_is(int_fast_path,unified)
+%   clause 1   V0 is V1-V2
+%                 => inline_is(int_fast_path,unified)
+%   clause 2   V0 is V1*V2
+%                 => inline_is(int_fast_path,unified)
+%   clause 3   V0 is V1//V2
+%                 => inline_is(general,unified)
+%   clause 4   V0 is V1 mod V2
+%                 => inline_is(general,unified)
+% jit: user:eval1/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0 is-V1
+%                 => inline_is(int_fast_path,unified)
+% jit: user:intersectv/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   intersectv_2(V2,V1,V0,V3)
+%                 => direct_call(p17)
+% jit: user:intersectv_2/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V5,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   intersectv_3(V5,V2,V3,V1,V0,V4)
+%                 => direct_call(p6)
+% jit: user:intersectv_3/6  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   intersectv_2(V1,V2,V3,V4)
+%                 => direct_call(p17)
+%   clause 1   intersectv(V1,V3,V4)
+%                 => direct_call(p3)
+%   clause 2   intersectv_2(V3,V0,V1,V4)
+%                 => direct_call(p17)
+% jit: user:intersectv_list/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   intersectv_list(V1,V2,V0)
+%                 => direct_call(p1)
+% jit: user:intersectv_list/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0=V1
+%                 => inline_unify
+%   clause 1   intersectv(V1,V2,V4)
+%                 => direct_call(p3)
+%   clause 1   intersectv_list(V0,V4,V3)
+%                 => direct_call(p1)
+% jit: user:inv/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   compare(V3,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 0   inv_2(V3,V2,V0)
+%                 => direct_call(p7)
+% jit: user:inv_2/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   inv(V0,V1)
+%                 => direct_call(p33)
+% jit: user:listify/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   var(V0)
+%                 => inline_test
+%   clause 0   atomic(V0)
+%                 => inline_test
+%   clause 1   functor(V2,V1,V3)
+%                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
+%   clause 1   listify_list(1,V3,V2,V0)
+%                 => direct_call(p15)
+% jit: user:listify_list/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   V0=<V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   arg(V0,V2,V6)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   listify(V6,V4)
+%                 => direct_call(p38)
+%   clause 1   V5 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   listify_list(V5,V1,V2,V3)
+%                 => direct_call(p15)
+% jit: user:make_list/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   atomic(V0)
+%                 => generic_call  -- last goal: a call with a port, as in the interpreter
+%   clause 1   make_list(V2,V0)
+%                 => direct_call(p20)
+% jit: user:notinv/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   notinv_2(V0,V1)
+%                 => direct_call(p29)
+% jit: user:notinv_2/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V3,V0,V2)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   notinv_3(V3,V0,V1)
+%                 => direct_call(p5)
+% jit: user:notinv_3/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   notinv_2(V1,V0)
+%                 => direct_call(p29)
+% jit: user:relop/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0<V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 2   V0=<V1
+%                 => inline_compare(int_fast_path)
+%   clause 3   V0>=V1
+%                 => inline_compare(int_fast_path)
+%   clause 4   V0=\=V1
+%                 => inline_compare(int_fast_path)
+%   clause 5   V0=:=V1
+%                 => inline_compare(int_fast_path)
+% jit: user:small_subsetv/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   inv(V2,V0)
+%                 => direct_call(p33)
+%   clause 1   small_subsetv(V1,V0)
+%                 => direct_call(p11)
+% jit: user:subsetv/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V4,V3,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   subsetv_2(V4,V3,V2,V0)
+%                 => direct_call(p31)
+% jit: user:subsetv_2/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   subsetv(V1,V2)
+%                 => direct_call(p8)
+%   clause 1   subsetv([V0|V1],V2)
+%                 => direct_call(p8)
+% jit: user:t/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   listify(V1,V4)
+%                 => direct_call(p38)
+%   clause 0   curry(V4,V3)
+%                 => direct_call(p19)
+%   clause 0   t_argvars(V0,V3,V2)
+%                 => direct_call(p18)
+% jit: user:t_append/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   t_append(V0,V2,V3,V4)
+%                 => direct_call(p28)
+% jit: user:t_argvars/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   t_argvars(V0,V2,V4)
+%                 => direct_call(p18)
+%   clause 1   t_vars(V4,V5)
+%                 => direct_call(p22)
+%   clause 1   t_trans(V1,V4,V5,V3)
+%                 => direct_call(p23)
+% jit: user:t_def/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+% jit: user:t_redex/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   t_reduce(V4,V2)
+%                 => direct_call(p9)
+%   clause 3   t_reduce(V3,V1)
+%                 => direct_call(p9)
+%   clause 8   t_reduce(V1,V3)
+%                 => direct_call(p9)
+%   clause 8   V3=true
+%                 => inline_unify
+%   clause 10  t_reduce(V1,V0)
+%                 => direct_call(p9)
+%   clause 11  t_reduce(V1,[V2,V0|'.'])
+%                 => direct_call(p9)
+%   clause 12  t_reduce(V1,[V0,V2|'.'])
+%                 => direct_call(p9)
+%   clause 13  atom(V1)
+%                 => inline_test
+%   clause 13  member(V1,[+,-,*,//,mod])
+%                 => generic_call
+%   clause 13  t_reduce(V2,V4)
+%                 => direct_call(p9)
+%   clause 13  t_reduce(V3,V5)
+%                 => direct_call(p9)
+%   clause 13  number(V4)
+%                 => inline_test
+%   clause 13  number(V5)
+%                 => inline_test
+%   clause 13  eval(V1,V0,V4,V5)
+%                 => direct_call(p4)
+%   clause 14  atom(V1)
+%                 => inline_test
+%   clause 14  member(V1,[<,>,=<,>=,=\=,=:=])
+%                 => generic_call
+%   clause 14  t_reduce(V2,V4)
+%                 => direct_call(p9)
+%   clause 14  t_reduce(V3,V5)
+%                 => direct_call(p9)
+%   clause 14  number(V4)
+%                 => inline_test
+%   clause 14  number(V5)
+%                 => inline_test
+%   clause 14  relop(V1,V4,V5)
+%                 => direct_call(p25)
+%   clause 14  V0=true
+%                 => inline_unify
+%   clause 14  V0=false
+%                 => inline_unify
+%   clause 15  t_reduce(V1,V4)
+%                 => direct_call(p9)
+%   clause 15  t_reduce(V2,V3)
+%                 => direct_call(p9)
+%   clause 15  V4=V3
+%                 => inline_unify
+%   clause 15  V0=true
+%                 => inline_unify
+%   clause 15  V0=false
+%                 => inline_unify
+%   clause 16  atom(V1)
+%                 => inline_test
+%   clause 16  member(V1,[-])
+%                 => generic_call
+%   clause 16  t_reduce(V2,V4)
+%                 => direct_call(p9)
+%   clause 16  number(V4)
+%                 => inline_test
+%   clause 16  eval1(V1,V3,V4)
+%                 => direct_call(p14)
+%   clause 17  concatenate(V2,V6,V1)
+%                 => direct_call(p12)
+%   clause 17  atom(V6)
+%                 => inline_test
+%   clause 17  t_def(V6,V4,V5)
+%                 => direct_call(p37)
+%   clause 17  t(V4,V5,V3)
+%                 => direct_call(p40)
+%   clause 17  concatenate(V2,V3,V0)
+%                 => direct_call(p12)
+% jit: user:t_reduce/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   atomic(V1)
+%                 => inline_test
+%   clause 0   V0=V1
+%                 => inline_unify
+%   clause 1   t_reduce(V2,V0)
+%                 => direct_call(p9)
+%   clause 1   t_reduce(V3,V1)
+%                 => direct_call(p9)
+%   clause 2   t_append(V2,V3,V4,V1)
+%                 => direct_call(p28)
+%   clause 2   t_redex(V4,V3)
+%                 => direct_call(p21)
+%   clause 2   t_reduce(V2,V0)
+%                 => direct_call(p9)
+% jit: user:t_rule1/8  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   notinv(V0,V2)
+%                 => direct_call(p2)
+%   clause 0   V0==V4
+%                 => inline_test
+%   clause 1   notinv(V0,V2)
+%                 => direct_call(p2)
+%   clause 1   inv(V0,V5)
+%                 => direct_call(p33)
+%   clause 1   V0\==V4
+%                 => inline_test
+%   clause 1   t_trans(V0,V4,V6,V7)
+%                 => direct_call(p23)
+%   clause 2   notinv(V0,V5)
+%                 => direct_call(p2)
+%   clause 2   t_trans(V0,V1,V3,V7)
+%                 => direct_call(p23)
+%   clause 3   t_trans(V0,V1,V3,V7)
+%                 => direct_call(p23)
+%   clause 3   t_trans(V0,V4,V6,V8)
+%                 => direct_call(p23)
+% jit: user:t_rule2/9  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   V0==V2
+%                 => inline_test
+%   clause 0   notinv(V0,V6)
+%                 => direct_call(p2)
+%   clause 1   V0==V2
+%                 => inline_test
+%   clause 1   t_trans(V0,V5,V7,V8)
+%                 => direct_call(p23)
+%   clause 2   inv(V0,V3)
+%                 => direct_call(p33)
+%   clause 2   notinv(V0,V6)
+%                 => direct_call(p2)
+%   clause 2   t_trans(V0,V2,V4,V8)
+%                 => direct_call(p23)
+%   clause 3   inv(V0,V3)
+%                 => direct_call(p33)
+%   clause 3   t_trans(V0,V2,V4,V8)
+%                 => direct_call(p23)
+%   clause 3   t_trans(V0,V5,V7,V9)
+%                 => direct_call(p23)
+%   clause 4   V0==V5
+%                 => inline_test
+%   clause 5   t_trans(V0,V5,V7,V8)
+%                 => direct_call(p23)
+% jit: user:t_trans/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   atomic(V1)
+%                 => inline_test
+%   clause 0   var(V1)
+%                 => inline_test
+%   clause 0   V1\==V0
+%                 => inline_test
+%   clause 1   V0==V1
+%                 => inline_test
+%   clause 2   notinv(V0,V3)
+%                 => direct_call(p2)
+%   clause 3   V3=[V8|V13]
+%                 => inline_unify
+%   clause 3   V4=[V7|V12]
+%                 => inline_unify
+%   clause 3   atom(V1)
+%                 => inline_test
+%   clause 3   V12=[V11,[V9|V10]]
+%                 => inline_unify
+%   clause 3   V9\==[]
+%                 => inline_test
+%   clause 3   t_rule1(V0,V1,V7,V4,V2,V8,V3,V6)
+%                 => direct_call(p16)
+%   clause 4   V4=[V10|V16]
+%                 => inline_unify
+%   clause 4   V5=[V15,V9,V14]
+%                 => inline_unify
+%   clause 4   V14=[V13|V12]
+%                 => inline_unify
+%   clause 4   V9=[V8|V11]
+%                 => inline_unify
+%   clause 4   t_rule2(V0,V1,V2,V8,V9,V3,V10,V4,V7)
+%                 => direct_call(p24)
+% jit: user:t_vars/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   var(V0)
+%                 => inline_test
+%   clause 1   atomic(V0)
+%                 => inline_test
+%   clause 2   atomic(V0)
+%                 => inline_test
+%   clause 3   t_vars(V6,[V1|V0])
+%                 => direct_call(p22)
+%   clause 3   t_vars(V5,[V3|V2])
+%                 => direct_call(p22)
+%   clause 3   unionv(V1,V3,V4)
+%                 => direct_call(p32)
+% jit: user:try/2  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   listify(V1,V4)
+%                 => direct_call(p38)
+%   clause 0   curry(V4,V3)
+%                 => direct_call(p19)
+%   clause 0   t_reduce(V3,V2)
+%                 => direct_call(p9)
+%   clause 0   make_list(V2,V0)
+%                 => direct_call(p20)
+% jit: user:unionv/3  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   unionv_2(V2,V1,V0,V3)
+%                 => direct_call(p39)
+% jit: user:unionv_2/4  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V5,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   unionv_3(V5,V2,V3,V1,V0,V4)
+%                 => direct_call(p27)
+% jit: user:unionv_3/6  (batch 336da82f4dcb)
+%   entry      => first_arg_indexing
+%   clause 0   unionv_2(V1,V2,V3,V4)
+%                 => direct_call(p39)
+%   clause 1   unionv(V1,V3,V4)
+%                 => direct_call(p32)
+%   clause 2   unionv_2(V3,V0,V1,V4)
+%                 => direct_call(p39)

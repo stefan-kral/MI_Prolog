@@ -1,0 +1,80 @@
+% jit: user:benchmark/2  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   theorem(V1)
+%                 => direct_call(p6)
+% jit: user:data/1  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+% jit: user:derive/6  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   derive2(V0,V1,V2,V3,1,V4,V5)
+%                 => direct_call(p5)
+%   clause 1   V6 is V5+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   derive(V0,V1,V2,V3,V4,V6)
+%                 => direct_call(p3)
+% jit: user:derive2/7  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 1   lower_bound(V2,V3,V12)
+%                 => direct_call(p0)
+%   clause 1   V8>=V12
+%                 => inline_compare(int_fast_path)
+%   clause 1   V11 is V8-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   rule(V0,V6,V2,V9,V4,V10,V7)
+%                 => direct_call(p4)
+%   clause 1   derive2(V6,V1,V9,V3,V10,V5,V11)
+%                 => direct_call(p5)
+% jit: user:lower_bound/3  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   V0<V1
+%                 => inline_compare(int_fast_path)
+%   clause 2   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 2   V3 is V0-V1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V4 is V3/\1
+%                 => inline_is(general,let_bound)  -- result is a first occurrence
+%   clause 2   V4=:=0
+%                 => inline_compare(int_fast_path)
+%   clause 2   V2 is V3>>1
+%                 => inline_is(general,unified)
+%   clause 2   V2 is(V3+1)>>1+1
+%                 => inline_is(general,unified)
+% jit: user:rule/7  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   rule(V0,V1,V2,V3,V4,V5,1,i,V6,V7,V7)
+%                 => direct_call(p2)
+% jit: user:rule/11  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   V2 is V1+V1
+%                 => inline_is(int_fast_path,unified)
+%   clause 1   V4>=V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   V3 is V4-2
+%                 => inline_is(int_fast_path,unified)
+%   clause 1   V1 is V0+1
+%                 => inline_is(int_fast_path,unified)
+%   clause 2   V5>=V3
+%                 => inline_compare(int_fast_path)
+%   clause 2   V4 is V5-1
+%                 => inline_is(int_fast_path,unified)
+%   clause 2   V2 is V1-2
+%                 => inline_is(int_fast_path,unified)
+%   clause 3   V5>=V3
+%                 => inline_compare(int_fast_path)
+%   clause 3   V4 is V5-2
+%                 => inline_is(int_fast_path,unified)
+%   clause 3   V2 is V1-2
+%                 => inline_is(int_fast_path,unified)
+%   clause 4   V12 is V7+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 4   rule(V0,V2,V3,V4,V5,V6,V12,V1,V9,V10,V11)
+%                 => direct_call(p2)
+% jit: user:theorem/1  (batch 2f37a7198b48)
+%   entry      => first_arg_indexing
+%   clause 0   length(V0,V3)
+%                 => generic_call
+%   clause 0   V1 is V3-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   derive([m,i],V0,1,V1,V2,0)
+%                 => direct_call(p3)

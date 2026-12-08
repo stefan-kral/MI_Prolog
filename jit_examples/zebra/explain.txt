@@ -1,0 +1,44 @@
+% jit: user:benchmark/2  (batch 5151f77bc0de)
+%   entry      => first_arg_indexing
+%   clause 0   member(house(red,english,V76,V77,V78),V1)
+%                 => generic_call
+%   clause 0   member(house(V73,spanish,dog,V74,V75),V1)
+%                 => generic_call
+%   clause 0   member(house(green,V70,V71,coffee,V72),V1)
+%                 => generic_call
+%   clause 0   member(house(V67,ukrainian,V68,tea,V69),V1)
+%                 => generic_call
+%   clause 0   right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1)
+%                 => direct_call(p3)
+%   clause 0   member(house(V56,V57,snails,V58,winstons),V1)
+%                 => generic_call
+%   clause 0   member(house(yellow,V53,V54,V55,kools),V1)
+%                 => generic_call
+%   clause 0   V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51]
+%                 => inline_unify
+%   clause 0   V1=[house(V41,norwegian,V42,V43,V44)|V40]
+%                 => inline_unify
+%   clause 0   next_to(house(V32,V33,V34,V35,chesterfields),house(V36,V37,fox,V38,V39),V1)
+%                 => direct_call(p1)
+%   clause 0   next_to(house(V24,V25,V26,V27,kools),house(V28,V29,horse,V30,V31),V1)
+%                 => direct_call(p1)
+%   clause 0   member(house(V21,V22,V23,orange_juice,lucky_strikes),V1)
+%                 => generic_call
+%   clause 0   member(house(V18,japanese,V19,V20,parliaments),V1)
+%                 => generic_call
+%   clause 0   next_to(house(V10,norwegian,V11,V12,V13),house(blue,V14,V15,V16,V17),V1)
+%                 => direct_call(p1)
+%   clause 0   member(house(V6,V7,zebra,V8,V9),V1)
+%                 => generic_call
+%   clause 0   member(house(V2,V3,V4,water,V5),V1)
+%                 => generic_call
+% jit: user:data/1  (batch 5151f77bc0de)
+%   entry      => first_arg_indexing
+% jit: user:next_to/3  (batch 5151f77bc0de)
+%   entry      => first_arg_indexing
+%   clause 2   next_to(V0,V1,V2)
+%                 => direct_call(p1)
+% jit: user:right_of/3  (batch 5151f77bc0de)
+%   entry      => first_arg_indexing
+%   clause 1   right_of(V0,V1,V2)
+%                 => direct_call(p3)

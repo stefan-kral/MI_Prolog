@@ -1,0 +1,560 @@
+% jit: user:add/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V2 is V1+V0
+%                 => inline_is(int_fast_path,unified)
+% jit: user:benchmark/2  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   u(V3,[1,V4],[V3],V2)
+%                 => direct_call(p14)
+%   clause 0   size(V2,0,V0)
+%                 => direct_call(p28)
+% jit: user:block/8  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   structure(V0)
+%                 => direct_call(p17)
+%   clause 0   V6=V18
+%                 => inline_unify
+%   clause 0   V18=V17
+%                 => inline_unify
+%   clause 0   V17=[move(tatm^(V16/V8),[h+V1])|V15]
+%                 => inline_unify
+%   clause 0   functor(V0,V16,V8)
+%                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
+%   clause 0   V9 is V1+V8+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V13 is V1+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V15=V14
+%                 => inline_unify
+%   clause 0   make_slots(1,V8,V0,V13,V10,V3,V11,V14,V12)
+%                 => direct_call(p24)
+%   clause 0   block_args(1,V8,V0,V9,V2,V10,V11,V4,V5,V12,V7)
+%                 => direct_call(p16)
+%   clause 1   cons(V0)
+%                 => direct_call(p19)
+%   clause 1   V6=V14
+%                 => inline_unify
+%   clause 1   V14=V13
+%                 => inline_unify
+%   clause 1   V8 is V1+2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V13=V12
+%                 => inline_unify
+%   clause 1   make_slots(1,2,V0,V1,V9,V3,V10,V12,V11)
+%                 => direct_call(p24)
+%   clause 1   block_args(1,2,V0,V8,V2,V9,V10,V4,V5,V11,V7)
+%                 => direct_call(p16)
+%   clause 2   atomic(V0)
+%                 => inline_test
+%   clause 2   V3=V5
+%                 => inline_unify
+%   clause 2   V5=V4
+%                 => inline_unify
+%   clause 3   var(V0)
+%                 => inline_test
+%   clause 3   V3=V5
+%                 => inline_unify
+%   clause 3   V5=V4
+%                 => inline_unify
+% jit: user:block_args/11  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V5=V7
+%                 => inline_unify
+%   clause 0   V7=V6
+%                 => inline_unify
+%   clause 1   V0=V1
+%                 => inline_unify
+%   clause 1   V9=V15
+%                 => inline_unify
+%   clause 1   V15=V14
+%                 => inline_unify
+%   clause 1   V14=[label(V8)|V13]
+%                 => inline_unify
+%   clause 1   arg(V0,V2,V11)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   V13=V12
+%                 => inline_unify
+%   clause 1   block(V11,V3,V4,V5,V6,V7,V12,V10)
+%                 => direct_call(p23)
+%   clause 2   V0<V1
+%                 => inline_compare(int_fast_path)
+%   clause 2   V9=V20
+%                 => inline_unify
+%   clause 2   V20=V19
+%                 => inline_unify
+%   clause 2   arg(V0,V2,V16)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 2   V19=V18
+%                 => inline_unify
+%   clause 2   block(V16,V3,V12,V6,V13,V17,V18,V15)
+%                 => direct_call(p23)
+%   clause 2   V11 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V15=V14
+%                 => inline_unify
+%   clause 2   block_args(V11,V1,V2,V12,V4,V5,V13,V7,V8,V14,V10)
+%                 => direct_call(p16)
+% jit: user:cons/1  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   nonvar(V0)
+%                 => inline_test
+%   clause 0   V0=[V2|V1]
+%                 => inline_unify
+% jit: user:data/1  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+% jit: user:in/2  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   compare(V3,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 0   in_2(V3,V2,V0)
+%                 => direct_call(p0)
+% jit: user:in_2/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 1   in(V0,V1)
+%                 => direct_call(p2)
+% jit: user:incl/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   incl_2(V1,V0,V2)
+%                 => direct_call(p15)
+% jit: user:incl_2/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 1   compare(V4,V2,V1)
+%                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   incl_3(V4,V2,V1,V0,V3)
+%                 => direct_call(p5)
+% jit: user:incl_3/5  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 2   incl_2(V2,V0,V3)
+%                 => direct_call(p15)
+% jit: user:init/8  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   nonvar(V1)
+%                 => inline_test
+%   clause 0   V6=V15
+%                 => inline_unify
+%   clause 0   V15=V14
+%                 => inline_unify
+%   clause 0   termtag(V1,V12)
+%                 => direct_call(p4)
+%   clause 0   V14=V13
+%                 => inline_unify
+%   clause 0   V13=[deref(V0),switch(V12,V0,[trail(V0)|V11],V9,fail)|V10]
+%                 => inline_unify
+%   clause 0   unify_writemode(V0,V1,V2,V4,V5,V11,[])
+%                 => direct_call(p21)
+%   clause 0   V10=V8
+%                 => inline_unify
+%   clause 0   unify_readmode(V0,V1,V2,V3,V5,V9,[])
+%                 => direct_call(p12)
+%   clause 0   V8=V7
+%                 => inline_unify
+%   clause 1   var(V1)
+%                 => inline_test
+%   clause 1   V6=V9
+%                 => inline_unify
+%   clause 1   V9=V8
+%                 => inline_unify
+%   clause 1   unify_var(V0,V1,V2,V3,V8,V7)
+%                 => direct_call(p18)
+% jit: user:init_var/5  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   var(V0)
+%                 => inline_test
+%   clause 0   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 0   V3=V6
+%                 => inline_unify
+%   clause 0   V6=V5
+%                 => inline_unify
+%   clause 0   V5=[move(tvar^(h+V1),V0)|V4]
+%                 => inline_unify
+%   clause 1   var(V0)
+%                 => inline_test
+%   clause 1   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 1   V3=V5
+%                 => inline_unify
+%   clause 1   V5=V4
+%                 => inline_unify
+%   clause 2   nonvar(V0)
+%                 => inline_test
+%   clause 2   V3=V5
+%                 => inline_unify
+%   clause 2   V5=V4
+%                 => inline_unify
+% jit: user:make_slots/9  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V5=V7
+%                 => inline_unify
+%   clause 0   V7=V6
+%                 => inline_unify
+%   clause 1   V0=<V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   V8=V21
+%                 => inline_unify
+%   clause 1   V21=V20
+%                 => inline_unify
+%   clause 1   arg(V0,V2,V18)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   V20=V19
+%                 => inline_unify
+%   clause 1   init_var(V18,V3,V6,V19,V17)
+%                 => direct_call(p8)
+%   clause 1   incl(V18,V6,V12)
+%                 => direct_call(p3)
+%   clause 1   make_word(V18,V5,V15)
+%                 => direct_call(p7)
+%   clause 1   V17=V16
+%                 => inline_unify
+%   clause 1   V16=[move(V15,[h+V3])|V14]
+%                 => inline_unify
+%   clause 1   V11 is V3+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V10 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V14=V13
+%                 => inline_unify
+%   clause 1   make_slots(V10,V1,V2,V11,V4,V12,V7,V13,V9)
+%                 => direct_call(p24)
+% jit: user:make_word/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   my_compound(V0)
+%                 => direct_call(p6)
+%   clause 0   termtag(V0,V2)
+%                 => direct_call(p4)
+%   clause 1   var(V0)
+%                 => inline_test
+%   clause 2   atomic(V0)
+%                 => inline_test
+% jit: user:my_compound/1  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   nonvar(V0)
+%                 => inline_test
+%   clause 0   atomic(V0)
+%                 => inline_test
+% jit: user:size/3  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   structure(V0)
+%                 => direct_call(p17)
+%   clause 0   V1=V9
+%                 => inline_unify
+%   clause 0   V9=V7
+%                 => inline_unify
+%   clause 0   functor(V0,V8,V3)
+%                 => functional(fn__functor_3_ioo)  -- outputs: arg 2 let-bound, arg 3 let-bound
+%   clause 0   V7=V6
+%                 => inline_unify
+%   clause 0   add(1,V6,V5)
+%                 => direct_call(p26)
+%   clause 0   add(V3,V5,V4)
+%                 => direct_call(p26)
+%   clause 0   size_args(1,V3,V0,V4,V2)
+%                 => direct_call(p20)
+%   clause 1   cons(V0)
+%                 => direct_call(p19)
+%   clause 1   V1=V5
+%                 => inline_unify
+%   clause 1   V5=V4
+%                 => inline_unify
+%   clause 1   add(2,V4,V3)
+%                 => direct_call(p26)
+%   clause 1   size_args(1,2,V0,V3,V2)
+%                 => direct_call(p20)
+%   clause 2   atomic(V0)
+%                 => inline_test
+%   clause 2   V1=V3
+%                 => inline_unify
+%   clause 2   V3=V2
+%                 => inline_unify
+%   clause 3   var(V0)
+%                 => inline_test
+%   clause 3   V1=V3
+%                 => inline_unify
+%   clause 3   V3=V2
+%                 => inline_unify
+% jit: user:size_args/5  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=V5
+%                 => inline_unify
+%   clause 0   V5=V4
+%                 => inline_unify
+%   clause 1   V0=<V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   V3=V11
+%                 => inline_unify
+%   clause 1   V11=V10
+%                 => inline_unify
+%   clause 1   arg(V0,V2,V8)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   V10=V9
+%                 => inline_unify
+%   clause 1   size(V8,V9,V7)
+%                 => direct_call(p28)
+%   clause 1   V5 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V7=V6
+%                 => inline_unify
+%   clause 1   size_args(V5,V1,V2,V6,V4)
+%                 => direct_call(p20)
+% jit: user:structure/1  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   my_compound(V0)
+%                 => direct_call(p6)
+%   clause 0   V0=[V2|V1]
+%                 => inline_unify
+% jit: user:termtag/2  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   structure(V0)
+%                 => direct_call(p17)
+%   clause 1   cons(V0)
+%                 => direct_call(p19)
+%   clause 2   atomic(V0)
+%                 => generic_call  -- last goal: a call with a port, as in the interpreter
+%   clause 3   var(V0)
+%                 => generic_call  -- last goal: a call with a port, as in the interpreter
+% jit: user:u/4  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   unify(V0,V1,V2,V4,V3,[])
+%                 => direct_call(p22)
+% jit: user:unify/6  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 0   V4=V7
+%                 => inline_unify
+%   clause 0   V7=V6
+%                 => inline_unify
+%   clause 0   uninit(V0,V1,V2,V3,V6,V5)
+%                 => direct_call(p10)
+%   clause 1   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 1   V4=V8
+%                 => inline_unify
+%   clause 1   V8=V7
+%                 => inline_unify
+%   clause 1   init(V0,V1,V2,V3,nonlast,V6,V7,V5)
+%                 => direct_call(p1)
+% jit: user:unify_arg/10  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V8=[move([V5+V15],V10)|V14]
+%                 => inline_unify
+%   clause 0   V15 is V0+V4
+%                 => inline_is(int_fast_path,unified)
+%   clause 0   incl(V10,V2,V12)
+%                 => direct_call(p3)
+%   clause 0   arg(V0,V1,V11)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 0   V14=V13
+%                 => inline_unify
+%   clause 0   init(V10,V11,V12,V3,V6,V7,V13,V9)
+%                 => direct_call(p1)
+% jit: user:unify_args/10  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V0>V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V7=V9
+%                 => inline_unify
+%   clause 0   V9=V8
+%                 => inline_unify
+%   clause 1   V0=V1
+%                 => inline_unify
+%   clause 1   V9=V12
+%                 => inline_unify
+%   clause 1   V12=V11
+%                 => inline_unify
+%   clause 1   unify_arg(V0,V2,V3,V4,V5,V6,last,V7,V11,V10)
+%                 => direct_call(p25)
+%   clause 2   V0<V1
+%                 => inline_compare(int_fast_path)
+%   clause 2   V8=V16
+%                 => inline_unify
+%   clause 2   V16=V15
+%                 => inline_unify
+%   clause 2   unify_arg(V0,V2,V3,V11,V5,V6,nonlast,V14,V15,V13)
+%                 => direct_call(p25)
+%   clause 2   V10 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V13=V12
+%                 => inline_unify
+%   clause 2   unify_args(V10,V1,V2,V11,V4,V5,V6,V7,V12,V9)
+%                 => direct_call(p13)
+% jit: user:unify_block/8  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   V5=V8
+%                 => inline_unify
+%   clause 0   V8=[add(V1,h),jump(V4)|V7]
+%                 => inline_unify
+%   clause 0   size(V0,0,V1)
+%                 => direct_call(p28)
+%   clause 0   V7=V6
+%                 => inline_unify
+%   clause 1   V6=V11
+%                 => inline_unify
+%   clause 1   V11=[add(V1,h)|V10]
+%                 => inline_unify
+%   clause 1   size(V0,0,V1)
+%                 => direct_call(p28)
+%   clause 1   V8 is-V1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V10=V9
+%                 => inline_unify
+%   clause 1   block(V0,V8,0,V2,V3,V4,V9,V7)
+%                 => direct_call(p23)
+% jit: user:unify_readmode/7  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   structure(V1)
+%                 => direct_call(p17)
+%   clause 0   V5=V12
+%                 => inline_unify
+%   clause 0   V12=V11
+%                 => inline_unify
+%   clause 0   V11=[equal([V0],tatm^(V10/V7),fail)|V9]
+%                 => inline_unify
+%   clause 0   functor(V1,V10,V7)
+%                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
+%   clause 0   V9=V8
+%                 => inline_unify
+%   clause 0   unify_args(1,V7,V1,V2,V3,0,V0,V4,V8,V6)
+%                 => direct_call(p13)
+%   clause 1   cons(V1)
+%                 => direct_call(p19)
+%   clause 1   V5=V8
+%                 => inline_unify
+%   clause 1   V8=V7
+%                 => inline_unify
+%   clause 1   unify_args(1,2,V1,V2,V3,-1,V0,V4,V7,V6)
+%                 => direct_call(p13)
+%   clause 2   atomic(V1)
+%                 => inline_test
+%   clause 2   V4=V7
+%                 => inline_unify
+%   clause 2   V7=V6
+%                 => inline_unify
+%   clause 2   V6=[equal(V0,tatm^V1,fail)|V5]
+%                 => inline_unify
+% jit: user:unify_var/6  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 0   in(V1,V2)
+%                 => direct_call(p2)
+%   clause 0   V3=V6
+%                 => inline_unify
+%   clause 0   V6=V5
+%                 => inline_unify
+%   clause 0   V5=[unify(V0,V1,fail)|V4]
+%                 => inline_unify
+%   clause 1   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 1   in(V1,V2)
+%                 => direct_call(p2)
+%   clause 1   V4=V8
+%                 => inline_unify
+%   clause 1   V8=V7
+%                 => inline_unify
+%   clause 1   V7=[move(V0,V1)|V6]
+%                 => inline_unify
+%   clause 1   incl(V1,V2,V3)
+%                 => direct_call(p3)
+%   clause 1   V6=V5
+%                 => inline_unify
+%   clause 2   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 2   in(V1,V2)
+%                 => direct_call(p2)
+%   clause 2   V4=V8
+%                 => inline_unify
+%   clause 2   V8=V7
+%                 => inline_unify
+%   clause 2   V7=[move(V1,V0)|V6]
+%                 => inline_unify
+%   clause 2   incl(V0,V2,V3)
+%                 => direct_call(p3)
+%   clause 2   V6=V5
+%                 => inline_unify
+%   clause 3   in(V0,V2)
+%                 => direct_call(p2)
+%   clause 3   in(V1,V2)
+%                 => direct_call(p2)
+%   clause 3   V4=V9
+%                 => inline_unify
+%   clause 3   V9=V8
+%                 => inline_unify
+%   clause 3   V8=[move(tvar^h,V0),move(tvar^h,V1),add(1,h),move(V1,[h-1])|V6]
+%                 => inline_unify
+%   clause 3   incl(V0,V2,V7)
+%                 => direct_call(p3)
+%   clause 3   incl(V1,V7,V3)
+%                 => direct_call(p3)
+%   clause 3   V6=V5
+%                 => inline_unify
+% jit: user:unify_writemode/7  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   my_compound(V1)
+%                 => direct_call(p6)
+%   clause 0   V5=V13
+%                 => inline_unify
+%   clause 0   V13=V12
+%                 => inline_unify
+%   clause 0   V12=[move(V11^h,[V0])|V10]
+%                 => inline_unify
+%   clause 0   termtag(V1,V11)
+%                 => direct_call(p4)
+%   clause 0   V10=V9
+%                 => inline_unify
+%   clause 0   unify_block(V3,V1,V7,V2,V8,V4,V9,V6)
+%                 => direct_call(p9)
+%   clause 1   atomic(V1)
+%                 => inline_test
+%   clause 1   V5=V8
+%                 => inline_unify
+%   clause 1   V8=V7
+%                 => inline_unify
+%   clause 1   V7=[move(tatm^V1,[V0])|V6]
+%                 => inline_unify
+% jit: user:uninit/6  (batch 143bf994061b)
+%   entry      => first_arg_indexing
+%   clause 0   my_compound(V1)
+%                 => direct_call(p6)
+%   clause 0   V4=V14
+%                 => inline_unify
+%   clause 0   V14=V13
+%                 => inline_unify
+%   clause 0   V13=[move(V12^h,V0)|V11]
+%                 => inline_unify
+%   clause 0   termtag(V1,V12)
+%                 => direct_call(p4)
+%   clause 0   V11=V10
+%                 => inline_unify
+%   clause 0   unify_block(nonlast,V1,V8,V2,V7,V9,V10,V6)
+%                 => direct_call(p9)
+%   clause 0   incl(V0,V7,V3)
+%                 => direct_call(p3)
+%   clause 0   V6=V5
+%                 => inline_unify
+%   clause 1   atomic(V1)
+%                 => inline_test
+%   clause 1   V4=V8
+%                 => inline_unify
+%   clause 1   V8=V7
+%                 => inline_unify
+%   clause 1   V7=[move(tatm^V1,V0)|V6]
+%                 => inline_unify
+%   clause 1   incl(V0,V2,V3)
+%                 => direct_call(p3)
+%   clause 1   V6=V5
+%                 => inline_unify
+%   clause 2   var(V1)
+%                 => inline_test
+%   clause 2   V4=V7
+%                 => inline_unify
+%   clause 2   V7=V6
+%                 => inline_unify
+%   clause 2   unify_var(V0,V1,V2,V3,V6,V5)
+%                 => direct_call(p18)

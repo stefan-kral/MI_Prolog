@@ -3,22 +3,12 @@ open MI_Pl
 open Jit.Status
 let m1 = Jit.module_ "user"
 let r2 = Jit.find_ref "user" "same_length" 2
-(* 1 *)
-let k4 : plTerm = (plIntTerm 1)
-(* 1 *)
-let k5 : plTerm = (plIntTerm 1)
-let o7 = Jit.op2 "+"
-let k8 : is_number = (Jit.num_const (plIntTerm 1))
-let k9 : Z.t = (Z.of_string "1")
+let o4 = Jit.op2 "+"
 (* [1,2,3,4,5,6,7,8,9] *)
-let k10 : plTerm = (Jit.cons_chain [(plIntTerm 1); (plIntTerm 2); (plIntTerm 3); (plIntTerm 4); (plIntTerm 5); (plIntTerm 6); (plIntTerm 7); (plIntTerm 8); (plIntTerm 9)] (`Nil () : plTerm))
-(* [1,2,3,4,5,6,7,8,9] *)
-let k11 : plTerm = (Jit.cons_chain [(plIntTerm 1); (plIntTerm 2); (plIntTerm 3); (plIntTerm 4); (plIntTerm 5); (plIntTerm 6); (plIntTerm 7); (plIntTerm 8); (plIntTerm 9)] (`Nil () : plTerm))
-let r13 = Jit.find_ref "user" "freeze" 2
-let s15 = Jit.find_semidet "user" "var" 1
-let k18 : plTerm = (Jit.me_cmp "=\\=")
-let o19 = Jit.op1 "abs"
-let o20 = Jit.op2 "-"
+let k5 : plTerm = (`Cons ((`Int (Z.of_int (1)) : plTerm), `Cons ((`Int (Z.of_int (2)) : plTerm), `Cons ((`Int (Z.of_int (3)) : plTerm), `Cons ((`Int (Z.of_int (4)) : plTerm), `Cons ((`Int (Z.of_int (5)) : plTerm), `Cons ((`Int (Z.of_int (6)) : plTerm), `Cons ((`Int (Z.of_int (7)) : plTerm), `Cons ((`Int (Z.of_int (8)) : plTerm), `Cons ((`Int (Z.of_int (9)) : plTerm), (`Nil () : plTerm)))))))))) : plTerm)
+let r7 = Jit.find_ref "user" "freeze" 2
+let o9 = Jit.op1 "abs"
+let o10 = Jit.op2 "-"
 
 
 
@@ -30,7 +20,8 @@ let o20 = Jit.op2 "-"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | _ -> p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  qdelete(V0,V0,V1,V1). *)
@@ -94,7 +85,8 @@ and p1_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 (Jit.cons v3 v2) (fun alt -> Jit.unify a3 (Jit.cons v1 v4) (fun alt -> flush_wakeups (fun alt -> p1_c1_body v0 v1 v3 v2 v4 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p1_c1_body v0 v1 v3 v2 v4 (ctx:pl_context) cc alt =
-  (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+  (* jit: qdelete(V0,V3,V2,V4) => direct_call(p1) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v3) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
 
 (* ==========================================================================
@@ -105,7 +97,8 @@ and p1_c1_body v0 v1 v3 v2 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | #is_var -> p3_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p3_c0 a0 a1 ctx cc alt
   | #is_CONS -> p3_c1 a0 a1 ctx cc alt
@@ -163,7 +156,9 @@ and p3_c1_slow a0 a1 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p3_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in 
-  (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v3) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+  (* jit: qdelete(V1,V3,V2,V4) => direct_call(p1) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v1) (v3) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: qperm(V4,V0) => direct_call(p3) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 (v4) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
 
 
@@ -174,7 +169,8 @@ and p3_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p7 a0 a1 a2 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | _ -> p7_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  safe_n_b(V0,V1,V2):-var(V1)->freeze(V1,safe_n_b(V0,V1,V2));var(V2)->freeze(V2,safe_n_b(V0,V1,V2));V0=\=abs(V1-V2). *)
@@ -194,19 +190,25 @@ and p7_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 v2 (fun alt -> flush_wakeups (fun alt -> p7_c0_body v0 v1 v2 ctx cc alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p7_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
-  (let alt12 = alt in let alt = plPushAlt (fun alt -> (let alt16 = alt in let alt = plPushAlt (fun alt -> (let n2 = (let n1 = (let n1 = (BasicArithmetic.num ~me:k18 v1) in let n2 = (BasicArithmetic.num ~me:k18 v2) in o20 ~me:k18 n1 n2) in o19 ~me:k18 n1) in let n1 = (BasicArithmetic.num ~me:k18 v0) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k18 n1 (<>) n2 then cc alt else plFail alt)) alt16 in (let kk17 = (fun _ -> scc_prune alt16; let alt = alt16 in (if not !limits_active || limits_check (ctx.depth + 1) then !r13 [| v2; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if s15 [| v2 |] ctx alt then (match !pending_wakeups with [] -> kk17 alt | _ -> flush_wakeups kk17 alt) else plFail alt)))) alt12 in (let kk14 = (fun _ -> scc_prune alt12; let alt = alt12 in (if not !limits_active || limits_check (ctx.depth + 1) then !r13 [| v1; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (if s15 [| v1 |] ctx alt then (match !pending_wakeups with [] -> kk14 alt | _ -> flush_wakeups kk14 alt) else plFail alt)))
+  (let alt6 = alt in let alt = plPushAlt (fun alt -> (let alt8 = alt in let alt = plPushAlt (fun alt -> (* jit: V0=\=abs(V1-V2) => inline_compare(general) *)
+      (let n2 = (let n1 = (let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v1) in let n2 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v2) in o10 ~me:k__Arith_NEQ_2 n1 n2) in o9 ~me:k__Arith_NEQ_2 n1) in let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v0) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_NEQ_2 n1 (<>) n2 then cc alt else plFail alt)) alt8 in (* jit: var(V2) => inline_test *)
+      (if pl_is_var (v2) then (fun _ -> scc_prune alt8; let alt = alt8 in (* jit: freeze(V2,safe_n_b(V0,V1,V2)) => generic_call *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r7 [| v2; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt else plFail alt))) alt6 in (* jit: var(V1) => inline_test *)
+      (if pl_is_var (v1) then (fun _ -> scc_prune alt6; let alt = alt6 in (* jit: freeze(V1,safe_n_b(V0,V1,V2)) => generic_call *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r7 [| v1; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt else plFail alt))
 
 
 (* ==========================================================================
    user:nodiag/3
 
    %% clause 0:  nodiag([],V0,V1).
-   %% clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4isV3+1,nodiag(V0,V2,V4).
+   %% clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4 is V3+1,nodiag(V0,V2,V4).
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p5 a0 a1 a2 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | #is_var -> p5_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p5_c0 a0 a1 a2 ctx cc alt
   | #is_CONS -> p5_c1 a0 a1 a2 ctx cc alt
@@ -232,7 +234,7 @@ and p5_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p5_c0_body v0 v1 (ctx:pl_context) cc alt =
   cc alt
 
-(* clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4isV3+1,nodiag(V0,V2,V4). *)
+(* clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4 is V3+1,nodiag(V0,V2,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c1_slow a0 a1 a2 ctx cc alt | [] ->
@@ -258,12 +260,15 @@ and p5_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
   Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify a1 v2 (fun alt -> Jit.unify a2 v3 (fun alt -> flush_wakeups (fun alt -> p5_c1_body v1 v0 v2 v3 ctx cc alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p5_c1_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
-  let v4 = plFreshVar () in 
-  (if not !limits_active || limits_check (ctx.depth + 1) then p7 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk6 = (fun alt ->
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v0) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (match (try Some (Z.add (Jit.int_of v3) k9) with Jit.Not_int -> None) with
- | Some z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk6 alt | _ -> flush_wakeups kk6 alt) else plFail alt
- | None -> let[@inline never] general () = (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = k8 in o7 ~me:Jit.me_is n1 n2) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk6 alt | _ -> flush_wakeups kk6 alt) else plFail alt) in general ()))) alt) alt else plFail alt)
+  (* jit: safe_n_b(V3,V1,V2) => direct_call(p7) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p7 (v3) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: V4 is V3+1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v4 = (match (try Some (Z.add (Jit.int_of v3) (Z.of_int (1))) with Jit.Not_int -> None) with
+ | Some z -> plIntTerm_of_z z
+ | None -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+      (fun alt ->
+      (* jit: nodiag(V0,V2,V4) => direct_call(p5) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v0) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -274,7 +279,8 @@ and p5_c1_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | #is_var -> p4_c0 a0 ctx cc (plPushAlt (fun alt -> p4_c1 a0 ctx cc alt) alt)
   | `Nil _ -> p4_c0 a0 ctx cc alt
   | #is_CONS -> p4_c1 a0 ctx cc alt
@@ -317,7 +323,9 @@ and p4_c1_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 (Jit.cons v1 v0) (fun alt -> flush_wakeups (fun alt -> p4_c1_body v1 v0 ctx cc alt) alt) alt
 (* body (head variables bound by either path) *)
 and p4_c1_body v1 v0 (ctx:pl_context) cc alt =
-  (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v0) (v1) (k5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+  (* jit: nodiag(V0,V1,1) => direct_call(p5) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v0) (v1) ((`Int (Z.of_int (1)) : plTerm)) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: safe(V0) => direct_call(p4) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
 
 
@@ -328,7 +336,8 @@ and p4_c1_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | _ -> p0_c0 a0 a1 ctx cc alt
 
 (* clause 0:  queen(V1,V0):-same_length(V1,V0),safe(V0),qperm(V1,V0). *)
@@ -346,8 +355,11 @@ and p0_c0_slow a0 a1 (ctx:pl_context) cc alt =
   Jit.unify a0 v1 (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p0_c0_body v1 v0 ctx cc alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
-  (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| v1; v0 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+  (* jit: same_length(V1,V0) => generic_call *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| v1; v0 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: safe(V0) => direct_call(p4) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: qperm(V1,V0) => direct_call(p3) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 (v1) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
@@ -358,7 +370,8 @@ and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | _ -> p2_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-queen(V1,V0). *)
@@ -376,7 +389,8 @@ and p2_c0_slow a0 a1 (ctx:pl_context) cc alt =
   Jit.unify a0 v1 (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p2_c0_body v1 v0 ctx cc alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p2_c0_body v1 v0 (ctx:pl_context) cc alt =
-  (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v1) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+  (* jit: queen(V1,V0) => direct_call(p0) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v1) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
 
 (* ==========================================================================
@@ -386,7 +400,8 @@ and p2_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p6 a0 (ctx:pl_context) cc alt =
-  match pl_deref a0 with
+  (* jit: entry => first_arg_indexing *)
+      match pl_deref a0 with
   | #is_var -> p6_c0 a0 ctx cc alt
   | #is_CONS -> p6_c0 a0 ctx cc alt
   | _ -> plFail alt
@@ -396,18 +411,18 @@ let rec p6 a0 (ctx:pl_context) cc alt =
 and p6_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p6_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: [1,2,3,4,5,6,7,8,9] *)
-  match Jit.match_ground a0 k10 with
+  match Jit.match_ground a0 k5 with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 ctx cc alt | Ok ->
   p6_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k11 (fun alt -> flush_wakeups (fun alt -> p6_c0_body ctx cc alt) alt) alt
+  Jit.unify a0 k5 (fun alt -> flush_wakeups (fun alt -> p6_c0_body ctx cc alt) alt) alt
 (* body (head variables bound by either path) *)
 and p6_c0_body (ctx:pl_context) cc alt =
   cc alt
 
-let () = Jit.register "f0218bc5a697b39c94211987cd0c2373" (fun () ->
-  let batch = "f0218bc5a697b39c94211987cd0c2373" in
+let () = Jit.register "d72b5c9624e87ca02718043477a5b3d3" (fun () ->
+  let batch = "d72b5c9624e87ca02718043477a5b3d3" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

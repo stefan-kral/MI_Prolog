@@ -1,0 +1,12 @@
+% jit: user:benchmark/2  (batch fc067bcb0afc)
+%   entry      => first_arg_indexing
+%   clause 0   nreverse(V1,V0)
+%                 => direct_call(p0)
+% jit: user:data/1  (batch fc067bcb0afc)
+%   entry      => first_arg_indexing
+% jit: user:nreverse/2  (batch fc067bcb0afc)
+%   entry      => first_arg_indexing
+%   clause 1   nreverse(V1,V3)
+%                 => direct_call(p0)
+%   clause 1   append(V3,[V2],V0)
+%                 => generic_call

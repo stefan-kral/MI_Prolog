@@ -1,0 +1,32 @@
+% jit: user:area/2  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+% jit: user:benchmark/2  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+%   clause 0   query(V0)
+%                 => direct_call(p4)
+% jit: user:data/1  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+% jit: user:density/2  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+%   clause 0   pop(V1,V3)
+%                 => direct_call(p3)
+%   clause 0   area(V1,V2)
+%                 => direct_call(p2)
+%   clause 0   V0 is V3*100//V2
+%                 => inline_is(general,unified)
+% jit: user:pop/2  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+% jit: user:query/1  (batch 2f4787e41190)
+%   entry      => first_arg_indexing
+%   clause 0   density(V0,V1)
+%                 => direct_call(p0)
+%   clause 0   density(V2,V3)
+%                 => direct_call(p0)
+%   clause 0   V1>V3
+%                 => inline_compare(int_fast_path)
+%   clause 0   V5 is 20*V1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V4 is 21*V3
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V5<V4
+%                 => inline_compare(int_fast_path)

@@ -1,0 +1,146 @@
+% jit: user:benchmark/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 0   rewrite(V1,V0)
+%                 => direct_call(p9)
+%   clause 0   tautology(V0,[],[])
+%                 => direct_call(p15)
+% jit: user:boyer_difference/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:boyer_member/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 1   boyer_member(V2,V0)
+%                 => direct_call(p14)
+% jit: user:data/1  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 0   V1=f(plus(plus(a,b),plus(c,zero)))
+%                 => inline_unify
+%   clause 0   V4=f(times(times(a,b),plus(c,d)))
+%                 => inline_unify
+%   clause 0   V3=f(reverse(append(append(a,b),[])))
+%                 => inline_unify
+%   clause 0   V2=equal(plus(a,b),boyer_difference(x,y))
+%                 => inline_unify
+%   clause 0   V0=lessp(remainder(a,b),boyer_member(a,length(b)))
+%                 => inline_unify
+% jit: user:eq/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:equal/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 10  boyer_difference(V2,V1,V0)
+%                 => direct_call(p20)
+%   clause 14  eq(V2,V1,V0)
+%                 => direct_call(p16)
+%   clause 17  exp(V2,V1,V0)
+%                 => direct_call(p2)
+%   clause 22  gcd(V2,V1,V0)
+%                 => direct_call(p17)
+%   clause 31  mylength(V1,V0)
+%                 => direct_call(p10)
+%   clause 33  lessp(V2,V1,V0)
+%                 => direct_call(p1)
+%   clause 36  meaning(V2,V1,V0)
+%                 => direct_call(p18)
+%   clause 37  myboyer_member(V2,V1,V0)
+%                 => direct_call(p5)
+%   clause 39  nth(V2,V1,V0)
+%                 => direct_call(p12)
+%   clause 42  plus(V2,V1,V0)
+%                 => direct_call(p3)
+%   clause 43  power_eval(V2,V1,V0)
+%                 => direct_call(p8)
+%   clause 46  quotient(V2,V1,V0)
+%                 => direct_call(p6)
+%   clause 47  remainder(V2,V1,V0)
+%                 => direct_call(p13)
+%   clause 50  reverse_loop(V2,V1,V0)
+%                 => direct_call(p24)
+%   clause 55  times(V2,V1,V0)
+%                 => direct_call(p22)
+% jit: user:exp/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:falsep/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 1   boyer_member(V1,V0)
+%                 => direct_call(p14)
+% jit: user:gcd/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:lessp/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:meaning/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:myboyer_member/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:mylength/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:nth/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:plus/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:power_eval/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:quotient/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:remainder/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:reverse_loop/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:rewrite/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 0   atomic(V0)
+%                 => inline_test
+%   clause 1   functor(V1,V5,V4)
+%                 => functional(fn__functor_3_ioo)  -- outputs: arg 2 let-bound, arg 3 let-bound
+%   clause 1   functor(V2,V5,V4)
+%                 => functional(fn__functor_3_oii)  -- outputs: arg 1 let-bound
+%   clause 1   rewrite_args(V4,V1,V2)
+%                 => direct_call(p0)
+%   clause 1   equal(V2,V3)
+%                 => direct_call(p19)
+%   clause 1   rewrite(V3,V0)
+%                 => direct_call(p9)
+%   clause 1   V0=V2
+%                 => inline_unify
+% jit: user:rewrite_args/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 1   arg(V0,V1,V5)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   arg(V0,V2,V4)
+%                 => functional(fn__arg_3_iio)  -- outputs: arg 3 let-bound
+%   clause 1   rewrite(V5,V4)
+%                 => direct_call(p9)
+%   clause 1   V3 is V0-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   rewrite_args(V3,V1,V2)
+%                 => direct_call(p0)
+% jit: user:tautology/1  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 0   rewrite(V0,V1)
+%                 => direct_call(p9)
+%   clause 0   tautology(V1,[],[])
+%                 => direct_call(p15)
+% jit: user:tautology/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 0   truep(V0,V1)
+%                 => direct_call(p23)
+%   clause 0   falsep(V0,V2)
+%                 => direct_call(p7)
+%   clause 0   V0=if(V4,V5,V3)
+%                 => inline_unify
+%   clause 0   truep(V4,V1)
+%                 => direct_call(p23)
+%   clause 0   tautology(V5,V1,V2)
+%                 => direct_call(p15)
+%   clause 0   falsep(V4,V2)
+%                 => direct_call(p7)
+%   clause 0   tautology(V3,V1,V2)
+%                 => direct_call(p15)
+%   clause 0   tautology(V5,[V4|V1],V2)
+%                 => direct_call(p15)
+%   clause 0   tautology(V3,V1,[V4|V2])
+%                 => direct_call(p15)
+% jit: user:times/3  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+% jit: user:truep/2  (batch 6a438213ac33)
+%   entry      => first_arg_indexing
+%   clause 1   boyer_member(V1,V0)
+%                 => direct_call(p14)

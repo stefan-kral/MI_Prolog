@@ -1,0 +1,100 @@
+% jit: user:benchmark/2  (batch 8fd15cac52d1)
+%   entry      => first_arg_indexing
+%   clause 0   top
+%                 => direct_call(p3)
+% jit: user:data/1  (batch 8fd15cac52d1)
+%   entry      => first_arg_indexing
+% jit: user:digit/1  (batch 8fd15cac52d1)
+%   entry      => first_arg_indexing
+% jit: user:leftdigit/1  (batch 8fd15cac52d1)
+%   entry      => first_arg_indexing
+% jit: user:sumdigit/5  (batch 8fd15cac52d1)
+%   entry      => first_arg_indexing
+%   clause 0   V5 is V0+V1+V2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V5<10
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=V5
+%                 => inline_unify
+%   clause 0   V4=0
+%                 => inline_unify
+%   clause 0   V3 is V5-10
+%                 => inline_is(int_fast_path,unified)
+%   clause 0   V4=1
+%                 => inline_unify
+% jit: user:top/0  (batch 8fd15cac52d1)
+%   entry      => no_indexing  -- arity 0
+%   clause 0   digit(V4)
+%                 => direct_call(p5)
+%   clause 0   digit(V5)
+%                 => direct_call(p5)
+%   clause 0   V4=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   sumdigit(0,V4,V5,V6,V10)
+%                 => direct_call(p0)
+%   clause 0   digit(V7)
+%                 => direct_call(p5)
+%   clause 0   V7=\=V6
+%                 => inline_compare(int_fast_path)
+%   clause 0   V7=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   V7=\=V4
+%                 => inline_compare(int_fast_path)
+%   clause 0   digit(V8)
+%                 => direct_call(p5)
+%   clause 0   V8=\=V7
+%                 => inline_compare(int_fast_path)
+%   clause 0   V8=\=V6
+%                 => inline_compare(int_fast_path)
+%   clause 0   V8=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   V8=\=V4
+%                 => inline_compare(int_fast_path)
+%   clause 0   sumdigit(V10,V7,V8,V5,V9)
+%                 => direct_call(p0)
+%   clause 0   digit(V3)
+%                 => direct_call(p5)
+%   clause 0   V3=\=V8
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=\=V7
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=\=V6
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   V3=\=V4
+%                 => inline_compare(int_fast_path)
+%   clause 0   sumdigit(V9,V5,V3,V7,V0)
+%                 => direct_call(p0)
+%   clause 0   leftdigit(V1)
+%                 => direct_call(p2)
+%   clause 0   V1=\=V3
+%                 => inline_compare(int_fast_path)
+%   clause 0   V1=\=V8
+%                 => inline_compare(int_fast_path)
+%   clause 0   V1=\=V7
+%                 => inline_compare(int_fast_path)
+%   clause 0   V1=\=V6
+%                 => inline_compare(int_fast_path)
+%   clause 0   V1=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   V1=\=V4
+%                 => inline_compare(int_fast_path)
+%   clause 0   leftdigit(V2)
+%                 => direct_call(p2)
+%   clause 0   V2=\=V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V3
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V8
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V7
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V6
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V5
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=\=V4
+%                 => inline_compare(int_fast_path)
+%   clause 0   sumdigit(V0,V1,V2,V3,V2)
+%                 => direct_call(p0)

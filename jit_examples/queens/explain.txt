@@ -1,0 +1,50 @@
+% jit: user:benchmark/2  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 0   queen(V1,V0)
+%                 => direct_call(p0)
+% jit: user:data/1  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+% jit: user:nodiag/3  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 1   safe_n_b(V3,V1,V2)
+%                 => direct_call(p7)
+%   clause 1   V4 is V3+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   nodiag(V0,V2,V4)
+%                 => direct_call(p5)
+% jit: user:qdelete/4  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 1   qdelete(V0,V3,V2,V4)
+%                 => direct_call(p1)
+% jit: user:qperm/2  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 1   qdelete(V1,V3,V2,V4)
+%                 => direct_call(p1)
+%   clause 1   qperm(V4,V0)
+%                 => direct_call(p3)
+% jit: user:queen/2  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 0   same_length(V1,V0)
+%                 => generic_call
+%   clause 0   safe(V0)
+%                 => direct_call(p4)
+%   clause 0   qperm(V1,V0)
+%                 => direct_call(p3)
+% jit: user:safe/1  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 1   nodiag(V0,V1,1)
+%                 => direct_call(p5)
+%   clause 1   safe(V0)
+%                 => direct_call(p4)
+% jit: user:safe_n_b/3  (batch d72b5c9624e8)
+%   entry      => first_arg_indexing
+%   clause 0   var(V1)
+%                 => inline_test
+%   clause 0   freeze(V1,safe_n_b(V0,V1,V2))
+%                 => generic_call
+%   clause 0   var(V2)
+%                 => inline_test
+%   clause 0   freeze(V2,safe_n_b(V0,V1,V2))
+%                 => generic_call
+%   clause 0   V0=\=abs(V1-V2)
+%                 => inline_compare(general)

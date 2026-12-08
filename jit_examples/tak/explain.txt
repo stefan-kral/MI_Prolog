@@ -1,0 +1,27 @@
+% jit: user:benchmark/2  (batch 48ad3ac85038)
+%   entry      => first_arg_indexing
+%   clause 0   tak(V1,V2,V3,V0)
+%                 => direct_call(p2)
+% jit: user:data/1  (batch 48ad3ac85038)
+%   entry      => first_arg_indexing
+% jit: user:tak/4  (batch 48ad3ac85038)
+%   entry      => first_arg_indexing
+%   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 0   V0=<V1
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2=V3
+%                 => inline_unify
+%   clause 1   V9 is V0-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   tak(V9,V1,V2,V4)
+%                 => direct_call(p2)
+%   clause 1   V8 is V1-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   tak(V8,V2,V0,V5)
+%                 => direct_call(p2)
+%   clause 1   V7 is V2-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   tak(V7,V0,V1,V6)
+%                 => direct_call(p2)
+%   clause 1   tak(V4,V5,V6,V3)
+%                 => direct_call(p2)

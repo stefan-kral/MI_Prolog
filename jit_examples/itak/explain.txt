@@ -1,0 +1,26 @@
+% jit: user:benchmark/2  (batch 924e1a06756f)
+%   entry      => first_arg_indexing
+%   clause 0   call(tak(V1,V2,V3,V0))
+%                 => generic_call
+% jit: user:data/1  (batch 924e1a06756f)
+%   entry      => first_arg_indexing
+% jit: user:tak/4  (batch 924e1a06756f)
+%   entry      => first_arg_indexing
+%   clause 0   call(V0=<V1)
+%                 => generic_call
+%   clause 0   call(V2=V3)
+%                 => generic_call
+%   clause 1   call(V9 is V0-1)
+%                 => generic_call
+%   clause 1   call(tak(V9,V1,V2,V4))
+%                 => generic_call
+%   clause 1   call(V8 is V1-1)
+%                 => generic_call
+%   clause 1   call(tak(V8,V2,V0,V5))
+%                 => generic_call
+%   clause 1   call(V7 is V2-1)
+%                 => generic_call
+%   clause 1   call(tak(V7,V0,V1,V6))
+%                 => generic_call
+%   clause 1   call(tak(V4,V5,V6,V3))
+%                 => generic_call

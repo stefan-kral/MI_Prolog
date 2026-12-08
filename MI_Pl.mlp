@@ -10182,8 +10182,7 @@ NondetPred_2(jit_explain,pi,decisions)
             | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
             | None -> alt |> plFail;;
 
-DetPred_1(jit_explain,pi)
-  let (m,f,a) as key = jit_explain_key ~me ctx pi in
+let jit_explain_print ((m,f,a) as key) =
   let w t = Jit.unquote_vars (pl_writeq_to_string t) in
   match Stdlib.Hashtbl.find_opt Jit.explanations key with
   | Some notes ->
@@ -10200,7 +10199,17 @@ DetPred_1(jit_explain,pi)
      Printf.printf "%!"
   | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
             | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why
-            | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a;;
+            | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a
+
+DetPred_1(jit_explain,pi)
+  jit_explain_print (jit_explain_key ~me ctx pi);;
+
+(* jit_explain: jit_explain/1 for every jitted predicate (by module, name,
+   arity), then every rejected one *)
+DetPred_0(jit_explain)
+  let keys tbl = Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys tbl)) in
+  Stdlib.List.iter jit_explain_print (keys Jit.explanations);
+  Stdlib.List.iter jit_explain_print (keys Jit.rejections);;
 
 #include "Builtins__format.mlp"
 
@@ -10275,7 +10284,7 @@ R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
 
 R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
 R_Dx_1(flush_output) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad) R_Dx_1(jit_explain) R_NN_2(jit_explain)
+R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad) R_Dx_0(jit_explain) R_Dx_1(jit_explain) R_NN_2(jit_explain)
 R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
 R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
 
