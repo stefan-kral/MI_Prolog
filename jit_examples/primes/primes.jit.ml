@@ -125,6 +125,7 @@ let rec p3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p3_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1_slow a0 a1 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in  let ah = v1 and at = v2 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p3_c1_k a0 ah at a1 ctx cc alt)) alt) in Jit.bind_plain v Jit.nil; p3_c0_k a0 a1 ctx cc alt)
   | #is_var -> p3_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 ctx cc alt) alt)
   | `Nil _ -> p3_c0_k a0 a1 ctx cc alt
   | `Cons (ah, at) -> p3_c1_k a0 ah at a1 ctx cc alt
@@ -316,7 +317,6 @@ let rec p1 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  primes(V1,V0):-integers(2,V1,V2),sift(V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p1_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -349,7 +349,6 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-primes(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -375,6 +374,7 @@ let rec p4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c0_slow a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (Jit.bind_plain v (`Int (Z.of_int (98)) : plTerm); p4_c0_k a0 ctx cc alt)
   | #is_var -> p4_c0 a0 ctx cc alt
   | `Int z -> if Z.equal z (Z.of_int (98)) then p4_c0_k a0 ctx cc alt else plFail alt
   | _ -> plFail alt
@@ -392,14 +392,13 @@ and p4_c0 a0 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: 98 *)
 and p4_c0_k a0 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p4_c0_slow a0 ctx cc alt in
-  cc alt
+      cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 (`Int (Z.of_int (98)) : plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "cd3d101f7c42c0268f8f09a7c1dc7e80" (fun () ->
-  let batch = "cd3d101f7c42c0268f8f09a7c1dc7e80" in
+let () = Jit.register "cff022d2a6bd66df15bb553c17e36459" (fun () ->
+  let batch = "cff022d2a6bd66df15bb553c17e36459" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

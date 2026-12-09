@@ -1229,6 +1229,11 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let slow_call = Printf.sprintf "%s_slow %s%sctx cc alt" cname params (if params = "" then "" else " ") in
   (* in a fast path the slow path is one local join point: slow () jumps *)
   let slow_def = Printf.sprintf "let[@local] slow () = %s in\n  " slow_call in
+  (* ... only where a step can answer Slow *)
+  let slow_def_for code =
+    let pat = "slow ()" and n = Stdlib.String.length code in
+    let rec has i = i + 7 <= n && (Stdlib.String.sub code i 7 = pat || has (i + 1)) in
+    if has 0 then slow_def else "" in
   let err = "\n  | Fail -> plFail alt | Slow -> slow ()" in
   let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a ->
                   let e = Printf.sprintf "a%d" i in (head_step g bound "  " e a, e, i, a)) head) in
@@ -1252,9 +1257,9 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let fast =
     Printf.sprintf "(* fast path: synchronous head unification; on Slow redo the head generically *)\n\
                     and %s %s(ctx:pl_context) cc alt =\n\
-                    \  %s%s\n"
-      cname (if params = "" then "" else params ^ " ") slow_def
-      (fast_chain (fun _ i -> Printf.sprintf "arg %d" (i+1)) steps) in
+                    \  %s\n"
+      cname (if params = "" then "" else params ^ " ")
+      (let c = fast_chain (fun _ i -> Printf.sprintf "arg %d" (i+1)) steps in slow_def_for c ^ c) in
   (* the same fast path when the entry's first-argument index has already
      matched the first argument: [], an atom, an integer -- its step is
      left out (it would be Ok); [H|T] -- the index passes the dereferenced
@@ -1289,7 +1294,20 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
        Printf.sprintf "(* fast path, the first argument known from the index: %s *)\n\
                        and %s_k %s (ctx:pl_context) cc alt =\n\
                        \  %s%s%s\n"
-         (term_comment head.(0)) cname kparams note slow_def (fast_chain label steps) in
+         (term_comment head.(0)) cname kparams note "" (let c = fast_chain label steps in slow_def_for c ^ c) in
+  (* the index found the first argument an unbound plain variable v
+     (dereferenced): the entry binds v to the pattern, built from fresh
+     variables (none bound yet: no occurs check), and continues in the
+     variant _k -- the code to put before that call (Cons: binds ah, at) *)
+  let vbind = match known with
+    | `None -> None
+    | `Atomic -> Some (Printf.sprintf "Jit.bind_plain v %s; " (build g vname (pl_deref head.(0))))
+    | `Cons c ->
+       let news = Stdlib.List.rev (term_vars [] (pl_deref head.(0))) in
+       let fv = fresh_vars news in
+       Some (Printf.sprintf "%s%slet ah = %s and at = %s in Jit.bind_plain v (`Cons (ah, at) : plTerm); "
+               fv (if fv = "" then "" else " ")
+               (build g vname (head_of_CONS c)) (build g vname (tail_of_CONS c))) in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, a, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
@@ -1305,7 +1323,8 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                     and %s_slow %s(ctx:pl_context) cc alt =\n  %s%s\n"
       cname (if params = "" then "" else params ^ " ")
       (if hv_fresh = "" then "" else hv_fresh ^ "\n  ") slow_head in
-  (cname, fast ^ variant ^ slow ^ body_fn, (match known with `None -> `None | `Atomic -> `Atomic | `Cons _ -> `Cons))
+  (cname, fast ^ variant ^ slow ^ body_fn,
+   (match known with `None -> `None | `Atomic -> `Atomic | `Cons _ -> `Cons), vbind)
 
 (* "guard clause": head made of distinct variables, body  Test, !, Rest
    where Test is a conjunction of integer comparisons.  Such a clause needs
@@ -1349,13 +1368,21 @@ let gen_pred g (p:pred) =
   (* known: the index arm the call is in (`Atomic: [], an atom, an integer
      matched; `Cons: a list, ah/at bound); a clause of that class is called
      in its variant _k (Any clauses, with a variable first, as usual) *)
-  let call_clause ?(known=`None) ((cname,_,vk),_) =
-    match known, vk with
-    | `Atomic, `Atomic -> Printf.sprintf "%s_k %s ctx cc" cname params
-    | `Cons, `Cons ->
+  let call_k cname vk =
+    match vk with
+    | `Cons ->
        Printf.sprintf "%s_k a0 ah at%s ctx cc" cname
          (Stdlib.String.concat "" (Stdlib.List.init (n - 1) (fun i -> Printf.sprintf " a%d" (i + 1))))
-    | _ -> Printf.sprintf "%s %s ctx cc" cname params in
+    | _ -> Printf.sprintf "%s_k %s ctx cc" cname params in
+  (* the call of a clause, alt: the choicepoint expression -- evaluated
+     before a binding of v, so the binding is trailed against it *)
+  let call_clause ?(known=`None) ((cname,_,vk,vbind),_) alt =
+    match known, vk, vbind with
+    | `Var, (`Atomic | `Cons), Some b ->
+       if alt = "alt" then Printf.sprintf "(%s%s alt)" b (call_k cname vk)
+       else Printf.sprintf "(let alt = %s in %s%s alt)" alt b (call_k cname vk)
+    | `Atomic, `Atomic, _ | `Cons, `Cons, _ -> Printf.sprintf "%s %s" (call_k cname vk) alt
+    | _ -> Printf.sprintf "%s %s ctx cc %s" cname params alt in
   (* inline committed body of a guard clause (head vars = the arguments) *)
   let guarded (_, ((head, icode) as cl)) =
     match guard_form cl with
@@ -1385,9 +1412,9 @@ let gen_pred g (p:pred) =
   (* try the candidate clauses in order, one choicepoint per remaining clause *)
   let rec try_ ?(known=`None) = function
     | []      -> "plFail alt"
-    | [c]     -> Printf.sprintf "%s alt" (call_clause ~known c)
+    | [c]     -> call_clause ~known c "alt"
     | c :: cs ->
-       let normal = Printf.sprintf "%s (plPushAlt (fun alt -> %s) alt)" (call_clause ~known c) (try_ ~known cs) in
+       let normal = call_clause ~known c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" (try_ ~known cs)) in
        (match guarded c with
         | None -> normal
         | Some (alias, cond, committed) ->
@@ -1397,7 +1424,7 @@ let gen_pred g (p:pred) =
                            \    | Some false -> %s\n\
                            \    | None -> %s))"
              alias cond committed (try_ ~known cs) normal) in
-  let cls = Stdlib.List.map (fun (((_,_,_),(head,_)) as c) ->
+  let cls = Stdlib.List.map (fun (((_,_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in
   let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
   let any_only = pick (fun _ -> false) in
@@ -1428,7 +1455,7 @@ let gen_pred g (p:pred) =
          match in head_of_CONS / tail_of_CONS) *)
       let cons_arms =
         let cands = pick (( = ) CCons) in
-        if Stdlib.List.exists (fun ((_,_,vk),_) -> vk = `Cons) cands then
+        if Stdlib.List.exists (fun ((_,_,vk,_),_) -> vk = `Cons) cands then
           let code = try_ ~known:`Cons cands in
           [ "`Cons (ah, at)", code;
             "`List (ah, xs)", Printf.sprintf "(let at = plList_of_list xs in %s)" code;
@@ -1436,7 +1463,11 @@ let gen_pred g (p:pred) =
         else [ "#is_CONS", try_ cands ] in
       (* arms that do what the default does are left out *)
       let default = try_ any_only in
-      let arms = [ "#is_var", try_ (Stdlib.List.map fst cls);
+      (* an unbound plain variable: the candidates' variants _v get it *)
+      let var_arms =
+        if Stdlib.List.exists (fun (((_,_,_,vb),_),_) -> vb <> None) cls
+        then [ "`V _ as v", try_ ~known:`Var (Stdlib.List.map fst cls) ] else [] in
+      let arms = var_arms @ [ "#is_var", try_ (Stdlib.List.map fst cls);
                    "`Nil _", try_ ~known:`Atomic (pick (( = ) CNil)) ]
                  @ cons_arms
                  @ [ "`Atom s", atom_case;
@@ -1468,15 +1499,15 @@ let gen_pred g (p:pred) =
   let slow_all =
     let rec go = function
       | [] -> "plFail alt"
-      | [((cname,_,_),_)] -> Printf.sprintf "%s_slow %s ctx cc alt" cname params
-      | ((cname,_,_),_) :: cs ->
+      | [((cname,_,_,_),_)] -> Printf.sprintf "%s_slow %s ctx cc alt" cname params
+      | ((cname,_,_,_),_) :: cs ->
          Printf.sprintf "%s_slow %s ctx cc (plPushAlt (fun alt -> %s) alt)" cname params (go cs) in
     go clauses in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
                               and %s %s (ctx:pl_context) cc alt =\n  \
                               match !pending_wakeups with _ :: _ -> %s | [] ->\n  %s%s\n"
                 header p.p_fn params slow_all entry_note dispatch in
-  entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_),_) ->
+  entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_,_),_) ->
               Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (Stdlib.List.nth comments j) code) clauses)
 
 (* ------------------------- collecting predicates ------------------------- *)

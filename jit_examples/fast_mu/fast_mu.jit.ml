@@ -82,7 +82,6 @@ and p0_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 2:  lower_bound(V0,V1,V2):-V0>V1,V3 is V0-V1,V4 is V3/\1,(V4=:=0->V2 is V3>>1;V2 is(V3+1)>>1+1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c2 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p0_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -132,6 +131,7 @@ let rec p2 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = v0 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p2_c4_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt)) alt) in let v0 = plFreshVar () in  let ah = (`Atom "u" : plTerm) and at = (Jit.cons (`Atom "u" : plTerm) v0) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p2_c3_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt)) alt) in let v0 = plFreshVar () in  let ah = (`Atom "i" : plTerm) and at = (Jit.cons (`Atom "i" : plTerm) (Jit.cons (`Atom "i" : plTerm) v0)) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p2_c2_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt)) alt) in let ah = (`Atom "i" : plTerm) and at = Jit.nil in Jit.bind_plain v (`Cons (ah, at) : plTerm); p2_c1_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt)) alt) in Jit.bind_plain v Jit.nil; p2_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt)
   | #is_var -> p2_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt) alt)) alt)) alt)) alt)
   | `Nil _ -> p2_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt
   | `Cons (ah, at) -> p2_c1_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c2_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c3_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc (plPushAlt (fun alt -> p2_c4_k a0 ah at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt) alt)) alt)) alt)
@@ -742,6 +742,7 @@ let rec p4 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let v0 = plFreshVar () in  let ah = (`Atom "m" : plTerm) and at = v0 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p4_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc alt)
   | #is_var -> p4_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
   | `Cons (ah, at) -> p4_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc alt
   | `List (ah, xs) -> (let at = plList_of_list xs in p4_c0_k a0 ah at a1 a2 a3 a4 a5 a6 ctx cc alt)
@@ -948,7 +949,6 @@ let rec p3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 (* clause 0:  derive(V0,V1,V2,V3,V4,V5):-derive2(V0,V1,V2,V3,1,V4,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p3_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -974,7 +974,6 @@ and p3_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 1:  derive(V0,V1,V2,V3,V4,V5):-V6 is V5+1,derive(V0,V1,V2,V3,V4,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p3_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1017,7 +1016,6 @@ let rec p6 a0 (ctx:pl_context) cc alt =
 (* clause 0:  theorem(V0):-length(V0,V3),V1 is V3-1,derive([m,i],V0,1,V1,V2,0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p6_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p6_c0_body v0 ctx cc alt
@@ -1053,7 +1051,6 @@ let rec p1 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-theorem(V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p1_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -1079,6 +1076,7 @@ let rec p7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c0_slow a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let ah = (`Atom "m" : plTerm) and at = k64 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p7_c0_k a0 ah at ctx cc alt)
   | #is_var -> p7_c0 a0 ctx cc alt
   | `Cons (ah, at) -> p7_c0_k a0 ah at ctx cc alt
   | `List (ah, xs) -> (let at = plList_of_list xs in p7_c0_k a0 ah at ctx cc alt)
@@ -1112,8 +1110,8 @@ and p7_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p7_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k63 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "1534188a3da0d5706a17549a4226cd60" (fun () ->
-  let batch = "1534188a3da0d5706a17549a4226cd60" in
+let () = Jit.register "813112ada49ddb86e7d88e6504b05d26" (fun () ->
+  let batch = "813112ada49ddb86e7d88e6504b05d26" in
   Jit.install batch "user" "lower_bound" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 11 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) ctx cc alt);

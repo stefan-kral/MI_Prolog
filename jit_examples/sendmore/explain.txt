@@ -1,10 +1,10 @@
-% jit: user:benchmark/2  (batch 6cff297e24d6)
+% jit: user:benchmark/2  (batch b948d7a38f12)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   top
 %                 => direct_call(p3)
-% jit: user:data/1  (batch 6cff297e24d6)
+% jit: user:data/1  (batch b948d7a38f12)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:digit/1  (batch 6cff297e24d6)
+% jit: user:digit/1  (batch b948d7a38f12)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -16,7 +16,7 @@
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:leftdigit/1  (batch 6cff297e24d6)
+% jit: user:leftdigit/1  (batch b948d7a38f12)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -27,7 +27,7 @@
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:sumdigit/5  (batch 6cff297e24d6)
+% jit: user:sumdigit/5  (batch b948d7a38f12)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V5 is V0+V1+V2
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -41,7 +41,7 @@
 %                 => inline_is(int_fast_path,unified)
 %   clause 0   V4=1
 %                 => inline_unify
-% jit: user:top/0  (batch 6cff297e24d6)
+% jit: user:top/0  (batch b948d7a38f12)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   digit(V4)
 %                 => direct_call(p5)

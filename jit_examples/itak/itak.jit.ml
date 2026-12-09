@@ -91,7 +91,6 @@ let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* clause 0:  tak(V0,V1,V2,V3):-call(V0=<V1),!,call(V2=V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p2_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -118,7 +117,6 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* clause 1:  tak(V0,V1,V2,V3):-call(V9 is V0-1),call(tak(V9,V1,V2,V4)),call(V8 is V1-1),call(tak(V8,V2,V0,V5)),call(V7 is V2-1),call(tak(V7,V0,V1,V6)),call(tak(V4,V5,V6,V3)). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p2_c1_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -150,8 +148,8 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (* jit: call(tak(V4,V5,V6,V3)) => generic_call *)
       (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| ((pl_callable "tak" [| v4; v5; v6; v3 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
-let () = Jit.register "130d468542dfd1393c09d6a5a54c5d3c" (fun () ->
-  let batch = "130d468542dfd1393c09d6a5a54c5d3c" in
+let () = Jit.register "9a17fa2f3ceb46bc715651cbe0b0e81d" (fun () ->
+  let batch = "9a17fa2f3ceb46bc715651cbe0b0e81d" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

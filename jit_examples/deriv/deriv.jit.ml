@@ -471,7 +471,6 @@ let rec p0 a0 (ctx:pl_context) cc alt =
 (* clause 0:  divide10(V0):-d(x/x/x/x/x/x/x/x/x/x,x,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p0_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p0_c0_body v0 ctx cc alt
@@ -499,7 +498,6 @@ let rec p2 a0 (ctx:pl_context) cc alt =
 (* clause 0:  times10(V0):-d(x*x*x*x*x*x*x*x*x*x,x,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p2_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p2_c0_body v0 ctx cc alt
@@ -527,7 +525,6 @@ let rec p3 a0 (ctx:pl_context) cc alt =
 (* clause 0:  log10(V0):-d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p3_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p3_c0_body v0 ctx cc alt
@@ -555,7 +552,6 @@ let rec p6 a0 (ctx:pl_context) cc alt =
 (* clause 0:  ops8(V0):-d((x+1)*((x^2+2)*(x^3+3)),x,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p6_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p6_c0_body v0 ctx cc alt
@@ -627,7 +623,6 @@ let rec p5 a0 (ctx:pl_context) cc alt =
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p5_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   cc alt
@@ -636,8 +631,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "8cebf214769f21f175718784ea565433" (fun () ->
-  let batch = "8cebf214769f21f175718784ea565433" in
+let () = Jit.register "f51d4476128cc53590d0d0ee6897e89d" (fun () ->
+  let batch = "f51d4476128cc53590d0d0ee6897e89d" in
   Jit.install batch "user" "divide10" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "times10" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

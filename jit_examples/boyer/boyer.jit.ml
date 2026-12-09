@@ -523,6 +523,7 @@ let rec p12 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p12_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p12_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p12_c2_slow a0 a1 a2 ctx cc alt) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p12_c2 a0 a1 a2 ctx cc alt) alt) in Jit.bind_plain v Jit.nil; p12_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "zero" : plTerm); p12_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p12_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p12_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p12_c2 a0 a1 a2 ctx cc alt) alt)) alt)
   | `Nil _ -> p12_c1_k a0 a1 a2 ctx cc alt
   | `Atom s -> (match s with "zero" -> p12_c0_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
@@ -831,6 +832,7 @@ let rec p16 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p16_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) in Jit.bind_plain v (`Atom "zero" : plTerm); p16_c2_k a0 a1 a2 ctx cc alt)) alt)) alt)
   | #is_var -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "zero" -> p16_c2_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | _ -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt))
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("append", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("boyer_difference", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("flatten", 1) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("greatest_factor", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | ("lessp", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("plus", 2) -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | ("times", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | _ -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt))
@@ -5591,6 +5593,7 @@ let rec p0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1_slow a0 a1 a2 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p0_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p0_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt)
   | `Int z -> if Z.equal z (Z.of_int (0)) then p0_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt) else p0_c1 a0 a1 a2 ctx cc alt
   | _ -> p0_c1 a0 a1 a2 ctx cc alt
@@ -5614,8 +5617,7 @@ and p0_c0 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: 0 *)
 and p0_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p0_c0_slow a0 a1 a2 ctx cc alt in
-  (* arg 2: V0 *)
+      (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -5631,7 +5633,6 @@ and p0_c0_body v0 v1 (ctx:pl_context) cc alt =
 (* clause 1:  rewrite_args(V0,V1,V2):-arg(V0,V1,V5),arg(V0,V2,V4),rewrite(V5,V4),V3 is V0-1,rewrite_args(V3,V1,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c1 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p0_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -5696,7 +5697,6 @@ and p9_c0_body v0 (ctx:pl_context) cc alt =
 (* clause 1:  rewrite(V1,V0):-functor(V1,V5,V4),functor(V2,V5,V4),rewrite_args(V4,V1,V2),(equal(V2,V3),rewrite(V3,V0);V0=V2),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p9_c1 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p9_c1_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -5802,6 +5802,7 @@ let rec p23 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p23_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p23_c1_slow a0 a1 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> p23_c1 a0 a1 ctx cc alt) alt) in Jit.bind_plain v (`Atom "t" : plTerm); p23_c0_k a0 a1 ctx cc alt)
   | #is_var -> p23_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p23_c1 a0 a1 ctx cc alt) alt)
   | `Atom s -> (match s with "t" -> p23_c0_k a0 a1 ctx cc (plPushAlt (fun alt -> p23_c1 a0 a1 ctx cc alt) alt) | _ -> p23_c1 a0 a1 ctx cc alt)
   | _ -> p23_c1 a0 a1 ctx cc alt
@@ -5823,8 +5824,7 @@ and p23_c0 a0 a1 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: t *)
 and p23_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p23_c0_slow a0 a1 ctx cc alt in
-  (* arg 2: V0 *)
+      (* arg 2: V0 *)
   let v0 = a1 in
   p23_c0_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5838,7 +5838,6 @@ and p23_c0_body v0 (ctx:pl_context) cc alt =
 (* clause 1:  truep(V1,V0):-boyer_member(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p23_c1 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p23_c1_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -5865,6 +5864,7 @@ let rec p7 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1_slow a0 a1 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> p7_c1 a0 a1 ctx cc alt) alt) in Jit.bind_plain v (`Atom "f" : plTerm); p7_c0_k a0 a1 ctx cc alt)
   | #is_var -> p7_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1 a0 a1 ctx cc alt) alt)
   | `Atom s -> (match s with "f" -> p7_c0_k a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1 a0 a1 ctx cc alt) alt) | _ -> p7_c1 a0 a1 ctx cc alt)
   | _ -> p7_c1 a0 a1 ctx cc alt
@@ -5886,8 +5886,7 @@ and p7_c0 a0 a1 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: f *)
 and p7_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p7_c0_slow a0 a1 ctx cc alt in
-  (* arg 2: V0 *)
+      (* arg 2: V0 *)
   let v0 = a1 in
   p7_c0_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5901,7 +5900,6 @@ and p7_c0_body v0 (ctx:pl_context) cc alt =
 (* clause 1:  falsep(V1,V0):-boyer_member(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p7_c1 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p7_c1_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -5931,7 +5929,6 @@ let rec p15 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  tautology(V0,V1,V2):-(truep(V0,V1)->true;falsep(V0,V2)->fail;V0=if(V4,V5,V3)->(truep(V4,V1)->tautology(V5,V1,V2);falsep(V4,V2)->tautology(V3,V1,V2);tautology(V5,[V4|V1],V2),tautology(V3,V1,[V4|V2]))),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p15_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p15_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -5974,7 +5971,6 @@ let rec p4 a0 (ctx:pl_context) cc alt =
 (* clause 0:  tautology(V0):-rewrite(V0,V1),tautology(V1,[],[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p4_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p4_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p4_c0_body v0 ctx cc alt
@@ -6005,7 +6001,6 @@ let rec p11 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-rewrite(V1,V0),tautology(V0,[],[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p11_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p11_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -6120,8 +6115,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (if pl_unify v4 k570 ctx alt then (match !pending_wakeups with [] -> kk571 alt | _ -> flush_wakeups kk571 alt) else plFail alt))) in (* jit: V1=f(plus(plus(a,b),plus(c,zero))) => inline_unify *)
       (if pl_unify v1 k572 ctx alt then (match !pending_wakeups with [] -> kk573 alt | _ -> flush_wakeups kk573 alt) else plFail alt))
 
-let () = Jit.register "e5d873bd76194afcf9729f508256cd05" (fun () ->
-  let batch = "e5d873bd76194afcf9729f508256cd05" in
+let () = Jit.register "bde2e77655e7161740986b8b74b75a1e" (fun () ->
+  let batch = "bde2e77655e7161740986b8b74b75a1e" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

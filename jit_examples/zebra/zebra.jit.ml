@@ -204,7 +204,6 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51 ... *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -261,6 +260,7 @@ let rec p2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let id = Jit.fresh_ids 25 in let v20 = plFreeVarWithID id and v21 = plFreeVarWithID (id + 1) and v22 = plFreeVarWithID (id + 2) and v23 = plFreeVarWithID (id + 3) and v24 = plFreeVarWithID (id + 4) and v0 = plFreeVarWithID (id + 5) and v1 = plFreeVarWithID (id + 6) and v2 = plFreeVarWithID (id + 7) and v3 = plFreeVarWithID (id + 8) and v4 = plFreeVarWithID (id + 9) and v5 = plFreeVarWithID (id + 10) and v6 = plFreeVarWithID (id + 11) and v7 = plFreeVarWithID (id + 12) and v8 = plFreeVarWithID (id + 13) and v9 = plFreeVarWithID (id + 14) and v10 = plFreeVarWithID (id + 15) and v11 = plFreeVarWithID (id + 16) and v12 = plFreeVarWithID (id + 17) and v13 = plFreeVarWithID (id + 18) and v14 = plFreeVarWithID (id + 19) and v15 = plFreeVarWithID (id + 20) and v16 = plFreeVarWithID (id + 21) and v17 = plFreeVarWithID (id + 22) and v18 = plFreeVarWithID (id + 23) and v19 = plFreeVarWithID (id + 24) in  let ah = ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) and at = (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p2_c0_k a0 ah at ctx cc alt)
   | #is_var -> p2_c0 a0 ctx cc alt
   | `Cons (ah, at) -> p2_c0_k a0 ah at ctx cc alt
   | `List (ah, xs) -> (let at = plList_of_list xs in p2_c0_k a0 ah at ctx cc alt)
@@ -442,8 +442,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 25 in let v20 = plFreeVarWithID id and v21 = plFreeVarWithID (id + 1) and v22 = plFreeVarWithID (id + 2) and v23 = plFreeVarWithID (id + 3) and v24 = plFreeVarWithID (id + 4) and v0 = plFreeVarWithID (id + 5) and v1 = plFreeVarWithID (id + 6) and v2 = plFreeVarWithID (id + 7) and v3 = plFreeVarWithID (id + 8) and v4 = plFreeVarWithID (id + 9) and v5 = plFreeVarWithID (id + 10) and v6 = plFreeVarWithID (id + 11) and v7 = plFreeVarWithID (id + 12) and v8 = plFreeVarWithID (id + 13) and v9 = plFreeVarWithID (id + 14) and v10 = plFreeVarWithID (id + 15) and v11 = plFreeVarWithID (id + 16) and v12 = plFreeVarWithID (id + 17) and v13 = plFreeVarWithID (id + 18) and v14 = plFreeVarWithID (id + 19) and v15 = plFreeVarWithID (id + 20) and v16 = plFreeVarWithID (id + 21) and v17 = plFreeVarWithID (id + 22) and v18 = plFreeVarWithID (id + 23) and v19 = plFreeVarWithID (id + 24) in 
   Jit.unify a0 (Jit.cons ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil))))) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "427c23c9715ba459545c029773e7baf5" (fun () ->
-  let batch = "427c23c9715ba459545c029773e7baf5" in
+let () = Jit.register "aeddc1adf75c4f8c30f40c5103f85965" (fun () ->
+  let batch = "aeddc1adf75c4f8c30f40c5103f85965" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

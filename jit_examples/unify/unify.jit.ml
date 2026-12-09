@@ -26,6 +26,7 @@ let rec p0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1_slow a0 a1 a2 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom ">" : plTerm); p0_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "=" : plTerm); p0_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p0_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt)
   | `Atom s -> (match s with "=" -> p0_c0_k a0 a1 a2 ctx cc alt | ">" -> p0_c1_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
@@ -49,8 +50,7 @@ and p0_c0 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: = *)
 and p0_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p0_c0_slow a0 a1 a2 ctx cc alt in
-  (* arg 2: V0 *)
+      (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -79,8 +79,7 @@ and p0_c1 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: > *)
 and p0_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p0_c1_slow a0 a1 a2 ctx cc alt in
-  (* arg 2: V0 *)
+      (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -147,6 +146,7 @@ let rec p15 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p15_c1_slow a0 a1 a2 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = v0 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p15_c1_k a0 ah at a1 a2 ctx cc alt)) alt) in Jit.bind_plain v Jit.nil; p15_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p15_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p15_c1 a0 a1 a2 ctx cc alt) alt)
   | `Nil _ -> p15_c0_k a0 a1 a2 ctx cc alt
   | `Cons (ah, at) -> p15_c1_k a0 ah at a1 a2 ctx cc alt
@@ -227,8 +227,7 @@ and p15_c1 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path, the first argument known from the index: [V1|V0] *)
 and p15_c1_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
-      let[@local] slow () = p15_c1_slow a0 a1 a2 ctx cc alt in
-  (* arg 1, head: V1 *)
+      (* arg 1, head: V1 *)
   let v1 = ah in
   (* arg 1, tail: V0 *)
   let v0 = at in
@@ -261,6 +260,7 @@ and p5 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c0_slow a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p5_c1_slow a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p5_c2_slow a0 a1 a2 a3 a4 ctx cc alt) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom ">" : plTerm); p5_c2_k a0 a1 a2 a3 a4 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "=" : plTerm); p5_c1_k a0 a1 a2 a3 a4 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "<" : plTerm); p5_c0_k a0 a1 a2 a3 a4 ctx cc alt)
   | #is_var -> p5_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p5_c2 a0 a1 a2 a3 a4 ctx cc alt) alt)) alt)
   | `Atom s -> (match s with "<" -> p5_c0_k a0 a1 a2 a3 a4 ctx cc alt | "=" -> p5_c1_k a0 a1 a2 a3 a4 ctx cc alt | ">" -> p5_c2_k a0 a1 a2 a3 a4 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
@@ -472,7 +472,6 @@ let rec p3 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  incl(V0,V1,V2):-incl_2(V1,V0,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p3_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -504,7 +503,6 @@ let rec p6 a0 (ctx:pl_context) cc alt =
 (* clause 0:  my_compound(V0):-nonvar(V0),\+atomic(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p6_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p6_c0_body v0 ctx cc alt
@@ -534,7 +532,6 @@ let rec p17 a0 (ctx:pl_context) cc alt =
 (* clause 0:  structure(V0):-my_compound(V0),\+V0=[V2|V1]. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p17_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p17_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p17_c0_body v0 ctx cc alt
@@ -565,7 +562,6 @@ let rec p19 a0 (ctx:pl_context) cc alt =
 (* clause 0:  cons(V0):-nonvar(V0),V0=[V2|V1]. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p19_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p19_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   p19_c0_body v0 ctx cc alt
@@ -640,7 +636,6 @@ and p18_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* clause 1:  unify_var(V0,V1,V2,V3,V4,V5):-((in(V0,V2),\+in(V1,V2)),V4=V8),(!,V8=V7),V7=[move(V0,V1)|V6],incl(V1,V2,V3),V6=V5. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p18_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p18_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -688,7 +683,6 @@ and p18_c1_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 2:  unify_var(V0,V1,V2,V3,V4,V5):-((\+in(V0,V2),in(V1,V2)),V4=V8),(!,V8=V7),V7=[move(V1,V0)|V6],incl(V0,V2,V3),V6=V5. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p18_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p18_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -736,7 +730,6 @@ and p18_c2_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 3:  unify_var(V0,V1,V2,V3,V4,V5):-((\+in(V0,V2),\+in(V1,V2)),V4=V9),(!,V9=V8),V8=[move(tvar^h,V0),move(tvar^h,V1),add(1,h),move(V1,[h-1])|V6],(incl(V0,V2,V7),incl(V1,V7,V3)),V6=V5. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p18_c3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p18_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1004,7 +997,6 @@ let rec p8 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 (* clause 0:  init_var(V0,V1,V2,V3,V4):-((var(V0),\+in(V0,V2)),V3=V6),(!,V6=V5),V5=[move(tvar^(h+V1),V0)|V4]. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p8_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1042,7 +1034,6 @@ and p8_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* clause 1:  init_var(V0,V1,V2,V3,V4):-((var(V0),in(V0,V2)),V3=V5),!,V5=V4. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p8_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1076,7 +1067,6 @@ and p8_c1_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* clause 2:  init_var(V0,V1,V2,V3,V4):-(nonvar(V0),V3=V5),!,V5=V4. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c2 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p8_c2_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1295,7 +1285,6 @@ let rec p23 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 (* clause 0:  block(V0,V1,V2,V3,V4,V5,V6,V7):-(structure(V0),V6=V18),(!,V18=V17),V17=[move(tatm^(V16/V8),[h+V1])|V15],((functor(V0,V16,V8),V9 is V1+V8+1,V13 is V1+1),V15=V14),make_slots(1,V8,V0,V13,V10,V3,V11,V14,V12),block_args(1,V8,V0,V9,V2,V10,V11,V4,V5,V12,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p23_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  let[@local] slow () = p23_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1373,7 +1362,6 @@ and p23_c0_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 (* clause 1:  block(V0,V1,V2,V3,V4,V5,V6,V7):-(cons(V0),V6=V14),(!,V14=V13),(V8 is V1+2,V13=V12),make_slots(1,2,V0,V1,V9,V3,V10,V12,V11),block_args(1,2,V0,V8,V2,V9,V10,V4,V5,V11,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p23_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  let[@local] slow () = p23_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1776,7 +1764,6 @@ let rec p26 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  add(V0,V1,V2):-V2 is V1+V0. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p26_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p26_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1813,7 +1800,6 @@ let rec p28 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  size(V0,V1,V2):-(structure(V0),V1=V9),(!,V9=V7),(functor(V0,V8,V3),V7=V6),add(1,V6,V5),add(V3,V5,V4),size_args(1,V3,V0,V4,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p28_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p28_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1863,7 +1849,6 @@ and p28_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
 (* clause 1:  size(V0,V1,V2):-(cons(V0),V1=V5),(!,V5=V4),add(2,V4,V3),size_args(1,2,V0,V3,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p28_c1 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p28_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1899,7 +1884,6 @@ and p28_c1_body v0 v1 v2 (ctx:pl_context) cc alt =
 (* clause 2:  size(V0,V1,V2):-(atomic(V0),V1=V3),!,V3=V2. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p28_c2 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p28_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1927,7 +1911,6 @@ and p28_c2_body v0 v1 v2 (ctx:pl_context) cc alt =
 (* clause 3:  size(V0,V1,V2):-(var(V0),V1=V3),!,V3=V2. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p28_c3 a0 a1 a2 (ctx:pl_context) cc alt =
-  let[@local] slow () = p28_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -1967,7 +1950,6 @@ and p20 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 (* clause 0:  size_args(V0,V1,V2,V3,V4):-(V0>V1,V3=V5),!,V5=V4. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p20_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p20_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2002,7 +1984,6 @@ and p20_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* clause 1:  size_args(V0,V1,V2,V3,V4):-(V0=<V1,V3=V11),(!,V11=V10),(arg(V0,V2,V8),V10=V9),size(V8,V9,V7),(V5 is V0+1,V7=V6),size_args(V5,V1,V2,V6,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p20_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p20_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2078,6 +2059,7 @@ let rec p9 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p9_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "nonlast" : plTerm); p9_c1_k a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "last" : plTerm); p9_c0_k a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt)
   | #is_var -> p9_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
   | `Atom s -> (match s with "last" -> p9_c0_k a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | "nonlast" -> p9_c1_k a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
@@ -2290,7 +2272,6 @@ let rec p21 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 (* clause 0:  unify_writemode(V0,V1,V2,V3,V4,V5,V6):-(my_compound(V1),V5=V13),(!,V13=V12),V12=[move(V11^h,[V0])|V10],(termtag(V1,V11),V10=V9),unify_block(V3,V1,V7,V2,V8,V4,V9,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p21_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  let[@local] slow () = p21_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2342,7 +2323,6 @@ and p21_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* clause 1:  unify_writemode(V0,V1,V2,V3,V4,V5,V6):-(atomic(V1),V5=V8),(!,V8=V7),V7=[move(tatm^V1,[V0])|V6]. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p21_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  let[@local] slow () = p21_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2395,7 +2375,6 @@ let rec p1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 (* clause 0:  init(V0,V1,V2,V3,V4,V5,V6,V7):-(nonvar(V1),V6=V15),(!,V15=V14),(termtag(V1,V12),V14=V13),V13=[deref(V0),switch(V12,V0,[trail(V0)|V11],V9,fail)|V10],(unify_writemode(V0,V1,V2,V4,V5,V11,[]),V10=V8),unify_readmode(V0,V1,V2,V3,V5,V9,[]),V8=V7. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  let[@local] slow () = p1_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2461,7 +2440,6 @@ and p1_c0_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 (* clause 1:  init(V0,V1,V2,V3,V4,V5,V6,V7):-(var(V1),V6=V9),(!,V9=V8),unify_var(V0,V1,V2,V3,V8,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  let[@local] slow () = p1_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2516,7 +2494,6 @@ and p12 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 (* clause 0:  unify_readmode(V0,V1,V2,V3,V4,V5,V6):-(structure(V1),V5=V12),(!,V12=V11),V11=[equal([V0],tatm^(V10/V7),fail)|V9],(functor(V1,V10,V7),V9=V8),unify_args(1,V7,V1,V2,V3,0,V0,V4,V8,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p12_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  let[@local] slow () = p12_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2568,7 +2545,6 @@ and p12_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* clause 1:  unify_readmode(V0,V1,V2,V3,V4,V5,V6):-(cons(V1),V5=V8),(!,V8=V7),unify_args(1,2,V1,V2,V3,-1,V0,V4,V7,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p12_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  let[@local] slow () = p12_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2763,7 +2739,6 @@ and p13_c1_body v0 v1 v2 v3 v4 v5 v6 v8 v7 v9 v10 (ctx:pl_context) cc alt =
 (* clause 2:  unify_args(V0,V1,V2,V3,V4,V5,V6,V7,V8,V9):-(V0<V1,V8=V16),(!,V16=V15),unify_arg(V0,V2,V3,V11,V5,V6,nonlast,V14,V15,V13),(V10 is V0+1,V13=V12),unify_args(V10,V1,V2,V11,V4,V5,V6,V7,V12,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p13_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
-  let[@local] slow () = p13_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2841,7 +2816,6 @@ and p25 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
 (* clause 0:  unify_arg(V0,V1,V2,V3,V4,V5,V6,V7,V8,V9):-V8=[move([V5+V15],V10)|V14],((V15 is V0+V4,incl(V10,V2,V12),arg(V0,V1,V11)),V14=V13),init(V10,V11,V12,V3,V6,V7,V13,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p25_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
-  let[@local] slow () = p25_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2903,7 +2877,6 @@ let rec p10 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 (* clause 0:  uninit(V0,V1,V2,V3,V4,V5):-(my_compound(V1),V4=V14),(!,V14=V13),V13=[move(V12^h,V0)|V11],(termtag(V1,V12),V11=V10),unify_block(nonlast,V1,V8,V2,V7,V9,V10,V6),incl(V0,V7,V3),V6=V5. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p10_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -2961,7 +2934,6 @@ and p10_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 1:  uninit(V0,V1,V2,V3,V4,V5):-(atomic(V1),V4=V8),(!,V8=V7),V7=[move(tatm^V1,V0)|V6],incl(V0,V2,V3),V6=V5. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p10_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -3007,7 +2979,6 @@ and p10_c1_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 2:  uninit(V0,V1,V2,V3,V4,V5):-(var(V1),V4=V7),(!,V7=V6),unify_var(V0,V1,V2,V3,V6,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p10_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -3058,7 +3029,6 @@ let rec p22 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 (* clause 0:  unify(V0,V1,V2,V3,V4,V5):-(\+in(V0,V2),V4=V7),(!,V7=V6),uninit(V0,V1,V2,V3,V6,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p22_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p22_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -3096,7 +3066,6 @@ and p22_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 1:  unify(V0,V1,V2,V3,V4,V5):-(in(V0,V2),V4=V8),(!,V8=V7),init(V0,V1,V2,V3,nonlast,V6,V7,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p22_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  let[@local] slow () = p22_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -3146,7 +3115,6 @@ let rec p14 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* clause 0:  u(V0,V1,V2,V3):-unify(V0,V1,V2,V4,V3,[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p14_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p14_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -3181,7 +3149,6 @@ let rec p11 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-u(V3,[1,V4],[V3],V2),size(V2,0,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p11_c0 a0 a1 (ctx:pl_context) cc alt =
-  let[@local] slow () = p11_c0_slow a0 a1 ctx cc alt in
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -3214,7 +3181,6 @@ let rec p27 a0 (ctx:pl_context) cc alt =
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p27_c0 a0 (ctx:pl_context) cc alt =
-  let[@local] slow () = p27_c0_slow a0 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   cc alt
@@ -3223,8 +3189,8 @@ and p27_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "865fef52318724ea57c3e2327e6702a6" (fun () ->
-  let batch = "865fef52318724ea57c3e2327e6702a6" in
+let () = Jit.register "c2a2dddf4a22030b328562c5b358af9d" (fun () ->
+  let batch = "c2a2dddf4a22030b328562c5b358af9d" in
   Jit.install batch "user" "in_2" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "init" 8 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) ctx cc alt);
   Jit.install batch "user" "in" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

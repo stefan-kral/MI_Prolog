@@ -98,6 +98,10 @@ wk_q(b) :- assertz(wk_log(body_b)).
 :- findall(K, kind([q], K), L), L == [cons, any([q])].
 :- findall(K, kind(zz, K), L), L == [any(zz)].
 :- findall(X-K, kind(X, K), L), length(L, 9).
+:- findall(X-K, kind(X, K), L),                        % unbound: each clause binds it
+   L = [a-atom_a, b-atom_b, 1-one, 2-two, f(_)-f1, g(_,_)-g2, []-nil, [_|_]-cons, Y-any(Z)],
+   Y == Z.
+:- findall(X, (freeze(X, true), kind(X, _)), L), length(L, 9). % an attributed variable
 
 :- max(3, 2, M), M == 3.
 :- max(2, 3, M), M == 3.

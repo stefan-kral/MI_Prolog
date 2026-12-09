@@ -28,7 +28,6 @@ let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* clause 0:  tak(V0,V1,V2,V3):-V0=<V1,!,V2=V3. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p2_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -58,7 +57,6 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* clause 1:  tak(V0,V1,V2,V3):-V9 is V0-1,tak(V9,V1,V2,V4),V8 is V1-1,tak(V8,V2,V0,V5),V7 is V2-1,tak(V7,V0,V1,V6),tak(V4,V5,V6,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p2_c1_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -167,8 +165,8 @@ and p1_c0 a0 (ctx:pl_context) cc alt =
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "886f1197ba0d55f25fcb2b0d27ad3016" (fun () ->
-  let batch = "886f1197ba0d55f25fcb2b0d27ad3016" in
+let () = Jit.register "76e1880b36eba1cf39f25394d6f3d0c5" (fun () ->
+  let batch = "76e1880b36eba1cf39f25394d6f3d0c5" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
