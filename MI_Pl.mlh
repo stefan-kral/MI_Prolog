@@ -304,110 +304,11 @@
 #define DetPred_7(z,a,b,c,d,e,f,g)   DetPred_N(z,7,a b c d e f g)
 
 
-#undef  NondetPredV_of_DetPred_N
-#define NondetPredV_of_DetPred_N(f,a,args)    let N_n(f,a) ___args___ ctx cc alt = \
-                                               Dx_n(f,a) args ctx alt;             \
-				               cc alt
 
-#undef  NondetPredV_of_DetPred_0
-#undef  NondetPredV_of_DetPred_1
-#undef  NondetPredV_of_DetPred_2
-#undef  NondetPredV_of_DetPred_3
-#undef  NondetPredV_of_DetPred_4
-#undef  NondetPredV_of_DetPred_5
-#undef  NondetPredV_of_DetPred_6
-#undef  NondetPredV_of_DetPred_7
-#define NondetPredV_of_DetPred_0(f)        NondetPredV_of_DetPred_N(f,0,)
-#define NondetPredV_of_DetPred_1(f)        NondetPredV_of_DetPred_N(f,1,A(0))
-#define NondetPredV_of_DetPred_2(f)        NondetPredV_of_DetPred_N(f,2,A(0) A(1) )
-#define NondetPredV_of_DetPred_3(f)        NondetPredV_of_DetPred_N(f,3,A(0) A(1) A(2) )
-#define NondetPredV_of_DetPred_4(f)        NondetPredV_of_DetPred_N(f,4,A(0) A(1) A(2) A(3))
-#define NondetPredV_of_DetPred_5(f)        NondetPredV_of_DetPred_N(f,5,A(0) A(1) A(2) A(3) A(4))
-#define NondetPredV_of_DetPred_6(f)        NondetPredV_of_DetPred_N(f,6,A(0) A(1) A(2) A(3) A(4) A(5))
-#define NondetPredV_of_DetPred_7(f)        NondetPredV_of_DetPred_N(f,7,A(0) A(1) A(2) A(3) A(4) A(5) A(6))
 
-#undef  NondetPredV_of_SemidetPred_0
-#undef  NondetPredV_of_SemidetPred_1
-#undef  NondetPredV_of_SemidetPred_2
-#undef  NondetPredV_of_SemidetPred_3
-#undef  NondetPredV_of_SemidetPred_4
-#undef  NondetPredV_of_SemidetPred_5
-#define NondetPredV_of_SemidetPred_0(f)   let N_n(f,0) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,0) ctx alt) cc
-#define NondetPredV_of_SemidetPred_1(f)   let N_n(f,1) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,1) A(0) ctx alt) cc
-#define NondetPredV_of_SemidetPred_2(f)   let N_n(f,2) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,2) A(0) A(1) ctx alt) cc
-#define NondetPredV_of_SemidetPred_3(f)   let N_n(f,3) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,3) A(0) A(1) A(2) ctx alt) cc
-#define NondetPredV_of_SemidetPred_4(f)   let N_n(f,4) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,4) A(0) A(1) A(2) A(3) ctx alt) cc
-#define NondetPredV_of_SemidetPred_5(f)   let N_n(f,5) ___args___ ctx cc alt = \
-                                            alt |> plSucceedIf (Sx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx alt) cc
 
-#undef  SemidetPredV_of_SemidetPred_0
-#undef  SemidetPredV_of_SemidetPred_1
-#undef  SemidetPredV_of_SemidetPred_2
-#undef  SemidetPredV_of_SemidetPred_3
-#undef  SemidetPredV_of_SemidetPred_4
-#undef  SemidetPredV_of_SemidetPred_5
-#define SemidetPredV_of_SemidetPred_0(f) \
-  let S_n(f,0) ___args___ ctx alt = Sx_n(f,0) ctx alt;;
-#define SemidetPredV_of_SemidetPred_1(f) \
-  let S_n(f,1) ___args___ ctx alt = Sx_n(f,1) A(0)  ctx alt;;
-#define SemidetPredV_of_SemidetPred_2(f) \
-  let S_n(f,2) ___args___ ctx alt = Sx_n(f,2) A(0) A(1)  ctx alt;;
-#define SemidetPredV_of_SemidetPred_3(f) \
-  let S_n(f,3) ___args___ ctx alt = Sx_n(f,3) A(0) A(1) A(2)  ctx alt;;
-#define SemidetPredV_of_SemidetPred_4(f) \
-  let S_n(f,4) ___args___ ctx alt = Sx_n(f,4) A(0) A(1) A(2) A(3) ctx alt;;
-#define SemidetPredV_of_SemidetPred_5(f) \
-  let S_n(f,5) ___args___ ctx alt = Sx_n(f,5) A(0) A(1) A(2) A(3) A(4)  ctx alt;;
 
-#undef  DetPredV_of_DetPred_0
-#undef  DetPredV_of_DetPred_1
-#undef  DetPredV_of_DetPred_2
-#undef  DetPredV_of_DetPred_3
-#undef  DetPredV_of_DetPred_4
-#undef  DetPredV_of_DetPred_5
-#undef  DetPredV_of_DetPred_6
-#undef  DetPredV_of_DetPred_7
-#define DetPredV_of_DetPred_0(f)  let D_n(f,0) ___args___ ctx alt = Dx_n(f,0)                ctx alt;;
-#define DetPredV_of_DetPred_1(f)  let D_n(f,1) ___args___ ctx alt = Dx_n(f,1) A(0)           ctx alt;;
-#define DetPredV_of_DetPred_2(f)  let D_n(f,2) ___args___ ctx alt = Dx_n(f,2) A(0) A(1)      ctx alt;;
-#define DetPredV_of_DetPred_3(f)  let D_n(f,3) ___args___ ctx alt = Dx_n(f,3) A(0) A(1) A(2) ctx alt;;
-#define DetPredV_of_DetPred_4(f)  let D_n(f,4) ___args___ ctx alt = Dx_n(f,4) A(0) A(1) A(2) A(3) ctx alt;;
-#define DetPredV_of_DetPred_5(f)  let D_n(f,5) ___args___ ctx alt = Dx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx alt;;
-#define DetPredV_of_DetPred_6(f)  let D_n(f,6) ___args___ ctx alt = Dx_n(f,6) A(0) A(1) A(2) A(3) A(4) A(5) ctx alt;;
-#define DetPredV_of_DetPred_7(f)  let D_n(f,7) ___args___ ctx alt = Dx_n(f,7) A(0) A(1) A(2) A(3) A(4) A(5) A(6) ctx alt;;
 
-#undef  NondetPredV_of_NondetPred_0
-#undef  NondetPredV_of_NondetPred_1
-#undef  NondetPredV_of_NondetPred_2
-#undef  NondetPredV_of_NondetPred_3
-#undef  NondetPredV_of_NondetPred_4
-#undef  NondetPredV_of_NondetPred_5
-#undef  NondetPredV_of_NondetPred_6
-#undef  NondetPredV_of_NondetPred_7
-#undef  NondetPredV_of_NondetPred_8
-#define NondetPredV_of_NondetPred_0(f)     let N_n(f,0) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,0) ctx cc
-#define NondetPredV_of_NondetPred_1(f)     let N_n(f,1) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,1) A(0) ctx cc
-#define NondetPredV_of_NondetPred_2(f)     let N_n(f,2) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,2) A(0) A(1) ctx cc
-#define NondetPredV_of_NondetPred_3(f)     let N_n(f,3) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,3) A(0) A(1) A(2) ctx cc
-#define NondetPredV_of_NondetPred_4(f)     let N_n(f,4) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,4) A(0) A(1) A(2) A(3) ctx cc
-#define NondetPredV_of_NondetPred_5(f)     let N_n(f,5) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,5) A(0) A(1) A(2) A(3) A(4) ctx cc
-#define NondetPredV_of_NondetPred_6(f)     let N_n(f,6) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,6) A(0) A(1) A(2) A(3) A(4) A(5) ctx cc
-#define NondetPredV_of_NondetPred_7(f)     let N_n(f,7) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,7) A(0) A(1) A(2) A(3) A(4) A(5) A(6) ctx cc
-#define NondetPredV_of_NondetPred_8(f)     let N_n(f,8) ___args___ ctx cc alt = \
-                                             alt |> Nx_n(f,8) A(0) A(1) A(2) A(3) A(4) A(5) A(6) A(7) ctx cc
 
 #undef A
 

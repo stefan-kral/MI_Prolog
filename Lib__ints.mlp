@@ -3,7 +3,6 @@ open MI_Pl;;
 
 #include "MI_Pl__library.mlh"
 #include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__ints : sig
   #include "MI_Pl__preds_as_sig.mlh"

@@ -1,7 +1,11 @@
-(* The built-ins declared via the predicate list (see
-   MI_Pl__preds_as_builtins.mlh) -- the others are still registered by
-   the R_... lines in MI_Pl.mlp.
-   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+(* The built-ins: every built-in predicate is declared here, the one
+   place (expanded by MI_Pl__preds_as_builtins.mlh into array forms, CPS
+   forms and the registration).
+     SEMIDET(f,n)  DET(f,n)  NONDET(f,n)        Prolog name = OCaml name
+     SEMIDET_AS(f,"pl",n) ...                   Prolog name "pl"
+     FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails)
+     FUNCTIONAL_AS(f, "pl", function, ...)
+   Libraries: Lib__X.preds.mlh. *)
 
 (* byte input/output  8.13 *)
 SEMIDET(get_byte,1)
@@ -18,7 +22,7 @@ DET(put_byte,2)
 (* development: the registry, to compare registrations (see the definition) *)
 NONDET_AS(pred_registry,"$pred_registry",1)
 
-(* ---- moved from the R_... lines of MI_Pl.mlp ---- *)
+(* ---- control, I/O, terms, atoms, ... ---- *)
 NONDET_AS(bx_numbervars,"$bx_numbervars",3)
 NONDET(format,3)
 NONDET(term_to_atom,2)

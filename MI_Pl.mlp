@@ -162,7 +162,6 @@ in AttVar:
 
 
 #include "MI_Pl.mlh"
-#include "MI_Pl__register_builtin_predicate.mlh"
 
 let array_get_opt xs i = if i >= 0 && i < Array.length xs
                          then Some(Array.unsafe_get xs i)
@@ -1493,8 +1492,8 @@ let plSucceedIf b cc alt = alt |> if b then cc else plFail   [@@inline];;
 let    plFailIf b cc alt = alt |> if b then plFail else cc   [@@inline];;
 
 SemidetPred_0(false)   false;;
-SemidetPredV_of_SemidetPred_0(false);;
-NondetPredV_of_SemidetPred_0(false);;
+
+
 
 (* ---------------------------------------------------------------------------
    The module registry: every registered module, keyed by its name.  The
@@ -6774,7 +6773,7 @@ DetPred_1(ensure_loaded,file_or_files)
   | (#is_atom | #is_Compound1) as x -> Loader.ensure_and_import ~me ~into:sm x
   | _________________________ as xs ->
      plList_iter ~me ~may_be_partial:false ~f:(Loader.ensure_and_import ~me ~into:sm) (xs :> plTerm);;
-NondetPredV_of_DetPred_1(ensure_loaded);;
+
 
 
 let set_dyn_clause_direction (p:pl_interp_pred) (x:a_to_z) =
@@ -6912,7 +6911,7 @@ DetPred_7(true,a,b,c,d,e,f,g)   ();;
 
 (*  fail/0  _________________________________________________  7.8.2  *)
 SemidetPred_0(fail)   false;;
-SemidetPredV_of_SemidetPred_0(fail);;
+
 
 (*  call/1  _________________________________________________  7.8.3  *)
 NondetPred_1(call,a)
@@ -7392,15 +7391,13 @@ let aux__subsumes_term ~generic ~specific =
 
 SemidetPred_2(subsumes_term,generic,specific)
   aux__subsumes_term ~generic ~specific;;
-SemidetPredV_of_SemidetPred_2(subsumes_term);;
-NondetPredV_of_SemidetPred_2(subsumes_term);;
+
+
 
 
 (*  TYPE TESTING  =============================================  8.3  *)
 
-#define T(t)    SemidetPred_1(t,x)  CONCAT(pl_is_,t) x;; \
-                SemidetPredV_of_SemidetPred_1(t);;       \
-                NondetPredV_of_SemidetPred_1(t);;
+#define T(t)    SemidetPred_1(t,x)  CONCAT(pl_is_,t) x;;
   T(acyclic_term) T(cyclic_term) T(atom) T(atomic) T(callable)
   T(compound) T(float) T(ground) T(integer) T(nonvar) T(number) T(var)
 #undef T
@@ -7409,9 +7406,7 @@ NondetPredV_of_SemidetPred_2(subsumes_term);;
 (*  TERM COMPARISON  ==========================================  8.4  *)
 #define P(f,rel,pl)                                                    \
   PlainSemidetPred_2(CONCAT(Term_,f),pl,a,b)                           \
-    (plTermCompare a b) rel 0;;                                        \
-  SemidetPredV_of_SemidetPred_2(CONCAT(Term_,f));;                     \
-  NondetPredV_of_SemidetPred_2(CONCAT(Term_,f));;
+    (plTermCompare a b) rel 0;;
 
   (*  (==)/2 - term identical  ______________________________  8.4.1  *)
   (*  (\==)/2 - term not identical  _________________________  8.4.1  *)
@@ -7570,7 +7565,7 @@ PlainSemidetPred_2(Univ,"=..",term,list)
                        pl_unify list (aux__univ_list ~me n) ctx alt
   | #is_var as var ->
      pl_unify (var :> plTerm) (aux__univ_term ~me list) ctx alt;;
-SemidetPredV_of_SemidetPred_2(Univ) NondetPredV_of_SemidetPred_2(Univ);;
+
 
 (* +T =.. -L;  a variable T: the built-in's own error *)
 let fn__univ_2_io ~me term (_:pl_context) (_:pl_alt) : plTerm =
@@ -7734,9 +7729,7 @@ NondetPred_2(is,lhs,rhs)
       | `Int x, `Int y when both_z_fit_int x y ->                      \
           unsafe__int_of_z x rel unsafe__int_of_z y                    \
       | _ -> let me = K_n(CONCAT(Arith_,f),2) in                       \
-             BasicArithmetic.pl_TEST_2 ~me a (rel) b;;                 \
-    SemidetPredV_of_SemidetPred_2(CONCAT(Arith_,f));;                  \
-    NondetPredV_of_SemidetPred_2(CONCAT(Arith_,f));;
+             BasicArithmetic.pl_TEST_2 ~me a (rel) b;;
 
   (*  (=:=)/2 - arithmetic equal  ___________________________  8.7.1  *)
   (*  (=\=)/2 - arithmetic not equal  _______________________  8.7.1  *)
@@ -7766,7 +7759,6 @@ PlainNondetPred_2(Safer_Arith_LEQ,"safer =<",a,b)
             alt |> aux__freeze_3 ~me v goal (`Compound2("freeze",v,goal)) ctx cc
          | (a,b) -> let res = BasicArithmetic.pl_TEST_2 ~me:K_n(Safer_Arith_LEQ,2) a (<=) b in
                     alt |> plSucceedIf res cc;;
-NondetPredV_of_NondetPred_2(Safer_Arith_LEQ)
 
 
 (*  CLAUSE RETRIEVAL AND INFORMATION  =========================  8.8  *)
@@ -8931,13 +8923,13 @@ SemidetPred_0(at_end_of_stream)
   MARK_DID_IO;
   let (_,_,x) = !plCurrentInput in
   x.end_of_stream <> Not;;
-SemidetPredV_of_SemidetPred_0(at_end_of_stream);;
+
 
 SemidetPred_1(at_end_of_stream,s_or_a)
   MARK_DID_IO;
   let (_,_,x) = pl_get_InChannel ~alias:Maybe ~me s_or_a in
   x.end_of_stream <> Not;;
-SemidetPredV_of_SemidetPred_1(at_end_of_stream);;
+
 
 
 (*  set_stream_position/2  _________________________________  8.11.9  *)
@@ -9291,8 +9283,8 @@ DetPred_2(char_conversion,x,y)
 (*  current_char_conversion/2  _____________________________  8.14.6  *)
 SemidetPred_2(current_char_conversion,x,y)
   ignore (pl_deref_character ~me x, pl_deref_character ~me y); false;;
-SemidetPredV_of_SemidetPred_2(current_char_conversion);;
-NondetPredV_of_SemidetPred_2(current_char_conversion);;
+
+
 
 
 (*  LOGIC AND CONTROL  ========================================  8.15 *)
@@ -9657,29 +9649,21 @@ DetPred_1(halt,x)   exit (pl_get_Int63 ~me x)
 
 (* end of implementation of ISO 13211-1 builtin predicates *)
 
-NondetPredV_of_DetPred_4(true);;
-NondetPredV_of_DetPred_5(true);;
-NondetPredV_of_DetPred_6(true);;
-NondetPredV_of_DetPred_7(true);;
 
-NondetPredV_of_NondetPred_0(Cut);;
-NondetPredV_of_NondetPred_1(Not_Provable);;
-#define X(x) NondetPredV_of_NondetPred_2(x);;
-  X(Conj) X(Disj) X(IfThen) X(Not_Unifiable) X(Unify) X(DCG_arrow)
-  X(DCG_dotdotdot)
-#undef X
-NondetPredV_of_NondetPred_3(DCG_seq);;
-NondetPredV_of_NondetPred_6(call);;
-NondetPredV_of_NondetPred_7(call);;
-NondetPredV_of_NondetPred_8(call);;
 
-NondetPredV_of_SemidetPred_0(fail);;
-NondetPredV_of_SemidetPred_0(at_end_of_stream);;
 
-#define X(x) NondetPredV_of_SemidetPred_1(x);;
-  X(at_end_of_stream) X(acyclic_term) X(cyclic_term) X(atom) X(atomic) X(callable) X(compound) X(float)
-  X(ground) X(integer) X(nonvar) X(number) X(var)
-#undef X
+
+
+
+
+
+
+
+
+
+
+
+
 
 (******)
 
@@ -9759,7 +9743,7 @@ PlainNondetPred_2(Consult,".",x,xs)
     | []    -> alt |> cc
     | x::xs -> alt |> !plRef__compile_1 x ctx (loop xs) in
   alt |> loop (x::xs);;
-NondetPredV_of_NondetPred_2(Consult);;
+
 
 SemidetPred_1(eq_int0, x)
   match x with
@@ -10115,8 +10099,8 @@ NondetPred_2(statistics,key,value)
                                           |> aux__portray_clause ~me term;;
   DetPred_1(portray_clause,       term)   !plCurrentOutput
                                           |> aux__portray_clause ~me term;;
-  NondetPredV_of_DetPred_1(portray_clause);;
-  NondetPredV_of_DetPred_2(portray_clause);;
+  
+  
 
 
 (* register all builtin predicates in `all_builtins` *)
@@ -10147,13 +10131,6 @@ let register_builtin_Nx f_nondet s_nondet f a =
              pp_imported_from = None;
              pp_list          = [pl_pp_determinism_nondet] } in
   PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Nondet(f_nondet,s_nondet),Built_in(pp));;
-
-let register_builtin_Fx f a (func_args:int list) =
-  failwith "register_builtin_Fx: NYI";;
-(*  match PredIndHashtbl.find_opt all_builtins (f,a) with
-  | None -> failwithf "register_builtin_Fx: builtin %s/%d not (yet) defined!" f a
-  | Some(x,f_forms,y,z) -> PredIndHashtbl.replace all_builtins (f,a) (x,(func_args::f_forms),y,z);;
- *)
 
 NondetPred_1(get_depth,v)
   alt |> pl_unify_int63 alt.depth v cc;;
@@ -10419,7 +10396,6 @@ let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
 
 #include "MI_Pl__library.mlh"
 #include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
 
 let my_sys_command (s:string) =
   let ret_code = Sys.command s in
@@ -10984,7 +10960,6 @@ style? tab=3
      | ________________________ -> ()) |> ignore;
     alt |> list_nondet_member (pl_get_atom ~me atom |> get_atom_properties) (fun p alt ->
                alt |> plUnify_no_occ_chk p property cc);;
-  NondetPredV_of_NondetPred_2(atom_property);;
 
   let aux__read_raw_file ~me name =
     let name = pl_get_atom name ~me in
@@ -11103,21 +11078,18 @@ let replace_identical_by ~old_term ~new_term term =
     and rem = rem  |> pl_get_var ~me
     and len = len  |> pl_get_var ~me in
     alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
-  NondetPredV_of_NondetPred_3(List_info);;
 
   PlainNondetPred_3(Skip_list,"$skip_list",len,list,rem)
     let n,t = list |> pl_skip_list_n
     and rem = rem  |> pl_get_var ~me
     and len = len  |> pl_get_var ~me in
     alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
-  NondetPredV_of_NondetPred_3(Skip_list);;
 
   PlainNondetPred_4(Skip_max_list,"$skip_max_list",len,maximum,list,rem)
     let n,t = list |> pl_limited_skip_list_n ~lim:(pl_get_UInt63 ~me maximum)
     and rem = rem  |> pl_get_var ~me
     and len = len  |> pl_get_var ~me in
     alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
-  NondetPredV_of_NondetPred_4(Skip_max_list);;
 
   let pl_type_of (x:plTerm) =
     #define X(x)  #CONCAT(is_,x) -> `Atom (STRINGIFY(x))
@@ -11156,10 +11128,6 @@ let replace_identical_by ~old_term ~new_term term =
 
   DetPred_1(print,x)          plWriteTermToCurrentOutput  ~flags:!PlWriteTermFlags.print ~me x
   DetPred_2(print,s_or_a,x)   plWriteTermToStream ~s_or_a ~flags:!PlWriteTermFlags.print ~me x
-  DetPredV_of_DetPred_1(print);;
-  DetPredV_of_DetPred_2(print);;
-  NondetPredV_of_DetPred_1(print);;
-  NondetPredV_of_DetPred_2(print);;
 
   SemidetPred_2(export_to, m_pred_ind, dst)
     let sm = ctx.source_module in
@@ -11813,10 +11781,6 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
   #include "Lib__prolog.preds.mlh"
 
   let () = !registering_actions |> List.iter ~f:(fun f -> f ())
-    (*    R_NN(cause_c_stack_overflow,0); *)
-    (*R_1x(portray_clause,1); R_1x(portray_clause,2); *)
-    (*    R_NN(get_ops_info,1); *)
-    (*R_1(print,1); R_1(print,2); *)
 end;; (*** MODULE PROLOG ENDS*)
 
 (*add_xMeta_pred_decl_for "prolog" "predicate_property" ":?";; *)

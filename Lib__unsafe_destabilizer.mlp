@@ -8,7 +8,6 @@ random_destabilizer(+Tree, -Tree)
 
 #include "MI_Pl__library.mlh"
 #include "MI_Pl.mlh"
-#include "MI_Pl__register_library_predicate.mlh"
  *)
 
 module Lib__unsafe_destabilizer : sig
