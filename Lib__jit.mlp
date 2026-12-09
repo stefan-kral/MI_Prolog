@@ -763,7 +763,7 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   | `Atom s -> Step (Printf.sprintf "Jit.match_atom %s %s %S" e (build g (fun _ -> assert false) p) s, [])
   | `Int z when Z.fits_int z && Z.to_int z <> min_int ->
      Step (Printf.sprintf "Jit.match_small_int %s %s %s" e (build g (fun _ -> assert false) p) (z_const g z), [])
-  | `Nil _ | `Atom _ | `Int _ | `Float _ ->
+  | `Int _ | `Float _ ->                    (* big integers, floats *)
      Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
      Step (Printf.sprintf "Jit.match_ground %s %s" e (build g (fun _ -> assert false) p), [])
@@ -1611,7 +1611,7 @@ let as_without_label_alignment dir =
     (try Sys.mkdir bin 0o755 with Sys_error _ -> ());
     let tmp = w ^ ".tmp" in
     let oc = open_out_bin tmp in output_string oc as_wrapper_script; close_out oc;
-    Unix.chmod tmp 0o755;
+    Unix.chmod tmp ~perm:0o755;
     Sys.rename tmp w
   end;
   Printf.sprintf "PATH=%s:\"$PATH\" " (Filename.quote bin)
