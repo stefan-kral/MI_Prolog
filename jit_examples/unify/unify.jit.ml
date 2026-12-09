@@ -3595,8 +3595,8 @@ and p27_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "d4a1377da17882d7bd43813e5dde751f" (fun () ->
-  let batch = "d4a1377da17882d7bd43813e5dde751f" in
+let () = Jit.register "7d6964579bfa3ab9e11e79a1fa1faa1e" (fun () ->
+  let batch = "7d6964579bfa3ab9e11e79a1fa1faa1e" in
   Jit.install batch "user" "in_2" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "init" 8 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) ctx cc alt);
   Jit.install batch "user" "in" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

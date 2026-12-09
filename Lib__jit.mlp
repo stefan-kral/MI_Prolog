@@ -228,40 +228,11 @@ let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
 
 let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not_int
 
-(* integer arithmetic on Z.t with the small case inline.  Zarith keeps every
-   value that fits an OCaml int as that immediate int: two immediates are
-   compared or added as ints, without a call.  (Z.compare and Z.equal are C
-   calls even for small values; Z.add, Z.sub, Z.neg are OCaml functions with
-   the same fast path, but not inlined into the plugins; Z.mul checks for
-   overflow with a C call.)  Anything else -- big values, an overflow -- goes
-   to Zarith. *)
-let[@inline] small (z:Z.t) = Obj.is_int (Obj.repr z)
-let[@inline] small2 (a:Z.t) (b:Z.t) = Obj.is_int (Obj.repr a) && Obj.is_int (Obj.repr b)
-let[@inline] si (z:Z.t) : int = (Obj.magic z : int)
-let[@inline] zs (n:int) : Z.t = (Obj.magic n : Z.t)
-let[@inline] z_lt a b = if small2 a b then si a < si b  else Z.compare a b < 0
-let[@inline] z_le a b = if small2 a b then si a <= si b else Z.compare a b <= 0
-let[@inline] z_gt a b = if small2 a b then si a > si b  else Z.compare a b > 0
-let[@inline] z_ge a b = if small2 a b then si a >= si b else Z.compare a b >= 0
-let[@inline] z_eq a b = if small2 a b then si a = si b  else Z.equal a b
-let[@inline] z_ne a b = if small2 a b then si a <> si b else not (Z.equal a b)
-let[@inline] z_add a b =
-  if small2 a b then
-    let x = si a and y = si b in let s = x + y in
-    if (s lxor x) land (s lxor y) >= 0 then zs s else Z.add a b   (* no overflow *)
-  else Z.add a b
-let[@inline] z_sub a b =
-  if small2 a b then
-    let x = si a and y = si b in let s = x - y in
-    if (x lxor y) land (x lxor s) >= 0 then zs s else Z.sub a b
-  else Z.sub a b
-let[@inline] z_neg a = if small a && si a <> min_int then zs (- (si a)) else Z.neg a
-let[@inline] z_mul a b =
-  if small2 a b then
-    let x = si a and y = si b in
-    if x < 0x4000_0000 && x > -0x4000_0000 && y < 0x4000_0000 && y > -0x4000_0000
-    then zs (x * y) else Z.mul a b                                (* |x*y| < 2^60 *)
-  else Z.mul a b
+(* integer arithmetic on Z.t with the small case inline: the engine's
+   z_lt, z_add, ... (MI_Pl.mlp), for the generated code *)
+let z_lt = z_lt let z_le = z_le let z_gt = z_gt let z_ge = z_ge
+let z_eq = z_eq let z_ne = z_ne
+let z_add = z_add let z_sub = z_sub let z_neg = z_neg let z_mul = z_mul
 
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run

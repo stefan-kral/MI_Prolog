@@ -1,4 +1,4 @@
-% jit: user:benchmark/2  (batch 089f2c342390)
+% jit: user:benchmark/2  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   q1(V5)
 %                 => direct_call(p9)
@@ -12,11 +12,11 @@
 %                 => direct_call(p8)
 %   clause 0   q6(V4)
 %                 => direct_call(p5)
-% jit: user:borders/2  (batch 089f2c342390)
+% jit: user:borders/2  (batch 5825ca5f8c01)
 %   entry      => fact_table  -- 856 ground facts (jit_fact_table 32): one table, each argument indexed on first use
-% jit: user:city/3  (batch 089f2c342390)
+% jit: user:city/3  (batch 5825ca5f8c01)
 %   entry      => fact_table  -- 76 ground facts (jit_fact_table 32): one table, each argument indexed on first use
-% jit: user:contains/2  (batch 089f2c342390)
+% jit: user:contains/2  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   contains0(V1,V0)
 %                 => direct_call(p7)
@@ -24,19 +24,19 @@
 %                 => direct_call(p7)
 %   clause 1   contains(V2,V0)
 %                 => direct_call(p6)
-% jit: user:contains0/2  (batch 089f2c342390)
+% jit: user:contains0/2  (batch 5825ca5f8c01)
 %   entry      => fact_table  -- 332 ground facts (jit_fact_table 32): one table, each argument indexed on first use
-% jit: user:count/2  (batch 089f2c342390)
+% jit: user:count/2  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   findall(x,V1,V2)
 %                 => generic_call
 %   clause 0   len(V2,0,V0)
 %                 => direct_call(p11)
-% jit: user:country/10  (batch 089f2c342390)
+% jit: user:country/10  (batch 5825ca5f8c01)
 %   entry      => fact_table  -- 156 ground facts (jit_fact_table 32): one table, each argument indexed on first use
-% jit: user:data/1  (batch 089f2c342390)
+% jit: user:data/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:len/3  (batch 089f2c342390)
+% jit: user:len/3  (batch 5825ca5f8c01)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -44,27 +44,27 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   len(V0,V4,V3)
 %                 => direct_call(p11)
-% jit: user:q1/1  (batch 089f2c342390)
+% jit: user:q1/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count((country(V2,V11,V12,V13,V14,V15,V16,V17,V18,V19),country(V2,V3,V4,V5,V1,V6,V7,V8,V9,V10),V1>1000),V0)
 %                 => direct_call(p2)
-% jit: user:q2/1  (batch 089f2c342390)
+% jit: user:q2/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count((country(V2,V4,V5,V6,V7,V8,V9,V10,V11,V12),city(V1,V2,V3)),V0)
 %                 => direct_call(p2)
-% jit: user:q3/1  (batch 089f2c342390)
+% jit: user:q3/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count((contains0(V11,V2),country(V1,V2,V3,V4,V5,V6,V7,V8,V9,V10)),V0)
 %                 => direct_call(p2)
-% jit: user:q4/1  (batch 089f2c342390)
+% jit: user:q4/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count((country(V1,V3,V4,V5,V6,V7,V8,V9,V10,V11),borders(V2,V1)),V0)
 %                 => direct_call(p2)
-% jit: user:q5/1  (batch 089f2c342390)
+% jit: user:q5/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count(contains(europe,V1),V0)
 %                 => direct_call(p2)
-% jit: user:q6/1  (batch 089f2c342390)
+% jit: user:q6/1  (batch 5825ca5f8c01)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   count((country(V2,V4,V5,V6,V7,V8,V9,V10,V1,V11),city(V1,V2,V3)),V0)
 %                 => direct_call(p2)

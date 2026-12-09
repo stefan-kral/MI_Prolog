@@ -556,6 +556,39 @@ let [@inline always] z_fits_int : Z.t -> bool = fun z -> obj_is_int z
 let [@inline always] both_z_fit_int : Z.t -> Z.t -> bool =
   fun x y -> obj_is_int ((unsafe__int_of_obj x) land (unsafe__int_of_obj y))
 
+(* Z.t arithmetic with the small case inline.  Zarith keeps every value that
+   fits an OCaml int as that immediate int: two immediates are compared or
+   added as ints, without a call.  (Z.compare and Z.equal are C calls even
+   for small values; Z.add, Z.sub, Z.neg are OCaml functions with the same
+   fast path, but a call; Z.mul checks for overflow with a C call.)
+   Anything else -- big values, an overflow -- goes to Zarith.  Used by
+   BasicArithmetic and by the JIT's generated code (Jit.z_...). *)
+let [@inline always] z_lt a b = if both_z_fit_int a b then unsafe__int_of_z a <  unsafe__int_of_z b else Z.compare a b <  0
+let [@inline always] z_le a b = if both_z_fit_int a b then unsafe__int_of_z a <= unsafe__int_of_z b else Z.compare a b <= 0
+let [@inline always] z_gt a b = if both_z_fit_int a b then unsafe__int_of_z a >  unsafe__int_of_z b else Z.compare a b >  0
+let [@inline always] z_ge a b = if both_z_fit_int a b then unsafe__int_of_z a >= unsafe__int_of_z b else Z.compare a b >= 0
+let [@inline always] z_eq a b = if both_z_fit_int a b then unsafe__int_of_z a =  unsafe__int_of_z b else Z.equal a b
+let [@inline always] z_ne a b = if both_z_fit_int a b then unsafe__int_of_z a <> unsafe__int_of_z b else not (Z.equal a b)
+let [@inline] z_add a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x + y in
+    if (s lxor x) land (s lxor y) >= 0 then (Obj.magic s : Z.t) else Z.add a b   (* no overflow *)
+  else Z.add a b
+let [@inline] z_sub a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x - y in
+    if (x lxor y) land (x lxor s) >= 0 then (Obj.magic s : Z.t) else Z.sub a b
+  else Z.sub a b
+let [@inline] z_neg a =
+  if z_fits_int a && unsafe__int_of_z a <> min_int then (Obj.magic (- (unsafe__int_of_z a)) : Z.t)
+  else Z.neg a
+let [@inline] z_mul a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
+    if x < 0x4000_0000 && x > -0x4000_0000 && y < 0x4000_0000 && y > -0x4000_0000
+    then (Obj.magic (x * y) : Z.t) else Z.mul a b                    (* |x*y| < 2^60 *)
+  else Z.mul a b
+
 (* `z_fits_byte` saves a few instructions by exploiting that 0x00-0xff can't be pointers *)
 let [@inline always] z_fits_byte z = unsafe__int_of_z z land -256 = 0
 
@@ -6512,7 +6545,7 @@ end = struct
      type_error(evaluable,_)); eval_1/eval_2 (the interpreter) call it right
      away, the JIT looks it up once, when the code is generated/loaded. *)
   let op1_fn (f:string) : me:plTerm -> is_number -> is_number = match f with
-    | "+" -> (fun ~me x -> X_X(Fun.id,Fun.id)) | "-" -> (fun ~me x -> X_X(Z.neg,Float.neg))
+    | "+" -> (fun ~me x -> X_X(Fun.id,Fun.id)) | "-" -> (fun ~me x -> X_X(z_neg,Float.neg))
     | "round" -> (fun ~me x -> F_I(Float.round))
     | "\\" -> (fun ~me x -> plArithFun_1_i_to_i ~me z_lognot x)
     | "abs" -> (fun ~me x -> X_X(Z.abs,Float.abs))
@@ -6530,13 +6563,13 @@ end = struct
 
   let op2_fn (f:string) : me:plTerm -> is_number -> is_number -> is_number = match f with
     | "**" -> (fun ~me x y -> F(pow)) | "/" -> (fun ~me x y -> F(div))
-    | "atan2" -> (fun ~me x y -> F(atan2)) | "+" -> (fun ~me x y -> FI(add))
-    | "xor" -> (fun ~me x y -> I(z_logxor)) | "-" -> (fun ~me x y -> FI(sub))
+    | "atan2" -> (fun ~me x y -> F(atan2)) | "+" -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
+    | "xor" -> (fun ~me x y -> I(z_logxor)) | "-" -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
     | "max" -> (fun ~me x y -> FI(max)) | "min" -> (fun ~me x y -> FI(min))
     | "//" -> (fun ~me x y -> I(z_div)) | "div" -> (fun ~me x y -> I(z_fdiv))
     | "gcd" -> (fun ~me x y -> I(z_gcd)) | "lcm" -> (fun ~me x y -> I(z_lcm))
     | "mod" -> (fun ~me x y -> I(z_mod)) | "rem" -> (fun ~me x y -> I(z_rem))
-    | "*" -> (fun ~me x y -> FI(mul)) | "<<" -> (fun ~me x y -> I(z_shl))
+    | "*" -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y) | "<<" -> (fun ~me x y -> I(z_shl))
     | ">>" -> (fun ~me x y -> I(z_shr)) | "/\\" -> (fun ~me x y -> I(z_logand))
     | "\\/" -> (fun ~me x y -> I(z_logor)) | "^" -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
     | f -> (fun ~me _ _ -> eval_error ~me f 2)
@@ -6565,11 +6598,11 @@ end = struct
 
   #define EVAL_Pair            `Pair(x,y) -> \
                                  (match pl_deref2 x y with                           \
-                                  | (#is_number as x),(#is_number as y)   -> FI(sub) \
-                                  | x,(#is_number as y) -> let x = loop x in FI(sub) \
-                                  | (#is_number as x),y -> let y = loop y in FI(sub) \
+                                  | (#is_number as x),(#is_number as y)   -> plArithFun_2fi ~me z_sub Float.sub x y \
+                                  | x,(#is_number as y) -> let x = loop x in plArithFun_2fi ~me z_sub Float.sub x y \
+                                  | (#is_number as x),y -> let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y \
                                   | x,y                 -> let x = loop x in         \
-                                                           let y = loop y in FI(sub))
+                                                           let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y)
 
   #define EVAL_OTHER_CASES     #is_number   as n -> n                                  \
                              | `Atom "pi"        -> `Float Float.pi                    \
@@ -6639,16 +6672,16 @@ end = struct
   #undef EVAL_COMMON_MATCH_CASES
 
   let eval_add ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
-    | (#is_number as x),(#is_number as y)                                       -> FI(add)
-    | x,(#is_number as y) -> let x = eval_expr ~me x                            in FI(add)
-    | (#is_number as x),y ->                            let y = eval_expr ~me y in FI(add)
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(add)
+    | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_add Float.add x y
+    | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_add Float.add x y
+    | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
+    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
 
   let eval_mul ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
-    | (#is_number as x),(#is_number as y)                                       -> FI(mul)
-    | x,(#is_number as y) -> let x = eval_expr ~me x                            in FI(mul)
-    | (#is_number as x),y ->                            let y = eval_expr ~me y in FI(mul)
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in FI(mul)
+    | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_mul Float.mul x y
+    | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_mul Float.mul x y
+    | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_mul Float.mul x y
+    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in plArithFun_2fi ~me z_mul Float.mul x y
 
   #undef FI_F
   #undef F_I
@@ -6659,7 +6692,9 @@ end = struct
 
   let pl0_TEST_2 ~me p (test:(int -> int -> bool)) q =
     if plNUM_is_i p && plNUM_is_i q
-    then test (    Z.compare (p |>      get_Z ~me) (q |>      get_Z ~me)) 0
+    then (match p, q with                            (* two immediates: as ints *)
+          | `Int x, `Int y when both_z_fit_int x y -> test (unsafe__int_of_z x) (unsafe__int_of_z y)
+          | _ -> test (Z.compare (p |> get_Z ~me) (q |> get_Z ~me)) 0)
     else test (Float.compare (p |> f_of_plNUM ~me) (q |> f_of_plNUM ~me)) 0   [@@inline];;
 
   let pl_TEST_2 ~me p test q = pl0_TEST_2 ~me (eval_expr ~me p) test (eval_expr ~me q)  [@@inline]

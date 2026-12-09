@@ -1913,8 +1913,8 @@ and p29_c0_body v0 (ctx:pl_context) cc alt =
       (if pl_unify v0 (`Int (Z.of_int (2)) : plTerm) ctx alt then cc alt else plFail alt))) alt in (* jit: V0=1 => inline_unify *)
       (if pl_unify v0 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "733ee8bbffc4afc425a1c1e5d5c4d556" (fun () ->
-  let batch = "733ee8bbffc4afc425a1c1e5d5c4d556" in
+let () = Jit.register "88d47da7b3e55fe599634d2ca727923b" (fun () ->
+  let batch = "88d47da7b3e55fe599634d2ca727923b" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

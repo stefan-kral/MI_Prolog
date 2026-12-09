@@ -1,4 +1,4 @@
-% jit: user:add_conjunction/3  (batch 5a5868e07b72)
+% jit: user:add_conjunction/3  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   expand(V0,V2,V4)
 %                 => direct_call(p5)
@@ -6,13 +6,13 @@
 %                 => direct_call(p5)
 %   clause 0   refute(V3)
 %                 => direct_call(p8)
-% jit: user:benchmark/2  (batch 5a5868e07b72)
+% jit: user:benchmark/2  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   prover
 %                 => direct_call(p3)
-% jit: user:data/1  (batch 5a5868e07b72)
+% jit: user:data/1  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:expand/3  (batch 5a5868e07b72)
+% jit: user:expand/3  (batch c0069ef16cc2)
 %   entry      => first_arg_indexing
 %   clause 1   includes(V2,V1&V0)
 %                 => direct_call(p7)
@@ -30,25 +30,25 @@
 %                 => direct_call(p2)
 %   clause 6   extend(V0,V4,V3,V6,fs(V1,V2,V3,V6),V5)
 %                 => direct_call(p2)
-% jit: user:extend/6  (batch 5a5868e07b72)
+% jit: user:extend/6  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   includes(V2,V0)
 %                 => direct_call(p7)
 %   clause 1   includes(V1,V0)
 %                 => direct_call(p7)
-% jit: user:implies/2  (batch 5a5868e07b72)
+% jit: user:implies/2  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   opposite(V0,V2)
 %                 => direct_call(p6)
 %   clause 0   add_conjunction(V1,V2,fs([],[],[],[]))
 %                 => direct_call(p10)
-% jit: user:includes/2  (batch 5a5868e07b72)
+% jit: user:includes/2  (batch c0069ef16cc2)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   includes(V1,V0)
 %                 => direct_call(p7)
-% jit: user:opposite/2  (batch 5a5868e07b72)
+% jit: user:opposite/2  (batch c0069ef16cc2)
 %   entry      => first_arg_indexing
 %   clause 0   opposite(V3,V1)
 %                 => direct_call(p6)
@@ -58,7 +58,7 @@
 %                 => direct_call(p6)
 %   clause 1   opposite(V2,V0)
 %                 => direct_call(p6)
-% jit: user:problem/3  (batch 5a5868e07b72)
+% jit: user:problem/3  (batch c0069ef16cc2)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -70,13 +70,13 @@
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:prover/0  (batch 5a5868e07b72)
+% jit: user:prover/0  (batch c0069ef16cc2)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   problem(V2,V1,V0)
 %                 => direct_call(p1)
 %   clause 0   implies(V1,V0)
 %                 => direct_call(p0)
-% jit: user:refute/1  (batch 5a5868e07b72)
+% jit: user:refute/1  (batch c0069ef16cc2)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   opposite(V2,V8)

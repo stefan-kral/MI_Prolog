@@ -1,39 +1,39 @@
-% jit: user:app/3  (batch 733ee8bbffc4)
+% jit: user:app/3  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   app(V0,V2,V3)
 %                 => direct_call(p2)
-% jit: user:arith/2  (batch 733ee8bbffc4)
+% jit: user:arith/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0 is V1*2+1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:arith2/2  (batch 733ee8bbffc4)
+% jit: user:arith2/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0 is V1//2
 %                 => inline_is(general,unified)
-% jit: user:bigint/1  (batch 733ee8bbffc4)
+% jit: user:bigint/1  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:cmp/2  (batch 733ee8bbffc4)
+% jit: user:cmp/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1<V0
 %                 => inline_compare(int_fast_path)
-% jit: user:cut_disj/1  (batch 733ee8bbffc4)
+% jit: user:cut_disj/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=1
 %                 => inline_unify
 %   clause 0   V0=2
 %                 => inline_unify
-% jit: user:cut_in_body/1  (batch 733ee8bbffc4)
+% jit: user:cut_in_body/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   member(V0,[1,2,3])
 %                 => generic_call
 %   clause 0   V0>=2
 %                 => inline_compare(int_fast_path)
-% jit: user:deep/2  (batch 733ee8bbffc4)
+% jit: user:deep/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
-% jit: user:disj/1  (batch 733ee8bbffc4)
+% jit: user:disj/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=1
 %                 => inline_unify
@@ -41,30 +41,30 @@
 %                 => inline_unify
 %   clause 0   V0=3
 %                 => inline_unify
-% jit: user:first/2  (batch 733ee8bbffc4)
+% jit: user:first/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   first(V2,V0)
 %                 => direct_call(p4)
-% jit: user:flt/1  (batch 733ee8bbffc4)
+% jit: user:flt/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:fz/2  (batch 733ee8bbffc4)
+% jit: user:fz/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   freeze(V1,V0=woken)
 %                 => generic_call
-% jit: user:ik/2  (batch 733ee8bbffc4)
+% jit: user:ik/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:it/2  (batch 733ee8bbffc4)
+% jit: user:it/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1=a
 %                 => inline_unify
 %   clause 0   V0=yes
 %                 => inline_unify
-% jit: user:ite/2  (batch 733ee8bbffc4)
+% jit: user:ite/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1>0
 %                 => inline_compare(int_fast_path)
@@ -76,7 +76,7 @@
 %                 => inline_unify
 %   clause 0   V0=zero
 %                 => inline_unify
-% jit: user:kind/2  (batch 733ee8bbffc4)
+% jit: user:kind/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -84,7 +84,7 @@
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:len/2  (batch 733ee8bbffc4)
+% jit: user:len/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -92,23 +92,23 @@
 %                 => direct_call(p20)
 %   clause 1   V0 is V3+1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:lst/2  (batch 733ee8bbffc4)
+% jit: user:lst/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   length(V1,V0)
 %                 => generic_call
-% jit: user:max/3  (batch 733ee8bbffc4)
+% jit: user:max/3  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>=V1
 %                 => inline_compare(int_fast_path)
-% jit: user:meta/1  (batch 733ee8bbffc4)
+% jit: user:meta/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   call(V0)
 %                 => generic_call
-% jit: user:neg/1  (batch 733ee8bbffc4)
+% jit: user:neg/1  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=a
 %                 => inline_unify
-% jit: user:nested/2  (batch 733ee8bbffc4)
+% jit: user:nested/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   member(V1,[1,2,3])
 %                 => generic_call
@@ -122,7 +122,7 @@
 %                 => inline_unify
 %   clause 0   V0=none
 %                 => inline_unify
-% jit: user:nrev/2  (batch 733ee8bbffc4)
+% jit: user:nrev/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -130,16 +130,16 @@
 %                 => direct_call(p25)
 %   clause 1   app(V3,[V2],V0)
 %                 => direct_call(p2)
-% jit: user:occ/2  (batch 733ee8bbffc4)
+% jit: user:occ/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:pair/2  (batch 733ee8bbffc4)
+% jit: user:pair/2  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
-% jit: user:same/2  (batch 733ee8bbffc4)
+% jit: user:same/2  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:str/1  (batch 733ee8bbffc4)
+% jit: user:str/1  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:tak/4  (batch 733ee8bbffc4)
+% jit: user:tak/4  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V0=<V1
@@ -160,11 +160,11 @@
 %                 => direct_call(p7)
 %   clause 1   tak(V4,V5,V6,V3)
 %                 => direct_call(p7)
-% jit: user:wk_p/0  (batch 733ee8bbffc4)
+% jit: user:wk_p/0  (batch 88d47da7b3e5)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   assertz(wk_log(body))
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
-% jit: user:wk_q/1  (batch 733ee8bbffc4)
+% jit: user:wk_q/1  (batch 88d47da7b3e5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   assertz(wk_log(body_a))
