@@ -41,7 +41,7 @@ let rec p3 a0 a1 a2 (ctx:pl_context) cc alt =
 and p3_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p3_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p3_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -74,7 +74,7 @@ and p3_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p3_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   match Jit.unify_sync v0 a2 with
@@ -612,7 +612,7 @@ and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
         (let h53 = head_of_CONS c and v0 = tail_of_CONS c in
         let st, v1 = match pl_deref h53 with
           | `Compound2 ("term", x54, v1) ->
-              (((Jit.match_atomic x54 (`Int (Z.of_int (0)) : plTerm)), v1))
+              (((Jit.match_small_int x54 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "term" [| (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "term" 2, Jit.nil) in
@@ -631,7 +631,7 @@ and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
         (let h55 = head_of_CONS c and t57 = tail_of_CONS c in
         let st, v3 = match pl_deref h55 with
           | `Compound2 ("term", x56, v3) ->
-              (((Jit.match_atomic x56 (`Int (Z.of_int (0)) : plTerm)), v3))
+              (((Jit.match_small_int x56 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v3))
           | `V _ as v ->
               let v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "term" [| (`Int (Z.of_int (0)) : plTerm); v3 |]) :> plTerm); (Ok, v3)
           | t -> (Jit.compound_mismatch t "term" 2, Jit.nil) in
@@ -651,7 +651,7 @@ and p10_c0_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
   (* arg 1, head: term(0,V1) *)
   let st, v1 = match pl_deref ah with
     | `Compound2 ("term", x58, v1) ->
-        (((Jit.match_atomic x58 (`Int (Z.of_int (0)) : plTerm)), v1))
+        (((Jit.match_small_int x58 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "term" [| (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "term" 2, Jit.nil) in
@@ -667,7 +667,7 @@ and p10_c0_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
         (let h59 = head_of_CONS c and t61 = tail_of_CONS c in
         let st, v3 = match pl_deref h59 with
           | `Compound2 ("term", x60, v3) ->
-              (((Jit.match_atomic x60 (`Int (Z.of_int (0)) : plTerm)), v3))
+              (((Jit.match_small_int x60 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v3))
           | `V _ as v ->
               let v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "term" [| (`Int (Z.of_int (0)) : plTerm); v3 |]) :> plTerm); (Ok, v3)
           | t -> (Jit.compound_mismatch t "term" 2, Jit.nil) in
@@ -706,7 +706,7 @@ and p10_c1 a0 a1 a2 (ctx:pl_context) cc alt =
         (let h62 = head_of_CONS c and t65 = tail_of_CONS c in
         let st = match pl_deref h62 with
           | `Compound2 ("term", x63, x64) ->
-              (match Jit.match_atomic x63 (`Int (Z.of_int (0)) : plTerm) with (Fail | Slow) as st -> st | Ok ->
+              (match Jit.match_small_int x63 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with (Fail | Slow) as st -> st | Ok ->
               Jit.unify_sync v1 x64)
           | `V _ as v ->
               Jit.bind_checked (v :> plTerm) ((pl_callable "term" [| (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm)
@@ -952,12 +952,12 @@ and p2 a0 a1 a2 (ctx:pl_context) cc alt =
 and p2_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p2_c0_body v0 ctx cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -967,7 +967,7 @@ and p2_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p2_c0_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -985,10 +985,10 @@ and p2_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p2_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p2_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   p2_c1_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1068,12 +1068,12 @@ and p5 a0 a1 a2 (ctx:pl_context) cc alt =
 and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -1083,7 +1083,7 @@ and p5_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1218,12 +1218,12 @@ and p6 a0 a1 a2 (ctx:pl_context) cc alt =
 and p6_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p6_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -1233,7 +1233,7 @@ and p6_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1349,12 +1349,12 @@ let rec p0 a0 a1 a2 (ctx:pl_context) cc alt =
 and p0_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 0 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p0_c0_body v0 ctx cc alt
 (* fast path, the first argument known from the index: 0 *)
@@ -1364,7 +1364,7 @@ and p0_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p0_c0_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1613,8 +1613,8 @@ and p13_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: V0=poly(z,[term(1,1)]) => inline_unify *)
       (if pl_unify v0 k6 ctx alt then cc alt else plFail alt)
 
-let () = Jit.register "83e8b259c0d40a4c36ab119acc6b869d" (fun () ->
-  let batch = "83e8b259c0d40a4c36ab119acc6b869d" in
+let () = Jit.register "90f3628148f561fc001bd5ca0e55b26f" (fun () ->
+  let batch = "90f3628148f561fc001bd5ca0e55b26f" in
   Jit.install batch "user" "poly_exp" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "test_poly" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "term_mul" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

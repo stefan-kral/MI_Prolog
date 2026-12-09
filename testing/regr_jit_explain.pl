@@ -132,5 +132,34 @@ ex_k2([_|T], tail(T)).
 :- dif(X, q), \+ ex_k2([X, q], same).
 :- freeze(T, W = woken), findall(R-W, ex_k([1|T], R), L), L = [c(1, _)-_, any(_)-_].
 
+% --- constants in the head: match_nil / match_atom / match_small_int ---------------
+% (second argument: the first one is the same atom in every clause, so the
+% constants are head steps, not index arms)
+ex_c(x, [], nil).
+ex_c(x, foo, foo).
+ex_c(x, '[]', atom_nil).                 % the same constant as [] in MI
+ex_c(x, 3, three).
+ex_c(x, -7, minus7).
+ex_c(x, 0, zero).
+ex_c(x, 123456789012345678901234567890, big).
+ex_c(x, 1.5, float).
+:- jit_reset, flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)), jit([ex_c/3]).
+:- findall(V-R, ex_c(x, V, R), L), length(L, 8).
+:- findall(R, ex_c(x, [], R), L), L == [nil, atom_nil].        % '[]' == [] in MI (ISO)
+:- findall(R, ex_c(x, '[]', R), L), L == [nil, atom_nil].
+:- findall(R, ex_c(x, foo, R), L), L == [foo].
+:- findall(R, ex_c(x, fo, R), L), L == [].
+:- findall(R, ex_c(x, 3, R), L), L == [three].
+:- findall(R, ex_c(x, 3.0, R), L), L == [].
+:- findall(R, ex_c(x, -7, R), L), L == [minus7].
+:- findall(R, ex_c(x, 0, R), L), L == [zero].
+:- findall(R, ex_c(x, 123456789012345678901234567890, R), L), L == [big].
+:- X is 2**70, findall(R, ex_c(x, X, R), L), L == [].
+:- findall(R, ex_c(x, 1.5, R), L), L == [float].
+:- findall(R, ex_c(x, "", R), L), L == [nil, atom_nil].        % "" is []
+:- findall(R, ex_c(x, f(a), R), L), L == [].
+:- freeze(V, W = woken), findall(R-W, ex_c(x, V, R), L), length(L, 8), L = [nil-woken|_].
+:- dif(V, foo), findall(R, ex_c(x, V, R), L), \+ memberchk(foo, L), length(L, 7).
+
 % back to the defaults for what follows
 :- flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)), jit_reset.

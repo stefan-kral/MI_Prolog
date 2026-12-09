@@ -34,7 +34,7 @@ let rec p2 a0 (ctx:pl_context) cc alt =
 and p2_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -143,10 +143,10 @@ let rec p4 a0 a1 (ctx:pl_context) cc alt =
 and p4_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -154,7 +154,7 @@ and p4_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -277,8 +277,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "f7e2dee00e84f91037775a3b7156b099" (fun () ->
-  let batch = "f7e2dee00e84f91037775a3b7156b099" in
+let () = Jit.register "a449f74893a167d28549ce8e398db9b6" (fun () ->
+  let batch = "a449f74893a167d28549ce8e398db9b6" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

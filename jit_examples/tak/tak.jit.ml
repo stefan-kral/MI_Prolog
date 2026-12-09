@@ -166,8 +166,8 @@ and p1_c0 a0 (ctx:pl_context) cc alt =
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "603c7003a53a99f8408951e0ee838a1b" (fun () ->
-  let batch = "603c7003a53a99f8408951e0ee838a1b" in
+let () = Jit.register "873fd86710e8a9bd597f463336791548" (fun () ->
+  let batch = "873fd86710e8a9bd597f463336791548" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

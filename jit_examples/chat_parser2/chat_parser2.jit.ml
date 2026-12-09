@@ -173,18 +173,18 @@ let rec p10 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: i *)
-  match Jit.match_atomic a0 (`Atom "i" : plTerm) with
+  match Jit.match_atom a0 (`Atom "i" : plTerm) "i" with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: i *)
@@ -194,13 +194,13 @@ and p10_c0_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -213,12 +213,12 @@ and p10_c0_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: you *)
-  match Jit.match_atomic a0 (`Atom "you" : plTerm) with
+  match Jit.match_atom a0 (`Atom "you" : plTerm) "you" with
   | Fail -> plFail alt | Slow -> p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -232,7 +232,7 @@ and p10_c1_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -249,19 +249,19 @@ and p10_c1_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c2 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: he *)
-  match Jit.match_atomic a0 (`Atom "he" : plTerm) with
+  match Jit.match_atom a0 (`Atom "he" : plTerm) "he" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: he *)
@@ -269,16 +269,16 @@ and p10_c2_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -290,19 +290,19 @@ and p10_c2_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c3 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: she *)
-  match Jit.match_atomic a0 (`Atom "she" : plTerm) with
+  match Jit.match_atom a0 (`Atom "she" : plTerm) "she" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: she *)
@@ -310,16 +310,16 @@ and p10_c3_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -331,16 +331,16 @@ and p10_c3_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c4 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: it *)
-  match Jit.match_atomic a0 (`Atom "it" : plTerm) with
+  match Jit.match_atom a0 (`Atom "it" : plTerm) "it" with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: neut *)
-  match Jit.match_atomic a1 (`Atom "neut" : plTerm) with
+  match Jit.match_atom a1 (`Atom "neut" : plTerm) "neut" with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: V0 *)
   let v0 = a4 in
@@ -350,13 +350,13 @@ and p10_c4_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 2: neut *)
-  match Jit.match_atomic a1 (`Atom "neut" : plTerm) with
+  match Jit.match_atom a1 (`Atom "neut" : plTerm) "neut" with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: V0 *)
   let v0 = a4 in
@@ -371,18 +371,18 @@ and p10_c4_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c5 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: we *)
-  match Jit.match_atomic a0 (`Atom "we" : plTerm) with
+  match Jit.match_atom a0 (`Atom "we" : plTerm) "we" with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: we *)
@@ -392,13 +392,13 @@ and p10_c5_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -411,18 +411,18 @@ and p10_c5_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c6 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: them *)
-  match Jit.match_atomic a0 (`Atom "them" : plTerm) with
+  match Jit.match_atom a0 (`Atom "them" : plTerm) "them" with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: them *)
@@ -432,13 +432,13 @@ and p10_c6_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: subj *)
-  match Jit.match_atomic a4 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a4 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -451,15 +451,15 @@ and p10_c6_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c7 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: me *)
-  match Jit.match_atomic a0 (`Atom "me" : plTerm) with
+  match Jit.match_atom a0 (`Atom "me" : plTerm) "me" with
   | Fail -> plFail alt | Slow -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -478,10 +478,10 @@ and p10_c7_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -503,16 +503,16 @@ and p10_c7_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c8 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: him *)
-  match Jit.match_atomic a0 (`Atom "him" : plTerm) with
+  match Jit.match_atom a0 (`Atom "him" : plTerm) "him" with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
@@ -529,13 +529,13 @@ and p10_c8_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
@@ -557,16 +557,16 @@ and p10_c8_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c9 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: her *)
-  match Jit.match_atomic a0 (`Atom "her" : plTerm) with
+  match Jit.match_atom a0 (`Atom "her" : plTerm) "her" with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
@@ -583,13 +583,13 @@ and p10_c9_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
@@ -611,15 +611,15 @@ and p10_c9_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c10 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: us *)
-  match Jit.match_atomic a0 (`Atom "us" : plTerm) with
+  match Jit.match_atom a0 (`Atom "us" : plTerm) "us" with
   | Fail -> plFail alt | Slow -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -638,10 +638,10 @@ and p10_c10_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -663,15 +663,15 @@ and p10_c10_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c11 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: them *)
-  match Jit.match_atomic a0 (`Atom "them" : plTerm) with
+  match Jit.match_atom a0 (`Atom "them" : plTerm) "them" with
   | Fail -> plFail alt | Slow -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -690,10 +690,10 @@ and p10_c11_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 5: compl(V1) *)
   let st, v1 = match pl_deref a4 with
@@ -734,7 +734,7 @@ and p12_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x22 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atomic x22 (`Atom "gap" : plTerm)), v0, v1, v2))
+        ((Jit.match_atom x22 (`Atom "gap" : plTerm) "gap"), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "x" [| (`Atom "gap" : plTerm); v0; v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -751,7 +751,7 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
 and p12_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p12_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p12_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [] *)
@@ -791,7 +791,7 @@ and p97_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let st, v2, v3 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let v2 = xs.(0) in let x158 = xs.(1) in let x159 = xs.(2) in let v3 = xs.(3) in
-        match Jit.match_atomic x158 (`Atom "terminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x158 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
         ((Jit.unify_sync v0 x159), v2, v3))
     | `V _ as v ->
         let v2 = plFreshVar () and v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) ((pl_callable "x" [| v2; (`Atom "terminal" : plTerm); v0; v3 |]) :> plTerm), v2, v3)
@@ -922,12 +922,12 @@ let rec p17 a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p17_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 1 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: 1 *)
@@ -937,7 +937,7 @@ and p17_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -950,13 +950,13 @@ and p17_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p17_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 0 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: 1 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: 0 *)
@@ -964,10 +964,10 @@ and p17_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p17_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: 1 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p17_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -979,13 +979,13 @@ and p17_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p17_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 0 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: 0 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 0 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: 0 *)
@@ -993,10 +993,10 @@ and p17_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p17_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: 0 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 0 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p17_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1087,7 +1087,7 @@ and p86_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: 0 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p86_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   match Jit.unify_sync v0 a2 with
@@ -1105,10 +1105,10 @@ and p86_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: 1 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p86_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 0 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p86_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1254,7 +1254,7 @@ and p117_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
         (let x236 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atomic x236 (`Int (Z.of_int (1)) : plTerm)), v0, v1, v2))
+        ((Jit.match_small_int x236 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (1)) : plTerm); v0; v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -1286,10 +1286,10 @@ let rec p115 a0 a1 (ctx:pl_context) cc alt =
 and p115_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p115_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: 1 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p115_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p115_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: 1 *)
@@ -1297,7 +1297,7 @@ and p115_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p115_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p115_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1311,7 +1311,7 @@ and p115_c1 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: plu *)
-  match Jit.match_atomic a1 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a1 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p115_c1_slow a0 a1 ctx cc alt | Ok ->
   p115_c1_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1378,10 +1378,10 @@ and p15_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: one *)
-  match Jit.match_atomic a0 (`Atom "one" : plTerm) with
+  match Jit.match_atom a0 (`Atom "one" : plTerm) "one" with
   | Fail -> plFail alt | Slow -> p15_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 1 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p15_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: one *)
@@ -1389,7 +1389,7 @@ and p15_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 1 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p15_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1401,10 +1401,10 @@ and p15_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: two *)
-  match Jit.match_atomic a0 (`Atom "two" : plTerm) with
+  match Jit.match_atom a0 (`Atom "two" : plTerm) "two" with
   | Fail -> plFail alt | Slow -> p15_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 2 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p15_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: two *)
@@ -1412,7 +1412,7 @@ and p15_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 2 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p15_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1424,10 +1424,10 @@ and p15_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: three *)
-  match Jit.match_atomic a0 (`Atom "three" : plTerm) with
+  match Jit.match_atom a0 (`Atom "three" : plTerm) "three" with
   | Fail -> plFail alt | Slow -> p15_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 3 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p15_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: three *)
@@ -1435,7 +1435,7 @@ and p15_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 3 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p15_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1447,10 +1447,10 @@ and p15_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: four *)
-  match Jit.match_atomic a0 (`Atom "four" : plTerm) with
+  match Jit.match_atom a0 (`Atom "four" : plTerm) "four" with
   | Fail -> plFail alt | Slow -> p15_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 4 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (4)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (4)) : plTerm) (Z.of_int (4)) with
   | Fail -> plFail alt | Slow -> p15_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: four *)
@@ -1458,7 +1458,7 @@ and p15_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 4 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (4)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (4)) : plTerm) (Z.of_int (4)) with
   | Fail -> plFail alt | Slow -> p15_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1470,10 +1470,10 @@ and p15_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: five *)
-  match Jit.match_atomic a0 (`Atom "five" : plTerm) with
+  match Jit.match_atom a0 (`Atom "five" : plTerm) "five" with
   | Fail -> plFail alt | Slow -> p15_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 5 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (5)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (5)) : plTerm) (Z.of_int (5)) with
   | Fail -> plFail alt | Slow -> p15_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: five *)
@@ -1481,7 +1481,7 @@ and p15_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 5 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (5)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (5)) : plTerm) (Z.of_int (5)) with
   | Fail -> plFail alt | Slow -> p15_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1493,10 +1493,10 @@ and p15_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c6 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: six *)
-  match Jit.match_atomic a0 (`Atom "six" : plTerm) with
+  match Jit.match_atom a0 (`Atom "six" : plTerm) "six" with
   | Fail -> plFail alt | Slow -> p15_c6_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 6 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (6)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (6)) : plTerm) (Z.of_int (6)) with
   | Fail -> plFail alt | Slow -> p15_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: six *)
@@ -1504,7 +1504,7 @@ and p15_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 6 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (6)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (6)) : plTerm) (Z.of_int (6)) with
   | Fail -> plFail alt | Slow -> p15_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1516,10 +1516,10 @@ and p15_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c7 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: seven *)
-  match Jit.match_atomic a0 (`Atom "seven" : plTerm) with
+  match Jit.match_atom a0 (`Atom "seven" : plTerm) "seven" with
   | Fail -> plFail alt | Slow -> p15_c7_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 7 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (7)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (7)) : plTerm) (Z.of_int (7)) with
   | Fail -> plFail alt | Slow -> p15_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: seven *)
@@ -1527,7 +1527,7 @@ and p15_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 7 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (7)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (7)) : plTerm) (Z.of_int (7)) with
   | Fail -> plFail alt | Slow -> p15_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1539,10 +1539,10 @@ and p15_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c8 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: eight *)
-  match Jit.match_atomic a0 (`Atom "eight" : plTerm) with
+  match Jit.match_atom a0 (`Atom "eight" : plTerm) "eight" with
   | Fail -> plFail alt | Slow -> p15_c8_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 8 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (8)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (8)) : plTerm) (Z.of_int (8)) with
   | Fail -> plFail alt | Slow -> p15_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: eight *)
@@ -1550,7 +1550,7 @@ and p15_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 8 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (8)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (8)) : plTerm) (Z.of_int (8)) with
   | Fail -> plFail alt | Slow -> p15_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1562,10 +1562,10 @@ and p15_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c9 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: nine *)
-  match Jit.match_atomic a0 (`Atom "nine" : plTerm) with
+  match Jit.match_atom a0 (`Atom "nine" : plTerm) "nine" with
   | Fail -> plFail alt | Slow -> p15_c9_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 9 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (9)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (9)) : plTerm) (Z.of_int (9)) with
   | Fail -> plFail alt | Slow -> p15_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: nine *)
@@ -1573,7 +1573,7 @@ and p15_c9_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 9 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (9)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (9)) : plTerm) (Z.of_int (9)) with
   | Fail -> plFail alt | Slow -> p15_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1585,10 +1585,10 @@ and p15_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c10 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p15_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: ten *)
-  match Jit.match_atomic a0 (`Atom "ten" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ten" : plTerm) "ten" with
   | Fail -> plFail alt | Slow -> p15_c10_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: 10 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (10)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (10)) : plTerm) (Z.of_int (10)) with
   | Fail -> plFail alt | Slow -> p15_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ten *)
@@ -1596,7 +1596,7 @@ and p15_c10_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p15_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: 10 *)
-  match Jit.match_atomic a1 (`Int (Z.of_int (10)) : plTerm) with
+  match Jit.match_small_int a1 (`Int (Z.of_int (10)) : plTerm) (Z.of_int (10)) with
   | Fail -> plFail alt | Slow -> p15_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1725,7 +1725,7 @@ let rec p7 a0 (ctx:pl_context) cc alt =
 and p7_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: how *)
-  match Jit.match_atomic a0 (`Atom "how" : plTerm) with
+  match Jit.match_atom a0 (`Atom "how" : plTerm) "how" with
   | Fail -> plFail alt | Slow -> p7_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: how *)
@@ -1742,7 +1742,7 @@ and p7_c0_slow a0 (ctx:pl_context) cc alt =
 and p7_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: whose *)
-  match Jit.match_atomic a0 (`Atom "whose" : plTerm) with
+  match Jit.match_atom a0 (`Atom "whose" : plTerm) "whose" with
   | Fail -> plFail alt | Slow -> p7_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: whose *)
@@ -1759,7 +1759,7 @@ and p7_c1_slow a0 (ctx:pl_context) cc alt =
 and p7_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: there *)
-  match Jit.match_atomic a0 (`Atom "there" : plTerm) with
+  match Jit.match_atom a0 (`Atom "there" : plTerm) "there" with
   | Fail -> plFail alt | Slow -> p7_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: there *)
@@ -1776,7 +1776,7 @@ and p7_c2_slow a0 (ctx:pl_context) cc alt =
 and p7_c3 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c3_slow a0 ctx cc alt | [] ->
   (* arg 1: of *)
-  match Jit.match_atomic a0 (`Atom "of" : plTerm) with
+  match Jit.match_atom a0 (`Atom "of" : plTerm) "of" with
   | Fail -> plFail alt | Slow -> p7_c3_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: of *)
@@ -1793,7 +1793,7 @@ and p7_c3_slow a0 (ctx:pl_context) cc alt =
 and p7_c4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c4_slow a0 ctx cc alt | [] ->
   (* arg 1: @ *)
-  match Jit.match_atomic a0 (`Atom "@" : plTerm) with
+  match Jit.match_atom a0 (`Atom "@" : plTerm) "@" with
   | Fail -> plFail alt | Slow -> p7_c4_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: @ *)
@@ -1810,7 +1810,7 @@ and p7_c4_slow a0 (ctx:pl_context) cc alt =
 and p7_c5 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c5_slow a0 ctx cc alt | [] ->
   (* arg 1: ',' *)
-  match Jit.match_atomic a0 (`Atom "," : plTerm) with
+  match Jit.match_atom a0 (`Atom "," : plTerm) "," with
   | Fail -> plFail alt | Slow -> p7_c5_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ',' *)
@@ -1827,7 +1827,7 @@ and p7_c5_slow a0 (ctx:pl_context) cc alt =
 and p7_c6 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c6_slow a0 ctx cc alt | [] ->
   (* arg 1: s *)
-  match Jit.match_atomic a0 (`Atom "s" : plTerm) with
+  match Jit.match_atom a0 (`Atom "s" : plTerm) "s" with
   | Fail -> plFail alt | Slow -> p7_c6_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: s *)
@@ -1844,7 +1844,7 @@ and p7_c6_slow a0 (ctx:pl_context) cc alt =
 and p7_c7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c7_slow a0 ctx cc alt | [] ->
   (* arg 1: than *)
-  match Jit.match_atomic a0 (`Atom "than" : plTerm) with
+  match Jit.match_atom a0 (`Atom "than" : plTerm) "than" with
   | Fail -> plFail alt | Slow -> p7_c7_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: than *)
@@ -1861,7 +1861,7 @@ and p7_c7_slow a0 (ctx:pl_context) cc alt =
 and p7_c8 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c8_slow a0 ctx cc alt | [] ->
   (* arg 1: at *)
-  match Jit.match_atomic a0 (`Atom "at" : plTerm) with
+  match Jit.match_atom a0 (`Atom "at" : plTerm) "at" with
   | Fail -> plFail alt | Slow -> p7_c8_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: at *)
@@ -1878,7 +1878,7 @@ and p7_c8_slow a0 (ctx:pl_context) cc alt =
 and p7_c9 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c9_slow a0 ctx cc alt | [] ->
   (* arg 1: the *)
-  match Jit.match_atomic a0 (`Atom "the" : plTerm) with
+  match Jit.match_atom a0 (`Atom "the" : plTerm) "the" with
   | Fail -> plFail alt | Slow -> p7_c9_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: the *)
@@ -1895,7 +1895,7 @@ and p7_c9_slow a0 (ctx:pl_context) cc alt =
 and p7_c10 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c10_slow a0 ctx cc alt | [] ->
   (* arg 1: not *)
-  match Jit.match_atomic a0 (`Atom "not" : plTerm) with
+  match Jit.match_atom a0 (`Atom "not" : plTerm) "not" with
   | Fail -> plFail alt | Slow -> p7_c10_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: not *)
@@ -1912,7 +1912,7 @@ and p7_c10_slow a0 (ctx:pl_context) cc alt =
 and p7_c11 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c11_slow a0 ctx cc alt | [] ->
   (* arg 1: as *)
-  match Jit.match_atomic a0 (`Atom "as" : plTerm) with
+  match Jit.match_atom a0 (`Atom "as" : plTerm) "as" with
   | Fail -> plFail alt | Slow -> p7_c11_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: as *)
@@ -1929,7 +1929,7 @@ and p7_c11_slow a0 (ctx:pl_context) cc alt =
 and p7_c12 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c12_slow a0 ctx cc alt | [] ->
   (* arg 1: that *)
-  match Jit.match_atomic a0 (`Atom "that" : plTerm) with
+  match Jit.match_atom a0 (`Atom "that" : plTerm) "that" with
   | Fail -> plFail alt | Slow -> p7_c12_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: that *)
@@ -1946,7 +1946,7 @@ and p7_c12_slow a0 (ctx:pl_context) cc alt =
 and p7_c13 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c13_slow a0 ctx cc alt | [] ->
   (* arg 1: less *)
-  match Jit.match_atomic a0 (`Atom "less" : plTerm) with
+  match Jit.match_atom a0 (`Atom "less" : plTerm) "less" with
   | Fail -> plFail alt | Slow -> p7_c13_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: less *)
@@ -1963,7 +1963,7 @@ and p7_c13_slow a0 (ctx:pl_context) cc alt =
 and p7_c14 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c14_slow a0 ctx cc alt | [] ->
   (* arg 1: more *)
-  match Jit.match_atomic a0 (`Atom "more" : plTerm) with
+  match Jit.match_atom a0 (`Atom "more" : plTerm) "more" with
   | Fail -> plFail alt | Slow -> p7_c14_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: more *)
@@ -1980,7 +1980,7 @@ and p7_c14_slow a0 (ctx:pl_context) cc alt =
 and p7_c15 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c15_slow a0 ctx cc alt | [] ->
   (* arg 1: least *)
-  match Jit.match_atomic a0 (`Atom "least" : plTerm) with
+  match Jit.match_atom a0 (`Atom "least" : plTerm) "least" with
   | Fail -> plFail alt | Slow -> p7_c15_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: least *)
@@ -1997,7 +1997,7 @@ and p7_c15_slow a0 (ctx:pl_context) cc alt =
 and p7_c16 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c16_slow a0 ctx cc alt | [] ->
   (* arg 1: most *)
-  match Jit.match_atomic a0 (`Atom "most" : plTerm) with
+  match Jit.match_atom a0 (`Atom "most" : plTerm) "most" with
   | Fail -> plFail alt | Slow -> p7_c16_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: most *)
@@ -2014,7 +2014,7 @@ and p7_c16_slow a0 (ctx:pl_context) cc alt =
 and p7_c17 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c17_slow a0 ctx cc alt | [] ->
   (* arg 1: many *)
-  match Jit.match_atomic a0 (`Atom "many" : plTerm) with
+  match Jit.match_atom a0 (`Atom "many" : plTerm) "many" with
   | Fail -> plFail alt | Slow -> p7_c17_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: many *)
@@ -2031,7 +2031,7 @@ and p7_c17_slow a0 (ctx:pl_context) cc alt =
 and p7_c18 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c18_slow a0 ctx cc alt | [] ->
   (* arg 1: where *)
-  match Jit.match_atomic a0 (`Atom "where" : plTerm) with
+  match Jit.match_atom a0 (`Atom "where" : plTerm) "where" with
   | Fail -> plFail alt | Slow -> p7_c18_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: where *)
@@ -2048,7 +2048,7 @@ and p7_c18_slow a0 (ctx:pl_context) cc alt =
 and p7_c19 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p7_c19_slow a0 ctx cc alt | [] ->
   (* arg 1: when *)
-  match Jit.match_atomic a0 (`Atom "when" : plTerm) with
+  match Jit.match_atom a0 (`Atom "when" : plTerm) "when" with
   | Fail -> plFail alt | Slow -> p7_c19_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: when *)
@@ -2118,7 +2118,7 @@ let rec p114 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p114_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p114_c0_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: least *)
-  match Jit.match_atomic a0 (`Atom "least" : plTerm) with
+  match Jit.match_atom a0 (`Atom "least" : plTerm) "least" with
   | Fail -> plFail alt | Slow -> p114_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -2156,7 +2156,7 @@ and p114_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p114_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p114_c1_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: most *)
-  match Jit.match_atomic a0 (`Atom "most" : plTerm) with
+  match Jit.match_atom a0 (`Atom "most" : plTerm) "most" with
   | Fail -> plFail alt | Slow -> p114_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -2209,7 +2209,7 @@ let rec p142 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p142_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p142_c0_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: less *)
-  match Jit.match_atomic a0 (`Atom "less" : plTerm) with
+  match Jit.match_atom a0 (`Atom "less" : plTerm) "less" with
   | Fail -> plFail alt | Slow -> p142_c0_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -2247,7 +2247,7 @@ and p142_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p142_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p142_c1_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: more *)
-  match Jit.match_atomic a0 (`Atom "more" : plTerm) with
+  match Jit.match_atom a0 (`Atom "more" : plTerm) "more" with
   | Fail -> plFail alt | Slow -> p142_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -2302,7 +2302,7 @@ and p3_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 2: not+V0 *)
   let st = match pl_deref a1 with
     | `Compound2 ("+", x2, x3) ->
-        (match Jit.match_atomic x2 (`Atom "not" : plTerm) with (Fail | Slow) as st -> st | Ok ->
+        (match Jit.match_atom x2 (`Atom "not" : plTerm) "not" with (Fail | Slow) as st -> st | Ok ->
         Jit.unify_sync v0 x3)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "+" [| (`Atom "not" : plTerm); v0 |]) :> plTerm)
@@ -2372,7 +2372,7 @@ let rec p62 a0 a1 (ctx:pl_context) cc alt =
 and p62_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p62_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: least *)
-  match Jit.match_atomic a0 (`Atom "least" : plTerm) with
+  match Jit.match_atom a0 (`Atom "least" : plTerm) "least" with
   | Fail -> plFail alt | Slow -> p62_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: not+less *)
   match Jit.match_ground a1 k114 with
@@ -2395,7 +2395,7 @@ and p62_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p62_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p62_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: most *)
-  match Jit.match_atomic a0 (`Atom "most" : plTerm) with
+  match Jit.match_atom a0 (`Atom "most" : plTerm) "most" with
   | Fail -> plFail alt | Slow -> p62_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: not+more *)
   match Jit.match_ground a1 k115 with
@@ -2437,7 +2437,7 @@ and p42_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: indef *)
-  match Jit.match_atomic a1 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p42_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -2469,7 +2469,7 @@ and p42_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: indef *)
-  match Jit.match_atomic a1 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p42_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -2499,10 +2499,10 @@ and p42_c1_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p42_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 1: the *)
-  match Jit.match_atomic a0 (`Atom "the" : plTerm) with
+  match Jit.match_atom a0 (`Atom "the" : plTerm) "the" with
   | Fail -> plFail alt | Slow -> p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: def *)
-  match Jit.match_atomic a1 (`Atom "def" : plTerm) with
+  match Jit.match_atom a1 (`Atom "def" : plTerm) "def" with
   | Fail -> plFail alt | Slow -> p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -2518,7 +2518,7 @@ and p42_c2_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 2: def *)
-  match Jit.match_atomic a1 (`Atom "def" : plTerm) with
+  match Jit.match_atom a1 (`Atom "def" : plTerm) "def" with
   | Fail -> plFail alt | Slow -> p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -2543,10 +2543,10 @@ and p42_c2_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p42_c3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 1: same *)
-  match Jit.match_atomic a0 (`Atom "same" : plTerm) with
+  match Jit.match_atom a0 (`Atom "same" : plTerm) "same" with
   | Fail -> plFail alt | Slow -> p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: indef *)
-  match Jit.match_atomic a1 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -2564,7 +2564,7 @@ and p42_c3_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 2: indef *)
-  match Jit.match_atomic a1 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -2656,7 +2656,7 @@ and p37_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v1, v2 = match pl_deref a1 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let v1 = xs.(0) in let x92 = xs.(1) in let x93 = xs.(2) in let v2 = xs.(3) in
-        match Jit.match_atomic x92 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x92 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
         ((Jit.unify_sync v0 x93), v1, v2))
     | `V _ as v ->
         let v1 = plFreshVar () and v2 = plFreshVar () in (Jit.bind_checked (v :> plTerm) ((pl_callable "x" [| v1; (`Atom "nonterminal" : plTerm); v0; v2 |]) :> plTerm), v1, v2)
@@ -2699,7 +2699,7 @@ let rec p64 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: the *)
-  match Jit.match_atomic a0 (`Atom "the" : plTerm) with
+  match Jit.match_atom a0 (`Atom "the" : plTerm) "the" with
   | Fail -> plFail alt | Slow -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -2713,7 +2713,7 @@ and p64_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: def *)
-  match Jit.match_atomic a3 (`Atom "def" : plTerm) with
+  match Jit.match_atom a3 (`Atom "def" : plTerm) "def" with
   | Fail -> plFail alt | Slow -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: the *)
@@ -2732,7 +2732,7 @@ and p64_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: def *)
-  match Jit.match_atomic a3 (`Atom "def" : plTerm) with
+  match Jit.match_atom a3 (`Atom "def" : plTerm) "def" with
   | Fail -> plFail alt | Slow -> p64_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2745,16 +2745,16 @@ and p64_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: a *)
-  match Jit.match_atomic a0 (`Atom "a" : plTerm) with
+  match Jit.match_atom a0 (`Atom "a" : plTerm) "a" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: a *)
-  match Jit.match_atomic a2 (`Atom "a" : plTerm) with
+  match Jit.match_atom a2 (`Atom "a" : plTerm) "a" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: a *)
@@ -2762,13 +2762,13 @@ and p64_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: a *)
-  match Jit.match_atomic a2 (`Atom "a" : plTerm) with
+  match Jit.match_atom a2 (`Atom "a" : plTerm) "a" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2780,16 +2780,16 @@ and p64_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: an *)
-  match Jit.match_atomic a0 (`Atom "an" : plTerm) with
+  match Jit.match_atom a0 (`Atom "an" : plTerm) "an" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: a *)
-  match Jit.match_atomic a2 (`Atom "a" : plTerm) with
+  match Jit.match_atom a2 (`Atom "a" : plTerm) "a" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: an *)
@@ -2797,13 +2797,13 @@ and p64_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: a *)
-  match Jit.match_atomic a2 (`Atom "a" : plTerm) with
+  match Jit.match_atom a2 (`Atom "a" : plTerm) "a" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2815,16 +2815,16 @@ and p64_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: every *)
-  match Jit.match_atomic a0 (`Atom "every" : plTerm) with
+  match Jit.match_atom a0 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: every *)
-  match Jit.match_atomic a2 (`Atom "every" : plTerm) with
+  match Jit.match_atom a2 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: every *)
@@ -2832,13 +2832,13 @@ and p64_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: every *)
-  match Jit.match_atomic a2 (`Atom "every" : plTerm) with
+  match Jit.match_atom a2 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2850,15 +2850,15 @@ and p64_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: some *)
-  match Jit.match_atomic a0 (`Atom "some" : plTerm) with
+  match Jit.match_atom a0 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: some *)
-  match Jit.match_atomic a2 (`Atom "some" : plTerm) with
+  match Jit.match_atom a2 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: some *)
@@ -2868,10 +2868,10 @@ and p64_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: some *)
-  match Jit.match_atomic a2 (`Atom "some" : plTerm) with
+  match Jit.match_atom a2 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2884,15 +2884,15 @@ and p64_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: any *)
-  match Jit.match_atomic a0 (`Atom "any" : plTerm) with
+  match Jit.match_atom a0 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: any *)
-  match Jit.match_atomic a2 (`Atom "any" : plTerm) with
+  match Jit.match_atom a2 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: any *)
@@ -2902,10 +2902,10 @@ and p64_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: any *)
-  match Jit.match_atomic a2 (`Atom "any" : plTerm) with
+  match Jit.match_atom a2 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2918,16 +2918,16 @@ and p64_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: all *)
-  match Jit.match_atomic a0 (`Atom "all" : plTerm) with
+  match Jit.match_atom a0 (`Atom "all" : plTerm) "all" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: plu *)
-  match Jit.match_atomic a1 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a1 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: all *)
-  match Jit.match_atomic a2 (`Atom "all" : plTerm) with
+  match Jit.match_atom a2 (`Atom "all" : plTerm) "all" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: all *)
@@ -2935,13 +2935,13 @@ and p64_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: plu *)
-  match Jit.match_atomic a1 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a1 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: all *)
-  match Jit.match_atomic a2 (`Atom "all" : plTerm) with
+  match Jit.match_atom a2 (`Atom "all" : plTerm) "all" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2953,16 +2953,16 @@ and p64_c6_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c7 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: each *)
-  match Jit.match_atomic a0 (`Atom "each" : plTerm) with
+  match Jit.match_atom a0 (`Atom "each" : plTerm) "each" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: each *)
-  match Jit.match_atomic a2 (`Atom "each" : plTerm) with
+  match Jit.match_atom a2 (`Atom "each" : plTerm) "each" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: each *)
@@ -2970,13 +2970,13 @@ and p64_c7_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: sin *)
-  match Jit.match_atomic a1 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: each *)
-  match Jit.match_atomic a2 (`Atom "each" : plTerm) with
+  match Jit.match_atom a2 (`Atom "each" : plTerm) "each" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -2988,15 +2988,15 @@ and p64_c7_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c8 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: no *)
-  match Jit.match_atomic a0 (`Atom "no" : plTerm) with
+  match Jit.match_atom a0 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: no *)
-  match Jit.match_atomic a2 (`Atom "no" : plTerm) with
+  match Jit.match_atom a2 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: no *)
@@ -3006,10 +3006,10 @@ and p64_c8_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: no *)
-  match Jit.match_atomic a2 (`Atom "no" : plTerm) with
+  match Jit.match_atom a2 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p64_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3106,12 +3106,12 @@ and p23_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p23_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p23_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* arg 1: generic *)
-  match Jit.match_atomic a0 (`Atom "generic" : plTerm) with
+  match Jit.match_atom a0 (`Atom "generic" : plTerm) "generic" with
   | Fail -> plFail alt | Slow -> p23_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: generic *)
-  match Jit.match_atomic a2 (`Atom "generic" : plTerm) with
+  match Jit.match_atom a2 (`Atom "generic" : plTerm) "generic" with
   | Fail -> plFail alt | Slow -> p23_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -3131,7 +3131,7 @@ and p23_c2_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: generic *)
-  match Jit.match_atomic a2 (`Atom "generic" : plTerm) with
+  match Jit.match_atom a2 (`Atom "generic" : plTerm) "generic" with
   | Fail -> plFail alt | Slow -> p23_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -3303,10 +3303,10 @@ let rec p139 a0 a1 (ctx:pl_context) cc alt =
 and p139_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: minimum *)
-  match Jit.match_atomic a0 (`Atom "minimum" : plTerm) with
+  match Jit.match_atom a0 (`Atom "minimum" : plTerm) "minimum" with
   | Fail -> plFail alt | Slow -> p139_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: minimum *)
@@ -3314,7 +3314,7 @@ and p139_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3326,10 +3326,10 @@ and p139_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: maximum *)
-  match Jit.match_atomic a0 (`Atom "maximum" : plTerm) with
+  match Jit.match_atom a0 (`Atom "maximum" : plTerm) "maximum" with
   | Fail -> plFail alt | Slow -> p139_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: maximum *)
@@ -3337,7 +3337,7 @@ and p139_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3349,10 +3349,10 @@ and p139_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: average *)
-  match Jit.match_atomic a0 (`Atom "average" : plTerm) with
+  match Jit.match_atom a0 (`Atom "average" : plTerm) "average" with
   | Fail -> plFail alt | Slow -> p139_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: average *)
@@ -3360,7 +3360,7 @@ and p139_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3372,10 +3372,10 @@ and p139_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: total *)
-  match Jit.match_atomic a0 (`Atom "total" : plTerm) with
+  match Jit.match_atom a0 (`Atom "total" : plTerm) "total" with
   | Fail -> plFail alt | Slow -> p139_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: total *)
@@ -3383,7 +3383,7 @@ and p139_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3395,10 +3395,10 @@ and p139_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: african *)
-  match Jit.match_atomic a0 (`Atom "african" : plTerm) with
+  match Jit.match_atom a0 (`Atom "african" : plTerm) "african" with
   | Fail -> plFail alt | Slow -> p139_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: african *)
@@ -3406,7 +3406,7 @@ and p139_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3418,10 +3418,10 @@ and p139_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: american *)
-  match Jit.match_atomic a0 (`Atom "american" : plTerm) with
+  match Jit.match_atom a0 (`Atom "american" : plTerm) "american" with
   | Fail -> plFail alt | Slow -> p139_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: american *)
@@ -3429,7 +3429,7 @@ and p139_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3441,10 +3441,10 @@ and p139_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c6 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: asian *)
-  match Jit.match_atomic a0 (`Atom "asian" : plTerm) with
+  match Jit.match_atom a0 (`Atom "asian" : plTerm) "asian" with
   | Fail -> plFail alt | Slow -> p139_c6_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: asian *)
@@ -3452,7 +3452,7 @@ and p139_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3464,10 +3464,10 @@ and p139_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c7 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: european *)
-  match Jit.match_atomic a0 (`Atom "european" : plTerm) with
+  match Jit.match_atom a0 (`Atom "european" : plTerm) "european" with
   | Fail -> plFail alt | Slow -> p139_c7_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: european *)
@@ -3475,7 +3475,7 @@ and p139_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: restr *)
-  match Jit.match_atomic a1 (`Atom "restr" : plTerm) with
+  match Jit.match_atom a1 (`Atom "restr" : plTerm) "restr" with
   | Fail -> plFail alt | Slow -> p139_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3487,10 +3487,10 @@ and p139_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c8 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: great *)
-  match Jit.match_atomic a0 (`Atom "great" : plTerm) with
+  match Jit.match_atom a0 (`Atom "great" : plTerm) "great" with
   | Fail -> plFail alt | Slow -> p139_c8_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: great *)
@@ -3498,7 +3498,7 @@ and p139_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3510,10 +3510,10 @@ and p139_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c9 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: big *)
-  match Jit.match_atomic a0 (`Atom "big" : plTerm) with
+  match Jit.match_atom a0 (`Atom "big" : plTerm) "big" with
   | Fail -> plFail alt | Slow -> p139_c9_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: big *)
@@ -3521,7 +3521,7 @@ and p139_c9_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3533,10 +3533,10 @@ and p139_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c10 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: small *)
-  match Jit.match_atomic a0 (`Atom "small" : plTerm) with
+  match Jit.match_atom a0 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p139_c10_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: small *)
@@ -3544,7 +3544,7 @@ and p139_c10_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3556,10 +3556,10 @@ and p139_c10_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c11 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c11_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: large *)
-  match Jit.match_atomic a0 (`Atom "large" : plTerm) with
+  match Jit.match_atom a0 (`Atom "large" : plTerm) "large" with
   | Fail -> plFail alt | Slow -> p139_c11_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c11_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: large *)
@@ -3567,7 +3567,7 @@ and p139_c11_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c11_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c11_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3579,10 +3579,10 @@ and p139_c11_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c12 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c12_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: old *)
-  match Jit.match_atomic a0 (`Atom "old" : plTerm) with
+  match Jit.match_atom a0 (`Atom "old" : plTerm) "old" with
   | Fail -> plFail alt | Slow -> p139_c12_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c12_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: old *)
@@ -3590,7 +3590,7 @@ and p139_c12_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c12_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c12_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3602,10 +3602,10 @@ and p139_c12_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c13 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c13_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: new *)
-  match Jit.match_atomic a0 (`Atom "new" : plTerm) with
+  match Jit.match_atom a0 (`Atom "new" : plTerm) "new" with
   | Fail -> plFail alt | Slow -> p139_c13_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c13_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: new *)
@@ -3613,7 +3613,7 @@ and p139_c13_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c13_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c13_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3625,10 +3625,10 @@ and p139_c13_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c14 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p139_c14_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: populous *)
-  match Jit.match_atomic a0 (`Atom "populous" : plTerm) with
+  match Jit.match_atom a0 (`Atom "populous" : plTerm) "populous" with
   | Fail -> plFail alt | Slow -> p139_c14_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c14_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: populous *)
@@ -3636,7 +3636,7 @@ and p139_c14_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p139_c14_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: quant *)
-  match Jit.match_atomic a1 (`Atom "quant" : plTerm) with
+  match Jit.match_atom a1 (`Atom "quant" : plTerm) "quant" with
   | Fail -> plFail alt | Slow -> p139_c14_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3713,10 +3713,10 @@ let rec p144 a0 a1 (ctx:pl_context) cc alt =
 and p144_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p144_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: biggest *)
-  match Jit.match_atomic a0 (`Atom "biggest" : plTerm) with
+  match Jit.match_atom a0 (`Atom "biggest" : plTerm) "biggest" with
   | Fail -> plFail alt | Slow -> p144_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: big *)
-  match Jit.match_atomic a1 (`Atom "big" : plTerm) with
+  match Jit.match_atom a1 (`Atom "big" : plTerm) "big" with
   | Fail -> plFail alt | Slow -> p144_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: biggest *)
@@ -3724,7 +3724,7 @@ and p144_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p144_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: big *)
-  match Jit.match_atomic a1 (`Atom "big" : plTerm) with
+  match Jit.match_atom a1 (`Atom "big" : plTerm) "big" with
   | Fail -> plFail alt | Slow -> p144_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3736,10 +3736,10 @@ and p144_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p144_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: smallest *)
-  match Jit.match_atomic a0 (`Atom "smallest" : plTerm) with
+  match Jit.match_atom a0 (`Atom "smallest" : plTerm) "smallest" with
   | Fail -> plFail alt | Slow -> p144_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p144_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: smallest *)
@@ -3747,7 +3747,7 @@ and p144_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p144_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p144_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3759,10 +3759,10 @@ and p144_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p144_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: largest *)
-  match Jit.match_atomic a0 (`Atom "largest" : plTerm) with
+  match Jit.match_atom a0 (`Atom "largest" : plTerm) "largest" with
   | Fail -> plFail alt | Slow -> p144_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: large *)
-  match Jit.match_atomic a1 (`Atom "large" : plTerm) with
+  match Jit.match_atom a1 (`Atom "large" : plTerm) "large" with
   | Fail -> plFail alt | Slow -> p144_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: largest *)
@@ -3770,7 +3770,7 @@ and p144_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p144_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: large *)
-  match Jit.match_atomic a1 (`Atom "large" : plTerm) with
+  match Jit.match_atom a1 (`Atom "large" : plTerm) "large" with
   | Fail -> plFail alt | Slow -> p144_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3782,10 +3782,10 @@ and p144_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p144_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: oldest *)
-  match Jit.match_atomic a0 (`Atom "oldest" : plTerm) with
+  match Jit.match_atom a0 (`Atom "oldest" : plTerm) "oldest" with
   | Fail -> plFail alt | Slow -> p144_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: old *)
-  match Jit.match_atomic a1 (`Atom "old" : plTerm) with
+  match Jit.match_atom a1 (`Atom "old" : plTerm) "old" with
   | Fail -> plFail alt | Slow -> p144_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: oldest *)
@@ -3793,7 +3793,7 @@ and p144_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p144_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: old *)
-  match Jit.match_atomic a1 (`Atom "old" : plTerm) with
+  match Jit.match_atom a1 (`Atom "old" : plTerm) "old" with
   | Fail -> plFail alt | Slow -> p144_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3805,10 +3805,10 @@ and p144_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p144_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: newest *)
-  match Jit.match_atomic a0 (`Atom "newest" : plTerm) with
+  match Jit.match_atom a0 (`Atom "newest" : plTerm) "newest" with
   | Fail -> plFail alt | Slow -> p144_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: new *)
-  match Jit.match_atomic a1 (`Atom "new" : plTerm) with
+  match Jit.match_atom a1 (`Atom "new" : plTerm) "new" with
   | Fail -> plFail alt | Slow -> p144_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: newest *)
@@ -3816,7 +3816,7 @@ and p144_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p144_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: new *)
-  match Jit.match_atomic a1 (`Atom "new" : plTerm) with
+  match Jit.match_atom a1 (`Atom "new" : plTerm) "new" with
   | Fail -> plFail alt | Slow -> p144_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3893,7 +3893,7 @@ and p38_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 1: sup(most,V0) *)
   let st, v0 = match pl_deref a0 with
     | `Compound2 ("sup", x94, v0) ->
-        (((Jit.match_atomic x94 (`Atom "most" : plTerm)), v0))
+        (((Jit.match_atom x94 (`Atom "most" : plTerm) "most"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "sup" [| (`Atom "most" : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "sup" 2, Jit.nil) in
@@ -4089,7 +4089,7 @@ and p28_c0_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p28_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p28_c1_slow a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p28_c1_slow a0 a1 a2 a3 a4 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -4165,7 +4165,7 @@ let rec p132 a0 (ctx:pl_context) cc alt =
 and p132_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: average *)
-  match Jit.match_atomic a0 (`Atom "average" : plTerm) with
+  match Jit.match_atom a0 (`Atom "average" : plTerm) "average" with
   | Fail -> plFail alt | Slow -> p132_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: average *)
@@ -4182,7 +4182,7 @@ and p132_c0_slow a0 (ctx:pl_context) cc alt =
 and p132_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: total *)
-  match Jit.match_atomic a0 (`Atom "total" : plTerm) with
+  match Jit.match_atom a0 (`Atom "total" : plTerm) "total" with
   | Fail -> plFail alt | Slow -> p132_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: total *)
@@ -4199,7 +4199,7 @@ and p132_c1_slow a0 (ctx:pl_context) cc alt =
 and p132_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: sum *)
-  match Jit.match_atomic a0 (`Atom "sum" : plTerm) with
+  match Jit.match_atom a0 (`Atom "sum" : plTerm) "sum" with
   | Fail -> plFail alt | Slow -> p132_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: sum *)
@@ -4216,7 +4216,7 @@ and p132_c2_slow a0 (ctx:pl_context) cc alt =
 and p132_c3 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c3_slow a0 ctx cc alt | [] ->
   (* arg 1: degree *)
-  match Jit.match_atomic a0 (`Atom "degree" : plTerm) with
+  match Jit.match_atom a0 (`Atom "degree" : plTerm) "degree" with
   | Fail -> plFail alt | Slow -> p132_c3_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: degree *)
@@ -4233,7 +4233,7 @@ and p132_c3_slow a0 (ctx:pl_context) cc alt =
 and p132_c4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c4_slow a0 ctx cc alt | [] ->
   (* arg 1: sqmile *)
-  match Jit.match_atomic a0 (`Atom "sqmile" : plTerm) with
+  match Jit.match_atom a0 (`Atom "sqmile" : plTerm) "sqmile" with
   | Fail -> plFail alt | Slow -> p132_c4_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: sqmile *)
@@ -4250,7 +4250,7 @@ and p132_c4_slow a0 (ctx:pl_context) cc alt =
 and p132_c5 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c5_slow a0 ctx cc alt | [] ->
   (* arg 1: ksqmile *)
-  match Jit.match_atomic a0 (`Atom "ksqmile" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ksqmile" : plTerm) "ksqmile" with
   | Fail -> plFail alt | Slow -> p132_c5_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ksqmile *)
@@ -4267,7 +4267,7 @@ and p132_c5_slow a0 (ctx:pl_context) cc alt =
 and p132_c6 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c6_slow a0 ctx cc alt | [] ->
   (* arg 1: thousand *)
-  match Jit.match_atomic a0 (`Atom "thousand" : plTerm) with
+  match Jit.match_atom a0 (`Atom "thousand" : plTerm) "thousand" with
   | Fail -> plFail alt | Slow -> p132_c6_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: thousand *)
@@ -4284,7 +4284,7 @@ and p132_c6_slow a0 (ctx:pl_context) cc alt =
 and p132_c7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c7_slow a0 ctx cc alt | [] ->
   (* arg 1: million *)
-  match Jit.match_atomic a0 (`Atom "million" : plTerm) with
+  match Jit.match_atom a0 (`Atom "million" : plTerm) "million" with
   | Fail -> plFail alt | Slow -> p132_c7_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: million *)
@@ -4301,7 +4301,7 @@ and p132_c7_slow a0 (ctx:pl_context) cc alt =
 and p132_c8 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c8_slow a0 ctx cc alt | [] ->
   (* arg 1: time *)
-  match Jit.match_atomic a0 (`Atom "time" : plTerm) with
+  match Jit.match_atom a0 (`Atom "time" : plTerm) "time" with
   | Fail -> plFail alt | Slow -> p132_c8_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: time *)
@@ -4318,7 +4318,7 @@ and p132_c8_slow a0 (ctx:pl_context) cc alt =
 and p132_c9 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c9_slow a0 ctx cc alt | [] ->
   (* arg 1: place *)
-  match Jit.match_atomic a0 (`Atom "place" : plTerm) with
+  match Jit.match_atom a0 (`Atom "place" : plTerm) "place" with
   | Fail -> plFail alt | Slow -> p132_c9_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: place *)
@@ -4335,7 +4335,7 @@ and p132_c9_slow a0 (ctx:pl_context) cc alt =
 and p132_c10 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c10_slow a0 ctx cc alt | [] ->
   (* arg 1: area *)
-  match Jit.match_atomic a0 (`Atom "area" : plTerm) with
+  match Jit.match_atom a0 (`Atom "area" : plTerm) "area" with
   | Fail -> plFail alt | Slow -> p132_c10_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: area *)
@@ -4352,7 +4352,7 @@ and p132_c10_slow a0 (ctx:pl_context) cc alt =
 and p132_c11 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c11_slow a0 ctx cc alt | [] ->
   (* arg 1: capital *)
-  match Jit.match_atomic a0 (`Atom "capital" : plTerm) with
+  match Jit.match_atom a0 (`Atom "capital" : plTerm) "capital" with
   | Fail -> plFail alt | Slow -> p132_c11_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: capital *)
@@ -4369,7 +4369,7 @@ and p132_c11_slow a0 (ctx:pl_context) cc alt =
 and p132_c12 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c12_slow a0 ctx cc alt | [] ->
   (* arg 1: city *)
-  match Jit.match_atomic a0 (`Atom "city" : plTerm) with
+  match Jit.match_atom a0 (`Atom "city" : plTerm) "city" with
   | Fail -> plFail alt | Slow -> p132_c12_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: city *)
@@ -4386,7 +4386,7 @@ and p132_c12_slow a0 (ctx:pl_context) cc alt =
 and p132_c13 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c13_slow a0 ctx cc alt | [] ->
   (* arg 1: continent *)
-  match Jit.match_atomic a0 (`Atom "continent" : plTerm) with
+  match Jit.match_atom a0 (`Atom "continent" : plTerm) "continent" with
   | Fail -> plFail alt | Slow -> p132_c13_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: continent *)
@@ -4403,7 +4403,7 @@ and p132_c13_slow a0 (ctx:pl_context) cc alt =
 and p132_c14 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c14_slow a0 ctx cc alt | [] ->
   (* arg 1: country *)
-  match Jit.match_atomic a0 (`Atom "country" : plTerm) with
+  match Jit.match_atom a0 (`Atom "country" : plTerm) "country" with
   | Fail -> plFail alt | Slow -> p132_c14_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: country *)
@@ -4420,7 +4420,7 @@ and p132_c14_slow a0 (ctx:pl_context) cc alt =
 and p132_c15 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c15_slow a0 ctx cc alt | [] ->
   (* arg 1: latitude *)
-  match Jit.match_atomic a0 (`Atom "latitude" : plTerm) with
+  match Jit.match_atom a0 (`Atom "latitude" : plTerm) "latitude" with
   | Fail -> plFail alt | Slow -> p132_c15_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: latitude *)
@@ -4437,7 +4437,7 @@ and p132_c15_slow a0 (ctx:pl_context) cc alt =
 and p132_c16 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c16_slow a0 ctx cc alt | [] ->
   (* arg 1: longitude *)
-  match Jit.match_atomic a0 (`Atom "longitude" : plTerm) with
+  match Jit.match_atom a0 (`Atom "longitude" : plTerm) "longitude" with
   | Fail -> plFail alt | Slow -> p132_c16_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: longitude *)
@@ -4454,7 +4454,7 @@ and p132_c16_slow a0 (ctx:pl_context) cc alt =
 and p132_c17 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c17_slow a0 ctx cc alt | [] ->
   (* arg 1: ocean *)
-  match Jit.match_atomic a0 (`Atom "ocean" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ocean" : plTerm) "ocean" with
   | Fail -> plFail alt | Slow -> p132_c17_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ocean *)
@@ -4471,7 +4471,7 @@ and p132_c17_slow a0 (ctx:pl_context) cc alt =
 and p132_c18 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c18_slow a0 ctx cc alt | [] ->
   (* arg 1: person *)
-  match Jit.match_atomic a0 (`Atom "person" : plTerm) with
+  match Jit.match_atom a0 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p132_c18_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: person *)
@@ -4488,7 +4488,7 @@ and p132_c18_slow a0 (ctx:pl_context) cc alt =
 and p132_c19 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c19_slow a0 ctx cc alt | [] ->
   (* arg 1: population *)
-  match Jit.match_atomic a0 (`Atom "population" : plTerm) with
+  match Jit.match_atom a0 (`Atom "population" : plTerm) "population" with
   | Fail -> plFail alt | Slow -> p132_c19_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: population *)
@@ -4505,7 +4505,7 @@ and p132_c19_slow a0 (ctx:pl_context) cc alt =
 and p132_c20 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c20_slow a0 ctx cc alt | [] ->
   (* arg 1: region *)
-  match Jit.match_atomic a0 (`Atom "region" : plTerm) with
+  match Jit.match_atom a0 (`Atom "region" : plTerm) "region" with
   | Fail -> plFail alt | Slow -> p132_c20_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: region *)
@@ -4522,7 +4522,7 @@ and p132_c20_slow a0 (ctx:pl_context) cc alt =
 and p132_c21 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c21_slow a0 ctx cc alt | [] ->
   (* arg 1: river *)
-  match Jit.match_atomic a0 (`Atom "river" : plTerm) with
+  match Jit.match_atom a0 (`Atom "river" : plTerm) "river" with
   | Fail -> plFail alt | Slow -> p132_c21_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: river *)
@@ -4539,7 +4539,7 @@ and p132_c21_slow a0 (ctx:pl_context) cc alt =
 and p132_c22 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c22_slow a0 ctx cc alt | [] ->
   (* arg 1: sea *)
-  match Jit.match_atomic a0 (`Atom "sea" : plTerm) with
+  match Jit.match_atom a0 (`Atom "sea" : plTerm) "sea" with
   | Fail -> plFail alt | Slow -> p132_c22_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: sea *)
@@ -4556,7 +4556,7 @@ and p132_c22_slow a0 (ctx:pl_context) cc alt =
 and p132_c23 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c23_slow a0 ctx cc alt | [] ->
   (* arg 1: seamass *)
-  match Jit.match_atomic a0 (`Atom "seamass" : plTerm) with
+  match Jit.match_atom a0 (`Atom "seamass" : plTerm) "seamass" with
   | Fail -> plFail alt | Slow -> p132_c23_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: seamass *)
@@ -4573,7 +4573,7 @@ and p132_c23_slow a0 (ctx:pl_context) cc alt =
 and p132_c24 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p132_c24_slow a0 ctx cc alt | [] ->
   (* arg 1: number *)
-  match Jit.match_atomic a0 (`Atom "number" : plTerm) with
+  match Jit.match_atom a0 (`Atom "number" : plTerm) "number" with
   | Fail -> plFail alt | Slow -> p132_c24_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: number *)
@@ -4629,10 +4629,10 @@ let rec p53 a0 a1 (ctx:pl_context) cc alt =
 and p53_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: averages *)
-  match Jit.match_atomic a0 (`Atom "averages" : plTerm) with
+  match Jit.match_atom a0 (`Atom "averages" : plTerm) "averages" with
   | Fail -> plFail alt | Slow -> p53_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: average *)
-  match Jit.match_atomic a1 (`Atom "average" : plTerm) with
+  match Jit.match_atom a1 (`Atom "average" : plTerm) "average" with
   | Fail -> plFail alt | Slow -> p53_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: averages *)
@@ -4640,7 +4640,7 @@ and p53_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: average *)
-  match Jit.match_atomic a1 (`Atom "average" : plTerm) with
+  match Jit.match_atom a1 (`Atom "average" : plTerm) "average" with
   | Fail -> plFail alt | Slow -> p53_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4652,10 +4652,10 @@ and p53_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: totals *)
-  match Jit.match_atomic a0 (`Atom "totals" : plTerm) with
+  match Jit.match_atom a0 (`Atom "totals" : plTerm) "totals" with
   | Fail -> plFail alt | Slow -> p53_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: total *)
-  match Jit.match_atomic a1 (`Atom "total" : plTerm) with
+  match Jit.match_atom a1 (`Atom "total" : plTerm) "total" with
   | Fail -> plFail alt | Slow -> p53_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: totals *)
@@ -4663,7 +4663,7 @@ and p53_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: total *)
-  match Jit.match_atomic a1 (`Atom "total" : plTerm) with
+  match Jit.match_atom a1 (`Atom "total" : plTerm) "total" with
   | Fail -> plFail alt | Slow -> p53_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4675,10 +4675,10 @@ and p53_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: sums *)
-  match Jit.match_atomic a0 (`Atom "sums" : plTerm) with
+  match Jit.match_atom a0 (`Atom "sums" : plTerm) "sums" with
   | Fail -> plFail alt | Slow -> p53_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: sum *)
-  match Jit.match_atomic a1 (`Atom "sum" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sum" : plTerm) "sum" with
   | Fail -> plFail alt | Slow -> p53_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: sums *)
@@ -4686,7 +4686,7 @@ and p53_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: sum *)
-  match Jit.match_atomic a1 (`Atom "sum" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sum" : plTerm) "sum" with
   | Fail -> plFail alt | Slow -> p53_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4698,10 +4698,10 @@ and p53_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: degrees *)
-  match Jit.match_atomic a0 (`Atom "degrees" : plTerm) with
+  match Jit.match_atom a0 (`Atom "degrees" : plTerm) "degrees" with
   | Fail -> plFail alt | Slow -> p53_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: degree *)
-  match Jit.match_atomic a1 (`Atom "degree" : plTerm) with
+  match Jit.match_atom a1 (`Atom "degree" : plTerm) "degree" with
   | Fail -> plFail alt | Slow -> p53_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: degrees *)
@@ -4709,7 +4709,7 @@ and p53_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: degree *)
-  match Jit.match_atomic a1 (`Atom "degree" : plTerm) with
+  match Jit.match_atom a1 (`Atom "degree" : plTerm) "degree" with
   | Fail -> plFail alt | Slow -> p53_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4721,10 +4721,10 @@ and p53_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: sqmiles *)
-  match Jit.match_atomic a0 (`Atom "sqmiles" : plTerm) with
+  match Jit.match_atom a0 (`Atom "sqmiles" : plTerm) "sqmiles" with
   | Fail -> plFail alt | Slow -> p53_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: sqmile *)
-  match Jit.match_atomic a1 (`Atom "sqmile" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sqmile" : plTerm) "sqmile" with
   | Fail -> plFail alt | Slow -> p53_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: sqmiles *)
@@ -4732,7 +4732,7 @@ and p53_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: sqmile *)
-  match Jit.match_atomic a1 (`Atom "sqmile" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sqmile" : plTerm) "sqmile" with
   | Fail -> plFail alt | Slow -> p53_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4744,10 +4744,10 @@ and p53_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: ksqmiles *)
-  match Jit.match_atomic a0 (`Atom "ksqmiles" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ksqmiles" : plTerm) "ksqmiles" with
   | Fail -> plFail alt | Slow -> p53_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: ksqmile *)
-  match Jit.match_atomic a1 (`Atom "ksqmile" : plTerm) with
+  match Jit.match_atom a1 (`Atom "ksqmile" : plTerm) "ksqmile" with
   | Fail -> plFail alt | Slow -> p53_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ksqmiles *)
@@ -4755,7 +4755,7 @@ and p53_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: ksqmile *)
-  match Jit.match_atomic a1 (`Atom "ksqmile" : plTerm) with
+  match Jit.match_atom a1 (`Atom "ksqmile" : plTerm) "ksqmile" with
   | Fail -> plFail alt | Slow -> p53_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4767,10 +4767,10 @@ and p53_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c6 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: million *)
-  match Jit.match_atomic a0 (`Atom "million" : plTerm) with
+  match Jit.match_atom a0 (`Atom "million" : plTerm) "million" with
   | Fail -> plFail alt | Slow -> p53_c6_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: million *)
-  match Jit.match_atomic a1 (`Atom "million" : plTerm) with
+  match Jit.match_atom a1 (`Atom "million" : plTerm) "million" with
   | Fail -> plFail alt | Slow -> p53_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: million *)
@@ -4778,7 +4778,7 @@ and p53_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: million *)
-  match Jit.match_atomic a1 (`Atom "million" : plTerm) with
+  match Jit.match_atom a1 (`Atom "million" : plTerm) "million" with
   | Fail -> plFail alt | Slow -> p53_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4790,10 +4790,10 @@ and p53_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c7 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: thousand *)
-  match Jit.match_atomic a0 (`Atom "thousand" : plTerm) with
+  match Jit.match_atom a0 (`Atom "thousand" : plTerm) "thousand" with
   | Fail -> plFail alt | Slow -> p53_c7_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: thousand *)
-  match Jit.match_atomic a1 (`Atom "thousand" : plTerm) with
+  match Jit.match_atom a1 (`Atom "thousand" : plTerm) "thousand" with
   | Fail -> plFail alt | Slow -> p53_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: thousand *)
@@ -4801,7 +4801,7 @@ and p53_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: thousand *)
-  match Jit.match_atomic a1 (`Atom "thousand" : plTerm) with
+  match Jit.match_atom a1 (`Atom "thousand" : plTerm) "thousand" with
   | Fail -> plFail alt | Slow -> p53_c7_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4813,10 +4813,10 @@ and p53_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c8 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: times *)
-  match Jit.match_atomic a0 (`Atom "times" : plTerm) with
+  match Jit.match_atom a0 (`Atom "times" : plTerm) "times" with
   | Fail -> plFail alt | Slow -> p53_c8_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: time *)
-  match Jit.match_atomic a1 (`Atom "time" : plTerm) with
+  match Jit.match_atom a1 (`Atom "time" : plTerm) "time" with
   | Fail -> plFail alt | Slow -> p53_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: times *)
@@ -4824,7 +4824,7 @@ and p53_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: time *)
-  match Jit.match_atomic a1 (`Atom "time" : plTerm) with
+  match Jit.match_atom a1 (`Atom "time" : plTerm) "time" with
   | Fail -> plFail alt | Slow -> p53_c8_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4836,10 +4836,10 @@ and p53_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c9 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: places *)
-  match Jit.match_atomic a0 (`Atom "places" : plTerm) with
+  match Jit.match_atom a0 (`Atom "places" : plTerm) "places" with
   | Fail -> plFail alt | Slow -> p53_c9_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: place *)
-  match Jit.match_atomic a1 (`Atom "place" : plTerm) with
+  match Jit.match_atom a1 (`Atom "place" : plTerm) "place" with
   | Fail -> plFail alt | Slow -> p53_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: places *)
@@ -4847,7 +4847,7 @@ and p53_c9_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c9_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: place *)
-  match Jit.match_atomic a1 (`Atom "place" : plTerm) with
+  match Jit.match_atom a1 (`Atom "place" : plTerm) "place" with
   | Fail -> plFail alt | Slow -> p53_c9_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4859,10 +4859,10 @@ and p53_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c10 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: areas *)
-  match Jit.match_atomic a0 (`Atom "areas" : plTerm) with
+  match Jit.match_atom a0 (`Atom "areas" : plTerm) "areas" with
   | Fail -> plFail alt | Slow -> p53_c10_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: area *)
-  match Jit.match_atomic a1 (`Atom "area" : plTerm) with
+  match Jit.match_atom a1 (`Atom "area" : plTerm) "area" with
   | Fail -> plFail alt | Slow -> p53_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: areas *)
@@ -4870,7 +4870,7 @@ and p53_c10_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c10_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: area *)
-  match Jit.match_atomic a1 (`Atom "area" : plTerm) with
+  match Jit.match_atom a1 (`Atom "area" : plTerm) "area" with
   | Fail -> plFail alt | Slow -> p53_c10_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4882,10 +4882,10 @@ and p53_c10_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c11 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c11_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: capitals *)
-  match Jit.match_atomic a0 (`Atom "capitals" : plTerm) with
+  match Jit.match_atom a0 (`Atom "capitals" : plTerm) "capitals" with
   | Fail -> plFail alt | Slow -> p53_c11_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: capital *)
-  match Jit.match_atomic a1 (`Atom "capital" : plTerm) with
+  match Jit.match_atom a1 (`Atom "capital" : plTerm) "capital" with
   | Fail -> plFail alt | Slow -> p53_c11_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: capitals *)
@@ -4893,7 +4893,7 @@ and p53_c11_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c11_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: capital *)
-  match Jit.match_atomic a1 (`Atom "capital" : plTerm) with
+  match Jit.match_atom a1 (`Atom "capital" : plTerm) "capital" with
   | Fail -> plFail alt | Slow -> p53_c11_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4905,10 +4905,10 @@ and p53_c11_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c12 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c12_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: cities *)
-  match Jit.match_atomic a0 (`Atom "cities" : plTerm) with
+  match Jit.match_atom a0 (`Atom "cities" : plTerm) "cities" with
   | Fail -> plFail alt | Slow -> p53_c12_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: city *)
-  match Jit.match_atomic a1 (`Atom "city" : plTerm) with
+  match Jit.match_atom a1 (`Atom "city" : plTerm) "city" with
   | Fail -> plFail alt | Slow -> p53_c12_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: cities *)
@@ -4916,7 +4916,7 @@ and p53_c12_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c12_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: city *)
-  match Jit.match_atomic a1 (`Atom "city" : plTerm) with
+  match Jit.match_atom a1 (`Atom "city" : plTerm) "city" with
   | Fail -> plFail alt | Slow -> p53_c12_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4928,10 +4928,10 @@ and p53_c12_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c13 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c13_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: continents *)
-  match Jit.match_atomic a0 (`Atom "continents" : plTerm) with
+  match Jit.match_atom a0 (`Atom "continents" : plTerm) "continents" with
   | Fail -> plFail alt | Slow -> p53_c13_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: continent *)
-  match Jit.match_atomic a1 (`Atom "continent" : plTerm) with
+  match Jit.match_atom a1 (`Atom "continent" : plTerm) "continent" with
   | Fail -> plFail alt | Slow -> p53_c13_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: continents *)
@@ -4939,7 +4939,7 @@ and p53_c13_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c13_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: continent *)
-  match Jit.match_atomic a1 (`Atom "continent" : plTerm) with
+  match Jit.match_atom a1 (`Atom "continent" : plTerm) "continent" with
   | Fail -> plFail alt | Slow -> p53_c13_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4951,10 +4951,10 @@ and p53_c13_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c14 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c14_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: countries *)
-  match Jit.match_atomic a0 (`Atom "countries" : plTerm) with
+  match Jit.match_atom a0 (`Atom "countries" : plTerm) "countries" with
   | Fail -> plFail alt | Slow -> p53_c14_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: country *)
-  match Jit.match_atomic a1 (`Atom "country" : plTerm) with
+  match Jit.match_atom a1 (`Atom "country" : plTerm) "country" with
   | Fail -> plFail alt | Slow -> p53_c14_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: countries *)
@@ -4962,7 +4962,7 @@ and p53_c14_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c14_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: country *)
-  match Jit.match_atomic a1 (`Atom "country" : plTerm) with
+  match Jit.match_atom a1 (`Atom "country" : plTerm) "country" with
   | Fail -> plFail alt | Slow -> p53_c14_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4974,10 +4974,10 @@ and p53_c14_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c15 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c15_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: latitudes *)
-  match Jit.match_atomic a0 (`Atom "latitudes" : plTerm) with
+  match Jit.match_atom a0 (`Atom "latitudes" : plTerm) "latitudes" with
   | Fail -> plFail alt | Slow -> p53_c15_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: latitude *)
-  match Jit.match_atomic a1 (`Atom "latitude" : plTerm) with
+  match Jit.match_atom a1 (`Atom "latitude" : plTerm) "latitude" with
   | Fail -> plFail alt | Slow -> p53_c15_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: latitudes *)
@@ -4985,7 +4985,7 @@ and p53_c15_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c15_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: latitude *)
-  match Jit.match_atomic a1 (`Atom "latitude" : plTerm) with
+  match Jit.match_atom a1 (`Atom "latitude" : plTerm) "latitude" with
   | Fail -> plFail alt | Slow -> p53_c15_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4997,10 +4997,10 @@ and p53_c15_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c16 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c16_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: longitudes *)
-  match Jit.match_atomic a0 (`Atom "longitudes" : plTerm) with
+  match Jit.match_atom a0 (`Atom "longitudes" : plTerm) "longitudes" with
   | Fail -> plFail alt | Slow -> p53_c16_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: longitude *)
-  match Jit.match_atomic a1 (`Atom "longitude" : plTerm) with
+  match Jit.match_atom a1 (`Atom "longitude" : plTerm) "longitude" with
   | Fail -> plFail alt | Slow -> p53_c16_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: longitudes *)
@@ -5008,7 +5008,7 @@ and p53_c16_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c16_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: longitude *)
-  match Jit.match_atomic a1 (`Atom "longitude" : plTerm) with
+  match Jit.match_atom a1 (`Atom "longitude" : plTerm) "longitude" with
   | Fail -> plFail alt | Slow -> p53_c16_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5020,10 +5020,10 @@ and p53_c16_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c17 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c17_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: oceans *)
-  match Jit.match_atomic a0 (`Atom "oceans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "oceans" : plTerm) "oceans" with
   | Fail -> plFail alt | Slow -> p53_c17_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: ocean *)
-  match Jit.match_atomic a1 (`Atom "ocean" : plTerm) with
+  match Jit.match_atom a1 (`Atom "ocean" : plTerm) "ocean" with
   | Fail -> plFail alt | Slow -> p53_c17_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: oceans *)
@@ -5031,7 +5031,7 @@ and p53_c17_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c17_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: ocean *)
-  match Jit.match_atomic a1 (`Atom "ocean" : plTerm) with
+  match Jit.match_atom a1 (`Atom "ocean" : plTerm) "ocean" with
   | Fail -> plFail alt | Slow -> p53_c17_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5043,10 +5043,10 @@ and p53_c17_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c18 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c18_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: persons *)
-  match Jit.match_atomic a0 (`Atom "persons" : plTerm) with
+  match Jit.match_atom a0 (`Atom "persons" : plTerm) "persons" with
   | Fail -> plFail alt | Slow -> p53_c18_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: person *)
-  match Jit.match_atomic a1 (`Atom "person" : plTerm) with
+  match Jit.match_atom a1 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p53_c18_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: persons *)
@@ -5054,7 +5054,7 @@ and p53_c18_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c18_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: person *)
-  match Jit.match_atomic a1 (`Atom "person" : plTerm) with
+  match Jit.match_atom a1 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p53_c18_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5066,10 +5066,10 @@ and p53_c18_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c19 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c19_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: people *)
-  match Jit.match_atomic a0 (`Atom "people" : plTerm) with
+  match Jit.match_atom a0 (`Atom "people" : plTerm) "people" with
   | Fail -> plFail alt | Slow -> p53_c19_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: person *)
-  match Jit.match_atomic a1 (`Atom "person" : plTerm) with
+  match Jit.match_atom a1 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p53_c19_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: people *)
@@ -5077,7 +5077,7 @@ and p53_c19_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c19_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: person *)
-  match Jit.match_atomic a1 (`Atom "person" : plTerm) with
+  match Jit.match_atom a1 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p53_c19_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5089,10 +5089,10 @@ and p53_c19_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c20 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c20_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: populations *)
-  match Jit.match_atomic a0 (`Atom "populations" : plTerm) with
+  match Jit.match_atom a0 (`Atom "populations" : plTerm) "populations" with
   | Fail -> plFail alt | Slow -> p53_c20_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: population *)
-  match Jit.match_atomic a1 (`Atom "population" : plTerm) with
+  match Jit.match_atom a1 (`Atom "population" : plTerm) "population" with
   | Fail -> plFail alt | Slow -> p53_c20_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: populations *)
@@ -5100,7 +5100,7 @@ and p53_c20_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c20_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: population *)
-  match Jit.match_atomic a1 (`Atom "population" : plTerm) with
+  match Jit.match_atom a1 (`Atom "population" : plTerm) "population" with
   | Fail -> plFail alt | Slow -> p53_c20_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5112,10 +5112,10 @@ and p53_c20_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c21 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c21_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: regions *)
-  match Jit.match_atomic a0 (`Atom "regions" : plTerm) with
+  match Jit.match_atom a0 (`Atom "regions" : plTerm) "regions" with
   | Fail -> plFail alt | Slow -> p53_c21_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: region *)
-  match Jit.match_atomic a1 (`Atom "region" : plTerm) with
+  match Jit.match_atom a1 (`Atom "region" : plTerm) "region" with
   | Fail -> plFail alt | Slow -> p53_c21_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: regions *)
@@ -5123,7 +5123,7 @@ and p53_c21_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c21_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: region *)
-  match Jit.match_atomic a1 (`Atom "region" : plTerm) with
+  match Jit.match_atom a1 (`Atom "region" : plTerm) "region" with
   | Fail -> plFail alt | Slow -> p53_c21_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5135,10 +5135,10 @@ and p53_c21_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c22 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c22_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: rivers *)
-  match Jit.match_atomic a0 (`Atom "rivers" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rivers" : plTerm) "rivers" with
   | Fail -> plFail alt | Slow -> p53_c22_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: river *)
-  match Jit.match_atomic a1 (`Atom "river" : plTerm) with
+  match Jit.match_atom a1 (`Atom "river" : plTerm) "river" with
   | Fail -> plFail alt | Slow -> p53_c22_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: rivers *)
@@ -5146,7 +5146,7 @@ and p53_c22_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c22_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: river *)
-  match Jit.match_atomic a1 (`Atom "river" : plTerm) with
+  match Jit.match_atom a1 (`Atom "river" : plTerm) "river" with
   | Fail -> plFail alt | Slow -> p53_c22_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5158,10 +5158,10 @@ and p53_c22_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c23 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c23_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: seas *)
-  match Jit.match_atomic a0 (`Atom "seas" : plTerm) with
+  match Jit.match_atom a0 (`Atom "seas" : plTerm) "seas" with
   | Fail -> plFail alt | Slow -> p53_c23_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: sea *)
-  match Jit.match_atomic a1 (`Atom "sea" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sea" : plTerm) "sea" with
   | Fail -> plFail alt | Slow -> p53_c23_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: seas *)
@@ -5169,7 +5169,7 @@ and p53_c23_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c23_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: sea *)
-  match Jit.match_atomic a1 (`Atom "sea" : plTerm) with
+  match Jit.match_atom a1 (`Atom "sea" : plTerm) "sea" with
   | Fail -> plFail alt | Slow -> p53_c23_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5181,10 +5181,10 @@ and p53_c23_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c24 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c24_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: seamasses *)
-  match Jit.match_atomic a0 (`Atom "seamasses" : plTerm) with
+  match Jit.match_atom a0 (`Atom "seamasses" : plTerm) "seamasses" with
   | Fail -> plFail alt | Slow -> p53_c24_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: seamass *)
-  match Jit.match_atomic a1 (`Atom "seamass" : plTerm) with
+  match Jit.match_atom a1 (`Atom "seamass" : plTerm) "seamass" with
   | Fail -> plFail alt | Slow -> p53_c24_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: seamasses *)
@@ -5192,7 +5192,7 @@ and p53_c24_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c24_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: seamass *)
-  match Jit.match_atomic a1 (`Atom "seamass" : plTerm) with
+  match Jit.match_atom a1 (`Atom "seamass" : plTerm) "seamass" with
   | Fail -> plFail alt | Slow -> p53_c24_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5204,10 +5204,10 @@ and p53_c24_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c25 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p53_c25_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: numbers *)
-  match Jit.match_atomic a0 (`Atom "numbers" : plTerm) with
+  match Jit.match_atom a0 (`Atom "numbers" : plTerm) "numbers" with
   | Fail -> plFail alt | Slow -> p53_c25_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: number *)
-  match Jit.match_atomic a1 (`Atom "number" : plTerm) with
+  match Jit.match_atom a1 (`Atom "number" : plTerm) "number" with
   | Fail -> plFail alt | Slow -> p53_c25_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: numbers *)
@@ -5215,7 +5215,7 @@ and p53_c25_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p53_c25_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: number *)
-  match Jit.match_atomic a1 (`Atom "number" : plTerm) with
+  match Jit.match_atom a1 (`Atom "number" : plTerm) "number" with
   | Fail -> plFail alt | Slow -> p53_c25_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5248,7 +5248,7 @@ and p120_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: plu *)
-  match Jit.match_atomic a2 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a2 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p120_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p120_c0_body v0 v1 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5270,7 +5270,7 @@ and p120_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> p120_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: sin *)
-  match Jit.match_atomic a2 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a2 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p120_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   p120_c1_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5287,10 +5287,10 @@ and p120_c1_body v0 (ctx:pl_context) cc alt =
 and p120_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p120_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: proportion *)
-  match Jit.match_atomic a0 (`Atom "proportion" : plTerm) with
+  match Jit.match_atom a0 (`Atom "proportion" : plTerm) "proportion" with
   | Fail -> plFail alt | Slow -> p120_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: proportion *)
-  match Jit.match_atomic a1 (`Atom "proportion" : plTerm) with
+  match Jit.match_atom a1 (`Atom "proportion" : plTerm) "proportion" with
   | Fail -> plFail alt | Slow -> p120_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -5300,7 +5300,7 @@ and p120_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p120_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: proportion *)
-  match Jit.match_atomic a1 (`Atom "proportion" : plTerm) with
+  match Jit.match_atom a1 (`Atom "proportion" : plTerm) "proportion" with
   | Fail -> plFail alt | Slow -> p120_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -5315,10 +5315,10 @@ and p120_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p120_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p120_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: percentage *)
-  match Jit.match_atomic a0 (`Atom "percentage" : plTerm) with
+  match Jit.match_atom a0 (`Atom "percentage" : plTerm) "percentage" with
   | Fail -> plFail alt | Slow -> p120_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: percentage *)
-  match Jit.match_atomic a1 (`Atom "percentage" : plTerm) with
+  match Jit.match_atom a1 (`Atom "percentage" : plTerm) "percentage" with
   | Fail -> plFail alt | Slow -> p120_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -5328,7 +5328,7 @@ and p120_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p120_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: percentage *)
-  match Jit.match_atomic a1 (`Atom "percentage" : plTerm) with
+  match Jit.match_atom a1 (`Atom "percentage" : plTerm) "percentage" with
   | Fail -> plFail alt | Slow -> p120_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -5404,15 +5404,15 @@ let rec p87 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: my *)
-  match Jit.match_atomic a0 (`Atom "my" : plTerm) with
+  match Jit.match_atom a0 (`Atom "my" : plTerm) "my" with
   | Fail -> plFail alt | Slow -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: my *)
@@ -5422,10 +5422,10 @@ and p87_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5438,12 +5438,12 @@ and p87_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c1_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: your *)
-  match Jit.match_atomic a0 (`Atom "your" : plTerm) with
+  match Jit.match_atom a0 (`Atom "your" : plTerm) "your" with
   | Fail -> plFail alt | Slow -> p87_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p87_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -5455,7 +5455,7 @@ and p87_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p87_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -5470,16 +5470,16 @@ and p87_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: his *)
-  match Jit.match_atomic a0 (`Atom "his" : plTerm) with
+  match Jit.match_atom a0 (`Atom "his" : plTerm) "his" with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: his *)
@@ -5487,13 +5487,13 @@ and p87_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: masc *)
-  match Jit.match_atomic a1 (`Atom "masc" : plTerm) with
+  match Jit.match_atom a1 (`Atom "masc" : plTerm) "masc" with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c2_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5505,16 +5505,16 @@ and p87_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: her *)
-  match Jit.match_atomic a0 (`Atom "her" : plTerm) with
+  match Jit.match_atom a0 (`Atom "her" : plTerm) "her" with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: her *)
@@ -5522,13 +5522,13 @@ and p87_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: fem *)
-  match Jit.match_atomic a1 (`Atom "fem" : plTerm) with
+  match Jit.match_atom a1 (`Atom "fem" : plTerm) "fem" with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5540,16 +5540,16 @@ and p87_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: its *)
-  match Jit.match_atomic a0 (`Atom "its" : plTerm) with
+  match Jit.match_atom a0 (`Atom "its" : plTerm) "its" with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: neut *)
-  match Jit.match_atomic a1 (`Atom "neut" : plTerm) with
+  match Jit.match_atom a1 (`Atom "neut" : plTerm) "neut" with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: its *)
@@ -5557,13 +5557,13 @@ and p87_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: neut *)
-  match Jit.match_atomic a1 (`Atom "neut" : plTerm) with
+  match Jit.match_atom a1 (`Atom "neut" : plTerm) "neut" with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: sin *)
-  match Jit.match_atomic a3 (`Atom "sin" : plTerm) with
+  match Jit.match_atom a3 (`Atom "sin" : plTerm) "sin" with
   | Fail -> plFail alt | Slow -> p87_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5575,15 +5575,15 @@ and p87_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: our *)
-  match Jit.match_atomic a0 (`Atom "our" : plTerm) with
+  match Jit.match_atom a0 (`Atom "our" : plTerm) "our" with
   | Fail -> plFail alt | Slow -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: our *)
@@ -5593,10 +5593,10 @@ and p87_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p87_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5609,15 +5609,15 @@ and p87_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: their *)
-  match Jit.match_atomic a0 (`Atom "their" : plTerm) with
+  match Jit.match_atom a0 (`Atom "their" : plTerm) "their" with
   | Fail -> plFail alt | Slow -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: their *)
@@ -5627,10 +5627,10 @@ and p87_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: plu *)
-  match Jit.match_atomic a3 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a3 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p87_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5844,13 +5844,13 @@ let rec p61 a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: everybody *)
-  match Jit.match_atomic a0 (`Atom "everybody" : plTerm) with
+  match Jit.match_atom a0 (`Atom "everybody" : plTerm) "everybody" with
   | Fail -> plFail alt | Slow -> p61_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: everybody *)
@@ -5858,10 +5858,10 @@ and p61_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5873,13 +5873,13 @@ and p61_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: everyone *)
-  match Jit.match_atomic a0 (`Atom "everyone" : plTerm) with
+  match Jit.match_atom a0 (`Atom "everyone" : plTerm) "everyone" with
   | Fail -> plFail alt | Slow -> p61_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: everyone *)
@@ -5887,10 +5887,10 @@ and p61_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5902,13 +5902,13 @@ and p61_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: everything *)
-  match Jit.match_atomic a0 (`Atom "everything" : plTerm) with
+  match Jit.match_atom a0 (`Atom "everything" : plTerm) "everything" with
   | Fail -> plFail alt | Slow -> p61_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: everything *)
@@ -5916,10 +5916,10 @@ and p61_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: every *)
-  match Jit.match_atomic a1 (`Atom "every" : plTerm) with
+  match Jit.match_atom a1 (`Atom "every" : plTerm) "every" with
   | Fail -> plFail alt | Slow -> p61_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5931,13 +5931,13 @@ and p61_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: somebody *)
-  match Jit.match_atomic a0 (`Atom "somebody" : plTerm) with
+  match Jit.match_atom a0 (`Atom "somebody" : plTerm) "somebody" with
   | Fail -> plFail alt | Slow -> p61_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: somebody *)
@@ -5945,10 +5945,10 @@ and p61_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5960,13 +5960,13 @@ and p61_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c4_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: someone *)
-  match Jit.match_atomic a0 (`Atom "someone" : plTerm) with
+  match Jit.match_atom a0 (`Atom "someone" : plTerm) "someone" with
   | Fail -> plFail alt | Slow -> p61_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: someone *)
@@ -5974,10 +5974,10 @@ and p61_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c4_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -5989,13 +5989,13 @@ and p61_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c5_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: something *)
-  match Jit.match_atomic a0 (`Atom "something" : plTerm) with
+  match Jit.match_atom a0 (`Atom "something" : plTerm) "something" with
   | Fail -> plFail alt | Slow -> p61_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: something *)
@@ -6003,10 +6003,10 @@ and p61_c5_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c5_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: some *)
-  match Jit.match_atomic a1 (`Atom "some" : plTerm) with
+  match Jit.match_atom a1 (`Atom "some" : plTerm) "some" with
   | Fail -> plFail alt | Slow -> p61_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6018,13 +6018,13 @@ and p61_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c6 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c6_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: anybody *)
-  match Jit.match_atomic a0 (`Atom "anybody" : plTerm) with
+  match Jit.match_atom a0 (`Atom "anybody" : plTerm) "anybody" with
   | Fail -> plFail alt | Slow -> p61_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: anybody *)
@@ -6032,10 +6032,10 @@ and p61_c6_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c6_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6047,13 +6047,13 @@ and p61_c6_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c7 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c7_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: anyone *)
-  match Jit.match_atomic a0 (`Atom "anyone" : plTerm) with
+  match Jit.match_atom a0 (`Atom "anyone" : plTerm) "anyone" with
   | Fail -> plFail alt | Slow -> p61_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: anyone *)
@@ -6061,10 +6061,10 @@ and p61_c7_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c7_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6076,13 +6076,13 @@ and p61_c7_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c8 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c8_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: anything *)
-  match Jit.match_atomic a0 (`Atom "anything" : plTerm) with
+  match Jit.match_atom a0 (`Atom "anything" : plTerm) "anything" with
   | Fail -> plFail alt | Slow -> p61_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: anything *)
@@ -6090,10 +6090,10 @@ and p61_c8_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c8_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: any *)
-  match Jit.match_atomic a1 (`Atom "any" : plTerm) with
+  match Jit.match_atom a1 (`Atom "any" : plTerm) "any" with
   | Fail -> plFail alt | Slow -> p61_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6105,13 +6105,13 @@ and p61_c8_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c9 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c9_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: nobody *)
-  match Jit.match_atomic a0 (`Atom "nobody" : plTerm) with
+  match Jit.match_atom a0 (`Atom "nobody" : plTerm) "nobody" with
   | Fail -> plFail alt | Slow -> p61_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: no *)
-  match Jit.match_atomic a1 (`Atom "no" : plTerm) with
+  match Jit.match_atom a1 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p61_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: nobody *)
@@ -6119,10 +6119,10 @@ and p61_c9_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c9_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: no *)
-  match Jit.match_atomic a1 (`Atom "no" : plTerm) with
+  match Jit.match_atom a1 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p61_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: person *)
-  match Jit.match_atomic a2 (`Atom "person" : plTerm) with
+  match Jit.match_atom a2 (`Atom "person" : plTerm) "person" with
   | Fail -> plFail alt | Slow -> p61_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6134,13 +6134,13 @@ and p61_c9_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c10 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p61_c10_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: nothing *)
-  match Jit.match_atomic a0 (`Atom "nothing" : plTerm) with
+  match Jit.match_atom a0 (`Atom "nothing" : plTerm) "nothing" with
   | Fail -> plFail alt | Slow -> p61_c10_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: no *)
-  match Jit.match_atomic a1 (`Atom "no" : plTerm) with
+  match Jit.match_atom a1 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p61_c10_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c10_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: nothing *)
@@ -6148,10 +6148,10 @@ and p61_c10_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p61_c10_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: no *)
-  match Jit.match_atomic a1 (`Atom "no" : plTerm) with
+  match Jit.match_atom a1 (`Atom "no" : plTerm) "no" with
   | Fail -> plFail alt | Slow -> p61_c10_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: thing *)
-  match Jit.match_atomic a2 (`Atom "thing" : plTerm) with
+  match Jit.match_atom a2 (`Atom "thing" : plTerm) "thing" with
   | Fail -> plFail alt | Slow -> p61_c10_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -6300,7 +6300,7 @@ and p155_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: 3+V3 *)
   let st, v3 = match pl_deref a1 with
     | `Compound2 ("+", x313, v3) ->
-        (((Jit.match_atomic x313 (`Int (Z.of_int (3)) : plTerm)), v3))
+        (((Jit.match_small_int x313 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v3 |]) :> plTerm); (Ok, v3)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -6309,7 +6309,7 @@ and p155_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 3: V4+common *)
   let st, v4 = match pl_deref a2 with
     | `Compound2 ("+", v4, x314) ->
-        (((Jit.match_atomic x314 (`Atom "common" : plTerm)), v4))
+        (((Jit.match_atom x314 (`Atom "common" : plTerm) "common"), v4))
     | `V _ as v ->
         let v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v4; (`Atom "common" : plTerm) |]) :> plTerm); (Ok, v4)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -6359,9 +6359,9 @@ and p155_c3 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let st, v5 = match pl_deref a6 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x315 = xs.(0) in let x316 = xs.(1) in let x317 = xs.(2) in let v5 = xs.(3) in
-        match Jit.match_atomic x315 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atomic x316 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic x317 (`Atom "gen_marker" : plTerm)), v5))
+        match Jit.match_atom x315 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x316 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        ((Jit.match_atom x317 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
     | `V _ as v ->
         let v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "gen_marker" : plTerm); v5 |]) :> plTerm); (Ok, v5)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil) in
@@ -6385,7 +6385,7 @@ and p155_c4 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("np_head", xs) when Array.length xs = 3 ->
         (let v0 = xs.(0) in let x318 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x318 Jit.nil), v0, v1))
+        ((Jit.match_nil x318), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "np_head" [| v0; Jit.nil; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "np_head" 3, Jit.nil, Jit.nil) in
@@ -6557,9 +6557,9 @@ and p51_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st, v3 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x103 = xs.(0) in let x104 = xs.(1) in let x105 = xs.(2) in let v3 = xs.(3) in
-        match Jit.match_atomic x103 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atomic x104 (`Atom "terminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic x105 (`Atom "the" : plTerm)), v3))
+        match Jit.match_atom x103 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x104 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        ((Jit.match_atom x105 (`Atom "the" : plTerm) "the"), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "the" : plTerm); v3 |]) :> plTerm); (Ok, v3)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil) in
@@ -6599,7 +6599,7 @@ and p127_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 (ctx:pl_context) cc al
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: [] *)
-  match Jit.match_atomic a3 Jit.nil with
+  match Jit.match_nil a3 with
   | Fail -> plFail alt | Slow -> p127_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 ctx cc alt | Ok ->
   (* arg 5: V3 *)
   let v3 = a4 in
@@ -6748,7 +6748,7 @@ let rec p11 a0 (ctx:pl_context) cc alt =
 and p11_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p11_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: yesterday *)
-  match Jit.match_atomic a0 (`Atom "yesterday" : plTerm) with
+  match Jit.match_atom a0 (`Atom "yesterday" : plTerm) "yesterday" with
   | Fail -> plFail alt | Slow -> p11_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: yesterday *)
@@ -6765,7 +6765,7 @@ and p11_c0_slow a0 (ctx:pl_context) cc alt =
 and p11_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p11_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: tomorrow *)
-  match Jit.match_atomic a0 (`Atom "tomorrow" : plTerm) with
+  match Jit.match_atom a0 (`Atom "tomorrow" : plTerm) "tomorrow" with
   | Fail -> plFail alt | Slow -> p11_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: tomorrow *)
@@ -6846,7 +6846,7 @@ and p20_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
         (let v0 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in let x38 = xs.(3) in
-        ((Jit.match_atomic x38 (`Int (Z.of_int (1)) : plTerm)), v0, v1, v2))
+        ((Jit.match_small_int x38 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; v1; v2; (`Int (Z.of_int (1)) : plTerm) |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -7037,7 +7037,7 @@ let rec p131 a0 (ctx:pl_context) cc alt =
 and p131_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p131_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: and *)
-  match Jit.match_atomic a0 (`Atom "and" : plTerm) with
+  match Jit.match_atom a0 (`Atom "and" : plTerm) "and" with
   | Fail -> plFail alt | Slow -> p131_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: and *)
@@ -7054,7 +7054,7 @@ and p131_c0_slow a0 (ctx:pl_context) cc alt =
 and p131_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p131_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: or *)
-  match Jit.match_atomic a0 (`Atom "or" : plTerm) with
+  match Jit.match_atom a0 (`Atom "or" : plTerm) "or" with
   | Fail -> plFail alt | Slow -> p131_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: or *)
@@ -7086,10 +7086,10 @@ and p66_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: list *)
-  match Jit.match_atomic a1 (`Atom "list" : plTerm) with
+  match Jit.match_atom a1 (`Atom "list" : plTerm) "list" with
   | Fail -> plFail alt | Slow -> p66_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 3: list *)
-  match Jit.match_atomic a2 (`Atom "list" : plTerm) with
+  match Jit.match_atom a2 (`Atom "list" : plTerm) "list" with
   | Fail -> plFail alt | Slow -> p66_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -7116,10 +7116,10 @@ and p66_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: list *)
-  match Jit.match_atomic a1 (`Atom "list" : plTerm) with
+  match Jit.match_atom a1 (`Atom "list" : plTerm) "list" with
   | Fail -> plFail alt | Slow -> p66_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 3: end *)
-  match Jit.match_atomic a2 (`Atom "end" : plTerm) with
+  match Jit.match_atom a2 (`Atom "end" : plTerm) "end" with
   | Fail -> plFail alt | Slow -> p66_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -7236,10 +7236,10 @@ let rec p9 a0 a1 (ctx:pl_context) cc alt =
 and p9_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: greater *)
-  match Jit.match_atomic a0 (`Atom "greater" : plTerm) with
+  match Jit.match_atom a0 (`Atom "greater" : plTerm) "greater" with
   | Fail -> plFail alt | Slow -> p9_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: great *)
-  match Jit.match_atomic a1 (`Atom "great" : plTerm) with
+  match Jit.match_atom a1 (`Atom "great" : plTerm) "great" with
   | Fail -> plFail alt | Slow -> p9_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: greater *)
@@ -7247,7 +7247,7 @@ and p9_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: great *)
-  match Jit.match_atomic a1 (`Atom "great" : plTerm) with
+  match Jit.match_atom a1 (`Atom "great" : plTerm) "great" with
   | Fail -> plFail alt | Slow -> p9_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7259,10 +7259,10 @@ and p9_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: less *)
-  match Jit.match_atomic a0 (`Atom "less" : plTerm) with
+  match Jit.match_atom a0 (`Atom "less" : plTerm) "less" with
   | Fail -> plFail alt | Slow -> p9_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p9_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: less *)
@@ -7270,7 +7270,7 @@ and p9_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p9_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7282,10 +7282,10 @@ and p9_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: bigger *)
-  match Jit.match_atomic a0 (`Atom "bigger" : plTerm) with
+  match Jit.match_atom a0 (`Atom "bigger" : plTerm) "bigger" with
   | Fail -> plFail alt | Slow -> p9_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: big *)
-  match Jit.match_atomic a1 (`Atom "big" : plTerm) with
+  match Jit.match_atom a1 (`Atom "big" : plTerm) "big" with
   | Fail -> plFail alt | Slow -> p9_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: bigger *)
@@ -7293,7 +7293,7 @@ and p9_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: big *)
-  match Jit.match_atomic a1 (`Atom "big" : plTerm) with
+  match Jit.match_atom a1 (`Atom "big" : plTerm) "big" with
   | Fail -> plFail alt | Slow -> p9_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7305,10 +7305,10 @@ and p9_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: smaller *)
-  match Jit.match_atomic a0 (`Atom "smaller" : plTerm) with
+  match Jit.match_atom a0 (`Atom "smaller" : plTerm) "smaller" with
   | Fail -> plFail alt | Slow -> p9_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p9_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: smaller *)
@@ -7316,7 +7316,7 @@ and p9_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: small *)
-  match Jit.match_atomic a1 (`Atom "small" : plTerm) with
+  match Jit.match_atom a1 (`Atom "small" : plTerm) "small" with
   | Fail -> plFail alt | Slow -> p9_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7328,10 +7328,10 @@ and p9_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: larger *)
-  match Jit.match_atomic a0 (`Atom "larger" : plTerm) with
+  match Jit.match_atom a0 (`Atom "larger" : plTerm) "larger" with
   | Fail -> plFail alt | Slow -> p9_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: large *)
-  match Jit.match_atomic a1 (`Atom "large" : plTerm) with
+  match Jit.match_atom a1 (`Atom "large" : plTerm) "large" with
   | Fail -> plFail alt | Slow -> p9_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: larger *)
@@ -7339,7 +7339,7 @@ and p9_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: large *)
-  match Jit.match_atomic a1 (`Atom "large" : plTerm) with
+  match Jit.match_atom a1 (`Atom "large" : plTerm) "large" with
   | Fail -> plFail alt | Slow -> p9_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7351,10 +7351,10 @@ and p9_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: older *)
-  match Jit.match_atomic a0 (`Atom "older" : plTerm) with
+  match Jit.match_atom a0 (`Atom "older" : plTerm) "older" with
   | Fail -> plFail alt | Slow -> p9_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: old *)
-  match Jit.match_atomic a1 (`Atom "old" : plTerm) with
+  match Jit.match_atom a1 (`Atom "old" : plTerm) "old" with
   | Fail -> plFail alt | Slow -> p9_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: older *)
@@ -7362,7 +7362,7 @@ and p9_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: old *)
-  match Jit.match_atomic a1 (`Atom "old" : plTerm) with
+  match Jit.match_atom a1 (`Atom "old" : plTerm) "old" with
   | Fail -> plFail alt | Slow -> p9_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7374,10 +7374,10 @@ and p9_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c6 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p9_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: newer *)
-  match Jit.match_atomic a0 (`Atom "newer" : plTerm) with
+  match Jit.match_atom a0 (`Atom "newer" : plTerm) "newer" with
   | Fail -> plFail alt | Slow -> p9_c6_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: new *)
-  match Jit.match_atomic a1 (`Atom "new" : plTerm) with
+  match Jit.match_atom a1 (`Atom "new" : plTerm) "new" with
   | Fail -> plFail alt | Slow -> p9_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: newer *)
@@ -7385,7 +7385,7 @@ and p9_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p9_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: new *)
-  match Jit.match_atomic a1 (`Atom "new" : plTerm) with
+  match Jit.match_atom a1 (`Atom "new" : plTerm) "new" with
   | Fail -> plFail alt | Slow -> p9_c6_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7492,7 +7492,7 @@ and p110_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p110_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p110_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 1: more *)
-  match Jit.match_atomic a0 (`Atom "more" : plTerm) with
+  match Jit.match_atom a0 (`Atom "more" : plTerm) "more" with
   | Fail -> plFail alt | Slow -> p110_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -7537,7 +7537,7 @@ and p110_c1_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p110_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p110_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
   (* arg 1: same *)
-  match Jit.match_atomic a0 (`Atom "same" : plTerm) with
+  match Jit.match_atom a0 (`Atom "same" : plTerm) "same" with
   | Fail -> plFail alt | Slow -> p110_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -7653,7 +7653,7 @@ let rec p5 a0 a1 (ctx:pl_context) cc alt =
 and p5_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: east *)
-  match Jit.match_atomic a0 (`Atom "east" : plTerm) with
+  match Jit.match_atom a0 (`Atom "east" : plTerm) "east" with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: prep(eastof) *)
   match Jit.match_ground a1 k16 with
@@ -7676,7 +7676,7 @@ and p5_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: west *)
-  match Jit.match_atomic a0 (`Atom "west" : plTerm) with
+  match Jit.match_atom a0 (`Atom "west" : plTerm) "west" with
   | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: prep(westof) *)
   match Jit.match_ground a1 k17 with
@@ -7699,7 +7699,7 @@ and p5_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: north *)
-  match Jit.match_atomic a0 (`Atom "north" : plTerm) with
+  match Jit.match_atom a0 (`Atom "north" : plTerm) "north" with
   | Fail -> plFail alt | Slow -> p5_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: prep(northof) *)
   match Jit.match_ground a1 k18 with
@@ -7722,7 +7722,7 @@ and p5_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p5_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: south *)
-  match Jit.match_atomic a0 (`Atom "south" : plTerm) with
+  match Jit.match_atom a0 (`Atom "south" : plTerm) "south" with
   | Fail -> plFail alt | Slow -> p5_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: prep(southof) *)
   match Jit.match_ground a1 k19 with
@@ -7800,7 +7800,7 @@ let rec p63 a0 (ctx:pl_context) cc alt =
 and p63_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p63_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: trans *)
-  match Jit.match_atomic a0 (`Atom "trans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "trans" : plTerm) "trans" with
   | Fail -> plFail alt | Slow -> p63_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: trans *)
@@ -7817,7 +7817,7 @@ and p63_c0_slow a0 (ctx:pl_context) cc alt =
 and p63_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p63_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: ditrans *)
-  match Jit.match_atomic a0 (`Atom "ditrans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ditrans" : plTerm) "ditrans" with
   | Fail -> plFail alt | Slow -> p63_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ditrans *)
@@ -7834,7 +7834,7 @@ and p63_c1_slow a0 (ctx:pl_context) cc alt =
 and p63_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p63_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: intrans *)
-  match Jit.match_atomic a0 (`Atom "intrans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "intrans" : plTerm) "intrans" with
   | Fail -> plFail alt | Slow -> p63_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: intrans *)
@@ -7896,14 +7896,14 @@ and p106_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: aux+V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound2 ("+", x174, v0) ->
-        (((Jit.match_atomic x174 (`Atom "aux" : plTerm)), v0))
+        (((Jit.match_atom x174 (`Atom "aux" : plTerm) "aux"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Atom "aux" : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p106_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: neg *)
-  match Jit.match_atomic a1 (`Atom "neg" : plTerm) with
+  match Jit.match_atom a1 (`Atom "neg" : plTerm) "neg" with
   | Fail -> plFail alt | Slow -> p106_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -7930,7 +7930,7 @@ and p106_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: pos *)
-  match Jit.match_atomic a1 (`Atom "pos" : plTerm) with
+  match Jit.match_atom a1 (`Atom "pos" : plTerm) "pos" with
   | Fail -> plFail alt | Slow -> p106_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -7984,7 +7984,7 @@ and p116_c1 a0 (ctx:pl_context) cc alt =
   (* arg 1: 2+V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound2 ("+", x234, v0) ->
-        (((Jit.match_atomic x234 (`Int (Z.of_int (2)) : plTerm)), v0))
+        (((Jit.match_small_int x234 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2))), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (2)) : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8044,10 +8044,10 @@ let rec p143 a0 a1 (ctx:pl_context) cc alt =
 and p143_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: had *)
-  match Jit.match_atomic a0 (`Atom "had" : plTerm) with
+  match Jit.match_atom a0 (`Atom "had" : plTerm) "had" with
   | Fail -> plFail alt | Slow -> p143_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p143_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: had *)
@@ -8055,7 +8055,7 @@ and p143_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p143_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8067,10 +8067,10 @@ and p143_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: bordered *)
-  match Jit.match_atomic a0 (`Atom "bordered" : plTerm) with
+  match Jit.match_atom a0 (`Atom "bordered" : plTerm) "bordered" with
   | Fail -> plFail alt | Slow -> p143_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p143_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: bordered *)
@@ -8078,7 +8078,7 @@ and p143_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p143_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8090,10 +8090,10 @@ and p143_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: contained *)
-  match Jit.match_atomic a0 (`Atom "contained" : plTerm) with
+  match Jit.match_atom a0 (`Atom "contained" : plTerm) "contained" with
   | Fail -> plFail alt | Slow -> p143_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p143_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: contained *)
@@ -8101,7 +8101,7 @@ and p143_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p143_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8113,10 +8113,10 @@ and p143_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: drained *)
-  match Jit.match_atomic a0 (`Atom "drained" : plTerm) with
+  match Jit.match_atom a0 (`Atom "drained" : plTerm) "drained" with
   | Fail -> plFail alt | Slow -> p143_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p143_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: drained *)
@@ -8124,7 +8124,7 @@ and p143_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p143_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8136,10 +8136,10 @@ and p143_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: exceeded *)
-  match Jit.match_atomic a0 (`Atom "exceeded" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceeded" : plTerm) "exceeded" with
   | Fail -> plFail alt | Slow -> p143_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p143_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: exceeded *)
@@ -8147,7 +8147,7 @@ and p143_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p143_c4_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8159,10 +8159,10 @@ and p143_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p143_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: flowed *)
-  match Jit.match_atomic a0 (`Atom "flowed" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flowed" : plTerm) "flowed" with
   | Fail -> plFail alt | Slow -> p143_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p143_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: flowed *)
@@ -8170,7 +8170,7 @@ and p143_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p143_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p143_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8204,7 +8204,7 @@ let rec p150 a0 (ctx:pl_context) cc alt =
 and p150_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p150_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: be *)
@@ -8221,7 +8221,7 @@ and p150_c0_slow a0 (ctx:pl_context) cc alt =
 and p150_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: have *)
-  match Jit.match_atomic a0 (`Atom "have" : plTerm) with
+  match Jit.match_atom a0 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p150_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: have *)
@@ -8238,7 +8238,7 @@ and p150_c1_slow a0 (ctx:pl_context) cc alt =
 and p150_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: do *)
-  match Jit.match_atomic a0 (`Atom "do" : plTerm) with
+  match Jit.match_atom a0 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p150_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: do *)
@@ -8255,7 +8255,7 @@ and p150_c2_slow a0 (ctx:pl_context) cc alt =
 and p150_c3 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c3_slow a0 ctx cc alt | [] ->
   (* arg 1: border *)
-  match Jit.match_atomic a0 (`Atom "border" : plTerm) with
+  match Jit.match_atom a0 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p150_c3_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: border *)
@@ -8272,7 +8272,7 @@ and p150_c3_slow a0 (ctx:pl_context) cc alt =
 and p150_c4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c4_slow a0 ctx cc alt | [] ->
   (* arg 1: contain *)
-  match Jit.match_atomic a0 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p150_c4_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: contain *)
@@ -8289,7 +8289,7 @@ and p150_c4_slow a0 (ctx:pl_context) cc alt =
 and p150_c5 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c5_slow a0 ctx cc alt | [] ->
   (* arg 1: drain *)
-  match Jit.match_atomic a0 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p150_c5_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: drain *)
@@ -8306,7 +8306,7 @@ and p150_c5_slow a0 (ctx:pl_context) cc alt =
 and p150_c6 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c6_slow a0 ctx cc alt | [] ->
   (* arg 1: exceed *)
-  match Jit.match_atomic a0 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p150_c6_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: exceed *)
@@ -8323,7 +8323,7 @@ and p150_c6_slow a0 (ctx:pl_context) cc alt =
 and p150_c7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c7_slow a0 ctx cc alt | [] ->
   (* arg 1: flow *)
-  match Jit.match_atomic a0 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p150_c7_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: flow *)
@@ -8340,7 +8340,7 @@ and p150_c7_slow a0 (ctx:pl_context) cc alt =
 and p150_c8 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p150_c8_slow a0 ctx cc alt | [] ->
   (* arg 1: rise *)
-  match Jit.match_atomic a0 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p150_c8_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: rise *)
@@ -8378,7 +8378,7 @@ let rec p52 a0 (ctx:pl_context) cc alt =
 and p52_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: have *)
-  match Jit.match_atomic a0 (`Atom "have" : plTerm) with
+  match Jit.match_atom a0 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p52_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: have *)
@@ -8395,7 +8395,7 @@ and p52_c0_slow a0 (ctx:pl_context) cc alt =
 and p52_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: do *)
-  match Jit.match_atomic a0 (`Atom "do" : plTerm) with
+  match Jit.match_atom a0 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p52_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: do *)
@@ -8412,7 +8412,7 @@ and p52_c1_slow a0 (ctx:pl_context) cc alt =
 and p52_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: rise *)
-  match Jit.match_atomic a0 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p52_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: rise *)
@@ -8429,7 +8429,7 @@ and p52_c2_slow a0 (ctx:pl_context) cc alt =
 and p52_c3 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c3_slow a0 ctx cc alt | [] ->
   (* arg 1: border *)
-  match Jit.match_atomic a0 (`Atom "border" : plTerm) with
+  match Jit.match_atom a0 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p52_c3_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: border *)
@@ -8446,7 +8446,7 @@ and p52_c3_slow a0 (ctx:pl_context) cc alt =
 and p52_c4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c4_slow a0 ctx cc alt | [] ->
   (* arg 1: contain *)
-  match Jit.match_atomic a0 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p52_c4_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: contain *)
@@ -8463,7 +8463,7 @@ and p52_c4_slow a0 (ctx:pl_context) cc alt =
 and p52_c5 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c5_slow a0 ctx cc alt | [] ->
   (* arg 1: drain *)
-  match Jit.match_atomic a0 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p52_c5_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: drain *)
@@ -8480,7 +8480,7 @@ and p52_c5_slow a0 (ctx:pl_context) cc alt =
 and p52_c6 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c6_slow a0 ctx cc alt | [] ->
   (* arg 1: exceed *)
-  match Jit.match_atomic a0 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p52_c6_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: exceed *)
@@ -8497,7 +8497,7 @@ and p52_c6_slow a0 (ctx:pl_context) cc alt =
 and p52_c7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p52_c7_slow a0 ctx cc alt | [] ->
   (* arg 1: flow *)
-  match Jit.match_atomic a0 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p52_c7_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: flow *)
@@ -8564,7 +8564,7 @@ and p4_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: inf *)
-  match Jit.match_atomic a2 (`Atom "inf" : plTerm) with
+  match Jit.match_atom a2 (`Atom "inf" : plTerm) "inf" with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -8617,7 +8617,7 @@ and p4_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 3: past+V2 *)
   let st, v2 = match pl_deref a2 with
     | `Compound2 ("+", x5, v2) ->
-        (((Jit.match_atomic x5 (`Atom "past" : plTerm)), v2))
+        (((Jit.match_atom x5 (`Atom "past" : plTerm) "past"), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Atom "past" : plTerm); v2 |]) :> plTerm); (Ok, v2)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8640,10 +8640,10 @@ and p4_c2_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p4_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: am *)
-  match Jit.match_atomic a0 (`Atom "am" : plTerm) with
+  match Jit.match_atom a0 (`Atom "am" : plTerm) "am" with
   | Fail -> plFail alt | Slow -> p4_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8657,7 +8657,7 @@ and p4_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c3_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c3_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8675,10 +8675,10 @@ and p4_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c4_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: are *)
-  match Jit.match_atomic a0 (`Atom "are" : plTerm) with
+  match Jit.match_atom a0 (`Atom "are" : plTerm) "are" with
   | Fail -> plFail alt | Slow -> p4_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8692,7 +8692,7 @@ and p4_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c4_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c4_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8710,10 +8710,10 @@ and p4_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c5_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: is *)
-  match Jit.match_atomic a0 (`Atom "is" : plTerm) with
+  match Jit.match_atom a0 (`Atom "is" : plTerm) "is" with
   | Fail -> plFail alt | Slow -> p4_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8727,7 +8727,7 @@ and p4_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c5_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c5_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8745,10 +8745,10 @@ and p4_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c6_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: are *)
-  match Jit.match_atomic a0 (`Atom "are" : plTerm) with
+  match Jit.match_atom a0 (`Atom "are" : plTerm) "are" with
   | Fail -> plFail alt | Slow -> p4_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8756,7 +8756,7 @@ and p4_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: V0+plu *)
   let st, v0 = match pl_deref a3 with
     | `Compound2 ("+", v0, x9) ->
-        (((Jit.match_atomic x9 (`Atom "plu" : plTerm)), v0))
+        (((Jit.match_atom x9 (`Atom "plu" : plTerm) "plu"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "plu" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8768,7 +8768,7 @@ and p4_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c6_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c6_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -8776,7 +8776,7 @@ and p4_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: V0+plu *)
   let st, v0 = match pl_deref a3 with
     | `Compound2 ("+", v0, x10) ->
-        (((Jit.match_atomic x10 (`Atom "plu" : plTerm)), v0))
+        (((Jit.match_atom x10 (`Atom "plu" : plTerm) "plu"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "plu" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8793,10 +8793,10 @@ and p4_c6_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c7 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c7_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: was *)
-  match Jit.match_atomic a0 (`Atom "was" : plTerm) with
+  match Jit.match_atom a0 (`Atom "was" : plTerm) "was" with
   | Fail -> plFail alt | Slow -> p4_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8810,7 +8810,7 @@ and p4_c7_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c7_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c7_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8828,10 +8828,10 @@ and p4_c7_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c8 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c8_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: were *)
-  match Jit.match_atomic a0 (`Atom "were" : plTerm) with
+  match Jit.match_atom a0 (`Atom "were" : plTerm) "were" with
   | Fail -> plFail alt | Slow -> p4_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8845,7 +8845,7 @@ and p4_c8_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c8_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c8_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8863,10 +8863,10 @@ and p4_c8_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c9 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c9_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: was *)
-  match Jit.match_atomic a0 (`Atom "was" : plTerm) with
+  match Jit.match_atom a0 (`Atom "was" : plTerm) "was" with
   | Fail -> plFail alt | Slow -> p4_c9_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c9_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8880,7 +8880,7 @@ and p4_c9_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c9_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c9_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8898,10 +8898,10 @@ and p4_c9_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c10 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c10_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: were *)
-  match Jit.match_atomic a0 (`Atom "were" : plTerm) with
+  match Jit.match_atom a0 (`Atom "were" : plTerm) "were" with
   | Fail -> plFail alt | Slow -> p4_c10_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c10_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8909,7 +8909,7 @@ and p4_c10 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: V0+plu *)
   let st, v0 = match pl_deref a3 with
     | `Compound2 ("+", v0, x12) ->
-        (((Jit.match_atomic x12 (`Atom "plu" : plTerm)), v0))
+        (((Jit.match_atom x12 (`Atom "plu" : plTerm) "plu"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "plu" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8921,7 +8921,7 @@ and p4_c10_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c10_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c10_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -8929,7 +8929,7 @@ and p4_c10_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: V0+plu *)
   let st, v0 = match pl_deref a3 with
     | `Compound2 ("+", v0, x13) ->
-        (((Jit.match_atomic x13 (`Atom "plu" : plTerm)), v0))
+        (((Jit.match_atom x13 (`Atom "plu" : plTerm) "plu"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "plu" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -8946,10 +8946,10 @@ and p4_c10_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c11 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c11_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: been *)
-  match Jit.match_atomic a0 (`Atom "been" : plTerm) with
+  match Jit.match_atom a0 (`Atom "been" : plTerm) "been" with
   | Fail -> plFail alt | Slow -> p4_c11_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c11_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -8962,7 +8962,7 @@ and p4_c11_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c11_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c11_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -8980,10 +8980,10 @@ and p4_c11_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c12 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c12_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: being *)
-  match Jit.match_atomic a0 (`Atom "being" : plTerm) with
+  match Jit.match_atom a0 (`Atom "being" : plTerm) "being" with
   | Fail -> plFail alt | Slow -> p4_c12_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c12_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -8996,7 +8996,7 @@ and p4_c12_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c12_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p4_c12_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9014,10 +9014,10 @@ and p4_c12_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c13 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c13_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: has *)
-  match Jit.match_atomic a0 (`Atom "has" : plTerm) with
+  match Jit.match_atom a0 (`Atom "has" : plTerm) "has" with
   | Fail -> plFail alt | Slow -> p4_c13_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p4_c13_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9031,7 +9031,7 @@ and p4_c13_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c13_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p4_c13_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9049,10 +9049,10 @@ and p4_c13_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c14 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c14_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: having *)
-  match Jit.match_atomic a0 (`Atom "having" : plTerm) with
+  match Jit.match_atom a0 (`Atom "having" : plTerm) "having" with
   | Fail -> plFail alt | Slow -> p4_c14_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p4_c14_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9065,7 +9065,7 @@ and p4_c14_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c14_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p4_c14_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9083,10 +9083,10 @@ and p4_c14_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c15 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c15_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: does *)
-  match Jit.match_atomic a0 (`Atom "does" : plTerm) with
+  match Jit.match_atom a0 (`Atom "does" : plTerm) "does" with
   | Fail -> plFail alt | Slow -> p4_c15_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c15_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9100,7 +9100,7 @@ and p4_c15_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c15_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c15_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9118,10 +9118,10 @@ and p4_c15_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c16 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c16_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: did *)
-  match Jit.match_atomic a0 (`Atom "did" : plTerm) with
+  match Jit.match_atom a0 (`Atom "did" : plTerm) "did" with
   | Fail -> plFail alt | Slow -> p4_c16_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c16_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -9134,7 +9134,7 @@ and p4_c16_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c16_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c16_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -9152,10 +9152,10 @@ and p4_c16_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c17 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c17_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: doing *)
-  match Jit.match_atomic a0 (`Atom "doing" : plTerm) with
+  match Jit.match_atom a0 (`Atom "doing" : plTerm) "doing" with
   | Fail -> plFail alt | Slow -> p4_c17_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c17_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9168,7 +9168,7 @@ and p4_c17_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c17_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c17_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9186,10 +9186,10 @@ and p4_c17_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c18 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c18_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: done *)
-  match Jit.match_atomic a0 (`Atom "done" : plTerm) with
+  match Jit.match_atom a0 (`Atom "done" : plTerm) "done" with
   | Fail -> plFail alt | Slow -> p4_c18_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c18_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -9202,7 +9202,7 @@ and p4_c18_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c18_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p4_c18_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -9220,10 +9220,10 @@ and p4_c18_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c19 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c19_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: flows *)
-  match Jit.match_atomic a0 (`Atom "flows" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flows" : plTerm) "flows" with
   | Fail -> plFail alt | Slow -> p4_c19_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p4_c19_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9237,7 +9237,7 @@ and p4_c19_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c19_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p4_c19_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9255,10 +9255,10 @@ and p4_c19_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c20 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c20_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: flowing *)
-  match Jit.match_atomic a0 (`Atom "flowing" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flowing" : plTerm) "flowing" with
   | Fail -> plFail alt | Slow -> p4_c20_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p4_c20_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9271,7 +9271,7 @@ and p4_c20_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c20_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: flow *)
-  match Jit.match_atomic a1 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a1 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p4_c20_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9289,10 +9289,10 @@ and p4_c20_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c21 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c21_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: rises *)
-  match Jit.match_atomic a0 (`Atom "rises" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rises" : plTerm) "rises" with
   | Fail -> plFail alt | Slow -> p4_c21_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c21_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9306,7 +9306,7 @@ and p4_c21_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c21_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c21_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9324,10 +9324,10 @@ and p4_c21_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c22 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c22_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: rose *)
-  match Jit.match_atomic a0 (`Atom "rose" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rose" : plTerm) "rose" with
   | Fail -> plFail alt | Slow -> p4_c22_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c22_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -9340,7 +9340,7 @@ and p4_c22_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c22_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c22_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+fin *)
   match Jit.match_ground a2 k11 with
@@ -9358,10 +9358,10 @@ and p4_c22_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c23 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c23_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: risen *)
-  match Jit.match_atomic a0 (`Atom "risen" : plTerm) with
+  match Jit.match_atom a0 (`Atom "risen" : plTerm) "risen" with
   | Fail -> plFail alt | Slow -> p4_c23_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c23_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -9374,7 +9374,7 @@ and p4_c23_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c23_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: rise *)
-  match Jit.match_atomic a1 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a1 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p4_c23_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: past+part *)
   match Jit.match_ground a2 k14 with
@@ -9392,10 +9392,10 @@ and p4_c23_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c24 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c24_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: borders *)
-  match Jit.match_atomic a0 (`Atom "borders" : plTerm) with
+  match Jit.match_atom a0 (`Atom "borders" : plTerm) "borders" with
   | Fail -> plFail alt | Slow -> p4_c24_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p4_c24_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9409,7 +9409,7 @@ and p4_c24_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c24_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p4_c24_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9427,10 +9427,10 @@ and p4_c24_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c25 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c25_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: bordering *)
-  match Jit.match_atomic a0 (`Atom "bordering" : plTerm) with
+  match Jit.match_atom a0 (`Atom "bordering" : plTerm) "bordering" with
   | Fail -> plFail alt | Slow -> p4_c25_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p4_c25_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9443,7 +9443,7 @@ and p4_c25_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c25_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: border *)
-  match Jit.match_atomic a1 (`Atom "border" : plTerm) with
+  match Jit.match_atom a1 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p4_c25_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9461,10 +9461,10 @@ and p4_c25_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c26 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c26_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: contains *)
-  match Jit.match_atomic a0 (`Atom "contains" : plTerm) with
+  match Jit.match_atom a0 (`Atom "contains" : plTerm) "contains" with
   | Fail -> plFail alt | Slow -> p4_c26_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p4_c26_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9478,7 +9478,7 @@ and p4_c26_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c26_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p4_c26_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9496,10 +9496,10 @@ and p4_c26_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c27 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c27_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: containing *)
-  match Jit.match_atomic a0 (`Atom "containing" : plTerm) with
+  match Jit.match_atom a0 (`Atom "containing" : plTerm) "containing" with
   | Fail -> plFail alt | Slow -> p4_c27_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p4_c27_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9512,7 +9512,7 @@ and p4_c27_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c27_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: contain *)
-  match Jit.match_atomic a1 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p4_c27_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9530,10 +9530,10 @@ and p4_c27_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c28 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c28_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: drains *)
-  match Jit.match_atomic a0 (`Atom "drains" : plTerm) with
+  match Jit.match_atom a0 (`Atom "drains" : plTerm) "drains" with
   | Fail -> plFail alt | Slow -> p4_c28_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p4_c28_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9547,7 +9547,7 @@ and p4_c28_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c28_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p4_c28_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9565,10 +9565,10 @@ and p4_c28_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c29 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c29_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: draining *)
-  match Jit.match_atomic a0 (`Atom "draining" : plTerm) with
+  match Jit.match_atom a0 (`Atom "draining" : plTerm) "draining" with
   | Fail -> plFail alt | Slow -> p4_c29_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p4_c29_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9581,7 +9581,7 @@ and p4_c29_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c29_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: drain *)
-  match Jit.match_atomic a1 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a1 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p4_c29_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9599,10 +9599,10 @@ and p4_c29_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c30 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c30_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: exceeds *)
-  match Jit.match_atomic a0 (`Atom "exceeds" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceeds" : plTerm) "exceeds" with
   | Fail -> plFail alt | Slow -> p4_c30_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p4_c30_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9616,7 +9616,7 @@ and p4_c30_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c30_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p4_c30_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+fin *)
   match Jit.match_ground a2 k4 with
@@ -9634,10 +9634,10 @@ and p4_c30_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p4_c31 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c31_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: exceeding *)
-  match Jit.match_atomic a0 (`Atom "exceeding" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceeding" : plTerm) "exceeding" with
   | Fail -> plFail alt | Slow -> p4_c31_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p4_c31_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9650,7 +9650,7 @@ and p4_c31_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p4_c31_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 2: exceed *)
-  match Jit.match_atomic a1 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a1 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p4_c31_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 3: pres+part *)
   match Jit.match_ground a2 k15 with
@@ -9762,7 +9762,7 @@ and p29_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: V0+trans *)
   let st, v0 = match pl_deref a0 with
     | `Compound2 ("+", v0, x84) ->
-        (((Jit.match_atomic x84 (`Atom "trans" : plTerm)), v0))
+        (((Jit.match_atom x84 (`Atom "trans" : plTerm) "trans"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "trans" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -9781,7 +9781,7 @@ and p29_c1 a0 (ctx:pl_context) cc alt =
   (* arg 1: V0+ditrans *)
   let st, v0 = match pl_deref a0 with
     | `Compound2 ("+", v0, x85) ->
-        (((Jit.match_atomic x85 (`Atom "ditrans" : plTerm)), v0))
+        (((Jit.match_atom x85 (`Atom "ditrans" : plTerm) "ditrans"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0; (`Atom "ditrans" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -9820,7 +9820,7 @@ let rec p80 a0 a1 (ctx:pl_context) cc alt =
 and p80_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: have *)
-  match Jit.match_atomic a0 (`Atom "have" : plTerm) with
+  match Jit.match_atom a0 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p80_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: aux+have *)
   match Jit.match_ground a1 k128 with
@@ -9843,7 +9843,7 @@ and p80_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p80_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: aux+be *)
   match Jit.match_ground a1 k129 with
@@ -9866,7 +9866,7 @@ and p80_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: do *)
-  match Jit.match_atomic a0 (`Atom "do" : plTerm) with
+  match Jit.match_atom a0 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p80_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: aux+ditrans *)
   match Jit.match_ground a1 k130 with
@@ -9889,7 +9889,7 @@ and p80_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: rise *)
-  match Jit.match_atomic a0 (`Atom "rise" : plTerm) with
+  match Jit.match_atom a0 (`Atom "rise" : plTerm) "rise" with
   | Fail -> plFail alt | Slow -> p80_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+intrans *)
   match Jit.match_ground a1 k131 with
@@ -9912,7 +9912,7 @@ and p80_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c4 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c4_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: border *)
-  match Jit.match_atomic a0 (`Atom "border" : plTerm) with
+  match Jit.match_atom a0 (`Atom "border" : plTerm) "border" with
   | Fail -> plFail alt | Slow -> p80_c4_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+trans *)
   match Jit.match_ground a1 k132 with
@@ -9935,7 +9935,7 @@ and p80_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: contain *)
-  match Jit.match_atomic a0 (`Atom "contain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "contain" : plTerm) "contain" with
   | Fail -> plFail alt | Slow -> p80_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+trans *)
   match Jit.match_ground a1 k132 with
@@ -9958,7 +9958,7 @@ and p80_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c6 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c6_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: drain *)
-  match Jit.match_atomic a0 (`Atom "drain" : plTerm) with
+  match Jit.match_atom a0 (`Atom "drain" : plTerm) "drain" with
   | Fail -> plFail alt | Slow -> p80_c6_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+intrans *)
   match Jit.match_ground a1 k131 with
@@ -9981,7 +9981,7 @@ and p80_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c7 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c7_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: exceed *)
-  match Jit.match_atomic a0 (`Atom "exceed" : plTerm) with
+  match Jit.match_atom a0 (`Atom "exceed" : plTerm) "exceed" with
   | Fail -> plFail alt | Slow -> p80_c7_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+trans *)
   match Jit.match_ground a1 k132 with
@@ -10004,7 +10004,7 @@ and p80_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c8 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p80_c8_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: flow *)
-  match Jit.match_atomic a0 (`Atom "flow" : plTerm) with
+  match Jit.match_atom a0 (`Atom "flow" : plTerm) "flow" with
   | Fail -> plFail alt | Slow -> p80_c8_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: main+intrans *)
   match Jit.match_ground a1 k131 with
@@ -10042,12 +10042,12 @@ let rec p123 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p123_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p123_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p123_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: passive *)
-  match Jit.match_atomic a2 (`Atom "passive" : plTerm) with
+  match Jit.match_atom a2 (`Atom "passive" : plTerm) "passive" with
   | Fail -> plFail alt | Slow -> p123_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -10065,7 +10065,7 @@ and p123_c0_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: passive *)
-  match Jit.match_atomic a2 (`Atom "passive" : plTerm) with
+  match Jit.match_atom a2 (`Atom "passive" : plTerm) "passive" with
   | Fail -> plFail alt | Slow -> p123_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -10100,7 +10100,7 @@ and p123_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> p123_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 3: active *)
-  match Jit.match_atomic a2 (`Atom "active" : plTerm) with
+  match Jit.match_atom a2 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p123_c1_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -10146,10 +10146,10 @@ and p108_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> p108_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 4: passive *)
-  match Jit.match_atomic a3 (`Atom "passive" : plTerm) with
+  match Jit.match_atom a3 (`Atom "passive" : plTerm) "passive" with
   | Fail -> plFail alt | Slow -> p108_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 5: [] *)
-  match Jit.match_atomic a4 Jit.nil with
+  match Jit.match_nil a4 with
   | Fail -> plFail alt | Slow -> p108_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 6: V1 *)
   let v1 = a5 in
@@ -10221,7 +10221,7 @@ let rec p83 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 and p83_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p83_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p83_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -10279,10 +10279,10 @@ and p83_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> p83_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 3: active *)
-  match Jit.match_atomic a2 (`Atom "active" : plTerm) with
+  match Jit.match_atom a2 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p83_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 4: [] *)
-  match Jit.match_atomic a3 Jit.nil with
+  match Jit.match_nil a3 with
   | Fail -> plFail alt | Slow -> p83_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 5: V1 *)
   let v1 = a4 in
@@ -10322,10 +10322,10 @@ let rec p77 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
 and p77_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: aux *)
-  match Jit.match_atomic a0 (`Atom "aux" : plTerm) with
+  match Jit.match_atom a0 (`Atom "aux" : plTerm) "aux" with
   | Fail -> plFail alt | Slow -> p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -10335,7 +10335,7 @@ and p77_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let st, v2 = match pl_deref a4 with
     | #is_CONS as c ->
         (let h119 = head_of_CONS c and v2 = tail_of_CONS c in
-        ((Jit.match_atomic h119 (`Atom "perf" : plTerm)), v2))
+        ((Jit.match_atom h119 (`Atom "perf" : plTerm) "perf"), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "perf" : plTerm) v2); (Ok, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -10356,7 +10356,7 @@ and p77_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 2: have *)
-  match Jit.match_atomic a1 (`Atom "have" : plTerm) with
+  match Jit.match_atom a1 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -10366,7 +10366,7 @@ and p77_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let st, v2 = match pl_deref a4 with
     | #is_CONS as c ->
         (let h120 = head_of_CONS c and v2 = tail_of_CONS c in
-        ((Jit.match_atomic h120 (`Atom "perf" : plTerm)), v2))
+        ((Jit.match_atom h120 (`Atom "perf" : plTerm) "perf"), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons (`Atom "perf" : plTerm) v2); (Ok, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -10399,10 +10399,10 @@ and p77_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p77_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: aux *)
-  match Jit.match_atomic a0 (`Atom "aux" : plTerm) with
+  match Jit.match_atom a0 (`Atom "aux" : plTerm) "aux" with
   | Fail -> plFail alt | Slow -> p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -10424,7 +10424,7 @@ and p77_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 2: be *)
-  match Jit.match_atomic a1 (`Atom "be" : plTerm) with
+  match Jit.match_atom a1 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -10458,18 +10458,18 @@ and p77_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p77_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: aux *)
-  match Jit.match_atomic a0 (`Atom "aux" : plTerm) with
+  match Jit.match_atom a0 (`Atom "aux" : plTerm) "aux" with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: active *)
-  match Jit.match_atomic a3 (`Atom "active" : plTerm) with
+  match Jit.match_atom a3 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 5: [] *)
-  match Jit.match_atomic a4 Jit.nil with
+  match Jit.match_nil a4 with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 6: V1 *)
   let v1 = a5 in
@@ -10485,15 +10485,15 @@ and p77_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 2: do *)
-  match Jit.match_atomic a1 (`Atom "do" : plTerm) with
+  match Jit.match_atom a1 (`Atom "do" : plTerm) "do" with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: active *)
-  match Jit.match_atomic a3 (`Atom "active" : plTerm) with
+  match Jit.match_atom a3 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 5: [] *)
-  match Jit.match_atomic a4 Jit.nil with
+  match Jit.match_nil a4 with
   | Fail -> plFail alt | Slow -> p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 6: V1 *)
   let v1 = a5 in
@@ -10519,7 +10519,7 @@ and p77_c2_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p77_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: main *)
-  match Jit.match_atomic a0 (`Atom "main" : plTerm) with
+  match Jit.match_atom a0 (`Atom "main" : plTerm) "main" with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -10527,10 +10527,10 @@ and p77_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 4: active *)
-  match Jit.match_atomic a3 (`Atom "active" : plTerm) with
+  match Jit.match_atom a3 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 5: [] *)
-  match Jit.match_atomic a4 Jit.nil with
+  match Jit.match_nil a4 with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 6: V1 *)
   let v1 = a5 in
@@ -10553,10 +10553,10 @@ and p77_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 4: active *)
-  match Jit.match_atomic a3 (`Atom "active" : plTerm) with
+  match Jit.match_atom a3 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 5: [] *)
-  match Jit.match_atomic a4 Jit.nil with
+  match Jit.match_nil a4 with
   | Fail -> plFail alt | Slow -> p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 6: V1 *)
   let v1 = a5 in
@@ -10630,7 +10630,7 @@ and p39_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
         (let v0 = xs.(0) in let v1 = xs.(1) in let x95 = xs.(2) in let v3 = xs.(3) in let v4 = xs.(4) in
         let st, v2 = match pl_deref x95 with
           | `Compound2 ("+", v2, x96) ->
-              (((Jit.match_atomic x96 (`Atom "fin" : plTerm)), v2))
+              (((Jit.match_atom x96 (`Atom "fin" : plTerm) "fin"), v2))
           | `V _ as v ->
               let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v2; (`Atom "fin" : plTerm) |]) :> plTerm); (Ok, v2)
           | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -10762,9 +10762,9 @@ and p58_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x109 = xs.(0) in let x110 = xs.(1) in let x111 = xs.(2) in let x112 = xs.(3) in
-        match Jit.match_atomic x109 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> st | Ok ->
-        match Jit.match_atomic x110 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> st | Ok ->
-        match Jit.match_atomic x111 (`Atom "close" : plTerm) with (Fail | Slow) as st -> st | Ok ->
+        match Jit.match_atom x109 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> st | Ok ->
+        match Jit.match_atom x110 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> st | Ok ->
+        match Jit.match_atom x111 (`Atom "close" : plTerm) "close" with (Fail | Slow) as st -> st | Ok ->
         Jit.unify_sync v1 x112)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "x" [| (`Atom "gap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "close" : plTerm); v1 |]) :> plTerm)
@@ -10807,8 +10807,8 @@ and p13_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x23 = xs.(0) in let x24 = xs.(1) in let x25 = xs.(2) in let x30 = xs.(3) in
-        match Jit.match_atomic x23 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atomic x24 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x23 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x24 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
         let st = match pl_deref x25 with
           | `CompoundN ("np_head0", xs) when Array.length xs = 3 ->
               (let x26 = xs.(0) in let x28 = xs.(1) in let x29 = xs.(2) in
@@ -10820,7 +10820,7 @@ and p13_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                 | t -> Jit.compound_mismatch t "wh" 1 in
               match st with (Fail | Slow) as st -> st | Ok ->
               match Jit.unify_sync v1 x28 with (Fail | Slow) as st -> st | Ok ->
-              Jit.match_atomic x29 (`Atom "proper" : plTerm))
+              Jit.match_atom x29 (`Atom "proper" : plTerm) "proper")
           | `V _ as v ->
               Jit.bind_checked (v :> plTerm) ((pl_callable "np_head0" [| ((pl_callable "wh" [| v0 |]) :> plTerm); v1; (`Atom "proper" : plTerm) |]) :> plTerm)
           | t -> Jit.compound_mismatch t "np_head0" 3 in
@@ -10828,9 +10828,9 @@ and p13_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
         match pl_deref x30 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x31 = xs.(0) in let x32 = xs.(1) in let x33 = xs.(2) in let v5 = xs.(3) in
-              match Jit.match_atomic x31 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              match Jit.match_atomic x32 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              ((Jit.match_atomic x33 (`Atom "gen_marker" : plTerm)), v5))
+              match Jit.match_atom x31 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+              match Jit.match_atom x32 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+              ((Jit.match_atom x33 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
           | `V _ as v ->
               let v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "gen_marker" : plTerm); v5 |]) :> plTerm); (Ok, v5)
           | t -> (Jit.compound_mismatch t "x" 4, Jit.nil))
@@ -10870,10 +10870,10 @@ let rec p113 a0 a1 (ctx:pl_context) cc alt =
 and p113_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p113_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: who *)
-  match Jit.match_atomic a0 (`Atom "who" : plTerm) with
+  match Jit.match_atom a0 (`Atom "who" : plTerm) "who" with
   | Fail -> plFail alt | Slow -> p113_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: subj *)
-  match Jit.match_atomic a1 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a1 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p113_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: who *)
@@ -10881,7 +10881,7 @@ and p113_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p113_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: subj *)
-  match Jit.match_atomic a1 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a1 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p113_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -10893,10 +10893,10 @@ and p113_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p113_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p113_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: whom *)
-  match Jit.match_atomic a0 (`Atom "whom" : plTerm) with
+  match Jit.match_atom a0 (`Atom "whom" : plTerm) "whom" with
   | Fail -> plFail alt | Slow -> p113_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: compl *)
-  match Jit.match_atomic a1 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p113_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: whom *)
@@ -10904,7 +10904,7 @@ and p113_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p113_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: compl *)
-  match Jit.match_atomic a1 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p113_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -10916,10 +10916,10 @@ and p113_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p113_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p113_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: which *)
-  match Jit.match_atomic a0 (`Atom "which" : plTerm) with
+  match Jit.match_atom a0 (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p113_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p113_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: which *)
@@ -10927,7 +10927,7 @@ and p113_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p113_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p113_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -10997,7 +10997,7 @@ let rec p78 a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: subj *)
-  match Jit.match_atomic a0 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a0 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p78_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -11025,7 +11025,7 @@ and p78_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: compl *)
-  match Jit.match_atomic a0 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a0 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p78_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -11033,7 +11033,7 @@ and p78_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v1, v2 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let x122 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
-        ((Jit.match_atomic x122 (`Int (Z.of_int (0)) : plTerm)), v1, v2))
+        ((Jit.match_small_int x122 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
     | `V _ as v ->
         let v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11050,7 +11050,7 @@ and p78_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   let st, v1, v2 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let x123 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
-        ((Jit.match_atomic x123 (`Int (Z.of_int (0)) : plTerm)), v1, v2))
+        ((Jit.match_small_int x123 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
     | `V _ as v ->
         let v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11067,16 +11067,16 @@ and p78_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: undef *)
-  match Jit.match_atomic a0 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a0 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p78_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: main *)
-  match Jit.match_atomic a1 (`Atom "main" : plTerm) with
+  match Jit.match_atom a1 (`Atom "main" : plTerm) "main" with
   | Fail -> plFail alt | Slow -> p78_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: #(V0,0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let v0 = xs.(0) in let x124 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x124 (`Int (Z.of_int (0)) : plTerm)), v0, v1))
+        ((Jit.match_small_int x124 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11088,13 +11088,13 @@ and p78_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p78_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: main *)
-  match Jit.match_atomic a1 (`Atom "main" : plTerm) with
+  match Jit.match_atom a1 (`Atom "main" : plTerm) "main" with
   | Fail -> plFail alt | Slow -> p78_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: #(V0,0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let v0 = xs.(0) in let x125 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x125 (`Int (Z.of_int (0)) : plTerm)), v0, v1))
+        ((Jit.match_small_int x125 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11111,16 +11111,16 @@ and p78_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: undef *)
-  match Jit.match_atomic a0 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a0 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p78_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: aux *)
-  match Jit.match_atomic a1 (`Atom "aux" : plTerm) with
+  match Jit.match_atom a1 (`Atom "aux" : plTerm) "aux" with
   | Fail -> plFail alt | Slow -> p78_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: #(0,V0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let x126 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x126 (`Int (Z.of_int (0)) : plTerm)), v0, v1))
+        ((Jit.match_small_int x126 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11132,13 +11132,13 @@ and p78_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p78_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: aux *)
-  match Jit.match_atomic a1 (`Atom "aux" : plTerm) with
+  match Jit.match_atom a1 (`Atom "aux" : plTerm) "aux" with
   | Fail -> plFail alt | Slow -> p78_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: #(0,V0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let x127 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x127 (`Int (Z.of_int (0)) : plTerm)), v0, v1))
+        ((Jit.match_small_int x127 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11155,10 +11155,10 @@ and p78_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c4_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: undef *)
-  match Jit.match_atomic a0 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a0 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p78_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: decl *)
-  match Jit.match_atomic a1 (`Atom "decl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "decl" : plTerm) "decl" with
   | Fail -> plFail alt | Slow -> p78_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -11168,7 +11168,7 @@ and p78_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p78_c4_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 2: decl *)
-  match Jit.match_atomic a1 (`Atom "decl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "decl" : plTerm) "decl" with
   | Fail -> plFail alt | Slow -> p78_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -11183,7 +11183,7 @@ and p78_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p78_c5_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: nil *)
-  match Jit.match_atomic a0 (`Atom "nil" : plTerm) with
+  match Jit.match_atom a0 (`Atom "nil" : plTerm) "nil" with
   | Fail -> plFail alt | Slow -> p78_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -11233,7 +11233,7 @@ let rec p119 a0 (ctx:pl_context) cc alt =
 and p119_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: as *)
-  match Jit.match_atomic a0 (`Atom "as" : plTerm) with
+  match Jit.match_atom a0 (`Atom "as" : plTerm) "as" with
   | Fail -> plFail alt | Slow -> p119_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: as *)
@@ -11250,7 +11250,7 @@ and p119_c0_slow a0 (ctx:pl_context) cc alt =
 and p119_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: at *)
-  match Jit.match_atomic a0 (`Atom "at" : plTerm) with
+  match Jit.match_atom a0 (`Atom "at" : plTerm) "at" with
   | Fail -> plFail alt | Slow -> p119_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: at *)
@@ -11267,7 +11267,7 @@ and p119_c1_slow a0 (ctx:pl_context) cc alt =
 and p119_c2 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c2_slow a0 ctx cc alt | [] ->
   (* arg 1: of *)
-  match Jit.match_atomic a0 (`Atom "of" : plTerm) with
+  match Jit.match_atom a0 (`Atom "of" : plTerm) "of" with
   | Fail -> plFail alt | Slow -> p119_c2_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: of *)
@@ -11284,7 +11284,7 @@ and p119_c2_slow a0 (ctx:pl_context) cc alt =
 and p119_c3 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c3_slow a0 ctx cc alt | [] ->
   (* arg 1: to *)
-  match Jit.match_atomic a0 (`Atom "to" : plTerm) with
+  match Jit.match_atom a0 (`Atom "to" : plTerm) "to" with
   | Fail -> plFail alt | Slow -> p119_c3_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: to *)
@@ -11301,7 +11301,7 @@ and p119_c3_slow a0 (ctx:pl_context) cc alt =
 and p119_c4 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c4_slow a0 ctx cc alt | [] ->
   (* arg 1: by *)
-  match Jit.match_atomic a0 (`Atom "by" : plTerm) with
+  match Jit.match_atom a0 (`Atom "by" : plTerm) "by" with
   | Fail -> plFail alt | Slow -> p119_c4_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: by *)
@@ -11318,7 +11318,7 @@ and p119_c4_slow a0 (ctx:pl_context) cc alt =
 and p119_c5 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c5_slow a0 ctx cc alt | [] ->
   (* arg 1: with *)
-  match Jit.match_atomic a0 (`Atom "with" : plTerm) with
+  match Jit.match_atom a0 (`Atom "with" : plTerm) "with" with
   | Fail -> plFail alt | Slow -> p119_c5_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: with *)
@@ -11335,7 +11335,7 @@ and p119_c5_slow a0 (ctx:pl_context) cc alt =
 and p119_c6 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c6_slow a0 ctx cc alt | [] ->
   (* arg 1: in *)
-  match Jit.match_atomic a0 (`Atom "in" : plTerm) with
+  match Jit.match_atom a0 (`Atom "in" : plTerm) "in" with
   | Fail -> plFail alt | Slow -> p119_c6_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: in *)
@@ -11352,7 +11352,7 @@ and p119_c6_slow a0 (ctx:pl_context) cc alt =
 and p119_c7 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c7_slow a0 ctx cc alt | [] ->
   (* arg 1: on *)
-  match Jit.match_atomic a0 (`Atom "on" : plTerm) with
+  match Jit.match_atom a0 (`Atom "on" : plTerm) "on" with
   | Fail -> plFail alt | Slow -> p119_c7_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: on *)
@@ -11369,7 +11369,7 @@ and p119_c7_slow a0 (ctx:pl_context) cc alt =
 and p119_c8 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c8_slow a0 ctx cc alt | [] ->
   (* arg 1: from *)
-  match Jit.match_atomic a0 (`Atom "from" : plTerm) with
+  match Jit.match_atom a0 (`Atom "from" : plTerm) "from" with
   | Fail -> plFail alt | Slow -> p119_c8_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: from *)
@@ -11386,7 +11386,7 @@ and p119_c8_slow a0 (ctx:pl_context) cc alt =
 and p119_c9 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c9_slow a0 ctx cc alt | [] ->
   (* arg 1: into *)
-  match Jit.match_atomic a0 (`Atom "into" : plTerm) with
+  match Jit.match_atom a0 (`Atom "into" : plTerm) "into" with
   | Fail -> plFail alt | Slow -> p119_c9_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: into *)
@@ -11403,7 +11403,7 @@ and p119_c9_slow a0 (ctx:pl_context) cc alt =
 and p119_c10 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p119_c10_slow a0 ctx cc alt | [] ->
   (* arg 1: through *)
-  match Jit.match_atomic a0 (`Atom "through" : plTerm) with
+  match Jit.match_atom a0 (`Atom "through" : plTerm) "through" with
   | Fail -> plFail alt | Slow -> p119_c10_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: through *)
@@ -11484,7 +11484,7 @@ and p104_c0 a0 a1 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
         (let v0 = xs.(0) in let v1 = xs.(1) in let x172 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atomic x172 (`Int (Z.of_int (1)) : plTerm)), v0, v1, v2))
+        ((Jit.match_small_int x172 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -11521,7 +11521,7 @@ and p18_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
         (let x37 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_atomic x37 (`Int (Z.of_int (0)) : plTerm)), v0, v1))
+        ((Jit.match_small_int x37 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -11555,7 +11555,7 @@ and p32_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
         (let v0 = xs.(0) in let x86 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atomic x86 (`Int (Z.of_int (1)) : plTerm)), v0, v1, v2))
+        ((Jit.match_small_int x86 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; (`Int (Z.of_int (1)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -11590,7 +11590,7 @@ and p91_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k15 with
   | Fail -> plFail alt | Slow -> p91_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: active *)
-  match Jit.match_atomic a1 (`Atom "active" : plTerm) with
+  match Jit.match_atom a1 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p91_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: [prog] *)
   match Jit.match_ground a2 k139 with
@@ -11608,10 +11608,10 @@ and p91_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k14 with
   | Fail -> plFail alt | Slow -> p91_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: passive *)
-  match Jit.match_atomic a1 (`Atom "passive" : plTerm) with
+  match Jit.match_atom a1 (`Atom "passive" : plTerm) "passive" with
   | Fail -> plFail alt | Slow -> p91_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p91_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -11640,7 +11640,7 @@ and p121_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let st, v0, v1, v2, v3 = match pl_deref a0 with
     | `CompoundN ("verb", xs) when Array.length xs = 5 ->
         (let v0 = xs.(0) in let v1 = xs.(1) in let x237 = xs.(2) in let v2 = xs.(3) in let v3 = xs.(4) in
-        ((Jit.match_atomic x237 (`Atom "inf" : plTerm)), v0, v1, v2, v3))
+        ((Jit.match_atom x237 (`Atom "inf" : plTerm) "inf"), v0, v1, v2, v3))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "verb" [| v0; v1; (`Atom "inf" : plTerm); v2; v3 |]) :> plTerm); (Ok, v0, v1, v2, v3)
     | t -> (Jit.compound_mismatch t "verb" 5, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -12010,7 +12010,7 @@ and p14_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("np", xs) when Array.length xs = 3 ->
         (let v0 = xs.(0) in let v1 = xs.(1) in let x34 = xs.(2) in
-        ((Jit.match_atomic x34 Jit.nil), v0, v1))
+        ((Jit.match_nil x34), v0, v1))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "np" [| v0; v1; Jit.nil |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "np" 3, Jit.nil, Jit.nil) in
@@ -12022,7 +12022,7 @@ and p14_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: def *)
-  match Jit.match_atomic a3 (`Atom "def" : plTerm) with
+  match Jit.match_atom a3 (`Atom "def" : plTerm) "def" with
   | Fail -> plFail alt | Slow -> p14_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt | Ok ->
   (* arg 5: V3 *)
   let v3 = a4 in
@@ -12123,7 +12123,7 @@ and p14_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 2: 3+V2 *)
   let st, v2 = match pl_deref a1 with
     | `Compound2 ("+", x36, v2) ->
-        (((Jit.match_atomic x36 (`Int (Z.of_int (3)) : plTerm)), v2))
+        (((Jit.match_small_int x36 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v2 |]) :> plTerm); (Ok, v2)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -12132,7 +12132,7 @@ and p14_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 3: V3 *)
   let v3 = a2 in
   (* arg 4: indef *)
-  match Jit.match_atomic a3 (`Atom "indef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "indef" : plTerm) "indef" with
   | Fail -> plFail alt | Slow -> p14_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 ctx cc alt | Ok ->
   (* arg 5: V4 *)
   let v4 = a4 in
@@ -12188,14 +12188,14 @@ and p60 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
 and p60_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p60_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | [] ->
   (* arg 1: proper *)
-  match Jit.match_atomic a0 (`Atom "proper" : plTerm) with
+  match Jit.match_atom a0 (`Atom "proper" : plTerm) "proper" with
   | Fail -> plFail alt | Slow -> p60_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: [] *)
-  match Jit.match_atomic a3 Jit.nil with
+  match Jit.match_nil a3 with
   | Fail -> plFail alt | Slow -> p60_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | Ok ->
   (* arg 5: V2 *)
   let v2 = a4 in
@@ -12221,7 +12221,7 @@ and p60_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: [] *)
-  match Jit.match_atomic a3 Jit.nil with
+  match Jit.match_nil a3 with
   | Fail -> plFail alt | Slow -> p60_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | Ok ->
   (* arg 5: V2 *)
   let v2 = a4 in
@@ -12252,7 +12252,7 @@ and p60_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p60_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p60_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | [] ->
   (* arg 1: common *)
-  match Jit.match_atomic a0 (`Atom "common" : plTerm) with
+  match Jit.match_atom a0 (`Atom "common" : plTerm) "common" with
   | Fail -> plFail alt | Slow -> p60_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -12332,7 +12332,7 @@ and p95_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let st, v1 = match pl_deref a1 with
     | #is_CONS as c ->
         (let v1 = head_of_CONS c and t157 = tail_of_CONS c in
-        ((Jit.match_atomic t157 Jit.nil), v1))
+        ((Jit.match_nil t157), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12373,7 +12373,7 @@ and p95_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p95_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: V1 *)
   let v1 = a2 in
@@ -12629,10 +12629,10 @@ and p140_c0_body v1 v0 v2 v3 v4 v5 v6 v7 v8 v9 (ctx:pl_context) cc alt =
 and p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: trans *)
-  match Jit.match_atomic a0 (`Atom "trans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "trans" : plTerm) "trans" with
   | Fail -> plFail alt | Slow -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: active *)
-  match Jit.match_atomic a1 (`Atom "active" : plTerm) with
+  match Jit.match_atom a1 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
@@ -12640,12 +12640,12 @@ and p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h273 = head_of_CONS c and t275 = tail_of_CONS c in
         let st, v0 = match pl_deref h273 with
           | `Compound2 ("arg", x274, v0) ->
-              (((Jit.match_atomic x274 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x274 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t275 Jit.nil), v0))
+        ((Jit.match_nil t275), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12670,7 +12670,7 @@ and p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 2: active *)
-  match Jit.match_atomic a1 (`Atom "active" : plTerm) with
+  match Jit.match_atom a1 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
@@ -12678,12 +12678,12 @@ and p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h276 = head_of_CONS c and t278 = tail_of_CONS c in
         let st, v0 = match pl_deref h276 with
           | `Compound2 ("arg", x277, v0) ->
-              (((Jit.match_atomic x277 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x277 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t278 Jit.nil), v0))
+        ((Jit.match_nil t278), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12717,7 +12717,7 @@ and p140_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p140_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: ditrans *)
-  match Jit.match_atomic a0 (`Atom "ditrans" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ditrans" : plTerm) "ditrans" with
   | Fail -> plFail alt | Slow -> p140_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -12804,7 +12804,7 @@ and p140_c2_body v0 v3 v2 v1 v4 v5 v6 v7 v8 v9 (ctx:pl_context) cc alt =
 and p140_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -12862,7 +12862,7 @@ and p140_c3_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p140_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -12872,12 +12872,12 @@ and p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h282 = head_of_CONS c and t284 = tail_of_CONS c in
         let st, v1 = match pl_deref h282 with
           | `Compound2 ("arg", x283, v1) ->
-              (((Jit.match_atomic x283 (`Atom "predicate" : plTerm)), v1))
+              (((Jit.match_atom x283 (`Atom "predicate" : plTerm) "predicate"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t284 Jit.nil), v1))
+        ((Jit.match_nil t284), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12909,12 +12909,12 @@ and p140_c4_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h285 = head_of_CONS c and t287 = tail_of_CONS c in
         let st, v1 = match pl_deref h285 with
           | `Compound2 ("arg", x286, v1) ->
-              (((Jit.match_atomic x286 (`Atom "predicate" : plTerm)), v1))
+              (((Jit.match_atom x286 (`Atom "predicate" : plTerm) "predicate"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t287 Jit.nil), v1))
+        ((Jit.match_nil t287), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12949,7 +12949,7 @@ and p140_c4_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 and p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c5_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: be *)
-  match Jit.match_atomic a0 (`Atom "be" : plTerm) with
+  match Jit.match_atom a0 (`Atom "be" : plTerm) "be" with
   | Fail -> plFail alt | Slow -> p140_c5_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -12959,12 +12959,12 @@ and p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h288 = head_of_CONS c and t290 = tail_of_CONS c in
         let st, v1 = match pl_deref h288 with
           | `Compound2 ("arg", x289, v1) ->
-              (((Jit.match_atomic x289 (`Atom "dir" : plTerm)), v1))
+              (((Jit.match_atom x289 (`Atom "dir" : plTerm) "dir"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t290 Jit.nil), v1))
+        ((Jit.match_nil t290), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -12996,12 +12996,12 @@ and p140_c5_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h291 = head_of_CONS c and t293 = tail_of_CONS c in
         let st, v1 = match pl_deref h291 with
           | `Compound2 ("arg", x292, v1) ->
-              (((Jit.match_atomic x292 (`Atom "dir" : plTerm)), v1))
+              (((Jit.match_atom x292 (`Atom "dir" : plTerm) "dir"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t293 Jit.nil), v1))
+        ((Jit.match_nil t293), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -13035,10 +13035,10 @@ and p140_c5_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 and p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 1: have *)
-  match Jit.match_atomic a0 (`Atom "have" : plTerm) with
+  match Jit.match_atom a0 (`Atom "have" : plTerm) "have" with
   | Fail -> plFail alt | Slow -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 2: active *)
-  match Jit.match_atomic a1 (`Atom "active" : plTerm) with
+  match Jit.match_atom a1 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
@@ -13046,12 +13046,12 @@ and p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h294 = head_of_CONS c and t296 = tail_of_CONS c in
         let st, v0 = match pl_deref h294 with
           | `Compound2 ("arg", x295, v0) ->
-              (((Jit.match_atomic x295 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x295 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t296 Jit.nil), v0))
+        ((Jit.match_nil t296), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -13076,7 +13076,7 @@ and p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
   (* arg 2: active *)
-  match Jit.match_atomic a1 (`Atom "active" : plTerm) with
+  match Jit.match_atom a1 (`Atom "active" : plTerm) "active" with
   | Fail -> plFail alt | Slow -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
@@ -13084,12 +13084,12 @@ and p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
         (let h297 = head_of_CONS c and t299 = tail_of_CONS c in
         let st, v0 = match pl_deref h297 with
           | `Compound2 ("arg", x298, v0) ->
-              (((Jit.match_atomic x298 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x298 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t299 Jit.nil), v0))
+        ((Jit.match_nil t299), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -13127,7 +13127,7 @@ and p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: [] *)
-  match Jit.match_atomic a2 Jit.nil with
+  match Jit.match_nil a2 with
   | Fail -> plFail alt | Slow -> p140_c7_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -13221,7 +13221,7 @@ and p90 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 and p90_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p90_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | [] ->
   (* arg 1: ind *)
-  match Jit.match_atomic a0 (`Atom "ind" : plTerm) with
+  match Jit.match_atom a0 (`Atom "ind" : plTerm) "ind" with
   | Fail -> plFail alt | Slow -> p90_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 2: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a1 with
@@ -13229,12 +13229,12 @@ and p90_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
         (let h133 = head_of_CONS c and t135 = tail_of_CONS c in
         let st, v0 = match pl_deref h133 with
           | `Compound2 ("arg", x134, v0) ->
-              (((Jit.match_atomic x134 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x134 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t135 Jit.nil), v0))
+        ((Jit.match_nil t135), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -13264,12 +13264,12 @@ and p90_c0_k a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
         (let h136 = head_of_CONS c and t138 = tail_of_CONS c in
         let st, v0 = match pl_deref h136 with
           | `Compound2 ("arg", x137, v0) ->
-              (((Jit.match_atomic x137 (`Atom "dir" : plTerm)), v0))
+              (((Jit.match_atom x137 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic t138 Jit.nil), v0))
+        ((Jit.match_nil t138), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -13303,10 +13303,10 @@ and p90_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p90_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | [] ->
   (* arg 1: dir *)
-  match Jit.match_atomic a0 (`Atom "dir" : plTerm) with
+  match Jit.match_atom a0 (`Atom "dir" : plTerm) "dir" with
   | Fail -> plFail alt | Slow -> p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -13329,7 +13329,7 @@ and p90_c1_k a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | [] ->
   (* arg 2: [] *)
-  match Jit.match_atomic a1 Jit.nil with
+  match Jit.match_nil a1 with
   | Fail -> plFail alt | Slow -> p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -13370,7 +13370,7 @@ and p79 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p79_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p79_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* arg 1: np *)
-  match Jit.match_atomic a0 (`Atom "np" : plTerm) with
+  match Jit.match_atom a0 (`Atom "np" : plTerm) "np" with
   | Fail -> plFail alt | Slow -> p79_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -13615,7 +13615,7 @@ and p31_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p31_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p31_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* arg 1: neg *)
-  match Jit.match_atomic a0 (`Atom "neg" : plTerm) with
+  match Jit.match_atom a0 (`Atom "neg" : plTerm) "neg" with
   | Fail -> plFail alt | Slow -> p31_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -13911,14 +13911,14 @@ and p6 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p6_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p6_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | [] ->
   (* arg 1: there *)
-  match Jit.match_atomic a0 (`Atom "there" : plTerm) with
+  match Jit.match_atom a0 (`Atom "there" : plTerm) "there" with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1+be *)
   let st, v1 = match pl_deref a2 with
     | `Compound2 ("+", v1, x20) ->
-        (((Jit.match_atomic x20 (`Atom "be" : plTerm)), v1))
+        (((Jit.match_atom x20 (`Atom "be" : plTerm) "be"), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v1; (`Atom "be" : plTerm) |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -13942,7 +13942,7 @@ and p6_c0_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 3: V1+be *)
   let st, v1 = match pl_deref a2 with
     | `Compound2 ("+", v1, x21) ->
-        (((Jit.match_atomic x21 (`Atom "be" : plTerm)), v1))
+        (((Jit.match_atom x21 (`Atom "be" : plTerm) "be"), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v1; (`Atom "be" : plTerm) |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -14094,7 +14094,7 @@ and p89_c0_body v1 v0 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
 and p89_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p89_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | [] ->
   (* arg 1: [] *)
-  match Jit.match_atomic a0 Jit.nil with
+  match Jit.match_nil a0 with
   | Fail -> plFail alt | Slow -> p89_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -14273,8 +14273,8 @@ and p92_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v9, v10 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x140 = xs.(0) in let x141 = xs.(1) in let x142 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atomic x140 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x141 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x140 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x141 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8, v9 = match pl_deref x142 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               (let x143 = xs.(0) in let x148 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
@@ -14289,7 +14289,7 @@ and p92_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                           Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_atomic x147 Jit.nil)
+                    Jit.match_nil x147)
                 | `V _ as v ->
                     Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
@@ -14334,8 +14334,8 @@ and p92_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v9, v10, v11, v12 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x149 = xs.(0) in let x150 = xs.(1) in let x151 = xs.(2) in let v12 = xs.(3) in
-        match Jit.match_atomic x149 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x150 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x149 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x150 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x151 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
@@ -14379,8 +14379,8 @@ and p92_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v6, v5, v7, v8, v9 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x152 = xs.(0) in let x153 = xs.(1) in let x154 = xs.(2) in let v9 = xs.(3) in
-        match Jit.match_atomic x152 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x153 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x152 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x153 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v6, v5, v7, v8 = match pl_deref x154 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
               (let x155 = xs.(0) in let x156 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in
@@ -14391,7 +14391,7 @@ and p92_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                     let v6 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| v6; v5 |]) :> plTerm); (Ok, v6, v5)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_atomic x156 (`Atom "compl" : plTerm)), v6, v5, v7, v8))
+              ((Jit.match_atom x156 (`Atom "compl" : plTerm) "compl"), v6, v5, v7, v8))
           | `V _ as v ->
               let v6 = plFreshVar () and v5 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| ((pl_callable "pp" [| v6; v5 |]) :> plTerm); (`Atom "compl" : plTerm); v7; v8 |]) :> plTerm); (Ok, v6, v5, v7, v8)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -14451,7 +14451,7 @@ and p101_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
               Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v0 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "wh" 1 in
         match st with (Fail | Slow) as st -> st | Ok ->
-        Jit.match_atomic x168 Jit.nil)
+        Jit.match_nil x168)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v1; ((pl_callable "wh" [| v0 |]) :> plTerm); Jit.nil |]) :> plTerm)
     | t -> Jit.compound_mismatch t "np" 3 in
@@ -14505,7 +14505,7 @@ and p101_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
                     let v5 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| v5; v4 |]) :> plTerm); (Ok, v5, v4)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_atomic t171 Jit.nil), v5, v4))
+              ((Jit.match_nil t171), v5, v4))
           | `V _ as v ->
               let v5 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "pp" [| v5; v4 |]) :> plTerm) Jit.nil); (Ok, v5, v4)
           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
@@ -14840,8 +14840,8 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v9, v11, v10, v12, v13, v14 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x182 = xs.(0) in let x183 = xs.(1) in let x184 = xs.(2) in let x191 = xs.(3) in
-        match Jit.match_atomic x182 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x183 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x182 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x183 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8, v9 = match pl_deref x184 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               (let x185 = xs.(0) in let x190 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
@@ -14856,7 +14856,7 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                           Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_atomic x189 Jit.nil)
+                    Jit.match_nil x189)
                 | `V _ as v ->
                     Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
@@ -14869,15 +14869,15 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
         let st, v11, v10, v12, v13, v14 = match pl_deref x191 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x192 = xs.(0) in let x193 = xs.(1) in let x194 = xs.(2) in let x199 = xs.(3) in
-              match Jit.match_atomic x192 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atomic x193 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x192 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x193 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
               let st = match pl_deref x194 with
                 | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
                     (let x195 = xs.(0) in let x196 = xs.(1) in let x197 = xs.(2) in let x198 = xs.(3) in
-                    match Jit.match_atomic x195 (`Atom "be" : plTerm) with (Fail | Slow) as st -> st | Ok ->
+                    match Jit.match_atom x195 (`Atom "be" : plTerm) "be" with (Fail | Slow) as st -> st | Ok ->
                     match Jit.match_ground x196 k4 with (Fail | Slow) as st -> st | Ok ->
                     match Jit.unify_sync v0 x197 with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_atomic x198 (`Atom "main" : plTerm))
+                    Jit.match_atom x198 (`Atom "main" : plTerm) "main")
                 | `V _ as v ->
                     Jit.bind_checked (v :> plTerm) ((pl_callable "verb_form" [| (`Atom "be" : plTerm); k4; v0; (`Atom "main" : plTerm) |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "verb_form" 4 in
@@ -14885,8 +14885,8 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
               match pl_deref x199 with
                 | `CompoundN ("x", xs) when Array.length xs = 4 ->
                     (let x200 = xs.(0) in let x201 = xs.(1) in let x202 = xs.(2) in let x203 = xs.(3) in
-                    match Jit.match_atomic x200 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                    match Jit.match_atomic x201 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                    match Jit.match_atom x200 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                    match Jit.match_atom x201 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
                     let st, v11, v10 = match pl_deref x202 with
                       | `Compound2 ("neg", v11, v10) ->
                           (Ok, v11, v10)
@@ -14897,8 +14897,8 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                     let st, v12, v13, v14 = match pl_deref x203 with
                       | `CompoundN ("x", xs) when Array.length xs = 4 ->
                           (let x204 = xs.(0) in let x205 = xs.(1) in let x206 = xs.(2) in let v14 = xs.(3) in
-                          match Jit.match_atomic x204 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                          match Jit.match_atomic x205 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                          match Jit.match_atom x204 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                          match Jit.match_atom x205 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
                           let st, v12, v13 = match pl_deref x206 with
                             | `CompoundN ("predicate", xs) when Array.length xs = 3 ->
                                 (let x207 = xs.(0) in let v12 = xs.(1) in let v13 = xs.(2) in
@@ -14958,8 +14958,8 @@ and p111_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x208 = xs.(0) in let x209 = xs.(1) in let x210 = xs.(2) in let x217 = xs.(3) in
-        match Jit.match_atomic x208 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x209 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x208 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x209 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8, v9 = match pl_deref x210 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               (let x211 = xs.(0) in let x216 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
@@ -14974,7 +14974,7 @@ and p111_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                           Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_atomic x215 Jit.nil)
+                    Jit.match_nil x215)
                 | `V _ as v ->
                     Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
@@ -14987,8 +14987,8 @@ and p111_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
         let st, v10, v11, v12, v13, v14 = match pl_deref x217 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x218 = xs.(0) in let x219 = xs.(1) in let x220 = xs.(2) in let v14 = xs.(3) in
-              match Jit.match_atomic x218 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atomic x219 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x218 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x219 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
               let st, v10, v11, v12, v13 = match pl_deref x220 with
                 | `CompoundN ("verb", xs) when Array.length xs = 4 ->
                     let v10 = xs.(0) in let v11 = xs.(1) in let v12 = xs.(2) in let v13 = xs.(3) in
@@ -15038,8 +15038,8 @@ and p111_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x221 = xs.(0) in let x222 = xs.(1) in let x223 = xs.(2) in let x224 = xs.(3) in
-        match Jit.match_atomic x221 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x222 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x221 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x222 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x223 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
@@ -15051,8 +15051,8 @@ and p111_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
         let st, v12, v13, v14, v15, v16, v17 = match pl_deref x224 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x225 = xs.(0) in let x226 = xs.(1) in let x227 = xs.(2) in let v17 = xs.(3) in
-              match Jit.match_atomic x225 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atomic x226 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x225 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x226 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
               let st, v12, v13, v14, v15, v16 = match pl_deref x227 with
                 | `CompoundN ("np", xs) when Array.length xs = 7 ->
                     (let x228 = xs.(0) in let x233 = xs.(1) in let v12 = xs.(2) in let v13 = xs.(3) in let v14 = xs.(4) in let v15 = xs.(5) in let v16 = xs.(6) in
@@ -15067,7 +15067,7 @@ and p111_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
                                 Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v1 |]) :> plTerm)
                             | t -> Jit.compound_mismatch t "wh" 1 in
                           match st with (Fail | Slow) as st -> st | Ok ->
-                          Jit.match_atomic x232 Jit.nil)
+                          Jit.match_nil x232)
                       | `V _ as v ->
                           Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "np" 3 in
@@ -15210,7 +15210,7 @@ let rec p8 a0 (ctx:pl_context) cc alt =
 and p8_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p8_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: subj *)
-  match Jit.match_atomic a0 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a0 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p8_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: subj *)
@@ -15227,7 +15227,7 @@ and p8_c0_slow a0 (ctx:pl_context) cc alt =
 and p8_c1 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p8_c1_slow a0 ctx cc alt | [] ->
   (* arg 1: undef *)
-  match Jit.match_atomic a0 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a0 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p8_c1_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: undef *)
@@ -15283,7 +15283,7 @@ and p21_c0_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c0_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c0_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [rivers,are,there,?] *)
   match Jit.match_ground at k40 with
@@ -15306,7 +15306,7 @@ and p21_c1_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c1_slow a0 ctx cc alt | [] ->
   (* arg 1, head: does *)
-  match Jit.match_atomic ah (`Atom "does" : plTerm) with
+  match Jit.match_atom ah (`Atom "does" : plTerm) "does" with
   | Fail -> plFail alt | Slow -> p21_c1_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [afghanistan,border,china,?] *)
   match Jit.match_ground at k42 with
@@ -15329,7 +15329,7 @@ and p21_c2_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c2_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c2_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [is,the,capital,of,upper_volta,?] *)
   match Jit.match_ground at k44 with
@@ -15352,7 +15352,7 @@ and p21_c3_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c3_slow a0 ctx cc alt | [] ->
   (* arg 1, head: where *)
-  match Jit.match_atomic ah (`Atom "where" : plTerm) with
+  match Jit.match_atom ah (`Atom "where" : plTerm) "where" with
   | Fail -> plFail alt | Slow -> p21_c3_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [is,the,largest,country,?] *)
   match Jit.match_ground at k46 with
@@ -15375,7 +15375,7 @@ and p21_c4_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c4_slow a0 ctx cc alt | [] ->
   (* arg 1, head: which *)
-  match Jit.match_atomic ah (`Atom "which" : plTerm) with
+  match Jit.match_atom ah (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p21_c4_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [country,@,s,capital,is,london,?] *)
   match Jit.match_ground at k48 with
@@ -15398,7 +15398,7 @@ and p21_c5_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c5_slow a0 ctx cc alt | [] ->
   (* arg 1, head: which *)
-  match Jit.match_atomic ah (`Atom "which" : plTerm) with
+  match Jit.match_atom ah (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p21_c5_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [countries,are,european,?] *)
   match Jit.match_ground at k50 with
@@ -15421,7 +15421,7 @@ and p21_c6_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c6_slow a0 ctx cc alt | [] ->
   (* arg 1, head: how *)
-  match Jit.match_atomic ah (`Atom "how" : plTerm) with
+  match Jit.match_atom ah (`Atom "how" : plTerm) "how" with
   | Fail -> plFail alt | Slow -> p21_c6_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [large,is,the,smallest,american,country,?] *)
   match Jit.match_ground at k52 with
@@ -15444,7 +15444,7 @@ and p21_c7_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c7_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c7_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [is,the,ocean,that,borders,african,countries,and,that,borders,asian,countries,?] *)
   match Jit.match_ground at k54 with
@@ -15467,7 +15467,7 @@ and p21_c8_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c8_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c8_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
   match Jit.match_ground at k56 with
@@ -15490,7 +15490,7 @@ and p21_c9_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c9_slow a0 ctx cc alt | [] ->
   (* arg 1, head: which *)
-  match Jit.match_atomic ah (`Atom "which" : plTerm) with
+  match Jit.match_atom ah (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p21_c9_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [countries,are,bordered,by,two,seas,?] *)
   match Jit.match_ground at k58 with
@@ -15513,7 +15513,7 @@ and p21_c10_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c10_slow a0 ctx cc alt | [] ->
   (* arg 1, head: how *)
-  match Jit.match_atomic ah (`Atom "how" : plTerm) with
+  match Jit.match_atom ah (`Atom "how" : plTerm) "how" with
   | Fail -> plFail alt | Slow -> p21_c10_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [many,countries,does,the,danube,flow,through,?] *)
   match Jit.match_ground at k60 with
@@ -15536,7 +15536,7 @@ and p21_c11_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c11_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c11_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [is,the,total,area,of,countries,south,of,the,equator,and,not,in,australasia,?] *)
   match Jit.match_ground at k62 with
@@ -15559,7 +15559,7 @@ and p21_c12_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c12_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c12_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [is,the,average,area,of,the,countries,in,each,continent,?] *)
   match Jit.match_ground at k64 with
@@ -15582,7 +15582,7 @@ and p21_c13_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c13_slow a0 ctx cc alt | [] ->
   (* arg 1, head: is *)
-  match Jit.match_atomic ah (`Atom "is" : plTerm) with
+  match Jit.match_atom ah (`Atom "is" : plTerm) "is" with
   | Fail -> plFail alt | Slow -> p21_c13_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [there,more,than,one,country,in,each,continent,?] *)
   match Jit.match_ground at k66 with
@@ -15605,7 +15605,7 @@ and p21_c14_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c14_slow a0 ctx cc alt | [] ->
   (* arg 1, head: is *)
-  match Jit.match_atomic ah (`Atom "is" : plTerm) with
+  match Jit.match_atom ah (`Atom "is" : plTerm) "is" with
   | Fail -> plFail alt | Slow -> p21_c14_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [there,some,ocean,that,does,not,border,any,country,?] *)
   match Jit.match_ground at k68 with
@@ -15628,7 +15628,7 @@ and p21_c15_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       match !pending_wakeups with _ :: _ -> p21_c15_slow a0 ctx cc alt | [] ->
   (* arg 1, head: what *)
-  match Jit.match_atomic ah (`Atom "what" : plTerm) with
+  match Jit.match_atom ah (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p21_c15_slow a0 ctx cc alt | Ok ->
   (* arg 1, tail: [are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
   match Jit.match_ground at k70 with
@@ -15695,20 +15695,20 @@ and p27_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st, v3, v4 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x73 = xs.(0) in let x74 = xs.(1) in let x75 = xs.(2) in let x76 = xs.(3) in
-        match Jit.match_atomic x73 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x74 (`Atom "terminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x75 (`Atom "you" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x73 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x74 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x75 (`Atom "you" : plTerm) "you" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
         match pl_deref x76 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x77 = xs.(0) in let x78 = xs.(1) in let x79 = xs.(2) in let v4 = xs.(3) in
-              match Jit.match_atomic x77 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atomic x78 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x77 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x78 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
               let st, v3 = match pl_deref x79 with
                 | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
                     (let v3 = xs.(0) in let x80 = xs.(1) in let x82 = xs.(2) in let x83 = xs.(3) in
                     match Jit.match_ground x80 k81 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
                     match Jit.match_ground x82 k7 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                    ((Jit.match_atomic x83 (`Atom "main" : plTerm)), v3))
+                    ((Jit.match_atom x83 (`Atom "main" : plTerm) "main"), v3))
                 | `V _ as v ->
                     let v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "verb_form" [| v3; k81; k7; (`Atom "main" : plTerm) |]) :> plTerm); (Ok, v3)
                 | t -> (Jit.compound_mismatch t "verb_form" 4, Jit.nil) in
@@ -15807,7 +15807,7 @@ let rec p35 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p35_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p35_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: what *)
-  match Jit.match_atomic a0 (`Atom "what" : plTerm) with
+  match Jit.match_atom a0 (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p35_c0_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -15851,7 +15851,7 @@ and p35_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p35_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p35_c1_slow a0 a1 a2 a3 ctx cc alt | [] ->
   (* arg 1: which *)
-  match Jit.match_atomic a0 (`Atom "which" : plTerm) with
+  match Jit.match_atom a0 (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p35_c1_slow a0 a1 a2 a3 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -15912,10 +15912,10 @@ let rec p36 a0 a1 (ctx:pl_context) cc alt =
 and p36_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p36_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: what *)
-  match Jit.match_atomic a0 (`Atom "what" : plTerm) with
+  match Jit.match_atom a0 (`Atom "what" : plTerm) "what" with
   | Fail -> plFail alt | Slow -> p36_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p36_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: what *)
@@ -15923,7 +15923,7 @@ and p36_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p36_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p36_c0_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15935,10 +15935,10 @@ and p36_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p36_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: which *)
-  match Jit.match_atomic a0 (`Atom "which" : plTerm) with
+  match Jit.match_atom a0 (`Atom "which" : plTerm) "which" with
   | Fail -> plFail alt | Slow -> p36_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p36_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: which *)
@@ -15946,7 +15946,7 @@ and p36_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p36_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: undef *)
-  match Jit.match_atomic a1 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a1 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p36_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15958,10 +15958,10 @@ and p36_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p36_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: who *)
-  match Jit.match_atomic a0 (`Atom "who" : plTerm) with
+  match Jit.match_atom a0 (`Atom "who" : plTerm) "who" with
   | Fail -> plFail alt | Slow -> p36_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: subj *)
-  match Jit.match_atomic a1 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a1 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p36_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: who *)
@@ -15969,7 +15969,7 @@ and p36_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p36_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: subj *)
-  match Jit.match_atomic a1 (`Atom "subj" : plTerm) with
+  match Jit.match_atom a1 (`Atom "subj" : plTerm) "subj" with
   | Fail -> plFail alt | Slow -> p36_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15981,10 +15981,10 @@ and p36_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c3 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p36_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: whom *)
-  match Jit.match_atomic a0 (`Atom "whom" : plTerm) with
+  match Jit.match_atom a0 (`Atom "whom" : plTerm) "whom" with
   | Fail -> plFail alt | Slow -> p36_c3_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: compl *)
-  match Jit.match_atomic a1 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p36_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: whom *)
@@ -15992,7 +15992,7 @@ and p36_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p36_c3_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: compl *)
-  match Jit.match_atomic a1 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a1 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p36_c3_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -16075,8 +16075,8 @@ and p109_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6, v7, v8, v10, v9, v11 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x175 = xs.(0) in let x176 = xs.(1) in let x177 = xs.(2) in let x178 = xs.(3) in
-        match Jit.match_atomic x175 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x176 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x175 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x176 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v5, v6, v7, v8 = match pl_deref x177 with
           | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in
@@ -16088,8 +16088,8 @@ and p109_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
         let st, v10, v9, v11 = match pl_deref x178 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
               (let x179 = xs.(0) in let x180 = xs.(1) in let x181 = xs.(2) in let v11 = xs.(3) in
-              match Jit.match_atomic x179 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atomic x180 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x179 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x180 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
               let st, v10, v9 = match pl_deref x181 with
                 | `Compound2 ("neg", v10, v9) ->
                     (Ok, v10, v9)
@@ -16194,7 +16194,7 @@ and p129_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k238 with
   | Fail -> plFail alt | Slow -> p129_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: place *)
-  match Jit.match_atomic a1 (`Atom "place" : plTerm) with
+  match Jit.match_atom a1 (`Atom "place" : plTerm) "place" with
   | Fail -> plFail alt | Slow -> p129_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -16222,7 +16222,7 @@ and p129_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k239 with
   | Fail -> plFail alt | Slow -> p129_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 2: time *)
-  match Jit.match_atomic a1 (`Atom "time" : plTerm) with
+  match Jit.match_atom a1 (`Atom "time" : plTerm) "time" with
   | Fail -> plFail alt | Slow -> p129_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   (* arg 3: V0 *)
   let v0 = a2 in
@@ -16262,12 +16262,12 @@ and p55_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: plu *)
-  match Jit.match_atomic a1 (`Atom "plu" : plTerm) with
+  match Jit.match_atom a1 (`Atom "plu" : plTerm) "plu" with
   | Fail -> plFail alt | Slow -> p55_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt | Ok ->
   (* arg 3: quant(same,wh(V0)) *)
   let st = match pl_deref a2 with
     | `Compound2 ("quant", x106, x107) ->
-        (match Jit.match_atomic x106 (`Atom "same" : plTerm) with (Fail | Slow) as st -> st | Ok ->
+        (match Jit.match_atom x106 (`Atom "same" : plTerm) "same" with (Fail | Slow) as st -> st | Ok ->
         match pl_deref x107 with
           | `Compound1 ("wh", x108) ->
               (Jit.unify_sync v0 x108)
@@ -16361,13 +16361,13 @@ and p49_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let st, v5, v6 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x98 = xs.(0) in let x99 = xs.(1) in let x100 = xs.(2) in let v6 = xs.(3) in
-        match Jit.match_atomic x98 (`Atom "nogap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x99 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x98 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x99 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
         let st, v5 = match pl_deref x100 with
           | `CompoundN ("det", xs) when Array.length xs = 3 ->
               (let v5 = xs.(0) in let x101 = xs.(1) in let x102 = xs.(2) in
               match Jit.unify_sync v1 x101 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              ((Jit.match_atomic x102 (`Atom "def" : plTerm)), v5))
+              ((Jit.match_atom x102 (`Atom "def" : plTerm) "def"), v5))
           | `V _ as v ->
               let v5 = plFreshVar () in (Jit.bind_checked (v :> plTerm) ((pl_callable "det" [| v5; v1; (`Atom "def" : plTerm) |]) :> plTerm), v5)
           | t -> (Jit.compound_mismatch t "det" 3, Jit.nil) in
@@ -16409,7 +16409,7 @@ and p137_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
     | `Compound2 ("+", x271, v1) ->
-        (((Jit.match_atomic x271 (`Int (Z.of_int (3)) : plTerm)), v1))
+        (((Jit.match_small_int x271 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -16442,7 +16442,7 @@ and p137_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
     | `Compound2 ("+", x272, v1) ->
-        (((Jit.match_atomic x272 (`Int (Z.of_int (3)) : plTerm)), v1))
+        (((Jit.match_small_int x272 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -16529,7 +16529,7 @@ and p145_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: undef *)
-  match Jit.match_atomic a3 (`Atom "undef" : plTerm) with
+  match Jit.match_atom a3 (`Atom "undef" : plTerm) "undef" with
   | Fail -> plFail alt | Slow -> p145_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 5: V3 *)
   let v3 = a4 in
@@ -16563,7 +16563,7 @@ and p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
     | `Compound2 ("+", x300, v1) ->
-        (((Jit.match_atomic x300 (`Int (Z.of_int (3)) : plTerm)), v1))
+        (((Jit.match_small_int x300 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -16575,7 +16575,7 @@ and p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
         (let x301 = xs.(0) in let x304 = xs.(1) in let x306 = xs.(2) in
         let st = match pl_deref x301 with
           | `Compound2 ("+", x302, x303) ->
-              (match Jit.match_atomic x302 (`Int (Z.of_int (3)) : plTerm) with (Fail | Slow) as st -> st | Ok ->
+              (match Jit.match_small_int x302 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with (Fail | Slow) as st -> st | Ok ->
               Jit.unify_sync v1 x303)
           | `V _ as v ->
               Jit.bind_checked (v :> plTerm) ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm)
@@ -16588,7 +16588,7 @@ and p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
               Jit.bind_checked (v :> plTerm) ((pl_callable "wh" [| v0 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "wh" 1 in
         match st with (Fail | Slow) as st -> st | Ok ->
-        Jit.match_atomic x306 Jit.nil)
+        Jit.match_nil x306)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); ((pl_callable "wh" [| v0 |]) :> plTerm); Jit.nil |]) :> plTerm)
     | t -> Jit.compound_mismatch t "np" 3 in
@@ -16651,8 +16651,8 @@ and p133_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let st, v7, v8, v9, v10, v11, v12 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x241 = xs.(0) in let x242 = xs.(1) in let x243 = xs.(2) in let v12 = xs.(3) in
-        match Jit.match_atomic x241 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x242 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x241 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x242 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v7, v8, v9, v10, v11 = match pl_deref x243 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               (let v7 = xs.(0) in let x244 = xs.(1) in let x245 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
@@ -16688,7 +16688,7 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  match Jit.match_atomic a2 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a2 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p133_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -16702,8 +16702,8 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let st, v7, v6, v8, v9, v10 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x246 = xs.(0) in let x247 = xs.(1) in let x248 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atomic x246 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x247 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x246 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x247 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v7, v6, v8, v9 = match pl_deref x248 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
               (let x249 = xs.(0) in let x250 = xs.(1) in let v8 = xs.(2) in let v9 = xs.(3) in
@@ -16714,7 +16714,7 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
                     let v7 = plFreshVar () and v6 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| v7; v6 |]) :> plTerm); (Ok, v7, v6)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_atomic x250 (`Atom "compl" : plTerm)), v7, v6, v8, v9))
+              ((Jit.match_atom x250 (`Atom "compl" : plTerm) "compl"), v7, v6, v8, v9))
           | `V _ as v ->
               let v7 = plFreshVar () and v6 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| ((pl_callable "pp" [| v7; v6 |]) :> plTerm); (`Atom "compl" : plTerm); v8; v9 |]) :> plTerm); (Ok, v7, v6, v8, v9)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -16750,7 +16750,7 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  match Jit.match_atomic a2 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a2 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p133_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -16764,8 +16764,8 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let st, v7, v6, v8, v9, v10 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x251 = xs.(0) in let x252 = xs.(1) in let x253 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atomic x251 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x252 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x251 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x252 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v7, v6, v8, v9 = match pl_deref x253 with
           | `CompoundN ("adv_phrase", xs) when Array.length xs = 3 ->
               (let x254 = xs.(0) in let v8 = xs.(1) in let v9 = xs.(2) in
@@ -16785,12 +16785,12 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
                                       Jit.bind_checked (v :> plTerm) ((pl_callable "int_det" [| v0 |]) :> plTerm)
                                   | t -> Jit.compound_mismatch t "int_det" 1 in
                                 match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                                ((Jit.match_atomic x260 Jit.nil), v6))
+                                ((Jit.match_nil x260), v6))
                             | `V _ as v ->
                                 let v6 = plFreshVar () in (Jit.bind_checked (v :> plTerm) ((pl_callable "np_head" [| ((pl_callable "int_det" [| v0 |]) :> plTerm); Jit.nil; v6 |]) :> plTerm), v6)
                             | t -> (Jit.compound_mismatch t "np_head" 3, Jit.nil) in
                           match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                          ((Jit.match_atomic x261 Jit.nil), v6))
+                          ((Jit.match_nil x261), v6))
                       | `V _ as v ->
                           let v6 = plFreshVar () in (Jit.bind_checked (v :> plTerm) ((pl_callable "np" [| v1; ((pl_callable "np_head" [| ((pl_callable "int_det" [| v0 |]) :> plTerm); Jit.nil; v6 |]) :> plTerm); Jit.nil |]) :> plTerm), v6)
                       | t -> (Jit.compound_mismatch t "np" 3, Jit.nil) in
@@ -16831,7 +16831,7 @@ and p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  match Jit.match_atomic a2 (`Atom "compl" : plTerm) with
+  match Jit.match_atom a2 (`Atom "compl" : plTerm) "compl" with
   | Fail -> plFail alt | Slow -> p133_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -16845,12 +16845,12 @@ and p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let st, v6, v7, v8 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x262 = xs.(0) in let x263 = xs.(1) in let x264 = xs.(2) in let v8 = xs.(3) in
-        match Jit.match_atomic x262 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x263 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x262 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x263 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v6, v7 = match pl_deref x264 with
           | `CompoundN ("predicate", xs) when Array.length xs = 3 ->
               (let x265 = xs.(0) in let x266 = xs.(1) in let v7 = xs.(2) in
-              match Jit.match_atomic x265 (`Atom "adj" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x265 (`Atom "adj" : plTerm) "adj" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
               let st, v6 = match pl_deref x266 with
                 | `Compound2 ("value", v6, x267) ->
                     (((match pl_deref x267 with
@@ -17035,7 +17035,7 @@ let rec p65 a0 a1 (ctx:pl_context) cc alt =
 and p65_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p65_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: '.' *)
-  match Jit.match_atomic a0 (`Atom "." : plTerm) with
+  match Jit.match_atom a0 (`Atom "." : plTerm) "." with
   | Fail -> plFail alt | Slow -> p65_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
@@ -17057,10 +17057,10 @@ and p65_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p65_c1 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p65_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: ? *)
-  match Jit.match_atomic a0 (`Atom "?" : plTerm) with
+  match Jit.match_atom a0 (`Atom "?" : plTerm) "?" with
   | Fail -> plFail alt | Slow -> p65_c1_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: ? *)
-  match Jit.match_atomic a1 (`Atom "?" : plTerm) with
+  match Jit.match_atom a1 (`Atom "?" : plTerm) "?" with
   | Fail -> plFail alt | Slow -> p65_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ? *)
@@ -17068,7 +17068,7 @@ and p65_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p65_c1_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: ? *)
-  match Jit.match_atomic a1 (`Atom "?" : plTerm) with
+  match Jit.match_atom a1 (`Atom "?" : plTerm) "?" with
   | Fail -> plFail alt | Slow -> p65_c1_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -17080,10 +17080,10 @@ and p65_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p65_c2 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p65_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: ! *)
-  match Jit.match_atomic a0 (`Atom "!" : plTerm) with
+  match Jit.match_atom a0 (`Atom "!" : plTerm) "!" with
   | Fail -> plFail alt | Slow -> p65_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: ! *)
-  match Jit.match_atomic a1 (`Atom "!" : plTerm) with
+  match Jit.match_atom a1 (`Atom "!" : plTerm) "!" with
   | Fail -> plFail alt | Slow -> p65_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: ! *)
@@ -17091,7 +17091,7 @@ and p65_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p65_c2_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: ! *)
-  match Jit.match_atomic a1 (`Atom "!" : plTerm) with
+  match Jit.match_atom a1 (`Atom "!" : plTerm) "!" with
   | Fail -> plFail alt | Slow -> p65_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -17211,12 +17211,12 @@ and p98_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let st, v3, v4, v5, v6 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
         (let x161 = xs.(0) in let x162 = xs.(1) in let x163 = xs.(2) in let v6 = xs.(3) in
-        match Jit.match_atomic x161 (`Atom "gap" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atomic x162 (`Atom "nonterminal" : plTerm) with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x161 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x162 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
         let st, v3, v4, v5 = match pl_deref x163 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
               (let v3 = xs.(0) in let x164 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
-              ((Jit.match_atomic x164 (`Atom "compl" : plTerm)), v3, v4, v5))
+              ((Jit.match_atom x164 (`Atom "compl" : plTerm) "compl"), v3, v4, v5))
           | `V _ as v ->
               let v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "pp" [| v3; (`Atom "compl" : plTerm); v4; v5 |]) :> plTerm); (Ok, v3, v4, v5)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -17897,7 +17897,7 @@ and p135_c0 a0 (ctx:pl_context) cc alt =
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
         (let v0 = xs.(0) in let v1 = xs.(1) in let x269 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atomic x269 (`Int (Z.of_int (1)) : plTerm)), v0, v1, v2))
+        ((Jit.match_small_int x269 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -17909,8 +17909,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in 
   Jit.unify a0 ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "9af0096703c399686c125ee8e53d65c2" (fun () ->
-  let batch = "9af0096703c399686c125ee8e53d65c2" in
+let () = Jit.register "db03643cb065edc4efab2037340ca912" (fun () ->
+  let batch = "db03643cb065edc4efab2037340ca912" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

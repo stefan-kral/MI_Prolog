@@ -326,7 +326,7 @@ and p2_c0 a0 (ctx:pl_context) cc alt =
                                       let v15 = plFreshVar () and v16 = plFreshVar () and v17 = plFreshVar () and v18 = plFreshVar () and v19 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm); (Ok, v15, v16, v17, v18, v19)
                                   | t -> (Jit.compound_mismatch t "house" 5, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                 match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                                ((Jit.match_atomic t20 Jit.nil), v15, v16, v17, v18, v19))
+                                ((Jit.match_nil t20), v15, v16, v17, v18, v19))
                             | `V _ as v ->
                                 let v15 = plFreshVar () and v16 = plFreshVar () and v17 = plFreshVar () and v18 = plFreshVar () and v19 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil); (Ok, v15, v16, v17, v18, v19)
                             | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
@@ -413,7 +413,7 @@ and p2_c0_k a0 ah at (ctx:pl_context) cc alt =
                                 let v15 = plFreshVar () and v16 = plFreshVar () and v17 = plFreshVar () and v18 = plFreshVar () and v19 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm); (Ok, v15, v16, v17, v18, v19)
                             | t -> (Jit.compound_mismatch t "house" 5, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                           match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                          ((Jit.match_atomic t28 Jit.nil), v15, v16, v17, v18, v19))
+                          ((Jit.match_nil t28), v15, v16, v17, v18, v19))
                       | `V _ as v ->
                           let v15 = plFreshVar () and v16 = plFreshVar () and v17 = plFreshVar () and v18 = plFreshVar () and v19 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil); (Ok, v15, v16, v17, v18, v19)
                       | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
@@ -441,8 +441,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
   let v20 = plFreshVar () in let v21 = plFreshVar () in let v22 = plFreshVar () in let v23 = plFreshVar () in let v24 = plFreshVar () in let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in let v5 = plFreshVar () in let v6 = plFreshVar () in let v7 = plFreshVar () in let v8 = plFreshVar () in let v9 = plFreshVar () in let v10 = plFreshVar () in let v11 = plFreshVar () in let v12 = plFreshVar () in let v13 = plFreshVar () in let v14 = plFreshVar () in let v15 = plFreshVar () in let v16 = plFreshVar () in let v17 = plFreshVar () in let v18 = plFreshVar () in let v19 = plFreshVar () in 
   Jit.unify a0 (Jit.cons ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil))))) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "a102113954361f773ab7710baa25fda5" (fun () ->
-  let batch = "a102113954361f773ab7710baa25fda5" in
+let () = Jit.register "b0a2446e87370bb6847f161d03f686c9" (fun () ->
+  let batch = "b0a2446e87370bb6847f161d03f686c9" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

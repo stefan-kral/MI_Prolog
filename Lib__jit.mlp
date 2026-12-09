@@ -135,6 +135,29 @@ let[@inline] match_atomic (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
   | `V _ as v -> bind_plain (v :> plTerm) c; Ok
   | t         -> atomic_status t c
+(* the same for the common constants, without plIdenticalTo (a full
+   plTermCompare): [] has one representation (an empty `Chrs is never
+   built: mk_chrs_raw), an atom compares by its name, an integer that fits
+   an int by identity (Zarith keeps such values as that immediate, so a big
+   one never equals it).  c is the constant as a term, for binding. *)
+let[@inline] match_nil (e:plTerm) : Status.t =
+  match pl_deref e with
+  | `Nil _           -> Ok
+  | `V _ as v        -> bind_plain (v :> plTerm) plNIL; Ok
+  | `AV _ | `Mut _   -> Slow
+  | _                -> Fail
+let[@inline] match_atom (e:plTerm) (c:plTerm) (s:string) : Status.t =
+  match pl_deref e with
+  | `Atom a          -> if a == s || Stdlib.String.equal a s then Ok else Fail
+  | `V _ as v        -> bind_plain (v :> plTerm) c; Ok
+  | `AV _ | `Mut _   -> Slow
+  | _                -> Fail
+let[@inline] match_small_int (e:plTerm) (c:plTerm) (z:Z.t) : Status.t =
+  match pl_deref e with
+  | `Int y           -> if y == z then Ok else Fail
+  | `V _ as v        -> bind_plain (v :> plTerm) c; Ok
+  | `AV _ | `Mut _   -> Slow
+  | _                -> Fail
 let[@inline] match_ground (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
   | `V _ as v -> bind_plain (v :> plTerm) c; Ok
@@ -728,6 +751,10 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
     if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync %s %s" (vname i) e, [])
     else (Stdlib.Hashtbl.replace bound i (); Alias i)
   end else match p with
+  | `Nil _ -> Step (Printf.sprintf "Jit.match_nil %s" e, [])
+  | `Atom s -> Step (Printf.sprintf "Jit.match_atom %s %s %S" e (build g (fun _ -> assert false) p) s, [])
+  | `Int z when Z.fits_int z && Z.to_int z <> min_int ->
+     Step (Printf.sprintf "Jit.match_small_int %s %s %s" e (build g (fun _ -> assert false) p) (z_const g z), [])
   | `Nil _ | `Atom _ | `Int _ | `Float _ ->
      Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)

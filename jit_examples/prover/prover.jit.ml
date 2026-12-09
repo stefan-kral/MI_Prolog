@@ -157,7 +157,7 @@ and p2_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 5: V4 *)
   let v4 = a4 in
   (* arg 6: refuted *)
-  match Jit.match_atomic a5 (`Atom "refuted" : plTerm) with
+  match Jit.match_atom a5 (`Atom "refuted" : plTerm) "refuted" with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
   p2_c0_body v0 v1 v2 v3 v4 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -413,10 +413,10 @@ and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: refuted *)
-  match Jit.match_atomic a1 (`Atom "refuted" : plTerm) with
+  match Jit.match_atom a1 (`Atom "refuted" : plTerm) "refuted" with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: refuted *)
-  match Jit.match_atomic a2 (`Atom "refuted" : plTerm) with
+  match Jit.match_atom a2 (`Atom "refuted" : plTerm) "refuted" with
   | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   p5_c0_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -451,7 +451,7 @@ and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: refuted *)
-  match Jit.match_atomic a2 (`Atom "refuted" : plTerm) with
+  match Jit.match_atom a2 (`Atom "refuted" : plTerm) "refuted" with
   | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   p5_c1_body v1 v0 v2 v3 v4 v5 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -729,7 +729,7 @@ and p8 a0 (ctx:pl_context) cc alt =
 and p8_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p8_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: refuted *)
-  match Jit.match_atomic a0 (`Atom "refuted" : plTerm) with
+  match Jit.match_atom a0 (`Atom "refuted" : plTerm) "refuted" with
   | Fail -> plFail alt | Slow -> p8_c0_slow a0 ctx cc alt | Ok ->
   p8_c0_body ctx cc alt
 (* fast path, the first argument known from the index: refuted *)
@@ -854,7 +854,7 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 1 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
@@ -883,7 +883,7 @@ and p1_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c1_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 2 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (2)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
   | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: +a *)
   match Jit.match_ground a1 k4 with
@@ -912,7 +912,7 @@ and p1_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c2_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 3 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (3)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
   | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
@@ -941,7 +941,7 @@ and p1_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c3_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 4 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (4)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (4)) : plTerm) (Z.of_int (4)) with
   | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a& -a *)
   match Jit.match_ground a1 k5 with
@@ -970,7 +970,7 @@ and p1_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c4_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 5 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (5)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (5)) : plTerm) (Z.of_int (5)) with
   | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
@@ -999,7 +999,7 @@ and p1_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c5_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 6 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (6)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (6)) : plTerm) (Z.of_int (6)) with
   | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a& -b *)
   match Jit.match_ground a1 k8 with
@@ -1028,7 +1028,7 @@ and p1_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c6 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c6_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 7 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (7)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (7)) : plTerm) (Z.of_int (7)) with
   | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
@@ -1057,7 +1057,7 @@ and p1_c6_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c7 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c7_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 8 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (8)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (8)) : plTerm) (Z.of_int (8)) with
   | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a# -b# +c *)
   match Jit.match_ground a1 k11 with
@@ -1086,7 +1086,7 @@ and p1_c7_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c8 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c8_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 9 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (9)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (9)) : plTerm) (Z.of_int (9)) with
   | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: -a# +b *)
   match Jit.match_ground a1 k13 with
@@ -1115,7 +1115,7 @@ and p1_c8_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c9 a0 a1 a2 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c9_slow a0 a1 a2 ctx cc alt | [] ->
   (* arg 1: 10 *)
-  match Jit.match_atomic a0 (`Int (Z.of_int (10)) : plTerm) with
+  match Jit.match_small_int a0 (`Int (Z.of_int (10)) : plTerm) (Z.of_int (10)) with
   | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 2: (-a# +c)&(-b# +c) *)
   match Jit.match_ground a1 k15 with
@@ -1231,8 +1231,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "2a14fb365fb19149cd8314d583168158" (fun () ->
-  let batch = "2a14fb365fb19149cd8314d583168158" in
+let () = Jit.register "e0c8648ce86b71bd7395b95701245517" (fun () ->
+  let batch = "e0c8648ce86b71bd7395b95701245517" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

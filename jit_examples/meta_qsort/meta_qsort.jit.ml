@@ -31,7 +31,7 @@ let rec p2 a0 a1 (ctx:pl_context) cc alt =
 and p2_c0 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: qsort *)
-  match Jit.match_atomic a0 (`Atom "qsort" : plTerm) with
+  match Jit.match_atom a0 (`Atom "qsort" : plTerm) "qsort" with
   | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: qsort([27,74,17,33,94,18,46,83,65,2,32,53,28,85,99,47,28,82,6,11,55,29,39,81,90,37,10,0,66,51,7,21,85,27,31,63,75,4,95,99,11,28,61,74,18,92,40,53,59,8],V0,[]) *)
   let st, v0 = ((* jit: qsort([27,74,17,33,94,18,46,83,65,2,32,53,28,85,99,47,28 ... => unify_sync -- head subterm of more than 40 nodes (jit_big_head) *)
@@ -139,7 +139,7 @@ and p2_c2 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a0 with
     | `CompoundN ("qsort", xs) when Array.length xs = 3 ->
         (let x19 = xs.(0) in let v0 = xs.(1) in let x20 = xs.(2) in
-        match Jit.match_atomic x19 Jit.nil with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_nil x19 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
         ((Jit.unify_sync v0 x20), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "qsort" [| Jit.nil; v0; v0 |]) :> plTerm); (Ok, v0)
@@ -147,7 +147,7 @@ and p2_c2 a0 a1 (ctx:pl_context) cc alt =
   match st with
   | Fail -> plFail alt | Slow -> p2_c2_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: true *)
-  match Jit.match_atomic a1 (`Atom "true" : plTerm) with
+  match Jit.match_atom a1 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p2_c2_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -199,7 +199,7 @@ and p2_c3 a0 a1 (ctx:pl_context) cc alt =
         match st with (Fail | Slow) as st -> st | Ok ->
         match pl_deref x27 with
           | `Compound2 (",", x28, x29) ->
-              (match Jit.match_atomic x28 (`Atom "!" : plTerm) with (Fail | Slow) as st -> st | Ok ->
+              (match Jit.match_atom x28 (`Atom "!" : plTerm) "!" with (Fail | Slow) as st -> st | Ok ->
               match pl_deref x29 with
                 | `CompoundN ("partition", xs) when Array.length xs = 4 ->
                     (let x30 = xs.(0) in let x31 = xs.(1) in let x32 = xs.(2) in let x33 = xs.(3) in
@@ -282,16 +282,16 @@ and p2_c5 a0 a1 (ctx:pl_context) cc alt =
   let st, v0 = match pl_deref a0 with
     | `CompoundN ("partition", xs) when Array.length xs = 4 ->
         (let x41 = xs.(0) in let v0 = xs.(1) in let x42 = xs.(2) in let x43 = xs.(3) in
-        match Jit.match_atomic x41 Jit.nil with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atomic x42 Jit.nil with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atomic x43 Jit.nil), v0))
+        match Jit.match_nil x41 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_nil x42 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        ((Jit.match_nil x43), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "partition" [| Jit.nil; v0; Jit.nil; Jit.nil |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "partition" 4, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> p2_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: true *)
-  match Jit.match_atomic a1 (`Atom "true" : plTerm) with
+  match Jit.match_atom a1 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p2_c5_slow a0 a1 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -320,7 +320,7 @@ let rec p4 a0 (ctx:pl_context) cc alt =
 and p4_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p4_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: true *)
-  match Jit.match_atomic a0 (`Atom "true" : plTerm) with
+  match Jit.match_atom a0 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p4_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: true *)
@@ -372,7 +372,7 @@ let rec p6 a0 (ctx:pl_context) cc alt =
 and p6_c0 a0 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p6_c0_slow a0 ctx cc alt | [] ->
   (* arg 1: true *)
-  match Jit.match_atomic a0 (`Atom "true" : plTerm) with
+  match Jit.match_atom a0 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p6_c0_slow a0 ctx cc alt | Ok ->
   cc alt
 (* fast path, the first argument known from the index: true *)
@@ -611,10 +611,10 @@ and p1_c4_body v1 v0 (ctx:pl_context) cc alt =
 and p1_c5 a0 a1 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p1_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 1: ! *)
-  match Jit.match_atomic a0 (`Atom "!" : plTerm) with
+  match Jit.match_atom a0 (`Atom "!" : plTerm) "!" with
   | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 ctx cc alt | Ok ->
   (* arg 2: true *)
-  match Jit.match_atomic a1 (`Atom "true" : plTerm) with
+  match Jit.match_atom a1 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 ctx cc alt | Ok ->
   p1_c5_body ctx cc alt
 (* fast path, the first argument known from the index: ! *)
@@ -622,7 +622,7 @@ and p1_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       match !pending_wakeups with _ :: _ -> p1_c5_slow a0 a1 ctx cc alt | [] ->
   (* arg 2: true *)
-  match Jit.match_atomic a1 (`Atom "true" : plTerm) with
+  match Jit.match_atom a1 (`Atom "true" : plTerm) "true" with
   | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 ctx cc alt | Ok ->
   p1_c5_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -874,8 +874,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "5e7dabd6d28bda34b4dbb14f23c20137" (fun () ->
-  let batch = "5e7dabd6d28bda34b4dbb14f23c20137" in
+let () = Jit.register "6f5b63096faf01c78d21e2ea9b133edf" (fun () ->
+  let batch = "6f5b63096faf01c78d21e2ea9b133edf" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

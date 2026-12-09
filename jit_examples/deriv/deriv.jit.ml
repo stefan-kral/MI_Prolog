@@ -213,7 +213,7 @@ and p4_c3 a0 a1 a2 (ctx:pl_context) cc alt =
         ((match pl_deref x14 with
           | `Compound2 ("^", x15, x16) ->
               (match Jit.unify_sync v0 x15 with (Fail | Slow) as st -> st | Ok ->
-              Jit.match_atomic x16 (`Int (Z.of_int (2)) : plTerm))
+              Jit.match_small_int x16 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)))
           | `V _ as v ->
               Jit.bind_checked (v :> plTerm) ((pl_callable "^" [| v0; (`Int (Z.of_int (2)) : plTerm) |]) :> plTerm)
           | t -> Jit.compound_mismatch t "^" 2), v4, v3))
@@ -423,7 +423,7 @@ and p4_c8 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> p4_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   (* arg 3: 1 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (1)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
   | Fail -> plFail alt | Slow -> p4_c8_slow a0 a1 a2 ctx cc alt | Ok ->
   p4_c8_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -443,7 +443,7 @@ and p4_c9 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: 0 *)
-  match Jit.match_atomic a2 (`Int (Z.of_int (0)) : plTerm) with
+  match Jit.match_small_int a2 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0)) with
   | Fail -> plFail alt | Slow -> p4_c9_slow a0 a1 a2 ctx cc alt | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -631,8 +631,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "1bb2848c3efb078e1a1ac9faeb8ad848" (fun () ->
-  let batch = "1bb2848c3efb078e1a1ac9faeb8ad848" in
+let () = Jit.register "72c75b40bae4c96bd472c37ecf45a23d" (fun () ->
+  let batch = "72c75b40bae4c96bd472c37ecf45a23d" in
   Jit.install batch "user" "divide10" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "times10" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);
