@@ -227,6 +227,7 @@ SEMIDET(ground,1)
 
 SEMIDET(acyclic_term,1)
 SEMIDET(cyclic_term,1)
+SEMIDET(callable,1)
 
 SEMIDET(current_char_conversion,2)
 

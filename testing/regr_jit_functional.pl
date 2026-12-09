@@ -216,3 +216,8 @@ ctx(G, C) :- catch(G, error(_, C0), true), C0 == C.
 :- try(tfun(X, R), T), T = ok(_).
 :- thash(f(a, 1), H1), thash(f(a, 1), H2), integer(H1), H1 == H2.
 :- thash(f(a, 1), H), thash_bound(f(a, 1), H), \+ thash_bound(f(a, 1), foo).
+
+% callable/1 (was not registered); jitted: an inline test
+ct(X) :- callable(X), true.
+:- ct(foo), ct(f(x)), ct([a]), ct((a :- b)), \+ ct(3), \+ ct(1.5), \+ ct(_).
+:- callable(foo), \+ callable(7).
