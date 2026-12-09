@@ -589,6 +589,33 @@ let [@inline] z_mul a b =
     then (Obj.magic (x * y) : Z.t) else Z.mul a b                    (* |x*y| < 2^60 *)
   else Z.mul a b
 
+(* division of two immediates as ints; a zero divisor and min_int / -1 (the
+   one overflow) go to Zarith (which raises Division_by_zero for the first).
+   OCaml's / truncates (= Z.div, Prolog's //) and its mod takes the sign of
+   the dividend (= Z.rem, rem); floor division (Z.fdiv, div) and mod (sign
+   of the divisor) correct by one where the signs differ. *)
+let [@inline always] z_div_small_ok a b =
+  both_z_fit_int a b && unsafe__int_of_z b <> 0
+  && (unsafe__int_of_z b <> -1 || unsafe__int_of_z a <> min_int)
+let [@inline] z_tdiv a b =                                            (* // *)
+  if z_div_small_ok a b then (Obj.magic (unsafe__int_of_z a / unsafe__int_of_z b) : Z.t)
+  else Z.div a b
+let [@inline] z_trem a b =                                            (* rem *)
+  if z_div_small_ok a b then (Obj.magic (unsafe__int_of_z a mod unsafe__int_of_z b) : Z.t)
+  else Z.rem a b
+let [@inline] z_floordiv a b =                                        (* div *)
+  if z_div_small_ok a b then begin
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
+    let q = x / y and r = x mod y in
+    (Obj.magic (if r <> 0 && (r < 0) <> (y < 0) then q - 1 else q) : Z.t)
+  end else Z.fdiv a b
+let [@inline] z_floormod a b =                                        (* mod *)
+  if z_div_small_ok a b then begin
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
+    let r = x mod y in
+    (Obj.magic (if r <> 0 && (r < 0) <> (y < 0) then r + y else r) : Z.t)
+  end else Z.(sub a (mul (fdiv a b) b))
+
 (* `z_fits_byte` saves a few instructions by exploiting that 0x00-0xff can't be pointers *)
 let [@inline always] z_fits_byte z = unsafe__int_of_z z land -256 = 0
 
@@ -6441,9 +6468,14 @@ end = struct
 	    	         else plThrow__error__resource_error__memory ~me)
 
   #define X(op)   let CONCAT(z_,op) x y ~me:_ = Z.op x y;;
-    X(div) X(fdiv) X(logand) X(logor) X(logxor) X(rem) X(lcm) X(gcd)
+    X(logand) X(logor) X(logxor) X(lcm) X(gcd)
   #undef X
-  let z_mod x y ~me:_ = Z.(sub x (mul (fdiv x y) y))
+  (* small cases inline (z_tdiv, ... above); a zero divisor raises
+     Division_by_zero in Zarith, plArithFun_integer makes it the error *)
+  let z_div  x y ~me:_ = z_tdiv x y
+  let z_fdiv x y ~me:_ = z_floordiv x y
+  let z_rem  x y ~me:_ = z_trem x y
+  let z_mod  x y ~me:_ = z_floormod x y
 
   let f_log  x = if                x <= 0.0     then nan else x |> log
   let f_sign x = if classify_float x == FP_zero then 0.0 else x |> copysign 1.0
@@ -6539,6 +6571,11 @@ end = struct
   #define FI(fzFUN)       plArithFun_2fi ~me (Z.fzFUN) (Float.fzFUN) x y
   #define F(fFUN)         plArithFun_2f  ~me           (Float.fFUN)  x y
   #define I(iFUN)         plArithFun_2i  ~me     iFUN                x y
+  (* //, div, rem, mod: two immediates with a nonzero divisor without the
+     exception handler of plArithFun_integer *)
+  #define D(zFUN,iFUN)    (match x, y with                                         \
+                           | `Int a, `Int b when z_div_small_ok a b -> plNUM_of_z (zFUN a b) \
+                           | _ -> plArithFun_2i ~me iFUN x y)
 
   (* the evaluable functors: ONE definition each.  op1_fn/op2_fn give the
      function of a name (for an unknown name: one that raises the
@@ -6566,9 +6603,9 @@ end = struct
     | "atan2" -> (fun ~me x y -> F(atan2)) | "+" -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
     | "xor" -> (fun ~me x y -> I(z_logxor)) | "-" -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
     | "max" -> (fun ~me x y -> FI(max)) | "min" -> (fun ~me x y -> FI(min))
-    | "//" -> (fun ~me x y -> I(z_div)) | "div" -> (fun ~me x y -> I(z_fdiv))
+    | "//" -> (fun ~me x y -> D(z_tdiv,z_div)) | "div" -> (fun ~me x y -> D(z_floordiv,z_fdiv))
     | "gcd" -> (fun ~me x y -> I(z_gcd)) | "lcm" -> (fun ~me x y -> I(z_lcm))
-    | "mod" -> (fun ~me x y -> I(z_mod)) | "rem" -> (fun ~me x y -> I(z_rem))
+    | "mod" -> (fun ~me x y -> D(z_floormod,z_mod)) | "rem" -> (fun ~me x y -> D(z_trem,z_rem))
     | "*" -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y) | "<<" -> (fun ~me x y -> I(z_shl))
     | ">>" -> (fun ~me x y -> I(z_shr)) | "/\\" -> (fun ~me x y -> I(z_logand))
     | "\\/" -> (fun ~me x y -> I(z_logor)) | "^" -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
@@ -6688,6 +6725,7 @@ end = struct
   #undef F_F
   #undef FI
   #undef I
+  #undef D
   #undef F
 
   let pl0_TEST_2 ~me p (test:(int -> int -> bool)) q =

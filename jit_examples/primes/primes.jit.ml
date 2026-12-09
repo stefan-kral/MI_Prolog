@@ -88,9 +88,11 @@ and p2_c1_body v0 v2 v1 v3 (ctx:pl_context) cc alt =
       (let kk3 = (fun alt ->
       (* jit: remove(V0,V1,V4) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v0) (v1) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V3=[V2|V4] => inline_unify *)
-      (if pl_unify v3 (Jit.cons v2 v4) ctx alt then (match !pending_wakeups with [] -> kk3 alt | _ -> flush_wakeups kk3 alt) else plFail alt))), cp)))) in (* jit: V2 mod V0=\=0 => inline_compare(general) *)
-      (let n2 = (`Int (Z.of_int (0)) : is_number) in let n1 = (let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v2) in let n2 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v0) in o5 ~me:k__Arith_NEQ_2 n1 n2) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_NEQ_2 n1 (<>) n2 then kk4 alt else plFail alt))
+      (if pl_unify v3 (Jit.cons v2 v4) ctx alt then (match !pending_wakeups with [] -> kk3 alt | _ -> flush_wakeups kk3 alt) else plFail alt))), cp)))) in (* jit: V2 mod V0=\=0 => inline_compare(int_fast_path) *)
+      (match Jit.z_ne (Jit.z_floormod (Jit.int_of v2) (Jit.int_of v0)) (Z.of_int (0)) with
+ | true -> kk4 alt | false -> plFail alt
+ | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (`Int (Z.of_int (0)) : is_number) in let n1 = (let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v2) in let n2 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v0) in o5 ~me:k__Arith_NEQ_2 n1 n2) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_NEQ_2 n1 (<>) n2 then kk4 alt else plFail alt) in general ()))
 
 (* clause 2:  remove(V0,[V2|V1],V3):-remove(V0,V1,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -432,8 +434,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "24fd0d66995b1330b1d7d8f333ea9784" (fun () ->
-  let batch = "24fd0d66995b1330b1d7d8f333ea9784" in
+let () = Jit.register "d798bc6e0360517a5c2525079fdf553a" (fun () ->
+  let batch = "d798bc6e0360517a5c2525079fdf553a" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

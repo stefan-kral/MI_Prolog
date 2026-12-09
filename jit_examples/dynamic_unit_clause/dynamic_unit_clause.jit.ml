@@ -83,8 +83,10 @@ and p2_c1_slow a0 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p2_c1_body v1 v0 (ctx:pl_context) cc alt =
-  (* jit: V2 is(V1+42)mod 31 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v2 = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (42)) : is_number) in o8 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (31)) : is_number) in o7 ~me:Jit.me_is n1 n2)) :> plTerm) in
+  (* jit: V2 is(V1+42)mod 31 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v2 = (match (Jit.z_floormod (Jit.z_add (Jit.int_of v1) (Z.of_int (42))) (Z.of_int (31))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (42)) : is_number) in o8 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (31)) : is_number) in o7 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (let kk6 = (fun alt ->
       (* jit: init_dynamic_clause1(V0) => direct_call(p2) *)
@@ -303,8 +305,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "a4fdf7ffb7b66d51fb490c47d298a1be" (fun () ->
-  let batch = "a4fdf7ffb7b66d51fb490c47d298a1be" in
+let () = Jit.register "aa5651c82e676e0bbe87706569ffa128" (fun () ->
+  let batch = "aa5651c82e676e0bbe87706569ffa128" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -529,9 +529,13 @@ and p1_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p1_c0_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
   (let kk34 = (fun alt ->
-      (* jit: V2 is V1//10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2) in if pl_unify v2 (n :> plTerm) ctx alt then cc alt else plFail alt)) in (* jit: V3 is V1 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk34 alt | _ -> flush_wakeups kk34 alt) else plFail alt))
+      (* jit: V2 is V1//10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_tdiv (Jit.int_of v1) (Z.of_int (10))) with
+ | z -> if pl_unify v2 (plIntTerm_of_z z) ctx alt then cc alt else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o33 Jit.me_is v1 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v2 (n :> plTerm) ctx alt then cc alt else plFail alt))) in (* jit: V3 is V1 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v1) (Z.of_int (10))) with
+ | z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk34 alt | _ -> flush_wakeups kk34 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v1 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk34 alt | _ -> flush_wakeups kk34 alt) else plFail alt)))
 
 (* clause 1:  mult([V1|V0],V2,V3,[V5|V4]):-V7 is V1*V2+V3,V5 is V7 mod 10,V6 is V7//10,mult(V0,V2,V6,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -605,12 +609,16 @@ and p1_c1_body v1 v0 v2 v3 v5 v4 (ctx:pl_context) cc alt =
  | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o43 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v3) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (let kk41 = (fun alt ->
-      (* jit: V6 is V7//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v6 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v7) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V6 is V7//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v6 = (match (Jit.z_tdiv (Jit.int_of v7) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v7 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (* jit: mult(V0,V2,V6,V4) => direct_call(p1) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v2) (v6) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V5 is V7 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v7) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v5 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk41 alt | _ -> flush_wakeups kk41 alt) else plFail alt))) alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p1 (v0) (v2) (v6) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V5 is V7 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v7) (Z.of_int (10))) with
+ | z -> if pl_unify v5 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk41 alt | _ -> flush_wakeups kk41 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v7 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v5 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk41 alt | _ -> flush_wakeups kk41 alt) else plFail alt)))) alt)
 
 
 (* ==========================================================================
@@ -762,24 +770,32 @@ and p10_c0_body v1 v0 v3 v2 v4 v6 v5 (ctx:pl_context) cc alt =
  | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v3) in o42 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v4) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (let kk46 = (fun alt ->
-      (* jit: V7 is V8//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v7 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v8) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V7 is V8//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v7 = (match (Jit.z_tdiv (Jit.int_of v8) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v8 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (* jit: sum2(V0,V2,V7,V5) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V6 is V8 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v8) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v6 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt))) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V6 is V8 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v8) (Z.of_int (10))) with
+ | z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v8 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v6 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt)))) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (* jit: V8 is V1+V3+V4 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v8 = (match (Jit.z_add (Jit.z_add (Jit.int_of v1) (Jit.int_of v3)) (Jit.int_of v4)) with
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v3) in o42 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v4) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (let kk46 = (fun alt ->
-      (* jit: V7 is V8//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v7 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v8) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V7 is V8//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v7 = (match (Jit.z_tdiv (Jit.int_of v8) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v8 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (* jit: sum2(V0,V2,V7,V5) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V6 is V8 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v8) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v6 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt))) alt)), cp)))
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v0) (v2) (v7) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) in (* jit: V6 is V8 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v8) (Z.of_int (10))) with
+ | z -> if pl_unify v6 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v8 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v6 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk46 alt | _ -> flush_wakeups kk46 alt) else plFail alt)))) alt)), cp)))
 
 (* clause 1:  sum2([],V0,0,V0):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -954,25 +970,33 @@ and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
-      (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V5 is V6//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v5 = (match (Jit.z_tdiv (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (let kk52 = (fun alt ->
       (* jit: sum2([],V0,V5,V3) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt))) alt)) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt)))) alt)) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
-      (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V5 is V6//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v5 = (match (Jit.z_tdiv (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (let kk52 = (fun alt ->
       (* jit: sum2([],V0,V5,V3) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt))) alt)) alt)), cp)))
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk52 alt | _ -> flush_wakeups kk52 alt) else plFail alt)))) alt)) alt)), cp)))
 
 (* clause 4:  sum2([V1|V0],[],V2,[V4|V3]):-!,V6 is V1+V2,V5 is V6//10,V4 is V6 mod 10,sum2([],V0,V5,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1056,25 +1080,33 @@ and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
-      (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V5 is V6//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v5 = (match (Jit.z_tdiv (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (let kk54 = (fun alt ->
       (* jit: sum2([],V0,V5,V3) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt))) alt)) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt)))) alt)) alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
-      (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V5 is V6//10 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v5 = (match (Jit.z_tdiv (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o33 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (let kk54 = (fun alt ->
       (* jit: sum2([],V0,V5,V3) => direct_call(p10) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o35 ~me:Jit.me_is n1 n2) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt))) alt)) alt)), cp)))
+      (if not !limits_active || limits_check (ctx.depth + 1) then p10 (Jit.nil) (v0) (v5) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: V4 is V6 mod 10 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v6) (Z.of_int (10))) with
+ | z -> if pl_unify v4 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o35 Jit.me_is v6 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v4 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk54 alt | _ -> flush_wakeups kk54 alt) else plFail alt)))) alt)) alt)), cp)))
 
 (* clause 5:  sum2([],[],V0,[V0]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1575,8 +1607,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "24c87d612aa667c6b914a46b1f09f53a" (fun () ->
-  let batch = "24c87d612aa667c6b914a46b1f09f53a" in
+let () = Jit.register "c831cf6c910a777ec42de406fbc68fbb" (fun () ->
+  let batch = "c831cf6c910a777ec42de406fbc68fbb" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

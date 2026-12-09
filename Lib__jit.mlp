@@ -249,6 +249,12 @@ let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not
 let z_lt = z_lt let z_le = z_le let z_gt = z_gt let z_ge = z_ge
 let z_eq = z_eq let z_ne = z_ne
 let z_add = z_add let z_sub = z_sub let z_neg = z_neg let z_mul = z_mul
+(* //, div, rem, mod: a zero divisor leaves the fast path (Not_int), so that
+   the general code raises the error, as the evaluator does *)
+let[@inline] z_tdiv a b     = if z_eq_0 b then raise Not_int else z_tdiv a b
+let[@inline] z_floordiv a b = if z_eq_0 b then raise Not_int else z_floordiv a b
+let[@inline] z_trem a b     = if z_eq_0 b then raise Not_int else z_trem a b
+let[@inline] z_floormod a b = if z_eq_0 b then raise Not_int else z_floormod a b
 
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run
@@ -1067,7 +1073,10 @@ let with_k g (k:string) (f : string -> string) =
   then f k
   else let kn = fresh g "kk" in Printf.sprintf "(let %s = %s in %s)" kn k (f kn)
 
-let arith_ops = [ "+"; "-"; "*" ]
+(* the operators with an int fast path (zexpr), and its function *)
+let arith_ops = [ "+", "Jit.z_add"; "-", "Jit.z_sub"; "*", "Jit.z_mul";
+                  "//", "Jit.z_tdiv"; "div", "Jit.z_floordiv"; "rem", "Jit.z_trem";
+                  "mod", "Jit.z_floormod" ]
 
 (* Z.t expression for an integer-only arithmetic expression, or None *)
 let rec zexpr g (var : int -> string) e : string option =
@@ -1075,10 +1084,9 @@ let rec zexpr g (var : int -> string) e : string option =
   if is_var e then Some (Printf.sprintf "(Jit.int_of %s)" (var (vid e)))
   else match e with
   | `Int z -> Some (z_const g z)
-  | `Compound2(op,a,b) when Stdlib.List.mem op arith_ops ->
+  | `Compound2(op,a,b) when Stdlib.List.mem_assoc op arith_ops ->
      (match zexpr g var a, zexpr g var b with
-      | Some x, Some y -> Some (Printf.sprintf "(%s %s %s)"
-                                  (match op with "+" -> "Jit.z_add" | "-" -> "Jit.z_sub" | _ -> "Jit.z_mul") x y)
+      | Some x, Some y -> Some (Printf.sprintf "(%s %s %s)" (Stdlib.List.assoc op arith_ops) x y)
       | _ -> None)
   | `Pair(a,b) ->                                         (* a - b *)
      (match zexpr g var a, zexpr g var b with

@@ -1820,8 +1820,10 @@ and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 (v1) (v3) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: area(V1,V2) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v1) (v2) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (* jit: V0 is V3*100//V2 => inline_is(general,unified) *)
-      (let n = (let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (100)) : is_number) in o2 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o1 ~me:Jit.me_is n1 n2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
+      (* jit: V0 is V3*100//V2 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_tdiv (Jit.z_mul (Jit.int_of v3) (Z.of_int (100))) (Jit.int_of v2)) with
+ | z -> if pl_unify v0 (plIntTerm_of_z z) ctx alt then cc alt else plFail alt
+ | exception Jit.Not_int -> let[@inline never] general () = (let n = (let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (100)) : is_number) in o2 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o1 ~me:Jit.me_is n1 n2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt) in general ())) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -1941,8 +1943,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "ce7f152817aa53d8f782eb35b6385912" (fun () ->
-  let batch = "ce7f152817aa53d8f782eb35b6385912" in
+let () = Jit.register "061176dfe3c102f45af566d012eb7d15" (fun () ->
+  let batch = "061176dfe3c102f45af566d012eb7d15" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

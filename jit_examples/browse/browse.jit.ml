@@ -1124,11 +1124,15 @@ and p10_c1_body v0 v2 v1 v3 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v7 = plFreeVarWithID (id + 1) in 
   (* jit: length(V0,V7) => generic_call *)
       (if not !limits_active || limits_check (ctx.depth + 1) then !r36 [| v0; v7 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (* jit: V5 is V3*17 mod 251 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v5 = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (17)) : is_number) in o35 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (251)) : is_number) in o34 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V5 is V3*17 mod 251 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v5 = (match (Jit.z_floormod (Jit.z_mul (Jit.int_of v3) (Z.of_int (17))) (Z.of_int (251))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (17)) : is_number) in o35 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (251)) : is_number) in o34 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
-      (* jit: V6 is V5 mod V7 => inline_is(general,let_bound) -- result is a first occurrence *)
-      (let v6 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v5) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v7) in o34 ~me:Jit.me_is n1 n2)) :> plTerm) in
+      (* jit: V6 is V5 mod V7 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
+      (let v6 = (match (Jit.z_floormod (Jit.int_of v5) (Jit.int_of v7)) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o34 Jit.me_is v5 v7)) :> plTerm)) in
       (fun alt ->
       (* jit: split(V6,V0,V2,V4) => direct_call(p3) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 (v6) (v0) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
@@ -1449,8 +1453,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "a41ca1c594f513cdcfce2ac21f426582" (fun () ->
-  let batch = "a41ca1c594f513cdcfce2ac21f426582" in
+let () = Jit.register "822db7e303ea366ac5b599e5b715d2f9" (fun () ->
+  let batch = "822db7e303ea366ac5b599e5b715d2f9" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

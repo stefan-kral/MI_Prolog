@@ -111,8 +111,10 @@ and p1_c0_slow a0 a1 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p1_c0_body v1 v0 (ctx:pl_context) cc alt =
-  (* jit: V0 is V1//2 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (2)) : is_number) in o4 ~me:Jit.me_is n1 n2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt)
+  (* jit: V0 is V1//2 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_tdiv (Jit.int_of v1) (Z.of_int (2))) with
+ | z -> if pl_unify v0 (plIntTerm_of_z z) ctx alt then cc alt else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o4 Jit.me_is v1 (`Int (Z.of_int (2)) : plTerm)) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt))
 
 
 (* ==========================================================================
@@ -1905,8 +1907,8 @@ and p29_c0_body v0 (ctx:pl_context) cc alt =
       (if pl_unify v0 (`Int (Z.of_int (2)) : plTerm) ctx alt then cc alt else plFail alt))) alt in (* jit: V0=1 => inline_unify *)
       (if pl_unify v0 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "0b7140b70a6e59fe6f8024b02db2708b" (fun () ->
-  let batch = "0b7140b70a6e59fe6f8024b02db2708b" in
+let () = Jit.register "b47bd41e68264febedb67cdaa269b339" (fun () ->
+  let batch = "b47bd41e68264febedb67cdaa269b339" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -1,4 +1,4 @@
-% jit: user:area/2  (batch ce7f152817aa)
+% jit: user:area/2  (batch 061176dfe3c1)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -25,21 +25,21 @@
 %   clause 22  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 23  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 24  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:benchmark/2  (batch ce7f152817aa)
+% jit: user:benchmark/2  (batch 061176dfe3c1)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   query(V0)
 %                 => direct_call(p4)
-% jit: user:data/1  (batch ce7f152817aa)
+% jit: user:data/1  (batch 061176dfe3c1)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:density/2  (batch ce7f152817aa)
+% jit: user:density/2  (batch 061176dfe3c1)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   pop(V1,V3)
 %                 => direct_call(p3)
 %   clause 0   area(V1,V2)
 %                 => direct_call(p2)
 %   clause 0   V0 is V3*100//V2
-%                 => inline_is(general,unified)
-% jit: user:pop/2  (batch ce7f152817aa)
+%                 => inline_is(int_fast_path,unified)
+% jit: user:pop/2  (batch 061176dfe3c1)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -66,7 +66,7 @@
 %   clause 22  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 23  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 24  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:query/1  (batch ce7f152817aa)
+% jit: user:query/1  (batch 061176dfe3c1)
 %   entry      => first_arg_indexing
 %   clause 0   density(V0,V1)
 %                 => direct_call(p0)

@@ -1134,8 +1134,10 @@ and p4_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p4_c3_body v0 v1 v2 (ctx:pl_context) cc alt =
-  (* jit: V0 is V1//V2 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o11 ~me:Jit.me_is n1 n2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt)
+  (* jit: V0 is V1//V2 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_tdiv (Jit.int_of v1) (Jit.int_of v2)) with
+ | z -> if pl_unify v0 (plIntTerm_of_z z) ctx alt then cc alt else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o11 Jit.me_is v1 v2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt))
 
 (* clause 4:  eval(mod,V0,V1,V2):-V0 is V1 mod V2. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1176,8 +1178,10 @@ and p4_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p4_c4_body v0 v1 v2 (ctx:pl_context) cc alt =
-  (* jit: V0 is V1 mod V2 => inline_is(general,unified) *)
-      (let n = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o13 ~me:Jit.me_is n1 n2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt)
+  (* jit: V0 is V1 mod V2 => inline_is(int_fast_path,unified) *)
+      (match (Jit.z_floormod (Jit.int_of v1) (Jit.int_of v2)) with
+ | z -> if pl_unify v0 (plIntTerm_of_z z) ctx alt then cc alt else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o13 Jit.me_is v1 v2) in if pl_unify v0 (n :> plTerm) ctx alt then cc alt else plFail alt))
 
 
 (* ==========================================================================
@@ -7748,8 +7752,8 @@ and p36_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "2daa7b0a2ef19ad0c551dfe64086c217" (fun () ->
-  let batch = "2daa7b0a2ef19ad0c551dfe64086c217" in
+let () = Jit.register "c328467442be0a06b12ed803c3caa2d9" (fun () ->
+  let batch = "c328467442be0a06b12ed803c3caa2d9" in
   Jit.install batch "user" "currylist" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "intersectv_list" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "notinv" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
