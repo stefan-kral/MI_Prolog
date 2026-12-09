@@ -1504,7 +1504,16 @@ let build_id = lazy (
   Stdlib.String.sub (Digest.to_hex (Digest.file (Filename.concat (exe_dir ()) "MI_Pl.cmx"))) 0 12)
 
 (* $TMPDIR/mi_prolog_jit_<uid>/<build>/; plugins of other builds are useless
-   (they would not load), so their directories are removed on first use *)
+   (they would not load), so their directories are removed on first use --
+   with their subdirectories (asbin/, the as wrapper) *)
+let rec remove_tree d =
+  (try Stdlib.Array.iter (fun f ->
+           let p = Filename.concat d f in
+           if (try Sys.is_directory p with Sys_error _ -> false) then remove_tree p
+           else try Sys.remove p with Sys_error _ -> ()) (Sys.readdir d)
+   with Sys_error _ -> ());
+  (try Unix.rmdir d with Unix.Unix_error _ -> ())
+
 let cache_dir = lazy (
   let base = Filename.concat (Filename.get_temp_dir_name ())
                (Printf.sprintf "mi_prolog_jit_%d" (Unix.getuid ())) in
@@ -1513,10 +1522,8 @@ let cache_dir = lazy (
   let id = Lazy.force build_id in
   (try Stdlib.Array.iter (fun e ->
            let d = Filename.concat base e in
-           if e <> id && Stdlib.String.length e = 12 && Sys.is_directory d then begin
-             Stdlib.Array.iter (fun f -> try Sys.remove (Filename.concat d f) with _ -> ()) (Sys.readdir d);
-             (try Unix.rmdir d with _ -> ())
-           end) (Sys.readdir base)
+           if e <> id && Stdlib.String.length e = 12 && Sys.is_directory d then remove_tree d)
+         (Sys.readdir base)
    with _ -> ());
   let d = Filename.concat base id in
   mk d; d)
@@ -1570,7 +1577,10 @@ let check_positional () =
                     (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml)
                     (Filename.quote (Filename.concat dir "positional_check.cmx")) (Filename.quote log) in
-        if Sys.command cmd = 0 then ps
+        let ok = Sys.command cmd = 0 in
+        Stdlib.List.iter (fun ext -> try Sys.remove (Filename.concat dir ("positional_check" ^ ext)) with Sys_error _ -> ())
+          [".o"; ".cmx"; ".cmi"];
+        if ok then ps
         else begin
           (* the first error: File "...", line N -- line 1 is the open *)
           let line = try let ic = open_in log in
@@ -1786,7 +1796,10 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
                     (Filename.quote log) in
         if !verbose then Printf.printf "%% jit: %s\n%!" cmd;
         if Sys.command cmd <> 0 then
-          failwith (Printf.sprintf "jit: ocamlopt failed, see %s" log)
+          failwith (Printf.sprintf "jit: ocamlopt failed, see %s" log);
+        (* only the .cmxs is loaded; .ml and .log stay for inspection *)
+        Stdlib.List.iter (fun ext -> try Sys.remove (Filename.concat dir (unit_name ^ ext)) with Sys_error _ -> ())
+          [".o"; ".cmx"; ".cmi"]
       end;
       lap "compile";
       (try Dynlink.loadfile cmxs
