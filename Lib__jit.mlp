@@ -228,6 +228,41 @@ let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
 
 let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not_int
 
+(* integer arithmetic on Z.t with the small case inline.  Zarith keeps every
+   value that fits an OCaml int as that immediate int: two immediates are
+   compared or added as ints, without a call.  (Z.compare and Z.equal are C
+   calls even for small values; Z.add, Z.sub, Z.neg are OCaml functions with
+   the same fast path, but not inlined into the plugins; Z.mul checks for
+   overflow with a C call.)  Anything else -- big values, an overflow -- goes
+   to Zarith. *)
+let[@inline] small (z:Z.t) = Obj.is_int (Obj.repr z)
+let[@inline] small2 (a:Z.t) (b:Z.t) = Obj.is_int (Obj.repr a) && Obj.is_int (Obj.repr b)
+let[@inline] si (z:Z.t) : int = (Obj.magic z : int)
+let[@inline] zs (n:int) : Z.t = (Obj.magic n : Z.t)
+let[@inline] z_lt a b = if small2 a b then si a < si b  else Z.compare a b < 0
+let[@inline] z_le a b = if small2 a b then si a <= si b else Z.compare a b <= 0
+let[@inline] z_gt a b = if small2 a b then si a > si b  else Z.compare a b > 0
+let[@inline] z_ge a b = if small2 a b then si a >= si b else Z.compare a b >= 0
+let[@inline] z_eq a b = if small2 a b then si a = si b  else Z.equal a b
+let[@inline] z_ne a b = if small2 a b then si a <> si b else not (Z.equal a b)
+let[@inline] z_add a b =
+  if small2 a b then
+    let x = si a and y = si b in let s = x + y in
+    if (s lxor x) land (s lxor y) >= 0 then zs s else Z.add a b   (* no overflow *)
+  else Z.add a b
+let[@inline] z_sub a b =
+  if small2 a b then
+    let x = si a and y = si b in let s = x - y in
+    if (x lxor y) land (x lxor s) >= 0 then zs s else Z.sub a b
+  else Z.sub a b
+let[@inline] z_neg a = if small a && si a <> min_int then zs (- (si a)) else Z.neg a
+let[@inline] z_mul a b =
+  if small2 a b then
+    let x = si a and y = si b in
+    if x < 0x4000_0000 && x > -0x4000_0000 && y < 0x4000_0000 && y > -0x4000_0000
+    then zs (x * y) else Z.mul a b                                (* |x*y| < 2^60 *)
+  else Z.mul a b
+
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run
    by this one routine instead of code per clause.  Each argument position
@@ -1056,13 +1091,13 @@ let rec zexpr g (var : int -> string) e : string option =
   | `Compound2(op,a,b) when Stdlib.List.mem op arith_ops ->
      (match zexpr g var a, zexpr g var b with
       | Some x, Some y -> Some (Printf.sprintf "(%s %s %s)"
-                                  (match op with "+" -> "Z.add" | "-" -> "Z.sub" | _ -> "Z.mul") x y)
+                                  (match op with "+" -> "Jit.z_add" | "-" -> "Jit.z_sub" | _ -> "Jit.z_mul") x y)
       | _ -> None)
   | `Pair(a,b) ->                                         (* a - b *)
      (match zexpr g var a, zexpr g var b with
-      | Some x, Some y -> Some (Printf.sprintf "(Z.sub %s %s)" x y)
+      | Some x, Some y -> Some (Printf.sprintf "(Jit.z_sub %s %s)" x y)
       | _ -> None)
-  | `Compound1("-",a) -> Option.map (Printf.sprintf "(Z.neg %s)") (zexpr g var a)
+  | `Compound1("-",a) -> Option.map (Printf.sprintf "(Jit.z_neg %s)") (zexpr g var a)
   | _ -> None
 
 (* is_number expression for an arithmetic expression: the evaluator's
@@ -1109,8 +1144,8 @@ let pure_test f (args : string array) =
      Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
   | _ -> None
 
-let cmp_ops = [ "<", "c < 0"; ">", "c > 0"; "=<", "c <= 0"; ">=", "c >= 0";
-                "=:=", "c = 0"; "=\\=", "c <> 0" ]
+let cmp_ops = [ "<", "Jit.z_lt"; ">", "Jit.z_gt"; "=<", "Jit.z_le"; ">=", "Jit.z_ge";
+                "=:=", "Jit.z_eq"; "=\\=", "Jit.z_ne" ]
 
 (* NB: a continuation string k must not refer to `alt' freely -- it may end up
    inside another (fun alt -> ...) and capture the wrong choicepoint.  So every
@@ -1242,9 +1277,9 @@ and call g ~var ~tail sm (c:is_callable) k =
                    "result is a first occurrence" in
          let value = match z with
            | None   -> n
-           | Some z -> Printf.sprintf "(match (try Some %s with Jit.Not_int -> None) with\n\
-                                       \ | Some z -> plIntTerm_of_z z\n\
-                                       \ | None -> let[@inline never] general () = %s in general ())" z n in
+           | Some z -> Printf.sprintf "(match %s with\n\
+                                       \ | z -> plIntTerm_of_z z\n\
+                                       \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())" z n in
          Printf.sprintf "%s(let %s = %s in\n      %s alt)" c (var v) value k
       | _ ->
      with_k g k (fun k ->
@@ -1258,9 +1293,9 @@ and call g ~var ~tail sm (c:is_callable) k =
          | None   -> c ^ compiled
          | Some z ->
             (* the general case out of line: keeps the hot function small *)
-            Printf.sprintf "%s(match (try Some %s with Jit.Not_int -> None) with\n\
-                            \ | Some z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
-                            \ | None -> let[@inline never] general () = %s in general ())" c z lhs go compiled))
+            Printf.sprintf "%s(match %s with\n\
+                            \ | z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
+                            \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())" c z lhs go compiled))
   | _ when (match plan with Some { fp_form = Some _; _ } -> semidet | _ -> false) ->
      (* a functional form: the outputs let-bound (first occurrences) or
         unified with the results; no variable, no binding, no array *)
@@ -1313,10 +1348,10 @@ and call g ~var ~tail sm (c:is_callable) k =
              (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel k in
          match zexpr g var args.(0), zexpr g var args.(1) with
          | Some x, Some y ->
-            Printf.sprintf "%s(match (try Some (Z.compare %s %s) with Jit.Not_int -> None) with\n\
-                            \ | Some c -> if %s then %s alt else plFail alt\n\
-                            \ | None -> let[@inline never] general () = %s in general ())"
-              (note (kind1 "inline_compare" "int_fast_path") "") x y (Stdlib.List.assoc op cmp_ops) k compiled
+            Printf.sprintf "%s(match %s %s %s with\n\
+                            \ | true -> %s alt | false -> plFail alt\n\
+                            \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())"
+              (note (kind1 "inline_compare" "int_fast_path") "") (Stdlib.List.assoc op cmp_ops) x y k compiled
          | _ -> note (kind1 "inline_compare" "general") "" ^ compiled)
   | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
 
@@ -1504,8 +1539,7 @@ let guard_code g ~var tests : string option =
   let conds = Stdlib.List.map (function
       | I_Call(_, `Compound2(op,a,b)) ->
          (match zexpr g var a, zexpr g var b with
-          | Some x, Some y -> Some (Printf.sprintf "(let c = Z.compare %s %s in %s)" x y
-                                      (Stdlib.List.assoc op cmp_ops))
+          | Some x, Some y -> Some (Printf.sprintf "%s %s %s" (Stdlib.List.assoc op cmp_ops) x y)
           | _ -> None)
       | _ -> None) tests in
   if Stdlib.List.mem None conds then None
@@ -1601,10 +1635,10 @@ let gen_pred g (p:pred) =
         | None -> normal
         | Some (alias, cond, committed) ->
            (* alt == ctx.cut_parent here: no choicepoint pushed since entry *)
-           Printf.sprintf "(%s(match (try Some (%s) with Jit.Not_int -> None) with\n\
-                           \    | Some true -> %s\n\
-                           \    | Some false -> %s\n\
-                           \    | None -> %s))"
+           Printf.sprintf "(%s(match %s with\n\
+                           \    | true -> %s\n\
+                           \    | false -> %s\n\
+                           \    | exception Jit.Not_int -> %s))"
              alias cond committed (try_ ~known cs) normal) in
   let cls = Stdlib.List.map (fun (((_,_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in

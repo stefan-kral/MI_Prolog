@@ -18,12 +18,12 @@ let o4 = Jit.op2 "-"
 let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 a1 a2 a3 ctx cc alt) alt) | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
-      (let v0 = a0 in let v1 = a1 in let v2 = a2 in let v3 = a3 in (match (try Some ((let c = Z.compare (Jit.int_of v0) (Jit.int_of v1) in c <= 0)) with Jit.Not_int -> None) with
-    | Some true -> (* jit: clause => guard -- integer tests, then !: committed without a choicepoint *)
+      (let v0 = a0 in let v1 = a1 in let v2 = a2 in let v3 = a3 in (match Jit.z_le (Jit.int_of v0) (Jit.int_of v1) with
+    | true -> (* jit: clause => guard -- integer tests, then !: committed without a choicepoint *)
       (* jit: V2=V3 => inline_unify *)
       (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)
-    | Some false -> p2_c1 a0 a1 a2 a3 ctx cc alt
-    | None -> p2_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 ctx cc alt) alt)))
+    | false -> p2_c1 a0 a1 a2 a3 ctx cc alt
+    | exception Jit.Not_int -> p2_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 ctx cc alt) alt)))
 
 (* clause 0:  tak(V0,V1,V2,V3):-V0=<V1,!,V2=V3. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -54,9 +54,9 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)) alt else raise (CutTo (cp.depth, (fun alt ->
       (* jit: V2=V3 => inline_unify *)
       (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)), cp)))) in (* jit: V0=<V1 => inline_compare(int_fast_path) *)
-      (match (try Some (Z.compare (Jit.int_of v0) (Jit.int_of v1)) with Jit.Not_int -> None) with
- | Some c -> if c <= 0 then kk3 alt else plFail alt
- | None -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v0) in
+      (match Jit.z_le (Jit.int_of v0) (Jit.int_of v1) with
+ | true -> kk3 alt | false -> plFail alt
+ | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v0) in
   if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_LEQ_2 n1 (<=) n2 then kk3 alt else plFail alt) in general ()))
 
 (* clause 1:  tak(V0,V1,V2,V3):-V9 is V0-1,tak(V9,V1,V2,V4),V8 is V1-1,tak(V8,V2,V0,V5),V7 is V2-1,tak(V7,V0,V1,V6),tak(V4,V5,V6,V3). *)
@@ -84,23 +84,23 @@ and p2_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 3 in let v6 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) and v4 = plFreeVarWithID (id + 2) in 
   (* jit: V9 is V0-1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
-      (let v9 = (match (try Some (Z.sub (Jit.int_of v0) (Z.of_int (1))) with Jit.Not_int -> None) with
- | Some z -> plIntTerm_of_z z
- | None -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+      (let v9 = (match (Jit.z_sub (Jit.int_of v0) (Z.of_int (1))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (* jit: tak(V9,V1,V2,V4) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v9) (v1) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: V8 is V1-1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
-      (let v8 = (match (try Some (Z.sub (Jit.int_of v1) (Z.of_int (1))) with Jit.Not_int -> None) with
- | Some z -> plIntTerm_of_z z
- | None -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+      (let v8 = (match (Jit.z_sub (Jit.int_of v1) (Z.of_int (1))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (* jit: tak(V8,V2,V0,V5) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v8) (v2) (v0) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: V7 is V2-1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
-      (let v7 = (match (try Some (Z.sub (Jit.int_of v2) (Z.of_int (1))) with Jit.Not_int -> None) with
- | Some z -> plIntTerm_of_z z
- | None -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v2) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+      (let v7 = (match (Jit.z_sub (Jit.int_of v2) (Z.of_int (1))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v2) in let n2 = (`Int (Z.of_int (1)) : is_number) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (* jit: tak(V7,V0,V1,V6) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v7) (v0) (v1) (v6) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
@@ -180,8 +180,8 @@ and p1_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "81588472b7918e578688f63ba18392b4" (fun () ->
-  let batch = "81588472b7918e578688f63ba18392b4" in
+let () = Jit.register "2872b5619696f7e2f25a9dfaa84394d0" (fun () ->
+  let batch = "2872b5619696f7e2f25a9dfaa84394d0" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

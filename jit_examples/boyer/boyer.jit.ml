@@ -6088,9 +6088,9 @@ and p0_c1_body v0 v1 v2 (ctx:pl_context) cc alt =
       (* jit: rewrite(V5,V4) => direct_call(p9) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p9 (v5) (v4) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: V3 is V0-1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
-      (let v3 = (match (try Some (Z.sub (Jit.int_of v0) (Z.of_int (1))) with Jit.Not_int -> None) with
- | Some z -> plIntTerm_of_z z
- | None -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (`Int (Z.of_int (1)) : is_number) in o3 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+      (let v3 = (match (Jit.z_sub (Jit.int_of v0) (Z.of_int (1))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (`Int (Z.of_int (1)) : is_number) in o3 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (* jit: rewrite_args(V3,V1,V2) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v3) (v1) (v2) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) alt) alt else plFail alt)) alt)) alt)
@@ -6583,8 +6583,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (if pl_unify v4 k570 ctx alt then (match !pending_wakeups with [] -> kk571 alt | _ -> flush_wakeups kk571 alt) else plFail alt))) in (* jit: V1=f(plus(plus(a,b),plus(c,zero))) => inline_unify *)
       (if pl_unify v1 k572 ctx alt then (match !pending_wakeups with [] -> kk573 alt | _ -> flush_wakeups kk573 alt) else plFail alt))
 
-let () = Jit.register "176da003816c8d2c1a264c6b918afc49" (fun () ->
-  let batch = "176da003816c8d2c1a264c6b918afc49" in
+let () = Jit.register "4fc03de8949a6292f314f1b8d0615f7c" (fun () ->
+  let batch = "4fc03de8949a6292f314f1b8d0615f7c" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

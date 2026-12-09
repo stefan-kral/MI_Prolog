@@ -447,9 +447,9 @@ and p6_c1_slow a0 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p6_c1_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: V1=<V0 => inline_compare(int_fast_path) *)
-      (match (try Some (Z.compare (Jit.int_of v1) (Jit.int_of v0)) with Jit.Not_int -> None) with
- | Some c -> if c <= 0 then cc alt else plFail alt
- | None -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v0) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in
+      (match Jit.z_le (Jit.int_of v1) (Jit.int_of v0) with
+ | true -> cc alt | false -> plFail alt
+ | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v0) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in
   if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_LEQ_2 n1 (<=) n2 then cc alt else plFail alt) in general ())
 
 
@@ -968,8 +968,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "c3fd30c867a8906e0be04ba94dc5a690" (fun () ->
-  let batch = "c3fd30c867a8906e0be04ba94dc5a690" in
+let () = Jit.register "fab087fab0f51053121a354df8948213" (fun () ->
+  let batch = "fab087fab0f51053121a354df8948213" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
