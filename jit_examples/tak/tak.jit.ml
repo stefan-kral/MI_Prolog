@@ -16,9 +16,9 @@ let o4 = Jit.op2 "-"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 a1 a2 a3 ctx cc alt) alt) | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
-      (match !pending_wakeups with _ :: _ -> p2_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 ctx cc alt) alt) | [] ->
-   let v0 = a0 in let v1 = a1 in let v2 = a2 in let v3 = a3 in (match (try Some ((let c = Z.compare (Jit.int_of v0) (Jit.int_of v1) in c <= 0)) with Jit.Not_int -> None) with
+      (let v0 = a0 in let v1 = a1 in let v2 = a2 in let v3 = a3 in (match (try Some ((let c = Z.compare (Jit.int_of v0) (Jit.int_of v1) in c <= 0)) with Jit.Not_int -> None) with
     | Some true -> (* jit: clause => guard -- integer tests, then !: committed without a choicepoint *)
       (* jit: V2=V3 => inline_unify *)
       (if pl_unify v2 v3 ctx alt then cc alt else plFail alt)
@@ -29,7 +29,6 @@ let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p2_c0_slow a0 a1 a2 a3 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -60,7 +59,6 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p2_c1_slow a0 a1 a2 a3 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -109,6 +107,7 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p0_c0 a0 a1 ctx cc alt
@@ -119,7 +118,6 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: triple(V1,V2,V3) *)
   let st, v1, v2, v3 = match pl_deref a0 with
     | `CompoundN ("triple", xs) when Array.length xs = 3 ->
@@ -150,6 +148,7 @@ and p0_c0_body v1 v2 v3 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p1_c0_slow a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 ctx cc alt
@@ -160,7 +159,6 @@ let rec p1 a0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c0_slow a0 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: triple(18,12,6) *)
   match Jit.match_ground a0 k2 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -169,8 +167,8 @@ and p1_c0 a0 (ctx:pl_context) cc alt =
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "b69de930226bfa0d1708fe517196a472" (fun () ->
-  let batch = "b69de930226bfa0d1708fe517196a472" in
+let () = Jit.register "886f1197ba0d55f25fcb2b0d27ad3016" (fun () ->
+  let batch = "886f1197ba0d55f25fcb2b0d27ad3016" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

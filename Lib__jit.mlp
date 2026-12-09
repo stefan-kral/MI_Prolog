@@ -1252,8 +1252,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let fast =
     Printf.sprintf "(* fast path: synchronous head unification; on Slow redo the head generically *)\n\
                     and %s %s(ctx:pl_context) cc alt =\n\
-                    \  %smatch !pending_wakeups with _ :: _ -> slow () | [] ->\n\
-                    \  %s\n"
+                    \  %s%s\n"
       cname (if params = "" then "" else params ^ " ") slow_def
       (fast_chain (fun _ i -> Printf.sprintf "arg %d" (i+1)) steps) in
   (* the same fast path when the entry's first-argument index has already
@@ -1289,8 +1288,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                                 | _ -> params in
        Printf.sprintf "(* fast path, the first argument known from the index: %s *)\n\
                        and %s_k %s (ctx:pl_context) cc alt =\n\
-                       \  %s%smatch !pending_wakeups with _ :: _ -> slow () | [] ->\n\
-                       \  %s\n"
+                       \  %s%s%s\n"
          (term_comment head.(0)) cname kparams note slow_def (fast_chain label steps) in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, a, build g var a)) head) in
@@ -1394,12 +1392,11 @@ let gen_pred g (p:pred) =
         | None -> normal
         | Some (alias, cond, committed) ->
            (* alt == ctx.cut_parent here: no choicepoint pushed since entry *)
-           Printf.sprintf "(match !pending_wakeups with _ :: _ -> %s | [] ->\n\
-                           \   %s(match (try Some (%s) with Jit.Not_int -> None) with\n\
+           Printf.sprintf "(%s(match (try Some (%s) with Jit.Not_int -> None) with\n\
                            \    | Some true -> %s\n\
                            \    | Some false -> %s\n\
                            \    | None -> %s))"
-             normal alias cond committed (try_ ~known cs) normal) in
+             alias cond committed (try_ ~known cs) normal) in
   let cls = Stdlib.List.map (fun (((_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in
   let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
@@ -1463,8 +1460,22 @@ let gen_pred g (p:pred) =
       (Stdlib.String.make 74 '=') p.p_sm.name p.p_f p.p_a
       (Stdlib.String.concat "\n" (Stdlib.List.mapi (fun j c -> Printf.sprintf "   %%%% clause %d:  %s" j c) comments))
       (Stdlib.String.make 74 '=') in
+  (* goals woken before the call (only inside a verify_attributes/3 hook,
+     where flushing is suppressed) must run after head unification, as in
+     the interpreter: then every clause takes its slow path.  Checked once
+     here, not per clause: pending_wakeups is trailed, so each clause tried
+     on backtracking sees the queue as it was at entry *)
+  let slow_all =
+    let rec go = function
+      | [] -> "plFail alt"
+      | [((cname,_,_),_)] -> Printf.sprintf "%s_slow %s ctx cc alt" cname params
+      | ((cname,_,_),_) :: cs ->
+         Printf.sprintf "%s_slow %s ctx cc (plPushAlt (fun alt -> %s) alt)" cname params (go cs) in
+    go clauses in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
-                              and %s %s (ctx:pl_context) cc alt =\n  %s%s\n" header p.p_fn params entry_note dispatch in
+                              and %s %s (ctx:pl_context) cc alt =\n  \
+                              match !pending_wakeups with _ :: _ -> %s | [] ->\n  %s%s\n"
+                header p.p_fn params slow_all entry_note dispatch in
   entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_),_) ->
               Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (Stdlib.List.nth comments j) code) clauses)
 

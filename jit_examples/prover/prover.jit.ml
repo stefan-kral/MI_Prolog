@@ -43,6 +43,7 @@ let k25 : plTerm = (`Compound2 ("#", (`Compound2 ("&", (`Compound1 ("-", (`Atom 
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p7 a0 a1 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p7_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1_slow a0 a1 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p7_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p7_c1 a0 a1 ctx cc alt) alt)
@@ -55,7 +56,6 @@ let rec p7 a0 a1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p7_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p7_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: [V0|V1] *)
   let st, v0, v1 = match pl_deref a0 with
     | #is_CONS as c ->
@@ -75,7 +75,6 @@ and p7_c0 a0 a1 (ctx:pl_context) cc alt =
 and p7_c0_k a0 ah at a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p7_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1, head: V0 *)
   let v0 = ah in
   (* arg 1, tail: V1 *)
@@ -96,7 +95,6 @@ and p7_c0_body v0 v1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p7_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p7_c1_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: [V2|V1] *)
   let st, v2, v1 = match pl_deref a0 with
     | #is_CONS as c ->
@@ -115,7 +113,6 @@ and p7_c1 a0 a1 (ctx:pl_context) cc alt =
 and p7_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p7_c1_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1, head: V2 *)
   let v2 = ah in
   (* arg 1, tail: V1 *)
@@ -142,6 +139,7 @@ and p7_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt) | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
       p2_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
 
@@ -149,7 +147,6 @@ let rec p2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -180,7 +177,6 @@ and p2_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -210,7 +206,6 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -251,6 +246,7 @@ and p2_c2_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p6 a0 a1 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p6_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p6_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p6_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p6_c3_slow a0 a1 ctx cc alt) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p6_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p6_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p6_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p6_c3 a0 a1 ctx cc alt) alt)) alt)) alt)
@@ -261,7 +257,6 @@ let rec p6 a0 a1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p6_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V3&V2 *)
   let st, v3, v2 = match pl_deref a0 with
     | `Compound2 ("&", v3, v2) ->
@@ -301,7 +296,6 @@ and p6_c0_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p6_c1_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V3#V2 *)
   let st, v3, v2 = match pl_deref a0 with
     | `Compound2 ("#", v3, v2) ->
@@ -341,7 +335,6 @@ and p6_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p6_c2_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: +V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("+", v0) ->
@@ -373,7 +366,6 @@ and p6_c2_body v0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p6_c3_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: -V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("-", v0) ->
@@ -412,6 +404,7 @@ and p6_c3_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p5 a0 a1 a2 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p5_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c6_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p5_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p5_c6 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)
@@ -422,7 +415,6 @@ let rec p5 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c0_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: refuted *)
@@ -450,7 +442,6 @@ and p5_c0_body v0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c1_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -490,7 +481,6 @@ and p5_c1_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c2_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -538,7 +528,6 @@ and p5_c2_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c3_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -582,7 +571,6 @@ and p5_c3_body v1 v0 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c4_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1#V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("#", v1, v0) ->
@@ -626,7 +614,6 @@ and p5_c4_body v1 v0 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c5_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: +V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("+", v0) ->
@@ -666,7 +653,6 @@ and p5_c5_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c6 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c6_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: -V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("-", v0) ->
@@ -707,6 +693,7 @@ and p5_c6_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p10_c0_slow a0 a1 a2 ctx cc alt | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
       p10_c0 a0 a1 a2 ctx cc alt
 
@@ -714,7 +701,6 @@ let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c0_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -744,6 +730,7 @@ and p10_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p8 a0 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p8_c0_slow a0 ctx cc (plPushAlt (fun alt -> p8_c1_slow a0 ctx cc alt) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p8_c0 a0 ctx cc (plPushAlt (fun alt -> p8_c1 a0 ctx cc alt) alt)
@@ -755,7 +742,6 @@ and p8 a0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p8_c0_slow a0 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: refuted *)
   (match pl_deref a0 with
    | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then p8_c0_body ctx cc alt else plFail alt
@@ -766,7 +752,6 @@ and p8_c0 a0 (ctx:pl_context) cc alt =
 and p8_c0_k a0 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p8_c0_slow a0 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   p8_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p8_c0_slow a0 (ctx:pl_context) cc alt =
@@ -779,7 +764,6 @@ and p8_c0_body (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c1 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p8_c1_slow a0 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: fs([V2&V1|V0],V3,V4,V5) *)
   let st, v2, v1, v0, v3, v4, v5 = match pl_deref a0 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -833,6 +817,7 @@ and p8_c1_body v2 v1 v0 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
       p0_c0 a0 a1 ctx cc alt
 
@@ -840,7 +825,6 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -875,6 +859,7 @@ and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c7_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c8_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c9_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
   | #is_var -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c9 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
@@ -885,7 +870,6 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c0_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 1 *)
   let[@local] ok5 () =
   (* arg 2: -a *)
@@ -904,7 +888,6 @@ and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c0_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -920,7 +903,6 @@ and p1_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c1_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 2 *)
   let[@local] ok7 () =
   (* arg 2: +a *)
@@ -939,7 +921,6 @@ and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c1_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: +a *)
   match Jit.match_ground a1 k4 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -955,7 +936,6 @@ and p1_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c2_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 3 *)
   let[@local] ok9 () =
   (* arg 2: -a *)
@@ -974,7 +954,6 @@ and p1_c2 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c2_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -990,7 +969,6 @@ and p1_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c3_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 4 *)
   let[@local] ok10 () =
   (* arg 2: -a& -a *)
@@ -1009,7 +987,6 @@ and p1_c3 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c3_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a& -a *)
   match Jit.match_ground a1 k6 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1025,7 +1002,6 @@ and p1_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c4_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 5 *)
   let[@local] ok12 () =
   (* arg 2: -a *)
@@ -1044,7 +1020,6 @@ and p1_c4 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c4_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1060,7 +1035,6 @@ and p1_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c5_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 6 *)
   let[@local] ok15 () =
   (* arg 2: -a& -b *)
@@ -1079,7 +1053,6 @@ and p1_c5 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c5_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c5_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a& -b *)
   match Jit.match_ground a1 k13 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1095,7 +1068,6 @@ and p1_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c6 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c6_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 7 *)
   let[@local] ok17 () =
   (* arg 2: -a *)
@@ -1114,7 +1086,6 @@ and p1_c6 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c6_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c6_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1130,7 +1101,6 @@ and p1_c6_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c7 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c7_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 8 *)
   let[@local] ok20 () =
   (* arg 2: -a# -b# +c *)
@@ -1149,7 +1119,6 @@ and p1_c7 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c7_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c7_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a# -b# +c *)
   match Jit.match_ground a1 k18 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1165,7 +1134,6 @@ and p1_c7_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c8 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c8_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 9 *)
   let[@local] ok23 () =
   (* arg 2: -a# +b *)
@@ -1184,7 +1152,6 @@ and p1_c8 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c8_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c8_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a# +b *)
   match Jit.match_ground a1 k21 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1200,7 +1167,6 @@ and p1_c8_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c9 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p1_c9_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 10 *)
   let[@local] ok26 () =
   (* arg 2: (-a# +c)&(-b# +c) *)
@@ -1219,7 +1185,6 @@ and p1_c9 a0 a1 a2 (ctx:pl_context) cc alt =
 and p1_c9_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p1_c9_slow a0 a1 a2 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: (-a# +c)&(-b# +c) *)
   match Jit.match_ground a1 k24 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1240,6 +1205,7 @@ and p1_c9_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3  (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p3_c0_slow  ctx cc (plPushAlt (fun alt -> p3_c1_slow  ctx cc alt) alt) | [] ->
   (* jit: entry => no_indexing -- arity 0 *)
       p3_c0  ctx cc (plPushAlt (fun alt -> p3_c1  ctx cc alt) alt)
 
@@ -1247,7 +1213,6 @@ let rec p3  (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c0_slow ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   p3_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow (ctx:pl_context) cc alt =
@@ -1265,7 +1230,6 @@ and p3_c0_body (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c1_slow ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c1_slow (ctx:pl_context) cc alt =
@@ -1279,6 +1243,7 @@ and p3_c1_slow (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 ctx cc alt | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
       p4_c0 a0 a1 ctx cc alt
 
@@ -1286,7 +1251,6 @@ let rec p4 a0 a1 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p4_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p4_c0_slow a0 a1 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -1309,6 +1273,7 @@ and p4_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p9 a0 (ctx:pl_context) cc alt =
+  match !pending_wakeups with _ :: _ -> p9_c0_slow a0 ctx cc alt | [] ->
   (* jit: entry => no_indexing -- every first argument has the same candidates *)
       p9_c0 a0 ctx cc alt
 
@@ -1316,7 +1281,6 @@ let rec p9 a0 (ctx:pl_context) cc alt =
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p9_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c0_slow a0 ctx cc alt in
-  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   cc alt
@@ -1325,8 +1289,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "fe949893b418c65ac2fe8653e5808952" (fun () ->
-  let batch = "fe949893b418c65ac2fe8653e5808952" in
+let () = Jit.register "413b9442c0f96598407fb1b47acded18" (fun () ->
+  let batch = "413b9442c0f96598407fb1b47acded18" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);
