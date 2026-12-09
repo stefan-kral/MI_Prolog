@@ -55,6 +55,10 @@ end
 open Status
 let verbose_ref = ref false
 
+(* n fresh variable ids at once: the counter is read and written once (n
+   separate plFreshVar () each load, increment and store it) *)
+let[@inline] fresh_ids n = let id = !plNextVarID in plNextVarID := id + n; id
+
 let bind_plain (v:plTerm) (t:plTerm) =
   match v with
   | `V _ as v -> pl_maybe_entrail_PlainVar v; pl_link_PlainVar v t
@@ -707,6 +711,19 @@ type hstep = Alias of int                  (* first occurrence of variable N *)
                 continues with ok, slow, or plFail alt itself: no status
                 value built and matched again *)
 
+(* "let vI = ... in" for fresh variables vI, i in ids: one plFreshVar () for
+   one, else one counter update for all (Jit.fresh_ids) *)
+let fresh_vars (ids:int list) : string =
+  match ids with
+  | []  -> ""
+  | [i] -> Printf.sprintf "let v%d = plFreshVar () in " i
+  | _   ->
+     Printf.sprintf "let id = Jit.fresh_ids %d in let %s in " (Stdlib.List.length ids)
+       (Stdlib.String.concat " and "
+          (Stdlib.List.mapi (fun k i ->
+               if k = 0 then Printf.sprintf "v%d = plFreeVarWithID id" i
+               else Printf.sprintf "v%d = plFreeVarWithID (id + %d)" i k) ids))
+
 let nils k = Stdlib.String.concat ", " (Stdlib.List.init k (fun _ -> "Jit.nil"))
 let vname i = Printf.sprintf "v%d" i
 let vnames vs = Stdlib.String.concat ", " (Stdlib.List.map vname vs)
@@ -737,6 +754,7 @@ let rec seq ?ok_vars ind ~(err:string) (items : (hstep * string) list) (final:st
   | [] -> final
   | (Alias i, e) :: rest ->
      Printf.sprintf "let %s = %s in\n%s%s" (vname i) e ind (seq ?ok_vars ind ~err rest final)
+  | (Direct _, _) :: _ -> assert false                (* made Steps above *)
   | (Step (c, vs), _) :: rest ->
      let head =
        if vs = [] && not (multi_line c) then Printf.sprintf "match %s with" c
@@ -798,9 +816,7 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let news = Stdlib.List.filter (fun i -> not (Stdlib.Hashtbl.mem bound i))
                   (Stdlib.List.rev (term_vars [] p)) in
      Stdlib.List.iter (fun i -> Stdlib.Hashtbl.replace bound i ()) news;
-     let fresh_vs = if news = [] then "" else
-         Printf.sprintf "let %s in "
-           (Stdlib.String.concat " and " (Stdlib.List.map (fun i -> vname i ^ " = plFreshVar ()") news)) in
+     let fresh_vs = fresh_vars news in
      let c = decide g p (kind0 "unify_sync")
                (Printf.sprintf "head subterm of more than %d nodes (jit_big_head)" (big_head_term ())) in
      Step (Printf.sprintf "(%s%s%s)" c fresh_vs
@@ -844,9 +860,7 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
        if steps = [] then b else "(" ^ b ^ ")" in
      (* the var branch: build the pattern from fresh variables and bind it *)
      let olds = Stdlib.List.exists (fun i -> Stdlib.Hashtbl.mem before i) (term_vars [] p) in
-     let fresh_vs = if news = [] then "" else
-         Printf.sprintf "let %s in "
-           (Stdlib.String.concat " and " (Stdlib.List.map (fun i -> vname i ^ " = plFreshVar ()") news)) in
+     let fresh_vs = fresh_vars news in
      let term = build g vname p in
      let construct =
        if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked (v :> plTerm) %s" term) news)
@@ -1180,7 +1194,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars) && not (Stdlib.List.mem i dvars)) all_vars in
   let var i = Printf.sprintf "v%d" i in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
-  let body_vars = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) bvars) in
+  let body_vars = fresh_vars bvars in
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
   (* the body is a function of the head variables, shared by both paths *)
   let hparams = Stdlib.String.concat " " (Stdlib.List.map vname hvars) in
@@ -1271,7 +1285,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                        | _      -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
                     unifs (if trivial then "flush_wakeups cc alt"
                      else Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
-  let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in
+  let hv_fresh = fresh_vars hvars in
   let slow =
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
                     and %s_slow %s(ctx:pl_context) cc alt =\n  %s%s\n"
@@ -1351,7 +1365,7 @@ let gen_pred g (p:pred) =
           let dvars = direct_vars g.direct in
           let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
                         (icode_vars [] rest) in
-          let fresh_b = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) bvars) in
+          let fresh_b = fresh_vars bvars in
           let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
           Some (alias, cond, gnote ^ fresh_b ^ body_s) in
   (* try the candidate clauses in order, one choicepoint per remaining clause *)

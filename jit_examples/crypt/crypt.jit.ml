@@ -478,7 +478,7 @@ and p1_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
           | _ -> (Fail, Jit.nil) in
         (st, v3, v2))
     | `V _ as v ->
-        let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v2 Jit.nil)); (Ok, v3, v2)
+        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v2 Jit.nil)); (Ok, v3, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -512,7 +512,7 @@ and p1_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
           | _ -> (Fail, Jit.nil) in
         (st, v3, v2))
     | `V _ as v ->
-        let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v2 Jit.nil)); (Ok, v3, v2)
+        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v2 Jit.nil)); (Ok, v3, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -520,7 +520,7 @@ and p1_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   p1_c0_body v0 v1 v3 v2 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let v0 = plFreshVar () in let v1 = plFreshVar () in let v3 = plFreshVar () in let v2 = plFreshVar () in 
+  let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) and v2 = plFreeVarWithID (id + 3) in 
   Jit.unify_nil a0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> Jit.unify a3 (Jit.cons v3 (Jit.cons v2 Jit.nil)) (fun alt -> flush_wakeups (fun alt -> p1_c0_body v0 v1 v3 v2 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p1_c0_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
@@ -540,7 +540,7 @@ and p1_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -555,7 +555,7 @@ and p1_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v5 = head_of_CONS c and v4 = tail_of_CONS c in
         (Ok, v5, v4)
     | `V _ as v ->
-        let v5 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v5 v4); (Ok, v5, v4)
+        let id = Jit.fresh_ids 2 in let v5 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v5 v4); (Ok, v5, v4)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -580,7 +580,7 @@ and p1_c1_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         let v5 = head_of_CONS c and v4 = tail_of_CONS c in
         (Ok, v5, v4)
     | `V _ as v ->
-        let v5 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v5 v4); (Ok, v5, v4)
+        let id = Jit.fresh_ids 2 in let v5 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v5 v4); (Ok, v5, v4)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -588,7 +588,7 @@ and p1_c1_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
   p1_c1_body v1 v0 v2 v3 v5 v4 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v5 = plFreshVar () in let v4 = plFreshVar () in 
+  let id = Jit.fresh_ids 6 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v5 = plFreeVarWithID (id + 4) and v4 = plFreeVarWithID (id + 5) in 
   Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify a1 v2 (fun alt -> Jit.unify a2 v3 (fun alt -> Jit.unify a3 (Jit.cons v5 v4) (fun alt -> flush_wakeups (fun alt -> p1_c1_body v1 v0 v2 v3 v5 v4 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p1_c1_body v1 v0 v2 v3 v5 v4 (ctx:pl_context) cc alt =
@@ -630,7 +630,7 @@ and p7_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   p7_c0_body v0 v1 v2 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p7_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in 
+  let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in 
   Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 v2 (fun alt -> flush_wakeups (fun alt -> p7_c0_body v0 v1 v2 ctx cc alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p7_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
@@ -670,7 +670,7 @@ and p10_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -681,7 +681,7 @@ and p10_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v3 = head_of_CONS c and v2 = tail_of_CONS c in
         (Ok, v3, v2)
     | `V _ as v ->
-        let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 v2); (Ok, v3, v2)
+        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 v2); (Ok, v3, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -694,7 +694,7 @@ and p10_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v6 = head_of_CONS c and v5 = tail_of_CONS c in
         (Ok, v6, v5)
     | `V _ as v ->
-        let v6 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v6 v5); (Ok, v6, v5)
+        let id = Jit.fresh_ids 2 in let v6 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v6 v5); (Ok, v6, v5)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -715,7 +715,7 @@ and p10_c0_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         let v3 = head_of_CONS c and v2 = tail_of_CONS c in
         (Ok, v3, v2)
     | `V _ as v ->
-        let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 v2); (Ok, v3, v2)
+        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 v2); (Ok, v3, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -728,7 +728,7 @@ and p10_c0_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         let v6 = head_of_CONS c and v5 = tail_of_CONS c in
         (Ok, v6, v5)
     | `V _ as v ->
-        let v6 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v6 v5); (Ok, v6, v5)
+        let id = Jit.fresh_ids 2 in let v6 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v6 v5); (Ok, v6, v5)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -736,7 +736,7 @@ and p10_c0_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
   p10_c0_body v1 v0 v3 v2 v4 v6 v5 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let v1 = plFreshVar () in let v0 = plFreshVar () in let v3 = plFreshVar () in let v2 = plFreshVar () in let v4 = plFreshVar () in let v6 = plFreshVar () in let v5 = plFreshVar () in 
+  let id = Jit.fresh_ids 7 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) and v2 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v6 = plFreeVarWithID (id + 5) and v5 = plFreeVarWithID (id + 6) in 
   Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify a1 (Jit.cons v3 v2) (fun alt -> Jit.unify a2 v4 (fun alt -> Jit.unify a3 (Jit.cons v6 v5) (fun alt -> flush_wakeups (fun alt -> p10_c0_body v1 v0 v3 v2 v4 v6 v5 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c0_body v1 v0 v3 v2 v4 v6 v5 (ctx:pl_context) cc alt =
@@ -863,7 +863,7 @@ and p10_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -876,7 +876,7 @@ and p10_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v4 = head_of_CONS c and v3 = tail_of_CONS c in
         (Ok, v4, v3)
     | `V _ as v ->
-        let v4 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
+        let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -898,7 +898,7 @@ and p10_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -911,7 +911,7 @@ and p10_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v4 = head_of_CONS c and v3 = tail_of_CONS c in
         (Ok, v4, v3)
     | `V _ as v ->
-        let v4 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
+        let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -919,7 +919,7 @@ and p10_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   p10_c3_body v1 v0 v2 v4 v3 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v4 = plFreshVar () in let v3 = plFreshVar () in 
+  let id = Jit.fresh_ids 5 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v4 = plFreeVarWithID (id + 3) and v3 = plFreeVarWithID (id + 4) in 
   Jit.unify_nil a0 (fun alt -> Jit.unify a1 (Jit.cons v1 v0) (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c3_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
@@ -960,7 +960,7 @@ and p10_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -975,7 +975,7 @@ and p10_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v4 = head_of_CONS c and v3 = tail_of_CONS c in
         (Ok, v4, v3)
     | `V _ as v ->
-        let v4 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
+        let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -1005,7 +1005,7 @@ and p10_c4_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         let v4 = head_of_CONS c and v3 = tail_of_CONS c in
         (Ok, v4, v3)
     | `V _ as v ->
-        let v4 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
+        let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 v3); (Ok, v4, v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -1018,7 +1018,7 @@ and p10_c4_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v4 = plFreshVar () in let v3 = plFreshVar () in 
+  let id = Jit.fresh_ids 5 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v4 = plFreeVarWithID (id + 3) and v3 = plFreeVarWithID (id + 4) in 
   Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify_nil a1 (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c4_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
@@ -1139,7 +1139,7 @@ and p8_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   p8_c0_body v0 v1 v2 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p8_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in 
+  let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in 
   Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 v2 (fun alt -> flush_wakeups (fun alt -> p8_c0_body v0 v1 v2 ctx cc alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p8_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
@@ -1223,77 +1223,77 @@ and p0_c0 a0 (ctx:pl_context) cc alt =
                                                                                               | _ -> (Fail, Jit.nil) in
                                                                                             (st, v13, v14))
                                                                                         | `V _ as v ->
-                                                                                            let v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v13 (Jit.cons v14 Jit.nil)); (Ok, v13, v14)
+                                                                                            let id = Jit.fresh_ids 2 in let v13 = plFreeVarWithID id and v14 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v13 (Jit.cons v14 Jit.nil)); (Ok, v13, v14)
                                                                                         | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
                                                                                         | _ -> (Fail, Jit.nil, Jit.nil) in
                                                                                       (st, v12, v13, v14))
                                                                                   | `V _ as v ->
-                                                                                      let v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))); (Ok, v12, v13, v14)
+                                                                                      let id = Jit.fresh_ids 3 in let v12 = plFreeVarWithID id and v13 = plFreeVarWithID (id + 1) and v14 = plFreeVarWithID (id + 2) in Jit.bind_plain (v :> plTerm) (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))); (Ok, v12, v13, v14)
                                                                                   | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil)
                                                                                   | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil) in
                                                                                 (st, v11, v12, v13, v14))
                                                                             | `V _ as v ->
-                                                                                let v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))); (Ok, v11, v12, v13, v14)
+                                                                                let id = Jit.fresh_ids 4 in let v11 = plFreeVarWithID id and v12 = plFreeVarWithID (id + 1) and v13 = plFreeVarWithID (id + 2) and v14 = plFreeVarWithID (id + 3) in Jit.bind_plain (v :> plTerm) (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))); (Ok, v11, v12, v13, v14)
                                                                             | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                                             | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                                           (st, v10, v11, v12, v13, v14))
                                                                       | `V _ as v ->
-                                                                          let v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))); (Ok, v10, v11, v12, v13, v14)
+                                                                          let id = Jit.fresh_ids 5 in let v10 = plFreeVarWithID id and v11 = plFreeVarWithID (id + 1) and v12 = plFreeVarWithID (id + 2) and v13 = plFreeVarWithID (id + 3) and v14 = plFreeVarWithID (id + 4) in Jit.bind_plain (v :> plTerm) (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))); (Ok, v10, v11, v12, v13, v14)
                                                                       | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                                       | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                                     (st, v9, v10, v11, v12, v13, v14))
                                                                 | `V _ as v ->
-                                                                    let v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))); (Ok, v9, v10, v11, v12, v13, v14)
+                                                                    let id = Jit.fresh_ids 6 in let v9 = plFreeVarWithID id and v10 = plFreeVarWithID (id + 1) and v11 = plFreeVarWithID (id + 2) and v12 = plFreeVarWithID (id + 3) and v13 = plFreeVarWithID (id + 4) and v14 = plFreeVarWithID (id + 5) in Jit.bind_plain (v :> plTerm) (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))); (Ok, v9, v10, v11, v12, v13, v14)
                                                                 | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                                 | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                               (st, v8, v9, v10, v11, v12, v13, v14))
                                                           | `V _ as v ->
-                                                              let v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))); (Ok, v8, v9, v10, v11, v12, v13, v14)
+                                                              let id = Jit.fresh_ids 7 in let v8 = plFreeVarWithID id and v9 = plFreeVarWithID (id + 1) and v10 = plFreeVarWithID (id + 2) and v11 = plFreeVarWithID (id + 3) and v12 = plFreeVarWithID (id + 4) and v13 = plFreeVarWithID (id + 5) and v14 = plFreeVarWithID (id + 6) in Jit.bind_plain (v :> plTerm) (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))); (Ok, v8, v9, v10, v11, v12, v13, v14)
                                                           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                           | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                         (st, v7, v8, v9, v10, v11, v12, v13, v14))
                                                     | `V _ as v ->
-                                                        let v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))); (Ok, v7, v8, v9, v10, v11, v12, v13, v14)
+                                                        let id = Jit.fresh_ids 8 in let v7 = plFreeVarWithID id and v8 = plFreeVarWithID (id + 1) and v9 = plFreeVarWithID (id + 2) and v10 = plFreeVarWithID (id + 3) and v11 = plFreeVarWithID (id + 4) and v12 = plFreeVarWithID (id + 5) and v13 = plFreeVarWithID (id + 6) and v14 = plFreeVarWithID (id + 7) in Jit.bind_plain (v :> plTerm) (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))); (Ok, v7, v8, v9, v10, v11, v12, v13, v14)
                                                     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                     | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                   (st, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                                               | `V _ as v ->
-                                                  let v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))); (Ok, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                                  let id = Jit.fresh_ids 9 in let v6 = plFreeVarWithID id and v7 = plFreeVarWithID (id + 1) and v8 = plFreeVarWithID (id + 2) and v9 = plFreeVarWithID (id + 3) and v10 = plFreeVarWithID (id + 4) and v11 = plFreeVarWithID (id + 5) and v12 = plFreeVarWithID (id + 6) and v13 = plFreeVarWithID (id + 7) and v14 = plFreeVarWithID (id + 8) in Jit.bind_plain (v :> plTerm) (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))); (Ok, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                                               | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                               | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                             (st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                                         | `V _ as v ->
-                                            let v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))); (Ok, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                            let id = Jit.fresh_ids 10 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) and v10 = plFreeVarWithID (id + 5) and v11 = plFreeVarWithID (id + 6) and v12 = plFreeVarWithID (id + 7) and v13 = plFreeVarWithID (id + 8) and v14 = plFreeVarWithID (id + 9) in Jit.bind_plain (v :> plTerm) (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))); (Ok, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                                         | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                         | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                       (st, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                                   | `V _ as v ->
-                                      let v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))); (Ok, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                      let id = Jit.fresh_ids 11 in let v4 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) and v6 = plFreeVarWithID (id + 2) and v7 = plFreeVarWithID (id + 3) and v8 = plFreeVarWithID (id + 4) and v9 = plFreeVarWithID (id + 5) and v10 = plFreeVarWithID (id + 6) and v11 = plFreeVarWithID (id + 7) and v12 = plFreeVarWithID (id + 8) and v13 = plFreeVarWithID (id + 9) and v14 = plFreeVarWithID (id + 10) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))); (Ok, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                                   | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                   | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                 (st, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                             | `V _ as v ->
-                                let v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))); (Ok, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                let id = Jit.fresh_ids 12 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) and v5 = plFreeVarWithID (id + 2) and v6 = plFreeVarWithID (id + 3) and v7 = plFreeVarWithID (id + 4) and v8 = plFreeVarWithID (id + 5) and v9 = plFreeVarWithID (id + 6) and v10 = plFreeVarWithID (id + 7) and v11 = plFreeVarWithID (id + 8) and v12 = plFreeVarWithID (id + 9) and v13 = plFreeVarWithID (id + 10) and v14 = plFreeVarWithID (id + 11) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))); (Ok, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                             | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                             | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                           (st, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                       | `V _ as v ->
-                          let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))); (Ok, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                          let id = Jit.fresh_ids 13 in let v2 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v4 = plFreeVarWithID (id + 2) and v5 = plFreeVarWithID (id + 3) and v6 = plFreeVarWithID (id + 4) and v7 = plFreeVarWithID (id + 5) and v8 = plFreeVarWithID (id + 6) and v9 = plFreeVarWithID (id + 7) and v10 = plFreeVarWithID (id + 8) and v11 = plFreeVarWithID (id + 9) and v12 = plFreeVarWithID (id + 10) and v13 = plFreeVarWithID (id + 11) and v14 = plFreeVarWithID (id + 12) in Jit.bind_plain (v :> plTerm) (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))); (Ok, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                       | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                       | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                     (st, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                 | `V _ as v ->
-                    let v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))); (Ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                    let id = Jit.fresh_ids 14 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) and v4 = plFreeVarWithID (id + 3) and v5 = plFreeVarWithID (id + 4) and v6 = plFreeVarWithID (id + 5) and v7 = plFreeVarWithID (id + 6) and v8 = plFreeVarWithID (id + 7) and v9 = plFreeVarWithID (id + 8) and v10 = plFreeVarWithID (id + 9) and v11 = plFreeVarWithID (id + 10) and v12 = plFreeVarWithID (id + 11) and v13 = plFreeVarWithID (id + 12) and v14 = plFreeVarWithID (id + 13) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))); (Ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                 | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                 | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
               (st, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
           | `V _ as v ->
-              let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))))); (Ok, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+              let id = Jit.fresh_ids 15 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v5 = plFreeVarWithID (id + 5) and v6 = plFreeVarWithID (id + 6) and v7 = plFreeVarWithID (id + 7) and v8 = plFreeVarWithID (id + 8) and v9 = plFreeVarWithID (id + 9) and v10 = plFreeVarWithID (id + 10) and v11 = plFreeVarWithID (id + 11) and v12 = plFreeVarWithID (id + 12) and v13 = plFreeVarWithID (id + 13) and v14 = plFreeVarWithID (id + 14) in Jit.bind_plain (v :> plTerm) (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))))); (Ok, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
           | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         (st, v15, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
     | `V _ as v ->
-        let v15 = plFreshVar () and v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v15 (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))))); (Ok, v15, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+        let id = Jit.fresh_ids 16 in let v15 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v2 = plFreeVarWithID (id + 3) and v3 = plFreeVarWithID (id + 4) and v4 = plFreeVarWithID (id + 5) and v5 = plFreeVarWithID (id + 6) and v6 = plFreeVarWithID (id + 7) and v7 = plFreeVarWithID (id + 8) and v8 = plFreeVarWithID (id + 9) and v9 = plFreeVarWithID (id + 10) and v10 = plFreeVarWithID (id + 11) and v11 = plFreeVarWithID (id + 12) and v12 = plFreeVarWithID (id + 13) and v13 = plFreeVarWithID (id + 14) and v14 = plFreeVarWithID (id + 15) in Jit.bind_plain (v :> plTerm) (Jit.cons v15 (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))))); (Ok, v15, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
@@ -1359,72 +1359,72 @@ and p0_c0_k a0 ah at (ctx:pl_context) cc alt =
                                                                                         | _ -> (Fail, Jit.nil) in
                                                                                       (st, v13, v14))
                                                                                   | `V _ as v ->
-                                                                                      let v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v13 (Jit.cons v14 Jit.nil)); (Ok, v13, v14)
+                                                                                      let id = Jit.fresh_ids 2 in let v13 = plFreeVarWithID id and v14 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v13 (Jit.cons v14 Jit.nil)); (Ok, v13, v14)
                                                                                   | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
                                                                                   | _ -> (Fail, Jit.nil, Jit.nil) in
                                                                                 (st, v12, v13, v14))
                                                                             | `V _ as v ->
-                                                                                let v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))); (Ok, v12, v13, v14)
+                                                                                let id = Jit.fresh_ids 3 in let v12 = plFreeVarWithID id and v13 = plFreeVarWithID (id + 1) and v14 = plFreeVarWithID (id + 2) in Jit.bind_plain (v :> plTerm) (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))); (Ok, v12, v13, v14)
                                                                             | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil)
                                                                             | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil) in
                                                                           (st, v11, v12, v13, v14))
                                                                       | `V _ as v ->
-                                                                          let v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))); (Ok, v11, v12, v13, v14)
+                                                                          let id = Jit.fresh_ids 4 in let v11 = plFreeVarWithID id and v12 = plFreeVarWithID (id + 1) and v13 = plFreeVarWithID (id + 2) and v14 = plFreeVarWithID (id + 3) in Jit.bind_plain (v :> plTerm) (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))); (Ok, v11, v12, v13, v14)
                                                                       | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                                       | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                                     (st, v10, v11, v12, v13, v14))
                                                                 | `V _ as v ->
-                                                                    let v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))); (Ok, v10, v11, v12, v13, v14)
+                                                                    let id = Jit.fresh_ids 5 in let v10 = plFreeVarWithID id and v11 = plFreeVarWithID (id + 1) and v12 = plFreeVarWithID (id + 2) and v13 = plFreeVarWithID (id + 3) and v14 = plFreeVarWithID (id + 4) in Jit.bind_plain (v :> plTerm) (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))); (Ok, v10, v11, v12, v13, v14)
                                                                 | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                                 | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                               (st, v9, v10, v11, v12, v13, v14))
                                                           | `V _ as v ->
-                                                              let v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))); (Ok, v9, v10, v11, v12, v13, v14)
+                                                              let id = Jit.fresh_ids 6 in let v9 = plFreeVarWithID id and v10 = plFreeVarWithID (id + 1) and v11 = plFreeVarWithID (id + 2) and v12 = plFreeVarWithID (id + 3) and v13 = plFreeVarWithID (id + 4) and v14 = plFreeVarWithID (id + 5) in Jit.bind_plain (v :> plTerm) (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))); (Ok, v9, v10, v11, v12, v13, v14)
                                                           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                           | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                         (st, v8, v9, v10, v11, v12, v13, v14))
                                                     | `V _ as v ->
-                                                        let v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))); (Ok, v8, v9, v10, v11, v12, v13, v14)
+                                                        let id = Jit.fresh_ids 7 in let v8 = plFreeVarWithID id and v9 = plFreeVarWithID (id + 1) and v10 = plFreeVarWithID (id + 2) and v11 = plFreeVarWithID (id + 3) and v12 = plFreeVarWithID (id + 4) and v13 = plFreeVarWithID (id + 5) and v14 = plFreeVarWithID (id + 6) in Jit.bind_plain (v :> plTerm) (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))); (Ok, v8, v9, v10, v11, v12, v13, v14)
                                                     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                                     | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                                   (st, v7, v8, v9, v10, v11, v12, v13, v14))
                                               | `V _ as v ->
-                                                  let v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))); (Ok, v7, v8, v9, v10, v11, v12, v13, v14)
+                                                  let id = Jit.fresh_ids 8 in let v7 = plFreeVarWithID id and v8 = plFreeVarWithID (id + 1) and v9 = plFreeVarWithID (id + 2) and v10 = plFreeVarWithID (id + 3) and v11 = plFreeVarWithID (id + 4) and v12 = plFreeVarWithID (id + 5) and v13 = plFreeVarWithID (id + 6) and v14 = plFreeVarWithID (id + 7) in Jit.bind_plain (v :> plTerm) (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))); (Ok, v7, v8, v9, v10, v11, v12, v13, v14)
                                               | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                               | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                             (st, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                                         | `V _ as v ->
-                                            let v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))); (Ok, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                            let id = Jit.fresh_ids 9 in let v6 = plFreeVarWithID id and v7 = plFreeVarWithID (id + 1) and v8 = plFreeVarWithID (id + 2) and v9 = plFreeVarWithID (id + 3) and v10 = plFreeVarWithID (id + 4) and v11 = plFreeVarWithID (id + 5) and v12 = plFreeVarWithID (id + 6) and v13 = plFreeVarWithID (id + 7) and v14 = plFreeVarWithID (id + 8) in Jit.bind_plain (v :> plTerm) (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))); (Ok, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                                         | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                         | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                       (st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                                   | `V _ as v ->
-                                      let v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))); (Ok, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                      let id = Jit.fresh_ids 10 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) and v10 = plFreeVarWithID (id + 5) and v11 = plFreeVarWithID (id + 6) and v12 = plFreeVarWithID (id + 7) and v13 = plFreeVarWithID (id + 8) and v14 = plFreeVarWithID (id + 9) in Jit.bind_plain (v :> plTerm) (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))); (Ok, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                                   | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                                   | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                                 (st, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                             | `V _ as v ->
-                                let v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))); (Ok, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                                let id = Jit.fresh_ids 11 in let v4 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) and v6 = plFreeVarWithID (id + 2) and v7 = plFreeVarWithID (id + 3) and v8 = plFreeVarWithID (id + 4) and v9 = plFreeVarWithID (id + 5) and v10 = plFreeVarWithID (id + 6) and v11 = plFreeVarWithID (id + 7) and v12 = plFreeVarWithID (id + 8) and v13 = plFreeVarWithID (id + 9) and v14 = plFreeVarWithID (id + 10) in Jit.bind_plain (v :> plTerm) (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))); (Ok, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                             | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                             | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                           (st, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                       | `V _ as v ->
-                          let v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))); (Ok, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                          let id = Jit.fresh_ids 12 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) and v5 = plFreeVarWithID (id + 2) and v6 = plFreeVarWithID (id + 3) and v7 = plFreeVarWithID (id + 4) and v8 = plFreeVarWithID (id + 5) and v9 = plFreeVarWithID (id + 6) and v10 = plFreeVarWithID (id + 7) and v11 = plFreeVarWithID (id + 8) and v12 = plFreeVarWithID (id + 9) and v13 = plFreeVarWithID (id + 10) and v14 = plFreeVarWithID (id + 11) in Jit.bind_plain (v :> plTerm) (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))); (Ok, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                       | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                       | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
                     (st, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
                 | `V _ as v ->
-                    let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))); (Ok, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+                    let id = Jit.fresh_ids 13 in let v2 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v4 = plFreeVarWithID (id + 2) and v5 = plFreeVarWithID (id + 3) and v6 = plFreeVarWithID (id + 4) and v7 = plFreeVarWithID (id + 5) and v8 = plFreeVarWithID (id + 6) and v9 = plFreeVarWithID (id + 7) and v10 = plFreeVarWithID (id + 8) and v11 = plFreeVarWithID (id + 9) and v12 = plFreeVarWithID (id + 10) and v13 = plFreeVarWithID (id + 11) and v14 = plFreeVarWithID (id + 12) in Jit.bind_plain (v :> plTerm) (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))); (Ok, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
                 | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
                 | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
               (st, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
           | `V _ as v ->
-              let v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))); (Ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+              let id = Jit.fresh_ids 14 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) and v4 = plFreeVarWithID (id + 3) and v5 = plFreeVarWithID (id + 4) and v6 = plFreeVarWithID (id + 5) and v7 = plFreeVarWithID (id + 6) and v8 = plFreeVarWithID (id + 7) and v9 = plFreeVarWithID (id + 8) and v10 = plFreeVarWithID (id + 9) and v11 = plFreeVarWithID (id + 10) and v12 = plFreeVarWithID (id + 11) and v13 = plFreeVarWithID (id + 12) and v14 = plFreeVarWithID (id + 13) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))); (Ok, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
           | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         (st, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14))
     | `V _ as v ->
-        let v0 = plFreshVar () and v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () and v6 = plFreshVar () and v7 = plFreshVar () and v8 = plFreshVar () and v9 = plFreshVar () and v10 = plFreshVar () and v11 = plFreshVar () and v12 = plFreshVar () and v13 = plFreshVar () and v14 = plFreshVar () in Jit.bind_plain (v :> plTerm) (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))))); (Ok, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
+        let id = Jit.fresh_ids 15 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v5 = plFreeVarWithID (id + 5) and v6 = plFreeVarWithID (id + 6) and v7 = plFreeVarWithID (id + 7) and v8 = plFreeVarWithID (id + 8) and v9 = plFreeVarWithID (id + 9) and v10 = plFreeVarWithID (id + 10) and v11 = plFreeVarWithID (id + 11) and v12 = plFreeVarWithID (id + 12) and v13 = plFreeVarWithID (id + 13) and v14 = plFreeVarWithID (id + 14) in Jit.bind_plain (v :> plTerm) (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil))))))))))))))); (Ok, v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
@@ -1432,11 +1432,11 @@ and p0_c0_k a0 ah at (ctx:pl_context) cc alt =
   p0_c0_body v15 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p0_c0_slow a0 (ctx:pl_context) cc alt =
-  let v15 = plFreshVar () in let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in let v5 = plFreshVar () in let v6 = plFreshVar () in let v7 = plFreshVar () in let v8 = plFreshVar () in let v9 = plFreshVar () in let v10 = plFreshVar () in let v11 = plFreshVar () in let v12 = plFreshVar () in let v13 = plFreshVar () in let v14 = plFreshVar () in 
+  let id = Jit.fresh_ids 16 in let v15 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v2 = plFreeVarWithID (id + 3) and v3 = plFreeVarWithID (id + 4) and v4 = plFreeVarWithID (id + 5) and v5 = plFreeVarWithID (id + 6) and v6 = plFreeVarWithID (id + 7) and v7 = plFreeVarWithID (id + 8) and v8 = plFreeVarWithID (id + 9) and v9 = plFreeVarWithID (id + 10) and v10 = plFreeVarWithID (id + 11) and v11 = plFreeVarWithID (id + 12) and v12 = plFreeVarWithID (id + 13) and v13 = plFreeVarWithID (id + 14) and v14 = plFreeVarWithID (id + 15) in 
   Jit.unify a0 (Jit.cons v15 (Jit.cons v0 (Jit.cons v1 (Jit.cons v2 (Jit.cons v3 (Jit.cons v4 (Jit.cons v5 (Jit.cons v6 (Jit.cons v7 (Jit.cons v8 (Jit.cons v9 (Jit.cons v10 (Jit.cons v11 (Jit.cons v12 (Jit.cons v13 (Jit.cons v14 Jit.nil)))))))))))))))) (fun alt -> flush_wakeups (fun alt -> p0_c0_body v15 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 ctx cc alt) alt) alt
 (* body (head variables bound by either path) *)
 and p0_c0_body v15 v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 (ctx:pl_context) cc alt =
-  let v16 = plFreshVar () in let v17 = plFreshVar () in let v18 = plFreshVar () in 
+  let id = Jit.fresh_ids 3 in let v16 = plFreeVarWithID id and v17 = plFreeVarWithID (id + 1) and v18 = plFreeVarWithID (id + 2) in 
   (* jit: odd(V15) => direct_call(p4) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p4 (v15) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: even(V0) => direct_call(p5) *)
@@ -1505,7 +1505,7 @@ and p3_c0 a0 a1 (ctx:pl_context) cc alt =
   p3_c0_body v1 v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  let v1 = plFreshVar () in let v0 = plFreshVar () in 
+  let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in 
   Jit.unify a0 v1 (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p3_c0_body v1 v0 ctx cc alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p3_c0_body v1 v0 (ctx:pl_context) cc alt =
@@ -1536,8 +1536,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "933349f517be137d72830b0fcfed43be" (fun () ->
-  let batch = "933349f517be137d72830b0fcfed43be" in
+let () = Jit.register "74e1639eae94c4d20803430202457dc0" (fun () ->
+  let batch = "74e1639eae94c4d20803430202457dc0" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

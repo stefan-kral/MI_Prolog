@@ -1,8 +1,8 @@
-% jit: user:benchmark/2  (batch 933349f517be)
+% jit: user:benchmark/2  (batch 74e1639eae94)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   crypt(V0)
 %                 => direct_call(p0)
-% jit: user:crypt/1  (batch 933349f517be)
+% jit: user:crypt/1  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   odd(V15)
@@ -49,26 +49,26 @@
 %                 => direct_call(p5)
 %   clause 0   zero(V16)
 %                 => direct_call(p6)
-% jit: user:data/1  (batch 933349f517be)
+% jit: user:data/1  (batch 74e1639eae94)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:even/1  (batch 933349f517be)
+% jit: user:even/1  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:lefteven/1  (batch 933349f517be)
+% jit: user:lefteven/1  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:mult/3  (batch 933349f517be)
+% jit: user:mult/3  (batch 74e1639eae94)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   mult(V0,V1,0,V2)
 %                 => direct_call(p1)
-% jit: user:mult/4  (batch 933349f517be)
+% jit: user:mult/4  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   V3 is V1 mod 10
@@ -84,18 +84,18 @@
 %                 => inline_is(general,let_bound)  -- result is a first occurrence
 %   clause 1   mult(V0,V2,V6,V4)
 %                 => direct_call(p1)
-% jit: user:odd/1  (batch 933349f517be)
+% jit: user:odd/1  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:sum2/3  (batch 933349f517be)
+% jit: user:sum2/3  (batch 74e1639eae94)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   sum2(V0,V1,0,V2)
 %                 => direct_call(p10)
-% jit: user:sum2/4  (batch 933349f517be)
+% jit: user:sum2/4  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   V8 is V1+V3+V4
@@ -126,7 +126,7 @@
 %   clause 4   sum2([],V0,V5,V3)
 %                 => direct_call(p10)
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:zero/1  (batch 933349f517be)
+% jit: user:zero/1  (batch 74e1639eae94)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref

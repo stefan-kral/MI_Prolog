@@ -1,14 +1,14 @@
-% jit: user:add/3  (batch 2aecdfd2c8cf)
+% jit: user:add/3  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V2 is V1+V0
 %                 => inline_is(int_fast_path,unified)
-% jit: user:benchmark/2  (batch 2aecdfd2c8cf)
+% jit: user:benchmark/2  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   u(V3,[1,V4],[V3],V2)
 %                 => direct_call(p14)
 %   clause 0   size(V2,0,V0)
 %                 => direct_call(p28)
-% jit: user:block/8  (batch 2aecdfd2c8cf)
+% jit: user:block/8  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   structure(V0)
 %                 => direct_call(p17)
@@ -56,7 +56,7 @@
 %                 => inline_unify
 %   clause 3   V5=V4
 %                 => inline_unify
-% jit: user:block_args/11  (batch 2aecdfd2c8cf)
+% jit: user:block_args/11  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>V1
 %                 => inline_compare(int_fast_path)
@@ -96,31 +96,31 @@
 %                 => inline_unify
 %   clause 2   block_args(V11,V1,V2,V12,V4,V5,V13,V7,V8,V14,V10)
 %                 => direct_call(p16)
-% jit: user:cons/1  (batch 2aecdfd2c8cf)
+% jit: user:cons/1  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   nonvar(V0)
 %                 => inline_test
 %   clause 0   V0=[V2|V1]
 %                 => inline_unify
-% jit: user:data/1  (batch 2aecdfd2c8cf)
+% jit: user:data/1  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:in/2  (batch 2aecdfd2c8cf)
+% jit: user:in/2  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   compare(V3,V2,V1)
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 0   in_2(V3,V2,V0)
 %                 => direct_call(p0)
-% jit: user:in_2/3  (batch 2aecdfd2c8cf)
+% jit: user:in_2/3  (batch 6779d75aa4a9)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   in(V0,V1)
 %                 => direct_call(p2)
-% jit: user:incl/3  (batch 2aecdfd2c8cf)
+% jit: user:incl/3  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   incl_2(V1,V0,V2)
 %                 => direct_call(p15)
-% jit: user:incl_2/3  (batch 2aecdfd2c8cf)
+% jit: user:incl_2/3  (batch 6779d75aa4a9)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -128,14 +128,14 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   incl_3(V4,V2,V1,V0,V3)
 %                 => direct_call(p5)
-% jit: user:incl_3/5  (batch 2aecdfd2c8cf)
+% jit: user:incl_3/5  (batch 6779d75aa4a9)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   incl_2(V2,V0,V3)
 %                 => direct_call(p15)
-% jit: user:init/8  (batch 2aecdfd2c8cf)
+% jit: user:init/8  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   nonvar(V1)
 %                 => inline_test
@@ -165,7 +165,7 @@
 %                 => inline_unify
 %   clause 1   unify_var(V0,V1,V2,V3,V8,V7)
 %                 => direct_call(p18)
-% jit: user:init_var/5  (batch 2aecdfd2c8cf)
+% jit: user:init_var/5  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V0)
 %                 => inline_test
@@ -191,7 +191,7 @@
 %                 => inline_unify
 %   clause 2   V5=V4
 %                 => inline_unify
-% jit: user:make_slots/9  (batch 2aecdfd2c8cf)
+% jit: user:make_slots/9  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>V1
 %                 => inline_compare(int_fast_path)
@@ -227,7 +227,7 @@
 %                 => inline_unify
 %   clause 1   make_slots(V10,V1,V2,V11,V4,V12,V7,V13,V9)
 %                 => direct_call(p24)
-% jit: user:make_word/3  (batch 2aecdfd2c8cf)
+% jit: user:make_word/3  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   my_compound(V0)
 %                 => direct_call(p6)
@@ -237,13 +237,13 @@
 %                 => inline_test
 %   clause 2   atomic(V0)
 %                 => inline_test
-% jit: user:my_compound/1  (batch 2aecdfd2c8cf)
+% jit: user:my_compound/1  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   nonvar(V0)
 %                 => inline_test
 %   clause 0   atomic(V0)
 %                 => inline_test
-% jit: user:size/3  (batch 2aecdfd2c8cf)
+% jit: user:size/3  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   structure(V0)
 %                 => direct_call(p17)
@@ -283,7 +283,7 @@
 %                 => inline_unify
 %   clause 3   V3=V2
 %                 => inline_unify
-% jit: user:size_args/5  (batch 2aecdfd2c8cf)
+% jit: user:size_args/5  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>V1
 %                 => inline_compare(int_fast_path)
@@ -309,13 +309,13 @@
 %                 => inline_unify
 %   clause 1   size_args(V5,V1,V2,V6,V4)
 %                 => direct_call(p20)
-% jit: user:structure/1  (batch 2aecdfd2c8cf)
+% jit: user:structure/1  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   my_compound(V0)
 %                 => direct_call(p6)
 %   clause 0   V0=[V2|V1]
 %                 => inline_unify
-% jit: user:termtag/2  (batch 2aecdfd2c8cf)
+% jit: user:termtag/2  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   structure(V0)
 %                 => direct_call(p17)
@@ -325,11 +325,11 @@
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
 %   clause 3   var(V0)
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
-% jit: user:u/4  (batch 2aecdfd2c8cf)
+% jit: user:u/4  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   unify(V0,V1,V2,V4,V3,[])
 %                 => direct_call(p22)
-% jit: user:unify/6  (batch 2aecdfd2c8cf)
+% jit: user:unify/6  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   in(V0,V2)
 %                 => direct_call(p2)
@@ -347,7 +347,7 @@
 %                 => inline_unify
 %   clause 1   init(V0,V1,V2,V3,nonlast,V6,V7,V5)
 %                 => direct_call(p1)
-% jit: user:unify_arg/10  (batch 2aecdfd2c8cf)
+% jit: user:unify_arg/10  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V8=[move([V5+V15],V10)|V14]
 %                 => inline_unify
@@ -361,7 +361,7 @@
 %                 => inline_unify
 %   clause 0   init(V10,V11,V12,V3,V6,V7,V13,V9)
 %                 => direct_call(p1)
-% jit: user:unify_args/10  (batch 2aecdfd2c8cf)
+% jit: user:unify_args/10  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>V1
 %                 => inline_compare(int_fast_path)
@@ -391,7 +391,7 @@
 %                 => inline_unify
 %   clause 2   unify_args(V10,V1,V2,V11,V4,V5,V6,V7,V12,V9)
 %                 => direct_call(p13)
-% jit: user:unify_block/8  (batch 2aecdfd2c8cf)
+% jit: user:unify_block/8  (batch 6779d75aa4a9)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   V5=V8
@@ -415,7 +415,7 @@
 %                 => inline_unify
 %   clause 1   block(V0,V8,0,V2,V3,V4,V9,V7)
 %                 => direct_call(p23)
-% jit: user:unify_readmode/7  (batch 2aecdfd2c8cf)
+% jit: user:unify_readmode/7  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   structure(V1)
 %                 => direct_call(p17)
@@ -447,7 +447,7 @@
 %                 => inline_unify
 %   clause 2   V6=[equal(V0,tatm^V1,fail)|V5]
 %                 => inline_unify
-% jit: user:unify_var/6  (batch 2aecdfd2c8cf)
+% jit: user:unify_var/6  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   in(V0,V2)
 %                 => direct_call(p2)
@@ -503,7 +503,7 @@
 %                 => direct_call(p3)
 %   clause 3   V6=V5
 %                 => inline_unify
-% jit: user:unify_writemode/7  (batch 2aecdfd2c8cf)
+% jit: user:unify_writemode/7  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   my_compound(V1)
 %                 => direct_call(p6)
@@ -527,7 +527,7 @@
 %                 => inline_unify
 %   clause 1   V7=[move(tatm^V1,[V0])|V6]
 %                 => inline_unify
-% jit: user:uninit/6  (batch 2aecdfd2c8cf)
+% jit: user:uninit/6  (batch 6779d75aa4a9)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   my_compound(V1)
 %                 => direct_call(p6)
