@@ -59,10 +59,9 @@ let verbose_ref = ref false
    separate plFreshVar () each load, increment and store it) *)
 let[@inline] fresh_ids n = let id = !plNextVarID in plNextVarID := id + n; id
 
-let bind_plain (v:plTerm) (t:plTerm) =
-  match v with
-  | `V _ as v -> pl_maybe_entrail_PlainVar v; pl_link_PlainVar v t
-  | _         -> invalid_arg "Jit.bind_plain"
+(* v: dereferenced, unbound -- the type says it is a plain variable *)
+let[@inline] bind_plain (v:is_PlainVar) (t:plTerm) =
+  pl_maybe_entrail_PlainVar v; pl_link_PlainVar v t
 
 (* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic) *)
 exception Occurs
@@ -80,12 +79,12 @@ let occurs_quick (v:plTerm) (t:plTerm) : int =
 
 (* bind an unbound plain var to a term that may contain variables;
    if it might occur in it (and the occurs_check flag cares) -> slow path *)
-let bind_checked (v:plTerm) (t:plTerm) : Status.t =
-  if   !plFlag__occurs_check = OC_Skip || occurs_quick v t = 0
+let bind_checked (v:is_PlainVar) (t:plTerm) : Status.t =
+  if   !plFlag__occurs_check = OC_Skip || occurs_quick (v :> plTerm) t = 0
   then (bind_plain v t; Ok)
   else Slow
 
-let var_id (t:plTerm) = match t with `V id -> unsafe__int_of_obj id | _ -> -1
+let[@inline] var_id (`V id : is_PlainVar) = unsafe__int_of_obj id
 
 (* status of an atomic pattern against a dereffed non-plain-var term *)
 let atomic_status (t:plTerm) (c:plTerm) : Status.t =
@@ -112,11 +111,11 @@ let unify_sync (a:plTerm) (b:plTerm) : Status.t =
     let a = pl_deref a and b = pl_deref b in
     if a == b then Ok else
     match a, b with
-    | `V _, `V _          -> if var_id a > var_id b then bind_plain a b else bind_plain b a; Ok
-    | `V _, #is_atomic    -> bind_plain a b; Ok
-    | #is_atomic, `V _    -> bind_plain b a; Ok
-    | `V _, _             -> bind_checked a b
-    | _, `V _             -> bind_checked b a
+    | (`V _ as x), (`V _ as y) -> if var_id x > var_id y then bind_plain x b else bind_plain y a; Ok
+    | (`V _ as x), #is_atomic  -> bind_plain x b; Ok
+    | #is_atomic, (`V _ as y)  -> bind_plain y a; Ok
+    | (`V _ as x), _           -> bind_checked x b
+    | _, (`V _ as y)           -> bind_checked y a
     | (`AV _ | `Mut _), _
     | _, (`AV _ | `Mut _) -> Slow
     | (#is_CONS as x), (#is_CONS as y) ->
@@ -153,7 +152,7 @@ let unify_sync (a:plTerm) (b:plTerm) : Status.t =
    compound one (unification) *)
 let[@inline] match_atomic (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
-  | `V _ as v -> bind_plain (v :> plTerm) c; Ok
+  | `V _ as v -> bind_plain v c; Ok
   | t         -> atomic_status t c
 (* the same for the common constants, without plIdenticalTo (a full
    plTermCompare): [] has one representation (an empty `Chrs is never
@@ -163,24 +162,24 @@ let[@inline] match_atomic (e:plTerm) (c:plTerm) : Status.t =
 let[@inline] match_nil (e:plTerm) : Status.t =
   match pl_deref e with
   | `Nil _           -> Ok
-  | `V _ as v        -> bind_plain (v :> plTerm) plNIL; Ok
+  | `V _ as v        -> bind_plain v plNIL; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
 let[@inline] match_atom (e:plTerm) (c:plTerm) (s:string) : Status.t =
   match pl_deref e with
   | `Atom a          -> if a == s || Stdlib.String.equal a s then Ok else Fail
-  | `V _ as v        -> bind_plain (v :> plTerm) c; Ok
+  | `V _ as v        -> bind_plain v c; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
 let[@inline] match_small_int (e:plTerm) (c:plTerm) (z:Z.t) : Status.t =
   match pl_deref e with
   | `Int y           -> if y == z then Ok else Fail
-  | `V _ as v        -> bind_plain (v :> plTerm) c; Ok
+  | `V _ as v        -> bind_plain v c; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
 let[@inline] match_ground (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
-  | `V _ as v -> bind_plain (v :> plTerm) c; Ok
+  | `V _ as v -> bind_plain v c; Ok
   | t         -> unify_sync t c
 
 (* build [X|Xs] as the engine's body compiler does (compile_copyterm):
@@ -798,7 +797,7 @@ let term_size_exceeds (limit:int) (t:plTerm) : bool =
 let direct_test (e:string) (pat:string) (c:string) (test:string) ~ok ~slow =
   Printf.sprintf "(match pl_deref %s with\n\
                  \   | %s -> %s\n\
-                 \   | `V _ as v -> Jit.bind_plain (v :> plTerm) %s; %s\n\
+                 \   | `V _ as v -> Jit.bind_plain v %s; %s\n\
                  \   | `AV _ | `Mut _ -> %s\n\
                  \   | _ -> plFail alt)"
     e pat (if test = "" then ok else Printf.sprintf "if %s then %s else plFail alt" test ok) c ok slow
@@ -879,8 +878,8 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let fresh_vs = fresh_vars news in
      let term = build g vname p in
      let construct =
-       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked (v :> plTerm) %s" term) news)
-       else Printf.sprintf "%sJit.bind_plain (v :> plTerm) %s; %s" fresh_vs term (ret "Ok" news) in
+       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked v %s" term) news)
+       else Printf.sprintf "%sJit.bind_plain v %s; %s" fresh_vs term (ret "Ok" news) in
      let other = match fn with
        | None -> Printf.sprintf "| `AV _ | `Mut _ -> %s\n%s  | _ -> %s" (ret_nils "Slow" k) ind (ret_nils "Fail" k)
        | Some (f, n) -> Printf.sprintf "| t -> %s" (ret_nils (Printf.sprintf "Jit.compound_mismatch t %S %d" f n) k) in

@@ -122,7 +122,7 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
         let v1 = xs.(0) in let v2 = xs.(1) in let v3 = xs.(2) in
         (Ok, v1, v2, v3)
     | `V _ as v ->
-        let id = Jit.fresh_ids 3 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) in Jit.bind_plain (v :> plTerm) ((pl_callable "triple" [| v1; v2; v3 |]) :> plTerm); (Ok, v1, v2, v3)
+        let id = Jit.fresh_ids 3 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "triple" [| v1; v2; v3 |]) :> plTerm); (Ok, v1, v2, v3)
     | t -> (Jit.compound_mismatch t "triple" 3, Jit.nil, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -165,8 +165,8 @@ and p1_c0 a0 (ctx:pl_context) cc alt =
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "2240a6a8659becd08f65f0ceae750ca4" (fun () ->
-  let batch = "2240a6a8659becd08f65f0ceae750ca4" in
+let () = Jit.register "45c53122fb18ed59b069a0af559733f4" (fun () ->
+  let batch = "45c53122fb18ed59b069a0af559733f4" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

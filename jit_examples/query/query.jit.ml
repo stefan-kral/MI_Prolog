@@ -55,12 +55,12 @@ and p2_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3380 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3380)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3380)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3380)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "china" || Stdlib.String.equal a "china" then ok4 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "china" : plTerm); ok4 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "china" : plTerm); ok4 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: china *)
@@ -70,7 +70,7 @@ and p2_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3380 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3380)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3380)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3380)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -86,12 +86,12 @@ and p2_c1 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1139 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1139)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1139)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1139)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "india" || Stdlib.String.equal a "india" then ok5 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "india" : plTerm); ok5 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "india" : plTerm); ok5 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: india *)
@@ -101,7 +101,7 @@ and p2_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1139 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1139)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1139)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1139)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -117,12 +117,12 @@ and p2_c2 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 8708 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8708)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8708)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8708)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "ussr" || Stdlib.String.equal a "ussr" then ok6 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "ussr" : plTerm); ok6 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "ussr" : plTerm); ok6 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ussr *)
@@ -132,7 +132,7 @@ and p2_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 8708 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8708)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8708)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8708)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -148,12 +148,12 @@ and p2_c3 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3609 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3609)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3609)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3609)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "usa" || Stdlib.String.equal a "usa" then ok7 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "usa" : plTerm); ok7 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "usa" : plTerm); ok7 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: usa *)
@@ -163,7 +163,7 @@ and p2_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3609 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3609)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3609)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3609)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -179,12 +179,12 @@ and p2_c4 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 570 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (570)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (570)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (570)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "indonesia" || Stdlib.String.equal a "indonesia" then ok8 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "indonesia" : plTerm); ok8 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "indonesia" : plTerm); ok8 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: indonesia *)
@@ -194,7 +194,7 @@ and p2_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 570 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (570)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (570)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (570)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -210,12 +210,12 @@ and p2_c5 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 148 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (148)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (148)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (148)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "japan" || Stdlib.String.equal a "japan" then ok9 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "japan" : plTerm); ok9 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "japan" : plTerm); ok9 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: japan *)
@@ -225,7 +225,7 @@ and p2_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 148 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (148)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (148)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (148)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -241,12 +241,12 @@ and p2_c6 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3288 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3288)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3288)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3288)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "brazil" || Stdlib.String.equal a "brazil" then ok10 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "brazil" : plTerm); ok10 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "brazil" : plTerm); ok10 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: brazil *)
@@ -256,7 +256,7 @@ and p2_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 3288 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3288)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3288)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3288)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -272,12 +272,12 @@ and p2_c7 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 55 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (55)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (55)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (55)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "bangladesh" || Stdlib.String.equal a "bangladesh" then ok11 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "bangladesh" : plTerm); ok11 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "bangladesh" : plTerm); ok11 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: bangladesh *)
@@ -287,7 +287,7 @@ and p2_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 55 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (55)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (55)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (55)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -303,12 +303,12 @@ and p2_c8 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 311 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (311)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (311)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (311)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "pakistan" || Stdlib.String.equal a "pakistan" then ok12 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "pakistan" : plTerm); ok12 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "pakistan" : plTerm); ok12 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: pakistan *)
@@ -318,7 +318,7 @@ and p2_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 311 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (311)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (311)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (311)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -334,12 +334,12 @@ and p2_c9 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 96 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (96)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (96)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (96)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "w_germany" || Stdlib.String.equal a "w_germany" then ok13 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "w_germany" : plTerm); ok13 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "w_germany" : plTerm); ok13 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: w_germany *)
@@ -349,7 +349,7 @@ and p2_c9_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 96 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (96)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (96)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (96)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -365,12 +365,12 @@ and p2_c10 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 373 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (373)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (373)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (373)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "nigeria" || Stdlib.String.equal a "nigeria" then ok14 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "nigeria" : plTerm); ok14 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "nigeria" : plTerm); ok14 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nigeria *)
@@ -380,7 +380,7 @@ and p2_c10_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 373 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (373)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (373)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (373)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -396,12 +396,12 @@ and p2_c11 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 764 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (764)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (764)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (764)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "mexico" || Stdlib.String.equal a "mexico" then ok15 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "mexico" : plTerm); ok15 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "mexico" : plTerm); ok15 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: mexico *)
@@ -411,7 +411,7 @@ and p2_c11_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 764 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (764)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (764)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (764)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -427,12 +427,12 @@ and p2_c12 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 86 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (86)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (86)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (86)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "uk" || Stdlib.String.equal a "uk" then ok16 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "uk" : plTerm); ok16 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "uk" : plTerm); ok16 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: uk *)
@@ -442,7 +442,7 @@ and p2_c12_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 86 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (86)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (86)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (86)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -458,12 +458,12 @@ and p2_c13 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 116 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (116)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (116)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (116)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "italy" || Stdlib.String.equal a "italy" then ok17 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "italy" : plTerm); ok17 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "italy" : plTerm); ok17 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: italy *)
@@ -473,7 +473,7 @@ and p2_c13_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 116 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (116)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (116)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (116)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -489,12 +489,12 @@ and p2_c14 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 213 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (213)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (213)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (213)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "france" || Stdlib.String.equal a "france" then ok18 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "france" : plTerm); ok18 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "france" : plTerm); ok18 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: france *)
@@ -504,7 +504,7 @@ and p2_c14_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 213 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (213)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (213)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (213)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -520,12 +520,12 @@ and p2_c15 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 90 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (90)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (90)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (90)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "philippines" || Stdlib.String.equal a "philippines" then ok19 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "philippines" : plTerm); ok19 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "philippines" : plTerm); ok19 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: philippines *)
@@ -535,7 +535,7 @@ and p2_c15_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 90 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (90)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (90)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (90)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -551,12 +551,12 @@ and p2_c16 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 200 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (200)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (200)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (200)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "thailand" || Stdlib.String.equal a "thailand" then ok20 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "thailand" : plTerm); ok20 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "thailand" : plTerm); ok20 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: thailand *)
@@ -566,7 +566,7 @@ and p2_c16_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 200 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (200)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (200)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (200)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -582,12 +582,12 @@ and p2_c17 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 296 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (296)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (296)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (296)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "turkey" || Stdlib.String.equal a "turkey" then ok21 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "turkey" : plTerm); ok21 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "turkey" : plTerm); ok21 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: turkey *)
@@ -597,7 +597,7 @@ and p2_c17_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 296 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (296)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (296)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (296)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -613,12 +613,12 @@ and p2_c18 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 386 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (386)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (386)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (386)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "egypt" || Stdlib.String.equal a "egypt" then ok22 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "egypt" : plTerm); ok22 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "egypt" : plTerm); ok22 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: egypt *)
@@ -628,7 +628,7 @@ and p2_c18_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 386 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (386)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (386)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (386)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -644,12 +644,12 @@ and p2_c19 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 190 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (190)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (190)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (190)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "spain" || Stdlib.String.equal a "spain" then ok23 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "spain" : plTerm); ok23 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "spain" : plTerm); ok23 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: spain *)
@@ -659,7 +659,7 @@ and p2_c19_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 190 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (190)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (190)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (190)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -675,12 +675,12 @@ and p2_c20 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 121 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (121)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (121)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (121)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "poland" || Stdlib.String.equal a "poland" then ok24 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "poland" : plTerm); ok24 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "poland" : plTerm); ok24 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: poland *)
@@ -690,7 +690,7 @@ and p2_c20_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 121 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (121)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (121)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (121)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -706,12 +706,12 @@ and p2_c21 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 37 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (37)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (37)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (37)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "s_korea" || Stdlib.String.equal a "s_korea" then ok25 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "s_korea" : plTerm); ok25 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "s_korea" : plTerm); ok25 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: s_korea *)
@@ -721,7 +721,7 @@ and p2_c21_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 37 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (37)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (37)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (37)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -737,12 +737,12 @@ and p2_c22 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 628 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (628)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (628)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (628)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "iran" || Stdlib.String.equal a "iran" then ok26 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "iran" : plTerm); ok26 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "iran" : plTerm); ok26 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: iran *)
@@ -752,7 +752,7 @@ and p2_c22_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 628 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (628)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (628)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (628)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -768,12 +768,12 @@ and p2_c23 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 350 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (350)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (350)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (350)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "ethiopia" || Stdlib.String.equal a "ethiopia" then ok27 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "ethiopia" : plTerm); ok27 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "ethiopia" : plTerm); ok27 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ethiopia *)
@@ -783,7 +783,7 @@ and p2_c23_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 350 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (350)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (350)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (350)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -799,12 +799,12 @@ and p2_c24 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1080 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1080)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1080)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1080)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "argentina" || Stdlib.String.equal a "argentina" then ok28 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "argentina" : plTerm); ok28 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "argentina" : plTerm); ok28 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: argentina *)
@@ -814,7 +814,7 @@ and p2_c24_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1080 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1080)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1080)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1080)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -870,12 +870,12 @@ and p3_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 8250 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8250)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8250)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8250)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "china" || Stdlib.String.equal a "china" then ok29 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "china" : plTerm); ok29 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "china" : plTerm); ok29 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: china *)
@@ -885,7 +885,7 @@ and p3_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 8250 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8250)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8250)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8250)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -901,12 +901,12 @@ and p3_c1 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 5863 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (5863)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (5863)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (5863)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "india" || Stdlib.String.equal a "india" then ok30 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "india" : plTerm); ok30 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "india" : plTerm); ok30 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: india *)
@@ -916,7 +916,7 @@ and p3_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 5863 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (5863)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (5863)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (5863)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -932,12 +932,12 @@ and p3_c2 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 2521 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2521)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2521)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2521)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "ussr" || Stdlib.String.equal a "ussr" then ok31 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "ussr" : plTerm); ok31 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "ussr" : plTerm); ok31 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ussr *)
@@ -947,7 +947,7 @@ and p3_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 2521 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2521)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2521)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2521)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -963,12 +963,12 @@ and p3_c3 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 2119 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2119)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2119)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2119)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "usa" || Stdlib.String.equal a "usa" then ok32 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "usa" : plTerm); ok32 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "usa" : plTerm); ok32 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: usa *)
@@ -978,7 +978,7 @@ and p3_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 2119 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2119)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2119)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2119)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -994,12 +994,12 @@ and p3_c4 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1276 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1276)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1276)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1276)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "indonesia" || Stdlib.String.equal a "indonesia" then ok33 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "indonesia" : plTerm); ok33 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "indonesia" : plTerm); ok33 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: indonesia *)
@@ -1009,7 +1009,7 @@ and p3_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1276 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1276)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1276)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1276)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1025,12 +1025,12 @@ and p3_c5 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1097 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1097)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1097)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1097)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "japan" || Stdlib.String.equal a "japan" then ok34 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "japan" : plTerm); ok34 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "japan" : plTerm); ok34 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: japan *)
@@ -1040,7 +1040,7 @@ and p3_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1097 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1097)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1097)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1097)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1056,12 +1056,12 @@ and p3_c6 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1042 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1042)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1042)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1042)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "brazil" || Stdlib.String.equal a "brazil" then ok35 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "brazil" : plTerm); ok35 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "brazil" : plTerm); ok35 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: brazil *)
@@ -1071,7 +1071,7 @@ and p3_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 1042 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1042)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1042)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1042)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1087,12 +1087,12 @@ and p3_c7 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 750 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (750)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (750)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (750)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "bangladesh" || Stdlib.String.equal a "bangladesh" then ok36 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "bangladesh" : plTerm); ok36 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "bangladesh" : plTerm); ok36 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: bangladesh *)
@@ -1102,7 +1102,7 @@ and p3_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 750 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (750)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (750)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (750)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1118,12 +1118,12 @@ and p3_c8 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 682 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (682)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (682)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (682)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "pakistan" || Stdlib.String.equal a "pakistan" then ok37 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "pakistan" : plTerm); ok37 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "pakistan" : plTerm); ok37 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: pakistan *)
@@ -1133,7 +1133,7 @@ and p3_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 682 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (682)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (682)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (682)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1149,12 +1149,12 @@ and p3_c9 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 620 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (620)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (620)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (620)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "w_germany" || Stdlib.String.equal a "w_germany" then ok38 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "w_germany" : plTerm); ok38 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "w_germany" : plTerm); ok38 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: w_germany *)
@@ -1164,7 +1164,7 @@ and p3_c9_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 620 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (620)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (620)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (620)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1180,12 +1180,12 @@ and p3_c10 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 613 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (613)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (613)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (613)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "nigeria" || Stdlib.String.equal a "nigeria" then ok39 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "nigeria" : plTerm); ok39 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "nigeria" : plTerm); ok39 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nigeria *)
@@ -1195,7 +1195,7 @@ and p3_c10_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 613 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (613)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (613)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (613)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1211,12 +1211,12 @@ and p3_c11 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 581 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (581)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (581)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (581)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "mexico" || Stdlib.String.equal a "mexico" then ok40 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "mexico" : plTerm); ok40 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "mexico" : plTerm); ok40 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: mexico *)
@@ -1226,7 +1226,7 @@ and p3_c11_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 581 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (581)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (581)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (581)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1242,12 +1242,12 @@ and p3_c12 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 559 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (559)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (559)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (559)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "uk" || Stdlib.String.equal a "uk" then ok41 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "uk" : plTerm); ok41 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "uk" : plTerm); ok41 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: uk *)
@@ -1257,7 +1257,7 @@ and p3_c12_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 559 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (559)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (559)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (559)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1273,12 +1273,12 @@ and p3_c13 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 554 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (554)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (554)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (554)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "italy" || Stdlib.String.equal a "italy" then ok42 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "italy" : plTerm); ok42 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "italy" : plTerm); ok42 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: italy *)
@@ -1288,7 +1288,7 @@ and p3_c13_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 554 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (554)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (554)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (554)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1304,12 +1304,12 @@ and p3_c14 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 525 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (525)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (525)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (525)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "france" || Stdlib.String.equal a "france" then ok43 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "france" : plTerm); ok43 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "france" : plTerm); ok43 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: france *)
@@ -1319,7 +1319,7 @@ and p3_c14_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 525 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (525)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (525)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (525)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1335,12 +1335,12 @@ and p3_c15 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 415 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (415)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (415)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (415)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "philippines" || Stdlib.String.equal a "philippines" then ok44 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "philippines" : plTerm); ok44 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "philippines" : plTerm); ok44 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: philippines *)
@@ -1350,7 +1350,7 @@ and p3_c15_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 415 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (415)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (415)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (415)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1366,12 +1366,12 @@ and p3_c16 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 410 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (410)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (410)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (410)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "thailand" || Stdlib.String.equal a "thailand" then ok45 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "thailand" : plTerm); ok45 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "thailand" : plTerm); ok45 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: thailand *)
@@ -1381,7 +1381,7 @@ and p3_c16_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 410 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (410)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (410)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (410)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1397,12 +1397,12 @@ and p3_c17 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 383 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (383)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (383)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (383)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "turkey" || Stdlib.String.equal a "turkey" then ok46 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "turkey" : plTerm); ok46 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "turkey" : plTerm); ok46 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: turkey *)
@@ -1412,7 +1412,7 @@ and p3_c17_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 383 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (383)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (383)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (383)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1428,12 +1428,12 @@ and p3_c18 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 364 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (364)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (364)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (364)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "egypt" || Stdlib.String.equal a "egypt" then ok47 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "egypt" : plTerm); ok47 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "egypt" : plTerm); ok47 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: egypt *)
@@ -1443,7 +1443,7 @@ and p3_c18_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 364 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (364)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (364)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (364)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1459,12 +1459,12 @@ and p3_c19 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 352 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (352)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (352)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (352)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "spain" || Stdlib.String.equal a "spain" then ok48 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "spain" : plTerm); ok48 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "spain" : plTerm); ok48 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: spain *)
@@ -1474,7 +1474,7 @@ and p3_c19_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 352 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (352)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (352)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (352)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1490,12 +1490,12 @@ and p3_c20 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 337 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (337)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (337)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (337)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "poland" || Stdlib.String.equal a "poland" then ok49 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "poland" : plTerm); ok49 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "poland" : plTerm); ok49 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: poland *)
@@ -1505,7 +1505,7 @@ and p3_c20_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 337 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (337)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (337)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (337)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1521,12 +1521,12 @@ and p3_c21 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 335 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (335)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (335)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (335)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "s_korea" || Stdlib.String.equal a "s_korea" then ok50 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "s_korea" : plTerm); ok50 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "s_korea" : plTerm); ok50 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: s_korea *)
@@ -1536,7 +1536,7 @@ and p3_c21_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 335 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (335)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (335)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (335)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1552,12 +1552,12 @@ and p3_c22 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 320 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (320)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (320)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (320)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "iran" || Stdlib.String.equal a "iran" then ok51 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "iran" : plTerm); ok51 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "iran" : plTerm); ok51 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: iran *)
@@ -1567,7 +1567,7 @@ and p3_c22_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 320 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (320)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (320)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (320)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1583,12 +1583,12 @@ and p3_c23 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 272 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (272)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (272)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (272)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "ethiopia" || Stdlib.String.equal a "ethiopia" then ok52 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "ethiopia" : plTerm); ok52 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "ethiopia" : plTerm); ok52 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ethiopia *)
@@ -1598,7 +1598,7 @@ and p3_c23_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 272 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (272)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (272)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (272)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1614,12 +1614,12 @@ and p3_c24 a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 251 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (251)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (251)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (251)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Atom a -> if a == "argentina" || Stdlib.String.equal a "argentina" then ok53 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "argentina" : plTerm); ok53 ()
+   | `V _ as v -> Jit.bind_plain v (`Atom "argentina" : plTerm); ok53 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: argentina *)
@@ -1629,7 +1629,7 @@ and p3_c24_k a0 a1 (ctx:pl_context) cc alt =
   (* arg 2: 251 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (251)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (251)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (251)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1695,7 +1695,7 @@ and p4_c0 a0 (ctx:pl_context) cc alt =
         let v0 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in let v3 = xs.(3) in
         (Ok, v0, v1, v2, v3)
     | `V _ as v ->
-        let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in Jit.bind_plain (v :> plTerm) ((pl_callable "quad" [| v0; v1; v2; v3 |]) :> plTerm); (Ok, v0, v1, v2, v3)
+        let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in Jit.bind_plain v ((pl_callable "quad" [| v0; v1; v2; v3 |]) :> plTerm); (Ok, v0, v1, v2, v3)
     | t -> (Jit.compound_mismatch t "quad" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -1783,8 +1783,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "4ab4a6e758e67471577f0573dda2ddd5" (fun () ->
-  let batch = "4ab4a6e758e67471577f0573dda2ddd5" in
+let () = Jit.register "4daf4e3e375aa6c11174f40918112f02" (fun () ->
+  let batch = "4daf4e3e375aa6c11174f40918112f02" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -90,7 +90,7 @@ and p2_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: 1 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (1)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 1 *)
@@ -108,7 +108,7 @@ and p2_c1 a0 (ctx:pl_context) cc alt =
   (* arg 1: 2 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (2)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 2 *)
@@ -126,7 +126,7 @@ and p2_c2 a0 (ctx:pl_context) cc alt =
   (* arg 1: 3 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (3)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 3 *)
@@ -144,7 +144,7 @@ and p2_c3 a0 (ctx:pl_context) cc alt =
   (* arg 1: 4 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (4)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (4)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 4 *)
@@ -162,7 +162,7 @@ and p2_c4 a0 (ctx:pl_context) cc alt =
   (* arg 1: 5 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (5)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (5)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 5 *)
@@ -180,7 +180,7 @@ and p2_c5 a0 (ctx:pl_context) cc alt =
   (* arg 1: 6 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (6)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (6)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 6 *)
@@ -198,7 +198,7 @@ and p2_c6 a0 (ctx:pl_context) cc alt =
   (* arg 1: 7 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (7)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (7)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 7 *)
@@ -216,7 +216,7 @@ and p2_c7 a0 (ctx:pl_context) cc alt =
   (* arg 1: 8 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (8)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 8 *)
@@ -234,7 +234,7 @@ and p2_c8 a0 (ctx:pl_context) cc alt =
   (* arg 1: 9 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (9)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (9)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 9 *)
@@ -279,7 +279,7 @@ and p5_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: 0 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (0)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (0)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 0 *)
@@ -297,7 +297,7 @@ and p5_c1 a0 (ctx:pl_context) cc alt =
   (* arg 1: 1 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (1)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 1 *)
@@ -315,7 +315,7 @@ and p5_c2 a0 (ctx:pl_context) cc alt =
   (* arg 1: 2 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (2)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 2 *)
@@ -333,7 +333,7 @@ and p5_c3 a0 (ctx:pl_context) cc alt =
   (* arg 1: 3 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (3)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 3 *)
@@ -351,7 +351,7 @@ and p5_c4 a0 (ctx:pl_context) cc alt =
   (* arg 1: 4 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (4)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (4)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 4 *)
@@ -369,7 +369,7 @@ and p5_c5 a0 (ctx:pl_context) cc alt =
   (* arg 1: 5 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (5)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (5)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 5 *)
@@ -387,7 +387,7 @@ and p5_c6 a0 (ctx:pl_context) cc alt =
   (* arg 1: 6 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (6)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (6)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 6 *)
@@ -405,7 +405,7 @@ and p5_c7 a0 (ctx:pl_context) cc alt =
   (* arg 1: 7 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (7)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (7)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 7 *)
@@ -423,7 +423,7 @@ and p5_c8 a0 (ctx:pl_context) cc alt =
   (* arg 1: 8 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (8)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 8 *)
@@ -441,7 +441,7 @@ and p5_c9 a0 (ctx:pl_context) cc alt =
   (* arg 1: 9 *)
   (match pl_deref a0 with
    | `Int y -> if y == (Z.of_int (9)) then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (9)) : plTerm); cc alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 9 *)
@@ -689,8 +689,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "a709f7b7d60bdaca4205b2845eb1a69b" (fun () ->
-  let batch = "a709f7b7d60bdaca4205b2845eb1a69b" in
+let () = Jit.register "79a5b497b39c751717632d5e20db6b4a" (fun () ->
+  let batch = "79a5b497b39c751717632d5e20db6b4a" in
   Jit.install batch "user" "sumdigit" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "leftdigit" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

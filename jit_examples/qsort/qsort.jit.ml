@@ -42,17 +42,17 @@ and p0_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: [] *)
   (match pl_deref a3 with
    | `Nil _ -> cc alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; cc alt
+   | `V _ as v -> Jit.bind_plain v plNIL; cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
    | `Nil _ -> ok1 ()
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; ok1 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok1 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
    | `Nil _ -> ok2 ()
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; ok2 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok2 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -66,12 +66,12 @@ and p0_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: [] *)
   (match pl_deref a3 with
    | `Nil _ -> cc alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; cc alt
+   | `V _ as v -> Jit.bind_plain v plNIL; cc alt
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
    | `Nil _ -> ok3 ()
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; ok3 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok3 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -89,7 +89,7 @@ and p0_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain v (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -102,7 +102,7 @@ and p0_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         (let h6 = head_of_CONS c and v3 = tail_of_CONS c in
         ((Jit.unify_sync v1 h6), v3))
     | `V _ as v ->
-        let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v3), v3)
+        let v3 = plFreshVar () in (Jit.bind_checked v (Jit.cons v1 v3), v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
     | _ -> (Fail, Jit.nil) in
   match st with
@@ -126,7 +126,7 @@ and p0_c1_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         (let h7 = head_of_CONS c and v3 = tail_of_CONS c in
         ((Jit.unify_sync v1 h7), v3))
     | `V _ as v ->
-        let v3 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v3), v3)
+        let v3 = plFreshVar () in (Jit.bind_checked v (Jit.cons v1 v3), v3)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
     | _ -> (Fail, Jit.nil) in
   match st with
@@ -161,7 +161,7 @@ and p0_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain v (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -176,7 +176,7 @@ and p0_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
         (let h8 = head_of_CONS c and v4 = tail_of_CONS c in
         ((Jit.unify_sync v1 h8), v4))
     | `V _ as v ->
-        let v4 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v4), v4)
+        let v4 = plFreshVar () in (Jit.bind_checked v (Jit.cons v1 v4), v4)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
     | _ -> (Fail, Jit.nil) in
   match st with
@@ -200,7 +200,7 @@ and p0_c2_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
         (let h9 = head_of_CONS c and v4 = tail_of_CONS c in
         ((Jit.unify_sync v1 h9), v4))
     | `V _ as v ->
-        let v4 = plFreshVar () in (Jit.bind_checked (v :> plTerm) (Jit.cons v1 v4), v4)
+        let v4 = plFreshVar () in (Jit.bind_checked v (Jit.cons v1 v4), v4)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
     | _ -> (Fail, Jit.nil) in
   match st with
@@ -249,7 +249,7 @@ and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   cc alt in
   (match pl_deref a0 with
    | `Nil _ -> ok10 ()
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) plNIL; ok10 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok10 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -277,7 +277,7 @@ and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = head_of_CONS c and v0 = tail_of_CONS c in
         (Ok, v1, v0)
     | `V _ as v ->
-        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain (v :> plTerm) (Jit.cons v1 v0); (Ok, v1, v0)
+        let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in Jit.bind_plain v (Jit.cons v1 v0); (Ok, v1, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
@@ -380,15 +380,15 @@ and p3_c0_k a0 ah at (ctx:pl_context) cc alt =
   cc alt in
   (match pl_deref ah with
    | `Int y -> if y == (Z.of_int (27)) then ok13 () else plFail alt
-   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (27)) : plTerm); ok13 ()
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (27)) : plTerm); ok13 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k11 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "af07f8f40d11186da30330aadb406af5" (fun () ->
-  let batch = "af07f8f40d11186da30330aadb406af5" in
+let () = Jit.register "acb4eb15e3854bea6c02f734f1de9bcb" (fun () ->
+  let batch = "acb4eb15e3854bea6c02f734f1de9bcb" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
