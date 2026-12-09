@@ -891,14 +891,66 @@ and p13_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p16 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p16_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p16_t2 0 a0 a1 a2 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) in Jit.bind_plain v (`Atom "zero" : plTerm); p16_c2_k a0 a1 a2 ctx cc alt)) alt)) alt)
-  | #is_var -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p16_t0 0 v a0 a1 a2 ctx cc alt
+  | #is_var -> p16_t1 0 a0 a1 a2 ctx cc alt
   | `Atom s -> (match s with "zero" -> p16_c2_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | _ -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt))
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("append", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("boyer_difference", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c12 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("flatten", 1) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("greatest_factor", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | ("lessp", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c13 a0 a1 a2 ctx cc alt) alt)) alt)) alt) | ("plus", 2) -> p16_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | ("times", 2) -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c11 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt) | _ -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt))
   | _ -> p16_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p16_c10 a0 a1 a2 ctx cc alt) alt)) alt)
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p16_t0 i v a0 a1 a2 (ctx:pl_context) cc alt =
+  let alt = if i < 13 then plPushAlt (fun alt -> p16_t0 (i + 1) v a0 a1 a2 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p16_c0 a0 a1 a2 ctx cc alt
+  | 1 -> p16_c1 a0 a1 a2 ctx cc alt
+  | 2 -> (Jit.bind_plain v (`Atom "zero" : plTerm); p16_c2_k a0 a1 a2 ctx cc alt)
+  | 3 -> p16_c3 a0 a1 a2 ctx cc alt
+  | 4 -> p16_c4 a0 a1 a2 ctx cc alt
+  | 5 -> p16_c5 a0 a1 a2 ctx cc alt
+  | 6 -> p16_c6 a0 a1 a2 ctx cc alt
+  | 7 -> p16_c7 a0 a1 a2 ctx cc alt
+  | 8 -> p16_c8 a0 a1 a2 ctx cc alt
+  | 9 -> p16_c9 a0 a1 a2 ctx cc alt
+  | 10 -> p16_c10 a0 a1 a2 ctx cc alt
+  | 11 -> p16_c11 a0 a1 a2 ctx cc alt
+  | 12 -> p16_c12 a0 a1 a2 ctx cc alt
+  | _ -> p16_c13 a0 a1 a2 ctx cc alt
+and p16_t1 i a0 a1 a2 (ctx:pl_context) cc alt =
+  let alt = if i < 13 then plPushAlt (fun alt -> p16_t1 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p16_c0 a0 a1 a2 ctx cc alt
+  | 1 -> p16_c1 a0 a1 a2 ctx cc alt
+  | 2 -> p16_c2 a0 a1 a2 ctx cc alt
+  | 3 -> p16_c3 a0 a1 a2 ctx cc alt
+  | 4 -> p16_c4 a0 a1 a2 ctx cc alt
+  | 5 -> p16_c5 a0 a1 a2 ctx cc alt
+  | 6 -> p16_c6 a0 a1 a2 ctx cc alt
+  | 7 -> p16_c7 a0 a1 a2 ctx cc alt
+  | 8 -> p16_c8 a0 a1 a2 ctx cc alt
+  | 9 -> p16_c9 a0 a1 a2 ctx cc alt
+  | 10 -> p16_c10 a0 a1 a2 ctx cc alt
+  | 11 -> p16_c11 a0 a1 a2 ctx cc alt
+  | 12 -> p16_c12 a0 a1 a2 ctx cc alt
+  | _ -> p16_c13 a0 a1 a2 ctx cc alt
+and p16_t2 i a0 a1 a2 (ctx:pl_context) cc alt =
+  let alt = if i < 13 then plPushAlt (fun alt -> p16_t2 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p16_c0_slow a0 a1 a2 ctx cc alt
+  | 1 -> p16_c1_slow a0 a1 a2 ctx cc alt
+  | 2 -> p16_c2_slow a0 a1 a2 ctx cc alt
+  | 3 -> p16_c3_slow a0 a1 a2 ctx cc alt
+  | 4 -> p16_c4_slow a0 a1 a2 ctx cc alt
+  | 5 -> p16_c5_slow a0 a1 a2 ctx cc alt
+  | 6 -> p16_c6_slow a0 a1 a2 ctx cc alt
+  | 7 -> p16_c7_slow a0 a1 a2 ctx cc alt
+  | 8 -> p16_c8_slow a0 a1 a2 ctx cc alt
+  | 9 -> p16_c9_slow a0 a1 a2 ctx cc alt
+  | 10 -> p16_c10_slow a0 a1 a2 ctx cc alt
+  | 11 -> p16_c11_slow a0 a1 a2 ctx cc alt
+  | 12 -> p16_c12_slow a0 a1 a2 ctx cc alt
+  | _ -> p16_c13_slow a0 a1 a2 ctx cc alt
 
 (* clause 0:  eq(plus(V1,V0),zero,and(zerop(V1),zerop(V0))):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -3591,12 +3643,137 @@ and p8_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p19 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p19_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c8_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c9_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c10_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c11_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c12_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c13_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c14_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c15_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c16_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c17_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c18_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c19_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c20_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c21_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c22_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c23_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c24_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c25_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c26_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c27_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c28_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c29_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c30_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c31_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c32_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c33_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c34_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c35_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c36_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c37_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c38_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c39_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c40_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c41_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c42_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c43_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c44_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c45_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c46_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c47_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c48_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c49_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c50_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c51_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c52_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c53_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c54_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c55_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c56_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c57_slow a0 a1 ctx cc (plPushAlt (fun alt -> p19_c58_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p19_t1 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | #is_var -> p19_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c8 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c9 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c10 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c11 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c12 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c13 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c14 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c15 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c16 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c17 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c18 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c19 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c20 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c21 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c22 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c23 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c24 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c25 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c26 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c27 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c28 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c29 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c30 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c31 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c32 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c33 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c34 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c35 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c36 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c37 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c38 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c39 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c40 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c41 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c42 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c43 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c44 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c45 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c46 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c47 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c48 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c49 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c50 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c51 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c52 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c53 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c54 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c55 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c56 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c57 a0 a1 ctx cc (plPushAlt (fun alt -> p19_c58 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | #is_var -> p19_t0 0 a0 a1 ctx cc alt
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("and", 2) -> p19_c0 a0 a1 ctx cc alt | ("append", 2) -> p19_c1 a0 a1 ctx cc alt | ("assignment", 2) -> p19_c2 a0 a1 ctx cc alt | ("assume_false", 2) -> p19_c3 a0 a1 ctx cc alt | ("assume_true", 2) -> p19_c4 a0 a1 ctx cc alt | ("boolean", 1) -> p19_c5 a0 a1 ctx cc alt | ("boyer_difference", 2) -> p19_c10 a0 a1 ctx cc alt | ("boyer_member", 2) -> p19_c37 a0 a1 ctx cc alt | ("car", 1) -> p19_c6 a0 a1 ctx cc alt | ("compile", 1) -> p19_c7 a0 a1 ctx cc alt | ("count_list", 2) -> p19_c8 a0 a1 ctx cc alt | ("countps_", 2) -> p19_c9 a0 a1 ctx cc alt | ("divides", 2) -> p19_c11 a0 a1 ctx cc alt | ("dsort", 1) -> p19_c12 a0 a1 ctx cc alt | ("eqp", 2) -> p19_c13 a0 a1 ctx cc alt | ("equal", 2) -> p19_c14 a0 a1 ctx cc alt | ("even1", 1) -> p19_c15 a0 a1 ctx cc alt | ("exec", 3) -> p19_c16 a0 a1 ctx cc alt | ("exp", 2) -> p19_c17 a0 a1 ctx cc alt | ("fact_", 1) -> p19_c18 a0 a1 ctx cc alt | ("falsify", 1) -> p19_c19 a0 a1 ctx cc alt | ("fix", 1) -> p19_c20 a0 a1 ctx cc alt | ("flatten", 1) -> p19_c21 a0 a1 ctx cc alt | ("gcd", 2) -> p19_c22 a0 a1 ctx cc alt | ("get", 2) -> p19_c23 a0 a1 ctx cc alt | ("greatereqp", 2) -> p19_c24 a0 a1 ctx cc alt | ("greatereqpr", 2) -> p19_c25 a0 a1 ctx cc alt | ("greaterp", 2) -> p19_c26 a0 a1 ctx cc alt | ("if", 3) -> p19_c27 a0 a1 ctx cc alt | ("iff", 2) -> p19_c28 a0 a1 ctx cc alt | ("implies", 2) -> p19_c29 a0 a1 ctx cc alt | ("last", 1) -> p19_c30 a0 a1 ctx cc alt | ("length", 1) -> p19_c31 a0 a1 ctx cc alt | ("lesseqp", 2) -> p19_c32 a0 a1 ctx cc alt | ("lessp", 2) -> p19_c33 a0 a1 ctx cc alt | ("listp", 1) -> p19_c34 a0 a1 ctx cc alt | ("mc_flatten", 2) -> p19_c35 a0 a1 ctx cc alt | ("meaning", 2) -> p19_c36 a0 a1 ctx cc alt | ("not", 1) -> p19_c38 a0 a1 ctx cc alt | ("nth", 2) -> p19_c39 a0 a1 ctx cc alt | ("numberp", 1) -> p19_c40 a0 a1 ctx cc alt | ("or", 2) -> p19_c41 a0 a1 ctx cc alt | ("plus", 2) -> p19_c42 a0 a1 ctx cc alt | ("power_eval", 2) -> p19_c43 a0 a1 ctx cc alt | ("prime", 1) -> p19_c44 a0 a1 ctx cc alt | ("prime_list", 1) -> p19_c45 a0 a1 ctx cc alt | ("quotient", 2) -> p19_c46 a0 a1 ctx cc alt | ("remainder", 2) -> p19_c47 a0 a1 ctx cc alt | ("reverse", 1) -> p19_c49 a0 a1 ctx cc alt | ("reverse_", 1) -> p19_c48 a0 a1 ctx cc alt | ("reverse_loop", 2) -> p19_c50 a0 a1 ctx cc alt | ("samefringe", 2) -> p19_c51 a0 a1 ctx cc alt | ("sigma", 2) -> p19_c52 a0 a1 ctx cc alt | ("sort2", 1) -> p19_c53 a0 a1 ctx cc alt | ("tautology_checker", 1) -> p19_c54 a0 a1 ctx cc alt | ("times", 2) -> p19_c55 a0 a1 ctx cc alt | ("times_list", 1) -> p19_c56 a0 a1 ctx cc alt | ("value", 2) -> p19_c57 a0 a1 ctx cc alt | ("zerop", 1) -> p19_c58 a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p19_t0 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 58 then plPushAlt (fun alt -> p19_t0 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p19_c0 a0 a1 ctx cc alt
+  | 1 -> p19_c1 a0 a1 ctx cc alt
+  | 2 -> p19_c2 a0 a1 ctx cc alt
+  | 3 -> p19_c3 a0 a1 ctx cc alt
+  | 4 -> p19_c4 a0 a1 ctx cc alt
+  | 5 -> p19_c5 a0 a1 ctx cc alt
+  | 6 -> p19_c6 a0 a1 ctx cc alt
+  | 7 -> p19_c7 a0 a1 ctx cc alt
+  | 8 -> p19_c8 a0 a1 ctx cc alt
+  | 9 -> p19_c9 a0 a1 ctx cc alt
+  | 10 -> p19_c10 a0 a1 ctx cc alt
+  | 11 -> p19_c11 a0 a1 ctx cc alt
+  | 12 -> p19_c12 a0 a1 ctx cc alt
+  | 13 -> p19_c13 a0 a1 ctx cc alt
+  | 14 -> p19_c14 a0 a1 ctx cc alt
+  | 15 -> p19_c15 a0 a1 ctx cc alt
+  | 16 -> p19_c16 a0 a1 ctx cc alt
+  | 17 -> p19_c17 a0 a1 ctx cc alt
+  | 18 -> p19_c18 a0 a1 ctx cc alt
+  | 19 -> p19_c19 a0 a1 ctx cc alt
+  | 20 -> p19_c20 a0 a1 ctx cc alt
+  | 21 -> p19_c21 a0 a1 ctx cc alt
+  | 22 -> p19_c22 a0 a1 ctx cc alt
+  | 23 -> p19_c23 a0 a1 ctx cc alt
+  | 24 -> p19_c24 a0 a1 ctx cc alt
+  | 25 -> p19_c25 a0 a1 ctx cc alt
+  | 26 -> p19_c26 a0 a1 ctx cc alt
+  | 27 -> p19_c27 a0 a1 ctx cc alt
+  | 28 -> p19_c28 a0 a1 ctx cc alt
+  | 29 -> p19_c29 a0 a1 ctx cc alt
+  | 30 -> p19_c30 a0 a1 ctx cc alt
+  | 31 -> p19_c31 a0 a1 ctx cc alt
+  | 32 -> p19_c32 a0 a1 ctx cc alt
+  | 33 -> p19_c33 a0 a1 ctx cc alt
+  | 34 -> p19_c34 a0 a1 ctx cc alt
+  | 35 -> p19_c35 a0 a1 ctx cc alt
+  | 36 -> p19_c36 a0 a1 ctx cc alt
+  | 37 -> p19_c37 a0 a1 ctx cc alt
+  | 38 -> p19_c38 a0 a1 ctx cc alt
+  | 39 -> p19_c39 a0 a1 ctx cc alt
+  | 40 -> p19_c40 a0 a1 ctx cc alt
+  | 41 -> p19_c41 a0 a1 ctx cc alt
+  | 42 -> p19_c42 a0 a1 ctx cc alt
+  | 43 -> p19_c43 a0 a1 ctx cc alt
+  | 44 -> p19_c44 a0 a1 ctx cc alt
+  | 45 -> p19_c45 a0 a1 ctx cc alt
+  | 46 -> p19_c46 a0 a1 ctx cc alt
+  | 47 -> p19_c47 a0 a1 ctx cc alt
+  | 48 -> p19_c48 a0 a1 ctx cc alt
+  | 49 -> p19_c49 a0 a1 ctx cc alt
+  | 50 -> p19_c50 a0 a1 ctx cc alt
+  | 51 -> p19_c51 a0 a1 ctx cc alt
+  | 52 -> p19_c52 a0 a1 ctx cc alt
+  | 53 -> p19_c53 a0 a1 ctx cc alt
+  | 54 -> p19_c54 a0 a1 ctx cc alt
+  | 55 -> p19_c55 a0 a1 ctx cc alt
+  | 56 -> p19_c56 a0 a1 ctx cc alt
+  | 57 -> p19_c57 a0 a1 ctx cc alt
+  | _ -> p19_c58 a0 a1 ctx cc alt
+and p19_t1 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 58 then plPushAlt (fun alt -> p19_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p19_c0_slow a0 a1 ctx cc alt
+  | 1 -> p19_c1_slow a0 a1 ctx cc alt
+  | 2 -> p19_c2_slow a0 a1 ctx cc alt
+  | 3 -> p19_c3_slow a0 a1 ctx cc alt
+  | 4 -> p19_c4_slow a0 a1 ctx cc alt
+  | 5 -> p19_c5_slow a0 a1 ctx cc alt
+  | 6 -> p19_c6_slow a0 a1 ctx cc alt
+  | 7 -> p19_c7_slow a0 a1 ctx cc alt
+  | 8 -> p19_c8_slow a0 a1 ctx cc alt
+  | 9 -> p19_c9_slow a0 a1 ctx cc alt
+  | 10 -> p19_c10_slow a0 a1 ctx cc alt
+  | 11 -> p19_c11_slow a0 a1 ctx cc alt
+  | 12 -> p19_c12_slow a0 a1 ctx cc alt
+  | 13 -> p19_c13_slow a0 a1 ctx cc alt
+  | 14 -> p19_c14_slow a0 a1 ctx cc alt
+  | 15 -> p19_c15_slow a0 a1 ctx cc alt
+  | 16 -> p19_c16_slow a0 a1 ctx cc alt
+  | 17 -> p19_c17_slow a0 a1 ctx cc alt
+  | 18 -> p19_c18_slow a0 a1 ctx cc alt
+  | 19 -> p19_c19_slow a0 a1 ctx cc alt
+  | 20 -> p19_c20_slow a0 a1 ctx cc alt
+  | 21 -> p19_c21_slow a0 a1 ctx cc alt
+  | 22 -> p19_c22_slow a0 a1 ctx cc alt
+  | 23 -> p19_c23_slow a0 a1 ctx cc alt
+  | 24 -> p19_c24_slow a0 a1 ctx cc alt
+  | 25 -> p19_c25_slow a0 a1 ctx cc alt
+  | 26 -> p19_c26_slow a0 a1 ctx cc alt
+  | 27 -> p19_c27_slow a0 a1 ctx cc alt
+  | 28 -> p19_c28_slow a0 a1 ctx cc alt
+  | 29 -> p19_c29_slow a0 a1 ctx cc alt
+  | 30 -> p19_c30_slow a0 a1 ctx cc alt
+  | 31 -> p19_c31_slow a0 a1 ctx cc alt
+  | 32 -> p19_c32_slow a0 a1 ctx cc alt
+  | 33 -> p19_c33_slow a0 a1 ctx cc alt
+  | 34 -> p19_c34_slow a0 a1 ctx cc alt
+  | 35 -> p19_c35_slow a0 a1 ctx cc alt
+  | 36 -> p19_c36_slow a0 a1 ctx cc alt
+  | 37 -> p19_c37_slow a0 a1 ctx cc alt
+  | 38 -> p19_c38_slow a0 a1 ctx cc alt
+  | 39 -> p19_c39_slow a0 a1 ctx cc alt
+  | 40 -> p19_c40_slow a0 a1 ctx cc alt
+  | 41 -> p19_c41_slow a0 a1 ctx cc alt
+  | 42 -> p19_c42_slow a0 a1 ctx cc alt
+  | 43 -> p19_c43_slow a0 a1 ctx cc alt
+  | 44 -> p19_c44_slow a0 a1 ctx cc alt
+  | 45 -> p19_c45_slow a0 a1 ctx cc alt
+  | 46 -> p19_c46_slow a0 a1 ctx cc alt
+  | 47 -> p19_c47_slow a0 a1 ctx cc alt
+  | 48 -> p19_c48_slow a0 a1 ctx cc alt
+  | 49 -> p19_c49_slow a0 a1 ctx cc alt
+  | 50 -> p19_c50_slow a0 a1 ctx cc alt
+  | 51 -> p19_c51_slow a0 a1 ctx cc alt
+  | 52 -> p19_c52_slow a0 a1 ctx cc alt
+  | 53 -> p19_c53_slow a0 a1 ctx cc alt
+  | 54 -> p19_c54_slow a0 a1 ctx cc alt
+  | 55 -> p19_c55_slow a0 a1 ctx cc alt
+  | 56 -> p19_c56_slow a0 a1 ctx cc alt
+  | 57 -> p19_c57_slow a0 a1 ctx cc alt
+  | _ -> p19_c58_slow a0 a1 ctx cc alt
 
 (* clause 0:  equal(and(V0,V1),if(V0,if(V1,t,f),f)). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6583,8 +6760,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (if pl_unify v4 k570 ctx alt then (match !pending_wakeups with [] -> kk571 alt | _ -> flush_wakeups kk571 alt) else plFail alt))) in (* jit: V1=f(plus(plus(a,b),plus(c,zero))) => inline_unify *)
       (if pl_unify v1 k572 ctx alt then (match !pending_wakeups with [] -> kk573 alt | _ -> flush_wakeups kk573 alt) else plFail alt))
 
-let () = Jit.register "3e7e4210d98fc62482b64731cfdbe5ec" (fun () ->
-  let batch = "3e7e4210d98fc62482b64731cfdbe5ec" in
+let () = Jit.register "a49c93935aeecada94773ceebf4a95cd" (fun () ->
+  let batch = "a49c93935aeecada94773ceebf4a95cd" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

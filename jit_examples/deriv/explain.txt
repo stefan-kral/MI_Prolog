@@ -1,4 +1,4 @@
-% jit: user:benchmark/2  (batch f7555bf60d6e)
+% jit: user:benchmark/2  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   ops8(V0)
 %                 => direct_call(p6)
@@ -8,7 +8,7 @@
 %                 => direct_call(p3)
 %   clause 0   times10(V3)
 %                 => direct_call(p2)
-% jit: user:d/3  (batch f7555bf60d6e)
+% jit: user:d/3  (batch e966b5deeb67)
 %   entry      => first_arg_indexing
 %   clause 0   d(V1,V2,V4)
 %                 => direct_call(p4)
@@ -36,21 +36,21 @@
 %                 => direct_call(p4)
 %   clause 7   d(V0,V1,V2)
 %                 => direct_call(p4)
-% jit: user:data/1  (batch f7555bf60d6e)
+% jit: user:data/1  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:divide10/1  (batch f7555bf60d6e)
+% jit: user:divide10/1  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   d(x/x/x/x/x/x/x/x/x/x,x,V0)
 %                 => direct_call(p4)
-% jit: user:log10/1  (batch f7555bf60d6e)
+% jit: user:log10/1  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   d(log(log(log(log(log(log(log(log(log(log(x)))))))))),x,V0)
 %                 => direct_call(p4)
-% jit: user:ops8/1  (batch f7555bf60d6e)
+% jit: user:ops8/1  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   d((x+1)*((x^2+2)*(x^3+3)),x,V0)
 %                 => direct_call(p4)
-% jit: user:times10/1  (batch f7555bf60d6e)
+% jit: user:times10/1  (batch e966b5deeb67)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   d(x*x*x*x*x*x*x*x*x*x,x,V0)
 %                 => direct_call(p4)

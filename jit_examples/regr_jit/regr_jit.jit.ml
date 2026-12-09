@@ -1295,11 +1295,11 @@ and p25_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p26 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p26_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p26_c8_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p26_t2 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p26_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c5 a0 a1 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt) in let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = v0 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p26_c7_k a0 ah at a1 ctx cc alt)) alt) in Jit.bind_plain v Jit.nil; p26_c6_k a0 a1 ctx cc alt)) alt)) alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p26_c3_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p26_c2_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "b" : plTerm); p26_c1_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "a" : plTerm); p26_c0_k a0 a1 ctx cc alt)
-  | #is_var -> p26_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p26_t0 0 v a0 a1 ctx cc alt
+  | #is_var -> p26_t1 0 a0 a1 ctx cc alt
   | `Nil _ -> p26_c6_k a0 a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt)
   | `Cons (ah, at) -> p26_c7_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt)
   | `List (ah, xs) -> (let at = plList_of_list xs in p26_c7_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt))
@@ -1310,6 +1310,43 @@ let rec p26 a0 a1 (ctx:pl_context) cc alt =
     else p26_c8 a0 a1 ctx cc alt)
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("f", 1) -> p26_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt) | ("g", 2) -> p26_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p26_c8 a0 a1 ctx cc alt) alt) | _ -> p26_c8 a0 a1 ctx cc alt)
   | _ -> p26_c8 a0 a1 ctx cc alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p26_t0 i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p26_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (Jit.bind_plain v (`Atom "a" : plTerm); p26_c0_k a0 a1 ctx cc alt)
+  | 1 -> (Jit.bind_plain v (`Atom "b" : plTerm); p26_c1_k a0 a1 ctx cc alt)
+  | 2 -> (Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p26_c2_k a0 a1 ctx cc alt)
+  | 3 -> (Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p26_c3_k a0 a1 ctx cc alt)
+  | 4 -> p26_c4 a0 a1 ctx cc alt
+  | 5 -> p26_c5 a0 a1 ctx cc alt
+  | 6 -> (Jit.bind_plain v Jit.nil; p26_c6_k a0 a1 ctx cc alt)
+  | 7 -> (let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = v0 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p26_c7_k a0 ah at a1 ctx cc alt)
+  | _ -> p26_c8 a0 a1 ctx cc alt
+and p26_t1 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p26_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p26_c0 a0 a1 ctx cc alt
+  | 1 -> p26_c1 a0 a1 ctx cc alt
+  | 2 -> p26_c2 a0 a1 ctx cc alt
+  | 3 -> p26_c3 a0 a1 ctx cc alt
+  | 4 -> p26_c4 a0 a1 ctx cc alt
+  | 5 -> p26_c5 a0 a1 ctx cc alt
+  | 6 -> p26_c6 a0 a1 ctx cc alt
+  | 7 -> p26_c7 a0 a1 ctx cc alt
+  | _ -> p26_c8 a0 a1 ctx cc alt
+and p26_t2 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p26_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p26_c0_slow a0 a1 ctx cc alt
+  | 1 -> p26_c1_slow a0 a1 ctx cc alt
+  | 2 -> p26_c2_slow a0 a1 ctx cc alt
+  | 3 -> p26_c3_slow a0 a1 ctx cc alt
+  | 4 -> p26_c4_slow a0 a1 ctx cc alt
+  | 5 -> p26_c5_slow a0 a1 ctx cc alt
+  | 6 -> p26_c6_slow a0 a1 ctx cc alt
+  | 7 -> p26_c7_slow a0 a1 ctx cc alt
+  | _ -> p26_c8_slow a0 a1 ctx cc alt
 
 (* clause 0:  kind(a,atom_a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1907,8 +1944,8 @@ and p29_c0_body v0 (ctx:pl_context) cc alt =
       (if pl_unify v0 (`Int (Z.of_int (2)) : plTerm) ctx alt then cc alt else plFail alt))) alt in (* jit: V0=1 => inline_unify *)
       (if pl_unify v0 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "b47bd41e68264febedb67cdaa269b339" (fun () ->
-  let batch = "b47bd41e68264febedb67cdaa269b339" in
+let () = Jit.register "61cde07d0564a0b5f3fe812d4a34a5d3" (fun () ->
+  let batch = "61cde07d0564a0b5f3fe812d4a34a5d3" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

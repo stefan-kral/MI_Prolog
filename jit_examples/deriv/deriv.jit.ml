@@ -30,12 +30,39 @@ let k26 : plTerm = (`Compound2 ("*", (`Compound2 ("+", (`Atom "x" : plTerm), (`I
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c7_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p4_t1 0 a0 a1 a2 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | #is_var -> p4_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | #is_var -> p4_t0 0 a0 a1 a2 ctx cc alt
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("*", 2) -> p4_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("+", 2) -> p4_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("-", 1) -> p4_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("-", 2) -> p4_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("/", 2) -> p4_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("^", 2) -> p4_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("exp", 1) -> p4_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | ("log", 1) -> p4_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)) alt) | _ -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt))
   | _ -> p4_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p4_c9 a0 a1 a2 ctx cc alt) alt)
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p4_t0 i a0 a1 a2 (ctx:pl_context) cc alt =
+  let alt = if i < 9 then plPushAlt (fun alt -> p4_t0 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p4_c0 a0 a1 a2 ctx cc alt
+  | 1 -> p4_c1 a0 a1 a2 ctx cc alt
+  | 2 -> p4_c2 a0 a1 a2 ctx cc alt
+  | 3 -> p4_c3 a0 a1 a2 ctx cc alt
+  | 4 -> p4_c4 a0 a1 a2 ctx cc alt
+  | 5 -> p4_c5 a0 a1 a2 ctx cc alt
+  | 6 -> p4_c6 a0 a1 a2 ctx cc alt
+  | 7 -> p4_c7 a0 a1 a2 ctx cc alt
+  | 8 -> p4_c8 a0 a1 a2 ctx cc alt
+  | _ -> p4_c9 a0 a1 a2 ctx cc alt
+and p4_t1 i a0 a1 a2 (ctx:pl_context) cc alt =
+  let alt = if i < 9 then plPushAlt (fun alt -> p4_t1 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p4_c0_slow a0 a1 a2 ctx cc alt
+  | 1 -> p4_c1_slow a0 a1 a2 ctx cc alt
+  | 2 -> p4_c2_slow a0 a1 a2 ctx cc alt
+  | 3 -> p4_c3_slow a0 a1 a2 ctx cc alt
+  | 4 -> p4_c4_slow a0 a1 a2 ctx cc alt
+  | 5 -> p4_c5_slow a0 a1 a2 ctx cc alt
+  | 6 -> p4_c6_slow a0 a1 a2 ctx cc alt
+  | 7 -> p4_c7_slow a0 a1 a2 ctx cc alt
+  | 8 -> p4_c8_slow a0 a1 a2 ctx cc alt
+  | _ -> p4_c9_slow a0 a1 a2 ctx cc alt
 
 (* clause 0:  d(V1+V0,V2,V4+V3):-!,d(V1,V2,V4),d(V0,V2,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -684,8 +711,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "f7555bf60d6e350dfa16a36892822ace" (fun () ->
-  let batch = "f7555bf60d6e350dfa16a36892822ace" in
+let () = Jit.register "e966b5deeb67c03ba92dfc140028a4e5" (fun () ->
+  let batch = "e966b5deeb67c03ba92dfc140028a4e5" in
   Jit.install batch "user" "divide10" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "times10" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -78,15 +78,52 @@ and p0_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 ctx cc (plPushAlt (fun alt -> p2_c2_slow a0 ctx cc (plPushAlt (fun alt -> p2_c3_slow a0 ctx cc (plPushAlt (fun alt -> p2_c4_slow a0 ctx cc (plPushAlt (fun alt -> p2_c5_slow a0 ctx cc (plPushAlt (fun alt -> p2_c6_slow a0 ctx cc (plPushAlt (fun alt -> p2_c7_slow a0 ctx cc (plPushAlt (fun alt -> p2_c8_slow a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p2_t2 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); p2_c8_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); p2_c7_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); p2_c6_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); p2_c5_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); p2_c4_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p2_c3_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p2_c2_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p2_c1_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p2_c0_k a0 ctx cc alt)
-  | #is_var -> p2_c0 a0 ctx cc (plPushAlt (fun alt -> p2_c1 a0 ctx cc (plPushAlt (fun alt -> p2_c2 a0 ctx cc (plPushAlt (fun alt -> p2_c3 a0 ctx cc (plPushAlt (fun alt -> p2_c4 a0 ctx cc (plPushAlt (fun alt -> p2_c5 a0 ctx cc (plPushAlt (fun alt -> p2_c6 a0 ctx cc (plPushAlt (fun alt -> p2_c7 a0 ctx cc (plPushAlt (fun alt -> p2_c8 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p2_t0 0 v a0 ctx cc alt
+  | #is_var -> p2_t1 0 a0 ctx cc alt
   | `Int z -> (if Obj.is_int (Obj.repr z) then
       (match (Obj.magic z : int) with (1) -> p2_c0_k a0 ctx cc alt | (2) -> p2_c1_k a0 ctx cc alt | (3) -> p2_c2_k a0 ctx cc alt | (4) -> p2_c3_k a0 ctx cc alt | (5) -> p2_c4_k a0 ctx cc alt | (6) -> p2_c5_k a0 ctx cc alt | (7) -> p2_c6_k a0 ctx cc alt | (8) -> p2_c7_k a0 ctx cc alt | (9) -> p2_c8_k a0 ctx cc alt | _ -> plFail alt)
     else plFail alt)
   | _ -> plFail alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p2_t0 i v a0 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p2_t0 (i + 1) v a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p2_c0_k a0 ctx cc alt)
+  | 1 -> (Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p2_c1_k a0 ctx cc alt)
+  | 2 -> (Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p2_c2_k a0 ctx cc alt)
+  | 3 -> (Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p2_c3_k a0 ctx cc alt)
+  | 4 -> (Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); p2_c4_k a0 ctx cc alt)
+  | 5 -> (Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); p2_c5_k a0 ctx cc alt)
+  | 6 -> (Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); p2_c6_k a0 ctx cc alt)
+  | 7 -> (Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); p2_c7_k a0 ctx cc alt)
+  | _ -> (Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); p2_c8_k a0 ctx cc alt)
+and p2_t1 i a0 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p2_t1 (i + 1) a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p2_c0 a0 ctx cc alt
+  | 1 -> p2_c1 a0 ctx cc alt
+  | 2 -> p2_c2 a0 ctx cc alt
+  | 3 -> p2_c3 a0 ctx cc alt
+  | 4 -> p2_c4 a0 ctx cc alt
+  | 5 -> p2_c5 a0 ctx cc alt
+  | 6 -> p2_c6 a0 ctx cc alt
+  | 7 -> p2_c7 a0 ctx cc alt
+  | _ -> p2_c8 a0 ctx cc alt
+and p2_t2 i a0 (ctx:pl_context) cc alt =
+  let alt = if i < 8 then plPushAlt (fun alt -> p2_t2 (i + 1) a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p2_c0_slow a0 ctx cc alt
+  | 1 -> p2_c1_slow a0 ctx cc alt
+  | 2 -> p2_c2_slow a0 ctx cc alt
+  | 3 -> p2_c3_slow a0 ctx cc alt
+  | 4 -> p2_c4_slow a0 ctx cc alt
+  | 5 -> p2_c5_slow a0 ctx cc alt
+  | 6 -> p2_c6_slow a0 ctx cc alt
+  | 7 -> p2_c7_slow a0 ctx cc alt
+  | _ -> p2_c8_slow a0 ctx cc alt
 
 (* clause 0:  leftdigit(1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -285,15 +322,55 @@ and p2_c8_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p5 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c0_slow a0 ctx cc (plPushAlt (fun alt -> p5_c1_slow a0 ctx cc (plPushAlt (fun alt -> p5_c2_slow a0 ctx cc (plPushAlt (fun alt -> p5_c3_slow a0 ctx cc (plPushAlt (fun alt -> p5_c4_slow a0 ctx cc (plPushAlt (fun alt -> p5_c5_slow a0 ctx cc (plPushAlt (fun alt -> p5_c6_slow a0 ctx cc (plPushAlt (fun alt -> p5_c7_slow a0 ctx cc (plPushAlt (fun alt -> p5_c8_slow a0 ctx cc (plPushAlt (fun alt -> p5_c9_slow a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p5_t2 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); p5_c9_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); p5_c8_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); p5_c7_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); p5_c6_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); p5_c5_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p5_c4_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p5_c3_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p5_c2_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p5_c1_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p5_c0_k a0 ctx cc alt)
-  | #is_var -> p5_c0 a0 ctx cc (plPushAlt (fun alt -> p5_c1 a0 ctx cc (plPushAlt (fun alt -> p5_c2 a0 ctx cc (plPushAlt (fun alt -> p5_c3 a0 ctx cc (plPushAlt (fun alt -> p5_c4 a0 ctx cc (plPushAlt (fun alt -> p5_c5 a0 ctx cc (plPushAlt (fun alt -> p5_c6 a0 ctx cc (plPushAlt (fun alt -> p5_c7 a0 ctx cc (plPushAlt (fun alt -> p5_c8 a0 ctx cc (plPushAlt (fun alt -> p5_c9 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p5_t0 0 v a0 ctx cc alt
+  | #is_var -> p5_t1 0 a0 ctx cc alt
   | `Int z -> (if Obj.is_int (Obj.repr z) then
       (match (Obj.magic z : int) with (0) -> p5_c0_k a0 ctx cc alt | (1) -> p5_c1_k a0 ctx cc alt | (2) -> p5_c2_k a0 ctx cc alt | (3) -> p5_c3_k a0 ctx cc alt | (4) -> p5_c4_k a0 ctx cc alt | (5) -> p5_c5_k a0 ctx cc alt | (6) -> p5_c6_k a0 ctx cc alt | (7) -> p5_c7_k a0 ctx cc alt | (8) -> p5_c8_k a0 ctx cc alt | (9) -> p5_c9_k a0 ctx cc alt | _ -> plFail alt)
     else plFail alt)
   | _ -> plFail alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p5_t0 i v a0 (ctx:pl_context) cc alt =
+  let alt = if i < 9 then plPushAlt (fun alt -> p5_t0 (i + 1) v a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p5_c0_k a0 ctx cc alt)
+  | 1 -> (Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p5_c1_k a0 ctx cc alt)
+  | 2 -> (Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p5_c2_k a0 ctx cc alt)
+  | 3 -> (Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p5_c3_k a0 ctx cc alt)
+  | 4 -> (Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p5_c4_k a0 ctx cc alt)
+  | 5 -> (Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); p5_c5_k a0 ctx cc alt)
+  | 6 -> (Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); p5_c6_k a0 ctx cc alt)
+  | 7 -> (Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); p5_c7_k a0 ctx cc alt)
+  | 8 -> (Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); p5_c8_k a0 ctx cc alt)
+  | _ -> (Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); p5_c9_k a0 ctx cc alt)
+and p5_t1 i a0 (ctx:pl_context) cc alt =
+  let alt = if i < 9 then plPushAlt (fun alt -> p5_t1 (i + 1) a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p5_c0 a0 ctx cc alt
+  | 1 -> p5_c1 a0 ctx cc alt
+  | 2 -> p5_c2 a0 ctx cc alt
+  | 3 -> p5_c3 a0 ctx cc alt
+  | 4 -> p5_c4 a0 ctx cc alt
+  | 5 -> p5_c5 a0 ctx cc alt
+  | 6 -> p5_c6 a0 ctx cc alt
+  | 7 -> p5_c7 a0 ctx cc alt
+  | 8 -> p5_c8 a0 ctx cc alt
+  | _ -> p5_c9 a0 ctx cc alt
+and p5_t2 i a0 (ctx:pl_context) cc alt =
+  let alt = if i < 9 then plPushAlt (fun alt -> p5_t2 (i + 1) a0 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p5_c0_slow a0 ctx cc alt
+  | 1 -> p5_c1_slow a0 ctx cc alt
+  | 2 -> p5_c2_slow a0 ctx cc alt
+  | 3 -> p5_c3_slow a0 ctx cc alt
+  | 4 -> p5_c4_slow a0 ctx cc alt
+  | 5 -> p5_c5_slow a0 ctx cc alt
+  | 6 -> p5_c6_slow a0 ctx cc alt
+  | 7 -> p5_c7_slow a0 ctx cc alt
+  | 8 -> p5_c8_slow a0 ctx cc alt
+  | _ -> p5_c9_slow a0 ctx cc alt
 
 (* clause 0:  digit(0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -711,8 +788,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "2283db185a493cb960c0f10a210d6953" (fun () ->
-  let batch = "2283db185a493cb960c0f10a210d6953" in
+let () = Jit.register "91af9874334e3995f720dccf73000c9e" (fun () ->
+  let batch = "91af9874334e3995f720dccf73000c9e" in
   Jit.install batch "user" "sumdigit" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "leftdigit" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

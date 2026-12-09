@@ -1664,8 +1664,37 @@ let gen_pred g (p:pred) =
           let fresh_b = fresh_vars bvars in
           let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
           Some (alias, cond, gnote ^ fresh_b ^ body_s) in
+  (* A long candidate list becomes a function of the recursive group,
+       and pN_tK i <extra> a0 .. (ctx) cc alt =
+         let alt = if i < L-1 then plPushAlt (fun alt -> pN_tK (i+1) ...) alt else alt in
+         match i with 0 -> <clause 0> | ... | _ -> <clause L-1>
+     instead of nested choicepoint closures: ocamlopt puts the functions of
+     a let rec group in one closure block, and a closure that calls a
+     sibling function copies a pointer to it -- the closure for clause i
+     copied the ones for clauses i+1..L, O(L^2) words per call, and
+     ocamlopt itself went quadratic (out of memory at 857 clauses).  This
+     closure holds pN_tK, i and the arguments.  Not with a guard clause
+     among the candidates (its commit needs alt == ctx.cut_parent). *)
+  let loops = ref [] in
+  let loop_min = 8 in
+  let loop_fn (extra:string) (calls : string list) =
+    let name = Printf.sprintf "%s_t%d" p.p_fn (Stdlib.List.length !loops) in
+    let l = Stdlib.List.length calls in
+    let args = Printf.sprintf "%s%s" (if extra = "" then "" else extra ^ " ") params in
+    let arms = Stdlib.List.mapi (fun i c ->
+                   Printf.sprintf "  | %s -> %s\n" (if i = l - 1 then "_" else string_of_int i) c) calls in
+    loops := Printf.sprintf "and %s i %s (ctx:pl_context) cc alt =\n\
+                             \  let alt = if i < %d then plPushAlt (fun alt -> %s (i + 1) %s ctx cc alt) alt else alt in\n\
+                             \  match i with\n%s"
+               name args (l - 1) name args (Stdlib.String.concat "" arms) :: !loops;
+    Printf.sprintf "%s 0 %s ctx cc alt" name args in
+  let guard_eligible (_, cl) = !plFlag__jit_guards && guard_form cl <> None in
   (* try the candidate clauses in order, one choicepoint per remaining clause *)
-  let rec try_ ?(known=`None) = function
+  let rec try_ ?(known=`None) cs =
+    if Stdlib.List.length cs >= loop_min && not (Stdlib.List.exists guard_eligible cs) then
+      loop_fn (match known with `Var -> "v" | `Cons -> "ah at" | _ -> "")
+        (Stdlib.List.map (fun c -> call_clause ~known c "alt") cs)
+    else match cs with
     | []      -> "plFail alt"
     | [c]     -> call_clause ~known c "alt"
     | c :: cs ->
@@ -1776,12 +1805,18 @@ let gen_pred g (p:pred) =
       | [((cname,_,_,_),_)] -> Printf.sprintf "%s_slow %s ctx cc alt" cname params
       | ((cname,_,_,_),_) :: cs ->
          Printf.sprintf "%s_slow %s ctx cc (plPushAlt (fun alt -> %s) alt)" cname params (go cs) in
-    go clauses in
+    if Stdlib.List.length clauses >= loop_min then
+      loop_fn "" (Stdlib.List.map (fun ((cname,_,_,_),_) -> Printf.sprintf "%s_slow %s ctx cc alt" cname params) clauses)
+    else go clauses in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
                               and %s %s (ctx:pl_context) cc alt =\n  \
                               match !pending_wakeups with _ :: _ -> %s | [] ->\n  %s%s\n"
                 header p.p_fn params slow_all entry_note dispatch in
-  entry ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_,_),_) ->
+  let loops_code = match !loops with
+    | [] -> ""
+    | ls -> "(* long candidate lists: one choicepoint closure of constant size per clause *)\n"
+            ^ Stdlib.String.concat "" (Stdlib.List.rev ls) in
+  entry ^ loops_code ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_,_),_) ->
               Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (Stdlib.List.nth comments j) code) clauses)
 
 (* ------------------------- collecting predicates ------------------------- *)

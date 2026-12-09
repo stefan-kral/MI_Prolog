@@ -38,13 +38,98 @@ let m3 = Jit.module_ "user"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c8_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c9_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c10_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c11_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c12_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c13_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c14_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c15_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c16_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c17_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c18_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c19_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c20_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c21_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c22_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c23_slow a0 a1 ctx cc (plPushAlt (fun alt -> p2_c24_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p2_t2 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p2_c24_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ethiopia" : plTerm); p2_c23_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "iran" : plTerm); p2_c22_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "s_korea" : plTerm); p2_c21_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "poland" : plTerm); p2_c20_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "spain" : plTerm); p2_c19_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "egypt" : plTerm); p2_c18_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "turkey" : plTerm); p2_c17_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "thailand" : plTerm); p2_c16_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "philippines" : plTerm); p2_c15_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "france" : plTerm); p2_c14_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "italy" : plTerm); p2_c13_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "uk" : plTerm); p2_c12_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "mexico" : plTerm); p2_c11_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "nigeria" : plTerm); p2_c10_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "w_germany" : plTerm); p2_c9_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "pakistan" : plTerm); p2_c8_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "bangladesh" : plTerm); p2_c7_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "brazil" : plTerm); p2_c6_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "japan" : plTerm); p2_c5_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "indonesia" : plTerm); p2_c4_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "usa" : plTerm); p2_c3_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ussr" : plTerm); p2_c2_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "india" : plTerm); p2_c1_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "china" : plTerm); p2_c0_k a0 a1 ctx cc alt)
-  | #is_var -> p2_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c8 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c9 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c10 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c11 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c12 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c13 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c14 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c15 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c16 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c17 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c18 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c19 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c20 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c21 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c22 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c23 a0 a1 ctx cc (plPushAlt (fun alt -> p2_c24 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p2_t0 0 v a0 a1 ctx cc alt
+  | #is_var -> p2_t1 0 a0 a1 ctx cc alt
   | `Atom s -> (match s with "argentina" -> p2_c24_k a0 a1 ctx cc alt | "bangladesh" -> p2_c7_k a0 a1 ctx cc alt | "brazil" -> p2_c6_k a0 a1 ctx cc alt | "china" -> p2_c0_k a0 a1 ctx cc alt | "egypt" -> p2_c18_k a0 a1 ctx cc alt | "ethiopia" -> p2_c23_k a0 a1 ctx cc alt | "france" -> p2_c14_k a0 a1 ctx cc alt | "india" -> p2_c1_k a0 a1 ctx cc alt | "indonesia" -> p2_c4_k a0 a1 ctx cc alt | "iran" -> p2_c22_k a0 a1 ctx cc alt | "italy" -> p2_c13_k a0 a1 ctx cc alt | "japan" -> p2_c5_k a0 a1 ctx cc alt | "mexico" -> p2_c11_k a0 a1 ctx cc alt | "nigeria" -> p2_c10_k a0 a1 ctx cc alt | "pakistan" -> p2_c8_k a0 a1 ctx cc alt | "philippines" -> p2_c15_k a0 a1 ctx cc alt | "poland" -> p2_c20_k a0 a1 ctx cc alt | "s_korea" -> p2_c21_k a0 a1 ctx cc alt | "spain" -> p2_c19_k a0 a1 ctx cc alt | "thailand" -> p2_c16_k a0 a1 ctx cc alt | "turkey" -> p2_c17_k a0 a1 ctx cc alt | "uk" -> p2_c12_k a0 a1 ctx cc alt | "usa" -> p2_c3_k a0 a1 ctx cc alt | "ussr" -> p2_c2_k a0 a1 ctx cc alt | "w_germany" -> p2_c9_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p2_t0 i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p2_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (Jit.bind_plain v (`Atom "china" : plTerm); p2_c0_k a0 a1 ctx cc alt)
+  | 1 -> (Jit.bind_plain v (`Atom "india" : plTerm); p2_c1_k a0 a1 ctx cc alt)
+  | 2 -> (Jit.bind_plain v (`Atom "ussr" : plTerm); p2_c2_k a0 a1 ctx cc alt)
+  | 3 -> (Jit.bind_plain v (`Atom "usa" : plTerm); p2_c3_k a0 a1 ctx cc alt)
+  | 4 -> (Jit.bind_plain v (`Atom "indonesia" : plTerm); p2_c4_k a0 a1 ctx cc alt)
+  | 5 -> (Jit.bind_plain v (`Atom "japan" : plTerm); p2_c5_k a0 a1 ctx cc alt)
+  | 6 -> (Jit.bind_plain v (`Atom "brazil" : plTerm); p2_c6_k a0 a1 ctx cc alt)
+  | 7 -> (Jit.bind_plain v (`Atom "bangladesh" : plTerm); p2_c7_k a0 a1 ctx cc alt)
+  | 8 -> (Jit.bind_plain v (`Atom "pakistan" : plTerm); p2_c8_k a0 a1 ctx cc alt)
+  | 9 -> (Jit.bind_plain v (`Atom "w_germany" : plTerm); p2_c9_k a0 a1 ctx cc alt)
+  | 10 -> (Jit.bind_plain v (`Atom "nigeria" : plTerm); p2_c10_k a0 a1 ctx cc alt)
+  | 11 -> (Jit.bind_plain v (`Atom "mexico" : plTerm); p2_c11_k a0 a1 ctx cc alt)
+  | 12 -> (Jit.bind_plain v (`Atom "uk" : plTerm); p2_c12_k a0 a1 ctx cc alt)
+  | 13 -> (Jit.bind_plain v (`Atom "italy" : plTerm); p2_c13_k a0 a1 ctx cc alt)
+  | 14 -> (Jit.bind_plain v (`Atom "france" : plTerm); p2_c14_k a0 a1 ctx cc alt)
+  | 15 -> (Jit.bind_plain v (`Atom "philippines" : plTerm); p2_c15_k a0 a1 ctx cc alt)
+  | 16 -> (Jit.bind_plain v (`Atom "thailand" : plTerm); p2_c16_k a0 a1 ctx cc alt)
+  | 17 -> (Jit.bind_plain v (`Atom "turkey" : plTerm); p2_c17_k a0 a1 ctx cc alt)
+  | 18 -> (Jit.bind_plain v (`Atom "egypt" : plTerm); p2_c18_k a0 a1 ctx cc alt)
+  | 19 -> (Jit.bind_plain v (`Atom "spain" : plTerm); p2_c19_k a0 a1 ctx cc alt)
+  | 20 -> (Jit.bind_plain v (`Atom "poland" : plTerm); p2_c20_k a0 a1 ctx cc alt)
+  | 21 -> (Jit.bind_plain v (`Atom "s_korea" : plTerm); p2_c21_k a0 a1 ctx cc alt)
+  | 22 -> (Jit.bind_plain v (`Atom "iran" : plTerm); p2_c22_k a0 a1 ctx cc alt)
+  | 23 -> (Jit.bind_plain v (`Atom "ethiopia" : plTerm); p2_c23_k a0 a1 ctx cc alt)
+  | _ -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p2_c24_k a0 a1 ctx cc alt)
+and p2_t1 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p2_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p2_c0 a0 a1 ctx cc alt
+  | 1 -> p2_c1 a0 a1 ctx cc alt
+  | 2 -> p2_c2 a0 a1 ctx cc alt
+  | 3 -> p2_c3 a0 a1 ctx cc alt
+  | 4 -> p2_c4 a0 a1 ctx cc alt
+  | 5 -> p2_c5 a0 a1 ctx cc alt
+  | 6 -> p2_c6 a0 a1 ctx cc alt
+  | 7 -> p2_c7 a0 a1 ctx cc alt
+  | 8 -> p2_c8 a0 a1 ctx cc alt
+  | 9 -> p2_c9 a0 a1 ctx cc alt
+  | 10 -> p2_c10 a0 a1 ctx cc alt
+  | 11 -> p2_c11 a0 a1 ctx cc alt
+  | 12 -> p2_c12 a0 a1 ctx cc alt
+  | 13 -> p2_c13 a0 a1 ctx cc alt
+  | 14 -> p2_c14 a0 a1 ctx cc alt
+  | 15 -> p2_c15 a0 a1 ctx cc alt
+  | 16 -> p2_c16 a0 a1 ctx cc alt
+  | 17 -> p2_c17 a0 a1 ctx cc alt
+  | 18 -> p2_c18 a0 a1 ctx cc alt
+  | 19 -> p2_c19 a0 a1 ctx cc alt
+  | 20 -> p2_c20 a0 a1 ctx cc alt
+  | 21 -> p2_c21 a0 a1 ctx cc alt
+  | 22 -> p2_c22 a0 a1 ctx cc alt
+  | 23 -> p2_c23 a0 a1 ctx cc alt
+  | _ -> p2_c24 a0 a1 ctx cc alt
+and p2_t2 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p2_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p2_c0_slow a0 a1 ctx cc alt
+  | 1 -> p2_c1_slow a0 a1 ctx cc alt
+  | 2 -> p2_c2_slow a0 a1 ctx cc alt
+  | 3 -> p2_c3_slow a0 a1 ctx cc alt
+  | 4 -> p2_c4_slow a0 a1 ctx cc alt
+  | 5 -> p2_c5_slow a0 a1 ctx cc alt
+  | 6 -> p2_c6_slow a0 a1 ctx cc alt
+  | 7 -> p2_c7_slow a0 a1 ctx cc alt
+  | 8 -> p2_c8_slow a0 a1 ctx cc alt
+  | 9 -> p2_c9_slow a0 a1 ctx cc alt
+  | 10 -> p2_c10_slow a0 a1 ctx cc alt
+  | 11 -> p2_c11_slow a0 a1 ctx cc alt
+  | 12 -> p2_c12_slow a0 a1 ctx cc alt
+  | 13 -> p2_c13_slow a0 a1 ctx cc alt
+  | 14 -> p2_c14_slow a0 a1 ctx cc alt
+  | 15 -> p2_c15_slow a0 a1 ctx cc alt
+  | 16 -> p2_c16_slow a0 a1 ctx cc alt
+  | 17 -> p2_c17_slow a0 a1 ctx cc alt
+  | 18 -> p2_c18_slow a0 a1 ctx cc alt
+  | 19 -> p2_c19_slow a0 a1 ctx cc alt
+  | 20 -> p2_c20_slow a0 a1 ctx cc alt
+  | 21 -> p2_c21_slow a0 a1 ctx cc alt
+  | 22 -> p2_c22_slow a0 a1 ctx cc alt
+  | 23 -> p2_c23_slow a0 a1 ctx cc alt
+  | _ -> p2_c24_slow a0 a1 ctx cc alt
 
 (* clause 0:  area(china,3380). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -928,13 +1013,98 @@ and p2_c24_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p3_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c8_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c9_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c10_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c11_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c12_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c13_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c14_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c15_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c16_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c17_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c18_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c19_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c20_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c21_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c22_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c23_slow a0 a1 ctx cc (plPushAlt (fun alt -> p3_c24_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p3_t2 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p3_c24_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ethiopia" : plTerm); p3_c23_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "iran" : plTerm); p3_c22_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "s_korea" : plTerm); p3_c21_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "poland" : plTerm); p3_c20_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "spain" : plTerm); p3_c19_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "egypt" : plTerm); p3_c18_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "turkey" : plTerm); p3_c17_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "thailand" : plTerm); p3_c16_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "philippines" : plTerm); p3_c15_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "france" : plTerm); p3_c14_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "italy" : plTerm); p3_c13_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "uk" : plTerm); p3_c12_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "mexico" : plTerm); p3_c11_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "nigeria" : plTerm); p3_c10_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "w_germany" : plTerm); p3_c9_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "pakistan" : plTerm); p3_c8_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "bangladesh" : plTerm); p3_c7_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "brazil" : plTerm); p3_c6_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "japan" : plTerm); p3_c5_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "indonesia" : plTerm); p3_c4_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "usa" : plTerm); p3_c3_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ussr" : plTerm); p3_c2_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "india" : plTerm); p3_c1_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "china" : plTerm); p3_c0_k a0 a1 ctx cc alt)
-  | #is_var -> p3_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c8 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c9 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c10 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c11 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c12 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c13 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c14 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c15 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c16 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c17 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c18 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c19 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c20 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c21 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c22 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c23 a0 a1 ctx cc (plPushAlt (fun alt -> p3_c24 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  | `V _ as v -> p3_t0 0 v a0 a1 ctx cc alt
+  | #is_var -> p3_t1 0 a0 a1 ctx cc alt
   | `Atom s -> (match s with "argentina" -> p3_c24_k a0 a1 ctx cc alt | "bangladesh" -> p3_c7_k a0 a1 ctx cc alt | "brazil" -> p3_c6_k a0 a1 ctx cc alt | "china" -> p3_c0_k a0 a1 ctx cc alt | "egypt" -> p3_c18_k a0 a1 ctx cc alt | "ethiopia" -> p3_c23_k a0 a1 ctx cc alt | "france" -> p3_c14_k a0 a1 ctx cc alt | "india" -> p3_c1_k a0 a1 ctx cc alt | "indonesia" -> p3_c4_k a0 a1 ctx cc alt | "iran" -> p3_c22_k a0 a1 ctx cc alt | "italy" -> p3_c13_k a0 a1 ctx cc alt | "japan" -> p3_c5_k a0 a1 ctx cc alt | "mexico" -> p3_c11_k a0 a1 ctx cc alt | "nigeria" -> p3_c10_k a0 a1 ctx cc alt | "pakistan" -> p3_c8_k a0 a1 ctx cc alt | "philippines" -> p3_c15_k a0 a1 ctx cc alt | "poland" -> p3_c20_k a0 a1 ctx cc alt | "s_korea" -> p3_c21_k a0 a1 ctx cc alt | "spain" -> p3_c19_k a0 a1 ctx cc alt | "thailand" -> p3_c16_k a0 a1 ctx cc alt | "turkey" -> p3_c17_k a0 a1 ctx cc alt | "uk" -> p3_c12_k a0 a1 ctx cc alt | "usa" -> p3_c3_k a0 a1 ctx cc alt | "ussr" -> p3_c2_k a0 a1 ctx cc alt | "w_germany" -> p3_c9_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p3_t0 i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p3_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (Jit.bind_plain v (`Atom "china" : plTerm); p3_c0_k a0 a1 ctx cc alt)
+  | 1 -> (Jit.bind_plain v (`Atom "india" : plTerm); p3_c1_k a0 a1 ctx cc alt)
+  | 2 -> (Jit.bind_plain v (`Atom "ussr" : plTerm); p3_c2_k a0 a1 ctx cc alt)
+  | 3 -> (Jit.bind_plain v (`Atom "usa" : plTerm); p3_c3_k a0 a1 ctx cc alt)
+  | 4 -> (Jit.bind_plain v (`Atom "indonesia" : plTerm); p3_c4_k a0 a1 ctx cc alt)
+  | 5 -> (Jit.bind_plain v (`Atom "japan" : plTerm); p3_c5_k a0 a1 ctx cc alt)
+  | 6 -> (Jit.bind_plain v (`Atom "brazil" : plTerm); p3_c6_k a0 a1 ctx cc alt)
+  | 7 -> (Jit.bind_plain v (`Atom "bangladesh" : plTerm); p3_c7_k a0 a1 ctx cc alt)
+  | 8 -> (Jit.bind_plain v (`Atom "pakistan" : plTerm); p3_c8_k a0 a1 ctx cc alt)
+  | 9 -> (Jit.bind_plain v (`Atom "w_germany" : plTerm); p3_c9_k a0 a1 ctx cc alt)
+  | 10 -> (Jit.bind_plain v (`Atom "nigeria" : plTerm); p3_c10_k a0 a1 ctx cc alt)
+  | 11 -> (Jit.bind_plain v (`Atom "mexico" : plTerm); p3_c11_k a0 a1 ctx cc alt)
+  | 12 -> (Jit.bind_plain v (`Atom "uk" : plTerm); p3_c12_k a0 a1 ctx cc alt)
+  | 13 -> (Jit.bind_plain v (`Atom "italy" : plTerm); p3_c13_k a0 a1 ctx cc alt)
+  | 14 -> (Jit.bind_plain v (`Atom "france" : plTerm); p3_c14_k a0 a1 ctx cc alt)
+  | 15 -> (Jit.bind_plain v (`Atom "philippines" : plTerm); p3_c15_k a0 a1 ctx cc alt)
+  | 16 -> (Jit.bind_plain v (`Atom "thailand" : plTerm); p3_c16_k a0 a1 ctx cc alt)
+  | 17 -> (Jit.bind_plain v (`Atom "turkey" : plTerm); p3_c17_k a0 a1 ctx cc alt)
+  | 18 -> (Jit.bind_plain v (`Atom "egypt" : plTerm); p3_c18_k a0 a1 ctx cc alt)
+  | 19 -> (Jit.bind_plain v (`Atom "spain" : plTerm); p3_c19_k a0 a1 ctx cc alt)
+  | 20 -> (Jit.bind_plain v (`Atom "poland" : plTerm); p3_c20_k a0 a1 ctx cc alt)
+  | 21 -> (Jit.bind_plain v (`Atom "s_korea" : plTerm); p3_c21_k a0 a1 ctx cc alt)
+  | 22 -> (Jit.bind_plain v (`Atom "iran" : plTerm); p3_c22_k a0 a1 ctx cc alt)
+  | 23 -> (Jit.bind_plain v (`Atom "ethiopia" : plTerm); p3_c23_k a0 a1 ctx cc alt)
+  | _ -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p3_c24_k a0 a1 ctx cc alt)
+and p3_t1 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p3_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p3_c0 a0 a1 ctx cc alt
+  | 1 -> p3_c1 a0 a1 ctx cc alt
+  | 2 -> p3_c2 a0 a1 ctx cc alt
+  | 3 -> p3_c3 a0 a1 ctx cc alt
+  | 4 -> p3_c4 a0 a1 ctx cc alt
+  | 5 -> p3_c5 a0 a1 ctx cc alt
+  | 6 -> p3_c6 a0 a1 ctx cc alt
+  | 7 -> p3_c7 a0 a1 ctx cc alt
+  | 8 -> p3_c8 a0 a1 ctx cc alt
+  | 9 -> p3_c9 a0 a1 ctx cc alt
+  | 10 -> p3_c10 a0 a1 ctx cc alt
+  | 11 -> p3_c11 a0 a1 ctx cc alt
+  | 12 -> p3_c12 a0 a1 ctx cc alt
+  | 13 -> p3_c13 a0 a1 ctx cc alt
+  | 14 -> p3_c14 a0 a1 ctx cc alt
+  | 15 -> p3_c15 a0 a1 ctx cc alt
+  | 16 -> p3_c16 a0 a1 ctx cc alt
+  | 17 -> p3_c17 a0 a1 ctx cc alt
+  | 18 -> p3_c18 a0 a1 ctx cc alt
+  | 19 -> p3_c19 a0 a1 ctx cc alt
+  | 20 -> p3_c20 a0 a1 ctx cc alt
+  | 21 -> p3_c21 a0 a1 ctx cc alt
+  | 22 -> p3_c22 a0 a1 ctx cc alt
+  | 23 -> p3_c23 a0 a1 ctx cc alt
+  | _ -> p3_c24 a0 a1 ctx cc alt
+and p3_t2 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 24 then plPushAlt (fun alt -> p3_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p3_c0_slow a0 a1 ctx cc alt
+  | 1 -> p3_c1_slow a0 a1 ctx cc alt
+  | 2 -> p3_c2_slow a0 a1 ctx cc alt
+  | 3 -> p3_c3_slow a0 a1 ctx cc alt
+  | 4 -> p3_c4_slow a0 a1 ctx cc alt
+  | 5 -> p3_c5_slow a0 a1 ctx cc alt
+  | 6 -> p3_c6_slow a0 a1 ctx cc alt
+  | 7 -> p3_c7_slow a0 a1 ctx cc alt
+  | 8 -> p3_c8_slow a0 a1 ctx cc alt
+  | 9 -> p3_c9_slow a0 a1 ctx cc alt
+  | 10 -> p3_c10_slow a0 a1 ctx cc alt
+  | 11 -> p3_c11_slow a0 a1 ctx cc alt
+  | 12 -> p3_c12_slow a0 a1 ctx cc alt
+  | 13 -> p3_c13_slow a0 a1 ctx cc alt
+  | 14 -> p3_c14_slow a0 a1 ctx cc alt
+  | 15 -> p3_c15_slow a0 a1 ctx cc alt
+  | 16 -> p3_c16_slow a0 a1 ctx cc alt
+  | 17 -> p3_c17_slow a0 a1 ctx cc alt
+  | 18 -> p3_c18_slow a0 a1 ctx cc alt
+  | 19 -> p3_c19_slow a0 a1 ctx cc alt
+  | 20 -> p3_c20_slow a0 a1 ctx cc alt
+  | 21 -> p3_c21_slow a0 a1 ctx cc alt
+  | 22 -> p3_c22_slow a0 a1 ctx cc alt
+  | 23 -> p3_c23_slow a0 a1 ctx cc alt
+  | _ -> p3_c24_slow a0 a1 ctx cc alt
 
 (* clause 0:  pop(china,8250). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1943,8 +2113,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "061176dfe3c102f45af566d012eb7d15" (fun () ->
-  let batch = "061176dfe3c102f45af566d012eb7d15" in
+let () = Jit.register "504724366334857afb8c3aa1d0241785" (fun () ->
+  let batch = "504724366334857afb8c3aa1d0241785" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

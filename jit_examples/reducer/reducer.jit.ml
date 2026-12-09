@@ -5358,15 +5358,100 @@ and p9_c2_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p21 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p21_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c8_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c9_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c10_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c11_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c12_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c13_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c14_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c15_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c16_slow a0 a1 ctx cc (plPushAlt (fun alt -> p21_c17_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
+  match !pending_wakeups with _ :: _ -> p21_t3 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p21_c17 a0 a1 ctx cc alt) alt) in let id = Jit.fresh_ids 2 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in  let ah = v2 and at = v1 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c16_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 2 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in  let ah = v2 and at = (Jit.cons v1 (`Atom "=" : plTerm)) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c15_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 v1) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c14_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 v1) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c13_k a0 ah at a1 ctx cc alt)) alt) in let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "tl" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c12_k a0 ah at a1 ctx cc alt)) alt) in let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "hd" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c11_k a0 ah at a1 ctx cc alt)) alt) in let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "apply" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c10_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v0 and at = (Jit.cons v2 (Jit.cons v1 (`Atom "cond" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c9_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v2 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v2 and at = (Jit.cons v0 (Jit.cons v1 (`Atom "cond" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c8_k a0 ah at a1 ctx cc alt)) alt) in let v0 = plFreshVar () in  let ah = v0 and at = (`Atom "i" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c7_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = (Jit.cons v0 (`Atom "k" : plTerm)) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c6_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v1 and at = (Jit.cons v2 (Jit.cons v0 (`Atom "c" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c5_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v2 and at = (Jit.cons v1 (Jit.cons v0 (`Atom "b" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c4_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 (Jit.cons v0 (`Atom "s" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c3_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 4 in let v2 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v2 and at = (Jit.cons v3 (Jit.cons v1 (Jit.cons v0 (`Atom "cp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c2_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 4 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v3 and at = (Jit.cons v2 (Jit.cons v1 (Jit.cons v0 (`Atom "bp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c1_k a0 ah at a1 ctx cc alt)) alt) in let id = Jit.fresh_ids 4 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v4 and at = (Jit.cons v3 (Jit.cons v1 (Jit.cons v0 (`Atom "sp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c0_k a0 ah at a1 ctx cc alt)
-  | #is_var -> p21_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c8 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c9 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c10 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c11 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c12 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c13 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c14 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c15 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c16 a0 a1 ctx cc (plPushAlt (fun alt -> p21_c17 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
-  | `Cons (ah, at) -> p21_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c16_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c17 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
-  | `List (ah, xs) -> (let at = plList_of_list xs in p21_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c16_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c17 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt))
-  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p21_c0_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c1_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c2_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c3_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c4_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c5_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c6_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c7_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c8_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c9_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c10_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c11_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c12_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c13_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c14_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c15_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c16_k a0 ah at a1 ctx cc (plPushAlt (fun alt -> p21_c17 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt))
+  | `V _ as v -> p21_t1 0 v a0 a1 ctx cc alt
+  | #is_var -> p21_t2 0 a0 a1 ctx cc alt
+  | `Cons (ah, at) -> p21_t0 0 ah at a0 a1 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p21_t0 0 ah at a0 a1 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p21_t0 0 ah at a0 a1 ctx cc alt)
   | _ -> p21_c17 a0 a1 ctx cc alt
+(* long candidate lists: one choicepoint closure of constant size per clause *)
+and p21_t0 i ah at a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 17 then plPushAlt (fun alt -> p21_t0 (i + 1) ah at a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p21_c0_k a0 ah at a1 ctx cc alt
+  | 1 -> p21_c1_k a0 ah at a1 ctx cc alt
+  | 2 -> p21_c2_k a0 ah at a1 ctx cc alt
+  | 3 -> p21_c3_k a0 ah at a1 ctx cc alt
+  | 4 -> p21_c4_k a0 ah at a1 ctx cc alt
+  | 5 -> p21_c5_k a0 ah at a1 ctx cc alt
+  | 6 -> p21_c6_k a0 ah at a1 ctx cc alt
+  | 7 -> p21_c7_k a0 ah at a1 ctx cc alt
+  | 8 -> p21_c8_k a0 ah at a1 ctx cc alt
+  | 9 -> p21_c9_k a0 ah at a1 ctx cc alt
+  | 10 -> p21_c10_k a0 ah at a1 ctx cc alt
+  | 11 -> p21_c11_k a0 ah at a1 ctx cc alt
+  | 12 -> p21_c12_k a0 ah at a1 ctx cc alt
+  | 13 -> p21_c13_k a0 ah at a1 ctx cc alt
+  | 14 -> p21_c14_k a0 ah at a1 ctx cc alt
+  | 15 -> p21_c15_k a0 ah at a1 ctx cc alt
+  | 16 -> p21_c16_k a0 ah at a1 ctx cc alt
+  | _ -> p21_c17 a0 a1 ctx cc alt
+and p21_t1 i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 17 then plPushAlt (fun alt -> p21_t1 (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> (let id = Jit.fresh_ids 4 in let v4 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v4 and at = (Jit.cons v3 (Jit.cons v1 (Jit.cons v0 (`Atom "sp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c0_k a0 ah at a1 ctx cc alt)
+  | 1 -> (let id = Jit.fresh_ids 4 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v3 and at = (Jit.cons v2 (Jit.cons v1 (Jit.cons v0 (`Atom "bp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c1_k a0 ah at a1 ctx cc alt)
+  | 2 -> (let id = Jit.fresh_ids 4 in let v2 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in  let ah = v2 and at = (Jit.cons v3 (Jit.cons v1 (Jit.cons v0 (`Atom "cp" : plTerm)))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c2_k a0 ah at a1 ctx cc alt)
+  | 3 -> (let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 (Jit.cons v0 (`Atom "s" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c3_k a0 ah at a1 ctx cc alt)
+  | 4 -> (let id = Jit.fresh_ids 3 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v2 and at = (Jit.cons v1 (Jit.cons v0 (`Atom "b" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c4_k a0 ah at a1 ctx cc alt)
+  | 5 -> (let id = Jit.fresh_ids 3 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) in  let ah = v1 and at = (Jit.cons v2 (Jit.cons v0 (`Atom "c" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c5_k a0 ah at a1 ctx cc alt)
+  | 6 -> (let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in  let ah = v1 and at = (Jit.cons v0 (`Atom "k" : plTerm)) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c6_k a0 ah at a1 ctx cc alt)
+  | 7 -> (let v0 = plFreshVar () in  let ah = v0 and at = (`Atom "i" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c7_k a0 ah at a1 ctx cc alt)
+  | 8 -> (let id = Jit.fresh_ids 3 in let v2 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v2 and at = (Jit.cons v0 (Jit.cons v1 (`Atom "cond" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c8_k a0 ah at a1 ctx cc alt)
+  | 9 -> (let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v0 and at = (Jit.cons v2 (Jit.cons v1 (`Atom "cond" : plTerm))) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c9_k a0 ah at a1 ctx cc alt)
+  | 10 -> (let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "apply" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c10_k a0 ah at a1 ctx cc alt)
+  | 11 -> (let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "hd" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c11_k a0 ah at a1 ctx cc alt)
+  | 12 -> (let v1 = plFreshVar () in  let ah = v1 and at = (`Atom "tl" : plTerm) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c12_k a0 ah at a1 ctx cc alt)
+  | 13 -> (let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 v1) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c13_k a0 ah at a1 ctx cc alt)
+  | 14 -> (let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) in  let ah = v3 and at = (Jit.cons v2 v1) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c14_k a0 ah at a1 ctx cc alt)
+  | 15 -> (let id = Jit.fresh_ids 2 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in  let ah = v2 and at = (Jit.cons v1 (`Atom "=" : plTerm)) in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c15_k a0 ah at a1 ctx cc alt)
+  | 16 -> (let id = Jit.fresh_ids 2 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in  let ah = v2 and at = v1 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c16_k a0 ah at a1 ctx cc alt)
+  | _ -> p21_c17 a0 a1 ctx cc alt
+and p21_t2 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 17 then plPushAlt (fun alt -> p21_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p21_c0 a0 a1 ctx cc alt
+  | 1 -> p21_c1 a0 a1 ctx cc alt
+  | 2 -> p21_c2 a0 a1 ctx cc alt
+  | 3 -> p21_c3 a0 a1 ctx cc alt
+  | 4 -> p21_c4 a0 a1 ctx cc alt
+  | 5 -> p21_c5 a0 a1 ctx cc alt
+  | 6 -> p21_c6 a0 a1 ctx cc alt
+  | 7 -> p21_c7 a0 a1 ctx cc alt
+  | 8 -> p21_c8 a0 a1 ctx cc alt
+  | 9 -> p21_c9 a0 a1 ctx cc alt
+  | 10 -> p21_c10 a0 a1 ctx cc alt
+  | 11 -> p21_c11 a0 a1 ctx cc alt
+  | 12 -> p21_c12 a0 a1 ctx cc alt
+  | 13 -> p21_c13 a0 a1 ctx cc alt
+  | 14 -> p21_c14 a0 a1 ctx cc alt
+  | 15 -> p21_c15 a0 a1 ctx cc alt
+  | 16 -> p21_c16 a0 a1 ctx cc alt
+  | _ -> p21_c17 a0 a1 ctx cc alt
+and p21_t3 i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < 17 then plPushAlt (fun alt -> p21_t3 (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match i with
+  | 0 -> p21_c0_slow a0 a1 ctx cc alt
+  | 1 -> p21_c1_slow a0 a1 ctx cc alt
+  | 2 -> p21_c2_slow a0 a1 ctx cc alt
+  | 3 -> p21_c3_slow a0 a1 ctx cc alt
+  | 4 -> p21_c4_slow a0 a1 ctx cc alt
+  | 5 -> p21_c5_slow a0 a1 ctx cc alt
+  | 6 -> p21_c6_slow a0 a1 ctx cc alt
+  | 7 -> p21_c7_slow a0 a1 ctx cc alt
+  | 8 -> p21_c8_slow a0 a1 ctx cc alt
+  | 9 -> p21_c9_slow a0 a1 ctx cc alt
+  | 10 -> p21_c10_slow a0 a1 ctx cc alt
+  | 11 -> p21_c11_slow a0 a1 ctx cc alt
+  | 12 -> p21_c12_slow a0 a1 ctx cc alt
+  | 13 -> p21_c13_slow a0 a1 ctx cc alt
+  | 14 -> p21_c14_slow a0 a1 ctx cc alt
+  | 15 -> p21_c15_slow a0 a1 ctx cc alt
+  | 16 -> p21_c16_slow a0 a1 ctx cc alt
+  | _ -> p21_c17_slow a0 a1 ctx cc alt
 
 (* clause 0:  t_redex([V4,V3,V1,V0|sp],[[V2|V3],[V2|V1]|V0]):-t_reduce(V4,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -7752,8 +7837,8 @@ and p36_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "c328467442be0a06b12ed803c3caa2d9" (fun () ->
-  let batch = "c328467442be0a06b12ed803c3caa2d9" in
+let () = Jit.register "492fb659f96a8cac035cfee692d730c1" (fun () ->
+  let batch = "492fb659f96a8cac035cfee692d730c1" in
   Jit.install batch "user" "currylist" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "intersectv_list" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "notinv" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
