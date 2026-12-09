@@ -1214,7 +1214,9 @@ let rec p17 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p17_c2_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p17_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p17_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p17_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p17_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p17_c2 a0 a1 a2 ctx cc alt) alt)) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p17_c1_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p17_c2_k a0 a1 a2 ctx cc alt) alt) else if Z.equal z (Z.of_int (1)) then p17_c0_k a0 a1 a2 ctx cc alt else plFail alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p17_c1_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p17_c2_k a0 a1 a2 ctx cc alt) alt) | (1) -> p17_c0_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
+    else plFail alt)
   | _ -> plFail alt
 
 (* clause 0:  or(1,V0,1). *)
@@ -1635,7 +1637,9 @@ let rec p115 a0 a1 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p115_c1 a0 a1 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p115_c0_k a0 a1 ctx cc alt)
   | #is_var -> p115_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p115_c1 a0 a1 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (1)) then p115_c0_k a0 a1 ctx cc (plPushAlt (fun alt -> p115_c1 a0 a1 ctx cc alt) alt) else p115_c1 a0 a1 ctx cc alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (1) -> p115_c0_k a0 a1 ctx cc (plPushAlt (fun alt -> p115_c1 a0 a1 ctx cc alt) alt) | _ -> p115_c1 a0 a1 ctx cc alt)
+    else p115_c1 a0 a1 ctx cc alt)
   | _ -> p115_c1 a0 a1 ctx cc alt
 
 (* clause 0:  ag_number(1,sin). *)
@@ -20423,8 +20427,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in 
   Jit.unify a0 ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "c1c37a60e372c4d941ef90233a16e162" (fun () ->
-  let batch = "c1c37a60e372c4d941ef90233a16e162" in
+let () = Jit.register "b0e83d7637cc96fa33c57f52c529af92" (fun () ->
+  let batch = "b0e83d7637cc96fa33c57f52c529af92" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

@@ -637,7 +637,9 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p1_c3_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p1_c2_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p1_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p1_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c3 a0 a1 a2 ctx cc alt) alt)) alt)) alt)
-  | `Int z -> if Z.equal z (Z.of_int (1)) then p1_c0_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (2)) then p1_c1_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (3)) then p1_c2_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (4)) then p1_c3_k a0 a1 a2 ctx cc alt else plFail alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (1) -> p1_c0_k a0 a1 a2 ctx cc alt | (2) -> p1_c1_k a0 a1 a2 ctx cc alt | (3) -> p1_c2_k a0 a1 a2 ctx cc alt | (4) -> p1_c3_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
+    else plFail alt)
   | _ -> plFail alt
 
 (* clause 0:  rule(1,V0,V1):-rule1(V0,V1). *)
@@ -956,8 +958,8 @@ and p7_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p7_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k45 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "f264cf9ed9568e9b4309d68ef47f5730" (fun () ->
-  let batch = "f264cf9ed9568e9b4309d68ef47f5730" in
+let () = Jit.register "dc82d2f1bc9f014dcfdcebd0f03d4202" (fun () ->
+  let batch = "dc82d2f1bc9f014dcfdcebd0f03d4202" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

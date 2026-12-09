@@ -31,7 +31,9 @@ let rec p1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p1_c0_k a0 a1 a2 a3 ctx cc alt)
   | #is_var -> p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p1_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt) else p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)
+  | `Int z -> (let[@local] dflt () = p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt) in if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p1_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt) | _ -> dflt ())
+    else dflt ())
   | _ -> p1_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  get_pats(0,V0,[],V1):-!. *)
@@ -198,7 +200,9 @@ let rec p2 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p2_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p2_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p2_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt) else p2_c1 a0 a1 a2 ctx cc alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p2_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 ctx cc alt) alt) | _ -> p2_c1 a0 a1 a2 ctx cc alt)
+    else p2_c1 a0 a1 a2 ctx cc alt)
   | _ -> p2_c1 a0 a1 a2 ctx cc alt
 
 (* clause 0:  fill(0,V0,V0):-!. *)
@@ -284,7 +288,9 @@ let rec p9 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p9_c0_k a0 a1 a2 a3 a4 a5 ctx cc alt)
   | #is_var -> p9_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p9_c0_k a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt) else p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p9_c0_k a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt) | _ -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt)
+    else p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt)
   | _ -> p9_c1 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  init(0,V0,V1,V2,V3,V4):-!. *)
@@ -443,7 +449,9 @@ let rec p3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p3_c0_k a0 a1 a2 a3 ctx cc alt)
   | #is_var -> p3_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p3_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt) else p3_c1 a0 a1 a2 a3 ctx cc alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p3_c0_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 ctx cc alt) alt) | _ -> p3_c1 a0 a1 a2 a3 ctx cc alt)
+    else p3_c1 a0 a1 a2 a3 ctx cc alt)
   | _ -> p3_c1 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  split(0,[V1|V0],V1,V0):-!. *)
@@ -1330,8 +1338,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "66961d1079b2615448981dd6c2dfc0c2" (fun () ->
-  let batch = "66961d1079b2615448981dd6c2dfc0c2" in
+let () = Jit.register "75b5ea8372f14b196ccc72f7b9e56378" (fun () ->
+  let batch = "75b5ea8372f14b196ccc72f7b9e56378" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

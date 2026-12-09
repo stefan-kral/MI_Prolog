@@ -442,8 +442,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 25 in let v20 = plFreeVarWithID id and v21 = plFreeVarWithID (id + 1) and v22 = plFreeVarWithID (id + 2) and v23 = plFreeVarWithID (id + 3) and v24 = plFreeVarWithID (id + 4) and v0 = plFreeVarWithID (id + 5) and v1 = plFreeVarWithID (id + 6) and v2 = plFreeVarWithID (id + 7) and v3 = plFreeVarWithID (id + 8) and v4 = plFreeVarWithID (id + 9) and v5 = plFreeVarWithID (id + 10) and v6 = plFreeVarWithID (id + 11) and v7 = plFreeVarWithID (id + 12) and v8 = plFreeVarWithID (id + 13) and v9 = plFreeVarWithID (id + 14) and v10 = plFreeVarWithID (id + 15) and v11 = plFreeVarWithID (id + 16) and v12 = plFreeVarWithID (id + 17) and v13 = plFreeVarWithID (id + 18) and v14 = plFreeVarWithID (id + 19) and v15 = plFreeVarWithID (id + 20) and v16 = plFreeVarWithID (id + 21) and v17 = plFreeVarWithID (id + 22) and v18 = plFreeVarWithID (id + 23) and v19 = plFreeVarWithID (id + 24) in 
   Jit.unify a0 (Jit.cons ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil))))) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "aeddc1adf75c4f8c30f40c5103f85965" (fun () ->
-  let batch = "aeddc1adf75c4f8c30f40c5103f85965" in
+let () = Jit.register "0681c982a6cc5b40768f3a79c80bcd56" (fun () ->
+  let batch = "0681c982a6cc5b40768f3a79c80bcd56" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

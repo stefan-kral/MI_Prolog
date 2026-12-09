@@ -509,8 +509,8 @@ and p6_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k7 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "d540dc2cc8a73bd65213fb9014a46dbf" (fun () ->
-  let batch = "d540dc2cc8a73bd65213fb9014a46dbf" in
+let () = Jit.register "c81250f0e3b9a878b7e3f12d4ab8f08e" (fun () ->
+  let batch = "c81250f0e3b9a878b7e3f12d4ab8f08e" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

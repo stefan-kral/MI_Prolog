@@ -5595,7 +5595,9 @@ let rec p0 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt) in Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); p0_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p0_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt)
-  | `Int z -> if Z.equal z (Z.of_int (0)) then p0_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt) else p0_c1 a0 a1 a2 ctx cc alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (0) -> p0_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc alt) alt) | _ -> p0_c1 a0 a1 a2 ctx cc alt)
+    else p0_c1 a0 a1 a2 ctx cc alt)
   | _ -> p0_c1 a0 a1 a2 ctx cc alt
 
 (* clause 0:  rewrite_args(0,V0,V1):-!. *)
@@ -6115,8 +6117,8 @@ and p21_c0_body v1 v4 v3 v2 v0 (ctx:pl_context) cc alt =
       (if pl_unify v4 k570 ctx alt then (match !pending_wakeups with [] -> kk571 alt | _ -> flush_wakeups kk571 alt) else plFail alt))) in (* jit: V1=f(plus(plus(a,b),plus(c,zero))) => inline_unify *)
       (if pl_unify v1 k572 ctx alt then (match !pending_wakeups with [] -> kk573 alt | _ -> flush_wakeups kk573 alt) else plFail alt))
 
-let () = Jit.register "bde2e77655e7161740986b8b74b75a1e" (fun () ->
-  let batch = "bde2e77655e7161740986b8b74b75a1e" in
+let () = Jit.register "0dc87b3049f5456e5a169700d1e997b8" (fun () ->
+  let batch = "0dc87b3049f5456e5a169700d1e997b8" in
   Jit.install batch "user" "rewrite_args" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "lessp" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "exp" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

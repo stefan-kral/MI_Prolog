@@ -1440,11 +1440,30 @@ let gen_pred g (p:pred) =
           Printf.sprintf "(match s with %s | _ -> %s)"
             (Stdlib.String.concat " | " (Stdlib.List.map (fun s -> Printf.sprintf "%S -> %s" s (try_ ~known:`Atomic (pick (( = ) (CAtom s))))) atoms))
             (try_ any_only) in
-      let int_case = Stdlib.List.fold_right (fun z acc ->
-                         Printf.sprintf "if Z.equal z %s then %s else %s"
-                           (z_const g z)
-                           (try_ ~known:`Atomic (pick (fun cl -> match cl with CInt y -> Z.equal y z | _ -> false))) acc)
-                       ints (try_ any_only) in
+      (* integers: Zarith keeps every value that fits an OCaml int as an
+         immediate int, so the small ones are an OCaml match on it (a jump
+         table or a tree of compares, no C call); big ones a chain of
+         Z.equal, reached only by a boxed z *)
+      let int_case =
+        let for_z z = try_ ~known:`Atomic (pick (fun cl -> match cl with CInt y -> Z.equal y z | _ -> false)) in
+        let default = try_ any_only in
+        let small, big = Stdlib.List.partition Z.fits_int ints in    (* min_int too: immediate *)
+        let chain zs dflt = Stdlib.List.fold_right (fun z acc ->
+                                Printf.sprintf "if Z.equal z %s then %s else %s" (z_const g z) (for_z z) acc) zs dflt in
+        if small = [] then chain big default
+        else begin
+          (* the default is reached from up to two places: a join point if long *)
+          let def, dflt =
+            if Stdlib.String.length default <= 40 && not (multi_line default) then "", default
+            else Printf.sprintf "let[@local] dflt () = %s in " default, "dflt ()" in
+          Printf.sprintf "(%sif Obj.is_int (Obj.repr z) then\n\
+                          \      (match (Obj.magic z : int) with %s | _ -> %s)\n\
+                          \    else %s)"
+            def
+            (Stdlib.String.concat " | " (Stdlib.List.map (fun z ->
+                 Printf.sprintf "(%d) -> %s" (Z.to_int z) (for_z z)) small))
+            dflt (chain big dflt)
+        end in
       let fun_case = if funs = [] then try_ any_only else
           Printf.sprintf "(match functor_and_arity_of_callable (c :> is_callable) with %s | _ -> %s)"
             (Stdlib.String.concat " | " (Stdlib.List.map (fun (f,n) ->

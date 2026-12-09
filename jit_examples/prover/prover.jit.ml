@@ -862,7 +862,9 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
       match pl_deref a0 with
   | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Int (Z.of_int (10)) : plTerm); p1_c9_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (9)) : plTerm); p1_c8_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (8)) : plTerm); p1_c7_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (7)) : plTerm); p1_c6_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (6)) : plTerm); p1_c5_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (5)) : plTerm); p1_c4_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (4)) : plTerm); p1_c3_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); p1_c2_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); p1_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); p1_c0_k a0 a1 a2 ctx cc alt)
   | #is_var -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c9 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
-  | `Int z -> if Z.equal z (Z.of_int (1)) then p1_c0_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (2)) then p1_c1_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (3)) then p1_c2_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (4)) then p1_c3_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (5)) then p1_c4_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (6)) then p1_c5_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (7)) then p1_c6_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (8)) then p1_c7_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (9)) then p1_c8_k a0 a1 a2 ctx cc alt else if Z.equal z (Z.of_int (10)) then p1_c9_k a0 a1 a2 ctx cc alt else plFail alt
+  | `Int z -> (if Obj.is_int (Obj.repr z) then
+      (match (Obj.magic z : int) with (1) -> p1_c0_k a0 a1 a2 ctx cc alt | (2) -> p1_c1_k a0 a1 a2 ctx cc alt | (3) -> p1_c2_k a0 a1 a2 ctx cc alt | (4) -> p1_c3_k a0 a1 a2 ctx cc alt | (5) -> p1_c4_k a0 a1 a2 ctx cc alt | (6) -> p1_c5_k a0 a1 a2 ctx cc alt | (7) -> p1_c6_k a0 a1 a2 ctx cc alt | (8) -> p1_c7_k a0 a1 a2 ctx cc alt | (9) -> p1_c8_k a0 a1 a2 ctx cc alt | (10) -> p1_c9_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
+    else plFail alt)
   | _ -> plFail alt
 
 (* clause 0:  problem(1,-a,+a). *)
@@ -1284,8 +1286,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "76ddce5d9d691d4b9cebe5ad22737c99" (fun () ->
-  let batch = "76ddce5d9d691d4b9cebe5ad22737c99" in
+let () = Jit.register "1cebf6661d1fcd369d5313ffd8d224e6" (fun () ->
+  let batch = "1cebf6661d1fcd369d5313ffd8d224e6" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

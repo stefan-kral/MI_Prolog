@@ -26,6 +26,14 @@ kind([], nil).
 kind([_|_], cons).
 kind(X, any(X)).
 
+% index over integers: small (an OCaml match), negative, big (Z.equal)
+ik(0, zero).
+ik(-3, minus3).
+ik(4611686018427387903, max_int).
+ik(-4611686018427387904, min_int).
+ik(123456789012345678901234567890, big).
+ik(X, any(X)).
+
 % guard clauses (tak style) and a guard that cannot be decided on integers
 max(X, Y, X) :- X >= Y, !.
 max(_, Y, Y).
@@ -79,7 +87,7 @@ wk_q(b) :- assertz(wk_log(body_b)).
 :- jit([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
         cut_in_body/1, cut_disj/1, first/2, nested/2, same/2, pair/2, deep/2,
         bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2,
-        wk_p/0, wk_q/1]).
+        wk_p/0, wk_q/1, ik/2]).
 
 % --- tests ---------------------------------------------------------------------
 :- app([1,2], [3], L), L == [1,2,3].
@@ -98,6 +106,14 @@ wk_q(b) :- assertz(wk_log(body_b)).
 :- findall(K, kind([q], K), L), L == [cons, any([q])].
 :- findall(K, kind(zz, K), L), L == [any(zz)].
 :- findall(X-K, kind(X, K), L), length(L, 9).
+:- findall(K, ik(0, K), L), L == [zero, any(0)].
+:- findall(K, ik(-3, K), L), L == [minus3, any(-3)].
+:- findall(K, ik(4611686018427387903, K), L), L == [max_int, any(4611686018427387903)].
+:- findall(K, ik(-4611686018427387904, K), L), L == [min_int, any(-4611686018427387904)].
+:- findall(K, ik(123456789012345678901234567890, K), L), L == [big, any(123456789012345678901234567890)].
+:- findall(K, ik(123456789012345678901234567891, K), L), L == [any(123456789012345678901234567891)].
+:- findall(K, ik(7, K), L), L == [any(7)].
+:- findall(X, ik(X, _), L), length(L, 6).
 :- findall(X-K, kind(X, K), L),                        % unbound: each clause binds it
    L = [a-atom_a, b-atom_b, 1-one, 2-two, f(_)-f1, g(_,_)-g2, []-nil, [_|_]-cons, Y-any(Z)],
    Y == Z.

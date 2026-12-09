@@ -1110,8 +1110,8 @@ and p7_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p7_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k63 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "813112ada49ddb86e7d88e6504b05d26" (fun () ->
-  let batch = "813112ada49ddb86e7d88e6504b05d26" in
+let () = Jit.register "d436a6ff09a674e0ea2db0a656c16785" (fun () ->
+  let batch = "d436a6ff09a674e0ea2db0a656c16785" in
   Jit.install batch "user" "lower_bound" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 11 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) ctx cc alt);
