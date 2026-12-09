@@ -22,9 +22,8 @@ let o11 = Jit.op2 "-"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  qdelete(V0,V0,V1,V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -194,9 +193,8 @@ and p3_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p7 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p7_c0 a0 a1 a2 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p7_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  safe_n_b(V0,V1,V2):-var(V1)->freeze(V1,safe_n_b(V0,V1,V2));var(V2)->freeze(V2,safe_n_b(V0,V1,V2));V0=\=abs(V1-V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -395,9 +393,8 @@ and p4_c1_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 ctx cc alt
 
 (* clause 0:  queen(V1,V0):-same_length(V1,V0),safe(V0),qperm(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -429,9 +426,8 @@ and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p2_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p2_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-queen(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -490,8 +486,8 @@ and p6_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k5 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "d12ab46984fbfd103f49d3f8d8bef024" (fun () ->
-  let batch = "d12ab46984fbfd103f49d3f8d8bef024" in
+let () = Jit.register "6d4fcb64e9f7ffb433779e6feeaa2036" (fun () ->
+  let batch = "6d4fcb64e9f7ffb433779e6feeaa2036" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

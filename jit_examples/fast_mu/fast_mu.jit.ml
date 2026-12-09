@@ -29,9 +29,8 @@ let k45 : plTerm = (`List ((`Atom "u" : plTerm), [(`Atom "i" : plTerm); (`Atom "
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c2 a0 a1 a2 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p0_c2 a0 a1 a2 ctx cc alt) alt)) alt)
 
 (* clause 0:  lower_bound(V0,V1,1):-V0<V1. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -757,9 +756,8 @@ and p4_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p5 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p5_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p5_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p5_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
 
 (* clause 0:  derive2(V0,V0,V1,V1,V2,[],V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -855,9 +853,8 @@ and p5_c1_body v0 v1 v2 v3 v4 v7 v6 v5 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p3_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p3_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
 
 (* clause 0:  derive(V0,V1,V2,V3,V4,V5):-derive2(V0,V1,V2,V3,1,V4,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -924,9 +921,8 @@ and p3_c1_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p6 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p6_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p6_c0 a0 ctx cc alt
 
 (* clause 0:  theorem(V0):-length(V0,V3),V1 is V3-1,derive([m,i],V0,1,V1,V2,0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -960,9 +956,8 @@ and p6_c0_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-theorem(V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1021,8 +1016,8 @@ and p7_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p7_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k44 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "815f39b6ba493069c21b556db687bc26" (fun () ->
-  let batch = "815f39b6ba493069c21b556db687bc26" in
+let () = Jit.register "31fb2dc9bb5fc89161207081a2d2c8e1" (fun () ->
+  let batch = "31fb2dc9bb5fc89161207081a2d2c8e1" in
   Jit.install batch "user" "lower_bound" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 11 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) ctx cc alt);

@@ -143,9 +143,8 @@ and p1_c2_body v0 v1 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p11 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p11_c0 a0 a1 a2 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p11_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  get_pats(V0,V1,V2):-get_pats(V0,V1,V2,V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -374,9 +373,8 @@ and p9_c1_body v0 v1 v2 v3 v4 v6 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  init(V0,V1,V2,V3,V4):-init(V0,V1,V1,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1206,9 +1204,8 @@ and p13_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p5 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p5_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p5_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-init(100,10,4,[[a,a,a,b,b,b,b,a,a,a,a,a,b,b,a,a,a],[a,a,b,b,b,b,a,a,[a,a],[b,b]],[a,a,a,b,[b,a],b,a,b,a]],V12),randomize(V12,V11,21),!,investigate(V11,[[star(V3),V10,star(V2),V10,a,star(V3),a,star(V2),star(V3)],[star(V3),star(V2),star(V2),star(V3),[star(V3)],[star(V2)]],[V9,V4,star(V5),[b,a],star(V6),V7,V8]]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1244,9 +1241,8 @@ and p5_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p12 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p12_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p12_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1260,8 +1256,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "acd40a0ff7d420304310b4b00dd0c164" (fun () ->
-  let batch = "acd40a0ff7d420304310b4b00dd0c164" in
+let () = Jit.register "ecadd51cf320f09d159e7957b32d8a40" (fun () ->
+  let batch = "ecadd51cf320f09d159e7957b32d8a40" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

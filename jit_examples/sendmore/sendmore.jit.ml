@@ -14,9 +14,8 @@ let m7 = Jit.module_ "user"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  sumdigit(V0,V1,V2,V3,V4):-V5 is V0+V1+V2,(V5<10->V3=V5,V4=0;V3 is V5-10,V4=1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -620,9 +619,8 @@ and p3_c1_slow (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-top. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -650,9 +648,8 @@ and p1_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p4_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p4_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -666,8 +663,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "3af5c2a9ecc8769074fe8eec246d6dd5" (fun () ->
-  let batch = "3af5c2a9ecc8769074fe8eec246d6dd5" in
+let () = Jit.register "523bf58b62a921880f51912d66081978" (fun () ->
+  let batch = "523bf58b62a921880f51912d66081978" in
   Jit.install batch "user" "sumdigit" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "leftdigit" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

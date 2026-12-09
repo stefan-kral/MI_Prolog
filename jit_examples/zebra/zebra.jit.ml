@@ -15,9 +15,8 @@ let r2 = Jit.find_ref "user" "member" 2
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p1_c2 a0 a1 a2 ctx cc alt) alt)) alt)
 
 (* clause 0:  next_to(V0,V1,[V0,V1|V2]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -123,9 +122,8 @@ and p1_c2_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p3_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p3_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 ctx cc alt) alt)
 
 (* clause 0:  right_of(V0,V1,[V1,V0|V2]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -197,9 +195,8 @@ and p3_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-member(house(red,english,V76,V77,V78),V1),member(house(V73,spanish,dog,V74,V75),V1),member(house(green,V70,V71,coffee,V72),V1),member(house(V67,ukrainian,V68,tea,V69),V1),right_of(house(green,V59,V60,V61,V62),house(ivory,V63,V64,V65,V66),V1),member(house(V56,V57,snails,V58,winstons),V1),member(house(yellow,V53,V54,V55,kools),V1),V1=[V52,V45,house(V46,V47,V48,milk,V49),V50,V51 ... *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -441,8 +438,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
   let v20 = plFreshVar () in let v21 = plFreshVar () in let v22 = plFreshVar () in let v23 = plFreshVar () in let v24 = plFreshVar () in let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in let v5 = plFreshVar () in let v6 = plFreshVar () in let v7 = plFreshVar () in let v8 = plFreshVar () in let v9 = plFreshVar () in let v10 = plFreshVar () in let v11 = plFreshVar () in let v12 = plFreshVar () in let v13 = plFreshVar () in let v14 = plFreshVar () in let v15 = plFreshVar () in let v16 = plFreshVar () in let v17 = plFreshVar () in let v18 = plFreshVar () in let v19 = plFreshVar () in 
   Jit.unify a0 (Jit.cons ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil))))) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "0cc94c6546eb1ac67a4ff84ad454fd8c" (fun () ->
-  let batch = "0cc94c6546eb1ac67a4ff84ad454fd8c" in
+let () = Jit.register "ed7b40cbac2d565463be8d06dcab3799" (fun () ->
+  let batch = "ed7b40cbac2d565463be8d06dcab3799" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

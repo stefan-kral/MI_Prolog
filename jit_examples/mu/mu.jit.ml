@@ -833,9 +833,8 @@ and p6_c1_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p4_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p4_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-length(V1,V2),theorem(V1,V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -897,8 +896,8 @@ and p7_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p7_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k35 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "f685d0d51fe8f9654f1fd141a4d297f9" (fun () ->
-  let batch = "f685d0d51fe8f9654f1fd141a4d297f9" in
+let () = Jit.register "9376e928bf753bd10feb3b7cf6bfa62c" (fun () ->
+  let batch = "9376e928bf753bd10feb3b7cf6bfa62c" in
   Jit.install batch "user" "rule3" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "rule" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "rule4" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

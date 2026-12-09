@@ -138,9 +138,8 @@ and p7_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p2_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p2_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p2_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
 
 (* clause 0:  extend(V0,V1,V2,V3,V4,refuted):-includes(V2,V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -680,9 +679,8 @@ and p5_c6_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p10_c0 a0 a1 a2 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p10_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  add_conjunction(V0,V1,V2):-expand(V0,V2,V4),expand(V1,V4,V3),refute(V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -801,9 +799,8 @@ and p8_c1_body v2 v1 v0 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 a1 ctx cc alt
 
 (* clause 0:  implies(V1,V0):-opposite(V0,V2),add_conjunction(V1,V2,fs([],[],[],[])). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1185,9 +1182,8 @@ and p3_c1_slow (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p4_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p4_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-prover. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1215,9 +1211,8 @@ and p4_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p9 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p9_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p9_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1231,8 +1226,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "3404b8c0390fcc3faa832c44650e3b96" (fun () ->
-  let batch = "3404b8c0390fcc3faa832c44650e3b96" in
+let () = Jit.register "58d506c89a0806b84811d81b8b186dfd" (fun () ->
+  let batch = "58d506c89a0806b84811d81b8b186dfd" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

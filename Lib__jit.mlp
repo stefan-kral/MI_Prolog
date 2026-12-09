@@ -1339,13 +1339,11 @@ let gen_pred g (p:pred) =
                 (c, if n = 0 then Any else classify head.(0))) clauses in
   let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
   let any_only = pick (fun _ -> false) in
-  g.cur_clause <- -1; g.order <- [];
-  let entry_note =
-    if n = 0 then decide g (`Atom "entry") (kind0 "no_indexing") "arity 0"
-    else if not !plFlag__jit_indexing then decide g (`Atom "entry") (kind0 "no_indexing") "jit_indexing is false"
-    else decide g (`Atom "entry") (kind0 "first_arg_indexing") "" in
+  (* the entry: Ok dispatch on the first argument, or Error why there is none *)
   let dispatch =
-    if n = 0 || not !plFlag__jit_indexing then try_ (Stdlib.List.map fst cls) else begin
+    if n = 0 then Error ("arity 0", try_ (Stdlib.List.map fst cls))
+    else if not !plFlag__jit_indexing then Error ("jit_indexing is false", try_ (Stdlib.List.map fst cls))
+    else begin
       let atoms = Stdlib.List.sort_uniq compare (Stdlib.List.filter_map (fun (_,cl) -> match cl with CAtom s -> Some s | _ -> None) cls) in
       let ints  = Stdlib.List.sort_uniq Z.compare (Stdlib.List.filter_map (fun (_,cl) -> match cl with CInt z -> Some z | _ -> None) cls) in
       let funs  = Stdlib.List.sort_uniq compare (Stdlib.List.filter_map (fun (_,cl) -> match cl with CFun(f,n) -> Some (f,n) | _ -> None) cls) in
@@ -1382,11 +1380,18 @@ let gen_pred g (p:pred) =
                  @ [ "`Atom s", atom_case;
                      "`Int z", int_case;
                      "#is_compound as c", fun_case ] in
-      Printf.sprintf "match pl_deref a0 with\n%s  | _ -> %s"
-        (Stdlib.String.concat "" (Stdlib.List.filter_map (fun (pat, code) ->
-             if code = default then None else Some (Printf.sprintf "  | %s -> %s\n" pat code)) arms))
-        default
+      match Stdlib.List.filter (fun (_, code) -> code <> default) arms with
+      | [] ->              (* no first argument narrows the candidates: no deref, no match *)
+         Error ("every first argument has the same candidates", default)
+      | kept ->
+         Ok (Printf.sprintf "match pl_deref a0 with\n%s  | _ -> %s"
+               (Stdlib.String.concat "" (Stdlib.List.map (fun (pat, code) -> Printf.sprintf "  | %s -> %s\n" pat code) kept))
+               default)
     end in
+  g.cur_clause <- -1; g.order <- [];
+  let entry_note, dispatch = match dispatch with
+    | Ok code -> decide g (`Atom "entry") (kind0 "first_arg_indexing") "", code
+    | Error (why, code) -> decide g (`Atom "entry") (kind0 "no_indexing") why, code in
   let comments = Stdlib.List.map clause_comment p.p_src in
   let header =
     Printf.sprintf "\n(* %s\n   %s:%s/%d\n\n%s\n   %s *)\n"

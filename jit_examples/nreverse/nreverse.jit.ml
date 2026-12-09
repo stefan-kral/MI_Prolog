@@ -204,9 +204,8 @@ and p0_c1_body v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p2_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p2_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-nreverse(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -265,8 +264,8 @@ and p3_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k4 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "da1478d8356a155c44b68efe9be41662" (fun () ->
-  let batch = "da1478d8356a155c44b68efe9be41662" in
+let () = Jit.register "eb000bc3788f63b14ae0f7a7a91f3ecb" (fun () ->
+  let batch = "eb000bc3788f63b14ae0f7a7a91f3ecb" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "concatenate" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -772,9 +772,8 @@ and p12_c1_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p97 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p97_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p97_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p97_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p97_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
 
 (* clause 0:  terminal(V0,V1,V1,x(V2,terminal,V0,V3),V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1076,9 +1075,8 @@ and p118_c0_body v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p86 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p86_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p86_c1 a0 a1 a2 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p86_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p86_c1 a0 a1 a2 ctx cc alt) alt)
 
 (* clause 0:  anot(V0,0,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1611,9 +1609,8 @@ and p15_c10_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p103 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p103_c0 a0 a1 a2 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p103_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  number(V0,V1,V2):-tr_number(V0,V1),ag_number(V1,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -2068,9 +2065,8 @@ and p7_c19_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p68 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p68_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p68_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  @(V0,V1,V2,V3,V4):-terminal(V0,V1,V2,V3,V4),@(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -2289,9 +2285,8 @@ and p142_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p3_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p3_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p3_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
 
 (* clause 0:  neg_adv(V0,not+V0,V1,V2,V3,V4):- @(not,V1,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -2642,9 +2637,8 @@ and p107_c0_body v1 v0 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p37 a0 a1 a2 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p37_c0 a0 a1 a2 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p37_c0 a0 a1 a2 ctx cc alt
 
 (* clause 0:  virtual(V0,x(V1,nonterminal,V0,V2),V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -3158,9 +3152,8 @@ and p23_c2_slow a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p122 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p122_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p122_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p122_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p122_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
 
 (* clause 0:  determiner(V0,V1,V2,V3,V4,V5,V6):-det(V0,V1,V2,V3,V4,V5,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -3651,9 +3644,8 @@ and p139_c14_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p156 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p156_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p156_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  adj(V0,adj(V1),V2,V3,V4,V5):-terminal(V1,V2,V3,V4,V5),adj(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -3960,9 +3952,8 @@ and p38_c1_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p126 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p126_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p126_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p126_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p126_c1 a0 a1 a2 a3 a4 ctx cc alt) alt)
 
 (* clause 0:  pre_adj(V0,V1,V2,V3,V4):-adj(V5,V0,V1,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -5346,9 +5337,8 @@ and p120_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p41 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p41_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p41_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  noun(V0,V1,V2,V3,V4,V5):-terminal(V6,V2,V3,V4,V5),noun_form(V6,V0,V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -5703,9 +5693,8 @@ and p56_c0_body v0 v2 v1 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p141 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p141_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p141_c0 a0 ctx cc alt
 
 (* clause 0:  name(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -5728,9 +5717,8 @@ and p141_c0_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p44 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p44_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p44_c1 a0 a1 a2 a3 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p44_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p44_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  opt_the(V0,V0,V1,V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -5782,9 +5770,8 @@ and p44_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p72 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p72_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p72_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  name(V0,V1,V2,V3,V4):-opt_the(V1,V5,V3,V6),terminal(V0,V5,V2,V6,V4),name(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6166,9 +6153,8 @@ and p61_c10_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p96 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p96_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p96_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  quantifier_pron(V0,V1,V2,V3,V4,V5):-terminal(V6,V2,V3,V4,V5),quantifier_pron(V6,V0,V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6424,9 +6410,8 @@ and p155_c4_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p125 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p125_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p125_c1 a0 a1 a2 a3 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p125_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p125_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  an_s(V0,V1,V2,V3):- @(s,V0,V1,V2,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6479,9 +6464,8 @@ and p125_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p99 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p99_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p99_c1 a0 a1 a2 a3 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p99_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p99_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  gen_marker(V0,V0,V1,V2):-virtual(gen_marker,V1,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6539,9 +6523,8 @@ and p99_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p51 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p51_c0 a0 a1 a2 a3 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p51_c0 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  gen_case(V0,V1,V2,x(nogap,terminal,the,V3)):-gen_marker(V0,V1,V2,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6584,9 +6567,8 @@ and p51_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p127 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p127_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 ctx cc (plPushAlt (fun alt -> p127_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p127_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 ctx cc (plPushAlt (fun alt -> p127_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 ctx cc alt) alt)
 
 (* clause 0:  possessive(V0,V1,V2,[],V3,V4,V5,V6,V7,V8,V9,V10,V11,V12):-gen_case(V9,V19,V11,V20),np_head0(V13,V14,V15,V19,V17,V20,V18),possessive(V13,V14,V15,V16,[pp(poss,np(V1,V0,V3))|V16],V4,V5,V6,V7,V8,V17,V10,V18,V12). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6689,9 +6671,8 @@ and p127_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 (ctx:pl_context) 
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p24 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p24_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p24_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
 
 (* clause 0:  np_head(V0,V1,V2,V3,V4,V5,V6,V7,V8):-np_head0(V9,V10,V11,V5,V13,V7,V14),possessive(V9,V10,V11,V12,V12,V0,V1,V2,V3,V4,V13,V6,V14,V8). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -7075,9 +7056,8 @@ and p131_c1_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p66 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p66_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p66_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p66_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p66_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
 
 (* clause 0:  conj(V0,list,list,V1,V2,V3,V4):-terminal(',',V1,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -7748,9 +7728,8 @@ and p5_c3_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p124 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p124_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p124_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  loc_pred(V0,V1,V2,V3,V4):-terminal(V5,V1,V2,V3,V4),loc_pred(V5,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -9672,9 +9651,8 @@ and p4_c31_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p22 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p22_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p22_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p22_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p22_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
 
 (* clause 0:  verb_form(V0,V1,V2,V3,V4,V4,V5,V6):-virtual(verb_form(V0,V1,V2,V3),V5,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -10708,9 +10686,8 @@ and p151_c0_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p57 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p57_c0 a0 a1 a2 a3 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p57_c0 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  close(V0,V0,V1,V2):-virtual(close,V1,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -10743,9 +10720,8 @@ and p57_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p58 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p58_c0 a0 a1 a2 a3 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p58_c0 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  myopen(V0,V0,V1,x(gap,nonterminal,close,V1)). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -10785,9 +10761,8 @@ and p58_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p13 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p13_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p13_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  whose(V0,V1,V2,V3,V4,x(nogap,nonterminal,np_head0(wh(V0),V1,proper),x(nogap,nonterminal,gen_marker,V5))):- @(whose,V2,V3,V4,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -10942,9 +10917,8 @@ and p113_c2_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p45 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p45_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p45_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  rel_pron(V0,V1,V2,V3,V4):-terminal(V5,V1,V2,V3,V4),rel_pron(V5,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -11685,9 +11659,8 @@ and p121_c0_body v0 v1 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ctx cc (plPushAlt (fun alt -> p1_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 ctx cc alt) alt)
 
 (* clause 0:  np_mods(V0,V1,V2,[V4|V3],V5,V6,V7,V8,V9,V10,V11,V12):-np_mod(V0,V1,V4,V5,V17,V9,V15,V11,V16),trace1(V19),myplus(V19,V17,V18),minus(V5,V18,V13),myplus(V17,V5,V14),np_mods(V0,V1,V2,V3,V13,V6,V14,V8,V15,V10,V16,V12). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -11794,9 +11767,8 @@ and p1_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p50 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p50_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p50_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p50_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p50_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
 
 (* clause 0:  np_mod(V0,V1,V2,V3,V4,V5,V6,V7,V8):-pp(V2,V1,V3,V4,V5,V6,V7,V8). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -12318,9 +12290,8 @@ and p60_c1_body v0 v1 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p95 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p95_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p95_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p95_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p95_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
 
 (* clause 0:  relative(V0,[V1],V2,V3,V4,V5,V6,V7,V8):-is_pred(V2),rel_conj(V0,V9,V1,V4,V5,V6,V7,V8). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -12405,9 +12376,8 @@ and p95_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p148 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p148_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p148_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
 
 (* clause 0:  rel_conj(V0,V1,V2,V3,V4,V5,V6,V7):-rel(V0,V8,V9,V4,V10,V6,V11),rel_rest(V0,V1,V8,V2,V9,V3,V10,V5,V11,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -12449,9 +12419,8 @@ and p148_c0_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p54 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p54_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p54_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
 
 (* clause 0:  rel(V0,rel(V2,V1),V3,V4,V5,V6,V7):-myopen(V4,V14,V6,V15),variable(V0,V2,V14,V12,V15,V13),s(V1,V10,V12,V8,V13,V9),trace1(V11),minus(V10,V11,V3),close(V8,V5,V9,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -13161,9 +13130,8 @@ and p140_c7_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p149 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p149_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p149_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
 
 (* clause 0:  object(V0,V1,V2,V3,V4,V5,V6,V7):-adv(V12),minus(V12,V2,V11),advs(V1,V8,V11,V4,V9,V6,V10),obj(V0,V8,V2,V3,V9,V5,V10,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -13423,9 +13391,8 @@ and p79_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p40 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p40_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p40_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
 
 (* clause 0:  pred_conj(V0,V1,V2,V3,V4,V5,V6):-predicate(V11,V7,V8,V3,V9,V5,V10),pred_rest(V0,V7,V1,V8,V2,V9,V4,V10,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -13466,9 +13433,8 @@ and p40_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p134 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p134_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p134_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p134_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p134_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)
 
 (* clause 0:  pred_rest(V0,V1,V2,V3,V4,V5,V6,V7,V8):-conj(V0,V9,V1,V10,V2,V5,V11,V7,V12),pred_conj(V9,V10,V4,V11,V6,V12,V8). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -13698,9 +13664,8 @@ and p31_c3_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p102 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p102_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p102_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p102_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p102_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
 
 (* clause 0:  adj_phrase(V0,V1,V2,V3,V4,V5):-adj(V6,V0,V2,V3,V4,V5),empty(V1). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14150,9 +14115,8 @@ and p89_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p48 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p48_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p48_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p48_c2 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p48_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p48_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p48_c2 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)) alt)
 
 (* clause 0:  verb_mod(V0,V1,V2,V3,V4,V5,V6):-adv_phrase(V0,V1,V2,V3,V4,V5,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14251,9 +14215,8 @@ and p48_c2_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p92 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p92_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p92_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p92_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p92_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p92_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p92_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
 
 (* clause 0:  variable(V0,V1,V2,V3,V4,x(gap,nonterminal,np(np(V0,wh(V1),[]),V0,V5,V6,V7,V8,V9),V10)):- @(that,V2,V3,V4,V10),trace1(V8,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14427,9 +14390,8 @@ and p92_c2_body v0 v1 v2 v3 v4 v6 v5 v7 v8 v9 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p101 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p101_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p101_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p101_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p101_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p101_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p101_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)) alt)
 
 (* clause 0:  wh(V0,V1,np(V1,wh(V0),[]),V1,V2,V3,V4,V5,V6):-rel_pron(V7,V3,V4,V5,V6),role(V7,decl,V2). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14589,9 +14551,8 @@ and p101_c2_body v0 v1 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p74 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p74_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc (plPushAlt (fun alt -> p74_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p74_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc (plPushAlt (fun alt -> p74_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt) alt)
 
 (* clause 0:  rel_rest(V0,V1,V2,V3,V4,V5,V6,V7,V8,V9):-conj(V1,V10,V2,V11,V3,V6,V12,V8,V13),rel_conj(V0,V10,V11,V5,V12,V7,V13,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14671,9 +14632,8 @@ and p74_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p93 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p93_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p93_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
 
 (* clause 0:  reduced_relative(V0,V1,V2,V3,V4,V5,V6,V7):-is_pred(V2),reduced_rel_conj(V0,V8,V1,V3,V4,V5,V6,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14715,9 +14675,8 @@ and p93_c0_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p73 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p73_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p73_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt
 
 (* clause 0:  reduced_rel_conj(V0,V1,V2,V3,V4,V5,V6,V7):-reduced_rel(V0,V8,V9,V4,V10,V6,V11),reduced_rel_rest(V0,V1,V8,V2,V9,V3,V10,V5,V11,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14759,9 +14718,8 @@ and p73_c0_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p67 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p67_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p67_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc alt
 
 (* clause 0:  reduced_rel(V0,reduced_rel(V2,V1),V3,V4,V5,V6,V7):-myopen(V4,V14,V6,V15),reduced_wh(V0,V2,V14,V12,V15,V13),s(V1,V10,V12,V8,V13,V9),trace1(V11),minus(V10,V11,V3),close(V8,V5,V9,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -14818,9 +14776,8 @@ and p67_c0_body v0 v2 v1 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p111 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p111_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p111_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p111_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p111_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p111_c1 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p111_c2 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)) alt)
 
 (* clause 0:  reduced_wh(V0,V1,V2,V3,V4,x(nogap,nonterminal,np(np(V0,wh(V1),[]),V0,V5,V6,V7,V8,V9),x(nogap,nonterminal,verb_form(be,pres+fin,V0,main),x(nogap,nonterminal,neg(V11,V10),x(nogap,nonterminal,predicate(V10,V12,V13),V14))))):-neg(V17,V10,V2,V15,V4,V16),predicate(V10,V12,V13,V15,V3,V16,V14),trace1(V8,V9),subj_case(V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -15115,9 +15072,8 @@ and p111_c2_body v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 v13 v14 v15 v16 v17 (
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p88 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p88_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc (plPushAlt (fun alt -> p88_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p88_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc (plPushAlt (fun alt -> p88_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt) alt)
 
 (* clause 0:  reduced_rel_rest(V0,V1,V2,V3,V4,V5,V6,V7,V8,V9):-conj(V1,V10,V2,V11,V3,V6,V12,V8,V13),reduced_rel_conj(V0,V10,V11,V5,V12,V7,V13,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -15646,9 +15602,8 @@ and p21_c15_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p25 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p25_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p25_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-findall(V2,chat_parser(V3,V2),V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -15677,9 +15632,8 @@ and p25_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p27 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p27_c0 a0 a1 a2 a3 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p27_c0 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  imperative_verb(V0,V1,V2,x(nogap,terminal,you,x(nogap,nonterminal,verb_form(V3,imp+fin,2+sin,main),V4))):-verb_form(V3,inf,V5,V6,V0,V1,V2,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -15741,9 +15695,8 @@ and p27_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p30 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p30_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p30_c1 a0 a1 a2 a3 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p30_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p30_c1 a0 a1 a2 a3 ctx cc alt) alt)
 
 (* clause 0:  opt_comma(V0,V1,V2,V3):- @(',',V0,V1,V2,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16053,9 +16006,8 @@ and p43_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p109 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p109_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p109_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  fronted_verb(V0,V1,V2,V3,V4,x(gap,nonterminal,verb_form(V5,V6,V7,V8),x(nogap,nonterminal,neg(V10,V9),V11))):-verb_form(V5,V6,V7,V16,V2,V13,V4,V14),verb_type(V5,aux+V15),role(V0,V8,V1),neg(V12,V9,V13,V3,V14,V11). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16251,9 +16203,8 @@ and p129_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p55 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p55_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p55_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p55_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p55_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
 
 (* clause 0:  int_art(V0,plu,quant(same,wh(V0)),V1,V2,V3,V4):- @(how,V1,V5,V3,V6),@(many,V5,V2,V6,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16339,9 +16290,8 @@ and p55_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p49 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p49_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p49_c0 a0 a1 a2 a3 a4 a5 ctx cc alt
 
 (* clause 0:  int_art(V0,V1,V2,V3,V4,x(nogap,nonterminal,det(V5,V1,def),V6)):-int_art(V0,V1,V5,V2,V3,V4,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16396,9 +16346,8 @@ and p49_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p137 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p137_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p137_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p137_c0 a0 a1 a2 a3 a4 a5 ctx cc (plPushAlt (fun alt -> p137_c1 a0 a1 a2 a3 a4 a5 ctx cc alt) alt)
 
 (* clause 0:  int_det(V0,3+V1,V2,V3,V4,V5):-whose(V0,V1,V2,V3,V4,V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16474,9 +16423,8 @@ and p137_c1_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p84 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p84_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p84_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  int_pron(V0,V1,V2,V3,V4):-terminal(V5,V1,V2,V3,V4),int_pron(V5,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16514,9 +16462,8 @@ and p84_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p145 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p145_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p145_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)
 
 (* clause 0:  whq(V0,V1,V2,undef,V3,V4,V5,V6):-int_det(V0,V1,V3,V11,V5,V12),s_all(V9),np(V2,V1,V7,V8,subj,V9,V10,V11,V4,V12,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16625,9 +16572,8 @@ and p145_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p133 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p133_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p133_c0 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc (plPushAlt (fun alt -> p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt) alt)) alt)) alt)
 
 (* clause 0:  variable_q(V0,V1,V2,V3,V4,V5,V6,x(gap,nonterminal,np(V7,V1,V3,V8,V9,V10,V11),V12)):-whq(V0,V1,V7,V2,V4,V5,V6,V12),trace1(V10,V11). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -16898,9 +16844,8 @@ and p133_c3_body v0 v1 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p154 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p154_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p154_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p154_c0 a0 a1 a2 a3 a4 a5 a6 ctx cc (plPushAlt (fun alt -> p154_c1 a0 a1 a2 a3 a4 a5 a6 ctx cc alt) alt)
 
 (* clause 0:  question(V0,V1,V2,V3,V4,V5,V6):-subj_question(V0),role(subj,V8,V1),s(V2,V7,V3,V4,V5,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17106,9 +17051,8 @@ and p65_c2_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p157 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p157_c0 a0 a1 a2 a3 a4 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p157_c0 a0 a1 a2 a3 a4 ctx cc alt
 
 (* clause 0:  terminator(V0,V1,V2,V3,V4):-terminal(V5,V1,V2,V3,V4),terminator(V5,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17193,9 +17137,8 @@ and p70_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p98 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p98_c0 a0 a1 a2 a3 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p98_c0 a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  topic(V0,V1,V2,x(gap,nonterminal,pp(V3,compl,V4,V5),V6)):-pp(V3,compl,V4,V5,V0,V7,V2,V8),opt_comma(V7,V1,V8,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17251,9 +17194,8 @@ and p98_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p81 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p81_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c1 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c2 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c3 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c4 a0 a1 a2 a3 a4 ctx cc alt) alt)) alt)) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p81_c0 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c1 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c2 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c3 a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p81_c4 a0 a1 a2 a3 a4 ctx cc alt) alt)) alt)) alt)) alt)
 
 (* clause 0:  sentence(V0,V1,V2,V3,V4):-declarative(V0,V1,V5,V3,V6),terminator('.',V5,V2,V6,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17400,9 +17342,8 @@ and p81_c4_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p47 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p47_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p47_c0 a0 a1 ctx cc alt
 
 (* clause 0:  say(V1,V0):-sentence(V0,V1,[],[],[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17430,9 +17371,8 @@ and p47_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p85 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p85_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p85_c0 a0 a1 ctx cc alt
 
 (* clause 0:  determinate_say(V1,V0):-say(V1,V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17461,9 +17401,8 @@ and p85_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p69 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p69_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p69_c0 a0 a1 ctx cc alt
 
 (* clause 0:  chat_parser(V1,V0):-input_string(V1),determinate_say(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17493,9 +17432,8 @@ and p69_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p71 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p71_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p71_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17536,9 +17474,8 @@ and p71_c0_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p75 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p75_c0 a0 ctx cc (plPushAlt (fun alt -> p75_c1 a0 ctx cc (plPushAlt (fun alt -> p75_c2 a0 ctx cc (plPushAlt (fun alt -> p75_c3 a0 ctx cc (plPushAlt (fun alt -> p75_c4 a0 ctx cc (plPushAlt (fun alt -> p75_c5 a0 ctx cc (plPushAlt (fun alt -> p75_c6 a0 ctx cc (plPushAlt (fun alt -> p75_c7 a0 ctx cc (plPushAlt (fun alt -> p75_c8 a0 ctx cc (plPushAlt (fun alt -> p75_c9 a0 ctx cc (plPushAlt (fun alt -> p75_c10 a0 ctx cc (plPushAlt (fun alt -> p75_c11 a0 ctx cc (plPushAlt (fun alt -> p75_c12 a0 ctx cc (plPushAlt (fun alt -> p75_c13 a0 ctx cc (plPushAlt (fun alt -> p75_c14 a0 ctx cc (plPushAlt (fun alt -> p75_c15 a0 ctx cc (plPushAlt (fun alt -> p75_c16 a0 ctx cc (plPushAlt (fun alt -> p75_c17 a0 ctx cc (plPushAlt (fun alt -> p75_c18 a0 ctx cc (plPushAlt (fun alt -> p75_c19 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p75_c0 a0 ctx cc (plPushAlt (fun alt -> p75_c1 a0 ctx cc (plPushAlt (fun alt -> p75_c2 a0 ctx cc (plPushAlt (fun alt -> p75_c3 a0 ctx cc (plPushAlt (fun alt -> p75_c4 a0 ctx cc (plPushAlt (fun alt -> p75_c5 a0 ctx cc (plPushAlt (fun alt -> p75_c6 a0 ctx cc (plPushAlt (fun alt -> p75_c7 a0 ctx cc (plPushAlt (fun alt -> p75_c8 a0 ctx cc (plPushAlt (fun alt -> p75_c9 a0 ctx cc (plPushAlt (fun alt -> p75_c10 a0 ctx cc (plPushAlt (fun alt -> p75_c11 a0 ctx cc (plPushAlt (fun alt -> p75_c12 a0 ctx cc (plPushAlt (fun alt -> p75_c13 a0 ctx cc (plPushAlt (fun alt -> p75_c14 a0 ctx cc (plPushAlt (fun alt -> p75_c15 a0 ctx cc (plPushAlt (fun alt -> p75_c16 a0 ctx cc (plPushAlt (fun alt -> p75_c17 a0 ctx cc (plPushAlt (fun alt -> p75_c18 a0 ctx cc (plPushAlt (fun alt -> p75_c19 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
 
 (* clause 0:  word(V0):- @(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17909,8 +17846,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in 
   Jit.unify a0 ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "8fbd98d87d4c08f2bd4ed395a7ae5ab2" (fun () ->
-  let batch = "8fbd98d87d4c08f2bd4ed395a7ae5ab2" in
+let () = Jit.register "6870c4452f72ab970880bccadaac0507" (fun () ->
+  let batch = "6870c4452f72ab970880bccadaac0507" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

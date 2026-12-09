@@ -298,9 +298,8 @@ and p1_c1_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p2_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p2_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-qsort(V1,V0,[]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -359,8 +358,8 @@ and p3_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p3_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k7 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "63be5cf029bac05a2e6fc9e687a3a6c0" (fun () ->
-  let batch = "63be5cf029bac05a2e6fc9e687a3a6c0" in
+let () = Jit.register "9b0360bc28ed6594b17ae25b2befee15" (fun () ->
+  let batch = "9b0360bc28ed6594b17ae25b2befee15" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -1448,9 +1448,8 @@ and p0_c2_body v0 v1 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 ctx cc alt
 
 (* clause 0:  test_poly(V0):-poly_add(poly(x,[term(0,1),term(1,1)]),poly(y,[term(1,1)]),V1),poly_add(poly(z,[term(1,1)]),V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1479,9 +1478,8 @@ and p1_c0_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p4_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p4_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-poly_exp(10,V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1509,9 +1507,8 @@ and p4_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p7 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p7_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p7_c0 a0 ctx cc alt
 
 (* clause 0:  test_poly2(V0):-V0=poly(y,[term(1,1)]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1537,9 +1534,8 @@ and p7_c0_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p11 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p11_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p11_c0 a0 ctx cc alt
 
 (* clause 0:  test_poly1(V0):-V0=poly(x,[term(0,1),term(1,1)]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1565,9 +1561,8 @@ and p11_c0_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p12 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p12_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p12_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0):-test_poly(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1593,9 +1588,8 @@ and p12_c0_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p13 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p13_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p13_c0 a0 ctx cc alt
 
 (* clause 0:  test_poly3(V0):-V0=poly(z,[term(1,1)]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1613,8 +1607,8 @@ and p13_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: V0=poly(z,[term(1,1)]) => inline_unify *)
       (if pl_unify v0 k6 ctx alt then cc alt else plFail alt)
 
-let () = Jit.register "5cbf189b97dd1c669511516a09f67d9b" (fun () ->
-  let batch = "5cbf189b97dd1c669511516a09f67d9b" in
+let () = Jit.register "83c52be392e9c71a6b5a951794af4b1e" (fun () ->
+  let batch = "83c52be392e9c71a6b5a951794af4b1e" in
   Jit.install batch "user" "poly_exp" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "test_poly" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "term_mul" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

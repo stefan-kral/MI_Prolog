@@ -93,9 +93,8 @@ and p2_c1_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p0 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p0_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p0_c0 a0 ctx cc alt
 
 (* clause 0:  init_dynamic_clause(V0):-V1=[14,89,37,43,33,41,95,98,32,36,86,72,97,18,29,23,40,39,61,80,26,99,15,51,45,1,17,52,46,57,70,81,34,35,87,92,49,21,96,8,56,3,100,9,4,63,11,50,67,42,75,90,38,22,79,24,73,48,10,82,88,6,5,20,93,62,13,60,69,64,31,47,83,27,84,58,19,77,71,30,85,66,44,65,25,76,12,94,28,54,53,68,2,91,7,55,16,78,59,74],retractall(dynamic_clause(V2,V3,V4)),init_dynamic_clause1(V1),V0=[97,74,13 ... *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -227,9 +226,8 @@ and p4_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p1 a0 a1 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p1_c0 a0 a1 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p1_c0 a0 a1 ctx cc alt
 
 (* clause 0:  benchmark(V1,V0):-dynamic_unit_clause(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -257,9 +255,8 @@ and p1_c0_body v1 v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 (ctx:pl_context) cc alt =
-  (* jit: entry => first_arg_indexing *)
-      match pl_deref a0 with
-  | _ -> p3_c0 a0 ctx cc alt
+  (* jit: entry => no_indexing -- every first argument has the same candidates *)
+      p3_c0 a0 ctx cc alt
 
 (* clause 0:  data(V0):-init_dynamic_clause(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -277,8 +274,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "8816666fc74882725718734bdd1a2c95" (fun () ->
-  let batch = "8816666fc74882725718734bdd1a2c95" in
+let () = Jit.register "ea113153dac63b56d9b8904bcb6abcd9" (fun () ->
+  let batch = "ea113153dac63b56d9b8904bcb6abcd9" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);
