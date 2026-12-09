@@ -1453,14 +1453,21 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
   a
 
 
-let profiling = StringHashtbl.create 11
+let profiling : int ref StringHashtbl.t = StringHashtbl.create 11
 
-#define ADD_TO_PROFILING(___expr___) \
-  begin let __tmp__ = (___expr___) in                              \
-        match StringHashtbl.find_opt profiling __tmp__ with        \
-        | None -> StringHashtbl.replace profiling __tmp__ (ref 1)  \
-        | Some r -> incr r                                         \
-  end
+(* off: the counts were collected on every call (a sprintf, a hash, a
+   lookup -- up to half of the interpreter's work in chat80, deriv,
+   chat_parser2) but never read (the at_exit report is commented out).
+   To profile, put back
+
+     begin let __tmp__ = (___expr___) in
+           match StringHashtbl.find_opt profiling __tmp__ with
+           | None -> StringHashtbl.replace profiling __tmp__ (ref 1)
+           | Some r -> incr r
+     end
+
+   and the report at the end of this file. *)
+#define ADD_TO_PROFILING(___expr___) ()
 
 (* Gen__make_fresh_environment_2 *)
 let make_fresh_environment ~n_head_vars ~n_body_vars =
