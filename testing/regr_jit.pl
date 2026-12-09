@@ -69,9 +69,17 @@ meta(G) :- call(G).
 lst(L, N) :- length(L, N).
 fz(X, Y) :- freeze(X, Y = woken).
 
+% called with goals already woken but not yet run (catch/3 binds the catcher,
+% then calls the recovery): they run after head unification, before the body
+:- dynamic(wk_log/1).
+wk_p :- assertz(wk_log(body)).
+wk_q(a) :- assertz(wk_log(body_a)).
+wk_q(b) :- assertz(wk_log(body_b)).
+
 :- jit([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
         cut_in_body/1, cut_disj/1, first/2, nested/2, same/2, pair/2, deep/2,
-        bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2]).
+        bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2,
+        wk_p/0, wk_q/1]).
 
 % --- tests ---------------------------------------------------------------------
 :- app([1,2], [3], L), L == [1,2,3].
@@ -153,3 +161,9 @@ fz(X, Y) :- freeze(X, Y = woken).
 
 % deep recursion (CPS: no OCaml stack problem in the head fast path)
 :- length(L, 200000), len(L, N), N == 200000.
+
+% woken goals pending at the call: run before the body (as in the interpreter)
+:- retractall(wk_log(_)), freeze(X, assertz(wk_log(woke))),
+   catch(throw(1), X, wk_p), findall(E, wk_log(E), L), L == [woke, body].
+:- retractall(wk_log(_)), freeze(X, assertz(wk_log(woke))),
+   catch(throw(1), X, wk_q(b)), findall(E, wk_log(E), L), L == [woke, body_b].
