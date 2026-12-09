@@ -1,11 +1,11 @@
-% jit: user:benchmark/2  (batch 222bf756c9ea)
+% jit: user:benchmark/2  (batch 5069f71d04f6)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   queen(V1,V0)
 %                 => direct_call(p0)
-% jit: user:data/1  (batch 222bf756c9ea)
+% jit: user:data/1  (batch 5069f71d04f6)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:nodiag/3  (batch 222bf756c9ea)
+% jit: user:nodiag/3  (batch 5069f71d04f6)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -15,11 +15,11 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   nodiag(V0,V2,V4)
 %                 => direct_call(p5)
-% jit: user:qdelete/4  (batch 222bf756c9ea)
+% jit: user:qdelete/4  (batch 5069f71d04f6)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   qdelete(V0,V3,V2,V4)
 %                 => direct_call(p1)
-% jit: user:qperm/2  (batch 222bf756c9ea)
+% jit: user:qperm/2  (batch 5069f71d04f6)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -27,7 +27,7 @@
 %                 => direct_call(p1)
 %   clause 1   qperm(V4,V0)
 %                 => direct_call(p3)
-% jit: user:queen/2  (batch 222bf756c9ea)
+% jit: user:queen/2  (batch 5069f71d04f6)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   same_length(V1,V0)
 %                 => generic_call
@@ -35,7 +35,7 @@
 %                 => direct_call(p4)
 %   clause 0   qperm(V1,V0)
 %                 => direct_call(p3)
-% jit: user:safe/1  (batch 222bf756c9ea)
+% jit: user:safe/1  (batch 5069f71d04f6)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -43,7 +43,7 @@
 %                 => direct_call(p5)
 %   clause 1   safe(V0)
 %                 => direct_call(p4)
-% jit: user:safe_n_b/3  (batch 222bf756c9ea)
+% jit: user:safe_n_b/3  (batch 5069f71d04f6)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V1)
 %                 => inline_test

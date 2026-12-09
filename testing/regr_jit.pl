@@ -26,6 +26,25 @@ kind([], nil).
 kind([_|_], cons).
 kind(X, any(X)).
 
+% many clauses (not all facts): with the first argument unbound, the
+% candidates come from the further arguments (Jit.clause_candidates);
+% clauses with a variable there are candidates for every key
+ma(a1, x, 1, f(1)).
+ma(a2, y, 2, f(2)).
+ma(a3, x, 3, g(3)).
+ma(a4, _, 4, f(4)).                % a variable: a candidate for every key
+ma(a5, z, 5, [5]).
+ma(a6, x, 6.0, h).
+ma(a7, y, 7, f(7)).
+ma(a8, 'x', 8, g(8)).
+ma(a9, w, -9, f(9)).
+ma(a10, x, 123456789012345678901234567890, f(10)).
+ma(a11, [], 11, "s").
+ma(a12, y, 12, f(12)) :- true.
+ma(a13, x, 13, f(13)).
+ma(X, any, 14, X).                 % a variable first
+ma(a15, x, 15, f(15)).
+
 % index over integers: small (an OCaml match), negative, big (Z.equal)
 ik(0, zero).
 ik(-3, minus3).
@@ -87,7 +106,7 @@ wk_q(b) :- assertz(wk_log(body_b)).
 :- jit([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
         cut_in_body/1, cut_disj/1, first/2, nested/2, same/2, pair/2, deep/2,
         bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2,
-        wk_p/0, wk_q/1, ik/2]).
+        wk_p/0, wk_q/1, ik/2, ma/4]).
 
 % --- tests ---------------------------------------------------------------------
 :- app([1,2], [3], L), L == [1,2,3].
@@ -187,3 +206,19 @@ wk_q(b) :- assertz(wk_log(body_b)).
    catch(throw(1), X, wk_p), findall(E, wk_log(E), L), L == [woke, body].
 :- retractall(wk_log(_)), freeze(X, assertz(wk_log(woke))),
    catch(throw(1), X, wk_q(b)), findall(E, wk_log(E), L), L == [woke, body_b].
+
+% the index on further arguments: solutions and their order as without it
+:- findall(A, ma(A, x, _, _), L), L == [a1, a3, a4, a6, a8, a10, a13, a15].
+:- findall(A, ma(A, y, _, _), L), L == [a2, a4, a7, a12].
+:- findall(A, ma(A, nokey, _, _), L), L == [a4].
+:- findall(A, ma(A, _, 6.0, _), L), L == [a6].
+:- findall(A, ma(A, _, 6, _), L), L == [].
+:- findall(A, ma(A, _, 123456789012345678901234567890, _), L), L == [a10].
+:- findall(A, ma(A, _, _, f(_)), L), L = [a1, a2, a4, a7, a9, a10, a12, a13, F, a15], F = f(_).  % ma(X,any,14,X) too
+:- findall(A, ma(A, _, _, [_|_]), L), L = [a5, a11, [_|_]].                % a string is a list
+:- findall(A, ma(A, [], _, _), L), L == [a4, a11].
+:- findall(A-D, ma(A, any, 14, D), L), L = [X-Y], X == Y.
+:- findall(A, ma(A, x, 13, _), L), L == [a13].
+:- findall(A, ma(A, _, _, _), L), length(L, 15).
+:- findall(A, (freeze(A, true), ma(A, y, _, _)), L), L == [a2, a4, a7, a12].     % attributed
+:- findall(A, (dif(A, a7), ma(A, y, _, _)), L), L == [a2, a4, a12].

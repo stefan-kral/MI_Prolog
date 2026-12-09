@@ -275,15 +275,16 @@ let fact_key (t:plTerm) : fact_key option =
   | #is_compound as c -> Some (FK_fun (functor_and_arity_of_callable (c :> is_callable)))
   | _                 -> None                  (* variables, mutables: no key *)
 
-module FactKeyTbl = Stdlib.Hashtbl.Make (struct
-  type t = fact_key
-  let equal a b = match a, b with
+let fact_key_equal a b = match a, b with
     | FK_atom x, FK_atom y       -> x == y || Stdlib.String.equal x y
     | FK_int x, FK_int y         -> Z.equal x y
     | FK_float x, FK_float y     -> Stdlib.Float.equal x y || (x = 0.0 && y = 0.0)
     | FK_nil, FK_nil | FK_cons, FK_cons -> true
     | FK_fun (f, n), FK_fun (g, m) -> n = m && Stdlib.String.equal f g
     | _ -> false
+module FactKeyTbl = Stdlib.Hashtbl.Make (struct
+  type t = fact_key
+  let equal = fact_key_equal
   let hash = function
     | FK_atom s      -> Stdlib.Hashtbl.hash s
     | FK_int z       -> Z.hash z
@@ -401,6 +402,57 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
       | Slow -> fact_unify_row dargs row cc alt in       (* redone idempotently *)
   let p = next 0 in
   if p < 0 then plFail alt else try_row p alt
+
+(* -------------------- clause index on further arguments ------------------- *)
+(* A predicate with many clauses, called with its first argument unbound:
+   the interpreter indexes every argument (add_argument_indexing), the
+   first-argument dispatch alone would try every clause.  ci_keys: per
+   clause, the key of each argument after the first (None: a variable).
+   The index of an argument position, built on first use, maps a key to
+   the clauses with that key or a variable there, in clause order; a key
+   no clause has selects the variable ones (ci_var). *)
+type clause_index = { ci_keys  : fact_key option array array;
+                      ci_all   : int array;
+                      ci_index : int array FactKeyTbl.t option array;
+                      ci_var   : int array array }
+
+let clause_index (keys : fact_key option array array) : clause_index =
+  let w = if Stdlib.Array.length keys = 0 then 0 else Stdlib.Array.length keys.(0) in
+  { ci_keys = keys; ci_all = Stdlib.Array.init (Stdlib.Array.length keys) (fun i -> i);
+    ci_index = Stdlib.Array.make w None; ci_var = Stdlib.Array.make w no_rows }
+
+let iota (n:int) : int array = Stdlib.Array.init n (fun i -> i)
+
+let ci_index_of (t:clause_index) (j:int) =
+  match t.ci_index.(j) with
+  | Some h -> h
+  | None ->
+     let n = Stdlib.Array.length t.ci_keys in
+     let sel p = Stdlib.Array.of_list (Stdlib.List.filter p (Stdlib.List.init n (fun i -> i))) in
+     let h = FactKeyTbl.create 16 in
+     Stdlib.Array.iter (fun ks -> match ks.(j) with
+         | Some k when not (FactKeyTbl.mem h k) ->
+            FactKeyTbl.replace h k (sel (fun i -> match t.ci_keys.(i).(j) with
+                                                   | None -> true
+                                                   | Some k' -> fact_key_equal k k'))
+         | _ -> ()) t.ci_keys;
+     t.ci_var.(j) <- sel (fun i -> t.ci_keys.(i).(j) = None);
+     t.ci_index.(j) <- Some h; h
+
+(* the clauses a call can match, by its bound arguments after the first
+   (dargs: those, dereferenced): the smallest selection *)
+let clause_candidates (t:clause_index) (dargs:plTerm array) : int array =
+  let best = ref t.ci_all and j = ref 0 and n = Stdlib.Array.length dargs in
+  while !j < n do
+    (match fact_key (Stdlib.Array.unsafe_get dargs !j) with
+     | None   -> ()
+     | Some k ->
+        let h = ci_index_of t !j in
+        let c = match FactKeyTbl.find_opt h k with Some c -> c | None -> t.ci_var.(!j) in
+        if Stdlib.Array.length c < Stdlib.Array.length !best then best := c);
+    if Stdlib.Array.length !best = 0 then j := n else incr j
+  done;
+  !best
 
 (* ------------------------------ registry ------------------------------- *)
 
@@ -1676,24 +1728,26 @@ let gen_pred g (p:pred) =
      closure holds pN_tK, i and the arguments.  Not with a guard clause
      among the candidates (its commit needs alt == ctx.cut_parent). *)
   let loops = ref [] in
-  let loop_min = 8 in
-  let loop_fn (extra:string) (calls : string list) =
+  let loop_min = 12 in
+  (* the function over candidate positions cands.(i) (into calls); returns
+     the call for a cands expression *)
+  let loop_fn (extra:string) (calls : string list) : string -> string =
     let name = Printf.sprintf "%s_t%d" p.p_fn (Stdlib.List.length !loops) in
-    let l = Stdlib.List.length calls in
     let args = Printf.sprintf "%s%s" (if extra = "" then "" else extra ^ " ") params in
-    let arms = Stdlib.List.mapi (fun i c ->
-                   Printf.sprintf "  | %s -> %s\n" (if i = l - 1 then "_" else string_of_int i) c) calls in
-    loops := Printf.sprintf "and %s i %s (ctx:pl_context) cc alt =\n\
-                             \  let alt = if i < %d then plPushAlt (fun alt -> %s (i + 1) %s ctx cc alt) alt else alt in\n\
-                             \  match i with\n%s"
-               name args (l - 1) name args (Stdlib.String.concat "" arms) :: !loops;
-    Printf.sprintf "%s 0 %s ctx cc alt" name args in
+    let arms = Stdlib.List.mapi (fun i c -> Printf.sprintf "  | %d -> %s\n" i c) calls in
+    loops := Printf.sprintf "and %s (cands:int array) i %s (ctx:pl_context) cc alt =\n\
+                             \  let alt = if i < Stdlib.Array.length cands - 1\n\
+                             \            then plPushAlt (fun alt -> %s cands (i + 1) %s ctx cc alt) alt else alt in\n\
+                             \  match Stdlib.Array.unsafe_get cands i with\n%s  | _ -> assert false\n"
+               name args name args (Stdlib.String.concat "" arms) :: !loops;
+    fun cands -> Printf.sprintf "%s %s 0 %s ctx cc alt" name cands args in
+  let iota l = add_const g "int array" (Printf.sprintf "Jit.iota %d" l) in
   let guard_eligible (_, cl) = !plFlag__jit_guards && guard_form cl <> None in
   (* try the candidate clauses in order, one choicepoint per remaining clause *)
   let rec try_ ?(known=`None) cs =
     if Stdlib.List.length cs >= loop_min && not (Stdlib.List.exists guard_eligible cs) then
       loop_fn (match known with `Var -> "v" | `Cons -> "ah at" | _ -> "")
-        (Stdlib.List.map (fun c -> call_clause ~known c "alt") cs)
+        (Stdlib.List.map (fun c -> call_clause ~known c "alt") cs) (iota (Stdlib.List.length cs))
     else match cs with
     | []      -> "plFail alt"
     | [c]     -> call_clause ~known c "alt"
@@ -1710,6 +1764,25 @@ let gen_pred g (p:pred) =
              alias cond committed (try_ ~known cs) normal) in
   let cls = Stdlib.List.map (fun (((_,_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in
+  (* the keys of the arguments after the first, per clause: Jit.clause_index *)
+  let ci = lazy (
+    let key t = match pl_deref t with
+      | t when is_var t -> "None"
+      | `Nil _  -> "Some Jit.FK_nil"
+      | `Atom a -> Printf.sprintf "Some (Jit.FK_atom %S)" a
+      | `Int z  -> Printf.sprintf "Some (Jit.FK_int %s)" (z_const g z)
+      | `Float f when Float.is_finite f -> Printf.sprintf "Some (Jit.FK_float (%h))" f
+      | #is_CONS -> "Some Jit.FK_cons"
+      | #is_compound as c -> let (f, a) = functor_and_arity_of_callable (c :> is_callable) in
+                             Printf.sprintf "Some (Jit.FK_fun (%S, %d))" f a
+      | _ -> "None" in
+    add_const g "Jit.clause_index"
+      ~comment:(Printf.sprintf "%s:%s/%d: keys of arguments 2..%d" p.p_sm.name p.p_f p.p_a n)
+      (Printf.sprintf "Jit.clause_index [|\n%s|]"
+         (Stdlib.String.concat "" (Stdlib.List.map (fun ((_,_,_,_),(head,_)) ->
+              Printf.sprintf "  [| %s |];\n"
+                (Stdlib.String.concat "; " (Stdlib.List.map key (Stdlib.List.tl (Stdlib.Array.to_list head)))))
+            clauses)))) in
   let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
   let any_only = pick (fun _ -> false) in
   (* the entry: Ok dispatch on the first argument, or Error why there is none *)
@@ -1767,10 +1840,26 @@ let gen_pred g (p:pred) =
       (* arms that do what the default does are left out *)
       let default = try_ any_only in
       (* an unbound plain variable: the candidates' variants _v get it *)
+      (* the first argument unbound, many clauses: the candidates by the
+         further arguments (Jit.clause_candidates), as the interpreter's
+         index on every argument *)
+      let all = Stdlib.List.map fst cls in
+      let multi = n >= 2 && Stdlib.List.length all >= loop_min
+                  && not (Stdlib.List.exists guard_eligible all)
+                  && Stdlib.List.exists (fun (_, (head, _)) ->
+                         Stdlib.Array.exists (fun a -> not (is_var (pl_deref a)))
+                           (Stdlib.Array.sub head 1 (n - 1))) all in
+      let by_args extra known =
+        let ci = Lazy.force ci in
+        let call = loop_fn extra (Stdlib.List.map (fun c -> call_clause ~known c "alt") all) in
+        Printf.sprintf "(let cands = Jit.clause_candidates %s [| %s |] in\n\
+                        \     if Stdlib.Array.length cands = 0 then plFail alt else %s)"
+          ci (Stdlib.String.concat "; " (Stdlib.List.init (n - 1) (fun i -> Printf.sprintf "pl_deref a%d" (i + 1))))
+          (call "cands") in
       let var_arms =
         if Stdlib.List.exists (fun (((_,_,_,vb),_),_) -> vb <> None) cls
-        then [ "`V _ as v", try_ ~known:`Var (Stdlib.List.map fst cls) ] else [] in
-      let arms = var_arms @ [ "#is_var", try_ (Stdlib.List.map fst cls);
+        then [ "`V _ as v", (if multi then by_args "v" `Var else try_ ~known:`Var all) ] else [] in
+      let arms = var_arms @ [ "#is_var", (if multi then by_args "" `None else try_ all);
                    "`Nil _", try_ ~known:`Atomic (pick (( = ) CNil)) ]
                  @ cons_arms
                  @ [ "`Atom s", atom_case;
@@ -1807,6 +1896,7 @@ let gen_pred g (p:pred) =
          Printf.sprintf "%s_slow %s ctx cc (plPushAlt (fun alt -> %s) alt)" cname params (go cs) in
     if Stdlib.List.length clauses >= loop_min then
       loop_fn "" (Stdlib.List.map (fun ((cname,_,_,_),_) -> Printf.sprintf "%s_slow %s ctx cc alt" cname params) clauses)
+        (iota (Stdlib.List.length clauses))
     else go clauses in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
                               and %s %s (ctx:pl_context) cc alt =\n  \

@@ -16,131 +16,235 @@ let k24 : plTerm = (`Compound2 ("+", (`Atom "past" : plTerm), (`Atom "fin" : plT
 let k39 : plTerm = (`Compound2 ("+", (`Atom "past" : plTerm), (`Atom "part" : plTerm)) : plTerm)
 (* pres+part *)
 let k43 : plTerm = (`Compound2 ("+", (`Atom "pres" : plTerm), (`Atom "part" : plTerm)) : plTerm)
+(* user:verb_form/4: keys of arguments 2..4 *)
+let k104 : Jit.clause_index = Jit.clause_index [|
+  [| None; Some (Jit.FK_atom "inf"); None |];
+  [| None; Some (Jit.FK_fun ("+", 2)); None |];
+  [| None; Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "be"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "have"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "have"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "do"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "do"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "do"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "do"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "flow"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "flow"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "rise"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "rise"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "rise"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "border"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "border"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "contain"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "contain"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "drain"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "drain"); Some (Jit.FK_fun ("+", 2)); None |];
+  [| Some (Jit.FK_atom "exceed"); Some (Jit.FK_fun ("+", 2)); Some (Jit.FK_fun ("+", 2)) |];
+  [| Some (Jit.FK_atom "exceed"); Some (Jit.FK_fun ("+", 2)); None |];
+|]
+let k105 : int array = Jit.iota 32
 (* prep(eastof) *)
-let k104 : plTerm = (`Compound1 ("prep", (`Atom "eastof" : plTerm)) : plTerm)
+let k106 : plTerm = (`Compound1 ("prep", (`Atom "eastof" : plTerm)) : plTerm)
 (* prep(westof) *)
-let k106 : plTerm = (`Compound1 ("prep", (`Atom "westof" : plTerm)) : plTerm)
+let k108 : plTerm = (`Compound1 ("prep", (`Atom "westof" : plTerm)) : plTerm)
 (* prep(northof) *)
-let k108 : plTerm = (`Compound1 ("prep", (`Atom "northof" : plTerm)) : plTerm)
+let k110 : plTerm = (`Compound1 ("prep", (`Atom "northof" : plTerm)) : plTerm)
 (* prep(southof) *)
-let k110 : plTerm = (`Compound1 ("prep", (`Atom "southof" : plTerm)) : plTerm)
+let k112 : plTerm = (`Compound1 ("prep", (`Atom "southof" : plTerm)) : plTerm)
+let k117 : int array = Jit.iota 20
+(* user:pers_pron/5: keys of arguments 2..5 *)
+let k193 : Jit.clause_index = Jit.clause_index [|
+  [| None; Some (Jit.FK_int (Z.of_int (1))); Some (Jit.FK_atom "sin"); Some (Jit.FK_atom "subj") |];
+  [| None; Some (Jit.FK_int (Z.of_int (2))); None; None |];
+  [| Some (Jit.FK_atom "masc"); Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "sin"); Some (Jit.FK_atom "subj") |];
+  [| Some (Jit.FK_atom "fem"); Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "sin"); Some (Jit.FK_atom "subj") |];
+  [| Some (Jit.FK_atom "neut"); Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "sin"); None |];
+  [| None; Some (Jit.FK_int (Z.of_int (1))); Some (Jit.FK_atom "plu"); Some (Jit.FK_atom "subj") |];
+  [| None; Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "plu"); Some (Jit.FK_atom "subj") |];
+  [| None; Some (Jit.FK_int (Z.of_int (1))); Some (Jit.FK_atom "sin"); Some (Jit.FK_fun ("compl", 1)) |];
+  [| Some (Jit.FK_atom "masc"); Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "sin"); Some (Jit.FK_fun ("compl", 1)) |];
+  [| Some (Jit.FK_atom "fem"); Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "sin"); Some (Jit.FK_fun ("compl", 1)) |];
+  [| None; Some (Jit.FK_int (Z.of_int (1))); Some (Jit.FK_atom "plu"); Some (Jit.FK_fun ("compl", 1)) |];
+  [| None; Some (Jit.FK_int (Z.of_int (3))); Some (Jit.FK_atom "plu"); Some (Jit.FK_fun ("compl", 1)) |];
+|]
+let k194 : int array = Jit.iota 12
 (* 3+plu *)
-let k204 : plTerm = (`Compound2 ("+", (`Int (Z.of_int (3)) : plTerm), (`Atom "plu" : plTerm)) : plTerm)
+let k209 : plTerm = (`Compound2 ("+", (`Int (Z.of_int (3)) : plTerm), (`Atom "plu" : plTerm)) : plTerm)
 (* [what,rivers,are,there,?] *)
-let k226 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "rivers" : plTerm); (`Atom "are" : plTerm); (`Atom "there" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k231 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "rivers" : plTerm); (`Atom "are" : plTerm); (`Atom "there" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [rivers,are,there,?] *)
-let k227 : plTerm = (`List ((`Atom "rivers" : plTerm), [(`Atom "are" : plTerm); (`Atom "there" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k232 : plTerm = (`List ((`Atom "rivers" : plTerm), [(`Atom "are" : plTerm); (`Atom "there" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [does,afghanistan,border,china,?] *)
-let k229 : plTerm = (`List ((`Atom "does" : plTerm), [(`Atom "afghanistan" : plTerm); (`Atom "border" : plTerm); (`Atom "china" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k234 : plTerm = (`List ((`Atom "does" : plTerm), [(`Atom "afghanistan" : plTerm); (`Atom "border" : plTerm); (`Atom "china" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [afghanistan,border,china,?] *)
-let k230 : plTerm = (`List ((`Atom "afghanistan" : plTerm), [(`Atom "border" : plTerm); (`Atom "china" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k235 : plTerm = (`List ((`Atom "afghanistan" : plTerm), [(`Atom "border" : plTerm); (`Atom "china" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,is,the,capital,of,upper_volta,?] *)
-let k232 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "capital" : plTerm); (`Atom "of" : plTerm); (`Atom "upper_volta" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k237 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "capital" : plTerm); (`Atom "of" : plTerm); (`Atom "upper_volta" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,the,capital,of,upper_volta,?] *)
-let k233 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "capital" : plTerm); (`Atom "of" : plTerm); (`Atom "upper_volta" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k238 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "capital" : plTerm); (`Atom "of" : plTerm); (`Atom "upper_volta" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [where,is,the,largest,country,?] *)
-let k235 : plTerm = (`List ((`Atom "where" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "largest" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k240 : plTerm = (`List ((`Atom "where" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "largest" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,the,largest,country,?] *)
-let k236 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "largest" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k241 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "largest" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [which,country,@,s,capital,is,london,?] *)
-let k238 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "country" : plTerm); (`Atom "@" : plTerm); (`Atom "s" : plTerm); (`Atom "capital" : plTerm); (`Atom "is" : plTerm); (`Atom "london" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k243 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "country" : plTerm); (`Atom "@" : plTerm); (`Atom "s" : plTerm); (`Atom "capital" : plTerm); (`Atom "is" : plTerm); (`Atom "london" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [country,@,s,capital,is,london,?] *)
-let k239 : plTerm = (`List ((`Atom "country" : plTerm), [(`Atom "@" : plTerm); (`Atom "s" : plTerm); (`Atom "capital" : plTerm); (`Atom "is" : plTerm); (`Atom "london" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k244 : plTerm = (`List ((`Atom "country" : plTerm), [(`Atom "@" : plTerm); (`Atom "s" : plTerm); (`Atom "capital" : plTerm); (`Atom "is" : plTerm); (`Atom "london" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [which,countries,are,european,?] *)
-let k241 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "countries" : plTerm); (`Atom "are" : plTerm); (`Atom "european" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k246 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "countries" : plTerm); (`Atom "are" : plTerm); (`Atom "european" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [countries,are,european,?] *)
-let k242 : plTerm = (`List ((`Atom "countries" : plTerm), [(`Atom "are" : plTerm); (`Atom "european" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k247 : plTerm = (`List ((`Atom "countries" : plTerm), [(`Atom "are" : plTerm); (`Atom "european" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [how,large,is,the,smallest,american,country,?] *)
-let k244 : plTerm = (`List ((`Atom "how" : plTerm), [(`Atom "large" : plTerm); (`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "smallest" : plTerm); (`Atom "american" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k249 : plTerm = (`List ((`Atom "how" : plTerm), [(`Atom "large" : plTerm); (`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "smallest" : plTerm); (`Atom "american" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [large,is,the,smallest,american,country,?] *)
-let k245 : plTerm = (`List ((`Atom "large" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "smallest" : plTerm); (`Atom "american" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k250 : plTerm = (`List ((`Atom "large" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "smallest" : plTerm); (`Atom "american" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,is,the,ocean,that,borders,african,countries,and,that,borders ... *)
-let k247 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "african" : plTerm); (`Atom "countries" : plTerm); (`Atom "and" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "asian" : plTerm); (`Atom "countries" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k252 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "african" : plTerm); (`Atom "countries" : plTerm); (`Atom "and" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "asian" : plTerm); (`Atom "countries" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,the,ocean,that,borders,african,countries,and,that,borders,asia ... *)
-let k248 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "african" : plTerm); (`Atom "countries" : plTerm); (`Atom "and" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "asian" : plTerm); (`Atom "countries" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k253 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "african" : plTerm); (`Atom "countries" : plTerm); (`Atom "and" : plTerm); (`Atom "that" : plTerm); (`Atom "borders" : plTerm); (`Atom "asian" : plTerm); (`Atom "countries" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
-let k250 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "are" : plTerm); (`Atom "the" : plTerm); (`Atom "capitals" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "bordering" : plTerm); (`Atom "the" : plTerm); (`Atom "baltic" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k255 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "are" : plTerm); (`Atom "the" : plTerm); (`Atom "capitals" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "bordering" : plTerm); (`Atom "the" : plTerm); (`Atom "baltic" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
-let k251 : plTerm = (`List ((`Atom "are" : plTerm), [(`Atom "the" : plTerm); (`Atom "capitals" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "bordering" : plTerm); (`Atom "the" : plTerm); (`Atom "baltic" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k256 : plTerm = (`List ((`Atom "are" : plTerm), [(`Atom "the" : plTerm); (`Atom "capitals" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "bordering" : plTerm); (`Atom "the" : plTerm); (`Atom "baltic" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [which,countries,are,bordered,by,two,seas,?] *)
-let k253 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "countries" : plTerm); (`Atom "are" : plTerm); (`Atom "bordered" : plTerm); (`Atom "by" : plTerm); (`Atom "two" : plTerm); (`Atom "seas" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k258 : plTerm = (`List ((`Atom "which" : plTerm), [(`Atom "countries" : plTerm); (`Atom "are" : plTerm); (`Atom "bordered" : plTerm); (`Atom "by" : plTerm); (`Atom "two" : plTerm); (`Atom "seas" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [countries,are,bordered,by,two,seas,?] *)
-let k254 : plTerm = (`List ((`Atom "countries" : plTerm), [(`Atom "are" : plTerm); (`Atom "bordered" : plTerm); (`Atom "by" : plTerm); (`Atom "two" : plTerm); (`Atom "seas" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k259 : plTerm = (`List ((`Atom "countries" : plTerm), [(`Atom "are" : plTerm); (`Atom "bordered" : plTerm); (`Atom "by" : plTerm); (`Atom "two" : plTerm); (`Atom "seas" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [how,many,countries,does,the,danube,flow,through,?] *)
-let k256 : plTerm = (`List ((`Atom "how" : plTerm), [(`Atom "many" : plTerm); (`Atom "countries" : plTerm); (`Atom "does" : plTerm); (`Atom "the" : plTerm); (`Atom "danube" : plTerm); (`Atom "flow" : plTerm); (`Atom "through" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k261 : plTerm = (`List ((`Atom "how" : plTerm), [(`Atom "many" : plTerm); (`Atom "countries" : plTerm); (`Atom "does" : plTerm); (`Atom "the" : plTerm); (`Atom "danube" : plTerm); (`Atom "flow" : plTerm); (`Atom "through" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [many,countries,does,the,danube,flow,through,?] *)
-let k257 : plTerm = (`List ((`Atom "many" : plTerm), [(`Atom "countries" : plTerm); (`Atom "does" : plTerm); (`Atom "the" : plTerm); (`Atom "danube" : plTerm); (`Atom "flow" : plTerm); (`Atom "through" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k262 : plTerm = (`List ((`Atom "many" : plTerm), [(`Atom "countries" : plTerm); (`Atom "does" : plTerm); (`Atom "the" : plTerm); (`Atom "danube" : plTerm); (`Atom "flow" : plTerm); (`Atom "through" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,is,the,total,area,of,countries,south,of,the,equator,and,not, ... *)
-let k259 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "total" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "countries" : plTerm); (`Atom "south" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "equator" : plTerm); (`Atom "and" : plTerm); (`Atom "not" : plTerm); (`Atom "in" : plTerm); (`Atom "australasia" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k264 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "total" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "countries" : plTerm); (`Atom "south" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "equator" : plTerm); (`Atom "and" : plTerm); (`Atom "not" : plTerm); (`Atom "in" : plTerm); (`Atom "australasia" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,the,total,area,of,countries,south,of,the,equator,and,not,in,au ... *)
-let k260 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "total" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "countries" : plTerm); (`Atom "south" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "equator" : plTerm); (`Atom "and" : plTerm); (`Atom "not" : plTerm); (`Atom "in" : plTerm); (`Atom "australasia" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k265 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "total" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "countries" : plTerm); (`Atom "south" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "equator" : plTerm); (`Atom "and" : plTerm); (`Atom "not" : plTerm); (`Atom "in" : plTerm); (`Atom "australasia" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,is,the,average,area,of,the,countries,in,each,continent,?] *)
-let k262 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "average" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k267 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "is" : plTerm); (`Atom "the" : plTerm); (`Atom "average" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,the,average,area,of,the,countries,in,each,continent,?] *)
-let k263 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "average" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k268 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "the" : plTerm); (`Atom "average" : plTerm); (`Atom "area" : plTerm); (`Atom "of" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,there,more,than,one,country,in,each,continent,?] *)
-let k265 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "there" : plTerm); (`Atom "more" : plTerm); (`Atom "than" : plTerm); (`Atom "one" : plTerm); (`Atom "country" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k270 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "there" : plTerm); (`Atom "more" : plTerm); (`Atom "than" : plTerm); (`Atom "one" : plTerm); (`Atom "country" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [there,more,than,one,country,in,each,continent,?] *)
-let k266 : plTerm = (`List ((`Atom "there" : plTerm), [(`Atom "more" : plTerm); (`Atom "than" : plTerm); (`Atom "one" : plTerm); (`Atom "country" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k271 : plTerm = (`List ((`Atom "there" : plTerm), [(`Atom "more" : plTerm); (`Atom "than" : plTerm); (`Atom "one" : plTerm); (`Atom "country" : plTerm); (`Atom "in" : plTerm); (`Atom "each" : plTerm); (`Atom "continent" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [is,there,some,ocean,that,does,not,border,any,country,?] *)
-let k268 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "there" : plTerm); (`Atom "some" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "does" : plTerm); (`Atom "not" : plTerm); (`Atom "border" : plTerm); (`Atom "any" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k273 : plTerm = (`List ((`Atom "is" : plTerm), [(`Atom "there" : plTerm); (`Atom "some" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "does" : plTerm); (`Atom "not" : plTerm); (`Atom "border" : plTerm); (`Atom "any" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [there,some,ocean,that,does,not,border,any,country,?] *)
-let k269 : plTerm = (`List ((`Atom "there" : plTerm), [(`Atom "some" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "does" : plTerm); (`Atom "not" : plTerm); (`Atom "border" : plTerm); (`Atom "any" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k274 : plTerm = (`List ((`Atom "there" : plTerm), [(`Atom "some" : plTerm); (`Atom "ocean" : plTerm); (`Atom "that" : plTerm); (`Atom "does" : plTerm); (`Atom "not" : plTerm); (`Atom "border" : plTerm); (`Atom "any" : plTerm); (`Atom "country" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [what,are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
-let k271 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "are" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "from" : plTerm); (`Atom "which" : plTerm); (`Atom "a" : plTerm); (`Atom "river" : plTerm); (`Atom "flows" : plTerm); (`Atom "into" : plTerm); (`Atom "the" : plTerm); (`Atom "black_sea" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k276 : plTerm = (`List ((`Atom "what" : plTerm), [(`Atom "are" : plTerm); (`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "from" : plTerm); (`Atom "which" : plTerm); (`Atom "a" : plTerm); (`Atom "river" : plTerm); (`Atom "flows" : plTerm); (`Atom "into" : plTerm); (`Atom "the" : plTerm); (`Atom "black_sea" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
 (* [are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
-let k272 : plTerm = (`List ((`Atom "are" : plTerm), [(`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "from" : plTerm); (`Atom "which" : plTerm); (`Atom "a" : plTerm); (`Atom "river" : plTerm); (`Atom "flows" : plTerm); (`Atom "into" : plTerm); (`Atom "the" : plTerm); (`Atom "black_sea" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
-let r277 = Jit.find_ref "user" "findall" 3
+let k277 : plTerm = (`List ((`Atom "are" : plTerm), [(`Atom "the" : plTerm); (`Atom "countries" : plTerm); (`Atom "from" : plTerm); (`Atom "which" : plTerm); (`Atom "a" : plTerm); (`Atom "river" : plTerm); (`Atom "flows" : plTerm); (`Atom "into" : plTerm); (`Atom "the" : plTerm); (`Atom "black_sea" : plTerm); (`Atom "?" : plTerm)]) : plTerm)
+let k279 : int array = Jit.iota 16
+let r283 = Jit.find_ref "user" "findall" 3
 (* #(0,0,1,0) *)
-let k278 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k284 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
 (* imp+fin *)
-let k287 : plTerm = (`Compound2 ("+", (`Atom "imp" : plTerm), (`Atom "fin" : plTerm)) : plTerm)
+let k293 : plTerm = (`Compound2 ("+", (`Atom "imp" : plTerm), (`Atom "fin" : plTerm)) : plTerm)
 (* #(0,1,0) *)
-let k295 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k301 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
 (* #(1,1,0,0) *)
-let k319 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k325 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+(* user:noun_plu/2: keys of arguments 2..2 *)
+let k360 : Jit.clause_index = Jit.clause_index [|
+  [| Some (Jit.FK_atom "average") |];
+  [| Some (Jit.FK_atom "total") |];
+  [| Some (Jit.FK_atom "sum") |];
+  [| Some (Jit.FK_atom "degree") |];
+  [| Some (Jit.FK_atom "sqmile") |];
+  [| Some (Jit.FK_atom "ksqmile") |];
+  [| Some (Jit.FK_atom "million") |];
+  [| Some (Jit.FK_atom "thousand") |];
+  [| Some (Jit.FK_atom "time") |];
+  [| Some (Jit.FK_atom "place") |];
+  [| Some (Jit.FK_atom "area") |];
+  [| Some (Jit.FK_atom "capital") |];
+  [| Some (Jit.FK_atom "city") |];
+  [| Some (Jit.FK_atom "continent") |];
+  [| Some (Jit.FK_atom "country") |];
+  [| Some (Jit.FK_atom "latitude") |];
+  [| Some (Jit.FK_atom "longitude") |];
+  [| Some (Jit.FK_atom "ocean") |];
+  [| Some (Jit.FK_atom "person") |];
+  [| Some (Jit.FK_atom "person") |];
+  [| Some (Jit.FK_atom "population") |];
+  [| Some (Jit.FK_atom "region") |];
+  [| Some (Jit.FK_atom "river") |];
+  [| Some (Jit.FK_atom "sea") |];
+  [| Some (Jit.FK_atom "seamass") |];
+  [| Some (Jit.FK_atom "number") |];
+|]
+let k361 : int array = Jit.iota 26
 (* #(0,0,0,1) *)
-let k362 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
+let k370 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
 (* not+less *)
-let k400 : plTerm = (`Compound2 ("+", (`Atom "not" : plTerm), (`Atom "less" : plTerm)) : plTerm)
+let k408 : plTerm = (`Compound2 ("+", (`Atom "not" : plTerm), (`Atom "less" : plTerm)) : plTerm)
 (* not+more *)
-let k402 : plTerm = (`Compound2 ("+", (`Atom "not" : plTerm), (`Atom "more" : plTerm)) : plTerm)
+let k410 : plTerm = (`Compound2 ("+", (`Atom "not" : plTerm), (`Atom "more" : plTerm)) : plTerm)
 (* #(0,0,1) *)
-let k448 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
+let k456 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
 (* #(1,0,0) *)
-let k469 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k477 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
 (* aux+have *)
-let k489 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "have" : plTerm)) : plTerm)
+let k497 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "have" : plTerm)) : plTerm)
 (* aux+be *)
-let k491 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "be" : plTerm)) : plTerm)
+let k499 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "be" : plTerm)) : plTerm)
 (* aux+ditrans *)
-let k493 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "ditrans" : plTerm)) : plTerm)
+let k501 : plTerm = (`Compound2 ("+", (`Atom "aux" : plTerm), (`Atom "ditrans" : plTerm)) : plTerm)
 (* main+intrans *)
-let k495 : plTerm = (`Compound2 ("+", (`Atom "main" : plTerm), (`Atom "intrans" : plTerm)) : plTerm)
+let k503 : plTerm = (`Compound2 ("+", (`Atom "main" : plTerm), (`Atom "intrans" : plTerm)) : plTerm)
 (* main+trans *)
-let k497 : plTerm = (`Compound2 ("+", (`Atom "main" : plTerm), (`Atom "trans" : plTerm)) : plTerm)
+let k505 : plTerm = (`Compound2 ("+", (`Atom "main" : plTerm), (`Atom "trans" : plTerm)) : plTerm)
 (* [prog] *)
-let k546 : plTerm = (`List ((`Atom "prog" : plTerm), []) : plTerm)
+let k554 : plTerm = (`List ((`Atom "prog" : plTerm), []) : plTerm)
 (* #(0,0,0,0) *)
-let k583 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k591 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
 (* 1+plu *)
-let k657 : plTerm = (`Compound2 ("+", (`Int (Z.of_int (1)) : plTerm), (`Atom "plu" : plTerm)) : plTerm)
+let k665 : plTerm = (`Compound2 ("+", (`Int (Z.of_int (1)) : plTerm), (`Atom "plu" : plTerm)) : plTerm)
 (* prep(in) *)
-let k671 : plTerm = (`Compound1 ("prep", (`Atom "in" : plTerm)) : plTerm)
+let k679 : plTerm = (`Compound1 ("prep", (`Atom "in" : plTerm)) : plTerm)
 (* prep(at) *)
-let k673 : plTerm = (`Compound1 ("prep", (`Atom "at" : plTerm)) : plTerm)
+let k681 : plTerm = (`Compound1 ("prep", (`Atom "at" : plTerm)) : plTerm)
 (* #(1,1,1,0) *)
-let k675 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k683 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm)) : plTerm array)) : plTerm)
+let k684 : int array = Jit.iota 25
 (* #(1,0,1,1) *)
-let k708 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
+let k717 : plTerm = (`CompoundN ("#", (Obj.magic ((`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (0)) : plTerm), (`Int (Z.of_int (1)) : plTerm), (`Int (Z.of_int (1)) : plTerm)) : plTerm array)) : plTerm)
+(* user:adj/2: keys of arguments 2..2 *)
+let k735 : Jit.clause_index = Jit.clause_index [|
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "restr") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+  [| Some (Jit.FK_atom "quant") |];
+|]
+let k736 : int array = Jit.iota 15
 (* [void] *)
-let k738 : plTerm = (`List ((`Atom "void" : plTerm), []) : plTerm)
+let k749 : plTerm = (`List ((`Atom "void" : plTerm), []) : plTerm)
 (* prep(of) *)
-let k789 : plTerm = (`Compound1 ("prep", (`Atom "of" : plTerm)) : plTerm)
+let k800 : plTerm = (`Compound1 ("prep", (`Atom "of" : plTerm)) : plTerm)
 (* def+proper *)
-let k790 : plTerm = (`Compound2 ("+", (`Atom "def" : plTerm), (`Atom "proper" : plTerm)) : plTerm)
+let k801 : plTerm = (`Compound2 ("+", (`Atom "def" : plTerm), (`Atom "proper" : plTerm)) : plTerm)
 (* indef+common *)
-let k797 : plTerm = (`Compound2 ("+", (`Atom "indef" : plTerm), (`Atom "common" : plTerm)) : plTerm)
+let k808 : plTerm = (`Compound2 ("+", (`Atom "indef" : plTerm), (`Atom "common" : plTerm)) : plTerm)
 
 
 
@@ -162,17 +266,20 @@ let k797 : plTerm = (`Compound2 ("+", (`Atom "indef" : plTerm), (`Atom "common" 
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p10 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p10_t2 0 a0 a1 a2 a3 a4 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p10_t2 k194 0 a0 a1 a2 a3 a4 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p10_t0 0 v a0 a1 a2 a3 a4 ctx cc alt
-  | #is_var -> p10_t1 0 a0 a1 a2 a3 a4 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k193 [| pl_deref a1; pl_deref a2; pl_deref a3; pl_deref a4 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p10_t0 cands 0 v a0 a1 a2 a3 a4 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k193 [| pl_deref a1; pl_deref a2; pl_deref a3; pl_deref a4 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p10_t1 cands 0 a0 a1 a2 a3 a4 ctx cc alt)
   | `Atom s -> (match s with "he" -> p10_c2_k a0 a1 a2 a3 a4 ctx cc alt | "her" -> p10_c9_k a0 a1 a2 a3 a4 ctx cc alt | "him" -> p10_c8_k a0 a1 a2 a3 a4 ctx cc alt | "i" -> p10_c0_k a0 a1 a2 a3 a4 ctx cc alt | "it" -> p10_c4_k a0 a1 a2 a3 a4 ctx cc alt | "me" -> p10_c7_k a0 a1 a2 a3 a4 ctx cc alt | "she" -> p10_c3_k a0 a1 a2 a3 a4 ctx cc alt | "them" -> p10_c6_k a0 a1 a2 a3 a4 ctx cc (plPushAlt (fun alt -> p10_c11_k a0 a1 a2 a3 a4 ctx cc alt) alt) | "us" -> p10_c10_k a0 a1 a2 a3 a4 ctx cc alt | "we" -> p10_c5_k a0 a1 a2 a3 a4 ctx cc alt | "you" -> p10_c1_k a0 a1 a2 a3 a4 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p10_t0 i v a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let alt = if i < 11 then plPushAlt (fun alt -> p10_t0 (i + 1) v a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
-  match i with
+and p10_t0 (cands:int array) i v a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p10_t0 cands (i + 1) v a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "i" : plTerm); p10_c0_k a0 a1 a2 a3 a4 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "you" : plTerm); p10_c1_k a0 a1 a2 a3 a4 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "he" : plTerm); p10_c2_k a0 a1 a2 a3 a4 ctx cc alt)
@@ -184,10 +291,12 @@ and p10_t0 i v a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | 8 -> (Jit.bind_plain v (`Atom "him" : plTerm); p10_c8_k a0 a1 a2 a3 a4 ctx cc alt)
   | 9 -> (Jit.bind_plain v (`Atom "her" : plTerm); p10_c9_k a0 a1 a2 a3 a4 ctx cc alt)
   | 10 -> (Jit.bind_plain v (`Atom "us" : plTerm); p10_c10_k a0 a1 a2 a3 a4 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "them" : plTerm); p10_c11_k a0 a1 a2 a3 a4 ctx cc alt)
-and p10_t1 i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let alt = if i < 11 then plPushAlt (fun alt -> p10_t1 (i + 1) a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
-  match i with
+  | 11 -> (Jit.bind_plain v (`Atom "them" : plTerm); p10_c11_k a0 a1 a2 a3 a4 ctx cc alt)
+  | _ -> assert false
+and p10_t1 (cands:int array) i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p10_t1 cands (i + 1) a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p10_c0 a0 a1 a2 a3 a4 ctx cc alt
   | 1 -> p10_c1 a0 a1 a2 a3 a4 ctx cc alt
   | 2 -> p10_c2 a0 a1 a2 a3 a4 ctx cc alt
@@ -199,10 +308,12 @@ and p10_t1 i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | 8 -> p10_c8 a0 a1 a2 a3 a4 ctx cc alt
   | 9 -> p10_c9 a0 a1 a2 a3 a4 ctx cc alt
   | 10 -> p10_c10 a0 a1 a2 a3 a4 ctx cc alt
-  | _ -> p10_c11 a0 a1 a2 a3 a4 ctx cc alt
-and p10_t2 i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let alt = if i < 11 then plPushAlt (fun alt -> p10_t2 (i + 1) a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
-  match i with
+  | 11 -> p10_c11 a0 a1 a2 a3 a4 ctx cc alt
+  | _ -> assert false
+and p10_t2 (cands:int array) i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p10_t2 cands (i + 1) a0 a1 a2 a3 a4 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt
   | 1 -> p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt
   | 2 -> p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt
@@ -214,45 +325,15 @@ and p10_t2 i a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | 8 -> p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt
   | 9 -> p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt
   | 10 -> p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt
-  | _ -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt
+  | 11 -> p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  pers_pron(i,V0,1,sin,subj). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: i *)
-  let[@local] ok124 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 1 *)
-  let[@local] ok123 () =
-  (* arg 4: sin *)
-  let[@local] ok122 () =
-  (* arg 5: subj *)
-  (match pl_deref a4 with
-   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok122 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok122 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok123 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok123 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "i" || Stdlib.String.equal a "i" then ok124 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "i" : plTerm); ok124 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: i *)
-and p10_c0_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok127 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
@@ -274,6 +355,37 @@ and p10_c0_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `Int y -> if y == (Z.of_int (1)) then ok126 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok126 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "i" || Stdlib.String.equal a "i" then ok127 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "i" : plTerm); ok127 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: i *)
+and p10_c0_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 1 *)
+  let[@local] ok129 () =
+  (* arg 4: sin *)
+  let[@local] ok128 () =
+  (* arg 5: subj *)
+  (match pl_deref a4 with
+   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok128 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok128 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (1)) then ok129 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok129 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c0_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
@@ -291,24 +403,24 @@ and p10_c0_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: you *)
-  let[@local] ok128 () =
+  let[@local] ok131 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  let[@local] ok127 () =
+  let[@local] ok130 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
   let v2 = a4 in
   cc alt in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (2)) then ok127 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok127 ()
+   | `Int y -> if y == (Z.of_int (2)) then ok130 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok130 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "you" || Stdlib.String.equal a "you" then ok128 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "you" : plTerm); ok128 ()
+   | `Atom a -> if a == "you" || Stdlib.String.equal a "you" then ok131 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "you" : plTerm); ok131 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: you *)
@@ -318,15 +430,15 @@ and p10_c1_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  let[@local] ok129 () =
+  let[@local] ok132 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
   let v2 = a4 in
   cc alt in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (2)) then ok129 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok129 ()
+   | `Int y -> if y == (Z.of_int (2)) then ok132 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok132 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -345,13 +457,13 @@ and p10_c1_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c2 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: he *)
-  let[@local] ok133 () =
+  let[@local] ok136 () =
   (* arg 2: masc *)
-  let[@local] ok132 () =
+  let[@local] ok135 () =
   (* arg 3: 3 *)
-  let[@local] ok131 () =
+  let[@local] ok134 () =
   (* arg 4: sin *)
-  let[@local] ok130 () =
+  let[@local] ok133 () =
   (* arg 5: subj *)
   (match pl_deref a4 with
    | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
@@ -359,23 +471,23 @@ and p10_c2 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok130 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok130 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok133 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok133 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok131 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok131 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok134 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok134 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok132 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok132 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok135 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok135 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "he" || Stdlib.String.equal a "he" then ok133 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "he" : plTerm); ok133 ()
+   | `Atom a -> if a == "he" || Stdlib.String.equal a "he" then ok136 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "he" : plTerm); ok136 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: he *)
@@ -383,49 +495,6 @@ and p10_c2_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p10_c2_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 2: masc *)
-  let[@local] ok136 () =
-  (* arg 3: 3 *)
-  let[@local] ok135 () =
-  (* arg 4: sin *)
-  let[@local] ok134 () =
-  (* arg 5: subj *)
-  (match pl_deref a4 with
-   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok134 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok134 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok135 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok135 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok136 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok136 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
-and p10_c2_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 (`Atom "he" : plTerm) alt
-     && Jit.unify_b a1 (`Atom "masc" : plTerm) alt
-     && Jit.unify_b a2 (`Int (Z.of_int (3)) : plTerm) alt
-     && Jit.unify_b a3 (`Atom "sin" : plTerm) alt
-     && Jit.unify_b a4 (`Atom "subj" : plTerm) alt
-  then flush_wakeups cc alt
-  else plFail alt
-
-(* clause 3:  pers_pron(she,fem,3,sin,subj). *)
-(* fast path: synchronous head unification; on Slow redo the head generically *)
-and p10_c3 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt in
-  (* arg 1: she *)
-  let[@local] ok140 () =
-  (* arg 2: fem *)
   let[@local] ok139 () =
   (* arg 3: 3 *)
   let[@local] ok138 () =
@@ -448,25 +517,32 @@ and p10_c3 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok139 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok139 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "she" || Stdlib.String.equal a "she" then ok140 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "she" : plTerm); ok140 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok139 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok139 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
-(* fast path, the first argument known from the index: she *)
-and p10_c3_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt in
-  (* arg 2: fem *)
+(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
+and p10_c2_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  if Jit.unify_b a0 (`Atom "he" : plTerm) alt
+     && Jit.unify_b a1 (`Atom "masc" : plTerm) alt
+     && Jit.unify_b a2 (`Int (Z.of_int (3)) : plTerm) alt
+     && Jit.unify_b a3 (`Atom "sin" : plTerm) alt
+     && Jit.unify_b a4 (`Atom "subj" : plTerm) alt
+  then flush_wakeups cc alt
+  else plFail alt
+
+(* clause 3:  pers_pron(she,fem,3,sin,subj). *)
+(* fast path: synchronous head unification; on Slow redo the head generically *)
+and p10_c3 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let[@local] slow () = p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 1: she *)
   let[@local] ok143 () =
-  (* arg 3: 3 *)
+  (* arg 2: fem *)
   let[@local] ok142 () =
-  (* arg 4: sin *)
+  (* arg 3: 3 *)
   let[@local] ok141 () =
+  (* arg 4: sin *)
+  let[@local] ok140 () =
   (* arg 5: subj *)
   (match pl_deref a4 with
    | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
@@ -474,18 +550,54 @@ and p10_c3_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok141 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok141 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok140 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok140 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok142 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok142 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok141 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok141 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok143 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok143 ()
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok142 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok142 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "she" || Stdlib.String.equal a "she" then ok143 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "she" : plTerm); ok143 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: she *)
+and p10_c3_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c3_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: fem *)
+  let[@local] ok146 () =
+  (* arg 3: 3 *)
+  let[@local] ok145 () =
+  (* arg 4: sin *)
+  let[@local] ok144 () =
+  (* arg 5: subj *)
+  (match pl_deref a4 with
+   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok144 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok144 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (3)) then ok145 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok145 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok146 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok146 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -503,34 +615,34 @@ and p10_c3_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c4 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: it *)
-  let[@local] ok147 () =
+  let[@local] ok150 () =
   (* arg 2: neut *)
-  let[@local] ok146 () =
+  let[@local] ok149 () =
   (* arg 3: 3 *)
-  let[@local] ok145 () =
+  let[@local] ok148 () =
   (* arg 4: sin *)
-  let[@local] ok144 () =
+  let[@local] ok147 () =
   (* arg 5: V0 *)
   let v0 = a4 in
   cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok144 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok144 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok147 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok147 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok145 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok145 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok148 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok148 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok146 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok146 ()
+   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok149 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok149 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "it" || Stdlib.String.equal a "it" then ok147 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "it" : plTerm); ok147 ()
+   | `Atom a -> if a == "it" || Stdlib.String.equal a "it" then ok150 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "it" : plTerm); ok150 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: it *)
@@ -538,27 +650,27 @@ and p10_c4_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p10_c4_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 2: neut *)
-  let[@local] ok150 () =
+  let[@local] ok153 () =
   (* arg 3: 3 *)
-  let[@local] ok149 () =
+  let[@local] ok152 () =
   (* arg 4: sin *)
-  let[@local] ok148 () =
+  let[@local] ok151 () =
   (* arg 5: V0 *)
   let v0 = a4 in
   cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok148 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok148 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok151 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok151 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok149 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok149 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok152 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok152 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok150 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok150 ()
+   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok153 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok153 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -577,38 +689,7 @@ and p10_c4_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c5 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: we *)
-  let[@local] ok153 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 1 *)
-  let[@local] ok152 () =
-  (* arg 4: plu *)
-  let[@local] ok151 () =
-  (* arg 5: subj *)
-  (match pl_deref a4 with
-   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok151 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok151 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok152 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok152 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "we" || Stdlib.String.equal a "we" then ok153 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "we" : plTerm); ok153 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: we *)
-and p10_c5_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok156 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
@@ -630,6 +711,37 @@ and p10_c5_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `Int y -> if y == (Z.of_int (1)) then ok155 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok155 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "we" || Stdlib.String.equal a "we" then ok156 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "we" : plTerm); ok156 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: we *)
+and p10_c5_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c5_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 1 *)
+  let[@local] ok158 () =
+  (* arg 4: plu *)
+  let[@local] ok157 () =
+  (* arg 5: subj *)
+  (match pl_deref a4 with
+   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok157 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok157 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (1)) then ok158 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok158 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c5_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
@@ -647,38 +759,7 @@ and p10_c5_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c6 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: them *)
-  let[@local] ok158 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 3 *)
-  let[@local] ok157 () =
-  (* arg 4: plu *)
-  let[@local] ok156 () =
-  (* arg 5: subj *)
-  (match pl_deref a4 with
-   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok156 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok156 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok157 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok157 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "them" || Stdlib.String.equal a "them" then ok158 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "them" : plTerm); ok158 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: them *)
-and p10_c6_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok161 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
@@ -700,6 +781,37 @@ and p10_c6_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `Int y -> if y == (Z.of_int (3)) then ok160 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok160 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "them" || Stdlib.String.equal a "them" then ok161 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "them" : plTerm); ok161 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: them *)
+and p10_c6_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c6_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 3 *)
+  let[@local] ok163 () =
+  (* arg 4: plu *)
+  let[@local] ok162 () =
+  (* arg 5: subj *)
+  (match pl_deref a4 with
+   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok162 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok162 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (3)) then ok163 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok163 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c6_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
@@ -717,42 +829,7 @@ and p10_c6_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c7 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: me *)
-  let[@local] ok163 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 1 *)
-  let[@local] ok162 () =
-  (* arg 4: sin *)
-  let[@local] ok161 () =
-  (* arg 5: compl(V1) *)
-  let st, v1 = match pl_deref a4 with
-    | `Compound1 ("compl", v1) ->
-        (Ok, v1)
-    | `V _ as v ->
-        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
-    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
-  match st with
-  | Fail -> plFail alt | Slow -> slow () | Ok ->
-  cc alt in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok161 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok161 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok162 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok162 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "me" || Stdlib.String.equal a "me" then ok163 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "me" : plTerm); ok163 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: me *)
-and p10_c7_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok166 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
@@ -778,6 +855,41 @@ and p10_c7_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `Int y -> if y == (Z.of_int (1)) then ok165 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok165 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "me" || Stdlib.String.equal a "me" then ok166 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "me" : plTerm); ok166 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: me *)
+and p10_c7_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c7_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 1 *)
+  let[@local] ok168 () =
+  (* arg 4: sin *)
+  let[@local] ok167 () =
+  (* arg 5: compl(V1) *)
+  let st, v1 = match pl_deref a4 with
+    | `Compound1 ("compl", v1) ->
+        (Ok, v1)
+    | `V _ as v ->
+        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
+    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok167 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok167 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (1)) then ok168 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok168 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c7_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
@@ -795,13 +907,13 @@ and p10_c7_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c8 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: him *)
-  let[@local] ok169 () =
+  let[@local] ok172 () =
   (* arg 2: masc *)
-  let[@local] ok168 () =
+  let[@local] ok171 () =
   (* arg 3: 3 *)
-  let[@local] ok167 () =
+  let[@local] ok170 () =
   (* arg 4: sin *)
-  let[@local] ok166 () =
+  let[@local] ok169 () =
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
     | `Compound1 ("compl", v0) ->
@@ -813,23 +925,23 @@ and p10_c8 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok166 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok166 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok169 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok169 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok167 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok167 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok170 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok170 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok168 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok168 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok171 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok171 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "him" || Stdlib.String.equal a "him" then ok169 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "him" : plTerm); ok169 ()
+   | `Atom a -> if a == "him" || Stdlib.String.equal a "him" then ok172 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "him" : plTerm); ok172 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: him *)
@@ -837,54 +949,6 @@ and p10_c8_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p10_c8_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 2: masc *)
-  let[@local] ok172 () =
-  (* arg 3: 3 *)
-  let[@local] ok171 () =
-  (* arg 4: sin *)
-  let[@local] ok170 () =
-  (* arg 5: compl(V0) *)
-  let st, v0 = match pl_deref a4 with
-    | `Compound1 ("compl", v0) ->
-        (Ok, v0)
-    | `V _ as v ->
-        let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v0 |]) :> plTerm); (Ok, v0)
-    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
-  match st with
-  | Fail -> plFail alt | Slow -> slow () | Ok ->
-  cc alt in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok170 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok170 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok171 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok171 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok172 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok172 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
-and p10_c8_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let v0 = plFreshVar () in 
-  if Jit.unify_b a0 (`Atom "him" : plTerm) alt
-     && Jit.unify_b a1 (`Atom "masc" : plTerm) alt
-     && Jit.unify_b a2 (`Int (Z.of_int (3)) : plTerm) alt
-     && Jit.unify_b a3 (`Atom "sin" : plTerm) alt
-     && Jit.unify_b a4 ((pl_callable "compl" [| v0 |]) :> plTerm) alt
-  then flush_wakeups cc alt
-  else plFail alt
-
-(* clause 9:  pers_pron(her,fem,3,sin,compl(V0)). *)
-(* fast path: synchronous head unification; on Slow redo the head generically *)
-and p10_c9 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  let[@local] slow () = p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt in
-  (* arg 1: her *)
-  let[@local] ok176 () =
-  (* arg 2: fem *)
   let[@local] ok175 () =
   (* arg 3: 3 *)
   let[@local] ok174 () =
@@ -911,25 +975,33 @@ and p10_c9 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok175 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok175 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "her" || Stdlib.String.equal a "her" then ok176 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "her" : plTerm); ok176 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok175 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok175 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
-(* fast path, the first argument known from the index: her *)
-and p10_c9_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt in
-  (* arg 2: fem *)
+(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
+and p10_c8_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let v0 = plFreshVar () in 
+  if Jit.unify_b a0 (`Atom "him" : plTerm) alt
+     && Jit.unify_b a1 (`Atom "masc" : plTerm) alt
+     && Jit.unify_b a2 (`Int (Z.of_int (3)) : plTerm) alt
+     && Jit.unify_b a3 (`Atom "sin" : plTerm) alt
+     && Jit.unify_b a4 ((pl_callable "compl" [| v0 |]) :> plTerm) alt
+  then flush_wakeups cc alt
+  else plFail alt
+
+(* clause 9:  pers_pron(her,fem,3,sin,compl(V0)). *)
+(* fast path: synchronous head unification; on Slow redo the head generically *)
+and p10_c9 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  let[@local] slow () = p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 1: her *)
   let[@local] ok179 () =
-  (* arg 3: 3 *)
+  (* arg 2: fem *)
   let[@local] ok178 () =
-  (* arg 4: sin *)
+  (* arg 3: 3 *)
   let[@local] ok177 () =
+  (* arg 4: sin *)
+  let[@local] ok176 () =
   (* arg 5: compl(V0) *)
   let st, v0 = match pl_deref a4 with
     | `Compound1 ("compl", v0) ->
@@ -941,18 +1013,58 @@ and p10_c9_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok177 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok177 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok176 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok176 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok178 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok178 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok177 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok177 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok179 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok179 ()
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok178 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok178 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "her" || Stdlib.String.equal a "her" then ok179 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "her" : plTerm); ok179 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: her *)
+and p10_c9_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c9_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: fem *)
+  let[@local] ok182 () =
+  (* arg 3: 3 *)
+  let[@local] ok181 () =
+  (* arg 4: sin *)
+  let[@local] ok180 () =
+  (* arg 5: compl(V0) *)
+  let st, v0 = match pl_deref a4 with
+    | `Compound1 ("compl", v0) ->
+        (Ok, v0)
+    | `V _ as v ->
+        let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v0 |]) :> plTerm); (Ok, v0)
+    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok180 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok180 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (3)) then ok181 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok181 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok182 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok182 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -971,42 +1083,7 @@ and p10_c9_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c10 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: us *)
-  let[@local] ok182 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 1 *)
-  let[@local] ok181 () =
-  (* arg 4: plu *)
-  let[@local] ok180 () =
-  (* arg 5: compl(V1) *)
-  let st, v1 = match pl_deref a4 with
-    | `Compound1 ("compl", v1) ->
-        (Ok, v1)
-    | `V _ as v ->
-        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
-    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
-  match st with
-  | Fail -> plFail alt | Slow -> slow () | Ok ->
-  cc alt in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok180 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok180 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok181 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok181 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "us" || Stdlib.String.equal a "us" then ok182 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "us" : plTerm); ok182 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: us *)
-and p10_c10_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok185 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
@@ -1032,6 +1109,41 @@ and p10_c10_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    | `Int y -> if y == (Z.of_int (1)) then ok184 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok184 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "us" || Stdlib.String.equal a "us" then ok185 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "us" : plTerm); ok185 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: us *)
+and p10_c10_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c10_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 1 *)
+  let[@local] ok187 () =
+  (* arg 4: plu *)
+  let[@local] ok186 () =
+  (* arg 5: compl(V1) *)
+  let st, v1 = match pl_deref a4 with
+    | `Compound1 ("compl", v1) ->
+        (Ok, v1)
+    | `V _ as v ->
+        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
+    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok186 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok186 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (1)) then ok187 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok187 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c10_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
@@ -1049,42 +1161,7 @@ and p10_c10_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p10_c11 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: them *)
-  let[@local] ok187 () =
-  (* arg 2: V0 *)
-  let v0 = a1 in
-  (* arg 3: 3 *)
-  let[@local] ok186 () =
-  (* arg 4: plu *)
-  let[@local] ok185 () =
-  (* arg 5: compl(V1) *)
-  let st, v1 = match pl_deref a4 with
-    | `Compound1 ("compl", v1) ->
-        (Ok, v1)
-    | `V _ as v ->
-        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
-    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
-  match st with
-  | Fail -> plFail alt | Slow -> slow () | Ok ->
-  cc alt in
-  (match pl_deref a3 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok185 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok185 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok186 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok186 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "them" || Stdlib.String.equal a "them" then ok187 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "them" : plTerm); ok187 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: them *)
-and p10_c11_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt in
+  let[@local] ok190 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
@@ -1109,6 +1186,41 @@ and p10_c11_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (3)) then ok189 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok189 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "them" || Stdlib.String.equal a "them" then ok190 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "them" : plTerm); ok190 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: them *)
+and p10_c11_k a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p10_c11_slow a0 a1 a2 a3 a4 ctx cc alt in
+  (* arg 2: V0 *)
+  let v0 = a1 in
+  (* arg 3: 3 *)
+  let[@local] ok192 () =
+  (* arg 4: plu *)
+  let[@local] ok191 () =
+  (* arg 5: compl(V1) *)
+  let st, v1 = match pl_deref a4 with
+    | `Compound1 ("compl", v1) ->
+        (Ok, v1)
+    | `V _ as v ->
+        let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "compl" [| v1 |]) :> plTerm); (Ok, v1)
+    | t -> (Jit.compound_mismatch t "compl" 1, Jit.nil) in
+  match st with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a3 with
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok191 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok191 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Int y -> if y == (Z.of_int (3)) then ok192 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok192 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1147,8 +1259,8 @@ and p12_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: x(gap,V0,V1,V2) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x190 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_atom x190 (`Atom "gap" : plTerm) "gap"), v0, v1, v2))
+        (let x195 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
+        ((Jit.match_atom x195 (`Atom "gap" : plTerm) "gap"), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "x" [| (`Atom "gap" : plTerm); v0; v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -1209,9 +1321,9 @@ and p97_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 4: x(V2,terminal,V0,V3) *)
   let st, v2, v3 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let v2 = xs.(0) in let x568 = xs.(1) in let x569 = xs.(2) in let v3 = xs.(3) in
-        match Jit.match_atom x568 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        ((Jit.unify_sync v0 x569), v2, v3))
+        (let v2 = xs.(0) in let x576 = xs.(1) in let x577 = xs.(2) in let v3 = xs.(3) in
+        match Jit.match_atom x576 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        ((Jit.unify_sync v0 x577), v2, v3))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v2 = plFreeVarWithID id and v3 = plFreeVarWithID (id + 1) in (Jit.bind_checked v ((pl_callable "x" [| v2; (`Atom "terminal" : plTerm); v0; v3 |]) :> plTerm), v2, v3)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil) in
@@ -1241,8 +1353,8 @@ and p97_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   (* arg 2: [V0|V1] *)
   let st, v1 = match pl_deref a1 with
     | #is_CONS as c ->
-        (let h570 = head_of_CONS c and v1 = tail_of_CONS c in
-        ((Jit.unify_sync v0 h570), v1))
+        (let h578 = head_of_CONS c and v1 = tail_of_CONS c in
+        ((Jit.unify_sync v0 h578), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in (Jit.bind_checked v (Jit.cons v0 v1), v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -1366,7 +1478,7 @@ let rec p17 a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p17_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: 1 *)
-  let[@local] ok217 () =
+  let[@local] ok222 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
@@ -1376,8 +1488,8 @@ and p17_c0 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Int y -> if y == (Z.of_int (1)) then ok217 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok217 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok222 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok222 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 1 *)
@@ -1406,9 +1518,9 @@ and p17_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p17_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 1: 0 *)
-  let[@local] ok219 () =
+  let[@local] ok224 () =
   (* arg 2: 1 *)
-  let[@local] ok218 () =
+  let[@local] ok223 () =
   (* arg 3: 1 *)
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (1)) then cc alt else plFail alt
@@ -1416,13 +1528,13 @@ and p17_c1 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (1)) then ok218 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok218 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok223 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok223 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Int y -> if y == (Z.of_int (0)) then ok219 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok219 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok224 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok224 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 0 *)
@@ -1430,7 +1542,7 @@ and p17_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p17_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 2: 1 *)
-  let[@local] ok220 () =
+  let[@local] ok225 () =
   (* arg 3: 1 *)
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (1)) then cc alt else plFail alt
@@ -1438,8 +1550,8 @@ and p17_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (1)) then ok220 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok220 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok225 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok225 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1455,9 +1567,9 @@ and p17_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p17_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p17_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: 0 *)
-  let[@local] ok222 () =
+  let[@local] ok227 () =
   (* arg 2: 0 *)
-  let[@local] ok221 () =
+  let[@local] ok226 () =
   (* arg 3: 0 *)
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (0)) then cc alt else plFail alt
@@ -1465,13 +1577,13 @@ and p17_c2 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (0)) then ok221 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok221 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok226 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok226 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Int y -> if y == (Z.of_int (0)) then ok222 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok222 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok227 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok227 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 0 *)
@@ -1479,7 +1591,7 @@ and p17_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p17_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 2: 0 *)
-  let[@local] ok223 () =
+  let[@local] ok228 () =
   (* arg 3: 0 *)
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (0)) then cc alt else plFail alt
@@ -1487,8 +1599,8 @@ and p17_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (0)) then ok223 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok223 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok228 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok228 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1588,14 +1700,14 @@ and p86_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: 0 *)
-  let[@local] ok506 () =
+  let[@local] ok514 () =
   (* arg 3: V0 *)
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (0)) then ok506 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok506 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok514 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok514 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1614,7 +1726,7 @@ and p86_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: 1 *)
-  let[@local] ok507 () =
+  let[@local] ok515 () =
   (* arg 3: 0 *)
   (match pl_deref a2 with
    | `Int y -> if y == (Z.of_int (0)) then cc alt else plFail alt
@@ -1622,8 +1734,8 @@ and p86_c1 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Int y -> if y == (Z.of_int (1)) then ok507 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok507 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok515 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok515 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1724,12 +1836,12 @@ let rec p26 a0 (ctx:pl_context) cc alt =
 and p26_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p26_c0_slow a0 ctx cc alt in
   (* arg 1: #(0,0,1,0) *)
-  match Jit.match_ground a0 k278 with
+  match Jit.match_ground a0 k284 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p26_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k278 alt
+  if Jit.unify_b a0 k284 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -1753,12 +1865,12 @@ let rec p105 a0 (ctx:pl_context) cc alt =
 and p105_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p105_c0_slow a0 ctx cc alt in
   (* arg 1: #(0,0,0,0) *)
-  match Jit.match_ground a0 k583 with
+  match Jit.match_ground a0 k591 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p105_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k583 alt
+  if Jit.unify_b a0 k591 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -1784,8 +1896,8 @@ and p117_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: #(1,V0,V1,V2) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
-        (let x658 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_small_int x658 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
+        (let x666 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
+        ((Jit.match_small_int x666 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (1)) : plTerm); v0; v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -1823,7 +1935,7 @@ let rec p115 a0 a1 (ctx:pl_context) cc alt =
 and p115_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p115_c0_slow a0 a1 ctx cc alt in
   (* arg 1: 1 *)
-  let[@local] ok655 () =
+  let[@local] ok663 () =
   (* arg 2: sin *)
   (match pl_deref a1 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -1831,8 +1943,8 @@ and p115_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Int y -> if y == (Z.of_int (1)) then ok655 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok655 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok663 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok663 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 1 *)
@@ -1896,57 +2008,14 @@ and p115_c1_body v0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p15 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p15_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p15_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c8_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c9_slow a0 a1 ctx cc (plPushAlt (fun alt -> p15_c10_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p15_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p15_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> p15_c0 a0 a1 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "ten" : plTerm); p15_c10_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "nine" : plTerm); p15_c9_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "eight" : plTerm); p15_c8_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "seven" : plTerm); p15_c7_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "six" : plTerm); p15_c6_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "five" : plTerm); p15_c5_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "four" : plTerm); p15_c4_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "three" : plTerm); p15_c3_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "two" : plTerm); p15_c2_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "one" : plTerm); p15_c1_k a0 a1 ctx cc alt)) alt)
+  | #is_var -> p15_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c8 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c9 a0 a1 ctx cc (plPushAlt (fun alt -> p15_c10 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "eight" -> p15_c8_k a0 a1 ctx cc alt | "five" -> p15_c5_k a0 a1 ctx cc alt | "four" -> p15_c4_k a0 a1 ctx cc alt | "nine" -> p15_c9_k a0 a1 ctx cc alt | "one" -> p15_c1_k a0 a1 ctx cc alt | "seven" -> p15_c7_k a0 a1 ctx cc alt | "six" -> p15_c6_k a0 a1 ctx cc alt | "ten" -> p15_c10_k a0 a1 ctx cc alt | "three" -> p15_c3_k a0 a1 ctx cc alt | "two" -> p15_c2_k a0 a1 ctx cc alt | _ -> plFail alt)
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("nb", 1) -> p15_c0 a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p15_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p15_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p15_c0 a0 a1 ctx cc alt
-  | 1 -> (Jit.bind_plain v (`Atom "one" : plTerm); p15_c1_k a0 a1 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "two" : plTerm); p15_c2_k a0 a1 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "three" : plTerm); p15_c3_k a0 a1 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "four" : plTerm); p15_c4_k a0 a1 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "five" : plTerm); p15_c5_k a0 a1 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "six" : plTerm); p15_c6_k a0 a1 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "seven" : plTerm); p15_c7_k a0 a1 ctx cc alt)
-  | 8 -> (Jit.bind_plain v (`Atom "eight" : plTerm); p15_c8_k a0 a1 ctx cc alt)
-  | 9 -> (Jit.bind_plain v (`Atom "nine" : plTerm); p15_c9_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "ten" : plTerm); p15_c10_k a0 a1 ctx cc alt)
-and p15_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p15_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p15_c0 a0 a1 ctx cc alt
-  | 1 -> p15_c1 a0 a1 ctx cc alt
-  | 2 -> p15_c2 a0 a1 ctx cc alt
-  | 3 -> p15_c3 a0 a1 ctx cc alt
-  | 4 -> p15_c4 a0 a1 ctx cc alt
-  | 5 -> p15_c5 a0 a1 ctx cc alt
-  | 6 -> p15_c6 a0 a1 ctx cc alt
-  | 7 -> p15_c7 a0 a1 ctx cc alt
-  | 8 -> p15_c8 a0 a1 ctx cc alt
-  | 9 -> p15_c9 a0 a1 ctx cc alt
-  | _ -> p15_c10 a0 a1 ctx cc alt
-and p15_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p15_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p15_c0_slow a0 a1 ctx cc alt
-  | 1 -> p15_c1_slow a0 a1 ctx cc alt
-  | 2 -> p15_c2_slow a0 a1 ctx cc alt
-  | 3 -> p15_c3_slow a0 a1 ctx cc alt
-  | 4 -> p15_c4_slow a0 a1 ctx cc alt
-  | 5 -> p15_c5_slow a0 a1 ctx cc alt
-  | 6 -> p15_c6_slow a0 a1 ctx cc alt
-  | 7 -> p15_c7_slow a0 a1 ctx cc alt
-  | 8 -> p15_c8_slow a0 a1 ctx cc alt
-  | 9 -> p15_c9_slow a0 a1 ctx cc alt
-  | _ -> p15_c10_slow a0 a1 ctx cc alt
 
 (* clause 0:  tr_number(nb(V0),V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1978,7 +2047,7 @@ and p15_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c1_slow a0 a1 ctx cc alt in
   (* arg 1: one *)
-  let[@local] ok207 () =
+  let[@local] ok212 () =
   (* arg 2: 1 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1)) then cc alt else plFail alt
@@ -1986,8 +2055,8 @@ and p15_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "one" || Stdlib.String.equal a "one" then ok207 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "one" : plTerm); ok207 ()
+   | `Atom a -> if a == "one" || Stdlib.String.equal a "one" then ok212 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "one" : plTerm); ok212 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: one *)
@@ -2012,7 +2081,7 @@ and p15_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c2_slow a0 a1 ctx cc alt in
   (* arg 1: two *)
-  let[@local] ok208 () =
+  let[@local] ok213 () =
   (* arg 2: 2 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2)) then cc alt else plFail alt
@@ -2020,8 +2089,8 @@ and p15_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "two" || Stdlib.String.equal a "two" then ok208 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "two" : plTerm); ok208 ()
+   | `Atom a -> if a == "two" || Stdlib.String.equal a "two" then ok213 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "two" : plTerm); ok213 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: two *)
@@ -2046,7 +2115,7 @@ and p15_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c3_slow a0 a1 ctx cc alt in
   (* arg 1: three *)
-  let[@local] ok209 () =
+  let[@local] ok214 () =
   (* arg 2: 3 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (3)) then cc alt else plFail alt
@@ -2054,8 +2123,8 @@ and p15_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "three" || Stdlib.String.equal a "three" then ok209 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "three" : plTerm); ok209 ()
+   | `Atom a -> if a == "three" || Stdlib.String.equal a "three" then ok214 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "three" : plTerm); ok214 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: three *)
@@ -2080,7 +2149,7 @@ and p15_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c4_slow a0 a1 ctx cc alt in
   (* arg 1: four *)
-  let[@local] ok210 () =
+  let[@local] ok215 () =
   (* arg 2: 4 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (4)) then cc alt else plFail alt
@@ -2088,8 +2157,8 @@ and p15_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "four" || Stdlib.String.equal a "four" then ok210 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "four" : plTerm); ok210 ()
+   | `Atom a -> if a == "four" || Stdlib.String.equal a "four" then ok215 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "four" : plTerm); ok215 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: four *)
@@ -2114,7 +2183,7 @@ and p15_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c5_slow a0 a1 ctx cc alt in
   (* arg 1: five *)
-  let[@local] ok211 () =
+  let[@local] ok216 () =
   (* arg 2: 5 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (5)) then cc alt else plFail alt
@@ -2122,8 +2191,8 @@ and p15_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "five" || Stdlib.String.equal a "five" then ok211 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "five" : plTerm); ok211 ()
+   | `Atom a -> if a == "five" || Stdlib.String.equal a "five" then ok216 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "five" : plTerm); ok216 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: five *)
@@ -2148,7 +2217,7 @@ and p15_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c6_slow a0 a1 ctx cc alt in
   (* arg 1: six *)
-  let[@local] ok212 () =
+  let[@local] ok217 () =
   (* arg 2: 6 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (6)) then cc alt else plFail alt
@@ -2156,8 +2225,8 @@ and p15_c6 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "six" || Stdlib.String.equal a "six" then ok212 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "six" : plTerm); ok212 ()
+   | `Atom a -> if a == "six" || Stdlib.String.equal a "six" then ok217 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "six" : plTerm); ok217 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: six *)
@@ -2182,7 +2251,7 @@ and p15_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c7 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c7_slow a0 a1 ctx cc alt in
   (* arg 1: seven *)
-  let[@local] ok213 () =
+  let[@local] ok218 () =
   (* arg 2: 7 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (7)) then cc alt else plFail alt
@@ -2190,8 +2259,8 @@ and p15_c7 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "seven" || Stdlib.String.equal a "seven" then ok213 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "seven" : plTerm); ok213 ()
+   | `Atom a -> if a == "seven" || Stdlib.String.equal a "seven" then ok218 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "seven" : plTerm); ok218 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: seven *)
@@ -2216,7 +2285,7 @@ and p15_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c8 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c8_slow a0 a1 ctx cc alt in
   (* arg 1: eight *)
-  let[@local] ok214 () =
+  let[@local] ok219 () =
   (* arg 2: 8 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8)) then cc alt else plFail alt
@@ -2224,8 +2293,8 @@ and p15_c8 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "eight" || Stdlib.String.equal a "eight" then ok214 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "eight" : plTerm); ok214 ()
+   | `Atom a -> if a == "eight" || Stdlib.String.equal a "eight" then ok219 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "eight" : plTerm); ok219 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: eight *)
@@ -2250,7 +2319,7 @@ and p15_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c9 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c9_slow a0 a1 ctx cc alt in
   (* arg 1: nine *)
-  let[@local] ok215 () =
+  let[@local] ok220 () =
   (* arg 2: 9 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (9)) then cc alt else plFail alt
@@ -2258,8 +2327,8 @@ and p15_c9 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "nine" || Stdlib.String.equal a "nine" then ok215 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "nine" : plTerm); ok215 ()
+   | `Atom a -> if a == "nine" || Stdlib.String.equal a "nine" then ok220 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "nine" : plTerm); ok220 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nine *)
@@ -2284,7 +2353,7 @@ and p15_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p15_c10 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p15_c10_slow a0 a1 ctx cc alt in
   (* arg 1: ten *)
-  let[@local] ok216 () =
+  let[@local] ok221 () =
   (* arg 2: 10 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (10)) then cc alt else plFail alt
@@ -2292,8 +2361,8 @@ and p15_c10 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ten" || Stdlib.String.equal a "ten" then ok216 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ten" : plTerm); ok216 ()
+   | `Atom a -> if a == "ten" || Stdlib.String.equal a "ten" then ok221 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ten" : plTerm); ok221 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ten *)
@@ -2435,17 +2504,18 @@ and p34_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p7 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p7_t2 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p7_t2 k117 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p7_t0 0 v a0 ctx cc alt
-  | #is_var -> p7_t1 0 a0 ctx cc alt
+  | `V _ as v -> p7_t0 k117 0 v a0 ctx cc alt
+  | #is_var -> p7_t1 k117 0 a0 ctx cc alt
   | `Atom s -> (match s with "," -> p7_c5_k a0 ctx cc alt | "@" -> p7_c4_k a0 ctx cc alt | "as" -> p7_c11_k a0 ctx cc alt | "at" -> p7_c8_k a0 ctx cc alt | "how" -> p7_c0_k a0 ctx cc alt | "least" -> p7_c15_k a0 ctx cc alt | "less" -> p7_c13_k a0 ctx cc alt | "many" -> p7_c17_k a0 ctx cc alt | "more" -> p7_c14_k a0 ctx cc alt | "most" -> p7_c16_k a0 ctx cc alt | "not" -> p7_c10_k a0 ctx cc alt | "of" -> p7_c3_k a0 ctx cc alt | "s" -> p7_c6_k a0 ctx cc alt | "than" -> p7_c7_k a0 ctx cc alt | "that" -> p7_c12_k a0 ctx cc alt | "the" -> p7_c9_k a0 ctx cc alt | "there" -> p7_c2_k a0 ctx cc alt | "when" -> p7_c19_k a0 ctx cc alt | "where" -> p7_c18_k a0 ctx cc alt | "whose" -> p7_c1_k a0 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p7_t0 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p7_t0 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
+and p7_t0 (cands:int array) i v a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p7_t0 cands (i + 1) v a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "how" : plTerm); p7_c0_k a0 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "whose" : plTerm); p7_c1_k a0 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "there" : plTerm); p7_c2_k a0 ctx cc alt)
@@ -2465,10 +2535,12 @@ and p7_t0 i v a0 (ctx:pl_context) cc alt =
   | 16 -> (Jit.bind_plain v (`Atom "most" : plTerm); p7_c16_k a0 ctx cc alt)
   | 17 -> (Jit.bind_plain v (`Atom "many" : plTerm); p7_c17_k a0 ctx cc alt)
   | 18 -> (Jit.bind_plain v (`Atom "where" : plTerm); p7_c18_k a0 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "when" : plTerm); p7_c19_k a0 ctx cc alt)
-and p7_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p7_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> (Jit.bind_plain v (`Atom "when" : plTerm); p7_c19_k a0 ctx cc alt)
+  | _ -> assert false
+and p7_t1 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p7_t1 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p7_c0 a0 ctx cc alt
   | 1 -> p7_c1 a0 ctx cc alt
   | 2 -> p7_c2 a0 ctx cc alt
@@ -2488,10 +2560,12 @@ and p7_t1 i a0 (ctx:pl_context) cc alt =
   | 16 -> p7_c16 a0 ctx cc alt
   | 17 -> p7_c17 a0 ctx cc alt
   | 18 -> p7_c18 a0 ctx cc alt
-  | _ -> p7_c19 a0 ctx cc alt
-and p7_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p7_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p7_c19 a0 ctx cc alt
+  | _ -> assert false
+and p7_t2 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p7_t2 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p7_c0_slow a0 ctx cc alt
   | 1 -> p7_c1_slow a0 ctx cc alt
   | 2 -> p7_c2_slow a0 ctx cc alt
@@ -2511,7 +2585,8 @@ and p7_t2 i a0 (ctx:pl_context) cc alt =
   | 16 -> p7_c16_slow a0 ctx cc alt
   | 17 -> p7_c17_slow a0 ctx cc alt
   | 18 -> p7_c18_slow a0 ctx cc alt
-  | _ -> p7_c19_slow a0 ctx cc alt
+  | 19 -> p7_c19_slow a0 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  @(how). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -2978,7 +3053,7 @@ let rec p114 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p114_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p114_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: least *)
-  let[@local] ok653 () =
+  let[@local] ok661 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -2989,8 +3064,8 @@ and p114_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let v3 = a4 in
   p114_c0_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "least" || Stdlib.String.equal a "least" then ok653 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "least" : plTerm); ok653 ()
+   | `Atom a -> if a == "least" || Stdlib.String.equal a "least" then ok661 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "least" : plTerm); ok661 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: least *)
@@ -3025,7 +3100,7 @@ and p114_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p114_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p114_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: most *)
-  let[@local] ok654 () =
+  let[@local] ok662 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -3036,8 +3111,8 @@ and p114_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let v3 = a4 in
   p114_c1_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "most" || Stdlib.String.equal a "most" then ok654 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "most" : plTerm); ok654 ()
+   | `Atom a -> if a == "most" || Stdlib.String.equal a "most" then ok662 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "most" : plTerm); ok662 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: most *)
@@ -3089,7 +3164,7 @@ let rec p142 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
 and p142_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p142_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: less *)
-  let[@local] ok764 () =
+  let[@local] ok775 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -3100,8 +3175,8 @@ and p142_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let v3 = a4 in
   p142_c0_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "less" || Stdlib.String.equal a "less" then ok764 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "less" : plTerm); ok764 ()
+   | `Atom a -> if a == "less" || Stdlib.String.equal a "less" then ok775 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "less" : plTerm); ok775 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: less *)
@@ -3136,7 +3211,7 @@ and p142_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p142_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p142_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: more *)
-  let[@local] ok765 () =
+  let[@local] ok776 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -3147,8 +3222,8 @@ and p142_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let v3 = a4 in
   p142_c1_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "more" || Stdlib.String.equal a "more" then ok765 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "more" : plTerm); ok765 ()
+   | `Atom a -> if a == "more" || Stdlib.String.equal a "more" then ok776 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "more" : plTerm); ok776 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: more *)
@@ -3286,14 +3361,14 @@ let rec p62 a0 a1 (ctx:pl_context) cc alt =
 and p62_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p62_c0_slow a0 a1 ctx cc alt in
   (* arg 1: least *)
-  let[@local] ok401 () =
+  let[@local] ok409 () =
   (* arg 2: not+less *)
-  match Jit.match_ground a1 k400 with
+  match Jit.match_ground a1 k408 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "least" || Stdlib.String.equal a "least" then ok401 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "least" : plTerm); ok401 ()
+   | `Atom a -> if a == "least" || Stdlib.String.equal a "least" then ok409 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "least" : plTerm); ok409 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: least *)
@@ -3301,13 +3376,13 @@ and p62_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p62_c0_slow a0 a1 ctx cc alt in
   (* arg 2: not+less *)
-  match Jit.match_ground a1 k400 with
+  match Jit.match_ground a1 k408 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p62_c0_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "least" : plTerm) alt
-     && Jit.unify_b a1 k400 alt
+     && Jit.unify_b a1 k408 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -3316,14 +3391,14 @@ and p62_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p62_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p62_c1_slow a0 a1 ctx cc alt in
   (* arg 1: most *)
-  let[@local] ok403 () =
+  let[@local] ok411 () =
   (* arg 2: not+more *)
-  match Jit.match_ground a1 k402 with
+  match Jit.match_ground a1 k410 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "most" || Stdlib.String.equal a "most" then ok403 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "most" : plTerm); ok403 ()
+   | `Atom a -> if a == "most" || Stdlib.String.equal a "most" then ok411 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "most" : plTerm); ok411 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: most *)
@@ -3331,13 +3406,13 @@ and p62_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p62_c1_slow a0 a1 ctx cc alt in
   (* arg 2: not+more *)
-  match Jit.match_ground a1 k402 with
+  match Jit.match_ground a1 k410 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p62_c1_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "most" : plTerm) alt
-     && Jit.unify_b a1 k402 alt
+     && Jit.unify_b a1 k410 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -3367,7 +3442,7 @@ and p42_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: indef *)
-  let[@local] ok311 () =
+  let[@local] ok317 () =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: V2 *)
@@ -3378,8 +3453,8 @@ and p42_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p42_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok311 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok311 ()
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok317 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok317 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3410,7 +3485,7 @@ and p42_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: indef *)
-  let[@local] ok312 () =
+  let[@local] ok318 () =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: V2 *)
@@ -3421,8 +3496,8 @@ and p42_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p42_c1_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok312 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok312 ()
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok318 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok318 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3451,9 +3526,9 @@ and p42_c1_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p42_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: the *)
-  let[@local] ok314 () =
+  let[@local] ok320 () =
   (* arg 2: def *)
-  let[@local] ok313 () =
+  let[@local] ok319 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -3464,13 +3539,13 @@ and p42_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v3 = a5 in
   p42_c2_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok313 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok313 ()
+   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok319 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok319 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "the" || Stdlib.String.equal a "the" then ok314 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "the" : plTerm); ok314 ()
+   | `Atom a -> if a == "the" || Stdlib.String.equal a "the" then ok320 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "the" : plTerm); ok320 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: the *)
@@ -3478,7 +3553,7 @@ and p42_c2_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p42_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 2: def *)
-  let[@local] ok315 () =
+  let[@local] ok321 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -3489,8 +3564,8 @@ and p42_c2_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v3 = a5 in
   p42_c2_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok315 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok315 ()
+   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok321 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok321 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3514,9 +3589,9 @@ and p42_c2_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p42_c3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: same *)
-  let[@local] ok317 () =
+  let[@local] ok323 () =
   (* arg 2: indef *)
-  let[@local] ok316 () =
+  let[@local] ok322 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V0 *)
@@ -3529,13 +3604,13 @@ and p42_c3 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok316 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok316 ()
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok322 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok322 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "same" || Stdlib.String.equal a "same" then ok317 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "same" : plTerm); ok317 ()
+   | `Atom a -> if a == "same" || Stdlib.String.equal a "same" then ok323 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "same" : plTerm); ok323 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: same *)
@@ -3543,7 +3618,7 @@ and p42_c3_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p42_c3_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 2: indef *)
-  let[@local] ok318 () =
+  let[@local] ok324 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V0 *)
@@ -3556,8 +3631,8 @@ and p42_c3_k a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok318 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok318 ()
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok324 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok324 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3654,9 +3729,9 @@ and p37_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: x(V1,nonterminal,V0,V2) *)
   let st, v1, v2 = match pl_deref a1 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let v1 = xs.(0) in let x306 = xs.(1) in let x307 = xs.(2) in let v2 = xs.(3) in
-        match Jit.match_atom x306 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        ((Jit.unify_sync v0 x307), v1, v2))
+        (let v1 = xs.(0) in let x312 = xs.(1) in let x313 = xs.(2) in let v2 = xs.(3) in
+        match Jit.match_atom x312 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        ((Jit.unify_sync v0 x313), v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in (Jit.bind_checked v ((pl_callable "x" [| v1; (`Atom "nonterminal" : plTerm); v0; v2 |]) :> plTerm), v1, v2)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil) in
@@ -3691,63 +3766,26 @@ and p37_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p64 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p64_t2 0 a0 a1 a2 a3 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p64_c0_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c1_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c2_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c3_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c4_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c5_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c6_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c7_slow a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c8_slow a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p64_t0 0 v a0 a1 a2 a3 ctx cc alt
-  | #is_var -> p64_t1 0 a0 a1 a2 a3 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "no" : plTerm); p64_c8_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "each" : plTerm); p64_c7_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "all" : plTerm); p64_c6_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "any" : plTerm); p64_c5_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "some" : plTerm); p64_c4_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "every" : plTerm); p64_c3_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "an" : plTerm); p64_c2_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "a" : plTerm); p64_c1_k a0 a1 a2 a3 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "the" : plTerm); p64_c0_k a0 a1 a2 a3 ctx cc alt)
+  | #is_var -> p64_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c3 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c4 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c5 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c6 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c7 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p64_c8 a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "a" -> p64_c1_k a0 a1 a2 a3 ctx cc alt | "all" -> p64_c6_k a0 a1 a2 a3 ctx cc alt | "an" -> p64_c2_k a0 a1 a2 a3 ctx cc alt | "any" -> p64_c5_k a0 a1 a2 a3 ctx cc alt | "each" -> p64_c7_k a0 a1 a2 a3 ctx cc alt | "every" -> p64_c3_k a0 a1 a2 a3 ctx cc alt | "no" -> p64_c8_k a0 a1 a2 a3 ctx cc alt | "some" -> p64_c4_k a0 a1 a2 a3 ctx cc alt | "the" -> p64_c0_k a0 a1 a2 a3 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p64_t0 i v a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p64_t0 (i + 1) v a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "the" : plTerm); p64_c0_k a0 a1 a2 a3 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "a" : plTerm); p64_c1_k a0 a1 a2 a3 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "an" : plTerm); p64_c2_k a0 a1 a2 a3 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "every" : plTerm); p64_c3_k a0 a1 a2 a3 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "some" : plTerm); p64_c4_k a0 a1 a2 a3 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "any" : plTerm); p64_c5_k a0 a1 a2 a3 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "all" : plTerm); p64_c6_k a0 a1 a2 a3 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "each" : plTerm); p64_c7_k a0 a1 a2 a3 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "no" : plTerm); p64_c8_k a0 a1 a2 a3 ctx cc alt)
-and p64_t1 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p64_t1 (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p64_c0 a0 a1 a2 a3 ctx cc alt
-  | 1 -> p64_c1 a0 a1 a2 a3 ctx cc alt
-  | 2 -> p64_c2 a0 a1 a2 a3 ctx cc alt
-  | 3 -> p64_c3 a0 a1 a2 a3 ctx cc alt
-  | 4 -> p64_c4 a0 a1 a2 a3 ctx cc alt
-  | 5 -> p64_c5 a0 a1 a2 a3 ctx cc alt
-  | 6 -> p64_c6 a0 a1 a2 a3 ctx cc alt
-  | 7 -> p64_c7 a0 a1 a2 a3 ctx cc alt
-  | _ -> p64_c8 a0 a1 a2 a3 ctx cc alt
-and p64_t2 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p64_t2 (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p64_c0_slow a0 a1 a2 a3 ctx cc alt
-  | 1 -> p64_c1_slow a0 a1 a2 a3 ctx cc alt
-  | 2 -> p64_c2_slow a0 a1 a2 a3 ctx cc alt
-  | 3 -> p64_c3_slow a0 a1 a2 a3 ctx cc alt
-  | 4 -> p64_c4_slow a0 a1 a2 a3 ctx cc alt
-  | 5 -> p64_c5_slow a0 a1 a2 a3 ctx cc alt
-  | 6 -> p64_c6_slow a0 a1 a2 a3 ctx cc alt
-  | 7 -> p64_c7_slow a0 a1 a2 a3 ctx cc alt
-  | _ -> p64_c8_slow a0 a1 a2 a3 ctx cc alt
 
 (* clause 0:  det(the,V0,the(V0),def). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p64_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: the *)
-  let[@local] ok405 () =
+  let[@local] ok413 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: the(V0) *)
   let st = match pl_deref a2 with
-    | `Compound1 ("the", x404) ->
-        (Jit.unify_sync v0 x404)
+    | `Compound1 ("the", x412) ->
+        (Jit.unify_sync v0 x412)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "the" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "the" 1 in
@@ -3760,8 +3798,8 @@ and p64_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "the" || Stdlib.String.equal a "the" then ok405 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "the" : plTerm); ok405 ()
+   | `Atom a -> if a == "the" || Stdlib.String.equal a "the" then ok413 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "the" : plTerm); ok413 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: the *)
@@ -3772,8 +3810,8 @@ and p64_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = a1 in
   (* arg 3: the(V0) *)
   let st = match pl_deref a2 with
-    | `Compound1 ("the", x406) ->
-        (Jit.unify_sync v0 x406)
+    | `Compound1 ("the", x414) ->
+        (Jit.unify_sync v0 x414)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "the" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "the" 1 in
@@ -3800,100 +3838,7 @@ and p64_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c1_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: a *)
-  let[@local] ok409 () =
-  (* arg 2: sin *)
-  let[@local] ok408 () =
-  (* arg 3: a *)
-  let[@local] ok407 () =
-  (* arg 4: indef *)
-  (match pl_deref a3 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok407 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok407 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok408 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok408 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok409 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok409 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: a *)
-and p64_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p64_c1_slow a0 a1 a2 a3 ctx cc alt in
-  (* arg 2: sin *)
-  let[@local] ok411 () =
-  (* arg 3: a *)
-  let[@local] ok410 () =
-  (* arg 4: indef *)
-  (match pl_deref a3 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok410 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok410 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok411 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok411 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
-and p64_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 (`Atom "a" : plTerm) alt
-     && Jit.unify_b a1 (`Atom "sin" : plTerm) alt
-     && Jit.unify_b a2 (`Atom "a" : plTerm) alt
-     && Jit.unify_b a3 (`Atom "indef" : plTerm) alt
-  then flush_wakeups cc alt
-  else plFail alt
-
-(* clause 2:  det(an,sin,a,indef). *)
-(* fast path: synchronous head unification; on Slow redo the head generically *)
-and p64_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let[@local] slow () = p64_c2_slow a0 a1 a2 a3 ctx cc alt in
-  (* arg 1: an *)
-  let[@local] ok414 () =
-  (* arg 2: sin *)
-  let[@local] ok413 () =
-  (* arg 3: a *)
-  let[@local] ok412 () =
-  (* arg 4: indef *)
-  (match pl_deref a3 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a2 with
-   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok412 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok412 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok413 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok413 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt) in
-  (match pl_deref a0 with
-   | `Atom a -> if a == "an" || Stdlib.String.equal a "an" then ok414 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "an" : plTerm); ok414 ()
-   | `AV _ | `Mut _ -> slow ()
-   | _ -> plFail alt)
-(* fast path, the first argument known from the index: an *)
-and p64_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      let[@local] slow () = p64_c2_slow a0 a1 a2 a3 ctx cc alt in
+  let[@local] ok417 () =
   (* arg 2: sin *)
   let[@local] ok416 () =
   (* arg 3: a *)
@@ -3913,6 +3858,99 @@ and p64_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok416 () else plFail alt
    | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok416 ()
    | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok417 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok417 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: a *)
+and p64_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p64_c1_slow a0 a1 a2 a3 ctx cc alt in
+  (* arg 2: sin *)
+  let[@local] ok419 () =
+  (* arg 3: a *)
+  let[@local] ok418 () =
+  (* arg 4: indef *)
+  (match pl_deref a3 with
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok418 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok418 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok419 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok419 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* slow path: generic CPS head unification (attvars, occurs check, ...) *)
+and p64_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  if Jit.unify_b a0 (`Atom "a" : plTerm) alt
+     && Jit.unify_b a1 (`Atom "sin" : plTerm) alt
+     && Jit.unify_b a2 (`Atom "a" : plTerm) alt
+     && Jit.unify_b a3 (`Atom "indef" : plTerm) alt
+  then flush_wakeups cc alt
+  else plFail alt
+
+(* clause 2:  det(an,sin,a,indef). *)
+(* fast path: synchronous head unification; on Slow redo the head generically *)
+and p64_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  let[@local] slow () = p64_c2_slow a0 a1 a2 a3 ctx cc alt in
+  (* arg 1: an *)
+  let[@local] ok422 () =
+  (* arg 2: sin *)
+  let[@local] ok421 () =
+  (* arg 3: a *)
+  let[@local] ok420 () =
+  (* arg 4: indef *)
+  (match pl_deref a3 with
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok420 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok420 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok421 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok421 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a0 with
+   | `Atom a -> if a == "an" || Stdlib.String.equal a "an" then ok422 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "an" : plTerm); ok422 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
+(* fast path, the first argument known from the index: an *)
+and p64_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
+      let[@local] slow () = p64_c2_slow a0 a1 a2 a3 ctx cc alt in
+  (* arg 2: sin *)
+  let[@local] ok424 () =
+  (* arg 3: a *)
+  let[@local] ok423 () =
+  (* arg 4: indef *)
+  (match pl_deref a3 with
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a2 with
+   | `Atom a -> if a == "a" || Stdlib.String.equal a "a" then ok423 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "a" : plTerm); ok423 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok424 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok424 ()
+   | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p64_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
@@ -3928,11 +3966,11 @@ and p64_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c3_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: every *)
-  let[@local] ok419 () =
+  let[@local] ok427 () =
   (* arg 2: sin *)
-  let[@local] ok418 () =
+  let[@local] ok426 () =
   (* arg 3: every *)
-  let[@local] ok417 () =
+  let[@local] ok425 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -3940,18 +3978,18 @@ and p64_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok417 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok417 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok425 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok425 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok418 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok418 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok426 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok426 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok419 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok419 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok427 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok427 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: every *)
@@ -3959,9 +3997,9 @@ and p64_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p64_c3_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: sin *)
-  let[@local] ok421 () =
+  let[@local] ok429 () =
   (* arg 3: every *)
-  let[@local] ok420 () =
+  let[@local] ok428 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -3969,13 +4007,13 @@ and p64_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok420 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok420 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok428 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok428 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok421 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok421 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok429 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok429 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -3992,11 +4030,11 @@ and p64_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c4_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: some *)
-  let[@local] ok423 () =
+  let[@local] ok431 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: some *)
-  let[@local] ok422 () =
+  let[@local] ok430 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4004,13 +4042,13 @@ and p64_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok422 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok422 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok430 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok430 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok423 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok423 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok431 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok431 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: some *)
@@ -4020,7 +4058,7 @@ and p64_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: some *)
-  let[@local] ok424 () =
+  let[@local] ok432 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4028,8 +4066,8 @@ and p64_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok424 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok424 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok432 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok432 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4047,11 +4085,11 @@ and p64_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c5_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: any *)
-  let[@local] ok426 () =
+  let[@local] ok434 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: any *)
-  let[@local] ok425 () =
+  let[@local] ok433 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4059,13 +4097,13 @@ and p64_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok425 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok425 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok433 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok433 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok426 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok426 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok434 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok434 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: any *)
@@ -4075,7 +4113,7 @@ and p64_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: any *)
-  let[@local] ok427 () =
+  let[@local] ok435 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4083,8 +4121,8 @@ and p64_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok427 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok427 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok435 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok435 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4102,11 +4140,11 @@ and p64_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c6_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: all *)
-  let[@local] ok430 () =
+  let[@local] ok438 () =
   (* arg 2: plu *)
-  let[@local] ok429 () =
+  let[@local] ok437 () =
   (* arg 3: all *)
-  let[@local] ok428 () =
+  let[@local] ok436 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4114,18 +4152,18 @@ and p64_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok428 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok428 ()
+   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok436 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok436 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok429 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok429 ()
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok437 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok437 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok430 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok430 ()
+   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok438 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok438 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: all *)
@@ -4133,9 +4171,9 @@ and p64_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p64_c6_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: plu *)
-  let[@local] ok432 () =
+  let[@local] ok440 () =
   (* arg 3: all *)
-  let[@local] ok431 () =
+  let[@local] ok439 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4143,13 +4181,13 @@ and p64_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok431 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok431 ()
+   | `Atom a -> if a == "all" || Stdlib.String.equal a "all" then ok439 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "all" : plTerm); ok439 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok432 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok432 ()
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok440 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok440 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4166,11 +4204,11 @@ and p64_c6_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c7 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c7_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: each *)
-  let[@local] ok435 () =
+  let[@local] ok443 () =
   (* arg 2: sin *)
-  let[@local] ok434 () =
+  let[@local] ok442 () =
   (* arg 3: each *)
-  let[@local] ok433 () =
+  let[@local] ok441 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4178,18 +4216,18 @@ and p64_c7 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok433 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok433 ()
+   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok441 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok441 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok434 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok434 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok442 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok442 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok435 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok435 ()
+   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok443 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok443 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: each *)
@@ -4197,9 +4235,9 @@ and p64_c7_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p64_c7_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: sin *)
-  let[@local] ok437 () =
+  let[@local] ok445 () =
   (* arg 3: each *)
-  let[@local] ok436 () =
+  let[@local] ok444 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4207,13 +4245,13 @@ and p64_c7_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok436 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok436 ()
+   | `Atom a -> if a == "each" || Stdlib.String.equal a "each" then ok444 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "each" : plTerm); ok444 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok437 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok437 ()
+   | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then ok445 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sin" : plTerm); ok445 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4230,11 +4268,11 @@ and p64_c7_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p64_c8 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p64_c8_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: no *)
-  let[@local] ok439 () =
+  let[@local] ok447 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: no *)
-  let[@local] ok438 () =
+  let[@local] ok446 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4242,13 +4280,13 @@ and p64_c8 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok438 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok438 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok446 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok446 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok439 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok439 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok447 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok447 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: no *)
@@ -4258,7 +4296,7 @@ and p64_c8_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: no *)
-  let[@local] ok440 () =
+  let[@local] ok448 () =
   (* arg 4: indef *)
   (match pl_deref a3 with
    | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then cc alt else plFail alt
@@ -4266,8 +4304,8 @@ and p64_c8_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok440 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok440 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok448 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok448 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4387,11 +4425,11 @@ and p23_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p23_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let[@local] slow () = p23_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: generic *)
-  let[@local] ok275 () =
+  let[@local] ok281 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: generic *)
-  let[@local] ok274 () =
+  let[@local] ok280 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V1 *)
@@ -4404,13 +4442,13 @@ and p23_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok274 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok274 ()
+   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok280 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok280 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok275 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok275 ()
+   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok281 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok281 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: generic *)
@@ -4420,7 +4458,7 @@ and p23_c2_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: generic *)
-  let[@local] ok276 () =
+  let[@local] ok282 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V1 *)
@@ -4433,8 +4471,8 @@ and p23_c2_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok276 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok276 ()
+   | `Atom a -> if a == "generic" || Stdlib.String.equal a "generic" then ok282 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "generic" : plTerm); ok282 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -4553,12 +4591,12 @@ let rec p130 a0 (ctx:pl_context) cc alt =
 and p130_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p130_c0_slow a0 ctx cc alt in
   (* arg 1: #(1,1,1,0) *)
-  match Jit.match_ground a0 k675 with
+  match Jit.match_ground a0 k683 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p130_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k675 alt
+  if Jit.unify_b a0 k683 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -4582,12 +4620,12 @@ let rec p136 a0 (ctx:pl_context) cc alt =
 and p136_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p136_c0_slow a0 ctx cc alt in
   (* arg 1: #(1,0,1,1) *)
-  match Jit.match_ground a0 k708 with
+  match Jit.match_ground a0 k717 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p136_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k708 alt
+  if Jit.unify_b a0 k717 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -4613,17 +4651,20 @@ and p136_c0_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p139 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p139_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p139_t2 k736 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p139_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p139_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k735 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p139_t0 cands 0 v a0 a1 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k735 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p139_t1 cands 0 a0 a1 ctx cc alt)
   | `Atom s -> (match s with "african" -> p139_c4_k a0 a1 ctx cc alt | "american" -> p139_c5_k a0 a1 ctx cc alt | "asian" -> p139_c6_k a0 a1 ctx cc alt | "average" -> p139_c2_k a0 a1 ctx cc alt | "big" -> p139_c9_k a0 a1 ctx cc alt | "european" -> p139_c7_k a0 a1 ctx cc alt | "great" -> p139_c8_k a0 a1 ctx cc alt | "large" -> p139_c11_k a0 a1 ctx cc alt | "maximum" -> p139_c1_k a0 a1 ctx cc alt | "minimum" -> p139_c0_k a0 a1 ctx cc alt | "new" -> p139_c13_k a0 a1 ctx cc alt | "old" -> p139_c12_k a0 a1 ctx cc alt | "populous" -> p139_c14_k a0 a1 ctx cc alt | "small" -> p139_c10_k a0 a1 ctx cc alt | "total" -> p139_c3_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p139_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 14 then plPushAlt (fun alt -> p139_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
+and p139_t0 (cands:int array) i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p139_t0 cands (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "minimum" : plTerm); p139_c0_k a0 a1 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "maximum" : plTerm); p139_c1_k a0 a1 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "average" : plTerm); p139_c2_k a0 a1 ctx cc alt)
@@ -4638,10 +4679,12 @@ and p139_t0 i v a0 a1 (ctx:pl_context) cc alt =
   | 11 -> (Jit.bind_plain v (`Atom "large" : plTerm); p139_c11_k a0 a1 ctx cc alt)
   | 12 -> (Jit.bind_plain v (`Atom "old" : plTerm); p139_c12_k a0 a1 ctx cc alt)
   | 13 -> (Jit.bind_plain v (`Atom "new" : plTerm); p139_c13_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "populous" : plTerm); p139_c14_k a0 a1 ctx cc alt)
-and p139_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 14 then plPushAlt (fun alt -> p139_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 14 -> (Jit.bind_plain v (`Atom "populous" : plTerm); p139_c14_k a0 a1 ctx cc alt)
+  | _ -> assert false
+and p139_t1 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p139_t1 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p139_c0 a0 a1 ctx cc alt
   | 1 -> p139_c1 a0 a1 ctx cc alt
   | 2 -> p139_c2 a0 a1 ctx cc alt
@@ -4656,10 +4699,12 @@ and p139_t1 i a0 a1 (ctx:pl_context) cc alt =
   | 11 -> p139_c11 a0 a1 ctx cc alt
   | 12 -> p139_c12 a0 a1 ctx cc alt
   | 13 -> p139_c13 a0 a1 ctx cc alt
-  | _ -> p139_c14 a0 a1 ctx cc alt
-and p139_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 14 then plPushAlt (fun alt -> p139_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 14 -> p139_c14 a0 a1 ctx cc alt
+  | _ -> assert false
+and p139_t2 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p139_t2 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p139_c0_slow a0 a1 ctx cc alt
   | 1 -> p139_c1_slow a0 a1 ctx cc alt
   | 2 -> p139_c2_slow a0 a1 ctx cc alt
@@ -4674,14 +4719,15 @@ and p139_t2 i a0 a1 (ctx:pl_context) cc alt =
   | 11 -> p139_c11_slow a0 a1 ctx cc alt
   | 12 -> p139_c12_slow a0 a1 ctx cc alt
   | 13 -> p139_c13_slow a0 a1 ctx cc alt
-  | _ -> p139_c14_slow a0 a1 ctx cc alt
+  | 14 -> p139_c14_slow a0 a1 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  adj(minimum,restr). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p139_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c0_slow a0 a1 ctx cc alt in
   (* arg 1: minimum *)
-  let[@local] ok711 () =
+  let[@local] ok720 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4689,8 +4735,8 @@ and p139_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "minimum" || Stdlib.String.equal a "minimum" then ok711 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "minimum" : plTerm); ok711 ()
+   | `Atom a -> if a == "minimum" || Stdlib.String.equal a "minimum" then ok720 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "minimum" : plTerm); ok720 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: minimum *)
@@ -4715,7 +4761,7 @@ and p139_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c1_slow a0 a1 ctx cc alt in
   (* arg 1: maximum *)
-  let[@local] ok712 () =
+  let[@local] ok721 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4723,8 +4769,8 @@ and p139_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "maximum" || Stdlib.String.equal a "maximum" then ok712 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "maximum" : plTerm); ok712 ()
+   | `Atom a -> if a == "maximum" || Stdlib.String.equal a "maximum" then ok721 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "maximum" : plTerm); ok721 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: maximum *)
@@ -4749,7 +4795,7 @@ and p139_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c2_slow a0 a1 ctx cc alt in
   (* arg 1: average *)
-  let[@local] ok713 () =
+  let[@local] ok722 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4757,8 +4803,8 @@ and p139_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "average" || Stdlib.String.equal a "average" then ok713 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "average" : plTerm); ok713 ()
+   | `Atom a -> if a == "average" || Stdlib.String.equal a "average" then ok722 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "average" : plTerm); ok722 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: average *)
@@ -4783,7 +4829,7 @@ and p139_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c3_slow a0 a1 ctx cc alt in
   (* arg 1: total *)
-  let[@local] ok714 () =
+  let[@local] ok723 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4791,8 +4837,8 @@ and p139_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "total" || Stdlib.String.equal a "total" then ok714 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "total" : plTerm); ok714 ()
+   | `Atom a -> if a == "total" || Stdlib.String.equal a "total" then ok723 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "total" : plTerm); ok723 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: total *)
@@ -4817,7 +4863,7 @@ and p139_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c4_slow a0 a1 ctx cc alt in
   (* arg 1: african *)
-  let[@local] ok715 () =
+  let[@local] ok724 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4825,8 +4871,8 @@ and p139_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "african" || Stdlib.String.equal a "african" then ok715 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "african" : plTerm); ok715 ()
+   | `Atom a -> if a == "african" || Stdlib.String.equal a "african" then ok724 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "african" : plTerm); ok724 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: african *)
@@ -4851,7 +4897,7 @@ and p139_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c5_slow a0 a1 ctx cc alt in
   (* arg 1: american *)
-  let[@local] ok716 () =
+  let[@local] ok725 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4859,8 +4905,8 @@ and p139_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "american" || Stdlib.String.equal a "american" then ok716 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "american" : plTerm); ok716 ()
+   | `Atom a -> if a == "american" || Stdlib.String.equal a "american" then ok725 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "american" : plTerm); ok725 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: american *)
@@ -4885,7 +4931,7 @@ and p139_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c6_slow a0 a1 ctx cc alt in
   (* arg 1: asian *)
-  let[@local] ok717 () =
+  let[@local] ok726 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4893,8 +4939,8 @@ and p139_c6 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "asian" || Stdlib.String.equal a "asian" then ok717 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "asian" : plTerm); ok717 ()
+   | `Atom a -> if a == "asian" || Stdlib.String.equal a "asian" then ok726 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "asian" : plTerm); ok726 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: asian *)
@@ -4919,7 +4965,7 @@ and p139_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c7 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c7_slow a0 a1 ctx cc alt in
   (* arg 1: european *)
-  let[@local] ok718 () =
+  let[@local] ok727 () =
   (* arg 2: restr *)
   (match pl_deref a1 with
    | `Atom a -> if a == "restr" || Stdlib.String.equal a "restr" then cc alt else plFail alt
@@ -4927,8 +4973,8 @@ and p139_c7 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "european" || Stdlib.String.equal a "european" then ok718 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "european" : plTerm); ok718 ()
+   | `Atom a -> if a == "european" || Stdlib.String.equal a "european" then ok727 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "european" : plTerm); ok727 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: european *)
@@ -4953,7 +4999,7 @@ and p139_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c8 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c8_slow a0 a1 ctx cc alt in
   (* arg 1: great *)
-  let[@local] ok719 () =
+  let[@local] ok728 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -4961,8 +5007,8 @@ and p139_c8 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "great" || Stdlib.String.equal a "great" then ok719 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "great" : plTerm); ok719 ()
+   | `Atom a -> if a == "great" || Stdlib.String.equal a "great" then ok728 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "great" : plTerm); ok728 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: great *)
@@ -4987,7 +5033,7 @@ and p139_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c9 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c9_slow a0 a1 ctx cc alt in
   (* arg 1: big *)
-  let[@local] ok720 () =
+  let[@local] ok729 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -4995,8 +5041,8 @@ and p139_c9 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "big" || Stdlib.String.equal a "big" then ok720 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "big" : plTerm); ok720 ()
+   | `Atom a -> if a == "big" || Stdlib.String.equal a "big" then ok729 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "big" : plTerm); ok729 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: big *)
@@ -5021,7 +5067,7 @@ and p139_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c10 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c10_slow a0 a1 ctx cc alt in
   (* arg 1: small *)
-  let[@local] ok721 () =
+  let[@local] ok730 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -5029,8 +5075,8 @@ and p139_c10 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "small" || Stdlib.String.equal a "small" then ok721 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "small" : plTerm); ok721 ()
+   | `Atom a -> if a == "small" || Stdlib.String.equal a "small" then ok730 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "small" : plTerm); ok730 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: small *)
@@ -5055,7 +5101,7 @@ and p139_c10_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c11 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c11_slow a0 a1 ctx cc alt in
   (* arg 1: large *)
-  let[@local] ok722 () =
+  let[@local] ok731 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -5063,8 +5109,8 @@ and p139_c11 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "large" || Stdlib.String.equal a "large" then ok722 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "large" : plTerm); ok722 ()
+   | `Atom a -> if a == "large" || Stdlib.String.equal a "large" then ok731 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "large" : plTerm); ok731 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: large *)
@@ -5089,7 +5135,7 @@ and p139_c11_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c12 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c12_slow a0 a1 ctx cc alt in
   (* arg 1: old *)
-  let[@local] ok723 () =
+  let[@local] ok732 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -5097,8 +5143,8 @@ and p139_c12 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "old" || Stdlib.String.equal a "old" then ok723 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "old" : plTerm); ok723 ()
+   | `Atom a -> if a == "old" || Stdlib.String.equal a "old" then ok732 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "old" : plTerm); ok732 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: old *)
@@ -5123,7 +5169,7 @@ and p139_c12_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c13 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c13_slow a0 a1 ctx cc alt in
   (* arg 1: new *)
-  let[@local] ok724 () =
+  let[@local] ok733 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -5131,8 +5177,8 @@ and p139_c13 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "new" || Stdlib.String.equal a "new" then ok724 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "new" : plTerm); ok724 ()
+   | `Atom a -> if a == "new" || Stdlib.String.equal a "new" then ok733 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "new" : plTerm); ok733 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: new *)
@@ -5157,7 +5203,7 @@ and p139_c13_slow a0 a1 (ctx:pl_context) cc alt =
 and p139_c14 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p139_c14_slow a0 a1 ctx cc alt in
   (* arg 1: populous *)
-  let[@local] ok725 () =
+  let[@local] ok734 () =
   (* arg 2: quant *)
   (match pl_deref a1 with
    | `Atom a -> if a == "quant" || Stdlib.String.equal a "quant" then cc alt else plFail alt
@@ -5165,8 +5211,8 @@ and p139_c14 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "populous" || Stdlib.String.equal a "populous" then ok725 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "populous" : plTerm); ok725 ()
+   | `Atom a -> if a == "populous" || Stdlib.String.equal a "populous" then ok734 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "populous" : plTerm); ok734 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: populous *)
@@ -5265,7 +5311,7 @@ let rec p144 a0 a1 (ctx:pl_context) cc alt =
 and p144_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p144_c0_slow a0 a1 ctx cc alt in
   (* arg 1: biggest *)
-  let[@local] ok772 () =
+  let[@local] ok783 () =
   (* arg 2: big *)
   (match pl_deref a1 with
    | `Atom a -> if a == "big" || Stdlib.String.equal a "big" then cc alt else plFail alt
@@ -5273,8 +5319,8 @@ and p144_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "biggest" || Stdlib.String.equal a "biggest" then ok772 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "biggest" : plTerm); ok772 ()
+   | `Atom a -> if a == "biggest" || Stdlib.String.equal a "biggest" then ok783 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "biggest" : plTerm); ok783 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: biggest *)
@@ -5299,7 +5345,7 @@ and p144_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p144_c1_slow a0 a1 ctx cc alt in
   (* arg 1: smallest *)
-  let[@local] ok773 () =
+  let[@local] ok784 () =
   (* arg 2: small *)
   (match pl_deref a1 with
    | `Atom a -> if a == "small" || Stdlib.String.equal a "small" then cc alt else plFail alt
@@ -5307,8 +5353,8 @@ and p144_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "smallest" || Stdlib.String.equal a "smallest" then ok773 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "smallest" : plTerm); ok773 ()
+   | `Atom a -> if a == "smallest" || Stdlib.String.equal a "smallest" then ok784 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "smallest" : plTerm); ok784 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: smallest *)
@@ -5333,7 +5379,7 @@ and p144_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p144_c2_slow a0 a1 ctx cc alt in
   (* arg 1: largest *)
-  let[@local] ok774 () =
+  let[@local] ok785 () =
   (* arg 2: large *)
   (match pl_deref a1 with
    | `Atom a -> if a == "large" || Stdlib.String.equal a "large" then cc alt else plFail alt
@@ -5341,8 +5387,8 @@ and p144_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "largest" || Stdlib.String.equal a "largest" then ok774 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "largest" : plTerm); ok774 ()
+   | `Atom a -> if a == "largest" || Stdlib.String.equal a "largest" then ok785 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "largest" : plTerm); ok785 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: largest *)
@@ -5367,7 +5413,7 @@ and p144_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p144_c3_slow a0 a1 ctx cc alt in
   (* arg 1: oldest *)
-  let[@local] ok775 () =
+  let[@local] ok786 () =
   (* arg 2: old *)
   (match pl_deref a1 with
    | `Atom a -> if a == "old" || Stdlib.String.equal a "old" then cc alt else plFail alt
@@ -5375,8 +5421,8 @@ and p144_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "oldest" || Stdlib.String.equal a "oldest" then ok775 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "oldest" : plTerm); ok775 ()
+   | `Atom a -> if a == "oldest" || Stdlib.String.equal a "oldest" then ok786 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "oldest" : plTerm); ok786 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: oldest *)
@@ -5401,7 +5447,7 @@ and p144_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p144_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p144_c4_slow a0 a1 ctx cc alt in
   (* arg 1: newest *)
-  let[@local] ok776 () =
+  let[@local] ok787 () =
   (* arg 2: new *)
   (match pl_deref a1 with
    | `Atom a -> if a == "new" || Stdlib.String.equal a "new" then cc alt else plFail alt
@@ -5409,8 +5455,8 @@ and p144_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "newest" || Stdlib.String.equal a "newest" then ok776 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "newest" : plTerm); ok776 ()
+   | `Atom a -> if a == "newest" || Stdlib.String.equal a "newest" then ok787 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "newest" : plTerm); ok787 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: newest *)
@@ -5507,8 +5553,8 @@ and p38_c0 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p38_c0_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: sup(most,V0) *)
   let st, v0 = match pl_deref a0 with
-    | `Compound2 ("sup", x308, v0) ->
-        (((Jit.match_atom x308 (`Atom "most" : plTerm) "most"), v0))
+    | `Compound2 ("sup", x314, v0) ->
+        (((Jit.match_atom x314 (`Atom "most" : plTerm) "most"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "sup" [| (`Atom "most" : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "sup" 2, Jit.nil) in
@@ -5733,7 +5779,7 @@ and p28_c0_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p28_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   let[@local] slow () = p28_c1_slow a0 a1 a2 a3 a4 ctx cc alt in
   (* arg 1: [] *)
-  let[@local] ok290 () =
+  let[@local] ok296 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V0 *)
@@ -5746,8 +5792,8 @@ and p28_c1 a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Nil _ -> ok290 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok290 ()
+   | `Nil _ -> ok296 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok296 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -5808,17 +5854,18 @@ and p28_c1_slow a0 a1 a2 a3 a4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p132 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p132_t2 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p132_t2 k684 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p132_t0 0 v a0 ctx cc alt
-  | #is_var -> p132_t1 0 a0 ctx cc alt
+  | `V _ as v -> p132_t0 k684 0 v a0 ctx cc alt
+  | #is_var -> p132_t1 k684 0 a0 ctx cc alt
   | `Atom s -> (match s with "area" -> p132_c10_k a0 ctx cc alt | "average" -> p132_c0_k a0 ctx cc alt | "capital" -> p132_c11_k a0 ctx cc alt | "city" -> p132_c12_k a0 ctx cc alt | "continent" -> p132_c13_k a0 ctx cc alt | "country" -> p132_c14_k a0 ctx cc alt | "degree" -> p132_c3_k a0 ctx cc alt | "ksqmile" -> p132_c5_k a0 ctx cc alt | "latitude" -> p132_c15_k a0 ctx cc alt | "longitude" -> p132_c16_k a0 ctx cc alt | "million" -> p132_c7_k a0 ctx cc alt | "number" -> p132_c24_k a0 ctx cc alt | "ocean" -> p132_c17_k a0 ctx cc alt | "person" -> p132_c18_k a0 ctx cc alt | "place" -> p132_c9_k a0 ctx cc alt | "population" -> p132_c19_k a0 ctx cc alt | "region" -> p132_c20_k a0 ctx cc alt | "river" -> p132_c21_k a0 ctx cc alt | "sea" -> p132_c22_k a0 ctx cc alt | "seamass" -> p132_c23_k a0 ctx cc alt | "sqmile" -> p132_c4_k a0 ctx cc alt | "sum" -> p132_c2_k a0 ctx cc alt | "thousand" -> p132_c6_k a0 ctx cc alt | "time" -> p132_c8_k a0 ctx cc alt | "total" -> p132_c1_k a0 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p132_t0 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p132_t0 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
+and p132_t0 (cands:int array) i v a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p132_t0 cands (i + 1) v a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "average" : plTerm); p132_c0_k a0 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "total" : plTerm); p132_c1_k a0 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "sum" : plTerm); p132_c2_k a0 ctx cc alt)
@@ -5843,10 +5890,12 @@ and p132_t0 i v a0 (ctx:pl_context) cc alt =
   | 21 -> (Jit.bind_plain v (`Atom "river" : plTerm); p132_c21_k a0 ctx cc alt)
   | 22 -> (Jit.bind_plain v (`Atom "sea" : plTerm); p132_c22_k a0 ctx cc alt)
   | 23 -> (Jit.bind_plain v (`Atom "seamass" : plTerm); p132_c23_k a0 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "number" : plTerm); p132_c24_k a0 ctx cc alt)
-and p132_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p132_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> (Jit.bind_plain v (`Atom "number" : plTerm); p132_c24_k a0 ctx cc alt)
+  | _ -> assert false
+and p132_t1 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p132_t1 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p132_c0 a0 ctx cc alt
   | 1 -> p132_c1 a0 ctx cc alt
   | 2 -> p132_c2 a0 ctx cc alt
@@ -5871,10 +5920,12 @@ and p132_t1 i a0 (ctx:pl_context) cc alt =
   | 21 -> p132_c21 a0 ctx cc alt
   | 22 -> p132_c22 a0 ctx cc alt
   | 23 -> p132_c23 a0 ctx cc alt
-  | _ -> p132_c24 a0 ctx cc alt
-and p132_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p132_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> p132_c24 a0 ctx cc alt
+  | _ -> assert false
+and p132_t2 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p132_t2 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p132_c0_slow a0 ctx cc alt
   | 1 -> p132_c1_slow a0 ctx cc alt
   | 2 -> p132_c2_slow a0 ctx cc alt
@@ -5899,7 +5950,8 @@ and p132_t2 i a0 (ctx:pl_context) cc alt =
   | 21 -> p132_c21_slow a0 ctx cc alt
   | 22 -> p132_c22_slow a0 ctx cc alt
   | 23 -> p132_c23_slow a0 ctx cc alt
-  | _ -> p132_c24_slow a0 ctx cc alt
+  | 24 -> p132_c24_slow a0 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  noun_sin(average). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -6434,17 +6486,20 @@ and p132_c24_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p53 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p53_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p53_t2 k361 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p53_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p53_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k360 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p53_t0 cands 0 v a0 a1 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k360 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p53_t1 cands 0 a0 a1 ctx cc alt)
   | `Atom s -> (match s with "areas" -> p53_c10_k a0 a1 ctx cc alt | "averages" -> p53_c0_k a0 a1 ctx cc alt | "capitals" -> p53_c11_k a0 a1 ctx cc alt | "cities" -> p53_c12_k a0 a1 ctx cc alt | "continents" -> p53_c13_k a0 a1 ctx cc alt | "countries" -> p53_c14_k a0 a1 ctx cc alt | "degrees" -> p53_c3_k a0 a1 ctx cc alt | "ksqmiles" -> p53_c5_k a0 a1 ctx cc alt | "latitudes" -> p53_c15_k a0 a1 ctx cc alt | "longitudes" -> p53_c16_k a0 a1 ctx cc alt | "million" -> p53_c6_k a0 a1 ctx cc alt | "numbers" -> p53_c25_k a0 a1 ctx cc alt | "oceans" -> p53_c17_k a0 a1 ctx cc alt | "people" -> p53_c19_k a0 a1 ctx cc alt | "persons" -> p53_c18_k a0 a1 ctx cc alt | "places" -> p53_c9_k a0 a1 ctx cc alt | "populations" -> p53_c20_k a0 a1 ctx cc alt | "regions" -> p53_c21_k a0 a1 ctx cc alt | "rivers" -> p53_c22_k a0 a1 ctx cc alt | "seamasses" -> p53_c24_k a0 a1 ctx cc alt | "seas" -> p53_c23_k a0 a1 ctx cc alt | "sqmiles" -> p53_c4_k a0 a1 ctx cc alt | "sums" -> p53_c2_k a0 a1 ctx cc alt | "thousand" -> p53_c7_k a0 a1 ctx cc alt | "times" -> p53_c8_k a0 a1 ctx cc alt | "totals" -> p53_c1_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p53_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 25 then plPushAlt (fun alt -> p53_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
+and p53_t0 (cands:int array) i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p53_t0 cands (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "averages" : plTerm); p53_c0_k a0 a1 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "totals" : plTerm); p53_c1_k a0 a1 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "sums" : plTerm); p53_c2_k a0 a1 ctx cc alt)
@@ -6470,10 +6525,12 @@ and p53_t0 i v a0 a1 (ctx:pl_context) cc alt =
   | 22 -> (Jit.bind_plain v (`Atom "rivers" : plTerm); p53_c22_k a0 a1 ctx cc alt)
   | 23 -> (Jit.bind_plain v (`Atom "seas" : plTerm); p53_c23_k a0 a1 ctx cc alt)
   | 24 -> (Jit.bind_plain v (`Atom "seamasses" : plTerm); p53_c24_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "numbers" : plTerm); p53_c25_k a0 a1 ctx cc alt)
-and p53_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 25 then plPushAlt (fun alt -> p53_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 25 -> (Jit.bind_plain v (`Atom "numbers" : plTerm); p53_c25_k a0 a1 ctx cc alt)
+  | _ -> assert false
+and p53_t1 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p53_t1 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p53_c0 a0 a1 ctx cc alt
   | 1 -> p53_c1 a0 a1 ctx cc alt
   | 2 -> p53_c2 a0 a1 ctx cc alt
@@ -6499,10 +6556,12 @@ and p53_t1 i a0 a1 (ctx:pl_context) cc alt =
   | 22 -> p53_c22 a0 a1 ctx cc alt
   | 23 -> p53_c23 a0 a1 ctx cc alt
   | 24 -> p53_c24 a0 a1 ctx cc alt
-  | _ -> p53_c25 a0 a1 ctx cc alt
-and p53_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 25 then plPushAlt (fun alt -> p53_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 25 -> p53_c25 a0 a1 ctx cc alt
+  | _ -> assert false
+and p53_t2 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p53_t2 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p53_c0_slow a0 a1 ctx cc alt
   | 1 -> p53_c1_slow a0 a1 ctx cc alt
   | 2 -> p53_c2_slow a0 a1 ctx cc alt
@@ -6528,14 +6587,15 @@ and p53_t2 i a0 a1 (ctx:pl_context) cc alt =
   | 22 -> p53_c22_slow a0 a1 ctx cc alt
   | 23 -> p53_c23_slow a0 a1 ctx cc alt
   | 24 -> p53_c24_slow a0 a1 ctx cc alt
-  | _ -> p53_c25_slow a0 a1 ctx cc alt
+  | 25 -> p53_c25_slow a0 a1 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  noun_plu(averages,average). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p53_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c0_slow a0 a1 ctx cc alt in
   (* arg 1: averages *)
-  let[@local] ok328 () =
+  let[@local] ok334 () =
   (* arg 2: average *)
   (match pl_deref a1 with
    | `Atom a -> if a == "average" || Stdlib.String.equal a "average" then cc alt else plFail alt
@@ -6543,8 +6603,8 @@ and p53_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "averages" || Stdlib.String.equal a "averages" then ok328 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "averages" : plTerm); ok328 ()
+   | `Atom a -> if a == "averages" || Stdlib.String.equal a "averages" then ok334 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "averages" : plTerm); ok334 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: averages *)
@@ -6569,7 +6629,7 @@ and p53_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c1_slow a0 a1 ctx cc alt in
   (* arg 1: totals *)
-  let[@local] ok329 () =
+  let[@local] ok335 () =
   (* arg 2: total *)
   (match pl_deref a1 with
    | `Atom a -> if a == "total" || Stdlib.String.equal a "total" then cc alt else plFail alt
@@ -6577,8 +6637,8 @@ and p53_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "totals" || Stdlib.String.equal a "totals" then ok329 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "totals" : plTerm); ok329 ()
+   | `Atom a -> if a == "totals" || Stdlib.String.equal a "totals" then ok335 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "totals" : plTerm); ok335 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: totals *)
@@ -6603,7 +6663,7 @@ and p53_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c2_slow a0 a1 ctx cc alt in
   (* arg 1: sums *)
-  let[@local] ok330 () =
+  let[@local] ok336 () =
   (* arg 2: sum *)
   (match pl_deref a1 with
    | `Atom a -> if a == "sum" || Stdlib.String.equal a "sum" then cc alt else plFail alt
@@ -6611,8 +6671,8 @@ and p53_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "sums" || Stdlib.String.equal a "sums" then ok330 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sums" : plTerm); ok330 ()
+   | `Atom a -> if a == "sums" || Stdlib.String.equal a "sums" then ok336 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sums" : plTerm); ok336 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: sums *)
@@ -6637,7 +6697,7 @@ and p53_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c3_slow a0 a1 ctx cc alt in
   (* arg 1: degrees *)
-  let[@local] ok331 () =
+  let[@local] ok337 () =
   (* arg 2: degree *)
   (match pl_deref a1 with
    | `Atom a -> if a == "degree" || Stdlib.String.equal a "degree" then cc alt else plFail alt
@@ -6645,8 +6705,8 @@ and p53_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "degrees" || Stdlib.String.equal a "degrees" then ok331 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "degrees" : plTerm); ok331 ()
+   | `Atom a -> if a == "degrees" || Stdlib.String.equal a "degrees" then ok337 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "degrees" : plTerm); ok337 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: degrees *)
@@ -6671,7 +6731,7 @@ and p53_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c4_slow a0 a1 ctx cc alt in
   (* arg 1: sqmiles *)
-  let[@local] ok332 () =
+  let[@local] ok338 () =
   (* arg 2: sqmile *)
   (match pl_deref a1 with
    | `Atom a -> if a == "sqmile" || Stdlib.String.equal a "sqmile" then cc alt else plFail alt
@@ -6679,8 +6739,8 @@ and p53_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "sqmiles" || Stdlib.String.equal a "sqmiles" then ok332 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "sqmiles" : plTerm); ok332 ()
+   | `Atom a -> if a == "sqmiles" || Stdlib.String.equal a "sqmiles" then ok338 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "sqmiles" : plTerm); ok338 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: sqmiles *)
@@ -6705,7 +6765,7 @@ and p53_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c5_slow a0 a1 ctx cc alt in
   (* arg 1: ksqmiles *)
-  let[@local] ok333 () =
+  let[@local] ok339 () =
   (* arg 2: ksqmile *)
   (match pl_deref a1 with
    | `Atom a -> if a == "ksqmile" || Stdlib.String.equal a "ksqmile" then cc alt else plFail alt
@@ -6713,8 +6773,8 @@ and p53_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ksqmiles" || Stdlib.String.equal a "ksqmiles" then ok333 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ksqmiles" : plTerm); ok333 ()
+   | `Atom a -> if a == "ksqmiles" || Stdlib.String.equal a "ksqmiles" then ok339 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ksqmiles" : plTerm); ok339 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ksqmiles *)
@@ -6739,7 +6799,7 @@ and p53_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c6_slow a0 a1 ctx cc alt in
   (* arg 1: million *)
-  let[@local] ok334 () =
+  let[@local] ok340 () =
   (* arg 2: million *)
   (match pl_deref a1 with
    | `Atom a -> if a == "million" || Stdlib.String.equal a "million" then cc alt else plFail alt
@@ -6747,8 +6807,8 @@ and p53_c6 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "million" || Stdlib.String.equal a "million" then ok334 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "million" : plTerm); ok334 ()
+   | `Atom a -> if a == "million" || Stdlib.String.equal a "million" then ok340 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "million" : plTerm); ok340 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: million *)
@@ -6773,7 +6833,7 @@ and p53_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c7 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c7_slow a0 a1 ctx cc alt in
   (* arg 1: thousand *)
-  let[@local] ok335 () =
+  let[@local] ok341 () =
   (* arg 2: thousand *)
   (match pl_deref a1 with
    | `Atom a -> if a == "thousand" || Stdlib.String.equal a "thousand" then cc alt else plFail alt
@@ -6781,8 +6841,8 @@ and p53_c7 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "thousand" || Stdlib.String.equal a "thousand" then ok335 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "thousand" : plTerm); ok335 ()
+   | `Atom a -> if a == "thousand" || Stdlib.String.equal a "thousand" then ok341 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "thousand" : plTerm); ok341 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: thousand *)
@@ -6807,7 +6867,7 @@ and p53_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c8 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c8_slow a0 a1 ctx cc alt in
   (* arg 1: times *)
-  let[@local] ok336 () =
+  let[@local] ok342 () =
   (* arg 2: time *)
   (match pl_deref a1 with
    | `Atom a -> if a == "time" || Stdlib.String.equal a "time" then cc alt else plFail alt
@@ -6815,8 +6875,8 @@ and p53_c8 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "times" || Stdlib.String.equal a "times" then ok336 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "times" : plTerm); ok336 ()
+   | `Atom a -> if a == "times" || Stdlib.String.equal a "times" then ok342 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "times" : plTerm); ok342 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: times *)
@@ -6841,7 +6901,7 @@ and p53_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c9 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c9_slow a0 a1 ctx cc alt in
   (* arg 1: places *)
-  let[@local] ok337 () =
+  let[@local] ok343 () =
   (* arg 2: place *)
   (match pl_deref a1 with
    | `Atom a -> if a == "place" || Stdlib.String.equal a "place" then cc alt else plFail alt
@@ -6849,8 +6909,8 @@ and p53_c9 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "places" || Stdlib.String.equal a "places" then ok337 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "places" : plTerm); ok337 ()
+   | `Atom a -> if a == "places" || Stdlib.String.equal a "places" then ok343 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "places" : plTerm); ok343 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: places *)
@@ -6875,7 +6935,7 @@ and p53_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c10 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c10_slow a0 a1 ctx cc alt in
   (* arg 1: areas *)
-  let[@local] ok338 () =
+  let[@local] ok344 () =
   (* arg 2: area *)
   (match pl_deref a1 with
    | `Atom a -> if a == "area" || Stdlib.String.equal a "area" then cc alt else plFail alt
@@ -6883,8 +6943,8 @@ and p53_c10 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "areas" || Stdlib.String.equal a "areas" then ok338 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "areas" : plTerm); ok338 ()
+   | `Atom a -> if a == "areas" || Stdlib.String.equal a "areas" then ok344 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "areas" : plTerm); ok344 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: areas *)
@@ -6909,7 +6969,7 @@ and p53_c10_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c11 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c11_slow a0 a1 ctx cc alt in
   (* arg 1: capitals *)
-  let[@local] ok339 () =
+  let[@local] ok345 () =
   (* arg 2: capital *)
   (match pl_deref a1 with
    | `Atom a -> if a == "capital" || Stdlib.String.equal a "capital" then cc alt else plFail alt
@@ -6917,8 +6977,8 @@ and p53_c11 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "capitals" || Stdlib.String.equal a "capitals" then ok339 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "capitals" : plTerm); ok339 ()
+   | `Atom a -> if a == "capitals" || Stdlib.String.equal a "capitals" then ok345 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "capitals" : plTerm); ok345 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: capitals *)
@@ -6943,7 +7003,7 @@ and p53_c11_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c12 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c12_slow a0 a1 ctx cc alt in
   (* arg 1: cities *)
-  let[@local] ok340 () =
+  let[@local] ok346 () =
   (* arg 2: city *)
   (match pl_deref a1 with
    | `Atom a -> if a == "city" || Stdlib.String.equal a "city" then cc alt else plFail alt
@@ -6951,8 +7011,8 @@ and p53_c12 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "cities" || Stdlib.String.equal a "cities" then ok340 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "cities" : plTerm); ok340 ()
+   | `Atom a -> if a == "cities" || Stdlib.String.equal a "cities" then ok346 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "cities" : plTerm); ok346 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: cities *)
@@ -6977,7 +7037,7 @@ and p53_c12_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c13 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c13_slow a0 a1 ctx cc alt in
   (* arg 1: continents *)
-  let[@local] ok341 () =
+  let[@local] ok347 () =
   (* arg 2: continent *)
   (match pl_deref a1 with
    | `Atom a -> if a == "continent" || Stdlib.String.equal a "continent" then cc alt else plFail alt
@@ -6985,8 +7045,8 @@ and p53_c13 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "continents" || Stdlib.String.equal a "continents" then ok341 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "continents" : plTerm); ok341 ()
+   | `Atom a -> if a == "continents" || Stdlib.String.equal a "continents" then ok347 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "continents" : plTerm); ok347 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: continents *)
@@ -7011,7 +7071,7 @@ and p53_c13_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c14 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c14_slow a0 a1 ctx cc alt in
   (* arg 1: countries *)
-  let[@local] ok342 () =
+  let[@local] ok348 () =
   (* arg 2: country *)
   (match pl_deref a1 with
    | `Atom a -> if a == "country" || Stdlib.String.equal a "country" then cc alt else plFail alt
@@ -7019,8 +7079,8 @@ and p53_c14 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "countries" || Stdlib.String.equal a "countries" then ok342 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "countries" : plTerm); ok342 ()
+   | `Atom a -> if a == "countries" || Stdlib.String.equal a "countries" then ok348 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "countries" : plTerm); ok348 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: countries *)
@@ -7045,7 +7105,7 @@ and p53_c14_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c15 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c15_slow a0 a1 ctx cc alt in
   (* arg 1: latitudes *)
-  let[@local] ok343 () =
+  let[@local] ok349 () =
   (* arg 2: latitude *)
   (match pl_deref a1 with
    | `Atom a -> if a == "latitude" || Stdlib.String.equal a "latitude" then cc alt else plFail alt
@@ -7053,8 +7113,8 @@ and p53_c15 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "latitudes" || Stdlib.String.equal a "latitudes" then ok343 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "latitudes" : plTerm); ok343 ()
+   | `Atom a -> if a == "latitudes" || Stdlib.String.equal a "latitudes" then ok349 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "latitudes" : plTerm); ok349 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: latitudes *)
@@ -7079,7 +7139,7 @@ and p53_c15_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c16 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c16_slow a0 a1 ctx cc alt in
   (* arg 1: longitudes *)
-  let[@local] ok344 () =
+  let[@local] ok350 () =
   (* arg 2: longitude *)
   (match pl_deref a1 with
    | `Atom a -> if a == "longitude" || Stdlib.String.equal a "longitude" then cc alt else plFail alt
@@ -7087,8 +7147,8 @@ and p53_c16 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "longitudes" || Stdlib.String.equal a "longitudes" then ok344 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "longitudes" : plTerm); ok344 ()
+   | `Atom a -> if a == "longitudes" || Stdlib.String.equal a "longitudes" then ok350 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "longitudes" : plTerm); ok350 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: longitudes *)
@@ -7113,7 +7173,7 @@ and p53_c16_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c17 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c17_slow a0 a1 ctx cc alt in
   (* arg 1: oceans *)
-  let[@local] ok345 () =
+  let[@local] ok351 () =
   (* arg 2: ocean *)
   (match pl_deref a1 with
    | `Atom a -> if a == "ocean" || Stdlib.String.equal a "ocean" then cc alt else plFail alt
@@ -7121,8 +7181,8 @@ and p53_c17 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "oceans" || Stdlib.String.equal a "oceans" then ok345 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "oceans" : plTerm); ok345 ()
+   | `Atom a -> if a == "oceans" || Stdlib.String.equal a "oceans" then ok351 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "oceans" : plTerm); ok351 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: oceans *)
@@ -7147,7 +7207,7 @@ and p53_c17_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c18 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c18_slow a0 a1 ctx cc alt in
   (* arg 1: persons *)
-  let[@local] ok346 () =
+  let[@local] ok352 () =
   (* arg 2: person *)
   (match pl_deref a1 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -7155,8 +7215,8 @@ and p53_c18 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "persons" || Stdlib.String.equal a "persons" then ok346 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "persons" : plTerm); ok346 ()
+   | `Atom a -> if a == "persons" || Stdlib.String.equal a "persons" then ok352 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "persons" : plTerm); ok352 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: persons *)
@@ -7181,7 +7241,7 @@ and p53_c18_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c19 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c19_slow a0 a1 ctx cc alt in
   (* arg 1: people *)
-  let[@local] ok347 () =
+  let[@local] ok353 () =
   (* arg 2: person *)
   (match pl_deref a1 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -7189,8 +7249,8 @@ and p53_c19 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "people" || Stdlib.String.equal a "people" then ok347 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "people" : plTerm); ok347 ()
+   | `Atom a -> if a == "people" || Stdlib.String.equal a "people" then ok353 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "people" : plTerm); ok353 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: people *)
@@ -7215,7 +7275,7 @@ and p53_c19_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c20 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c20_slow a0 a1 ctx cc alt in
   (* arg 1: populations *)
-  let[@local] ok348 () =
+  let[@local] ok354 () =
   (* arg 2: population *)
   (match pl_deref a1 with
    | `Atom a -> if a == "population" || Stdlib.String.equal a "population" then cc alt else plFail alt
@@ -7223,8 +7283,8 @@ and p53_c20 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "populations" || Stdlib.String.equal a "populations" then ok348 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "populations" : plTerm); ok348 ()
+   | `Atom a -> if a == "populations" || Stdlib.String.equal a "populations" then ok354 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "populations" : plTerm); ok354 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: populations *)
@@ -7249,7 +7309,7 @@ and p53_c20_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c21 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c21_slow a0 a1 ctx cc alt in
   (* arg 1: regions *)
-  let[@local] ok349 () =
+  let[@local] ok355 () =
   (* arg 2: region *)
   (match pl_deref a1 with
    | `Atom a -> if a == "region" || Stdlib.String.equal a "region" then cc alt else plFail alt
@@ -7257,8 +7317,8 @@ and p53_c21 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "regions" || Stdlib.String.equal a "regions" then ok349 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "regions" : plTerm); ok349 ()
+   | `Atom a -> if a == "regions" || Stdlib.String.equal a "regions" then ok355 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "regions" : plTerm); ok355 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: regions *)
@@ -7283,7 +7343,7 @@ and p53_c21_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c22 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c22_slow a0 a1 ctx cc alt in
   (* arg 1: rivers *)
-  let[@local] ok350 () =
+  let[@local] ok356 () =
   (* arg 2: river *)
   (match pl_deref a1 with
    | `Atom a -> if a == "river" || Stdlib.String.equal a "river" then cc alt else plFail alt
@@ -7291,8 +7351,8 @@ and p53_c22 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "rivers" || Stdlib.String.equal a "rivers" then ok350 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "rivers" : plTerm); ok350 ()
+   | `Atom a -> if a == "rivers" || Stdlib.String.equal a "rivers" then ok356 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "rivers" : plTerm); ok356 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: rivers *)
@@ -7317,7 +7377,7 @@ and p53_c22_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c23 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c23_slow a0 a1 ctx cc alt in
   (* arg 1: seas *)
-  let[@local] ok351 () =
+  let[@local] ok357 () =
   (* arg 2: sea *)
   (match pl_deref a1 with
    | `Atom a -> if a == "sea" || Stdlib.String.equal a "sea" then cc alt else plFail alt
@@ -7325,8 +7385,8 @@ and p53_c23 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "seas" || Stdlib.String.equal a "seas" then ok351 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "seas" : plTerm); ok351 ()
+   | `Atom a -> if a == "seas" || Stdlib.String.equal a "seas" then ok357 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "seas" : plTerm); ok357 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: seas *)
@@ -7351,7 +7411,7 @@ and p53_c23_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c24 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c24_slow a0 a1 ctx cc alt in
   (* arg 1: seamasses *)
-  let[@local] ok352 () =
+  let[@local] ok358 () =
   (* arg 2: seamass *)
   (match pl_deref a1 with
    | `Atom a -> if a == "seamass" || Stdlib.String.equal a "seamass" then cc alt else plFail alt
@@ -7359,8 +7419,8 @@ and p53_c24 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "seamasses" || Stdlib.String.equal a "seamasses" then ok352 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "seamasses" : plTerm); ok352 ()
+   | `Atom a -> if a == "seamasses" || Stdlib.String.equal a "seamasses" then ok358 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "seamasses" : plTerm); ok358 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: seamasses *)
@@ -7385,7 +7445,7 @@ and p53_c24_slow a0 a1 (ctx:pl_context) cc alt =
 and p53_c25 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p53_c25_slow a0 a1 ctx cc alt in
   (* arg 1: numbers *)
-  let[@local] ok353 () =
+  let[@local] ok359 () =
   (* arg 2: number *)
   (match pl_deref a1 with
    | `Atom a -> if a == "number" || Stdlib.String.equal a "number" then cc alt else plFail alt
@@ -7393,8 +7453,8 @@ and p53_c25 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "numbers" || Stdlib.String.equal a "numbers" then ok353 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "numbers" : plTerm); ok353 ()
+   | `Atom a -> if a == "numbers" || Stdlib.String.equal a "numbers" then ok359 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "numbers" : plTerm); ok359 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: numbers *)
@@ -7493,20 +7553,20 @@ and p120_c1_body v0 (ctx:pl_context) cc alt =
 and p120_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p120_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: proportion *)
-  let[@local] ok660 () =
+  let[@local] ok668 () =
   (* arg 2: proportion *)
-  let[@local] ok659 () =
+  let[@local] ok667 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok659 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok659 ()
+   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok667 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok667 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok660 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok660 ()
+   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok668 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok668 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: proportion *)
@@ -7514,13 +7574,13 @@ and p120_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p120_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 2: proportion *)
-  let[@local] ok661 () =
+  let[@local] ok669 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok661 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok661 ()
+   | `Atom a -> if a == "proportion" || Stdlib.String.equal a "proportion" then ok669 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "proportion" : plTerm); ok669 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7537,20 +7597,20 @@ and p120_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p120_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p120_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 1: percentage *)
-  let[@local] ok663 () =
+  let[@local] ok671 () =
   (* arg 2: percentage *)
-  let[@local] ok662 () =
+  let[@local] ok670 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok662 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok662 ()
+   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok670 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok670 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok663 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok663 ()
+   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok671 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok671 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: percentage *)
@@ -7558,13 +7618,13 @@ and p120_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p120_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 2: percentage *)
-  let[@local] ok664 () =
+  let[@local] ok672 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok664 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok664 ()
+   | `Atom a -> if a == "percentage" || Stdlib.String.equal a "percentage" then ok672 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "percentage" : plTerm); ok672 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7650,11 +7710,11 @@ let rec p87 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: my *)
-  let[@local] ok509 () =
+  let[@local] ok517 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  let[@local] ok508 () =
+  let[@local] ok516 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7662,13 +7722,13 @@ and p87_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok508 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok508 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok516 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok516 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "my" || Stdlib.String.equal a "my" then ok509 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "my" : plTerm); ok509 ()
+   | `Atom a -> if a == "my" || Stdlib.String.equal a "my" then ok517 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "my" : plTerm); ok517 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: my *)
@@ -7678,7 +7738,7 @@ and p87_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  let[@local] ok510 () =
+  let[@local] ok518 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7686,8 +7746,8 @@ and p87_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok510 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok510 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok518 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok518 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7705,22 +7765,22 @@ and p87_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c1_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: your *)
-  let[@local] ok512 () =
+  let[@local] ok520 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  let[@local] ok511 () =
+  let[@local] ok519 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   cc alt in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (2)) then ok511 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok511 ()
+   | `Int y -> if y == (Z.of_int (2)) then ok519 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok519 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "your" || Stdlib.String.equal a "your" then ok512 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "your" : plTerm); ok512 ()
+   | `Atom a -> if a == "your" || Stdlib.String.equal a "your" then ok520 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "your" : plTerm); ok520 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: your *)
@@ -7730,13 +7790,13 @@ and p87_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 2 *)
-  let[@local] ok513 () =
+  let[@local] ok521 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   cc alt in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (2)) then ok513 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok513 ()
+   | `Int y -> if y == (Z.of_int (2)) then ok521 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (2)) : plTerm); ok521 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7754,11 +7814,11 @@ and p87_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c2_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: his *)
-  let[@local] ok516 () =
+  let[@local] ok524 () =
   (* arg 2: masc *)
-  let[@local] ok515 () =
+  let[@local] ok523 () =
   (* arg 3: 3 *)
-  let[@local] ok514 () =
+  let[@local] ok522 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7766,18 +7826,18 @@ and p87_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok514 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok514 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok522 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok522 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok515 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok515 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok523 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok523 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "his" || Stdlib.String.equal a "his" then ok516 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "his" : plTerm); ok516 ()
+   | `Atom a -> if a == "his" || Stdlib.String.equal a "his" then ok524 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "his" : plTerm); ok524 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: his *)
@@ -7785,9 +7845,9 @@ and p87_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p87_c2_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: masc *)
-  let[@local] ok518 () =
+  let[@local] ok526 () =
   (* arg 3: 3 *)
-  let[@local] ok517 () =
+  let[@local] ok525 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7795,13 +7855,13 @@ and p87_c2_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok517 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok517 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok525 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok525 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok518 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok518 ()
+   | `Atom a -> if a == "masc" || Stdlib.String.equal a "masc" then ok526 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "masc" : plTerm); ok526 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7818,11 +7878,11 @@ and p87_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c3_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: her *)
-  let[@local] ok521 () =
+  let[@local] ok529 () =
   (* arg 2: fem *)
-  let[@local] ok520 () =
+  let[@local] ok528 () =
   (* arg 3: 3 *)
-  let[@local] ok519 () =
+  let[@local] ok527 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7830,18 +7890,18 @@ and p87_c3 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok519 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok519 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok527 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok527 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok520 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok520 ()
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok528 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok528 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "her" || Stdlib.String.equal a "her" then ok521 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "her" : plTerm); ok521 ()
+   | `Atom a -> if a == "her" || Stdlib.String.equal a "her" then ok529 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "her" : plTerm); ok529 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: her *)
@@ -7849,9 +7909,9 @@ and p87_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p87_c3_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: fem *)
-  let[@local] ok523 () =
+  let[@local] ok531 () =
   (* arg 3: 3 *)
-  let[@local] ok522 () =
+  let[@local] ok530 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7859,13 +7919,13 @@ and p87_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok522 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok522 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok530 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok530 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok523 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok523 ()
+   | `Atom a -> if a == "fem" || Stdlib.String.equal a "fem" then ok531 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "fem" : plTerm); ok531 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7882,11 +7942,11 @@ and p87_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c4_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: its *)
-  let[@local] ok526 () =
+  let[@local] ok534 () =
   (* arg 2: neut *)
-  let[@local] ok525 () =
+  let[@local] ok533 () =
   (* arg 3: 3 *)
-  let[@local] ok524 () =
+  let[@local] ok532 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7894,18 +7954,18 @@ and p87_c4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok524 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok524 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok532 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok532 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok525 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok525 ()
+   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok533 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok533 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "its" || Stdlib.String.equal a "its" then ok526 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "its" : plTerm); ok526 ()
+   | `Atom a -> if a == "its" || Stdlib.String.equal a "its" then ok534 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "its" : plTerm); ok534 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: its *)
@@ -7913,9 +7973,9 @@ and p87_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p87_c4_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 2: neut *)
-  let[@local] ok528 () =
+  let[@local] ok536 () =
   (* arg 3: 3 *)
-  let[@local] ok527 () =
+  let[@local] ok535 () =
   (* arg 4: sin *)
   (match pl_deref a3 with
    | `Atom a -> if a == "sin" || Stdlib.String.equal a "sin" then cc alt else plFail alt
@@ -7923,13 +7983,13 @@ and p87_c4_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok527 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok527 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok535 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok535 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok528 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok528 ()
+   | `Atom a -> if a == "neut" || Stdlib.String.equal a "neut" then ok536 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neut" : plTerm); ok536 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -7946,11 +8006,11 @@ and p87_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c5_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: our *)
-  let[@local] ok530 () =
+  let[@local] ok538 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  let[@local] ok529 () =
+  let[@local] ok537 () =
   (* arg 4: plu *)
   (match pl_deref a3 with
    | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then cc alt else plFail alt
@@ -7958,13 +8018,13 @@ and p87_c5 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok529 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok529 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok537 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok537 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "our" || Stdlib.String.equal a "our" then ok530 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "our" : plTerm); ok530 ()
+   | `Atom a -> if a == "our" || Stdlib.String.equal a "our" then ok538 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "our" : plTerm); ok538 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: our *)
@@ -7974,7 +8034,7 @@ and p87_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 1 *)
-  let[@local] ok531 () =
+  let[@local] ok539 () =
   (* arg 4: plu *)
   (match pl_deref a3 with
    | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then cc alt else plFail alt
@@ -7982,8 +8042,8 @@ and p87_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (1)) then ok531 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok531 ()
+   | `Int y -> if y == (Z.of_int (1)) then ok539 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (1)) : plTerm); ok539 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8001,11 +8061,11 @@ and p87_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p87_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p87_c6_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: their *)
-  let[@local] ok533 () =
+  let[@local] ok541 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  let[@local] ok532 () =
+  let[@local] ok540 () =
   (* arg 4: plu *)
   (match pl_deref a3 with
    | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then cc alt else plFail alt
@@ -8013,13 +8073,13 @@ and p87_c6 a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok532 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok532 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok540 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok540 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "their" || Stdlib.String.equal a "their" then ok533 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "their" : plTerm); ok533 ()
+   | `Atom a -> if a == "their" || Stdlib.String.equal a "their" then ok541 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "their" : plTerm); ok541 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: their *)
@@ -8029,7 +8089,7 @@ and p87_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: 3 *)
-  let[@local] ok534 () =
+  let[@local] ok542 () =
   (* arg 4: plu *)
   (match pl_deref a3 with
    | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then cc alt else plFail alt
@@ -8037,8 +8097,8 @@ and p87_c6_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Int y -> if y == (Z.of_int (3)) then ok534 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok534 ()
+   | `Int y -> if y == (Z.of_int (3)) then ok542 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (3)) : plTerm); ok542 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8269,65 +8329,22 @@ and p72_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p61 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p61_t2 0 a0 a1 a2 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p61_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c7_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c8_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c9_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c10_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p61_t0 0 v a0 a1 a2 ctx cc alt
-  | #is_var -> p61_t1 0 a0 a1 a2 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "nothing" : plTerm); p61_c10_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "nobody" : plTerm); p61_c9_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "anything" : plTerm); p61_c8_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "anyone" : plTerm); p61_c7_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "anybody" : plTerm); p61_c6_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "something" : plTerm); p61_c5_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "someone" : plTerm); p61_c4_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "somebody" : plTerm); p61_c3_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "everything" : plTerm); p61_c2_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "everyone" : plTerm); p61_c1_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "everybody" : plTerm); p61_c0_k a0 a1 a2 ctx cc alt)
+  | #is_var -> p61_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c7 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c8 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c9 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p61_c10 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "anybody" -> p61_c6_k a0 a1 a2 ctx cc alt | "anyone" -> p61_c7_k a0 a1 a2 ctx cc alt | "anything" -> p61_c8_k a0 a1 a2 ctx cc alt | "everybody" -> p61_c0_k a0 a1 a2 ctx cc alt | "everyone" -> p61_c1_k a0 a1 a2 ctx cc alt | "everything" -> p61_c2_k a0 a1 a2 ctx cc alt | "nobody" -> p61_c9_k a0 a1 a2 ctx cc alt | "nothing" -> p61_c10_k a0 a1 a2 ctx cc alt | "somebody" -> p61_c3_k a0 a1 a2 ctx cc alt | "someone" -> p61_c4_k a0 a1 a2 ctx cc alt | "something" -> p61_c5_k a0 a1 a2 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p61_t0 i v a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p61_t0 (i + 1) v a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "everybody" : plTerm); p61_c0_k a0 a1 a2 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "everyone" : plTerm); p61_c1_k a0 a1 a2 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "everything" : plTerm); p61_c2_k a0 a1 a2 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "somebody" : plTerm); p61_c3_k a0 a1 a2 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "someone" : plTerm); p61_c4_k a0 a1 a2 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "something" : plTerm); p61_c5_k a0 a1 a2 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "anybody" : plTerm); p61_c6_k a0 a1 a2 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "anyone" : plTerm); p61_c7_k a0 a1 a2 ctx cc alt)
-  | 8 -> (Jit.bind_plain v (`Atom "anything" : plTerm); p61_c8_k a0 a1 a2 ctx cc alt)
-  | 9 -> (Jit.bind_plain v (`Atom "nobody" : plTerm); p61_c9_k a0 a1 a2 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "nothing" : plTerm); p61_c10_k a0 a1 a2 ctx cc alt)
-and p61_t1 i a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p61_t1 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p61_c0 a0 a1 a2 ctx cc alt
-  | 1 -> p61_c1 a0 a1 a2 ctx cc alt
-  | 2 -> p61_c2 a0 a1 a2 ctx cc alt
-  | 3 -> p61_c3 a0 a1 a2 ctx cc alt
-  | 4 -> p61_c4 a0 a1 a2 ctx cc alt
-  | 5 -> p61_c5 a0 a1 a2 ctx cc alt
-  | 6 -> p61_c6 a0 a1 a2 ctx cc alt
-  | 7 -> p61_c7 a0 a1 a2 ctx cc alt
-  | 8 -> p61_c8 a0 a1 a2 ctx cc alt
-  | 9 -> p61_c9 a0 a1 a2 ctx cc alt
-  | _ -> p61_c10 a0 a1 a2 ctx cc alt
-and p61_t2 i a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p61_t2 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p61_c0_slow a0 a1 a2 ctx cc alt
-  | 1 -> p61_c1_slow a0 a1 a2 ctx cc alt
-  | 2 -> p61_c2_slow a0 a1 a2 ctx cc alt
-  | 3 -> p61_c3_slow a0 a1 a2 ctx cc alt
-  | 4 -> p61_c4_slow a0 a1 a2 ctx cc alt
-  | 5 -> p61_c5_slow a0 a1 a2 ctx cc alt
-  | 6 -> p61_c6_slow a0 a1 a2 ctx cc alt
-  | 7 -> p61_c7_slow a0 a1 a2 ctx cc alt
-  | 8 -> p61_c8_slow a0 a1 a2 ctx cc alt
-  | 9 -> p61_c9_slow a0 a1 a2 ctx cc alt
-  | _ -> p61_c10_slow a0 a1 a2 ctx cc alt
 
 (* clause 0:  quantifier_pron(everybody,every,person). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p61_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: everybody *)
-  let[@local] ok368 () =
+  let[@local] ok376 () =
   (* arg 2: every *)
-  let[@local] ok367 () =
+  let[@local] ok375 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8335,13 +8352,13 @@ and p61_c0 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok367 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok367 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok375 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok375 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "everybody" || Stdlib.String.equal a "everybody" then ok368 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "everybody" : plTerm); ok368 ()
+   | `Atom a -> if a == "everybody" || Stdlib.String.equal a "everybody" then ok376 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "everybody" : plTerm); ok376 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: everybody *)
@@ -8349,7 +8366,7 @@ and p61_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 2: every *)
-  let[@local] ok369 () =
+  let[@local] ok377 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8357,8 +8374,8 @@ and p61_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok369 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok369 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok377 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok377 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8374,9 +8391,9 @@ and p61_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 1: everyone *)
-  let[@local] ok371 () =
+  let[@local] ok379 () =
   (* arg 2: every *)
-  let[@local] ok370 () =
+  let[@local] ok378 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8384,13 +8401,13 @@ and p61_c1 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok370 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok370 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok378 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok378 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "everyone" || Stdlib.String.equal a "everyone" then ok371 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "everyone" : plTerm); ok371 ()
+   | `Atom a -> if a == "everyone" || Stdlib.String.equal a "everyone" then ok379 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "everyone" : plTerm); ok379 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: everyone *)
@@ -8398,7 +8415,7 @@ and p61_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 2: every *)
-  let[@local] ok372 () =
+  let[@local] ok380 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8406,8 +8423,8 @@ and p61_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok372 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok372 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok380 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok380 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8423,9 +8440,9 @@ and p61_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: everything *)
-  let[@local] ok374 () =
+  let[@local] ok382 () =
   (* arg 2: every *)
-  let[@local] ok373 () =
+  let[@local] ok381 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8433,13 +8450,13 @@ and p61_c2 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok373 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok373 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok381 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok381 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "everything" || Stdlib.String.equal a "everything" then ok374 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "everything" : plTerm); ok374 ()
+   | `Atom a -> if a == "everything" || Stdlib.String.equal a "everything" then ok382 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "everything" : plTerm); ok382 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: everything *)
@@ -8447,7 +8464,7 @@ and p61_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 2: every *)
-  let[@local] ok375 () =
+  let[@local] ok383 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8455,8 +8472,8 @@ and p61_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok375 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok375 ()
+   | `Atom a -> if a == "every" || Stdlib.String.equal a "every" then ok383 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "every" : plTerm); ok383 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8472,9 +8489,9 @@ and p61_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 1: somebody *)
-  let[@local] ok377 () =
+  let[@local] ok385 () =
   (* arg 2: some *)
-  let[@local] ok376 () =
+  let[@local] ok384 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8482,13 +8499,13 @@ and p61_c3 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok376 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok376 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok384 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok384 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "somebody" || Stdlib.String.equal a "somebody" then ok377 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "somebody" : plTerm); ok377 ()
+   | `Atom a -> if a == "somebody" || Stdlib.String.equal a "somebody" then ok385 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "somebody" : plTerm); ok385 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: somebody *)
@@ -8496,7 +8513,7 @@ and p61_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 2: some *)
-  let[@local] ok378 () =
+  let[@local] ok386 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8504,8 +8521,8 @@ and p61_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok378 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok378 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok386 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok386 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8521,9 +8538,9 @@ and p61_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c4_slow a0 a1 a2 ctx cc alt in
   (* arg 1: someone *)
-  let[@local] ok380 () =
+  let[@local] ok388 () =
   (* arg 2: some *)
-  let[@local] ok379 () =
+  let[@local] ok387 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8531,13 +8548,13 @@ and p61_c4 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok379 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok379 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok387 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok387 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "someone" || Stdlib.String.equal a "someone" then ok380 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "someone" : plTerm); ok380 ()
+   | `Atom a -> if a == "someone" || Stdlib.String.equal a "someone" then ok388 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "someone" : plTerm); ok388 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: someone *)
@@ -8545,7 +8562,7 @@ and p61_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c4_slow a0 a1 a2 ctx cc alt in
   (* arg 2: some *)
-  let[@local] ok381 () =
+  let[@local] ok389 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8553,8 +8570,8 @@ and p61_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok381 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok381 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok389 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok389 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8570,9 +8587,9 @@ and p61_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c5_slow a0 a1 a2 ctx cc alt in
   (* arg 1: something *)
-  let[@local] ok383 () =
+  let[@local] ok391 () =
   (* arg 2: some *)
-  let[@local] ok382 () =
+  let[@local] ok390 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8580,13 +8597,13 @@ and p61_c5 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok382 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok382 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok390 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok390 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "something" || Stdlib.String.equal a "something" then ok383 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "something" : plTerm); ok383 ()
+   | `Atom a -> if a == "something" || Stdlib.String.equal a "something" then ok391 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "something" : plTerm); ok391 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: something *)
@@ -8594,7 +8611,7 @@ and p61_c5_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c5_slow a0 a1 a2 ctx cc alt in
   (* arg 2: some *)
-  let[@local] ok384 () =
+  let[@local] ok392 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8602,8 +8619,8 @@ and p61_c5_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok384 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok384 ()
+   | `Atom a -> if a == "some" || Stdlib.String.equal a "some" then ok392 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "some" : plTerm); ok392 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8619,9 +8636,9 @@ and p61_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c6 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c6_slow a0 a1 a2 ctx cc alt in
   (* arg 1: anybody *)
-  let[@local] ok386 () =
+  let[@local] ok394 () =
   (* arg 2: any *)
-  let[@local] ok385 () =
+  let[@local] ok393 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8629,13 +8646,13 @@ and p61_c6 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok385 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok385 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok393 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok393 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "anybody" || Stdlib.String.equal a "anybody" then ok386 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "anybody" : plTerm); ok386 ()
+   | `Atom a -> if a == "anybody" || Stdlib.String.equal a "anybody" then ok394 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "anybody" : plTerm); ok394 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: anybody *)
@@ -8643,7 +8660,7 @@ and p61_c6_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c6_slow a0 a1 a2 ctx cc alt in
   (* arg 2: any *)
-  let[@local] ok387 () =
+  let[@local] ok395 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8651,8 +8668,8 @@ and p61_c6_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok387 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok387 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok395 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok395 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8668,9 +8685,9 @@ and p61_c6_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c7 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c7_slow a0 a1 a2 ctx cc alt in
   (* arg 1: anyone *)
-  let[@local] ok389 () =
+  let[@local] ok397 () =
   (* arg 2: any *)
-  let[@local] ok388 () =
+  let[@local] ok396 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8678,13 +8695,13 @@ and p61_c7 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok388 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok388 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok396 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok396 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "anyone" || Stdlib.String.equal a "anyone" then ok389 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "anyone" : plTerm); ok389 ()
+   | `Atom a -> if a == "anyone" || Stdlib.String.equal a "anyone" then ok397 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "anyone" : plTerm); ok397 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: anyone *)
@@ -8692,7 +8709,7 @@ and p61_c7_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c7_slow a0 a1 a2 ctx cc alt in
   (* arg 2: any *)
-  let[@local] ok390 () =
+  let[@local] ok398 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8700,8 +8717,8 @@ and p61_c7_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok390 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok390 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok398 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok398 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8717,9 +8734,9 @@ and p61_c7_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c8 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c8_slow a0 a1 a2 ctx cc alt in
   (* arg 1: anything *)
-  let[@local] ok392 () =
+  let[@local] ok400 () =
   (* arg 2: any *)
-  let[@local] ok391 () =
+  let[@local] ok399 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8727,13 +8744,13 @@ and p61_c8 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok391 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok391 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok399 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok399 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "anything" || Stdlib.String.equal a "anything" then ok392 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "anything" : plTerm); ok392 ()
+   | `Atom a -> if a == "anything" || Stdlib.String.equal a "anything" then ok400 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "anything" : plTerm); ok400 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: anything *)
@@ -8741,7 +8758,7 @@ and p61_c8_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c8_slow a0 a1 a2 ctx cc alt in
   (* arg 2: any *)
-  let[@local] ok393 () =
+  let[@local] ok401 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8749,8 +8766,8 @@ and p61_c8_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok393 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok393 ()
+   | `Atom a -> if a == "any" || Stdlib.String.equal a "any" then ok401 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "any" : plTerm); ok401 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8766,9 +8783,9 @@ and p61_c8_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c9 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c9_slow a0 a1 a2 ctx cc alt in
   (* arg 1: nobody *)
-  let[@local] ok395 () =
+  let[@local] ok403 () =
   (* arg 2: no *)
-  let[@local] ok394 () =
+  let[@local] ok402 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8776,13 +8793,13 @@ and p61_c9 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok394 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok394 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok402 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok402 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "nobody" || Stdlib.String.equal a "nobody" then ok395 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "nobody" : plTerm); ok395 ()
+   | `Atom a -> if a == "nobody" || Stdlib.String.equal a "nobody" then ok403 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "nobody" : plTerm); ok403 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nobody *)
@@ -8790,7 +8807,7 @@ and p61_c9_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c9_slow a0 a1 a2 ctx cc alt in
   (* arg 2: no *)
-  let[@local] ok396 () =
+  let[@local] ok404 () =
   (* arg 3: person *)
   (match pl_deref a2 with
    | `Atom a -> if a == "person" || Stdlib.String.equal a "person" then cc alt else plFail alt
@@ -8798,8 +8815,8 @@ and p61_c9_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok396 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok396 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok404 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok404 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8815,9 +8832,9 @@ and p61_c9_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p61_c10 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p61_c10_slow a0 a1 a2 ctx cc alt in
   (* arg 1: nothing *)
-  let[@local] ok398 () =
+  let[@local] ok406 () =
   (* arg 2: no *)
-  let[@local] ok397 () =
+  let[@local] ok405 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8825,13 +8842,13 @@ and p61_c10 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok397 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok397 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok405 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok405 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "nothing" || Stdlib.String.equal a "nothing" then ok398 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "nothing" : plTerm); ok398 ()
+   | `Atom a -> if a == "nothing" || Stdlib.String.equal a "nothing" then ok406 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "nothing" : plTerm); ok406 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nothing *)
@@ -8839,7 +8856,7 @@ and p61_c10_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p61_c10_slow a0 a1 a2 ctx cc alt in
   (* arg 2: no *)
-  let[@local] ok399 () =
+  let[@local] ok407 () =
   (* arg 3: thing *)
   (match pl_deref a2 with
    | `Atom a -> if a == "thing" || Stdlib.String.equal a "thing" then cc alt else plFail alt
@@ -8847,8 +8864,8 @@ and p61_c10_k a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok399 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok399 ()
+   | `Atom a -> if a == "no" || Stdlib.String.equal a "no" then ok407 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "no" : plTerm); ok407 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -8979,7 +8996,7 @@ and p155_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match Jit.match_ground a1 k15 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: def+proper *)
-  match Jit.match_ground a2 k790 with
+  match Jit.match_ground a2 k801 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -8995,7 +9012,7 @@ and p155_c1_slow a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 5 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) in 
   if Jit.unify_b a0 ((pl_callable "name" [| v0 |]) :> plTerm) alt
      && Jit.unify_b a1 k15 alt
-     && Jit.unify_b a2 k790 alt
+     && Jit.unify_b a2 k801 alt
      && Jit.unify_b a3 v1 alt
      && Jit.unify_b a4 v2 alt
      && Jit.unify_b a5 v3 alt
@@ -9023,8 +9040,8 @@ and p155_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: 3+V3 *)
   let st, v3 = match pl_deref a1 with
-    | `Compound2 ("+", x791, v3) ->
-        (((Jit.match_small_int x791 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v3))
+    | `Compound2 ("+", x802, v3) ->
+        (((Jit.match_small_int x802 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v3 |]) :> plTerm); (Ok, v3)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -9032,8 +9049,8 @@ and p155_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: V4+common *)
   let st, v4 = match pl_deref a2 with
-    | `Compound2 ("+", v4, x792) ->
-        (((Jit.match_atom x792 (`Atom "common" : plTerm) "common"), v4))
+    | `Compound2 ("+", v4, x803) ->
+        (((Jit.match_atom x803 (`Atom "common" : plTerm) "common"), v4))
     | `V _ as v ->
         let v4 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v4; (`Atom "common" : plTerm) |]) :> plTerm); (Ok, v4)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -9079,7 +9096,7 @@ and p155_c3 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: def+proper *)
-  match Jit.match_ground a2 k790 with
+  match Jit.match_ground a2 k801 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -9090,10 +9107,10 @@ and p155_c3 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 7: x(nogap,nonterminal,gen_marker,V5) *)
   let st, v5 = match pl_deref a6 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x793 = xs.(0) in let x794 = xs.(1) in let x795 = xs.(2) in let v5 = xs.(3) in
-        match Jit.match_atom x793 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atom x794 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atom x795 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
+        (let x804 = xs.(0) in let x805 = xs.(1) in let x806 = xs.(2) in let v5 = xs.(3) in
+        match Jit.match_atom x804 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x805 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        ((Jit.match_atom x806 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
     | `V _ as v ->
         let v5 = plFreshVar () in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "gen_marker" : plTerm); v5 |]) :> plTerm); (Ok, v5)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil) in
@@ -9105,7 +9122,7 @@ and p155_c3_slow a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 6 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v5 = plFreeVarWithID (id + 5) in 
   if Jit.unify_b a0 v0 alt
      && Jit.unify_b a1 v1 alt
-     && Jit.unify_b a2 k790 alt
+     && Jit.unify_b a2 k801 alt
      && Jit.unify_b a3 v2 alt
      && Jit.unify_b a4 v3 alt
      && Jit.unify_b a5 v4 alt
@@ -9124,8 +9141,8 @@ and p155_c4 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: np_head(V0,[],V1) *)
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("np_head", xs) when Array.length xs = 3 ->
-        (let v0 = xs.(0) in let x796 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_nil x796), v0, v1))
+        (let v0 = xs.(0) in let x807 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_nil x807), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "np_head" [| v0; Jit.nil; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "np_head" 3, Jit.nil, Jit.nil) in
@@ -9135,7 +9152,7 @@ and p155_c4 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match Jit.match_ground a1 k15 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: indef+common *)
-  match Jit.match_ground a2 k797 with
+  match Jit.match_ground a2 k808 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: V2 *)
   let v2 = a3 in
@@ -9151,7 +9168,7 @@ and p155_c4_slow a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 6 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v5 = plFreeVarWithID (id + 5) in 
   if Jit.unify_b a0 ((pl_callable "np_head" [| v0; Jit.nil; v1 |]) :> plTerm) alt
      && Jit.unify_b a1 k15 alt
-     && Jit.unify_b a2 k797 alt
+     && Jit.unify_b a2 k808 alt
      && Jit.unify_b a3 v2 alt
      && Jit.unify_b a4 v3 alt
      && Jit.unify_b a5 v4 alt
@@ -9322,10 +9339,10 @@ and p51_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: x(nogap,terminal,the,V3) *)
   let st, v3 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x325 = xs.(0) in let x326 = xs.(1) in let x327 = xs.(2) in let v3 = xs.(3) in
-        match Jit.match_atom x325 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atom x326 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_atom x327 (`Atom "the" : plTerm) "the"), v3))
+        (let x331 = xs.(0) in let x332 = xs.(1) in let x333 = xs.(2) in let v3 = xs.(3) in
+        match Jit.match_atom x331 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x332 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        ((Jit.match_atom x333 (`Atom "the" : plTerm) "the"), v3))
     | `V _ as v ->
         let v3 = plFreshVar () in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "the" : plTerm); v3 |]) :> plTerm); (Ok, v3)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil) in
@@ -9370,7 +9387,7 @@ and p127_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 (ctx:pl_context) cc al
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: [] *)
-  let[@local] ok670 () =
+  let[@local] ok678 () =
   (* arg 5: V3 *)
   let v3 = a4 in
   (* arg 6: V4 *)
@@ -9393,8 +9410,8 @@ and p127_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 (ctx:pl_context) cc al
   let v12 = a13 in
   p127_c0_body v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 v11 v12 ctx cc alt in
   (match pl_deref a3 with
-   | `Nil _ -> ok670 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok670 ()
+   | `Nil _ -> ok678 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok678 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -9675,8 +9692,8 @@ and p20_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: #(V0,V1,V2,1) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in let x225 = xs.(3) in
-        ((Jit.match_small_int x225 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in let x230 = xs.(3) in
+        ((Jit.match_small_int x230 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "#" [| v0; v1; v2; (`Int (Z.of_int (1)) : plTerm) |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -9834,12 +9851,12 @@ let rec p59 a0 (ctx:pl_context) cc alt =
 and p59_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p59_c0_slow a0 ctx cc alt in
   (* arg 1: #(0,0,0,1) *)
-  match Jit.match_ground a0 k362 with
+  match Jit.match_ground a0 k370 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p59_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k362 alt
+  if Jit.unify_b a0 k370 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -9863,12 +9880,12 @@ let rec p33 a0 (ctx:pl_context) cc alt =
 and p33_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p33_c0_slow a0 ctx cc alt in
   (* arg 1: #(0,1,0) *)
-  match Jit.match_ground a0 k295 with
+  match Jit.match_ground a0 k301 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p33_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k295 alt
+  if Jit.unify_b a0 k301 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -9949,9 +9966,9 @@ and p66_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: list *)
-  let[@local] ok445 () =
+  let[@local] ok453 () =
   (* arg 3: list *)
-  let[@local] ok444 () =
+  let[@local] ok452 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
@@ -9962,13 +9979,13 @@ and p66_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v4 = a6 in
   p66_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok444 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok444 ()
+   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok452 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok452 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok445 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok445 ()
+   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok453 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok453 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -9995,9 +10012,9 @@ and p66_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: list *)
-  let[@local] ok447 () =
+  let[@local] ok455 () =
   (* arg 3: end *)
-  let[@local] ok446 () =
+  let[@local] ok454 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
@@ -10008,13 +10025,13 @@ and p66_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v4 = a6 in
   p66_c1_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "end" || Stdlib.String.equal a "end" then ok446 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "end" : plTerm); ok446 ()
+   | `Atom a -> if a == "end" || Stdlib.String.equal a "end" then ok454 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "end" : plTerm); ok454 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok447 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok447 ()
+   | `Atom a -> if a == "list" || Stdlib.String.equal a "list" then ok455 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "list" : plTerm); ok455 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -10066,8 +10083,8 @@ and p147_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: conj(V1,V2) *)
   let st, v2 = match pl_deref a1 with
-    | `Compound2 ("conj", x785, v2) ->
-        (((Jit.unify_sync v1 x785), v2))
+    | `Compound2 ("conj", x796, v2) ->
+        (((Jit.unify_sync v1 x796), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in (Jit.bind_checked v ((pl_callable "conj" [| v1; v2 |]) :> plTerm), v2)
     | t -> (Jit.compound_mismatch t "conj" 2, Jit.nil) in
@@ -10080,10 +10097,10 @@ and p147_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 5: conj(V1,V3,V4) *)
   let st = match pl_deref a4 with
     | `CompoundN ("conj", xs) when Array.length xs = 3 ->
-        (let x786 = xs.(0) in let x787 = xs.(1) in let x788 = xs.(2) in
-        match Jit.unify_sync v1 x786 with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v3 x787 with (Fail | Slow) as st -> st | Ok ->
-        Jit.unify_sync v4 x788)
+        (let x797 = xs.(0) in let x798 = xs.(1) in let x799 = xs.(2) in
+        match Jit.unify_sync v1 x797 with (Fail | Slow) as st -> st | Ok ->
+        match Jit.unify_sync v3 x798 with (Fail | Slow) as st -> st | Ok ->
+        Jit.unify_sync v4 x799)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "conj" [| v1; v3; v4 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "conj" 3 in
@@ -10144,7 +10161,7 @@ let rec p9 a0 a1 (ctx:pl_context) cc alt =
 and p9_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c0_slow a0 a1 ctx cc alt in
   (* arg 1: greater *)
-  let[@local] ok115 () =
+  let[@local] ok118 () =
   (* arg 2: great *)
   (match pl_deref a1 with
    | `Atom a -> if a == "great" || Stdlib.String.equal a "great" then cc alt else plFail alt
@@ -10152,8 +10169,8 @@ and p9_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "greater" || Stdlib.String.equal a "greater" then ok115 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "greater" : plTerm); ok115 ()
+   | `Atom a -> if a == "greater" || Stdlib.String.equal a "greater" then ok118 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "greater" : plTerm); ok118 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: greater *)
@@ -10178,7 +10195,7 @@ and p9_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c1_slow a0 a1 ctx cc alt in
   (* arg 1: less *)
-  let[@local] ok116 () =
+  let[@local] ok119 () =
   (* arg 2: small *)
   (match pl_deref a1 with
    | `Atom a -> if a == "small" || Stdlib.String.equal a "small" then cc alt else plFail alt
@@ -10186,8 +10203,8 @@ and p9_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "less" || Stdlib.String.equal a "less" then ok116 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "less" : plTerm); ok116 ()
+   | `Atom a -> if a == "less" || Stdlib.String.equal a "less" then ok119 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "less" : plTerm); ok119 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: less *)
@@ -10212,7 +10229,7 @@ and p9_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c2_slow a0 a1 ctx cc alt in
   (* arg 1: bigger *)
-  let[@local] ok117 () =
+  let[@local] ok120 () =
   (* arg 2: big *)
   (match pl_deref a1 with
    | `Atom a -> if a == "big" || Stdlib.String.equal a "big" then cc alt else plFail alt
@@ -10220,8 +10237,8 @@ and p9_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "bigger" || Stdlib.String.equal a "bigger" then ok117 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "bigger" : plTerm); ok117 ()
+   | `Atom a -> if a == "bigger" || Stdlib.String.equal a "bigger" then ok120 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "bigger" : plTerm); ok120 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: bigger *)
@@ -10246,7 +10263,7 @@ and p9_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c3_slow a0 a1 ctx cc alt in
   (* arg 1: smaller *)
-  let[@local] ok118 () =
+  let[@local] ok121 () =
   (* arg 2: small *)
   (match pl_deref a1 with
    | `Atom a -> if a == "small" || Stdlib.String.equal a "small" then cc alt else plFail alt
@@ -10254,8 +10271,8 @@ and p9_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "smaller" || Stdlib.String.equal a "smaller" then ok118 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "smaller" : plTerm); ok118 ()
+   | `Atom a -> if a == "smaller" || Stdlib.String.equal a "smaller" then ok121 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "smaller" : plTerm); ok121 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: smaller *)
@@ -10280,7 +10297,7 @@ and p9_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c4_slow a0 a1 ctx cc alt in
   (* arg 1: larger *)
-  let[@local] ok119 () =
+  let[@local] ok122 () =
   (* arg 2: large *)
   (match pl_deref a1 with
    | `Atom a -> if a == "large" || Stdlib.String.equal a "large" then cc alt else plFail alt
@@ -10288,8 +10305,8 @@ and p9_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "larger" || Stdlib.String.equal a "larger" then ok119 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "larger" : plTerm); ok119 ()
+   | `Atom a -> if a == "larger" || Stdlib.String.equal a "larger" then ok122 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "larger" : plTerm); ok122 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: larger *)
@@ -10314,7 +10331,7 @@ and p9_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c5_slow a0 a1 ctx cc alt in
   (* arg 1: older *)
-  let[@local] ok120 () =
+  let[@local] ok123 () =
   (* arg 2: old *)
   (match pl_deref a1 with
    | `Atom a -> if a == "old" || Stdlib.String.equal a "old" then cc alt else plFail alt
@@ -10322,8 +10339,8 @@ and p9_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "older" || Stdlib.String.equal a "older" then ok120 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "older" : plTerm); ok120 ()
+   | `Atom a -> if a == "older" || Stdlib.String.equal a "older" then ok123 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "older" : plTerm); ok123 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: older *)
@@ -10348,7 +10365,7 @@ and p9_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p9_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c6_slow a0 a1 ctx cc alt in
   (* arg 1: newer *)
-  let[@local] ok121 () =
+  let[@local] ok124 () =
   (* arg 2: new *)
   (match pl_deref a1 with
    | `Atom a -> if a == "new" || Stdlib.String.equal a "new" then cc alt else plFail alt
@@ -10356,8 +10373,8 @@ and p9_c6 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "newer" || Stdlib.String.equal a "newer" then ok121 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "newer" : plTerm); ok121 ()
+   | `Atom a -> if a == "newer" || Stdlib.String.equal a "newer" then ok124 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "newer" : plTerm); ok124 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: newer *)
@@ -10492,7 +10509,7 @@ and p110_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p110_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p110_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: more *)
-  let[@local] ok596 () =
+  let[@local] ok604 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -10505,8 +10522,8 @@ and p110_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p110_c1_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "more" || Stdlib.String.equal a "more" then ok596 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "more" : plTerm); ok596 ()
+   | `Atom a -> if a == "more" || Stdlib.String.equal a "more" then ok604 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "more" : plTerm); ok604 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: more *)
@@ -10547,7 +10564,7 @@ and p110_c1_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p110_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p110_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: same *)
-  let[@local] ok597 () =
+  let[@local] ok605 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -10560,8 +10577,8 @@ and p110_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p110_c2_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "same" || Stdlib.String.equal a "same" then ok597 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "same" : plTerm); ok597 ()
+   | `Atom a -> if a == "same" || Stdlib.String.equal a "same" then ok605 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "same" : plTerm); ok605 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: same *)
@@ -10619,12 +10636,12 @@ let rec p46 a0 (ctx:pl_context) cc alt =
 and p46_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p46_c0_slow a0 ctx cc alt in
   (* arg 1: #(1,1,0,0) *)
-  match Jit.match_ground a0 k319 with
+  match Jit.match_ground a0 k325 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p46_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k319 alt
+  if Jit.unify_b a0 k325 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10648,12 +10665,12 @@ let rec p76 a0 (ctx:pl_context) cc alt =
 and p76_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p76_c0_slow a0 ctx cc alt in
   (* arg 1: #(0,0,1) *)
-  match Jit.match_ground a0 k448 with
+  match Jit.match_ground a0 k456 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p76_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k448 alt
+  if Jit.unify_b a0 k456 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10681,14 +10698,14 @@ let rec p5 a0 a1 (ctx:pl_context) cc alt =
 and p5_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c0_slow a0 a1 ctx cc alt in
   (* arg 1: east *)
-  let[@local] ok105 () =
+  let[@local] ok107 () =
   (* arg 2: prep(eastof) *)
-  match Jit.match_ground a1 k104 with
+  match Jit.match_ground a1 k106 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "east" || Stdlib.String.equal a "east" then ok105 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "east" : plTerm); ok105 ()
+   | `Atom a -> if a == "east" || Stdlib.String.equal a "east" then ok107 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "east" : plTerm); ok107 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: east *)
@@ -10696,13 +10713,13 @@ and p5_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p5_c0_slow a0 a1 ctx cc alt in
   (* arg 2: prep(eastof) *)
-  match Jit.match_ground a1 k104 with
+  match Jit.match_ground a1 k106 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c0_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "east" : plTerm) alt
-     && Jit.unify_b a1 k104 alt
+     && Jit.unify_b a1 k106 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10711,14 +10728,14 @@ and p5_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c1_slow a0 a1 ctx cc alt in
   (* arg 1: west *)
-  let[@local] ok107 () =
+  let[@local] ok109 () =
   (* arg 2: prep(westof) *)
-  match Jit.match_ground a1 k106 with
+  match Jit.match_ground a1 k108 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "west" || Stdlib.String.equal a "west" then ok107 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "west" : plTerm); ok107 ()
+   | `Atom a -> if a == "west" || Stdlib.String.equal a "west" then ok109 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "west" : plTerm); ok109 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: west *)
@@ -10726,13 +10743,13 @@ and p5_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p5_c1_slow a0 a1 ctx cc alt in
   (* arg 2: prep(westof) *)
-  match Jit.match_ground a1 k106 with
+  match Jit.match_ground a1 k108 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c1_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "west" : plTerm) alt
-     && Jit.unify_b a1 k106 alt
+     && Jit.unify_b a1 k108 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10741,14 +10758,14 @@ and p5_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c2_slow a0 a1 ctx cc alt in
   (* arg 1: north *)
-  let[@local] ok109 () =
+  let[@local] ok111 () =
   (* arg 2: prep(northof) *)
-  match Jit.match_ground a1 k108 with
+  match Jit.match_ground a1 k110 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "north" || Stdlib.String.equal a "north" then ok109 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "north" : plTerm); ok109 ()
+   | `Atom a -> if a == "north" || Stdlib.String.equal a "north" then ok111 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "north" : plTerm); ok111 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: north *)
@@ -10756,13 +10773,13 @@ and p5_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p5_c2_slow a0 a1 ctx cc alt in
   (* arg 2: prep(northof) *)
-  match Jit.match_ground a1 k108 with
+  match Jit.match_ground a1 k110 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c2_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "north" : plTerm) alt
-     && Jit.unify_b a1 k108 alt
+     && Jit.unify_b a1 k110 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10771,14 +10788,14 @@ and p5_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p5_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p5_c3_slow a0 a1 ctx cc alt in
   (* arg 1: south *)
-  let[@local] ok111 () =
+  let[@local] ok113 () =
   (* arg 2: prep(southof) *)
-  match Jit.match_ground a1 k110 with
+  match Jit.match_ground a1 k112 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "south" || Stdlib.String.equal a "south" then ok111 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "south" : plTerm); ok111 ()
+   | `Atom a -> if a == "south" || Stdlib.String.equal a "south" then ok113 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "south" : plTerm); ok113 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: south *)
@@ -10786,13 +10803,13 @@ and p5_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p5_c3_slow a0 a1 ctx cc alt in
   (* arg 2: prep(southof) *)
-  match Jit.match_ground a1 k110 with
+  match Jit.match_ground a1 k112 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c3_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "south" : plTerm) alt
-     && Jit.unify_b a1 k110 alt
+     && Jit.unify_b a1 k112 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -10975,15 +10992,15 @@ and p106_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p106_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: aux+V0 *)
   let st, v0 = match pl_deref a0 with
-    | `Compound2 ("+", x584, v0) ->
-        (((Jit.match_atom x584 (`Atom "aux" : plTerm) "aux"), v0))
+    | `Compound2 ("+", x592, v0) ->
+        (((Jit.match_atom x592 (`Atom "aux" : plTerm) "aux"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Atom "aux" : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: neg *)
-  let[@local] ok585 () =
+  let[@local] ok593 () =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: V2 *)
@@ -10994,8 +11011,8 @@ and p106_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p106_c1_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "neg" || Stdlib.String.equal a "neg" then ok585 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neg" : plTerm); ok585 ()
+   | `Atom a -> if a == "neg" || Stdlib.String.equal a "neg" then ok593 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neg" : plTerm); ok593 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -11021,7 +11038,7 @@ and p106_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: pos *)
-  let[@local] ok586 () =
+  let[@local] ok594 () =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: V1 *)
@@ -11034,8 +11051,8 @@ and p106_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "pos" || Stdlib.String.equal a "pos" then ok586 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "pos" : plTerm); ok586 ()
+   | `Atom a -> if a == "pos" || Stdlib.String.equal a "pos" then ok594 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "pos" : plTerm); ok594 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -11088,8 +11105,8 @@ and p116_c1 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p116_c1_slow a0 ctx cc alt in
   (* arg 1: 2+V0 *)
   let st, v0 = match pl_deref a0 with
-    | `Compound2 ("+", x656, v0) ->
-        (((Jit.match_small_int x656 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2))), v0))
+    | `Compound2 ("+", x664, v0) ->
+        (((Jit.match_small_int x664 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2))), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (2)) : plTerm); v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -11108,12 +11125,12 @@ and p116_c1_slow a0 (ctx:pl_context) cc alt =
 and p116_c2 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p116_c2_slow a0 ctx cc alt in
   (* arg 1: 1+plu *)
-  match Jit.match_ground a0 k657 with
+  match Jit.match_ground a0 k665 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p116_c2_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k657 alt
+  if Jit.unify_b a0 k665 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -11122,12 +11139,12 @@ and p116_c2_slow a0 (ctx:pl_context) cc alt =
 and p116_c3 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p116_c3_slow a0 ctx cc alt in
   (* arg 1: 3+plu *)
-  match Jit.match_ground a0 k204 with
+  match Jit.match_ground a0 k209 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p116_c3_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k204 alt
+  if Jit.unify_b a0 k209 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -11157,7 +11174,7 @@ let rec p143 a0 a1 (ctx:pl_context) cc alt =
 and p143_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c0_slow a0 a1 ctx cc alt in
   (* arg 1: had *)
-  let[@local] ok766 () =
+  let[@local] ok777 () =
   (* arg 2: have *)
   (match pl_deref a1 with
    | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then cc alt else plFail alt
@@ -11165,8 +11182,8 @@ and p143_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "had" || Stdlib.String.equal a "had" then ok766 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "had" : plTerm); ok766 ()
+   | `Atom a -> if a == "had" || Stdlib.String.equal a "had" then ok777 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "had" : plTerm); ok777 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: had *)
@@ -11191,7 +11208,7 @@ and p143_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c1_slow a0 a1 ctx cc alt in
   (* arg 1: bordered *)
-  let[@local] ok767 () =
+  let[@local] ok778 () =
   (* arg 2: border *)
   (match pl_deref a1 with
    | `Atom a -> if a == "border" || Stdlib.String.equal a "border" then cc alt else plFail alt
@@ -11199,8 +11216,8 @@ and p143_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "bordered" || Stdlib.String.equal a "bordered" then ok767 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "bordered" : plTerm); ok767 ()
+   | `Atom a -> if a == "bordered" || Stdlib.String.equal a "bordered" then ok778 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "bordered" : plTerm); ok778 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: bordered *)
@@ -11225,7 +11242,7 @@ and p143_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c2_slow a0 a1 ctx cc alt in
   (* arg 1: contained *)
-  let[@local] ok768 () =
+  let[@local] ok779 () =
   (* arg 2: contain *)
   (match pl_deref a1 with
    | `Atom a -> if a == "contain" || Stdlib.String.equal a "contain" then cc alt else plFail alt
@@ -11233,8 +11250,8 @@ and p143_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "contained" || Stdlib.String.equal a "contained" then ok768 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "contained" : plTerm); ok768 ()
+   | `Atom a -> if a == "contained" || Stdlib.String.equal a "contained" then ok779 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "contained" : plTerm); ok779 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: contained *)
@@ -11259,7 +11276,7 @@ and p143_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c3_slow a0 a1 ctx cc alt in
   (* arg 1: drained *)
-  let[@local] ok769 () =
+  let[@local] ok780 () =
   (* arg 2: drain *)
   (match pl_deref a1 with
    | `Atom a -> if a == "drain" || Stdlib.String.equal a "drain" then cc alt else plFail alt
@@ -11267,8 +11284,8 @@ and p143_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "drained" || Stdlib.String.equal a "drained" then ok769 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "drained" : plTerm); ok769 ()
+   | `Atom a -> if a == "drained" || Stdlib.String.equal a "drained" then ok780 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "drained" : plTerm); ok780 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: drained *)
@@ -11293,7 +11310,7 @@ and p143_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c4_slow a0 a1 ctx cc alt in
   (* arg 1: exceeded *)
-  let[@local] ok770 () =
+  let[@local] ok781 () =
   (* arg 2: exceed *)
   (match pl_deref a1 with
    | `Atom a -> if a == "exceed" || Stdlib.String.equal a "exceed" then cc alt else plFail alt
@@ -11301,8 +11318,8 @@ and p143_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "exceeded" || Stdlib.String.equal a "exceeded" then ok770 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "exceeded" : plTerm); ok770 ()
+   | `Atom a -> if a == "exceeded" || Stdlib.String.equal a "exceeded" then ok781 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "exceeded" : plTerm); ok781 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: exceeded *)
@@ -11327,7 +11344,7 @@ and p143_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p143_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p143_c5_slow a0 a1 ctx cc alt in
   (* arg 1: flowed *)
-  let[@local] ok771 () =
+  let[@local] ok782 () =
   (* arg 2: flow *)
   (match pl_deref a1 with
    | `Atom a -> if a == "flow" || Stdlib.String.equal a "flow" then cc alt else plFail alt
@@ -11335,8 +11352,8 @@ and p143_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "flowed" || Stdlib.String.equal a "flowed" then ok771 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "flowed" : plTerm); ok771 ()
+   | `Atom a -> if a == "flowed" || Stdlib.String.equal a "flowed" then ok782 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "flowed" : plTerm); ok782 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: flowed *)
@@ -11372,50 +11389,13 @@ and p143_c5_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p150 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p150_t2 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p150_c0_slow a0 ctx cc (plPushAlt (fun alt -> p150_c1_slow a0 ctx cc (plPushAlt (fun alt -> p150_c2_slow a0 ctx cc (plPushAlt (fun alt -> p150_c3_slow a0 ctx cc (plPushAlt (fun alt -> p150_c4_slow a0 ctx cc (plPushAlt (fun alt -> p150_c5_slow a0 ctx cc (plPushAlt (fun alt -> p150_c6_slow a0 ctx cc (plPushAlt (fun alt -> p150_c7_slow a0 ctx cc (plPushAlt (fun alt -> p150_c8_slow a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p150_t0 0 v a0 ctx cc alt
-  | #is_var -> p150_t1 0 a0 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "rise" : plTerm); p150_c8_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "flow" : plTerm); p150_c7_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "exceed" : plTerm); p150_c6_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "drain" : plTerm); p150_c5_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "contain" : plTerm); p150_c4_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "border" : plTerm); p150_c3_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "do" : plTerm); p150_c2_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "have" : plTerm); p150_c1_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "be" : plTerm); p150_c0_k a0 ctx cc alt)
+  | #is_var -> p150_c0 a0 ctx cc (plPushAlt (fun alt -> p150_c1 a0 ctx cc (plPushAlt (fun alt -> p150_c2 a0 ctx cc (plPushAlt (fun alt -> p150_c3 a0 ctx cc (plPushAlt (fun alt -> p150_c4 a0 ctx cc (plPushAlt (fun alt -> p150_c5 a0 ctx cc (plPushAlt (fun alt -> p150_c6 a0 ctx cc (plPushAlt (fun alt -> p150_c7 a0 ctx cc (plPushAlt (fun alt -> p150_c8 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "be" -> p150_c0_k a0 ctx cc alt | "border" -> p150_c3_k a0 ctx cc alt | "contain" -> p150_c4_k a0 ctx cc alt | "do" -> p150_c2_k a0 ctx cc alt | "drain" -> p150_c5_k a0 ctx cc alt | "exceed" -> p150_c6_k a0 ctx cc alt | "flow" -> p150_c7_k a0 ctx cc alt | "have" -> p150_c1_k a0 ctx cc alt | "rise" -> p150_c8_k a0 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p150_t0 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p150_t0 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "be" : plTerm); p150_c0_k a0 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "have" : plTerm); p150_c1_k a0 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "do" : plTerm); p150_c2_k a0 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "border" : plTerm); p150_c3_k a0 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "contain" : plTerm); p150_c4_k a0 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "drain" : plTerm); p150_c5_k a0 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "exceed" : plTerm); p150_c6_k a0 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "flow" : plTerm); p150_c7_k a0 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "rise" : plTerm); p150_c8_k a0 ctx cc alt)
-and p150_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p150_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p150_c0 a0 ctx cc alt
-  | 1 -> p150_c1 a0 ctx cc alt
-  | 2 -> p150_c2 a0 ctx cc alt
-  | 3 -> p150_c3 a0 ctx cc alt
-  | 4 -> p150_c4 a0 ctx cc alt
-  | 5 -> p150_c5 a0 ctx cc alt
-  | 6 -> p150_c6 a0 ctx cc alt
-  | 7 -> p150_c7 a0 ctx cc alt
-  | _ -> p150_c8 a0 ctx cc alt
-and p150_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p150_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p150_c0_slow a0 ctx cc alt
-  | 1 -> p150_c1_slow a0 ctx cc alt
-  | 2 -> p150_c2_slow a0 ctx cc alt
-  | 3 -> p150_c3_slow a0 ctx cc alt
-  | 4 -> p150_c4_slow a0 ctx cc alt
-  | 5 -> p150_c5_slow a0 ctx cc alt
-  | 6 -> p150_c6_slow a0 ctx cc alt
-  | 7 -> p150_c7_slow a0 ctx cc alt
-  | _ -> p150_c8_slow a0 ctx cc alt
 
 (* clause 0:  verb_root(be). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -11612,47 +11592,13 @@ and p150_c8_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p52 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p52_t2 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p52_c0_slow a0 ctx cc (plPushAlt (fun alt -> p52_c1_slow a0 ctx cc (plPushAlt (fun alt -> p52_c2_slow a0 ctx cc (plPushAlt (fun alt -> p52_c3_slow a0 ctx cc (plPushAlt (fun alt -> p52_c4_slow a0 ctx cc (plPushAlt (fun alt -> p52_c5_slow a0 ctx cc (plPushAlt (fun alt -> p52_c6_slow a0 ctx cc (plPushAlt (fun alt -> p52_c7_slow a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p52_t0 0 v a0 ctx cc alt
-  | #is_var -> p52_t1 0 a0 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "flow" : plTerm); p52_c7_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "exceed" : plTerm); p52_c6_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "drain" : plTerm); p52_c5_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "contain" : plTerm); p52_c4_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "border" : plTerm); p52_c3_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "rise" : plTerm); p52_c2_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "do" : plTerm); p52_c1_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "have" : plTerm); p52_c0_k a0 ctx cc alt)
+  | #is_var -> p52_c0 a0 ctx cc (plPushAlt (fun alt -> p52_c1 a0 ctx cc (plPushAlt (fun alt -> p52_c2 a0 ctx cc (plPushAlt (fun alt -> p52_c3 a0 ctx cc (plPushAlt (fun alt -> p52_c4 a0 ctx cc (plPushAlt (fun alt -> p52_c5 a0 ctx cc (plPushAlt (fun alt -> p52_c6 a0 ctx cc (plPushAlt (fun alt -> p52_c7 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "border" -> p52_c3_k a0 ctx cc alt | "contain" -> p52_c4_k a0 ctx cc alt | "do" -> p52_c1_k a0 ctx cc alt | "drain" -> p52_c5_k a0 ctx cc alt | "exceed" -> p52_c6_k a0 ctx cc alt | "flow" -> p52_c7_k a0 ctx cc alt | "have" -> p52_c0_k a0 ctx cc alt | "rise" -> p52_c2_k a0 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p52_t0 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p52_t0 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "have" : plTerm); p52_c0_k a0 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "do" : plTerm); p52_c1_k a0 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "rise" : plTerm); p52_c2_k a0 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "border" : plTerm); p52_c3_k a0 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "contain" : plTerm); p52_c4_k a0 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "drain" : plTerm); p52_c5_k a0 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "exceed" : plTerm); p52_c6_k a0 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "flow" : plTerm); p52_c7_k a0 ctx cc alt)
-and p52_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p52_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p52_c0 a0 ctx cc alt
-  | 1 -> p52_c1 a0 ctx cc alt
-  | 2 -> p52_c2 a0 ctx cc alt
-  | 3 -> p52_c3 a0 ctx cc alt
-  | 4 -> p52_c4 a0 ctx cc alt
-  | 5 -> p52_c5 a0 ctx cc alt
-  | 6 -> p52_c6 a0 ctx cc alt
-  | _ -> p52_c7 a0 ctx cc alt
-and p52_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p52_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p52_c0_slow a0 ctx cc alt
-  | 1 -> p52_c1_slow a0 ctx cc alt
-  | 2 -> p52_c2_slow a0 ctx cc alt
-  | 3 -> p52_c3_slow a0 ctx cc alt
-  | 4 -> p52_c4_slow a0 ctx cc alt
-  | 5 -> p52_c5_slow a0 ctx cc alt
-  | 6 -> p52_c6_slow a0 ctx cc alt
-  | _ -> p52_c7_slow a0 ctx cc alt
 
 (* clause 0:  regular_pres(have). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -11853,17 +11799,20 @@ and p52_c7_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p4 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p4_t2 0 a0 a1 a2 a3 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p4_t2 k105 0 a0 a1 a2 a3 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p4_t0 0 v a0 a1 a2 a3 ctx cc alt
-  | #is_var -> p4_t1 0 a0 a1 a2 a3 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k104 [| pl_deref a1; pl_deref a2; pl_deref a3 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p4_t0 cands 0 v a0 a1 a2 a3 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k104 [| pl_deref a1; pl_deref a2; pl_deref a3 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p4_t1 cands 0 a0 a1 a2 a3 ctx cc alt)
   | `Atom s -> (match s with "am" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c3_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "are" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c4_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c6_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt) | "been" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c11_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "being" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c12_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "bordering" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c25_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "borders" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c24_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "containing" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c27_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "contains" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c26_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "did" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c16_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "does" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c15_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "doing" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c17_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "done" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c18_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "draining" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c29_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "drains" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c28_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "exceeding" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c31_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "exceeds" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c30_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "flowing" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c20_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "flows" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c19_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "has" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c13_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "having" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c14_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "is" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c5_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "risen" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c23_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "rises" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c21_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "rose" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c22_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt) | "was" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c7_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c9_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt) | "were" -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c8_k a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c10_k a0 a1 a2 a3 ctx cc alt) alt)) alt)) alt)) alt) | _ -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt))
   | _ -> p4_c0 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c1 a0 a1 a2 a3 ctx cc (plPushAlt (fun alt -> p4_c2 a0 a1 a2 a3 ctx cc alt) alt)) alt)
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p4_t0 i v a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 31 then plPushAlt (fun alt -> p4_t0 (i + 1) v a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
+and p4_t0 (cands:int array) i v a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p4_t0 cands (i + 1) v a0 a1 a2 a3 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p4_c0 a0 a1 a2 a3 ctx cc alt
   | 1 -> p4_c1 a0 a1 a2 a3 ctx cc alt
   | 2 -> p4_c2 a0 a1 a2 a3 ctx cc alt
@@ -11895,10 +11844,12 @@ and p4_t0 i v a0 a1 a2 a3 (ctx:pl_context) cc alt =
   | 28 -> (Jit.bind_plain v (`Atom "drains" : plTerm); p4_c28_k a0 a1 a2 a3 ctx cc alt)
   | 29 -> (Jit.bind_plain v (`Atom "draining" : plTerm); p4_c29_k a0 a1 a2 a3 ctx cc alt)
   | 30 -> (Jit.bind_plain v (`Atom "exceeds" : plTerm); p4_c30_k a0 a1 a2 a3 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "exceeding" : plTerm); p4_c31_k a0 a1 a2 a3 ctx cc alt)
-and p4_t1 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 31 then plPushAlt (fun alt -> p4_t1 (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
+  | 31 -> (Jit.bind_plain v (`Atom "exceeding" : plTerm); p4_c31_k a0 a1 a2 a3 ctx cc alt)
+  | _ -> assert false
+and p4_t1 (cands:int array) i a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p4_t1 cands (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p4_c0 a0 a1 a2 a3 ctx cc alt
   | 1 -> p4_c1 a0 a1 a2 a3 ctx cc alt
   | 2 -> p4_c2 a0 a1 a2 a3 ctx cc alt
@@ -11930,10 +11881,12 @@ and p4_t1 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
   | 28 -> p4_c28 a0 a1 a2 a3 ctx cc alt
   | 29 -> p4_c29 a0 a1 a2 a3 ctx cc alt
   | 30 -> p4_c30 a0 a1 a2 a3 ctx cc alt
-  | _ -> p4_c31 a0 a1 a2 a3 ctx cc alt
-and p4_t2 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  let alt = if i < 31 then plPushAlt (fun alt -> p4_t2 (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
-  match i with
+  | 31 -> p4_c31 a0 a1 a2 a3 ctx cc alt
+  | _ -> assert false
+and p4_t2 (cands:int array) i a0 a1 a2 a3 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p4_t2 cands (i + 1) a0 a1 a2 a3 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p4_c0_slow a0 a1 a2 a3 ctx cc alt
   | 1 -> p4_c1_slow a0 a1 a2 a3 ctx cc alt
   | 2 -> p4_c2_slow a0 a1 a2 a3 ctx cc alt
@@ -11965,7 +11918,8 @@ and p4_t2 i a0 a1 a2 a3 (ctx:pl_context) cc alt =
   | 28 -> p4_c28_slow a0 a1 a2 a3 ctx cc alt
   | 29 -> p4_c29_slow a0 a1 a2 a3 ctx cc alt
   | 30 -> p4_c30_slow a0 a1 a2 a3 ctx cc alt
-  | _ -> p4_c31_slow a0 a1 a2 a3 ctx cc alt
+  | 31 -> p4_c31_slow a0 a1 a2 a3 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  verb_form(V0,V0,inf,V1):-verb_root(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -13704,8 +13658,8 @@ and p29_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p29_c0_slow a0 ctx cc alt in
   (* arg 1: V0+trans *)
   let st, v0 = match pl_deref a0 with
-    | `Compound2 ("+", v0, x291) ->
-        (((Jit.match_atom x291 (`Atom "trans" : plTerm) "trans"), v0))
+    | `Compound2 ("+", v0, x297) ->
+        (((Jit.match_atom x297 (`Atom "trans" : plTerm) "trans"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v0; (`Atom "trans" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -13725,8 +13679,8 @@ and p29_c1 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p29_c1_slow a0 ctx cc alt in
   (* arg 1: V0+ditrans *)
   let st, v0 = match pl_deref a0 with
-    | `Compound2 ("+", v0, x292) ->
-        (((Jit.match_atom x292 (`Atom "ditrans" : plTerm) "ditrans"), v0))
+    | `Compound2 ("+", v0, x298) ->
+        (((Jit.match_atom x298 (`Atom "ditrans" : plTerm) "ditrans"), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v0; (`Atom "ditrans" : plTerm) |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -13756,64 +13710,27 @@ and p29_c1_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p80 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p80_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p80_c0_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c1_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c2_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c3_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c4_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c5_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c6_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c7_slow a0 a1 ctx cc (plPushAlt (fun alt -> p80_c8_slow a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p80_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p80_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "flow" : plTerm); p80_c8_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "exceed" : plTerm); p80_c7_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "drain" : plTerm); p80_c6_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "contain" : plTerm); p80_c5_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "border" : plTerm); p80_c4_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "rise" : plTerm); p80_c3_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "do" : plTerm); p80_c2_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "be" : plTerm); p80_c1_k a0 a1 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "have" : plTerm); p80_c0_k a0 a1 ctx cc alt)
+  | #is_var -> p80_c0 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c1 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c2 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c3 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c4 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c5 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c6 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c7 a0 a1 ctx cc (plPushAlt (fun alt -> p80_c8 a0 a1 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "be" -> p80_c1_k a0 a1 ctx cc alt | "border" -> p80_c4_k a0 a1 ctx cc alt | "contain" -> p80_c5_k a0 a1 ctx cc alt | "do" -> p80_c2_k a0 a1 ctx cc alt | "drain" -> p80_c6_k a0 a1 ctx cc alt | "exceed" -> p80_c7_k a0 a1 ctx cc alt | "flow" -> p80_c8_k a0 a1 ctx cc alt | "have" -> p80_c0_k a0 a1 ctx cc alt | "rise" -> p80_c3_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p80_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p80_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "have" : plTerm); p80_c0_k a0 a1 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "be" : plTerm); p80_c1_k a0 a1 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "do" : plTerm); p80_c2_k a0 a1 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "rise" : plTerm); p80_c3_k a0 a1 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "border" : plTerm); p80_c4_k a0 a1 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "contain" : plTerm); p80_c5_k a0 a1 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "drain" : plTerm); p80_c6_k a0 a1 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "exceed" : plTerm); p80_c7_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "flow" : plTerm); p80_c8_k a0 a1 ctx cc alt)
-and p80_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p80_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p80_c0 a0 a1 ctx cc alt
-  | 1 -> p80_c1 a0 a1 ctx cc alt
-  | 2 -> p80_c2 a0 a1 ctx cc alt
-  | 3 -> p80_c3 a0 a1 ctx cc alt
-  | 4 -> p80_c4 a0 a1 ctx cc alt
-  | 5 -> p80_c5 a0 a1 ctx cc alt
-  | 6 -> p80_c6 a0 a1 ctx cc alt
-  | 7 -> p80_c7 a0 a1 ctx cc alt
-  | _ -> p80_c8 a0 a1 ctx cc alt
-and p80_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 8 then plPushAlt (fun alt -> p80_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p80_c0_slow a0 a1 ctx cc alt
-  | 1 -> p80_c1_slow a0 a1 ctx cc alt
-  | 2 -> p80_c2_slow a0 a1 ctx cc alt
-  | 3 -> p80_c3_slow a0 a1 ctx cc alt
-  | 4 -> p80_c4_slow a0 a1 ctx cc alt
-  | 5 -> p80_c5_slow a0 a1 ctx cc alt
-  | 6 -> p80_c6_slow a0 a1 ctx cc alt
-  | 7 -> p80_c7_slow a0 a1 ctx cc alt
-  | _ -> p80_c8_slow a0 a1 ctx cc alt
 
 (* clause 0:  verb_type(have,aux+have). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p80_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c0_slow a0 a1 ctx cc alt in
   (* arg 1: have *)
-  let[@local] ok490 () =
+  let[@local] ok498 () =
   (* arg 2: aux+have *)
-  match Jit.match_ground a1 k489 with
+  match Jit.match_ground a1 k497 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok490 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok490 ()
+   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok498 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok498 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: have *)
@@ -13821,13 +13738,13 @@ and p80_c0_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c0_slow a0 a1 ctx cc alt in
   (* arg 2: aux+have *)
-  match Jit.match_ground a1 k489 with
+  match Jit.match_ground a1 k497 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c0_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "have" : plTerm) alt
-     && Jit.unify_b a1 k489 alt
+     && Jit.unify_b a1 k497 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13836,14 +13753,14 @@ and p80_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c1_slow a0 a1 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok492 () =
+  let[@local] ok500 () =
   (* arg 2: aux+be *)
-  match Jit.match_ground a1 k491 with
+  match Jit.match_ground a1 k499 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok492 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok492 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok500 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok500 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -13851,13 +13768,13 @@ and p80_c1_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c1_slow a0 a1 ctx cc alt in
   (* arg 2: aux+be *)
-  match Jit.match_ground a1 k491 with
+  match Jit.match_ground a1 k499 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c1_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "be" : plTerm) alt
-     && Jit.unify_b a1 k491 alt
+     && Jit.unify_b a1 k499 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13866,14 +13783,14 @@ and p80_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c2_slow a0 a1 ctx cc alt in
   (* arg 1: do *)
-  let[@local] ok494 () =
+  let[@local] ok502 () =
   (* arg 2: aux+ditrans *)
-  match Jit.match_ground a1 k493 with
+  match Jit.match_ground a1 k501 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok494 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok494 ()
+   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok502 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok502 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: do *)
@@ -13881,13 +13798,13 @@ and p80_c2_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c2_slow a0 a1 ctx cc alt in
   (* arg 2: aux+ditrans *)
-  match Jit.match_ground a1 k493 with
+  match Jit.match_ground a1 k501 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c2_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "do" : plTerm) alt
-     && Jit.unify_b a1 k493 alt
+     && Jit.unify_b a1 k501 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13896,14 +13813,14 @@ and p80_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c3_slow a0 a1 ctx cc alt in
   (* arg 1: rise *)
-  let[@local] ok496 () =
+  let[@local] ok504 () =
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "rise" || Stdlib.String.equal a "rise" then ok496 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "rise" : plTerm); ok496 ()
+   | `Atom a -> if a == "rise" || Stdlib.String.equal a "rise" then ok504 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "rise" : plTerm); ok504 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: rise *)
@@ -13911,13 +13828,13 @@ and p80_c3_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c3_slow a0 a1 ctx cc alt in
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c3_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "rise" : plTerm) alt
-     && Jit.unify_b a1 k495 alt
+     && Jit.unify_b a1 k503 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13926,14 +13843,14 @@ and p80_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c4_slow a0 a1 ctx cc alt in
   (* arg 1: border *)
-  let[@local] ok498 () =
+  let[@local] ok506 () =
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "border" || Stdlib.String.equal a "border" then ok498 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "border" : plTerm); ok498 ()
+   | `Atom a -> if a == "border" || Stdlib.String.equal a "border" then ok506 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "border" : plTerm); ok506 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: border *)
@@ -13941,13 +13858,13 @@ and p80_c4_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c4_slow a0 a1 ctx cc alt in
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c4_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "border" : plTerm) alt
-     && Jit.unify_b a1 k497 alt
+     && Jit.unify_b a1 k505 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13956,14 +13873,14 @@ and p80_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c5_slow a0 a1 ctx cc alt in
   (* arg 1: contain *)
-  let[@local] ok499 () =
+  let[@local] ok507 () =
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "contain" || Stdlib.String.equal a "contain" then ok499 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "contain" : plTerm); ok499 ()
+   | `Atom a -> if a == "contain" || Stdlib.String.equal a "contain" then ok507 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "contain" : plTerm); ok507 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: contain *)
@@ -13971,13 +13888,13 @@ and p80_c5_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c5_slow a0 a1 ctx cc alt in
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c5_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "contain" : plTerm) alt
-     && Jit.unify_b a1 k497 alt
+     && Jit.unify_b a1 k505 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -13986,14 +13903,14 @@ and p80_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c6_slow a0 a1 ctx cc alt in
   (* arg 1: drain *)
-  let[@local] ok500 () =
+  let[@local] ok508 () =
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "drain" || Stdlib.String.equal a "drain" then ok500 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "drain" : plTerm); ok500 ()
+   | `Atom a -> if a == "drain" || Stdlib.String.equal a "drain" then ok508 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "drain" : plTerm); ok508 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: drain *)
@@ -14001,13 +13918,13 @@ and p80_c6_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c6_slow a0 a1 ctx cc alt in
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c6_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "drain" : plTerm) alt
-     && Jit.unify_b a1 k495 alt
+     && Jit.unify_b a1 k503 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -14016,14 +13933,14 @@ and p80_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c7 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c7_slow a0 a1 ctx cc alt in
   (* arg 1: exceed *)
-  let[@local] ok501 () =
+  let[@local] ok509 () =
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "exceed" || Stdlib.String.equal a "exceed" then ok501 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "exceed" : plTerm); ok501 ()
+   | `Atom a -> if a == "exceed" || Stdlib.String.equal a "exceed" then ok509 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "exceed" : plTerm); ok509 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: exceed *)
@@ -14031,13 +13948,13 @@ and p80_c7_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c7_slow a0 a1 ctx cc alt in
   (* arg 2: main+trans *)
-  match Jit.match_ground a1 k497 with
+  match Jit.match_ground a1 k505 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c7_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "exceed" : plTerm) alt
-     && Jit.unify_b a1 k497 alt
+     && Jit.unify_b a1 k505 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -14046,14 +13963,14 @@ and p80_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p80_c8 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p80_c8_slow a0 a1 ctx cc alt in
   (* arg 1: flow *)
-  let[@local] ok502 () =
+  let[@local] ok510 () =
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "flow" || Stdlib.String.equal a "flow" then ok502 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "flow" : plTerm); ok502 ()
+   | `Atom a -> if a == "flow" || Stdlib.String.equal a "flow" then ok510 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "flow" : plTerm); ok510 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: flow *)
@@ -14061,13 +13978,13 @@ and p80_c8_k a0 a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p80_c8_slow a0 a1 ctx cc alt in
   (* arg 2: main+intrans *)
-  match Jit.match_ground a1 k495 with
+  match Jit.match_ground a1 k503 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p80_c8_slow a0 a1 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 (`Atom "flow" : plTerm) alt
-     && Jit.unify_b a1 k495 alt
+     && Jit.unify_b a1 k503 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -14093,11 +14010,11 @@ let rec p123 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p123_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let[@local] slow () = p123_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok667 () =
+  let[@local] ok675 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: passive *)
-  let[@local] ok666 () =
+  let[@local] ok674 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
@@ -14108,13 +14025,13 @@ and p123_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v4 = a6 in
   p123_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok666 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok666 ()
+   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok674 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok674 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok667 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok667 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok675 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok675 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -14124,7 +14041,7 @@ and p123_c0_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: passive *)
-  let[@local] ok668 () =
+  let[@local] ok676 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V2 *)
@@ -14135,8 +14052,8 @@ and p123_c0_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v4 = a6 in
   p123_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok668 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok668 ()
+   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok676 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok676 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14171,7 +14088,7 @@ and p123_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: active *)
-  let[@local] ok669 () =
+  let[@local] ok677 () =
   (* arg 4: V1 *)
   let v1 = a3 in
   (* arg 5: V1 *)
@@ -14184,8 +14101,8 @@ and p123_c1 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok669 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok669 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok677 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok677 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14230,9 +14147,9 @@ and p108_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: passive *)
-  let[@local] ok588 () =
+  let[@local] ok596 () =
   (* arg 5: [] *)
-  let[@local] ok587 () =
+  let[@local] ok595 () =
   (* arg 6: V1 *)
   let v1 = a5 in
   (* arg 7: V1 *)
@@ -14245,13 +14162,13 @@ and p108_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a4 with
-   | `Nil _ -> ok587 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok587 ()
+   | `Nil _ -> ok595 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok595 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok588 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok588 ()
+   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok596 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok596 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14283,7 +14200,7 @@ and p108_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 4: V2 *)
   let v2 = a3 in
   (* arg 5: [prog] *)
-  match Jit.match_ground a4 k546 with
+  match Jit.match_ground a4 k554 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 6: V3 *)
   let v3 = a5 in
@@ -14301,7 +14218,7 @@ and p108_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
      && Jit.unify_b a1 v0 alt
      && Jit.unify_b a2 v1 alt
      && Jit.unify_b a3 v2 alt
-     && Jit.unify_b a4 k546 alt
+     && Jit.unify_b a4 k554 alt
      && Jit.unify_b a5 v3 alt
      && Jit.unify_b a6 v4 alt
      && Jit.unify_b a7 v5 alt
@@ -14335,7 +14252,7 @@ let rec p83 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 and p83_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let[@local] slow () = p83_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok503 () =
+  let[@local] ok511 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -14352,8 +14269,8 @@ and p83_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let v6 = a7 in
   p83_c0_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok503 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok503 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok511 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok511 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -14405,9 +14322,9 @@ and p83_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a1 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: active *)
-  let[@local] ok505 () =
+  let[@local] ok513 () =
   (* arg 4: [] *)
-  let[@local] ok504 () =
+  let[@local] ok512 () =
   (* arg 5: V1 *)
   let v1 = a4 in
   (* arg 6: V1 *)
@@ -14420,13 +14337,13 @@ and p83_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a3 with
-   | `Nil _ -> ok504 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok504 ()
+   | `Nil _ -> ok512 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok512 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a2 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok505 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok505 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok513 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok513 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14467,9 +14384,9 @@ let rec p77 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
 and p77_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: aux *)
-  let[@local] ok451 () =
+  let[@local] ok459 () =
   (* arg 2: have *)
-  let[@local] ok450 () =
+  let[@local] ok458 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -14477,8 +14394,8 @@ and p77_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 5: [perf|V2] *)
   let st, v2 = match pl_deref a4 with
     | #is_CONS as c ->
-        (let h449 = head_of_CONS c and v2 = tail_of_CONS c in
-        ((Jit.match_atom h449 (`Atom "perf" : plTerm) "perf"), v2))
+        (let h457 = head_of_CONS c and v2 = tail_of_CONS c in
+        ((Jit.match_atom h457 (`Atom "perf" : plTerm) "perf"), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain v (Jit.cons (`Atom "perf" : plTerm) v2); (Ok, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -14495,13 +14412,13 @@ and p77_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p77_c0_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok450 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok450 ()
+   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok458 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok458 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok451 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok451 ()
+   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok459 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok459 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: aux *)
@@ -14509,7 +14426,7 @@ and p77_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p77_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 2: have *)
-  let[@local] ok453 () =
+  let[@local] ok461 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -14517,8 +14434,8 @@ and p77_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 5: [perf|V2] *)
   let st, v2 = match pl_deref a4 with
     | #is_CONS as c ->
-        (let h452 = head_of_CONS c and v2 = tail_of_CONS c in
-        ((Jit.match_atom h452 (`Atom "perf" : plTerm) "perf"), v2))
+        (let h460 = head_of_CONS c and v2 = tail_of_CONS c in
+        ((Jit.match_atom h460 (`Atom "perf" : plTerm) "perf"), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain v (Jit.cons (`Atom "perf" : plTerm) v2); (Ok, v2)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -14535,8 +14452,8 @@ and p77_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p77_c0_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok453 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok453 ()
+   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok461 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok461 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14566,9 +14483,9 @@ and p77_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p77_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: aux *)
-  let[@local] ok455 () =
+  let[@local] ok463 () =
   (* arg 2: be *)
-  let[@local] ok454 () =
+  let[@local] ok462 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -14585,13 +14502,13 @@ and p77_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p77_c1_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok454 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok454 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok462 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok462 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok455 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok455 ()
+   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok463 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok463 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: aux *)
@@ -14599,7 +14516,7 @@ and p77_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p77_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 2: be *)
-  let[@local] ok456 () =
+  let[@local] ok464 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -14616,8 +14533,8 @@ and p77_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p77_c1_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok456 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok456 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok464 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok464 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14647,15 +14564,15 @@ and p77_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p77_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: aux *)
-  let[@local] ok460 () =
+  let[@local] ok468 () =
   (* arg 2: do *)
-  let[@local] ok459 () =
+  let[@local] ok467 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: active *)
-  let[@local] ok458 () =
+  let[@local] ok466 () =
   (* arg 5: [] *)
-  let[@local] ok457 () =
+  let[@local] ok465 () =
   (* arg 6: V1 *)
   let v1 = a5 in
   (* arg 7: V2 *)
@@ -14666,23 +14583,23 @@ and p77_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v4 = a8 in
   p77_c2_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a4 with
-   | `Nil _ -> ok457 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok457 ()
+   | `Nil _ -> ok465 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok465 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok458 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok458 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok466 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok466 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok459 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok459 ()
+   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok467 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok467 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok460 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok460 ()
+   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok468 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok468 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: aux *)
@@ -14690,13 +14607,13 @@ and p77_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p77_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 2: do *)
-  let[@local] ok463 () =
+  let[@local] ok471 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: active *)
-  let[@local] ok462 () =
+  let[@local] ok470 () =
   (* arg 5: [] *)
-  let[@local] ok461 () =
+  let[@local] ok469 () =
   (* arg 6: V1 *)
   let v1 = a5 in
   (* arg 7: V2 *)
@@ -14707,18 +14624,18 @@ and p77_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v4 = a8 in
   p77_c2_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a4 with
-   | `Nil _ -> ok461 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok461 ()
+   | `Nil _ -> ok469 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok469 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok462 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok462 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok470 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok470 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok463 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok463 ()
+   | `Atom a -> if a == "do" || Stdlib.String.equal a "do" then ok471 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "do" : plTerm); ok471 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14746,16 +14663,16 @@ and p77_c2_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 and p77_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p77_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: main *)
-  let[@local] ok466 () =
+  let[@local] ok474 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V0 *)
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: active *)
-  let[@local] ok465 () =
+  let[@local] ok473 () =
   (* arg 5: [] *)
-  let[@local] ok464 () =
+  let[@local] ok472 () =
   (* arg 6: V1 *)
   let v1 = a5 in
   (* arg 7: V1 *)
@@ -14768,18 +14685,18 @@ and p77_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a4 with
-   | `Nil _ -> ok464 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok464 ()
+   | `Nil _ -> ok472 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok472 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok465 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok465 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok473 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok473 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok466 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok466 ()
+   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok474 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok474 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: main *)
@@ -14792,9 +14709,9 @@ and p77_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   match Jit.unify_sync v0 a2 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: active *)
-  let[@local] ok468 () =
+  let[@local] ok476 () =
   (* arg 5: [] *)
-  let[@local] ok467 () =
+  let[@local] ok475 () =
   (* arg 6: V1 *)
   let v1 = a5 in
   (* arg 7: V1 *)
@@ -14807,13 +14724,13 @@ and p77_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a4 with
-   | `Nil _ -> ok467 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok467 ()
+   | `Nil _ -> ok475 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok475 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a3 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok468 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok468 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok476 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok476 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -14894,10 +14811,10 @@ and p39_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 1: verb(V0,V1,V2+fin,V3,V4) *)
   let st, v0, v1, v2, v3, v4 = match pl_deref a0 with
     | `CompoundN ("verb", xs) when Array.length xs = 5 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let x309 = xs.(2) in let v3 = xs.(3) in let v4 = xs.(4) in
-        let st, v2 = match pl_deref x309 with
-          | `Compound2 ("+", v2, x310) ->
-              (((Jit.match_atom x310 (`Atom "fin" : plTerm) "fin"), v2))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let x315 = xs.(2) in let v3 = xs.(3) in let v4 = xs.(4) in
+        let st, v2 = match pl_deref x315 with
+          | `Compound2 ("+", v2, x316) ->
+              (((Jit.match_atom x316 (`Atom "fin" : plTerm) "fin"), v2))
           | `V _ as v ->
               let v2 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v2; (`Atom "fin" : plTerm) |]) :> plTerm); (Ok, v2)
           | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -14970,12 +14887,12 @@ let rec p151 a0 (ctx:pl_context) cc alt =
 and p151_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p151_c0_slow a0 ctx cc alt in
   (* arg 1: #(1,0,0) *)
-  match Jit.match_ground a0 k469 with
+  match Jit.match_ground a0 k477 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p151_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k469 alt
+  if Jit.unify_b a0 k477 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -15045,11 +14962,11 @@ and p58_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: x(gap,nonterminal,close,V1) *)
   let st = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x358 = xs.(0) in let x359 = xs.(1) in let x360 = xs.(2) in let x361 = xs.(3) in
-        match Jit.match_atom x358 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> st | Ok ->
-        match Jit.match_atom x359 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> st | Ok ->
-        match Jit.match_atom x360 (`Atom "close" : plTerm) "close" with (Fail | Slow) as st -> st | Ok ->
-        Jit.unify_sync v1 x361)
+        (let x366 = xs.(0) in let x367 = xs.(1) in let x368 = xs.(2) in let x369 = xs.(3) in
+        match Jit.match_atom x366 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> st | Ok ->
+        match Jit.match_atom x367 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> st | Ok ->
+        match Jit.match_atom x368 (`Atom "close" : plTerm) "close" with (Fail | Slow) as st -> st | Ok ->
+        Jit.unify_sync v1 x369)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "x" [| (`Atom "gap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "close" : plTerm); v1 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "x" 4 in
@@ -15095,31 +15012,31 @@ and p13_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(nogap,nonterminal,np_head0(wh(V0),V1,proper),x(nogap,nonterminal,gen_marker,V5)) *)
   let st, v5 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x191 = xs.(0) in let x192 = xs.(1) in let x193 = xs.(2) in let x198 = xs.(3) in
-        match Jit.match_atom x191 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match Jit.match_atom x192 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        let st = match pl_deref x193 with
+        (let x196 = xs.(0) in let x197 = xs.(1) in let x198 = xs.(2) in let x203 = xs.(3) in
+        match Jit.match_atom x196 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        match Jit.match_atom x197 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+        let st = match pl_deref x198 with
           | `CompoundN ("np_head0", xs) when Array.length xs = 3 ->
-              (let x194 = xs.(0) in let x196 = xs.(1) in let x197 = xs.(2) in
-              let st = match pl_deref x194 with
-                | `Compound1 ("wh", x195) ->
-                    (Jit.unify_sync v0 x195)
+              (let x199 = xs.(0) in let x201 = xs.(1) in let x202 = xs.(2) in
+              let st = match pl_deref x199 with
+                | `Compound1 ("wh", x200) ->
+                    (Jit.unify_sync v0 x200)
                 | `V _ as v ->
                     Jit.bind_checked v ((pl_callable "wh" [| v0 |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "wh" 1 in
               match st with (Fail | Slow) as st -> st | Ok ->
-              match Jit.unify_sync v1 x196 with (Fail | Slow) as st -> st | Ok ->
-              Jit.match_atom x197 (`Atom "proper" : plTerm) "proper")
+              match Jit.unify_sync v1 x201 with (Fail | Slow) as st -> st | Ok ->
+              Jit.match_atom x202 (`Atom "proper" : plTerm) "proper")
           | `V _ as v ->
               Jit.bind_checked v ((pl_callable "np_head0" [| ((pl_callable "wh" [| v0 |]) :> plTerm); v1; (`Atom "proper" : plTerm) |]) :> plTerm)
           | t -> Jit.compound_mismatch t "np_head0" 3 in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        match pl_deref x198 with
+        match pl_deref x203 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x199 = xs.(0) in let x200 = xs.(1) in let x201 = xs.(2) in let v5 = xs.(3) in
-              match Jit.match_atom x199 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              match Jit.match_atom x200 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              ((Jit.match_atom x201 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
+              (let x204 = xs.(0) in let x205 = xs.(1) in let x206 = xs.(2) in let v5 = xs.(3) in
+              match Jit.match_atom x204 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+              match Jit.match_atom x205 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+              ((Jit.match_atom x206 (`Atom "gen_marker" : plTerm) "gen_marker"), v5))
           | `V _ as v ->
               let v5 = plFreshVar () in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); (`Atom "gen_marker" : plTerm); v5 |]) :> plTerm); (Ok, v5)
           | t -> (Jit.compound_mismatch t "x" 4, Jit.nil))
@@ -15168,7 +15085,7 @@ let rec p113 a0 a1 (ctx:pl_context) cc alt =
 and p113_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p113_c0_slow a0 a1 ctx cc alt in
   (* arg 1: who *)
-  let[@local] ok650 () =
+  let[@local] ok658 () =
   (* arg 2: subj *)
   (match pl_deref a1 with
    | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
@@ -15176,8 +15093,8 @@ and p113_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "who" || Stdlib.String.equal a "who" then ok650 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "who" : plTerm); ok650 ()
+   | `Atom a -> if a == "who" || Stdlib.String.equal a "who" then ok658 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "who" : plTerm); ok658 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: who *)
@@ -15202,7 +15119,7 @@ and p113_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p113_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p113_c1_slow a0 a1 ctx cc alt in
   (* arg 1: whom *)
-  let[@local] ok651 () =
+  let[@local] ok659 () =
   (* arg 2: compl *)
   (match pl_deref a1 with
    | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then cc alt else plFail alt
@@ -15210,8 +15127,8 @@ and p113_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "whom" || Stdlib.String.equal a "whom" then ok651 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "whom" : plTerm); ok651 ()
+   | `Atom a -> if a == "whom" || Stdlib.String.equal a "whom" then ok659 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "whom" : plTerm); ok659 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: whom *)
@@ -15236,7 +15153,7 @@ and p113_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p113_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p113_c2_slow a0 a1 ctx cc alt in
   (* arg 1: which *)
-  let[@local] ok652 () =
+  let[@local] ok660 () =
   (* arg 2: undef *)
   (match pl_deref a1 with
    | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then cc alt else plFail alt
@@ -15244,8 +15161,8 @@ and p113_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok652 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok652 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok660 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok660 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: which *)
@@ -15335,16 +15252,16 @@ let rec p78 a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: subj *)
-  let[@local] ok470 () =
+  let[@local] ok478 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: #(1,0,0) *)
-  match Jit.match_ground a2 k469 with
+  match Jit.match_ground a2 k477 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then ok470 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); ok470 ()
+   | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then ok478 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "subj" : plTerm); ok478 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: subj *)
@@ -15354,7 +15271,7 @@ and p78_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: #(1,0,0) *)
-  match Jit.match_ground a2 k469 with
+  match Jit.match_ground a2 k477 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15362,7 +15279,7 @@ and p78_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   if Jit.unify_b a0 (`Atom "subj" : plTerm) alt
      && Jit.unify_b a1 v0 alt
-     && Jit.unify_b a2 k469 alt
+     && Jit.unify_b a2 k477 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -15371,14 +15288,14 @@ and p78_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c1_slow a0 a1 a2 ctx cc alt in
   (* arg 1: compl *)
-  let[@local] ok472 () =
+  let[@local] ok480 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: #(0,V1,V2) *)
   let st, v1, v2 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let x471 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
-        ((Jit.match_small_int x471 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
+        (let x479 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
+        ((Jit.match_small_int x479 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15386,8 +15303,8 @@ and p78_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok472 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok472 ()
+   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok480 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok480 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: compl *)
@@ -15399,8 +15316,8 @@ and p78_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* arg 3: #(0,V1,V2) *)
   let st, v1, v2 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let x473 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
-        ((Jit.match_small_int x473 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
+        (let x481 = xs.(0) in let v1 = xs.(1) in let v2 = xs.(2) in
+        ((Jit.match_small_int x481 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15421,14 +15338,14 @@ and p78_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 1: undef *)
-  let[@local] ok476 () =
+  let[@local] ok484 () =
   (* arg 2: main *)
-  let[@local] ok475 () =
+  let[@local] ok483 () =
   (* arg 3: #(V0,0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let v0 = xs.(0) in let x474 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_small_int x474 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
+        (let v0 = xs.(0) in let x482 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_small_int x482 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| v0; (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15436,13 +15353,13 @@ and p78_c2 a0 a1 a2 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok475 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok475 ()
+   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok483 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok483 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok476 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok476 ()
+   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok484 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok484 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: undef *)
@@ -15450,12 +15367,12 @@ and p78_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p78_c2_slow a0 a1 a2 ctx cc alt in
   (* arg 2: main *)
-  let[@local] ok478 () =
+  let[@local] ok486 () =
   (* arg 3: #(V0,0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let v0 = xs.(0) in let x477 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_small_int x477 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
+        (let v0 = xs.(0) in let x485 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_small_int x485 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| v0; (`Int (Z.of_int (0)) : plTerm); v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15463,8 +15380,8 @@ and p78_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok478 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok478 ()
+   | `Atom a -> if a == "main" || Stdlib.String.equal a "main" then ok486 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "main" : plTerm); ok486 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15481,14 +15398,14 @@ and p78_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 1: undef *)
-  let[@local] ok481 () =
+  let[@local] ok489 () =
   (* arg 2: aux *)
-  let[@local] ok480 () =
+  let[@local] ok488 () =
   (* arg 3: #(0,V0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let x479 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_small_int x479 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
+        (let x487 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_small_int x487 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15496,13 +15413,13 @@ and p78_c3 a0 a1 a2 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok480 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok480 ()
+   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok488 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok488 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok481 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok481 ()
+   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok489 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok489 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: undef *)
@@ -15510,12 +15427,12 @@ and p78_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p78_c3_slow a0 a1 a2 ctx cc alt in
   (* arg 2: aux *)
-  let[@local] ok483 () =
+  let[@local] ok491 () =
   (* arg 3: #(0,V0,V1) *)
   let st, v0, v1 = match pl_deref a2 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let x482 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_small_int x482 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
+        (let x490 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_small_int x490 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -15523,8 +15440,8 @@ and p78_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok483 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok483 ()
+   | `Atom a -> if a == "aux" || Stdlib.String.equal a "aux" then ok491 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "aux" : plTerm); ok491 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15541,20 +15458,20 @@ and p78_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c4 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c4_slow a0 a1 a2 ctx cc alt in
   (* arg 1: undef *)
-  let[@local] ok485 () =
+  let[@local] ok493 () =
   (* arg 2: decl *)
-  let[@local] ok484 () =
+  let[@local] ok492 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "decl" || Stdlib.String.equal a "decl" then ok484 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "decl" : plTerm); ok484 ()
+   | `Atom a -> if a == "decl" || Stdlib.String.equal a "decl" then ok492 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "decl" : plTerm); ok492 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok485 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok485 ()
+   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok493 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok493 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: undef *)
@@ -15562,13 +15479,13 @@ and p78_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p78_c4_slow a0 a1 a2 ctx cc alt in
   (* arg 2: decl *)
-  let[@local] ok486 () =
+  let[@local] ok494 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "decl" || Stdlib.String.equal a "decl" then ok486 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "decl" : plTerm); ok486 ()
+   | `Atom a -> if a == "decl" || Stdlib.String.equal a "decl" then ok494 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "decl" : plTerm); ok494 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -15585,15 +15502,15 @@ and p78_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p78_c5 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p78_c5_slow a0 a1 a2 ctx cc alt in
   (* arg 1: nil *)
-  let[@local] ok487 () =
+  let[@local] ok495 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "nil" || Stdlib.String.equal a "nil" then ok487 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "nil" : plTerm); ok487 ()
+   | `Atom a -> if a == "nil" || Stdlib.String.equal a "nil" then ok495 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "nil" : plTerm); ok495 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nil *)
@@ -15631,56 +15548,13 @@ and p78_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p119 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p119_t2 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p119_c0_slow a0 ctx cc (plPushAlt (fun alt -> p119_c1_slow a0 ctx cc (plPushAlt (fun alt -> p119_c2_slow a0 ctx cc (plPushAlt (fun alt -> p119_c3_slow a0 ctx cc (plPushAlt (fun alt -> p119_c4_slow a0 ctx cc (plPushAlt (fun alt -> p119_c5_slow a0 ctx cc (plPushAlt (fun alt -> p119_c6_slow a0 ctx cc (plPushAlt (fun alt -> p119_c7_slow a0 ctx cc (plPushAlt (fun alt -> p119_c8_slow a0 ctx cc (plPushAlt (fun alt -> p119_c9_slow a0 ctx cc (plPushAlt (fun alt -> p119_c10_slow a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p119_t0 0 v a0 ctx cc alt
-  | #is_var -> p119_t1 0 a0 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "through" : plTerm); p119_c10_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "into" : plTerm); p119_c9_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "from" : plTerm); p119_c8_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "on" : plTerm); p119_c7_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "in" : plTerm); p119_c6_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "with" : plTerm); p119_c5_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "by" : plTerm); p119_c4_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "to" : plTerm); p119_c3_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "of" : plTerm); p119_c2_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "at" : plTerm); p119_c1_k a0 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "as" : plTerm); p119_c0_k a0 ctx cc alt)
+  | #is_var -> p119_c0 a0 ctx cc (plPushAlt (fun alt -> p119_c1 a0 ctx cc (plPushAlt (fun alt -> p119_c2 a0 ctx cc (plPushAlt (fun alt -> p119_c3 a0 ctx cc (plPushAlt (fun alt -> p119_c4 a0 ctx cc (plPushAlt (fun alt -> p119_c5 a0 ctx cc (plPushAlt (fun alt -> p119_c6 a0 ctx cc (plPushAlt (fun alt -> p119_c7 a0 ctx cc (plPushAlt (fun alt -> p119_c8 a0 ctx cc (plPushAlt (fun alt -> p119_c9 a0 ctx cc (plPushAlt (fun alt -> p119_c10 a0 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "as" -> p119_c0_k a0 ctx cc alt | "at" -> p119_c1_k a0 ctx cc alt | "by" -> p119_c4_k a0 ctx cc alt | "from" -> p119_c8_k a0 ctx cc alt | "in" -> p119_c6_k a0 ctx cc alt | "into" -> p119_c9_k a0 ctx cc alt | "of" -> p119_c2_k a0 ctx cc alt | "on" -> p119_c7_k a0 ctx cc alt | "through" -> p119_c10_k a0 ctx cc alt | "to" -> p119_c3_k a0 ctx cc alt | "with" -> p119_c5_k a0 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p119_t0 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p119_t0 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "as" : plTerm); p119_c0_k a0 ctx cc alt)
-  | 1 -> (Jit.bind_plain v (`Atom "at" : plTerm); p119_c1_k a0 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "of" : plTerm); p119_c2_k a0 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "to" : plTerm); p119_c3_k a0 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "by" : plTerm); p119_c4_k a0 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "with" : plTerm); p119_c5_k a0 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "in" : plTerm); p119_c6_k a0 ctx cc alt)
-  | 7 -> (Jit.bind_plain v (`Atom "on" : plTerm); p119_c7_k a0 ctx cc alt)
-  | 8 -> (Jit.bind_plain v (`Atom "from" : plTerm); p119_c8_k a0 ctx cc alt)
-  | 9 -> (Jit.bind_plain v (`Atom "into" : plTerm); p119_c9_k a0 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "through" : plTerm); p119_c10_k a0 ctx cc alt)
-and p119_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p119_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p119_c0 a0 ctx cc alt
-  | 1 -> p119_c1 a0 ctx cc alt
-  | 2 -> p119_c2 a0 ctx cc alt
-  | 3 -> p119_c3 a0 ctx cc alt
-  | 4 -> p119_c4 a0 ctx cc alt
-  | 5 -> p119_c5 a0 ctx cc alt
-  | 6 -> p119_c6 a0 ctx cc alt
-  | 7 -> p119_c7 a0 ctx cc alt
-  | 8 -> p119_c8 a0 ctx cc alt
-  | 9 -> p119_c9 a0 ctx cc alt
-  | _ -> p119_c10 a0 ctx cc alt
-and p119_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 10 then plPushAlt (fun alt -> p119_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p119_c0_slow a0 ctx cc alt
-  | 1 -> p119_c1_slow a0 ctx cc alt
-  | 2 -> p119_c2_slow a0 ctx cc alt
-  | 3 -> p119_c3_slow a0 ctx cc alt
-  | 4 -> p119_c4_slow a0 ctx cc alt
-  | 5 -> p119_c5_slow a0 ctx cc alt
-  | 6 -> p119_c6_slow a0 ctx cc alt
-  | 7 -> p119_c7_slow a0 ctx cc alt
-  | 8 -> p119_c8_slow a0 ctx cc alt
-  | 9 -> p119_c9_slow a0 ctx cc alt
-  | _ -> p119_c10_slow a0 ctx cc alt
 
 (* clause 0:  prep(as). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -15978,22 +15852,22 @@ and p104_c0 a0 a1 (ctx:pl_context) cc alt =
   (* arg 1: #(V0,V1,1,V2) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let x582 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_small_int x582 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let x590 = xs.(2) in let v2 = xs.(3) in
+        ((Jit.match_small_int x590 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: #(0,0,0,0) *)
-  match Jit.match_ground a1 k583 with
+  match Jit.match_ground a1 k591 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p104_c0_slow a0 a1 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in 
   if Jit.unify_b a0 ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm) alt
-     && Jit.unify_b a1 k583 alt
+     && Jit.unify_b a1 k591 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -16019,8 +15893,8 @@ and p18_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: #(0,V0,V1) *)
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 3 ->
-        (let x224 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
-        ((Jit.match_small_int x224 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
+        (let x229 = xs.(0) in let v0 = xs.(1) in let v1 = xs.(2) in
+        ((Jit.match_small_int x229 (`Int (Z.of_int (0)) : plTerm) (Z.of_int (0))), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "#" [| (`Int (Z.of_int (0)) : plTerm); v0; v1 |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "#" 3, Jit.nil, Jit.nil) in
@@ -16056,8 +15930,8 @@ and p32_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: #(V0,1,V1,V2) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
-        (let v0 = xs.(0) in let x294 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_small_int x294 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
+        (let v0 = xs.(0) in let x300 = xs.(1) in let v1 = xs.(2) in let v2 = xs.(3) in
+        ((Jit.match_small_int x300 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "#" [| v0; (`Int (Z.of_int (1)) : plTerm); v1; v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -16095,21 +15969,21 @@ and p91_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k43 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: active *)
-  let[@local] ok547 () =
+  let[@local] ok555 () =
   (* arg 3: [prog] *)
-  match Jit.match_ground a2 k546 with
+  match Jit.match_ground a2 k554 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok547 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok547 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok555 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok555 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p91_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 k43 alt
      && Jit.unify_b a1 (`Atom "active" : plTerm) alt
-     && Jit.unify_b a2 k546 alt
+     && Jit.unify_b a2 k554 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -16121,7 +15995,7 @@ and p91_c1 a0 a1 a2 (ctx:pl_context) cc alt =
   match Jit.match_ground a0 k39 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: passive *)
-  let[@local] ok548 () =
+  let[@local] ok556 () =
   (* arg 3: [] *)
   (match pl_deref a2 with
    | `Nil _ -> cc alt
@@ -16129,8 +16003,8 @@ and p91_c1 a0 a1 a2 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a1 with
-   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok548 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok548 ()
+   | `Atom a -> if a == "passive" || Stdlib.String.equal a "passive" then ok556 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "passive" : plTerm); ok556 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -16163,8 +16037,8 @@ and p121_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: verb(V0,V1,inf,V2,V3) *)
   let st, v0, v1, v2, v3 = match pl_deref a0 with
     | `CompoundN ("verb", xs) when Array.length xs = 5 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let x665 = xs.(2) in let v2 = xs.(3) in let v3 = xs.(4) in
-        ((Jit.match_atom x665 (`Atom "inf" : plTerm) "inf"), v0, v1, v2, v3))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let x673 = xs.(2) in let v2 = xs.(3) in let v3 = xs.(4) in
+        ((Jit.match_atom x673 (`Atom "inf" : plTerm) "inf"), v0, v1, v2, v3))
     | `V _ as v ->
         let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in Jit.bind_plain v ((pl_callable "verb" [| v0; v1; (`Atom "inf" : plTerm); v2; v3 |]) :> plTerm); (Ok, v0, v1, v2, v3)
     | t -> (Jit.compound_mismatch t "verb" 5, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -16617,8 +16491,8 @@ and p14_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 1: np(V0,V1,[]) *)
   let st, v0, v1 = match pl_deref a0 with
     | `CompoundN ("np", xs) when Array.length xs = 3 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let x202 = xs.(2) in
-        ((Jit.match_nil x202), v0, v1))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let x207 = xs.(2) in
+        ((Jit.match_nil x207), v0, v1))
     | `V _ as v ->
         let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "np" [| v0; v1; Jit.nil |]) :> plTerm); (Ok, v0, v1)
     | t -> (Jit.compound_mismatch t "np" 3, Jit.nil, Jit.nil) in
@@ -16630,7 +16504,7 @@ and p14_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: def *)
-  let[@local] ok203 () =
+  let[@local] ok208 () =
   (* arg 5: V3 *)
   let v3 = a4 in
   (* arg 6: V4 *)
@@ -16647,8 +16521,8 @@ and p14_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   let v9 = a10 in
   p14_c1_body v0 v1 v2 v3 v4 v5 v6 v7 v8 v9 ctx cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok203 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok203 ()
+   | `Atom a -> if a == "def" || Stdlib.String.equal a "def" then ok208 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "def" : plTerm); ok208 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -16758,8 +16632,8 @@ and p14_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: 3+V2 *)
   let st, v2 = match pl_deref a1 with
-    | `Compound2 ("+", x205, v2) ->
-        (((Jit.match_small_int x205 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v2))
+    | `Compound2 ("+", x210, v2) ->
+        (((Jit.match_small_int x210 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v2))
     | `V _ as v ->
         let v2 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v2 |]) :> plTerm); (Ok, v2)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -16768,7 +16642,7 @@ and p14_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   (* arg 3: V3 *)
   let v3 = a2 in
   (* arg 4: indef *)
-  let[@local] ok206 () =
+  let[@local] ok211 () =
   (* arg 5: V4 *)
   let v4 = a4 in
   (* arg 6: V5 *)
@@ -16785,8 +16659,8 @@ and p14_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 (ctx:pl_context) cc alt =
   let v10 = a10 in
   p14_c3_body v1 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10 ctx cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok206 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok206 ()
+   | `Atom a -> if a == "indef" || Stdlib.String.equal a "indef" then ok211 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indef" : plTerm); ok211 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -16819,7 +16693,7 @@ and p14_c3_body v1 v0 v2 v3 v4 v5 v6 v7 v8 v9 v10 (ctx:pl_context) cc alt =
       (* jit: prep_case(V11) => direct_call(p76) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p76 (v11) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: np(V0,3+plu,V11,def,V4,V12,V6,V13,V8,V14,V10) => direct_call(p14) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p14 (v0) (k204) (v11) ((`Atom "def" : plTerm)) (v4) (v12) (v6) (v13) (v8) (v14) (v10) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p14 (v0) (k209) (v11) ((`Atom "def" : plTerm)) (v4) (v12) (v6) (v13) (v8) (v14) (v10) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 (* ==========================================================================
    user:np_compls/10
@@ -16842,13 +16716,13 @@ and p60 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
 and p60_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   let[@local] slow () = p60_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt in
   (* arg 1: proper *)
-  let[@local] ok364 () =
+  let[@local] ok372 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: [] *)
-  let[@local] ok363 () =
+  let[@local] ok371 () =
   (* arg 5: V2 *)
   let v2 = a4 in
   (* arg 6: V3 *)
@@ -16865,13 +16739,13 @@ and p60_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p60_c0_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a3 with
-   | `Nil _ -> ok363 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok363 ()
+   | `Nil _ -> ok371 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok371 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "proper" || Stdlib.String.equal a "proper" then ok364 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "proper" : plTerm); ok364 ()
+   | `Atom a -> if a == "proper" || Stdlib.String.equal a "proper" then ok372 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "proper" : plTerm); ok372 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: proper *)
@@ -16883,7 +16757,7 @@ and p60_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: [] *)
-  let[@local] ok365 () =
+  let[@local] ok373 () =
   (* arg 5: V2 *)
   let v2 = a4 in
   (* arg 6: V3 *)
@@ -16900,8 +16774,8 @@ and p60_c0_k a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p60_c0_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a3 with
-   | `Nil _ -> ok365 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok365 ()
+   | `Nil _ -> ok373 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok373 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -16929,7 +16803,7 @@ and p60_c0_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p60_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   let[@local] slow () = p60_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 ctx cc alt in
   (* arg 1: common *)
-  let[@local] ok366 () =
+  let[@local] ok374 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -16950,8 +16824,8 @@ and p60_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 (ctx:pl_context) cc alt =
   let v8 = a9 in
   p60_c1_body v0 v1 v2 v3 v4 v5 v6 v7 v8 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "common" || Stdlib.String.equal a "common" then ok366 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "common" : plTerm); ok366 ()
+   | `Atom a -> if a == "common" || Stdlib.String.equal a "common" then ok374 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "common" : plTerm); ok374 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: common *)
@@ -17022,8 +16896,8 @@ and p95_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 2: [V1] *)
   let st, v1 = match pl_deref a1 with
     | #is_CONS as c ->
-        (let v1 = head_of_CONS c and t566 = tail_of_CONS c in
-        ((Jit.match_nil t566), v1))
+        (let v1 = head_of_CONS c and t574 = tail_of_CONS c in
+        ((Jit.match_nil t574), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v (Jit.cons v1 Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17074,7 +16948,7 @@ and p95_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: [] *)
-  let[@local] ok567 () =
+  let[@local] ok575 () =
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: V2 *)
@@ -17094,8 +16968,8 @@ and p95_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Nil _ -> ok567 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok567 ()
+   | `Nil _ -> ok575 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok575 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -17314,48 +17188,14 @@ and p112_c0_body v0 v1 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 and p140 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p140_t2 0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p140_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c5_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p140_t0 0 v a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | #is_var -> p140_t1 0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
+  | `V _ as v -> p140_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt) in Jit.bind_plain v (`Atom "have" : plTerm); p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "be" : plTerm); p140_c5_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "be" : plTerm); p140_c4_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "be" : plTerm); p140_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ditrans" : plTerm); p140_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "trans" : plTerm); p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)) alt)
+  | #is_var -> p140_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "be" -> p140_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c4_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c5_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt)) alt)) alt) | "ditrans" -> p140_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt) | "have" -> p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt) | "trans" -> p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt) | _ -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
   | #is_compound as c -> (match functor_and_arity_of_callable (c :> is_callable) with ("+", 2) -> p140_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc (plPushAlt (fun alt -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt) | _ -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
   | _ -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p140_t0 i v a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p140_t0 (i + 1) v a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p140_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 1 -> (Jit.bind_plain v (`Atom "trans" : plTerm); p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | 2 -> (Jit.bind_plain v (`Atom "ditrans" : plTerm); p140_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | 3 -> (Jit.bind_plain v (`Atom "be" : plTerm); p140_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | 4 -> (Jit.bind_plain v (`Atom "be" : plTerm); p140_c4_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "be" : plTerm); p140_c5_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "have" : plTerm); p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt)
-  | _ -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-and p140_t1 i a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p140_t1 (i + 1) a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p140_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 1 -> p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 2 -> p140_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 3 -> p140_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 4 -> p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 5 -> p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 6 -> p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | _ -> p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-and p140_t2 i a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p140_t2 (i + 1) a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p140_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 1 -> p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 2 -> p140_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 3 -> p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 4 -> p140_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 5 -> p140_c5_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | 6 -> p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
-  | _ -> p140_c7_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt
 
 (* clause 0:  verb_args(V1+V0,V2,V3,V4,V5,V6,V7,V8,V9):-advs(V3,V10,V13,V6,V11,V8,V12),verb_args(V0,V2,V10,V4,V5,V11,V7,V12,V9). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -17414,21 +17254,21 @@ and p140_c0_body v1 v0 v2 v3 v4 v5 v6 v7 v8 v9 (ctx:pl_context) cc alt =
 and p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: trans *)
-  let[@local] ok730 () =
+  let[@local] ok741 () =
   (* arg 2: active *)
-  let[@local] ok729 () =
+  let[@local] ok740 () =
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h726 = head_of_CONS c and t728 = tail_of_CONS c in
-        let st, v0 = match pl_deref h726 with
-          | `Compound2 ("arg", x727, v0) ->
-              (((Jit.match_atom x727 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h737 = head_of_CONS c and t739 = tail_of_CONS c in
+        let st, v0 = match pl_deref h737 with
+          | `Compound2 ("arg", x738, v0) ->
+              (((Jit.match_atom x738 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t728), v0))
+        ((Jit.match_nil t739), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17449,13 +17289,13 @@ and p140_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p140_c1_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok729 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok729 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok740 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok740 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "trans" || Stdlib.String.equal a "trans" then ok730 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "trans" : plTerm); ok730 ()
+   | `Atom a -> if a == "trans" || Stdlib.String.equal a "trans" then ok741 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "trans" : plTerm); ok741 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: trans *)
@@ -17463,19 +17303,19 @@ and p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p140_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 2: active *)
-  let[@local] ok734 () =
+  let[@local] ok745 () =
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h731 = head_of_CONS c and t733 = tail_of_CONS c in
-        let st, v0 = match pl_deref h731 with
-          | `Compound2 ("arg", x732, v0) ->
-              (((Jit.match_atom x732 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h742 = head_of_CONS c and t744 = tail_of_CONS c in
+        let st, v0 = match pl_deref h742 with
+          | `Compound2 ("arg", x743, v0) ->
+              (((Jit.match_atom x743 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t733), v0))
+        ((Jit.match_nil t744), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17496,8 +17336,8 @@ and p140_c1_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p140_c1_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok734 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok734 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok745 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok745 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -17524,14 +17364,14 @@ and p140_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p140_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c2_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: ditrans *)
-  let[@local] ok736 () =
+  let[@local] ok747 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [arg(V3,V2)|V1] *)
   let st, v3, v2, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h735 = head_of_CONS c and v1 = tail_of_CONS c in
-        let st, v3, v2 = match pl_deref h735 with
+        (let h746 = head_of_CONS c and v1 = tail_of_CONS c in
+        let st, v3, v2 = match pl_deref h746 with
           | `Compound2 ("arg", v3, v2) ->
               (Ok, v3, v2)
           | `V _ as v ->
@@ -17558,8 +17398,8 @@ and p140_c2 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v9 = a8 in
   p140_c2_body v0 v3 v2 v1 v4 v5 v6 v7 v8 v9 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ditrans" || Stdlib.String.equal a "ditrans" then ok736 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ditrans" : plTerm); ok736 ()
+   | `Atom a -> if a == "ditrans" || Stdlib.String.equal a "ditrans" then ok747 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ditrans" : plTerm); ok747 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ditrans *)
@@ -17571,8 +17411,8 @@ and p140_c2_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 3: [arg(V3,V2)|V1] *)
   let st, v3, v2, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h737 = head_of_CONS c and v1 = tail_of_CONS c in
-        let st, v3, v2 = match pl_deref h737 with
+        (let h748 = head_of_CONS c and v1 = tail_of_CONS c in
+        let st, v3, v2 = match pl_deref h748 with
           | `Compound2 ("arg", v3, v2) ->
               (Ok, v3, v2)
           | `V _ as v ->
@@ -17625,11 +17465,11 @@ and p140_c2_body v0 v3 v2 v1 v4 v5 v6 v7 v8 v9 (ctx:pl_context) cc alt =
 and p140_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok739 () =
+  let[@local] ok750 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [void] *)
-  match Jit.match_ground a2 k738 with
+  match Jit.match_ground a2 k749 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -17646,8 +17486,8 @@ and p140_c3 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v5 = a8 in
   p140_c3_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok739 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok739 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok750 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok750 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -17657,7 +17497,7 @@ and p140_c3_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [void] *)
-  match Jit.match_ground a2 k738 with
+  match Jit.match_ground a2 k749 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 4: V1 *)
   let v1 = a3 in
@@ -17678,7 +17518,7 @@ and p140_c3_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 6 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) and v5 = plFreeVarWithID (id + 5) in 
   if Jit.unify_b a0 (`Atom "be" : plTerm) alt
      && Jit.unify_b a1 v0 alt
-     && Jit.unify_b a2 k738 alt
+     && Jit.unify_b a2 k749 alt
      && Jit.unify_b a3 v1 alt
      && Jit.unify_b a4 v1 alt
      && Jit.unify_b a5 v2 alt
@@ -17697,21 +17537,21 @@ and p140_c3_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 and p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c4_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok743 () =
+  let[@local] ok754 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [arg(predicate,V1)] *)
   let st, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h740 = head_of_CONS c and t742 = tail_of_CONS c in
-        let st, v1 = match pl_deref h740 with
-          | `Compound2 ("arg", x741, v1) ->
-              (((Jit.match_atom x741 (`Atom "predicate" : plTerm) "predicate"), v1))
+        (let h751 = head_of_CONS c and t753 = tail_of_CONS c in
+        let st, v1 = match pl_deref h751 with
+          | `Compound2 ("arg", x752, v1) ->
+              (((Jit.match_atom x752 (`Atom "predicate" : plTerm) "predicate"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t742), v1))
+        ((Jit.match_nil t753), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17732,8 +17572,8 @@ and p140_c4 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v7 = a8 in
   p140_c4_body v0 v1 v2 v3 v4 v5 v6 v7 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok743 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok743 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok754 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok754 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -17745,15 +17585,15 @@ and p140_c4_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 3: [arg(predicate,V1)] *)
   let st, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h744 = head_of_CONS c and t746 = tail_of_CONS c in
-        let st, v1 = match pl_deref h744 with
-          | `Compound2 ("arg", x745, v1) ->
-              (((Jit.match_atom x745 (`Atom "predicate" : plTerm) "predicate"), v1))
+        (let h755 = head_of_CONS c and t757 = tail_of_CONS c in
+        let st, v1 = match pl_deref h755 with
+          | `Compound2 ("arg", x756, v1) ->
+              (((Jit.match_atom x756 (`Atom "predicate" : plTerm) "predicate"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t746), v1))
+        ((Jit.match_nil t757), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "predicate" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17798,21 +17638,21 @@ and p140_c4_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 and p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c5_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: be *)
-  let[@local] ok750 () =
+  let[@local] ok761 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: [arg(dir,V1)] *)
   let st, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h747 = head_of_CONS c and t749 = tail_of_CONS c in
-        let st, v1 = match pl_deref h747 with
-          | `Compound2 ("arg", x748, v1) ->
-              (((Jit.match_atom x748 (`Atom "dir" : plTerm) "dir"), v1))
+        (let h758 = head_of_CONS c and t760 = tail_of_CONS c in
+        let st, v1 = match pl_deref h758 with
+          | `Compound2 ("arg", x759, v1) ->
+              (((Jit.match_atom x759 (`Atom "dir" : plTerm) "dir"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t749), v1))
+        ((Jit.match_nil t760), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17833,8 +17673,8 @@ and p140_c5 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v7 = a8 in
   p140_c5_body v0 v1 v2 v3 v4 v5 v6 v7 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok750 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok750 ()
+   | `Atom a -> if a == "be" || Stdlib.String.equal a "be" then ok761 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "be" : plTerm); ok761 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: be *)
@@ -17846,15 +17686,15 @@ and p140_c5_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 3: [arg(dir,V1)] *)
   let st, v1 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h751 = head_of_CONS c and t753 = tail_of_CONS c in
-        let st, v1 = match pl_deref h751 with
-          | `Compound2 ("arg", x752, v1) ->
-              (((Jit.match_atom x752 (`Atom "dir" : plTerm) "dir"), v1))
+        (let h762 = head_of_CONS c and t764 = tail_of_CONS c in
+        let st, v1 = match pl_deref h762 with
+          | `Compound2 ("arg", x763, v1) ->
+              (((Jit.match_atom x763 (`Atom "dir" : plTerm) "dir"), v1))
           | `V _ as v ->
               let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm); (Ok, v1)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t753), v1))
+        ((Jit.match_nil t764), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v1 |]) :> plTerm) Jit.nil); (Ok, v1)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17898,21 +17738,21 @@ and p140_c5_body v0 v1 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
 and p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let[@local] slow () = p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 1: have *)
-  let[@local] ok758 () =
+  let[@local] ok769 () =
   (* arg 2: active *)
-  let[@local] ok757 () =
+  let[@local] ok768 () =
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h754 = head_of_CONS c and t756 = tail_of_CONS c in
-        let st, v0 = match pl_deref h754 with
-          | `Compound2 ("arg", x755, v0) ->
-              (((Jit.match_atom x755 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h765 = head_of_CONS c and t767 = tail_of_CONS c in
+        let st, v0 = match pl_deref h765 with
+          | `Compound2 ("arg", x766, v0) ->
+              (((Jit.match_atom x766 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t756), v0))
+        ((Jit.match_nil t767), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17933,13 +17773,13 @@ and p140_c6 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p140_c6_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok757 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok757 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok768 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok768 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok758 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok758 ()
+   | `Atom a -> if a == "have" || Stdlib.String.equal a "have" then ok769 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "have" : plTerm); ok769 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: have *)
@@ -17947,19 +17787,19 @@ and p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p140_c6_slow a0 a1 a2 a3 a4 a5 a6 a7 a8 ctx cc alt in
   (* arg 2: active *)
-  let[@local] ok762 () =
+  let[@local] ok773 () =
   (* arg 3: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a2 with
     | #is_CONS as c ->
-        (let h759 = head_of_CONS c and t761 = tail_of_CONS c in
-        let st, v0 = match pl_deref h759 with
-          | `Compound2 ("arg", x760, v0) ->
-              (((Jit.match_atom x760 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h770 = head_of_CONS c and t772 = tail_of_CONS c in
+        let st, v0 = match pl_deref h770 with
+          | `Compound2 ("arg", x771, v0) ->
+              (((Jit.match_atom x771 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t761), v0))
+        ((Jit.match_nil t772), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -17980,8 +17820,8 @@ and p140_c6_k a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   let v6 = a8 in
   p140_c6_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok762 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok762 ()
+   | `Atom a -> if a == "active" || Stdlib.String.equal a "active" then ok773 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "active" : plTerm); ok773 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -18012,7 +17852,7 @@ and p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: [] *)
-  let[@local] ok763 () =
+  let[@local] ok774 () =
   (* arg 4: V2 *)
   let v2 = a3 in
   (* arg 5: V2 *)
@@ -18030,8 +17870,8 @@ and p140_c7 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p140_c7_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a2 with
-   | `Nil _ -> ok763 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok763 ()
+   | `Nil _ -> ok774 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok774 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -18130,19 +17970,19 @@ and p90 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
 and p90_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let[@local] slow () = p90_c0_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: ind *)
-  let[@local] ok539 () =
+  let[@local] ok547 () =
   (* arg 2: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
-        (let h536 = head_of_CONS c and t538 = tail_of_CONS c in
-        let st, v0 = match pl_deref h536 with
-          | `Compound2 ("arg", x537, v0) ->
-              (((Jit.match_atom x537 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h544 = head_of_CONS c and t546 = tail_of_CONS c in
+        let st, v0 = match pl_deref h544 with
+          | `Compound2 ("arg", x545, v0) ->
+              (((Jit.match_atom x545 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t538), v0))
+        ((Jit.match_nil t546), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -18163,8 +18003,8 @@ and p90_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let v6 = a7 in
   p90_c0_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ind" || Stdlib.String.equal a "ind" then ok539 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ind" : plTerm); ok539 ()
+   | `Atom a -> if a == "ind" || Stdlib.String.equal a "ind" then ok547 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ind" : plTerm); ok547 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ind *)
@@ -18174,15 +18014,15 @@ and p90_c0_k a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: [arg(dir,V0)] *)
   let st, v0 = match pl_deref a1 with
     | #is_CONS as c ->
-        (let h540 = head_of_CONS c and t542 = tail_of_CONS c in
-        let st, v0 = match pl_deref h540 with
-          | `Compound2 ("arg", x541, v0) ->
-              (((Jit.match_atom x541 (`Atom "dir" : plTerm) "dir"), v0))
+        (let h548 = head_of_CONS c and t550 = tail_of_CONS c in
+        let st, v0 = match pl_deref h548 with
+          | `Compound2 ("arg", x549, v0) ->
+              (((Jit.match_atom x549 (`Atom "dir" : plTerm) "dir"), v0))
           | `V _ as v ->
               let v0 = plFreshVar () in Jit.bind_plain v ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm); (Ok, v0)
           | t -> (Jit.compound_mismatch t "arg" 2, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-        ((Jit.match_nil t542), v0))
+        ((Jit.match_nil t550), v0))
     | `V _ as v ->
         let v0 = plFreshVar () in Jit.bind_plain v (Jit.cons ((pl_callable "arg" [| (`Atom "dir" : plTerm); v0 |]) :> plTerm) Jit.nil); (Ok, v0)
     | `AV _ | `Mut _ -> (Slow, Jit.nil)
@@ -18225,9 +18065,9 @@ and p90_c0_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p90_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let[@local] slow () = p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: dir *)
-  let[@local] ok544 () =
+  let[@local] ok552 () =
   (* arg 2: [] *)
-  let[@local] ok543 () =
+  let[@local] ok551 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V0 *)
@@ -18245,13 +18085,13 @@ and p90_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Nil _ -> ok543 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok543 ()
+   | `Nil _ -> ok551 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok551 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "dir" || Stdlib.String.equal a "dir" then ok544 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "dir" : plTerm); ok544 ()
+   | `Atom a -> if a == "dir" || Stdlib.String.equal a "dir" then ok552 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "dir" : plTerm); ok552 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: dir *)
@@ -18259,7 +18099,7 @@ and p90_c1_k a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p90_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 2: [] *)
-  let[@local] ok545 () =
+  let[@local] ok553 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V0 *)
@@ -18277,8 +18117,8 @@ and p90_c1_k a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a1 with
-   | `Nil _ -> ok545 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok545 ()
+   | `Nil _ -> ok553 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok553 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -18315,7 +18155,7 @@ and p79 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p79_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let[@local] slow () = p79_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: np *)
-  let[@local] ok488 () =
+  let[@local] ok496 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -18330,8 +18170,8 @@ and p79_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v5 = a6 in
   p79_c0_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "np" || Stdlib.String.equal a "np" then ok488 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "np" : plTerm); ok488 ()
+   | `Atom a -> if a == "np" || Stdlib.String.equal a "np" then ok496 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "np" : plTerm); ok496 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: np *)
@@ -18614,7 +18454,7 @@ and p31_c1_body v0 v1 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 and p31_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let[@local] slow () = p31_c2_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: neg *)
-  let[@local] ok293 () =
+  let[@local] ok299 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -18629,8 +18469,8 @@ and p31_c2 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v5 = a6 in
   p31_c2_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "neg" || Stdlib.String.equal a "neg" then ok293 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "neg" : plTerm); ok293 ()
+   | `Atom a -> if a == "neg" || Stdlib.String.equal a "neg" then ok299 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "neg" : plTerm); ok299 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: neg *)
@@ -18944,7 +18784,7 @@ and p152_c1_body v1 v0 v2 v3 v4 v5 v6 v7 (ctx:pl_context) cc alt =
   (* jit: loc_pred(V1,V4,V8,V6,V9) => direct_call(p124) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p124 (v1) (v4) (v8) (v6) (v9) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: pp(pp(prep(of),V0),compl,V2,V3,V8,V5,V9,V7) => direct_call(p153) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p153 (((pl_callable "pp" [| k789; v0 |]) :> plTerm)) ((`Atom "compl" : plTerm)) (v2) (v3) (v8) (v5) (v9) (v7) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p153 (((pl_callable "pp" [| k800; v0 |]) :> plTerm)) ((`Atom "compl" : plTerm)) (v2) (v3) (v8) (v5) (v9) (v7) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
 
 (* ==========================================================================
    user:subj/7
@@ -18967,13 +18807,13 @@ and p6 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
 and p6_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let[@local] slow () = p6_c0_slow a0 a1 a2 a3 a4 a5 a6 ctx cc alt in
   (* arg 1: there *)
-  let[@local] ok113 () =
+  let[@local] ok115 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1+be *)
   let st, v1 = match pl_deref a2 with
-    | `Compound2 ("+", v1, x112) ->
-        (((Jit.match_atom x112 (`Atom "be" : plTerm) "be"), v1))
+    | `Compound2 ("+", v1, x114) ->
+        (((Jit.match_atom x114 (`Atom "be" : plTerm) "be"), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v1; (`Atom "be" : plTerm) |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -18989,8 +18829,8 @@ and p6_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v5 = a6 in
   p6_c0_body v0 v1 v2 v3 v4 v5 ctx cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "there" || Stdlib.String.equal a "there" then ok113 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "there" : plTerm); ok113 ()
+   | `Atom a -> if a == "there" || Stdlib.String.equal a "there" then ok115 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "there" : plTerm); ok115 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: there *)
@@ -19001,8 +18841,8 @@ and p6_c0_k a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v0 = a1 in
   (* arg 3: V1+be *)
   let st, v1 = match pl_deref a2 with
-    | `Compound2 ("+", v1, x114) ->
-        (((Jit.match_atom x114 (`Atom "be" : plTerm) "be"), v1))
+    | `Compound2 ("+", v1, x116) ->
+        (((Jit.match_atom x116 (`Atom "be" : plTerm) "be"), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| v1; (`Atom "be" : plTerm) |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -19179,7 +19019,7 @@ and p89_c0_body v1 v0 v2 v3 v4 v5 v6 v7 v8 (ctx:pl_context) cc alt =
 and p89_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let[@local] slow () = p89_c1_slow a0 a1 a2 a3 a4 a5 a6 a7 ctx cc alt in
   (* arg 1: [] *)
-  let[@local] ok535 () =
+  let[@local] ok543 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -19199,8 +19039,8 @@ and p89_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Nil _ -> ok535 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok535 ()
+   | `Nil _ -> ok543 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok543 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -19391,29 +19231,29 @@ and p92_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(gap,nonterminal,np(np(V0,wh(V1),[]),V0,V5,V6,V7,V8,V9),V10) *)
   let st, v5, v6, v7, v8, v9, v10 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x549 = xs.(0) in let x550 = xs.(1) in let x551 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atom x549 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x550 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8, v9 = match pl_deref x551 with
+        (let x557 = xs.(0) in let x558 = xs.(1) in let x559 = xs.(2) in let v10 = xs.(3) in
+        match Jit.match_atom x557 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x558 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8, v9 = match pl_deref x559 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
-              (let x552 = xs.(0) in let x557 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
-              let st = match pl_deref x552 with
+              (let x560 = xs.(0) in let x565 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
+              let st = match pl_deref x560 with
                 | `CompoundN ("np", xs) when Array.length xs = 3 ->
-                    (let x553 = xs.(0) in let x554 = xs.(1) in let x556 = xs.(2) in
-                    match Jit.unify_sync v0 x553 with (Fail | Slow) as st -> st | Ok ->
-                    let st = match pl_deref x554 with
-                      | `Compound1 ("wh", x555) ->
-                          (Jit.unify_sync v1 x555)
+                    (let x561 = xs.(0) in let x562 = xs.(1) in let x564 = xs.(2) in
+                    match Jit.unify_sync v0 x561 with (Fail | Slow) as st -> st | Ok ->
+                    let st = match pl_deref x562 with
+                      | `Compound1 ("wh", x563) ->
+                          (Jit.unify_sync v1 x563)
                       | `V _ as v ->
                           Jit.bind_checked v ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_nil x556)
+                    Jit.match_nil x564)
                 | `V _ as v ->
                     Jit.bind_checked v ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.unify_sync v0 x557), v5, v6, v7, v8, v9))
+              ((Jit.unify_sync v0 x565), v5, v6, v7, v8, v9))
           | `V _ as v ->
               let id = Jit.fresh_ids 5 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) in (Jit.bind_checked v ((pl_callable "np" [| ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm); v0; v5; v6; v7; v8; v9 |]) :> plTerm), v5, v6, v7, v8, v9)
           | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -19459,10 +19299,10 @@ and p92_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(gap,nonterminal,np(V5,V6,V7,V8,V9,V10,V11),V12) *)
   let st, v5, v6, v7, v8, v9, v10, v11, v12 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x558 = xs.(0) in let x559 = xs.(1) in let x560 = xs.(2) in let v12 = xs.(3) in
-        match Jit.match_atom x558 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x559 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x560 with
+        (let x566 = xs.(0) in let x567 = xs.(1) in let x568 = xs.(2) in let v12 = xs.(3) in
+        match Jit.match_atom x566 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x567 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x568 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
               (Ok, v5, v6, v7, v8, v9, v10, v11)
@@ -19511,20 +19351,20 @@ and p92_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(gap,nonterminal,pp(pp(V6,V5),compl,V7,V8),V9) *)
   let st, v6, v5, v7, v8, v9 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x561 = xs.(0) in let x562 = xs.(1) in let x563 = xs.(2) in let v9 = xs.(3) in
-        match Jit.match_atom x561 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x562 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v6, v5, v7, v8 = match pl_deref x563 with
+        (let x569 = xs.(0) in let x570 = xs.(1) in let x571 = xs.(2) in let v9 = xs.(3) in
+        match Jit.match_atom x569 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x570 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v6, v5, v7, v8 = match pl_deref x571 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
-              (let x564 = xs.(0) in let x565 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in
-              let st, v6, v5 = match pl_deref x564 with
+              (let x572 = xs.(0) in let x573 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in
+              let st, v6, v5 = match pl_deref x572 with
                 | `Compound2 ("pp", v6, v5) ->
                     (Ok, v6, v5)
                 | `V _ as v ->
                     let id = Jit.fresh_ids 2 in let v6 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "pp" [| v6; v5 |]) :> plTerm); (Ok, v6, v5)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_atom x565 (`Atom "compl" : plTerm) "compl"), v6, v5, v7, v8))
+              ((Jit.match_atom x573 (`Atom "compl" : plTerm) "compl"), v6, v5, v7, v8))
           | `V _ as v ->
               let id = Jit.fresh_ids 4 in let v6 = plFreeVarWithID id and v5 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) in Jit.bind_plain v ((pl_callable "pp" [| ((pl_callable "pp" [| v6; v5 |]) :> plTerm); (`Atom "compl" : plTerm); v7; v8 |]) :> plTerm); (Ok, v6, v5, v7, v8)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -19582,16 +19422,16 @@ and p101_c0 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 3: np(V1,wh(V0),[]) *)
   let st = match pl_deref a2 with
     | `CompoundN ("np", xs) when Array.length xs = 3 ->
-        (let x575 = xs.(0) in let x576 = xs.(1) in let x578 = xs.(2) in
-        match Jit.unify_sync v1 x575 with (Fail | Slow) as st -> st | Ok ->
-        let st = match pl_deref x576 with
-          | `Compound1 ("wh", x577) ->
-              (Jit.unify_sync v0 x577)
+        (let x583 = xs.(0) in let x584 = xs.(1) in let x586 = xs.(2) in
+        match Jit.unify_sync v1 x583 with (Fail | Slow) as st -> st | Ok ->
+        let st = match pl_deref x584 with
+          | `Compound1 ("wh", x585) ->
+              (Jit.unify_sync v0 x585)
           | `V _ as v ->
               Jit.bind_checked v ((pl_callable "wh" [| v0 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "wh" 1 in
         match st with (Fail | Slow) as st -> st | Ok ->
-        Jit.match_nil x578)
+        Jit.match_nil x586)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "np" [| v1; ((pl_callable "wh" [| v0 |]) :> plTerm); Jit.nil |]) :> plTerm)
     | t -> Jit.compound_mismatch t "np" 3 in
@@ -19644,18 +19484,18 @@ and p101_c1 a0 a1 a2 a3 a4 a5 a6 a7 a8 (ctx:pl_context) cc alt =
   (* arg 3: np(V2,V3,[pp(V5,V4)]) *)
   let st, v2, v3, v5, v4 = match pl_deref a2 with
     | `CompoundN ("np", xs) when Array.length xs = 3 ->
-        (let v2 = xs.(0) in let v3 = xs.(1) in let x579 = xs.(2) in
-        let st, v5, v4 = match pl_deref x579 with
+        (let v2 = xs.(0) in let v3 = xs.(1) in let x587 = xs.(2) in
+        let st, v5, v4 = match pl_deref x587 with
           | #is_CONS as c ->
-              (let h580 = head_of_CONS c and t581 = tail_of_CONS c in
-              let st, v5, v4 = match pl_deref h580 with
+              (let h588 = head_of_CONS c and t589 = tail_of_CONS c in
+              let st, v5, v4 = match pl_deref h588 with
                 | `Compound2 ("pp", v5, v4) ->
                     (Ok, v5, v4)
                 | `V _ as v ->
                     let id = Jit.fresh_ids 2 in let v5 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "pp" [| v5; v4 |]) :> plTerm); (Ok, v5, v4)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_nil t581), v5, v4))
+              ((Jit.match_nil t589), v5, v4))
           | `V _ as v ->
               let id = Jit.fresh_ids 2 in let v5 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v (Jit.cons ((pl_callable "pp" [| v5; v4 |]) :> plTerm) Jit.nil); (Ok, v5, v4)
           | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
@@ -20053,70 +19893,70 @@ and p111_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(nogap,nonterminal,np(np(V0,wh(V1),[]),V0,V5,V6,V7,V8,V9),x(nogap,nonterminal,verb_form(be,pres+fin,V0,main),x(nogap,nonterminal,neg(V11,V10),x(nogap,nonterminal,predicate(V10,V12,V13),V14)))) *)
   let st, v5, v6, v7, v8, v9, v11, v10, v12, v13, v14 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x598 = xs.(0) in let x599 = xs.(1) in let x600 = xs.(2) in let x607 = xs.(3) in
-        match Jit.match_atom x598 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x599 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8, v9 = match pl_deref x600 with
+        (let x606 = xs.(0) in let x607 = xs.(1) in let x608 = xs.(2) in let x615 = xs.(3) in
+        match Jit.match_atom x606 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x607 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8, v9 = match pl_deref x608 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
-              (let x601 = xs.(0) in let x606 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
-              let st = match pl_deref x601 with
+              (let x609 = xs.(0) in let x614 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
+              let st = match pl_deref x609 with
                 | `CompoundN ("np", xs) when Array.length xs = 3 ->
-                    (let x602 = xs.(0) in let x603 = xs.(1) in let x605 = xs.(2) in
-                    match Jit.unify_sync v0 x602 with (Fail | Slow) as st -> st | Ok ->
-                    let st = match pl_deref x603 with
-                      | `Compound1 ("wh", x604) ->
-                          (Jit.unify_sync v1 x604)
+                    (let x610 = xs.(0) in let x611 = xs.(1) in let x613 = xs.(2) in
+                    match Jit.unify_sync v0 x610 with (Fail | Slow) as st -> st | Ok ->
+                    let st = match pl_deref x611 with
+                      | `Compound1 ("wh", x612) ->
+                          (Jit.unify_sync v1 x612)
                       | `V _ as v ->
                           Jit.bind_checked v ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_nil x605)
+                    Jit.match_nil x613)
                 | `V _ as v ->
                     Jit.bind_checked v ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.unify_sync v0 x606), v5, v6, v7, v8, v9))
+              ((Jit.unify_sync v0 x614), v5, v6, v7, v8, v9))
           | `V _ as v ->
               let id = Jit.fresh_ids 5 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) in (Jit.bind_checked v ((pl_callable "np" [| ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm); v0; v5; v6; v7; v8; v9 |]) :> plTerm), v5, v6, v7, v8, v9)
           | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v11, v10, v12, v13, v14 = match pl_deref x607 with
+        let st, v11, v10, v12, v13, v14 = match pl_deref x615 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x608 = xs.(0) in let x609 = xs.(1) in let x610 = xs.(2) in let x615 = xs.(3) in
-              match Jit.match_atom x608 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atom x609 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              let st = match pl_deref x610 with
+              (let x616 = xs.(0) in let x617 = xs.(1) in let x618 = xs.(2) in let x623 = xs.(3) in
+              match Jit.match_atom x616 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x617 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              let st = match pl_deref x618 with
                 | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
-                    (let x611 = xs.(0) in let x612 = xs.(1) in let x613 = xs.(2) in let x614 = xs.(3) in
-                    match Jit.match_atom x611 (`Atom "be" : plTerm) "be" with (Fail | Slow) as st -> st | Ok ->
-                    match Jit.match_ground x612 k5 with (Fail | Slow) as st -> st | Ok ->
-                    match Jit.unify_sync v0 x613 with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_atom x614 (`Atom "main" : plTerm) "main")
+                    (let x619 = xs.(0) in let x620 = xs.(1) in let x621 = xs.(2) in let x622 = xs.(3) in
+                    match Jit.match_atom x619 (`Atom "be" : plTerm) "be" with (Fail | Slow) as st -> st | Ok ->
+                    match Jit.match_ground x620 k5 with (Fail | Slow) as st -> st | Ok ->
+                    match Jit.unify_sync v0 x621 with (Fail | Slow) as st -> st | Ok ->
+                    Jit.match_atom x622 (`Atom "main" : plTerm) "main")
                 | `V _ as v ->
                     Jit.bind_checked v ((pl_callable "verb_form" [| (`Atom "be" : plTerm); k5; v0; (`Atom "main" : plTerm) |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "verb_form" 4 in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match pl_deref x615 with
+              match pl_deref x623 with
                 | `CompoundN ("x", xs) when Array.length xs = 4 ->
-                    (let x616 = xs.(0) in let x617 = xs.(1) in let x618 = xs.(2) in let x619 = xs.(3) in
-                    match Jit.match_atom x616 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                    match Jit.match_atom x617 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                    let st, v11, v10 = match pl_deref x618 with
+                    (let x624 = xs.(0) in let x625 = xs.(1) in let x626 = xs.(2) in let x627 = xs.(3) in
+                    match Jit.match_atom x624 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                    match Jit.match_atom x625 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                    let st, v11, v10 = match pl_deref x626 with
                       | `Compound2 ("neg", v11, v10) ->
                           (Ok, v11, v10)
                       | `V _ as v ->
                           let id = Jit.fresh_ids 2 in let v11 = plFreeVarWithID id and v10 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "neg" [| v11; v10 |]) :> plTerm); (Ok, v11, v10)
                       | t -> (Jit.compound_mismatch t "neg" 2, Jit.nil, Jit.nil) in
                     match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                    let st, v12, v13, v14 = match pl_deref x619 with
+                    let st, v12, v13, v14 = match pl_deref x627 with
                       | `CompoundN ("x", xs) when Array.length xs = 4 ->
-                          (let x620 = xs.(0) in let x621 = xs.(1) in let x622 = xs.(2) in let v14 = xs.(3) in
-                          match Jit.match_atom x620 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                          match Jit.match_atom x621 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                          let st, v12, v13 = match pl_deref x622 with
+                          (let x628 = xs.(0) in let x629 = xs.(1) in let x630 = xs.(2) in let v14 = xs.(3) in
+                          match Jit.match_atom x628 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                          match Jit.match_atom x629 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+                          let st, v12, v13 = match pl_deref x630 with
                             | `CompoundN ("predicate", xs) when Array.length xs = 3 ->
-                                (let x623 = xs.(0) in let v12 = xs.(1) in let v13 = xs.(2) in
-                                ((Jit.unify_sync v10 x623), v12, v13))
+                                (let x631 = xs.(0) in let v12 = xs.(1) in let v13 = xs.(2) in
+                                ((Jit.unify_sync v10 x631), v12, v13))
                             | `V _ as v ->
                                 let id = Jit.fresh_ids 2 in let v12 = plFreeVarWithID id and v13 = plFreeVarWithID (id + 1) in (Jit.bind_checked v ((pl_callable "predicate" [| v10; v12; v13 |]) :> plTerm), v12, v13)
                             | t -> (Jit.compound_mismatch t "predicate" 3, Jit.nil, Jit.nil) in
@@ -20178,39 +20018,39 @@ and p111_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(nogap,nonterminal,np(np(V0,wh(V1),[]),V0,V5,V6,V7,V8,V9),x(nogap,nonterminal,verb(V10,V11,V12,V13),V14)) *)
   let st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x624 = xs.(0) in let x625 = xs.(1) in let x626 = xs.(2) in let x633 = xs.(3) in
-        match Jit.match_atom x624 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x625 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8, v9 = match pl_deref x626 with
+        (let x632 = xs.(0) in let x633 = xs.(1) in let x634 = xs.(2) in let x641 = xs.(3) in
+        match Jit.match_atom x632 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x633 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8, v9 = match pl_deref x634 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
-              (let x627 = xs.(0) in let x632 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
-              let st = match pl_deref x627 with
+              (let x635 = xs.(0) in let x640 = xs.(1) in let v5 = xs.(2) in let v6 = xs.(3) in let v7 = xs.(4) in let v8 = xs.(5) in let v9 = xs.(6) in
+              let st = match pl_deref x635 with
                 | `CompoundN ("np", xs) when Array.length xs = 3 ->
-                    (let x628 = xs.(0) in let x629 = xs.(1) in let x631 = xs.(2) in
-                    match Jit.unify_sync v0 x628 with (Fail | Slow) as st -> st | Ok ->
-                    let st = match pl_deref x629 with
-                      | `Compound1 ("wh", x630) ->
-                          (Jit.unify_sync v1 x630)
+                    (let x636 = xs.(0) in let x637 = xs.(1) in let x639 = xs.(2) in
+                    match Jit.unify_sync v0 x636 with (Fail | Slow) as st -> st | Ok ->
+                    let st = match pl_deref x637 with
+                      | `Compound1 ("wh", x638) ->
+                          (Jit.unify_sync v1 x638)
                       | `V _ as v ->
                           Jit.bind_checked v ((pl_callable "wh" [| v1 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1 in
                     match st with (Fail | Slow) as st -> st | Ok ->
-                    Jit.match_nil x631)
+                    Jit.match_nil x639)
                 | `V _ as v ->
                     Jit.bind_checked v ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                 | t -> Jit.compound_mismatch t "np" 3 in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.unify_sync v0 x632), v5, v6, v7, v8, v9))
+              ((Jit.unify_sync v0 x640), v5, v6, v7, v8, v9))
           | `V _ as v ->
               let id = Jit.fresh_ids 5 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) in (Jit.bind_checked v ((pl_callable "np" [| ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm); v0; v5; v6; v7; v8; v9 |]) :> plTerm), v5, v6, v7, v8, v9)
           | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v10, v11, v12, v13, v14 = match pl_deref x633 with
+        let st, v10, v11, v12, v13, v14 = match pl_deref x641 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x634 = xs.(0) in let x635 = xs.(1) in let x636 = xs.(2) in let v14 = xs.(3) in
-              match Jit.match_atom x634 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atom x635 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              let st, v10, v11, v12, v13 = match pl_deref x636 with
+              (let x642 = xs.(0) in let x643 = xs.(1) in let x644 = xs.(2) in let v14 = xs.(3) in
+              match Jit.match_atom x642 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x643 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              let st, v10, v11, v12, v13 = match pl_deref x644 with
                 | `CompoundN ("verb", xs) when Array.length xs = 4 ->
                     let v10 = xs.(0) in let v11 = xs.(1) in let v12 = xs.(2) in let v13 = xs.(3) in
                     (Ok, v10, v11, v12, v13)
@@ -20265,10 +20105,10 @@ and p111_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(nogap,nonterminal,np(V5,V6,V7,V8,V9,V10,V11),x(gap,nonterminal,np(np(V0,wh(V1),[]),V0,V12,V13,V14,V15,V16),V17)) *)
   let st, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x637 = xs.(0) in let x638 = xs.(1) in let x639 = xs.(2) in let x640 = xs.(3) in
-        match Jit.match_atom x637 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x638 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x639 with
+        (let x645 = xs.(0) in let x646 = xs.(1) in let x647 = xs.(2) in let x648 = xs.(3) in
+        match Jit.match_atom x645 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x646 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8, v9, v10, v11 = match pl_deref x647 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
               (Ok, v5, v6, v7, v8, v9, v10, v11)
@@ -20276,31 +20116,31 @@ and p111_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
               let id = Jit.fresh_ids 7 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) and v10 = plFreeVarWithID (id + 5) and v11 = plFreeVarWithID (id + 6) in Jit.bind_plain v ((pl_callable "np" [| v5; v6; v7; v8; v9; v10; v11 |]) :> plTerm); (Ok, v5, v6, v7, v8, v9, v10, v11)
           | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v12, v13, v14, v15, v16, v17 = match pl_deref x640 with
+        let st, v12, v13, v14, v15, v16, v17 = match pl_deref x648 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x641 = xs.(0) in let x642 = xs.(1) in let x643 = xs.(2) in let v17 = xs.(3) in
-              match Jit.match_atom x641 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atom x642 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              let st, v12, v13, v14, v15, v16 = match pl_deref x643 with
+              (let x649 = xs.(0) in let x650 = xs.(1) in let x651 = xs.(2) in let v17 = xs.(3) in
+              match Jit.match_atom x649 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x650 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              let st, v12, v13, v14, v15, v16 = match pl_deref x651 with
                 | `CompoundN ("np", xs) when Array.length xs = 7 ->
-                    (let x644 = xs.(0) in let x649 = xs.(1) in let v12 = xs.(2) in let v13 = xs.(3) in let v14 = xs.(4) in let v15 = xs.(5) in let v16 = xs.(6) in
-                    let st = match pl_deref x644 with
+                    (let x652 = xs.(0) in let x657 = xs.(1) in let v12 = xs.(2) in let v13 = xs.(3) in let v14 = xs.(4) in let v15 = xs.(5) in let v16 = xs.(6) in
+                    let st = match pl_deref x652 with
                       | `CompoundN ("np", xs) when Array.length xs = 3 ->
-                          (let x645 = xs.(0) in let x646 = xs.(1) in let x648 = xs.(2) in
-                          match Jit.unify_sync v0 x645 with (Fail | Slow) as st -> st | Ok ->
-                          let st = match pl_deref x646 with
-                            | `Compound1 ("wh", x647) ->
-                                (Jit.unify_sync v1 x647)
+                          (let x653 = xs.(0) in let x654 = xs.(1) in let x656 = xs.(2) in
+                          match Jit.unify_sync v0 x653 with (Fail | Slow) as st -> st | Ok ->
+                          let st = match pl_deref x654 with
+                            | `Compound1 ("wh", x655) ->
+                                (Jit.unify_sync v1 x655)
                             | `V _ as v ->
                                 Jit.bind_checked v ((pl_callable "wh" [| v1 |]) :> plTerm)
                             | t -> Jit.compound_mismatch t "wh" 1 in
                           match st with (Fail | Slow) as st -> st | Ok ->
-                          Jit.match_nil x648)
+                          Jit.match_nil x656)
                       | `V _ as v ->
                           Jit.bind_checked v ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "np" 3 in
                     match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-                    ((Jit.unify_sync v0 x649), v12, v13, v14, v15, v16))
+                    ((Jit.unify_sync v0 x657), v12, v13, v14, v15, v16))
                 | `V _ as v ->
                     let id = Jit.fresh_ids 5 in let v12 = plFreeVarWithID id and v13 = plFreeVarWithID (id + 1) and v14 = plFreeVarWithID (id + 2) and v15 = plFreeVarWithID (id + 3) and v16 = plFreeVarWithID (id + 4) in (Jit.bind_checked v ((pl_callable "np" [| ((pl_callable "np" [| v0; ((pl_callable "wh" [| v1 |]) :> plTerm); Jit.nil |]) :> plTerm); v0; v12; v13; v14; v15; v16 |]) :> plTerm), v12, v13, v14, v15, v16)
                 | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -20526,19 +20366,20 @@ and p8_c1_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p21 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p21_t3 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p21_t3 k279 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p21_t1 0 v a0 ctx cc alt
-  | #is_var -> p21_t2 0 a0 ctx cc alt
-  | `Cons (ah, at) -> p21_t0 0 ah at a0 ctx cc alt
-  | `List (ah, xs) -> (let at = plList_of_list xs in p21_t0 0 ah at a0 ctx cc alt)
-  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p21_t0 0 ah at a0 ctx cc alt)
+  | `V _ as v -> p21_t1 k279 0 v a0 ctx cc alt
+  | #is_var -> p21_t2 k279 0 a0 ctx cc alt
+  | `Cons (ah, at) -> p21_t0 k279 0 ah at a0 ctx cc alt
+  | `List (ah, xs) -> (let at = plList_of_list xs in p21_t0 k279 0 ah at a0 ctx cc alt)
+  | #is_Chars as c -> (let ah = head_of_Chars c and at = tail_of_Chars c in p21_t0 k279 0 ah at a0 ctx cc alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p21_t0 i ah at a0 (ctx:pl_context) cc alt =
-  let alt = if i < 15 then plPushAlt (fun alt -> p21_t0 (i + 1) ah at a0 ctx cc alt) alt else alt in
-  match i with
+and p21_t0 (cands:int array) i ah at a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p21_t0 cands (i + 1) ah at a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p21_c0_k a0 ah at ctx cc alt
   | 1 -> p21_c1_k a0 ah at ctx cc alt
   | 2 -> p21_c2_k a0 ah at ctx cc alt
@@ -20554,29 +20395,33 @@ and p21_t0 i ah at a0 (ctx:pl_context) cc alt =
   | 12 -> p21_c12_k a0 ah at ctx cc alt
   | 13 -> p21_c13_k a0 ah at ctx cc alt
   | 14 -> p21_c14_k a0 ah at ctx cc alt
-  | _ -> p21_c15_k a0 ah at ctx cc alt
-and p21_t1 i v a0 (ctx:pl_context) cc alt =
-  let alt = if i < 15 then plPushAlt (fun alt -> p21_t1 (i + 1) v a0 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (let ah = (`Atom "what" : plTerm) and at = k227 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c0_k a0 ah at ctx cc alt)
-  | 1 -> (let ah = (`Atom "does" : plTerm) and at = k230 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c1_k a0 ah at ctx cc alt)
-  | 2 -> (let ah = (`Atom "what" : plTerm) and at = k233 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c2_k a0 ah at ctx cc alt)
-  | 3 -> (let ah = (`Atom "where" : plTerm) and at = k236 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c3_k a0 ah at ctx cc alt)
-  | 4 -> (let ah = (`Atom "which" : plTerm) and at = k239 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c4_k a0 ah at ctx cc alt)
-  | 5 -> (let ah = (`Atom "which" : plTerm) and at = k242 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c5_k a0 ah at ctx cc alt)
-  | 6 -> (let ah = (`Atom "how" : plTerm) and at = k245 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c6_k a0 ah at ctx cc alt)
-  | 7 -> (let ah = (`Atom "what" : plTerm) and at = k248 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c7_k a0 ah at ctx cc alt)
-  | 8 -> (let ah = (`Atom "what" : plTerm) and at = k251 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c8_k a0 ah at ctx cc alt)
-  | 9 -> (let ah = (`Atom "which" : plTerm) and at = k254 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c9_k a0 ah at ctx cc alt)
-  | 10 -> (let ah = (`Atom "how" : plTerm) and at = k257 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c10_k a0 ah at ctx cc alt)
-  | 11 -> (let ah = (`Atom "what" : plTerm) and at = k260 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c11_k a0 ah at ctx cc alt)
-  | 12 -> (let ah = (`Atom "what" : plTerm) and at = k263 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c12_k a0 ah at ctx cc alt)
-  | 13 -> (let ah = (`Atom "is" : plTerm) and at = k266 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c13_k a0 ah at ctx cc alt)
-  | 14 -> (let ah = (`Atom "is" : plTerm) and at = k269 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c14_k a0 ah at ctx cc alt)
-  | _ -> (let ah = (`Atom "what" : plTerm) and at = k272 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c15_k a0 ah at ctx cc alt)
-and p21_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 15 then plPushAlt (fun alt -> p21_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 15 -> p21_c15_k a0 ah at ctx cc alt
+  | _ -> assert false
+and p21_t1 (cands:int array) i v a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p21_t1 cands (i + 1) v a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
+  | 0 -> (let ah = (`Atom "what" : plTerm) and at = k232 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c0_k a0 ah at ctx cc alt)
+  | 1 -> (let ah = (`Atom "does" : plTerm) and at = k235 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c1_k a0 ah at ctx cc alt)
+  | 2 -> (let ah = (`Atom "what" : plTerm) and at = k238 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c2_k a0 ah at ctx cc alt)
+  | 3 -> (let ah = (`Atom "where" : plTerm) and at = k241 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c3_k a0 ah at ctx cc alt)
+  | 4 -> (let ah = (`Atom "which" : plTerm) and at = k244 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c4_k a0 ah at ctx cc alt)
+  | 5 -> (let ah = (`Atom "which" : plTerm) and at = k247 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c5_k a0 ah at ctx cc alt)
+  | 6 -> (let ah = (`Atom "how" : plTerm) and at = k250 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c6_k a0 ah at ctx cc alt)
+  | 7 -> (let ah = (`Atom "what" : plTerm) and at = k253 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c7_k a0 ah at ctx cc alt)
+  | 8 -> (let ah = (`Atom "what" : plTerm) and at = k256 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c8_k a0 ah at ctx cc alt)
+  | 9 -> (let ah = (`Atom "which" : plTerm) and at = k259 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c9_k a0 ah at ctx cc alt)
+  | 10 -> (let ah = (`Atom "how" : plTerm) and at = k262 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c10_k a0 ah at ctx cc alt)
+  | 11 -> (let ah = (`Atom "what" : plTerm) and at = k265 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c11_k a0 ah at ctx cc alt)
+  | 12 -> (let ah = (`Atom "what" : plTerm) and at = k268 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c12_k a0 ah at ctx cc alt)
+  | 13 -> (let ah = (`Atom "is" : plTerm) and at = k271 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c13_k a0 ah at ctx cc alt)
+  | 14 -> (let ah = (`Atom "is" : plTerm) and at = k274 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c14_k a0 ah at ctx cc alt)
+  | 15 -> (let ah = (`Atom "what" : plTerm) and at = k277 in Jit.bind_plain v (`Cons (ah, at) : plTerm); p21_c15_k a0 ah at ctx cc alt)
+  | _ -> assert false
+and p21_t2 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p21_t2 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p21_c0 a0 ctx cc alt
   | 1 -> p21_c1 a0 ctx cc alt
   | 2 -> p21_c2 a0 ctx cc alt
@@ -20592,10 +20437,12 @@ and p21_t2 i a0 (ctx:pl_context) cc alt =
   | 12 -> p21_c12 a0 ctx cc alt
   | 13 -> p21_c13 a0 ctx cc alt
   | 14 -> p21_c14 a0 ctx cc alt
-  | _ -> p21_c15 a0 ctx cc alt
-and p21_t3 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 15 then plPushAlt (fun alt -> p21_t3 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 15 -> p21_c15 a0 ctx cc alt
+  | _ -> assert false
+and p21_t3 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p21_t3 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p21_c0_slow a0 ctx cc alt
   | 1 -> p21_c1_slow a0 ctx cc alt
   | 2 -> p21_c2_slow a0 ctx cc alt
@@ -20611,14 +20458,15 @@ and p21_t3 i a0 (ctx:pl_context) cc alt =
   | 12 -> p21_c12_slow a0 ctx cc alt
   | 13 -> p21_c13_slow a0 ctx cc alt
   | 14 -> p21_c14_slow a0 ctx cc alt
-  | _ -> p21_c15_slow a0 ctx cc alt
+  | 15 -> p21_c15_slow a0 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  input_string([what,rivers,are,there,?]). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p21_c0 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c0_slow a0 ctx cc alt in
   (* arg 1: [what,rivers,are,there,?] *)
-  match Jit.match_ground a0 k226 with
+  match Jit.match_ground a0 k231 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,rivers,are,there,?] *)
@@ -20626,19 +20474,19 @@ and p21_c0_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c0_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok228 () =
+  let[@local] ok233 () =
   (* arg 1, tail: [rivers,are,there,?] *)
-  match Jit.match_ground at k227 with
+  match Jit.match_ground at k232 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok228 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok228 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok233 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok233 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c0_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k226 alt
+  if Jit.unify_b a0 k231 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20647,7 +20495,7 @@ and p21_c0_slow a0 (ctx:pl_context) cc alt =
 and p21_c1 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c1_slow a0 ctx cc alt in
   (* arg 1: [does,afghanistan,border,china,?] *)
-  match Jit.match_ground a0 k229 with
+  match Jit.match_ground a0 k234 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [does,afghanistan,border,china,?] *)
@@ -20655,19 +20503,19 @@ and p21_c1_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c1_slow a0 ctx cc alt in
   (* arg 1, head: does *)
-  let[@local] ok231 () =
+  let[@local] ok236 () =
   (* arg 1, tail: [afghanistan,border,china,?] *)
-  match Jit.match_ground at k230 with
+  match Jit.match_ground at k235 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "does" || Stdlib.String.equal a "does" then ok231 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "does" : plTerm); ok231 ()
+   | `Atom a -> if a == "does" || Stdlib.String.equal a "does" then ok236 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "does" : plTerm); ok236 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c1_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k229 alt
+  if Jit.unify_b a0 k234 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20676,7 +20524,7 @@ and p21_c1_slow a0 (ctx:pl_context) cc alt =
 and p21_c2 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c2_slow a0 ctx cc alt in
   (* arg 1: [what,is,the,capital,of,upper_volta,?] *)
-  match Jit.match_ground a0 k232 with
+  match Jit.match_ground a0 k237 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,is,the,capital,of,upper_volta,?] *)
@@ -20684,19 +20532,19 @@ and p21_c2_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c2_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok234 () =
+  let[@local] ok239 () =
   (* arg 1, tail: [is,the,capital,of,upper_volta,?] *)
-  match Jit.match_ground at k233 with
+  match Jit.match_ground at k238 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok234 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok234 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok239 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok239 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c2_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k232 alt
+  if Jit.unify_b a0 k237 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20705,7 +20553,7 @@ and p21_c2_slow a0 (ctx:pl_context) cc alt =
 and p21_c3 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c3_slow a0 ctx cc alt in
   (* arg 1: [where,is,the,largest,country,?] *)
-  match Jit.match_ground a0 k235 with
+  match Jit.match_ground a0 k240 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [where,is,the,largest,country,?] *)
@@ -20713,19 +20561,19 @@ and p21_c3_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c3_slow a0 ctx cc alt in
   (* arg 1, head: where *)
-  let[@local] ok237 () =
+  let[@local] ok242 () =
   (* arg 1, tail: [is,the,largest,country,?] *)
-  match Jit.match_ground at k236 with
+  match Jit.match_ground at k241 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "where" || Stdlib.String.equal a "where" then ok237 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "where" : plTerm); ok237 ()
+   | `Atom a -> if a == "where" || Stdlib.String.equal a "where" then ok242 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "where" : plTerm); ok242 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c3_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k235 alt
+  if Jit.unify_b a0 k240 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20734,7 +20582,7 @@ and p21_c3_slow a0 (ctx:pl_context) cc alt =
 and p21_c4 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c4_slow a0 ctx cc alt in
   (* arg 1: [which,country,@,s,capital,is,london,?] *)
-  match Jit.match_ground a0 k238 with
+  match Jit.match_ground a0 k243 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [which,country,@,s,capital,is,london,?] *)
@@ -20742,19 +20590,19 @@ and p21_c4_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c4_slow a0 ctx cc alt in
   (* arg 1, head: which *)
-  let[@local] ok240 () =
+  let[@local] ok245 () =
   (* arg 1, tail: [country,@,s,capital,is,london,?] *)
-  match Jit.match_ground at k239 with
+  match Jit.match_ground at k244 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok240 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok240 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok245 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok245 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c4_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k238 alt
+  if Jit.unify_b a0 k243 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20763,7 +20611,7 @@ and p21_c4_slow a0 (ctx:pl_context) cc alt =
 and p21_c5 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c5_slow a0 ctx cc alt in
   (* arg 1: [which,countries,are,european,?] *)
-  match Jit.match_ground a0 k241 with
+  match Jit.match_ground a0 k246 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [which,countries,are,european,?] *)
@@ -20771,19 +20619,19 @@ and p21_c5_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c5_slow a0 ctx cc alt in
   (* arg 1, head: which *)
-  let[@local] ok243 () =
+  let[@local] ok248 () =
   (* arg 1, tail: [countries,are,european,?] *)
-  match Jit.match_ground at k242 with
+  match Jit.match_ground at k247 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok243 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok243 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok248 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok248 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c5_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k241 alt
+  if Jit.unify_b a0 k246 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20792,7 +20640,7 @@ and p21_c5_slow a0 (ctx:pl_context) cc alt =
 and p21_c6 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c6_slow a0 ctx cc alt in
   (* arg 1: [how,large,is,the,smallest,american,country,?] *)
-  match Jit.match_ground a0 k244 with
+  match Jit.match_ground a0 k249 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [how,large,is,the,smallest,american,country,?] *)
@@ -20800,19 +20648,19 @@ and p21_c6_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c6_slow a0 ctx cc alt in
   (* arg 1, head: how *)
-  let[@local] ok246 () =
+  let[@local] ok251 () =
   (* arg 1, tail: [large,is,the,smallest,american,country,?] *)
-  match Jit.match_ground at k245 with
+  match Jit.match_ground at k250 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "how" || Stdlib.String.equal a "how" then ok246 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "how" : plTerm); ok246 ()
+   | `Atom a -> if a == "how" || Stdlib.String.equal a "how" then ok251 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "how" : plTerm); ok251 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c6_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k244 alt
+  if Jit.unify_b a0 k249 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20821,7 +20669,7 @@ and p21_c6_slow a0 (ctx:pl_context) cc alt =
 and p21_c7 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c7_slow a0 ctx cc alt in
   (* arg 1: [what,is,the,ocean,that,borders,african,countries,and,that,borders,asian,countries,?] *)
-  match Jit.match_ground a0 k247 with
+  match Jit.match_ground a0 k252 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,is,the,ocean,that,borders,african,countries,and,that,borders,asian,countries,?] *)
@@ -20829,19 +20677,19 @@ and p21_c7_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c7_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok249 () =
+  let[@local] ok254 () =
   (* arg 1, tail: [is,the,ocean,that,borders,african,countries,and,that,borders,asian,countries,?] *)
-  match Jit.match_ground at k248 with
+  match Jit.match_ground at k253 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok249 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok249 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok254 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok254 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c7_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k247 alt
+  if Jit.unify_b a0 k252 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20850,7 +20698,7 @@ and p21_c7_slow a0 (ctx:pl_context) cc alt =
 and p21_c8 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c8_slow a0 ctx cc alt in
   (* arg 1: [what,are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
-  match Jit.match_ground a0 k250 with
+  match Jit.match_ground a0 k255 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
@@ -20858,19 +20706,19 @@ and p21_c8_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c8_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok252 () =
+  let[@local] ok257 () =
   (* arg 1, tail: [are,the,capitals,of,the,countries,bordering,the,baltic,?] *)
-  match Jit.match_ground at k251 with
+  match Jit.match_ground at k256 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok252 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok252 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok257 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok257 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c8_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k250 alt
+  if Jit.unify_b a0 k255 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20879,7 +20727,7 @@ and p21_c8_slow a0 (ctx:pl_context) cc alt =
 and p21_c9 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c9_slow a0 ctx cc alt in
   (* arg 1: [which,countries,are,bordered,by,two,seas,?] *)
-  match Jit.match_ground a0 k253 with
+  match Jit.match_ground a0 k258 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [which,countries,are,bordered,by,two,seas,?] *)
@@ -20887,19 +20735,19 @@ and p21_c9_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c9_slow a0 ctx cc alt in
   (* arg 1, head: which *)
-  let[@local] ok255 () =
+  let[@local] ok260 () =
   (* arg 1, tail: [countries,are,bordered,by,two,seas,?] *)
-  match Jit.match_ground at k254 with
+  match Jit.match_ground at k259 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok255 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok255 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok260 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok260 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c9_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k253 alt
+  if Jit.unify_b a0 k258 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20908,7 +20756,7 @@ and p21_c9_slow a0 (ctx:pl_context) cc alt =
 and p21_c10 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c10_slow a0 ctx cc alt in
   (* arg 1: [how,many,countries,does,the,danube,flow,through,?] *)
-  match Jit.match_ground a0 k256 with
+  match Jit.match_ground a0 k261 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [how,many,countries,does,the,danube,flow,through,?] *)
@@ -20916,19 +20764,19 @@ and p21_c10_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c10_slow a0 ctx cc alt in
   (* arg 1, head: how *)
-  let[@local] ok258 () =
+  let[@local] ok263 () =
   (* arg 1, tail: [many,countries,does,the,danube,flow,through,?] *)
-  match Jit.match_ground at k257 with
+  match Jit.match_ground at k262 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "how" || Stdlib.String.equal a "how" then ok258 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "how" : plTerm); ok258 ()
+   | `Atom a -> if a == "how" || Stdlib.String.equal a "how" then ok263 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "how" : plTerm); ok263 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c10_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k256 alt
+  if Jit.unify_b a0 k261 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20937,7 +20785,7 @@ and p21_c10_slow a0 (ctx:pl_context) cc alt =
 and p21_c11 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c11_slow a0 ctx cc alt in
   (* arg 1: [what,is,the,total,area,of,countries,south,of,the,equator,and,not,in,australasia,?] *)
-  match Jit.match_ground a0 k259 with
+  match Jit.match_ground a0 k264 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,is,the,total,area,of,countries,south,of,the,equator,and,not,in,australasia,?] *)
@@ -20945,19 +20793,19 @@ and p21_c11_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c11_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok261 () =
+  let[@local] ok266 () =
   (* arg 1, tail: [is,the,total,area,of,countries,south,of,the,equator,and,not,in,australasia,?] *)
-  match Jit.match_ground at k260 with
+  match Jit.match_ground at k265 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok261 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok261 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok266 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok266 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c11_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k259 alt
+  if Jit.unify_b a0 k264 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20966,7 +20814,7 @@ and p21_c11_slow a0 (ctx:pl_context) cc alt =
 and p21_c12 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c12_slow a0 ctx cc alt in
   (* arg 1: [what,is,the,average,area,of,the,countries,in,each,continent,?] *)
-  match Jit.match_ground a0 k262 with
+  match Jit.match_ground a0 k267 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,is,the,average,area,of,the,countries,in,each,continent,?] *)
@@ -20974,19 +20822,19 @@ and p21_c12_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c12_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok264 () =
+  let[@local] ok269 () =
   (* arg 1, tail: [is,the,average,area,of,the,countries,in,each,continent,?] *)
-  match Jit.match_ground at k263 with
+  match Jit.match_ground at k268 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok264 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok264 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok269 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok269 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c12_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k262 alt
+  if Jit.unify_b a0 k267 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -20995,7 +20843,7 @@ and p21_c12_slow a0 (ctx:pl_context) cc alt =
 and p21_c13 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c13_slow a0 ctx cc alt in
   (* arg 1: [is,there,more,than,one,country,in,each,continent,?] *)
-  match Jit.match_ground a0 k265 with
+  match Jit.match_ground a0 k270 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [is,there,more,than,one,country,in,each,continent,?] *)
@@ -21003,19 +20851,19 @@ and p21_c13_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c13_slow a0 ctx cc alt in
   (* arg 1, head: is *)
-  let[@local] ok267 () =
+  let[@local] ok272 () =
   (* arg 1, tail: [there,more,than,one,country,in,each,continent,?] *)
-  match Jit.match_ground at k266 with
+  match Jit.match_ground at k271 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "is" || Stdlib.String.equal a "is" then ok267 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "is" : plTerm); ok267 ()
+   | `Atom a -> if a == "is" || Stdlib.String.equal a "is" then ok272 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "is" : plTerm); ok272 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c13_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k265 alt
+  if Jit.unify_b a0 k270 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -21024,7 +20872,7 @@ and p21_c13_slow a0 (ctx:pl_context) cc alt =
 and p21_c14 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c14_slow a0 ctx cc alt in
   (* arg 1: [is,there,some,ocean,that,does,not,border,any,country,?] *)
-  match Jit.match_ground a0 k268 with
+  match Jit.match_ground a0 k273 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [is,there,some,ocean,that,does,not,border,any,country,?] *)
@@ -21032,19 +20880,19 @@ and p21_c14_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c14_slow a0 ctx cc alt in
   (* arg 1, head: is *)
-  let[@local] ok270 () =
+  let[@local] ok275 () =
   (* arg 1, tail: [there,some,ocean,that,does,not,border,any,country,?] *)
-  match Jit.match_ground at k269 with
+  match Jit.match_ground at k274 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "is" || Stdlib.String.equal a "is" then ok270 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "is" : plTerm); ok270 ()
+   | `Atom a -> if a == "is" || Stdlib.String.equal a "is" then ok275 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "is" : plTerm); ok275 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c14_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k268 alt
+  if Jit.unify_b a0 k273 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -21053,7 +20901,7 @@ and p21_c14_slow a0 (ctx:pl_context) cc alt =
 and p21_c15 a0 (ctx:pl_context) cc alt =
   let[@local] slow () = p21_c15_slow a0 ctx cc alt in
   (* arg 1: [what,are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
-  match Jit.match_ground a0 k271 with
+  match Jit.match_ground a0 k276 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* fast path, the first argument known from the index: [what,are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
@@ -21061,19 +20909,19 @@ and p21_c15_k a0 ah at (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
       let[@local] slow () = p21_c15_slow a0 ctx cc alt in
   (* arg 1, head: what *)
-  let[@local] ok273 () =
+  let[@local] ok278 () =
   (* arg 1, tail: [are,the,countries,from,which,a,river,flows,into,the,black_sea,?] *)
-  match Jit.match_ground at k272 with
+  match Jit.match_ground at k277 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref ah with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok273 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok273 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok278 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok278 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p21_c15_slow a0 (ctx:pl_context) cc alt =
-  if Jit.unify_b a0 k271 alt
+  if Jit.unify_b a0 k276 alt
   then flush_wakeups cc alt
   else plFail alt
 
@@ -21108,7 +20956,7 @@ and p25_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p25_c0_body v1 v0 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) in 
   (* jit: findall(V2,chat_parser(V3,V2),V0) => generic_call *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then !r277 [| v2; ((pl_callable "chat_parser" [| v3; v2 |]) :> plTerm); v0 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r283 [| v2; ((pl_callable "chat_parser" [| v3; v2 |]) :> plTerm); v0 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
 
 (* ==========================================================================
@@ -21135,30 +20983,30 @@ and p27_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: x(nogap,terminal,you,x(nogap,nonterminal,verb_form(V3,imp+fin,2+sin,main),V4)) *)
   let st, v3, v4 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x279 = xs.(0) in let x280 = xs.(1) in let x281 = xs.(2) in let x282 = xs.(3) in
-        match Jit.match_atom x279 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x280 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x281 (`Atom "you" : plTerm) "you" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match pl_deref x282 with
+        (let x285 = xs.(0) in let x286 = xs.(1) in let x287 = xs.(2) in let x288 = xs.(3) in
+        match Jit.match_atom x285 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x286 (`Atom "terminal" : plTerm) "terminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x287 (`Atom "you" : plTerm) "you" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match pl_deref x288 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x283 = xs.(0) in let x284 = xs.(1) in let x285 = xs.(2) in let v4 = xs.(3) in
-              match Jit.match_atom x283 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atom x284 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              let st, v3 = match pl_deref x285 with
+              (let x289 = xs.(0) in let x290 = xs.(1) in let x291 = xs.(2) in let v4 = xs.(3) in
+              match Jit.match_atom x289 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x290 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              let st, v3 = match pl_deref x291 with
                 | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
-                    (let v3 = xs.(0) in let x286 = xs.(1) in let x288 = xs.(2) in let x289 = xs.(3) in
-                    match Jit.match_ground x286 k287 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                    match Jit.match_ground x288 k11 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                    ((Jit.match_atom x289 (`Atom "main" : plTerm) "main"), v3))
+                    (let v3 = xs.(0) in let x292 = xs.(1) in let x294 = xs.(2) in let x295 = xs.(3) in
+                    match Jit.match_ground x292 k293 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+                    match Jit.match_ground x294 k11 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+                    ((Jit.match_atom x295 (`Atom "main" : plTerm) "main"), v3))
                 | `V _ as v ->
-                    let v3 = plFreshVar () in Jit.bind_plain v ((pl_callable "verb_form" [| v3; k287; k11; (`Atom "main" : plTerm) |]) :> plTerm); (Ok, v3)
+                    let v3 = plFreshVar () in Jit.bind_plain v ((pl_callable "verb_form" [| v3; k293; k11; (`Atom "main" : plTerm) |]) :> plTerm); (Ok, v3)
                 | t -> (Jit.compound_mismatch t "verb_form" 4, Jit.nil) in
               (st, v3, v4))
           | `V _ as v ->
-              let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k287; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm); (Ok, v3, v4)
+              let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k293; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm); (Ok, v3, v4)
           | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil))
     | `V _ as v ->
-        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "you" : plTerm); ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k287; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm) |]) :> plTerm); (Ok, v3, v4)
+        let id = Jit.fresh_ids 2 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "you" : plTerm); ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k293; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm) |]) :> plTerm); (Ok, v3, v4)
     | t -> (Jit.compound_mismatch t "x" 4, Jit.nil, Jit.nil) in
   match st with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
@@ -21169,7 +21017,7 @@ and p27_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   if Jit.unify_b a0 v0 alt
      && Jit.unify_b a1 v1 alt
      && Jit.unify_b a2 v2 alt
-     && Jit.unify_b a3 ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "you" : plTerm); ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k287; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm) |]) :> plTerm) alt
+     && Jit.unify_b a3 ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "terminal" : plTerm); (`Atom "you" : plTerm); ((pl_callable "x" [| (`Atom "nogap" : plTerm); (`Atom "nonterminal" : plTerm); ((pl_callable "verb_form" [| v3; k293; k11; (`Atom "main" : plTerm) |]) :> plTerm); v4 |]) :> plTerm) |]) :> plTerm) alt
   then flush_wakeups (fun alt -> p27_c0_body v0 v1 v2 v3 v4 ctx cc alt) alt
   else plFail alt
 (* body (head variables bound by either path) *)
@@ -21264,15 +21112,15 @@ let rec p35 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p35_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p35_c0_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: what *)
-  let[@local] ok297 () =
+  let[@local] ok303 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: int_det(V0) *)
   let st = match pl_deref a3 with
-    | `Compound1 ("int_det", x296) ->
-        (Jit.unify_sync v0 x296)
+    | `Compound1 ("int_det", x302) ->
+        (Jit.unify_sync v0 x302)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "int_det" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "int_det" 1 in
@@ -21280,8 +21128,8 @@ and p35_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok297 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok297 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok303 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok303 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: what *)
@@ -21294,8 +21142,8 @@ and p35_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v1 = a2 in
   (* arg 4: int_det(V0) *)
   let st = match pl_deref a3 with
-    | `Compound1 ("int_det", x298) ->
-        (Jit.unify_sync v0 x298)
+    | `Compound1 ("int_det", x304) ->
+        (Jit.unify_sync v0 x304)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "int_det" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "int_det" 1 in
@@ -21317,15 +21165,15 @@ and p35_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
 and p35_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let[@local] slow () = p35_c1_slow a0 a1 a2 a3 ctx cc alt in
   (* arg 1: which *)
-  let[@local] ok300 () =
+  let[@local] ok306 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
   let v1 = a2 in
   (* arg 4: int_det(V0) *)
   let st = match pl_deref a3 with
-    | `Compound1 ("int_det", x299) ->
-        (Jit.unify_sync v0 x299)
+    | `Compound1 ("int_det", x305) ->
+        (Jit.unify_sync v0 x305)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "int_det" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "int_det" 1 in
@@ -21333,8 +21181,8 @@ and p35_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok300 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok300 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok306 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok306 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: which *)
@@ -21347,8 +21195,8 @@ and p35_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v1 = a2 in
   (* arg 4: int_det(V0) *)
   let st = match pl_deref a3 with
-    | `Compound1 ("int_det", x301) ->
-        (Jit.unify_sync v0 x301)
+    | `Compound1 ("int_det", x307) ->
+        (Jit.unify_sync v0 x307)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "int_det" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "int_det" 1 in
@@ -21389,7 +21237,7 @@ let rec p36 a0 a1 (ctx:pl_context) cc alt =
 and p36_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p36_c0_slow a0 a1 ctx cc alt in
   (* arg 1: what *)
-  let[@local] ok302 () =
+  let[@local] ok308 () =
   (* arg 2: undef *)
   (match pl_deref a1 with
    | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then cc alt else plFail alt
@@ -21397,8 +21245,8 @@ and p36_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok302 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok302 ()
+   | `Atom a -> if a == "what" || Stdlib.String.equal a "what" then ok308 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "what" : plTerm); ok308 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: what *)
@@ -21423,7 +21271,7 @@ and p36_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p36_c1_slow a0 a1 ctx cc alt in
   (* arg 1: which *)
-  let[@local] ok303 () =
+  let[@local] ok309 () =
   (* arg 2: undef *)
   (match pl_deref a1 with
    | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then cc alt else plFail alt
@@ -21431,8 +21279,8 @@ and p36_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok303 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok303 ()
+   | `Atom a -> if a == "which" || Stdlib.String.equal a "which" then ok309 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "which" : plTerm); ok309 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: which *)
@@ -21457,7 +21305,7 @@ and p36_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p36_c2_slow a0 a1 ctx cc alt in
   (* arg 1: who *)
-  let[@local] ok304 () =
+  let[@local] ok310 () =
   (* arg 2: subj *)
   (match pl_deref a1 with
    | `Atom a -> if a == "subj" || Stdlib.String.equal a "subj" then cc alt else plFail alt
@@ -21465,8 +21313,8 @@ and p36_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "who" || Stdlib.String.equal a "who" then ok304 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "who" : plTerm); ok304 ()
+   | `Atom a -> if a == "who" || Stdlib.String.equal a "who" then ok310 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "who" : plTerm); ok310 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: who *)
@@ -21491,7 +21339,7 @@ and p36_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p36_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p36_c3_slow a0 a1 ctx cc alt in
   (* arg 1: whom *)
-  let[@local] ok305 () =
+  let[@local] ok311 () =
   (* arg 2: compl *)
   (match pl_deref a1 with
    | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then cc alt else plFail alt
@@ -21499,8 +21347,8 @@ and p36_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "whom" || Stdlib.String.equal a "whom" then ok305 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "whom" : plTerm); ok305 ()
+   | `Atom a -> if a == "whom" || Stdlib.String.equal a "whom" then ok311 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "whom" : plTerm); ok311 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: whom *)
@@ -21602,10 +21450,10 @@ and p109_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(gap,nonterminal,verb_form(V5,V6,V7,V8),x(nogap,nonterminal,neg(V10,V9),V11)) *)
   let st, v5, v6, v7, v8, v10, v9, v11 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x589 = xs.(0) in let x590 = xs.(1) in let x591 = xs.(2) in let x592 = xs.(3) in
-        match Jit.match_atom x589 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x590 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v5, v6, v7, v8 = match pl_deref x591 with
+        (let x597 = xs.(0) in let x598 = xs.(1) in let x599 = xs.(2) in let x600 = xs.(3) in
+        match Jit.match_atom x597 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x598 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v5, v6, v7, v8 = match pl_deref x599 with
           | `CompoundN ("verb_form", xs) when Array.length xs = 4 ->
               let v5 = xs.(0) in let v6 = xs.(1) in let v7 = xs.(2) in let v8 = xs.(3) in
               (Ok, v5, v6, v7, v8)
@@ -21613,12 +21461,12 @@ and p109_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
               let id = Jit.fresh_ids 4 in let v5 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v7 = plFreeVarWithID (id + 2) and v8 = plFreeVarWithID (id + 3) in Jit.bind_plain v ((pl_callable "verb_form" [| v5; v6; v7; v8 |]) :> plTerm); (Ok, v5, v6, v7, v8)
           | t -> (Jit.compound_mismatch t "verb_form" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
         match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v10, v9, v11 = match pl_deref x592 with
+        let st, v10, v9, v11 = match pl_deref x600 with
           | `CompoundN ("x", xs) when Array.length xs = 4 ->
-              (let x593 = xs.(0) in let x594 = xs.(1) in let x595 = xs.(2) in let v11 = xs.(3) in
-              match Jit.match_atom x593 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              match Jit.match_atom x594 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              let st, v10, v9 = match pl_deref x595 with
+              (let x601 = xs.(0) in let x602 = xs.(1) in let x603 = xs.(2) in let v11 = xs.(3) in
+              match Jit.match_atom x601 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              match Jit.match_atom x602 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              let st, v10, v9 = match pl_deref x603 with
                 | `Compound2 ("neg", v10, v9) ->
                     (Ok, v10, v9)
                 | `V _ as v ->
@@ -21734,10 +21582,10 @@ let rec p129 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 and p129_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p129_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: prep(in) *)
-  match Jit.match_ground a0 k671 with
+  match Jit.match_ground a0 k679 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: place *)
-  let[@local] ok672 () =
+  let[@local] ok680 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -21748,14 +21596,14 @@ and p129_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v3 = a5 in
   p129_c0_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "place" || Stdlib.String.equal a "place" then ok672 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "place" : plTerm); ok672 ()
+   | `Atom a -> if a == "place" || Stdlib.String.equal a "place" then ok680 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "place" : plTerm); ok680 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p129_c0_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in 
-  if Jit.unify_b a0 k671 alt
+  if Jit.unify_b a0 k679 alt
      && Jit.unify_b a1 (`Atom "place" : plTerm) alt
      && Jit.unify_b a2 v0 alt
      && Jit.unify_b a3 v1 alt
@@ -21773,10 +21621,10 @@ and p129_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 and p129_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p129_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: prep(at) *)
-  match Jit.match_ground a0 k673 with
+  match Jit.match_ground a0 k681 with
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: time *)
-  let[@local] ok674 () =
+  let[@local] ok682 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   (* arg 4: V1 *)
@@ -21787,14 +21635,14 @@ and p129_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v3 = a5 in
   p129_c1_body v0 v1 v2 v3 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "time" || Stdlib.String.equal a "time" then ok674 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "time" : plTerm); ok674 ()
+   | `Atom a -> if a == "time" || Stdlib.String.equal a "time" then ok682 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "time" : plTerm); ok682 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p129_c1_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 4 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in 
-  if Jit.unify_b a0 k673 alt
+  if Jit.unify_b a0 k681 alt
      && Jit.unify_b a1 (`Atom "time" : plTerm) alt
      && Jit.unify_b a2 v0 alt
      && Jit.unify_b a3 v1 alt
@@ -21827,14 +21675,14 @@ and p55_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: plu *)
-  let[@local] ok357 () =
+  let[@local] ok365 () =
   (* arg 3: quant(same,wh(V0)) *)
   let st = match pl_deref a2 with
-    | `Compound2 ("quant", x354, x355) ->
-        (match Jit.match_atom x354 (`Atom "same" : plTerm) "same" with (Fail | Slow) as st -> st | Ok ->
-        match pl_deref x355 with
-          | `Compound1 ("wh", x356) ->
-              (Jit.unify_sync v0 x356)
+    | `Compound2 ("quant", x362, x363) ->
+        (match Jit.match_atom x362 (`Atom "same" : plTerm) "same" with (Fail | Slow) as st -> st | Ok ->
+        match pl_deref x363 with
+          | `Compound1 ("wh", x364) ->
+              (Jit.unify_sync v0 x364)
           | `V _ as v ->
               Jit.bind_checked v ((pl_callable "wh" [| v0 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "wh" 1)
@@ -21853,8 +21701,8 @@ and p55_c0 a0 a1 a2 a3 a4 a5 a6 (ctx:pl_context) cc alt =
   let v4 = a6 in
   p55_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a1 with
-   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok357 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok357 ()
+   | `Atom a -> if a == "plu" || Stdlib.String.equal a "plu" then ok365 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "plu" : plTerm); ok365 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -21944,14 +21792,14 @@ and p49_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 6: x(nogap,nonterminal,det(V5,V1,def),V6) *)
   let st, v5, v6 = match pl_deref a5 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x320 = xs.(0) in let x321 = xs.(1) in let x322 = xs.(2) in let v6 = xs.(3) in
-        match Jit.match_atom x320 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x321 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-        let st, v5 = match pl_deref x322 with
+        (let x326 = xs.(0) in let x327 = xs.(1) in let x328 = xs.(2) in let v6 = xs.(3) in
+        match Jit.match_atom x326 (`Atom "nogap" : plTerm) "nogap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x327 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+        let st, v5 = match pl_deref x328 with
           | `CompoundN ("det", xs) when Array.length xs = 3 ->
-              (let v5 = xs.(0) in let x323 = xs.(1) in let x324 = xs.(2) in
-              match Jit.unify_sync v1 x323 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-              ((Jit.match_atom x324 (`Atom "def" : plTerm) "def"), v5))
+              (let v5 = xs.(0) in let x329 = xs.(1) in let x330 = xs.(2) in
+              match Jit.unify_sync v1 x329 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+              ((Jit.match_atom x330 (`Atom "def" : plTerm) "def"), v5))
           | `V _ as v ->
               let v5 = plFreshVar () in (Jit.bind_checked v ((pl_callable "det" [| v5; v1; (`Atom "def" : plTerm) |]) :> plTerm), v5)
           | t -> (Jit.compound_mismatch t "det" 3, Jit.nil) in
@@ -21999,8 +21847,8 @@ and p137_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v0 = a0 in
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
-    | `Compound2 ("+", x709, v1) ->
-        (((Jit.match_small_int x709 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
+    | `Compound2 ("+", x718, v1) ->
+        (((Jit.match_small_int x718 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -22039,8 +21887,8 @@ and p137_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v0 = a0 in
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
-    | `Compound2 ("+", x710, v1) ->
-        (((Jit.match_small_int x710 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
+    | `Compound2 ("+", x719, v1) ->
+        (((Jit.match_small_int x719 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -22139,7 +21987,7 @@ and p145_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 3: V2 *)
   let v2 = a2 in
   (* arg 4: undef *)
-  let[@local] ok777 () =
+  let[@local] ok788 () =
   (* arg 5: V3 *)
   let v3 = a4 in
   (* arg 6: V4 *)
@@ -22150,8 +21998,8 @@ and p145_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let v6 = a7 in
   p145_c0_body v0 v1 v2 v3 v4 v5 v6 ctx cc alt in
   (match pl_deref a3 with
-   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok777 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok777 ()
+   | `Atom a -> if a == "undef" || Stdlib.String.equal a "undef" then ok788 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "undef" : plTerm); ok788 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -22185,8 +22033,8 @@ and p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   let v0 = a0 in
   (* arg 2: 3+V1 *)
   let st, v1 = match pl_deref a1 with
-    | `Compound2 ("+", x778, v1) ->
-        (((Jit.match_small_int x778 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
+    | `Compound2 ("+", x789, v1) ->
+        (((Jit.match_small_int x789 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3))), v1))
     | `V _ as v ->
         let v1 = plFreshVar () in Jit.bind_plain v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); (Ok, v1)
     | t -> (Jit.compound_mismatch t "+" 2, Jit.nil) in
@@ -22195,23 +22043,23 @@ and p145_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 3: np(3+V1,wh(V0),[]) *)
   let st = match pl_deref a2 with
     | `CompoundN ("np", xs) when Array.length xs = 3 ->
-        (let x779 = xs.(0) in let x782 = xs.(1) in let x784 = xs.(2) in
-        let st = match pl_deref x779 with
-          | `Compound2 ("+", x780, x781) ->
-              (match Jit.match_small_int x780 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with (Fail | Slow) as st -> st | Ok ->
-              Jit.unify_sync v1 x781)
+        (let x790 = xs.(0) in let x793 = xs.(1) in let x795 = xs.(2) in
+        let st = match pl_deref x790 with
+          | `Compound2 ("+", x791, x792) ->
+              (match Jit.match_small_int x791 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with (Fail | Slow) as st -> st | Ok ->
+              Jit.unify_sync v1 x792)
           | `V _ as v ->
               Jit.bind_checked v ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "+" 2 in
         match st with (Fail | Slow) as st -> st | Ok ->
-        let st = match pl_deref x782 with
-          | `Compound1 ("wh", x783) ->
-              (Jit.unify_sync v0 x783)
+        let st = match pl_deref x793 with
+          | `Compound1 ("wh", x794) ->
+              (Jit.unify_sync v0 x794)
           | `V _ as v ->
               Jit.bind_checked v ((pl_callable "wh" [| v0 |]) :> plTerm)
           | t -> Jit.compound_mismatch t "wh" 1 in
         match st with (Fail | Slow) as st -> st | Ok ->
-        Jit.match_nil x784)
+        Jit.match_nil x795)
     | `V _ as v ->
         Jit.bind_checked v ((pl_callable "np" [| ((pl_callable "+" [| (`Int (Z.of_int (3)) : plTerm); v1 |]) :> plTerm); ((pl_callable "wh" [| v0 |]) :> plTerm); Jit.nil |]) :> plTerm)
     | t -> Jit.compound_mismatch t "np" 3 in
@@ -22282,14 +22130,14 @@ and p133_c0 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 8: x(gap,nonterminal,np(V7,V1,V3,V8,V9,V10,V11),V12) *)
   let st, v7, v8, v9, v10, v11, v12 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x676 = xs.(0) in let x677 = xs.(1) in let x678 = xs.(2) in let v12 = xs.(3) in
-        match Jit.match_atom x676 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x677 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v7, v8, v9, v10, v11 = match pl_deref x678 with
+        (let x685 = xs.(0) in let x686 = xs.(1) in let x687 = xs.(2) in let v12 = xs.(3) in
+        match Jit.match_atom x685 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x686 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v7, v8, v9, v10, v11 = match pl_deref x687 with
           | `CompoundN ("np", xs) when Array.length xs = 7 ->
-              (let v7 = xs.(0) in let x679 = xs.(1) in let x680 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
-              match Jit.unify_sync v1 x679 with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.unify_sync v3 x680), v7, v8, v9, v10, v11))
+              (let v7 = xs.(0) in let x688 = xs.(1) in let x689 = xs.(2) in let v8 = xs.(3) in let v9 = xs.(4) in let v10 = xs.(5) in let v11 = xs.(6) in
+              match Jit.unify_sync v1 x688 with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+              ((Jit.unify_sync v3 x689), v7, v8, v9, v10, v11))
           | `V _ as v ->
               let id = Jit.fresh_ids 5 in let v7 = plFreeVarWithID id and v8 = plFreeVarWithID (id + 1) and v9 = plFreeVarWithID (id + 2) and v10 = plFreeVarWithID (id + 3) and v11 = plFreeVarWithID (id + 4) in (Jit.bind_checked v ((pl_callable "np" [| v7; v1; v3; v8; v9; v10; v11 |]) :> plTerm), v7, v8, v9, v10, v11)
           | t -> (Jit.compound_mismatch t "np" 7, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -22329,7 +22177,7 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  let[@local] ok686 () =
+  let[@local] ok695 () =
   (* arg 4: V2 *)
   let v2 = a3 in
   (* arg 5: V3 *)
@@ -22341,20 +22189,20 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 8: x(gap,nonterminal,pp(pp(V7,V6),compl,V8,V9),V10) *)
   let st, v7, v6, v8, v9, v10 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x681 = xs.(0) in let x682 = xs.(1) in let x683 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atom x681 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x682 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v7, v6, v8, v9 = match pl_deref x683 with
+        (let x690 = xs.(0) in let x691 = xs.(1) in let x692 = xs.(2) in let v10 = xs.(3) in
+        match Jit.match_atom x690 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x691 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v7, v6, v8, v9 = match pl_deref x692 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
-              (let x684 = xs.(0) in let x685 = xs.(1) in let v8 = xs.(2) in let v9 = xs.(3) in
-              let st, v7, v6 = match pl_deref x684 with
+              (let x693 = xs.(0) in let x694 = xs.(1) in let v8 = xs.(2) in let v9 = xs.(3) in
+              let st, v7, v6 = match pl_deref x693 with
                 | `Compound2 ("pp", v7, v6) ->
                     (Ok, v7, v6)
                 | `V _ as v ->
                     let id = Jit.fresh_ids 2 in let v7 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) in Jit.bind_plain v ((pl_callable "pp" [| v7; v6 |]) :> plTerm); (Ok, v7, v6)
                 | t -> (Jit.compound_mismatch t "pp" 2, Jit.nil, Jit.nil) in
               match st with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-              ((Jit.match_atom x685 (`Atom "compl" : plTerm) "compl"), v7, v6, v8, v9))
+              ((Jit.match_atom x694 (`Atom "compl" : plTerm) "compl"), v7, v6, v8, v9))
           | `V _ as v ->
               let id = Jit.fresh_ids 4 in let v7 = plFreeVarWithID id and v6 = plFreeVarWithID (id + 1) and v8 = plFreeVarWithID (id + 2) and v9 = plFreeVarWithID (id + 3) in Jit.bind_plain v ((pl_callable "pp" [| ((pl_callable "pp" [| v7; v6 |]) :> plTerm); (`Atom "compl" : plTerm); v8; v9 |]) :> plTerm); (Ok, v7, v6, v8, v9)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
@@ -22366,8 +22214,8 @@ and p133_c1 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p133_c1_body v0 v1 v2 v3 v4 v5 v7 v6 v8 v9 v10 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok686 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok686 ()
+   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok695 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok695 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -22404,7 +22252,7 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  let[@local] ok698 () =
+  let[@local] ok707 () =
   (* arg 4: V2 *)
   let v2 = a3 in
   (* arg 5: V3 *)
@@ -22416,34 +22264,34 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 8: x(gap,nonterminal,adv_phrase(pp(V7,np(V1,np_head(int_det(V0),[],V6),[])),V8,V9),V10) *)
   let st, v7, v6, v8, v9, v10 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x687 = xs.(0) in let x688 = xs.(1) in let x689 = xs.(2) in let v10 = xs.(3) in
-        match Jit.match_atom x687 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x688 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v7, v6, v8, v9 = match pl_deref x689 with
+        (let x696 = xs.(0) in let x697 = xs.(1) in let x698 = xs.(2) in let v10 = xs.(3) in
+        match Jit.match_atom x696 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x697 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v7, v6, v8, v9 = match pl_deref x698 with
           | `CompoundN ("adv_phrase", xs) when Array.length xs = 3 ->
-              (let x690 = xs.(0) in let v8 = xs.(1) in let v9 = xs.(2) in
-              let st, v7, v6 = match pl_deref x690 with
-                | `Compound2 ("pp", v7, x691) ->
-                    (let st, v6 = match pl_deref x691 with
+              (let x699 = xs.(0) in let v8 = xs.(1) in let v9 = xs.(2) in
+              let st, v7, v6 = match pl_deref x699 with
+                | `Compound2 ("pp", v7, x700) ->
+                    (let st, v6 = match pl_deref x700 with
                       | `CompoundN ("np", xs) when Array.length xs = 3 ->
-                          (let x692 = xs.(0) in let x693 = xs.(1) in let x697 = xs.(2) in
-                          match Jit.unify_sync v1 x692 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                          let st, v6 = match pl_deref x693 with
+                          (let x701 = xs.(0) in let x702 = xs.(1) in let x706 = xs.(2) in
+                          match Jit.unify_sync v1 x701 with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
+                          let st, v6 = match pl_deref x702 with
                             | `CompoundN ("np_head", xs) when Array.length xs = 3 ->
-                                (let x694 = xs.(0) in let x696 = xs.(1) in let v6 = xs.(2) in
-                                let st = match pl_deref x694 with
-                                  | `Compound1 ("int_det", x695) ->
-                                      (Jit.unify_sync v0 x695)
+                                (let x703 = xs.(0) in let x705 = xs.(1) in let v6 = xs.(2) in
+                                let st = match pl_deref x703 with
+                                  | `Compound1 ("int_det", x704) ->
+                                      (Jit.unify_sync v0 x704)
                                   | `V _ as v ->
                                       Jit.bind_checked v ((pl_callable "int_det" [| v0 |]) :> plTerm)
                                   | t -> Jit.compound_mismatch t "int_det" 1 in
                                 match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                                ((Jit.match_nil x696), v6))
+                                ((Jit.match_nil x705), v6))
                             | `V _ as v ->
                                 let v6 = plFreshVar () in (Jit.bind_checked v ((pl_callable "np_head" [| ((pl_callable "int_det" [| v0 |]) :> plTerm); Jit.nil; v6 |]) :> plTerm), v6)
                             | t -> (Jit.compound_mismatch t "np_head" 3, Jit.nil) in
                           match st with (Fail | Slow) as st -> (st, Jit.nil) | Ok ->
-                          ((Jit.match_nil x697), v6))
+                          ((Jit.match_nil x706), v6))
                       | `V _ as v ->
                           let v6 = plFreshVar () in (Jit.bind_checked v ((pl_callable "np" [| v1; ((pl_callable "np_head" [| ((pl_callable "int_det" [| v0 |]) :> plTerm); Jit.nil; v6 |]) :> plTerm); Jit.nil |]) :> plTerm), v6)
                       | t -> (Jit.compound_mismatch t "np" 3, Jit.nil) in
@@ -22463,8 +22311,8 @@ and p133_c2 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p133_c2_body v0 v1 v2 v3 v4 v5 v7 v6 v8 v9 v10 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok698 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok698 ()
+   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok707 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok707 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -22498,7 +22346,7 @@ and p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 2: V1 *)
   let v1 = a1 in
   (* arg 3: compl *)
-  let[@local] ok706 () =
+  let[@local] ok715 () =
   (* arg 4: V2 *)
   let v2 = a3 in
   (* arg 5: V3 *)
@@ -22510,18 +22358,18 @@ and p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   (* arg 8: x(gap,nonterminal,predicate(adj,value(V6,wh(V0)),V7),V8) *)
   let st, v6, v7, v8 = match pl_deref a7 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x699 = xs.(0) in let x700 = xs.(1) in let x701 = xs.(2) in let v8 = xs.(3) in
-        match Jit.match_atom x699 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x700 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v6, v7 = match pl_deref x701 with
+        (let x708 = xs.(0) in let x709 = xs.(1) in let x710 = xs.(2) in let v8 = xs.(3) in
+        match Jit.match_atom x708 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x709 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v6, v7 = match pl_deref x710 with
           | `CompoundN ("predicate", xs) when Array.length xs = 3 ->
-              (let x702 = xs.(0) in let x703 = xs.(1) in let v7 = xs.(2) in
-              match Jit.match_atom x702 (`Atom "adj" : plTerm) "adj" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
-              let st, v6 = match pl_deref x703 with
-                | `Compound2 ("value", v6, x704) ->
-                    (((match pl_deref x704 with
-                      | `Compound1 ("wh", x705) ->
-                          (Jit.unify_sync v0 x705)
+              (let x711 = xs.(0) in let x712 = xs.(1) in let v7 = xs.(2) in
+              match Jit.match_atom x711 (`Atom "adj" : plTerm) "adj" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil) | Ok ->
+              let st, v6 = match pl_deref x712 with
+                | `Compound2 ("value", v6, x713) ->
+                    (((match pl_deref x713 with
+                      | `Compound1 ("wh", x714) ->
+                          (Jit.unify_sync v0 x714)
                       | `V _ as v ->
                           Jit.bind_checked v ((pl_callable "wh" [| v0 |]) :> plTerm)
                       | t -> Jit.compound_mismatch t "wh" 1), v6))
@@ -22540,8 +22388,8 @@ and p133_c3 a0 a1 a2 a3 a4 a5 a6 a7 (ctx:pl_context) cc alt =
   | Fail -> plFail alt | Slow -> slow () | Ok ->
   p133_c3_body v0 v1 v2 v3 v4 v5 v6 v7 v8 ctx cc alt in
   (match pl_deref a2 with
-   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok706 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok706 ()
+   | `Atom a -> if a == "compl" || Stdlib.String.equal a "compl" then ok715 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "compl" : plTerm); ok715 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -22738,13 +22586,13 @@ let rec p65 a0 a1 (ctx:pl_context) cc alt =
 and p65_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p65_c0_slow a0 a1 ctx cc alt in
   (* arg 1: '.' *)
-  let[@local] ok441 () =
+  let[@local] ok449 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   cc alt in
   (match pl_deref a0 with
-   | `Atom a -> if a == "." || Stdlib.String.equal a "." then ok441 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "." : plTerm); ok441 ()
+   | `Atom a -> if a == "." || Stdlib.String.equal a "." then ok449 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "." : plTerm); ok449 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: '.' *)
@@ -22766,7 +22614,7 @@ and p65_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p65_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p65_c1_slow a0 a1 ctx cc alt in
   (* arg 1: ? *)
-  let[@local] ok442 () =
+  let[@local] ok450 () =
   (* arg 2: ? *)
   (match pl_deref a1 with
    | `Atom a -> if a == "?" || Stdlib.String.equal a "?" then cc alt else plFail alt
@@ -22774,8 +22622,8 @@ and p65_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "?" || Stdlib.String.equal a "?" then ok442 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "?" : plTerm); ok442 ()
+   | `Atom a -> if a == "?" || Stdlib.String.equal a "?" then ok450 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "?" : plTerm); ok450 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ? *)
@@ -22800,7 +22648,7 @@ and p65_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p65_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p65_c2_slow a0 a1 ctx cc alt in
   (* arg 1: ! *)
-  let[@local] ok443 () =
+  let[@local] ok451 () =
   (* arg 2: ! *)
   (match pl_deref a1 with
    | `Atom a -> if a == "!" || Stdlib.String.equal a "!" then cc alt else plFail alt
@@ -22808,8 +22656,8 @@ and p65_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "!" || Stdlib.String.equal a "!" then ok443 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "!" : plTerm); ok443 ()
+   | `Atom a -> if a == "!" || Stdlib.String.equal a "!" then ok451 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "!" : plTerm); ok451 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ! *)
@@ -22953,13 +22801,13 @@ and p98_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
   (* arg 4: x(gap,nonterminal,pp(V3,compl,V4,V5),V6) *)
   let st, v3, v4, v5, v6 = match pl_deref a3 with
     | `CompoundN ("x", xs) when Array.length xs = 4 ->
-        (let x571 = xs.(0) in let x572 = xs.(1) in let x573 = xs.(2) in let v6 = xs.(3) in
-        match Jit.match_atom x571 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        match Jit.match_atom x572 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
-        let st, v3, v4, v5 = match pl_deref x573 with
+        (let x579 = xs.(0) in let x580 = xs.(1) in let x581 = xs.(2) in let v6 = xs.(3) in
+        match Jit.match_atom x579 (`Atom "gap" : plTerm) "gap" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        match Jit.match_atom x580 (`Atom "nonterminal" : plTerm) "nonterminal" with (Fail | Slow) as st -> (st, Jit.nil, Jit.nil, Jit.nil, Jit.nil) | Ok ->
+        let st, v3, v4, v5 = match pl_deref x581 with
           | `CompoundN ("pp", xs) when Array.length xs = 4 ->
-              (let v3 = xs.(0) in let x574 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
-              ((Jit.match_atom x574 (`Atom "compl" : plTerm) "compl"), v3, v4, v5))
+              (let v3 = xs.(0) in let x582 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
+              ((Jit.match_atom x582 (`Atom "compl" : plTerm) "compl"), v3, v4, v5))
           | `V _ as v ->
               let id = Jit.fresh_ids 3 in let v3 = plFreeVarWithID id and v4 = plFreeVarWithID (id + 1) and v5 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "pp" [| v3; (`Atom "compl" : plTerm); v4; v5 |]) :> plTerm); (Ok, v3, v4, v5)
           | t -> (Jit.compound_mismatch t "pp" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -23316,20 +23164,21 @@ and p71_c0_slow a0 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p75 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p75_t7 0 a0 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p75_t7 k117 0 a0 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | #is_var -> p75_t6 0 a0 ctx cc alt
-  | `Nil _ -> p75_t5 0 a0 ctx cc alt
-  | #is_CONS -> p75_t3 0 a0 ctx cc alt
-  | `Atom s -> p75_t0 0 a0 ctx cc alt
-  | `Int z -> p75_t1 0 a0 ctx cc alt
-  | #is_compound as c -> p75_t2 0 a0 ctx cc alt
-  | _ -> p75_t4 0 a0 ctx cc alt
+  | #is_var -> p75_t6 k117 0 a0 ctx cc alt
+  | `Nil _ -> p75_t5 k117 0 a0 ctx cc alt
+  | #is_CONS -> p75_t3 k117 0 a0 ctx cc alt
+  | `Atom s -> p75_t0 k117 0 a0 ctx cc alt
+  | `Int z -> p75_t1 k117 0 a0 ctx cc alt
+  | #is_compound as c -> p75_t2 k117 0 a0 ctx cc alt
+  | _ -> p75_t4 k117 0 a0 ctx cc alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p75_t0 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t0 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+and p75_t0 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t0 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23349,10 +23198,12 @@ and p75_t0 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t1 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t1 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t1 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t1 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23372,10 +23223,12 @@ and p75_t1 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t2 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t2 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t2 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t2 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23395,10 +23248,12 @@ and p75_t2 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t3 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t3 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t3 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t3 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23418,10 +23273,12 @@ and p75_t3 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t4 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t4 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t4 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t4 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23441,10 +23298,12 @@ and p75_t4 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t5 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t5 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t5 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t5 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23464,10 +23323,12 @@ and p75_t5 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t6 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t6 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t6 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t6 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0 a0 ctx cc alt
   | 1 -> p75_c1 a0 ctx cc alt
   | 2 -> p75_c2 a0 ctx cc alt
@@ -23487,10 +23348,12 @@ and p75_t6 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16 a0 ctx cc alt
   | 17 -> p75_c17 a0 ctx cc alt
   | 18 -> p75_c18 a0 ctx cc alt
-  | _ -> p75_c19 a0 ctx cc alt
-and p75_t7 i a0 (ctx:pl_context) cc alt =
-  let alt = if i < 19 then plPushAlt (fun alt -> p75_t7 (i + 1) a0 ctx cc alt) alt else alt in
-  match i with
+  | 19 -> p75_c19 a0 ctx cc alt
+  | _ -> assert false
+and p75_t7 (cands:int array) i a0 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p75_t7 cands (i + 1) a0 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p75_c0_slow a0 ctx cc alt
   | 1 -> p75_c1_slow a0 ctx cc alt
   | 2 -> p75_c2_slow a0 ctx cc alt
@@ -23510,7 +23373,8 @@ and p75_t7 i a0 (ctx:pl_context) cc alt =
   | 16 -> p75_c16_slow a0 ctx cc alt
   | 17 -> p75_c17_slow a0 ctx cc alt
   | 18 -> p75_c18_slow a0 ctx cc alt
-  | _ -> p75_c19_slow a0 ctx cc alt
+  | 19 -> p75_c19_slow a0 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  word(V0):- @(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -23889,8 +23753,8 @@ and p135_c0 a0 (ctx:pl_context) cc alt =
   (* arg 1: #(V0,V1,1,V2) *)
   let st, v0, v1, v2 = match pl_deref a0 with
     | `CompoundN ("#", xs) when Array.length xs = 4 ->
-        (let v0 = xs.(0) in let v1 = xs.(1) in let x707 = xs.(2) in let v2 = xs.(3) in
-        ((Jit.match_small_int x707 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
+        (let v0 = xs.(0) in let v1 = xs.(1) in let x716 = xs.(2) in let v2 = xs.(3) in
+        ((Jit.match_small_int x716 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1))), v0, v1, v2))
     | `V _ as v ->
         let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in Jit.bind_plain v ((pl_callable "#" [| v0; v1; (`Int (Z.of_int (1)) : plTerm); v2 |]) :> plTerm); (Ok, v0, v1, v2)
     | t -> (Jit.compound_mismatch t "#" 4, Jit.nil, Jit.nil, Jit.nil) in
@@ -23904,8 +23768,8 @@ and p135_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "7e953334517617569c6ad21e974c9541" (fun () ->
-  let batch = "7e953334517617569c6ad21e974c9541" in
+let () = Jit.register "a628035db13c2c953cf401828e9589f0" (fun () ->
+  let batch = "a628035db13c2c953cf401828e9589f0" in
   Jit.install batch "user" "pers_pron" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "np_mods" 12 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) args.(7) args.(8) args.(9) args.(10) args.(11) ctx cc alt);
   Jit.install batch "user" "sup_adj" 5 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);

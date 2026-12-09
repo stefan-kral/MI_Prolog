@@ -4,6 +4,63 @@ open Jit.Status
 let o1 = Jit.op2 "//"
 let o2 = Jit.op2 "*"
 let m3 = Jit.module_ "user"
+(* user:area/2: keys of arguments 2..2 *)
+let k29 : Jit.clause_index = Jit.clause_index [|
+  [| Some (Jit.FK_int (Z.of_int (3380))) |];
+  [| Some (Jit.FK_int (Z.of_int (1139))) |];
+  [| Some (Jit.FK_int (Z.of_int (8708))) |];
+  [| Some (Jit.FK_int (Z.of_int (3609))) |];
+  [| Some (Jit.FK_int (Z.of_int (570))) |];
+  [| Some (Jit.FK_int (Z.of_int (148))) |];
+  [| Some (Jit.FK_int (Z.of_int (3288))) |];
+  [| Some (Jit.FK_int (Z.of_int (55))) |];
+  [| Some (Jit.FK_int (Z.of_int (311))) |];
+  [| Some (Jit.FK_int (Z.of_int (96))) |];
+  [| Some (Jit.FK_int (Z.of_int (373))) |];
+  [| Some (Jit.FK_int (Z.of_int (764))) |];
+  [| Some (Jit.FK_int (Z.of_int (86))) |];
+  [| Some (Jit.FK_int (Z.of_int (116))) |];
+  [| Some (Jit.FK_int (Z.of_int (213))) |];
+  [| Some (Jit.FK_int (Z.of_int (90))) |];
+  [| Some (Jit.FK_int (Z.of_int (200))) |];
+  [| Some (Jit.FK_int (Z.of_int (296))) |];
+  [| Some (Jit.FK_int (Z.of_int (386))) |];
+  [| Some (Jit.FK_int (Z.of_int (190))) |];
+  [| Some (Jit.FK_int (Z.of_int (121))) |];
+  [| Some (Jit.FK_int (Z.of_int (37))) |];
+  [| Some (Jit.FK_int (Z.of_int (628))) |];
+  [| Some (Jit.FK_int (Z.of_int (350))) |];
+  [| Some (Jit.FK_int (Z.of_int (1080))) |];
+|]
+let k30 : int array = Jit.iota 25
+(* user:pop/2: keys of arguments 2..2 *)
+let k56 : Jit.clause_index = Jit.clause_index [|
+  [| Some (Jit.FK_int (Z.of_int (8250))) |];
+  [| Some (Jit.FK_int (Z.of_int (5863))) |];
+  [| Some (Jit.FK_int (Z.of_int (2521))) |];
+  [| Some (Jit.FK_int (Z.of_int (2119))) |];
+  [| Some (Jit.FK_int (Z.of_int (1276))) |];
+  [| Some (Jit.FK_int (Z.of_int (1097))) |];
+  [| Some (Jit.FK_int (Z.of_int (1042))) |];
+  [| Some (Jit.FK_int (Z.of_int (750))) |];
+  [| Some (Jit.FK_int (Z.of_int (682))) |];
+  [| Some (Jit.FK_int (Z.of_int (620))) |];
+  [| Some (Jit.FK_int (Z.of_int (613))) |];
+  [| Some (Jit.FK_int (Z.of_int (581))) |];
+  [| Some (Jit.FK_int (Z.of_int (559))) |];
+  [| Some (Jit.FK_int (Z.of_int (554))) |];
+  [| Some (Jit.FK_int (Z.of_int (525))) |];
+  [| Some (Jit.FK_int (Z.of_int (415))) |];
+  [| Some (Jit.FK_int (Z.of_int (410))) |];
+  [| Some (Jit.FK_int (Z.of_int (383))) |];
+  [| Some (Jit.FK_int (Z.of_int (364))) |];
+  [| Some (Jit.FK_int (Z.of_int (352))) |];
+  [| Some (Jit.FK_int (Z.of_int (337))) |];
+  [| Some (Jit.FK_int (Z.of_int (335))) |];
+  [| Some (Jit.FK_int (Z.of_int (320))) |];
+  [| Some (Jit.FK_int (Z.of_int (272))) |];
+  [| Some (Jit.FK_int (Z.of_int (251))) |];
+|]
 
 
 
@@ -38,17 +95,20 @@ let m3 = Jit.module_ "user"
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p2 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p2_t2 k30 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p2_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p2_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k29 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p2_t0 cands 0 v a0 a1 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k29 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p2_t1 cands 0 a0 a1 ctx cc alt)
   | `Atom s -> (match s with "argentina" -> p2_c24_k a0 a1 ctx cc alt | "bangladesh" -> p2_c7_k a0 a1 ctx cc alt | "brazil" -> p2_c6_k a0 a1 ctx cc alt | "china" -> p2_c0_k a0 a1 ctx cc alt | "egypt" -> p2_c18_k a0 a1 ctx cc alt | "ethiopia" -> p2_c23_k a0 a1 ctx cc alt | "france" -> p2_c14_k a0 a1 ctx cc alt | "india" -> p2_c1_k a0 a1 ctx cc alt | "indonesia" -> p2_c4_k a0 a1 ctx cc alt | "iran" -> p2_c22_k a0 a1 ctx cc alt | "italy" -> p2_c13_k a0 a1 ctx cc alt | "japan" -> p2_c5_k a0 a1 ctx cc alt | "mexico" -> p2_c11_k a0 a1 ctx cc alt | "nigeria" -> p2_c10_k a0 a1 ctx cc alt | "pakistan" -> p2_c8_k a0 a1 ctx cc alt | "philippines" -> p2_c15_k a0 a1 ctx cc alt | "poland" -> p2_c20_k a0 a1 ctx cc alt | "s_korea" -> p2_c21_k a0 a1 ctx cc alt | "spain" -> p2_c19_k a0 a1 ctx cc alt | "thailand" -> p2_c16_k a0 a1 ctx cc alt | "turkey" -> p2_c17_k a0 a1 ctx cc alt | "uk" -> p2_c12_k a0 a1 ctx cc alt | "usa" -> p2_c3_k a0 a1 ctx cc alt | "ussr" -> p2_c2_k a0 a1 ctx cc alt | "w_germany" -> p2_c9_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p2_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p2_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
+and p2_t0 (cands:int array) i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p2_t0 cands (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "china" : plTerm); p2_c0_k a0 a1 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "india" : plTerm); p2_c1_k a0 a1 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "ussr" : plTerm); p2_c2_k a0 a1 ctx cc alt)
@@ -73,10 +133,12 @@ and p2_t0 i v a0 a1 (ctx:pl_context) cc alt =
   | 21 -> (Jit.bind_plain v (`Atom "s_korea" : plTerm); p2_c21_k a0 a1 ctx cc alt)
   | 22 -> (Jit.bind_plain v (`Atom "iran" : plTerm); p2_c22_k a0 a1 ctx cc alt)
   | 23 -> (Jit.bind_plain v (`Atom "ethiopia" : plTerm); p2_c23_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p2_c24_k a0 a1 ctx cc alt)
-and p2_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p2_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p2_c24_k a0 a1 ctx cc alt)
+  | _ -> assert false
+and p2_t1 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p2_t1 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p2_c0 a0 a1 ctx cc alt
   | 1 -> p2_c1 a0 a1 ctx cc alt
   | 2 -> p2_c2 a0 a1 ctx cc alt
@@ -101,10 +163,12 @@ and p2_t1 i a0 a1 (ctx:pl_context) cc alt =
   | 21 -> p2_c21 a0 a1 ctx cc alt
   | 22 -> p2_c22 a0 a1 ctx cc alt
   | 23 -> p2_c23 a0 a1 ctx cc alt
-  | _ -> p2_c24 a0 a1 ctx cc alt
-and p2_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p2_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> p2_c24 a0 a1 ctx cc alt
+  | _ -> assert false
+and p2_t2 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p2_t2 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p2_c0_slow a0 a1 ctx cc alt
   | 1 -> p2_c1_slow a0 a1 ctx cc alt
   | 2 -> p2_c2_slow a0 a1 ctx cc alt
@@ -129,7 +193,8 @@ and p2_t2 i a0 a1 (ctx:pl_context) cc alt =
   | 21 -> p2_c21_slow a0 a1 ctx cc alt
   | 22 -> p2_c22_slow a0 a1 ctx cc alt
   | 23 -> p2_c23_slow a0 a1 ctx cc alt
-  | _ -> p2_c24_slow a0 a1 ctx cc alt
+  | 24 -> p2_c24_slow a0 a1 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  area(china,3380). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -1013,17 +1078,20 @@ and p2_c24_slow a0 a1 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p3 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p3_t2 0 a0 a1 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p3_t2 k30 0 a0 a1 ctx cc alt | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p3_t0 0 v a0 a1 ctx cc alt
-  | #is_var -> p3_t1 0 a0 a1 ctx cc alt
+  | `V _ as v -> (let cands = Jit.clause_candidates k56 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p3_t0 cands 0 v a0 a1 ctx cc alt)
+  | #is_var -> (let cands = Jit.clause_candidates k56 [| pl_deref a1 |] in
+     if Stdlib.Array.length cands = 0 then plFail alt else p3_t1 cands 0 a0 a1 ctx cc alt)
   | `Atom s -> (match s with "argentina" -> p3_c24_k a0 a1 ctx cc alt | "bangladesh" -> p3_c7_k a0 a1 ctx cc alt | "brazil" -> p3_c6_k a0 a1 ctx cc alt | "china" -> p3_c0_k a0 a1 ctx cc alt | "egypt" -> p3_c18_k a0 a1 ctx cc alt | "ethiopia" -> p3_c23_k a0 a1 ctx cc alt | "france" -> p3_c14_k a0 a1 ctx cc alt | "india" -> p3_c1_k a0 a1 ctx cc alt | "indonesia" -> p3_c4_k a0 a1 ctx cc alt | "iran" -> p3_c22_k a0 a1 ctx cc alt | "italy" -> p3_c13_k a0 a1 ctx cc alt | "japan" -> p3_c5_k a0 a1 ctx cc alt | "mexico" -> p3_c11_k a0 a1 ctx cc alt | "nigeria" -> p3_c10_k a0 a1 ctx cc alt | "pakistan" -> p3_c8_k a0 a1 ctx cc alt | "philippines" -> p3_c15_k a0 a1 ctx cc alt | "poland" -> p3_c20_k a0 a1 ctx cc alt | "s_korea" -> p3_c21_k a0 a1 ctx cc alt | "spain" -> p3_c19_k a0 a1 ctx cc alt | "thailand" -> p3_c16_k a0 a1 ctx cc alt | "turkey" -> p3_c17_k a0 a1 ctx cc alt | "uk" -> p3_c12_k a0 a1 ctx cc alt | "usa" -> p3_c3_k a0 a1 ctx cc alt | "ussr" -> p3_c2_k a0 a1 ctx cc alt | "w_germany" -> p3_c9_k a0 a1 ctx cc alt | _ -> plFail alt)
   | _ -> plFail alt
 (* long candidate lists: one choicepoint closure of constant size per clause *)
-and p3_t0 i v a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p3_t0 (i + 1) v a0 a1 ctx cc alt) alt else alt in
-  match i with
+and p3_t0 (cands:int array) i v a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p3_t0 cands (i + 1) v a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> (Jit.bind_plain v (`Atom "china" : plTerm); p3_c0_k a0 a1 ctx cc alt)
   | 1 -> (Jit.bind_plain v (`Atom "india" : plTerm); p3_c1_k a0 a1 ctx cc alt)
   | 2 -> (Jit.bind_plain v (`Atom "ussr" : plTerm); p3_c2_k a0 a1 ctx cc alt)
@@ -1048,10 +1116,12 @@ and p3_t0 i v a0 a1 (ctx:pl_context) cc alt =
   | 21 -> (Jit.bind_plain v (`Atom "s_korea" : plTerm); p3_c21_k a0 a1 ctx cc alt)
   | 22 -> (Jit.bind_plain v (`Atom "iran" : plTerm); p3_c22_k a0 a1 ctx cc alt)
   | 23 -> (Jit.bind_plain v (`Atom "ethiopia" : plTerm); p3_c23_k a0 a1 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p3_c24_k a0 a1 ctx cc alt)
-and p3_t1 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p3_t1 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> (Jit.bind_plain v (`Atom "argentina" : plTerm); p3_c24_k a0 a1 ctx cc alt)
+  | _ -> assert false
+and p3_t1 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p3_t1 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p3_c0 a0 a1 ctx cc alt
   | 1 -> p3_c1 a0 a1 ctx cc alt
   | 2 -> p3_c2 a0 a1 ctx cc alt
@@ -1076,10 +1146,12 @@ and p3_t1 i a0 a1 (ctx:pl_context) cc alt =
   | 21 -> p3_c21 a0 a1 ctx cc alt
   | 22 -> p3_c22 a0 a1 ctx cc alt
   | 23 -> p3_c23 a0 a1 ctx cc alt
-  | _ -> p3_c24 a0 a1 ctx cc alt
-and p3_t2 i a0 a1 (ctx:pl_context) cc alt =
-  let alt = if i < 24 then plPushAlt (fun alt -> p3_t2 (i + 1) a0 a1 ctx cc alt) alt else alt in
-  match i with
+  | 24 -> p3_c24 a0 a1 ctx cc alt
+  | _ -> assert false
+and p3_t2 (cands:int array) i a0 a1 (ctx:pl_context) cc alt =
+  let alt = if i < Stdlib.Array.length cands - 1
+            then plPushAlt (fun alt -> p3_t2 cands (i + 1) a0 a1 ctx cc alt) alt else alt in
+  match Stdlib.Array.unsafe_get cands i with
   | 0 -> p3_c0_slow a0 a1 ctx cc alt
   | 1 -> p3_c1_slow a0 a1 ctx cc alt
   | 2 -> p3_c2_slow a0 a1 ctx cc alt
@@ -1104,14 +1176,15 @@ and p3_t2 i a0 a1 (ctx:pl_context) cc alt =
   | 21 -> p3_c21_slow a0 a1 ctx cc alt
   | 22 -> p3_c22_slow a0 a1 ctx cc alt
   | 23 -> p3_c23_slow a0 a1 ctx cc alt
-  | _ -> p3_c24_slow a0 a1 ctx cc alt
+  | 24 -> p3_c24_slow a0 a1 ctx cc alt
+  | _ -> assert false
 
 (* clause 0:  pop(china,8250). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c0_slow a0 a1 ctx cc alt in
   (* arg 1: china *)
-  let[@local] ok29 () =
+  let[@local] ok31 () =
   (* arg 2: 8250 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (8250)) then cc alt else plFail alt
@@ -1119,8 +1192,8 @@ and p3_c0 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "china" || Stdlib.String.equal a "china" then ok29 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "china" : plTerm); ok29 ()
+   | `Atom a -> if a == "china" || Stdlib.String.equal a "china" then ok31 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "china" : plTerm); ok31 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: china *)
@@ -1145,7 +1218,7 @@ and p3_c0_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c1 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c1_slow a0 a1 ctx cc alt in
   (* arg 1: india *)
-  let[@local] ok30 () =
+  let[@local] ok32 () =
   (* arg 2: 5863 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (5863)) then cc alt else plFail alt
@@ -1153,8 +1226,8 @@ and p3_c1 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "india" || Stdlib.String.equal a "india" then ok30 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "india" : plTerm); ok30 ()
+   | `Atom a -> if a == "india" || Stdlib.String.equal a "india" then ok32 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "india" : plTerm); ok32 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: india *)
@@ -1179,7 +1252,7 @@ and p3_c1_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c2 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c2_slow a0 a1 ctx cc alt in
   (* arg 1: ussr *)
-  let[@local] ok31 () =
+  let[@local] ok33 () =
   (* arg 2: 2521 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2521)) then cc alt else plFail alt
@@ -1187,8 +1260,8 @@ and p3_c2 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ussr" || Stdlib.String.equal a "ussr" then ok31 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ussr" : plTerm); ok31 ()
+   | `Atom a -> if a == "ussr" || Stdlib.String.equal a "ussr" then ok33 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ussr" : plTerm); ok33 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ussr *)
@@ -1213,7 +1286,7 @@ and p3_c2_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c3 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c3_slow a0 a1 ctx cc alt in
   (* arg 1: usa *)
-  let[@local] ok32 () =
+  let[@local] ok34 () =
   (* arg 2: 2119 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (2119)) then cc alt else plFail alt
@@ -1221,8 +1294,8 @@ and p3_c3 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "usa" || Stdlib.String.equal a "usa" then ok32 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "usa" : plTerm); ok32 ()
+   | `Atom a -> if a == "usa" || Stdlib.String.equal a "usa" then ok34 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "usa" : plTerm); ok34 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: usa *)
@@ -1247,7 +1320,7 @@ and p3_c3_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c4 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c4_slow a0 a1 ctx cc alt in
   (* arg 1: indonesia *)
-  let[@local] ok33 () =
+  let[@local] ok35 () =
   (* arg 2: 1276 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1276)) then cc alt else plFail alt
@@ -1255,8 +1328,8 @@ and p3_c4 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "indonesia" || Stdlib.String.equal a "indonesia" then ok33 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "indonesia" : plTerm); ok33 ()
+   | `Atom a -> if a == "indonesia" || Stdlib.String.equal a "indonesia" then ok35 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "indonesia" : plTerm); ok35 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: indonesia *)
@@ -1281,7 +1354,7 @@ and p3_c4_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c5 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c5_slow a0 a1 ctx cc alt in
   (* arg 1: japan *)
-  let[@local] ok34 () =
+  let[@local] ok36 () =
   (* arg 2: 1097 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1097)) then cc alt else plFail alt
@@ -1289,8 +1362,8 @@ and p3_c5 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "japan" || Stdlib.String.equal a "japan" then ok34 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "japan" : plTerm); ok34 ()
+   | `Atom a -> if a == "japan" || Stdlib.String.equal a "japan" then ok36 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "japan" : plTerm); ok36 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: japan *)
@@ -1315,7 +1388,7 @@ and p3_c5_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c6 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c6_slow a0 a1 ctx cc alt in
   (* arg 1: brazil *)
-  let[@local] ok35 () =
+  let[@local] ok37 () =
   (* arg 2: 1042 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (1042)) then cc alt else plFail alt
@@ -1323,8 +1396,8 @@ and p3_c6 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "brazil" || Stdlib.String.equal a "brazil" then ok35 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "brazil" : plTerm); ok35 ()
+   | `Atom a -> if a == "brazil" || Stdlib.String.equal a "brazil" then ok37 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "brazil" : plTerm); ok37 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: brazil *)
@@ -1349,7 +1422,7 @@ and p3_c6_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c7 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c7_slow a0 a1 ctx cc alt in
   (* arg 1: bangladesh *)
-  let[@local] ok36 () =
+  let[@local] ok38 () =
   (* arg 2: 750 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (750)) then cc alt else plFail alt
@@ -1357,8 +1430,8 @@ and p3_c7 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "bangladesh" || Stdlib.String.equal a "bangladesh" then ok36 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "bangladesh" : plTerm); ok36 ()
+   | `Atom a -> if a == "bangladesh" || Stdlib.String.equal a "bangladesh" then ok38 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "bangladesh" : plTerm); ok38 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: bangladesh *)
@@ -1383,7 +1456,7 @@ and p3_c7_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c8 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c8_slow a0 a1 ctx cc alt in
   (* arg 1: pakistan *)
-  let[@local] ok37 () =
+  let[@local] ok39 () =
   (* arg 2: 682 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (682)) then cc alt else plFail alt
@@ -1391,8 +1464,8 @@ and p3_c8 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "pakistan" || Stdlib.String.equal a "pakistan" then ok37 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "pakistan" : plTerm); ok37 ()
+   | `Atom a -> if a == "pakistan" || Stdlib.String.equal a "pakistan" then ok39 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "pakistan" : plTerm); ok39 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: pakistan *)
@@ -1417,7 +1490,7 @@ and p3_c8_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c9 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c9_slow a0 a1 ctx cc alt in
   (* arg 1: w_germany *)
-  let[@local] ok38 () =
+  let[@local] ok40 () =
   (* arg 2: 620 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (620)) then cc alt else plFail alt
@@ -1425,8 +1498,8 @@ and p3_c9 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "w_germany" || Stdlib.String.equal a "w_germany" then ok38 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "w_germany" : plTerm); ok38 ()
+   | `Atom a -> if a == "w_germany" || Stdlib.String.equal a "w_germany" then ok40 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "w_germany" : plTerm); ok40 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: w_germany *)
@@ -1451,7 +1524,7 @@ and p3_c9_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c10 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c10_slow a0 a1 ctx cc alt in
   (* arg 1: nigeria *)
-  let[@local] ok39 () =
+  let[@local] ok41 () =
   (* arg 2: 613 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (613)) then cc alt else plFail alt
@@ -1459,8 +1532,8 @@ and p3_c10 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "nigeria" || Stdlib.String.equal a "nigeria" then ok39 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "nigeria" : plTerm); ok39 ()
+   | `Atom a -> if a == "nigeria" || Stdlib.String.equal a "nigeria" then ok41 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "nigeria" : plTerm); ok41 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: nigeria *)
@@ -1485,7 +1558,7 @@ and p3_c10_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c11 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c11_slow a0 a1 ctx cc alt in
   (* arg 1: mexico *)
-  let[@local] ok40 () =
+  let[@local] ok42 () =
   (* arg 2: 581 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (581)) then cc alt else plFail alt
@@ -1493,8 +1566,8 @@ and p3_c11 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "mexico" || Stdlib.String.equal a "mexico" then ok40 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "mexico" : plTerm); ok40 ()
+   | `Atom a -> if a == "mexico" || Stdlib.String.equal a "mexico" then ok42 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "mexico" : plTerm); ok42 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: mexico *)
@@ -1519,7 +1592,7 @@ and p3_c11_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c12 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c12_slow a0 a1 ctx cc alt in
   (* arg 1: uk *)
-  let[@local] ok41 () =
+  let[@local] ok43 () =
   (* arg 2: 559 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (559)) then cc alt else plFail alt
@@ -1527,8 +1600,8 @@ and p3_c12 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "uk" || Stdlib.String.equal a "uk" then ok41 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "uk" : plTerm); ok41 ()
+   | `Atom a -> if a == "uk" || Stdlib.String.equal a "uk" then ok43 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "uk" : plTerm); ok43 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: uk *)
@@ -1553,7 +1626,7 @@ and p3_c12_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c13 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c13_slow a0 a1 ctx cc alt in
   (* arg 1: italy *)
-  let[@local] ok42 () =
+  let[@local] ok44 () =
   (* arg 2: 554 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (554)) then cc alt else plFail alt
@@ -1561,8 +1634,8 @@ and p3_c13 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "italy" || Stdlib.String.equal a "italy" then ok42 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "italy" : plTerm); ok42 ()
+   | `Atom a -> if a == "italy" || Stdlib.String.equal a "italy" then ok44 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "italy" : plTerm); ok44 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: italy *)
@@ -1587,7 +1660,7 @@ and p3_c13_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c14 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c14_slow a0 a1 ctx cc alt in
   (* arg 1: france *)
-  let[@local] ok43 () =
+  let[@local] ok45 () =
   (* arg 2: 525 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (525)) then cc alt else plFail alt
@@ -1595,8 +1668,8 @@ and p3_c14 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "france" || Stdlib.String.equal a "france" then ok43 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "france" : plTerm); ok43 ()
+   | `Atom a -> if a == "france" || Stdlib.String.equal a "france" then ok45 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "france" : plTerm); ok45 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: france *)
@@ -1621,7 +1694,7 @@ and p3_c14_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c15 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c15_slow a0 a1 ctx cc alt in
   (* arg 1: philippines *)
-  let[@local] ok44 () =
+  let[@local] ok46 () =
   (* arg 2: 415 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (415)) then cc alt else plFail alt
@@ -1629,8 +1702,8 @@ and p3_c15 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "philippines" || Stdlib.String.equal a "philippines" then ok44 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "philippines" : plTerm); ok44 ()
+   | `Atom a -> if a == "philippines" || Stdlib.String.equal a "philippines" then ok46 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "philippines" : plTerm); ok46 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: philippines *)
@@ -1655,7 +1728,7 @@ and p3_c15_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c16 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c16_slow a0 a1 ctx cc alt in
   (* arg 1: thailand *)
-  let[@local] ok45 () =
+  let[@local] ok47 () =
   (* arg 2: 410 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (410)) then cc alt else plFail alt
@@ -1663,8 +1736,8 @@ and p3_c16 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "thailand" || Stdlib.String.equal a "thailand" then ok45 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "thailand" : plTerm); ok45 ()
+   | `Atom a -> if a == "thailand" || Stdlib.String.equal a "thailand" then ok47 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "thailand" : plTerm); ok47 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: thailand *)
@@ -1689,7 +1762,7 @@ and p3_c16_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c17 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c17_slow a0 a1 ctx cc alt in
   (* arg 1: turkey *)
-  let[@local] ok46 () =
+  let[@local] ok48 () =
   (* arg 2: 383 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (383)) then cc alt else plFail alt
@@ -1697,8 +1770,8 @@ and p3_c17 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "turkey" || Stdlib.String.equal a "turkey" then ok46 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "turkey" : plTerm); ok46 ()
+   | `Atom a -> if a == "turkey" || Stdlib.String.equal a "turkey" then ok48 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "turkey" : plTerm); ok48 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: turkey *)
@@ -1723,7 +1796,7 @@ and p3_c17_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c18 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c18_slow a0 a1 ctx cc alt in
   (* arg 1: egypt *)
-  let[@local] ok47 () =
+  let[@local] ok49 () =
   (* arg 2: 364 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (364)) then cc alt else plFail alt
@@ -1731,8 +1804,8 @@ and p3_c18 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "egypt" || Stdlib.String.equal a "egypt" then ok47 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "egypt" : plTerm); ok47 ()
+   | `Atom a -> if a == "egypt" || Stdlib.String.equal a "egypt" then ok49 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "egypt" : plTerm); ok49 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: egypt *)
@@ -1757,7 +1830,7 @@ and p3_c18_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c19 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c19_slow a0 a1 ctx cc alt in
   (* arg 1: spain *)
-  let[@local] ok48 () =
+  let[@local] ok50 () =
   (* arg 2: 352 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (352)) then cc alt else plFail alt
@@ -1765,8 +1838,8 @@ and p3_c19 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "spain" || Stdlib.String.equal a "spain" then ok48 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "spain" : plTerm); ok48 ()
+   | `Atom a -> if a == "spain" || Stdlib.String.equal a "spain" then ok50 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "spain" : plTerm); ok50 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: spain *)
@@ -1791,7 +1864,7 @@ and p3_c19_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c20 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c20_slow a0 a1 ctx cc alt in
   (* arg 1: poland *)
-  let[@local] ok49 () =
+  let[@local] ok51 () =
   (* arg 2: 337 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (337)) then cc alt else plFail alt
@@ -1799,8 +1872,8 @@ and p3_c20 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "poland" || Stdlib.String.equal a "poland" then ok49 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "poland" : plTerm); ok49 ()
+   | `Atom a -> if a == "poland" || Stdlib.String.equal a "poland" then ok51 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "poland" : plTerm); ok51 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: poland *)
@@ -1825,7 +1898,7 @@ and p3_c20_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c21 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c21_slow a0 a1 ctx cc alt in
   (* arg 1: s_korea *)
-  let[@local] ok50 () =
+  let[@local] ok52 () =
   (* arg 2: 335 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (335)) then cc alt else plFail alt
@@ -1833,8 +1906,8 @@ and p3_c21 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "s_korea" || Stdlib.String.equal a "s_korea" then ok50 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "s_korea" : plTerm); ok50 ()
+   | `Atom a -> if a == "s_korea" || Stdlib.String.equal a "s_korea" then ok52 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "s_korea" : plTerm); ok52 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: s_korea *)
@@ -1859,7 +1932,7 @@ and p3_c21_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c22 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c22_slow a0 a1 ctx cc alt in
   (* arg 1: iran *)
-  let[@local] ok51 () =
+  let[@local] ok53 () =
   (* arg 2: 320 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (320)) then cc alt else plFail alt
@@ -1867,8 +1940,8 @@ and p3_c22 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "iran" || Stdlib.String.equal a "iran" then ok51 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "iran" : plTerm); ok51 ()
+   | `Atom a -> if a == "iran" || Stdlib.String.equal a "iran" then ok53 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "iran" : plTerm); ok53 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: iran *)
@@ -1893,7 +1966,7 @@ and p3_c22_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c23 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c23_slow a0 a1 ctx cc alt in
   (* arg 1: ethiopia *)
-  let[@local] ok52 () =
+  let[@local] ok54 () =
   (* arg 2: 272 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (272)) then cc alt else plFail alt
@@ -1901,8 +1974,8 @@ and p3_c23 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "ethiopia" || Stdlib.String.equal a "ethiopia" then ok52 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "ethiopia" : plTerm); ok52 ()
+   | `Atom a -> if a == "ethiopia" || Stdlib.String.equal a "ethiopia" then ok54 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "ethiopia" : plTerm); ok54 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: ethiopia *)
@@ -1927,7 +2000,7 @@ and p3_c23_slow a0 a1 (ctx:pl_context) cc alt =
 and p3_c24 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p3_c24_slow a0 a1 ctx cc alt in
   (* arg 1: argentina *)
-  let[@local] ok53 () =
+  let[@local] ok55 () =
   (* arg 2: 251 *)
   (match pl_deref a1 with
    | `Int y -> if y == (Z.of_int (251)) then cc alt else plFail alt
@@ -1935,8 +2008,8 @@ and p3_c24 a0 a1 (ctx:pl_context) cc alt =
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Atom a -> if a == "argentina" || Stdlib.String.equal a "argentina" then ok53 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Atom "argentina" : plTerm); ok53 ()
+   | `Atom a -> if a == "argentina" || Stdlib.String.equal a "argentina" then ok55 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Atom "argentina" : plTerm); ok55 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: argentina *)
@@ -2037,7 +2110,7 @@ and p4_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v1) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: density(V2,V3) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v2) (v3) { source_module = m3; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk54 = (fun alt ->
+      (let kk57 = (fun alt ->
       (* jit: V5 is 20*V1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v5 = (match (Jit.z_mul (Z.of_int (20)) (Jit.int_of v1)) with
  | z -> plIntTerm_of_z z
@@ -2053,8 +2126,8 @@ and p4_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
  | true -> cc alt | false -> plFail alt
  | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_LT_2 (<) v5 v4 then cc alt else plFail alt))) alt)) alt)) in (* jit: V1>V3 => inline_compare(int_fast_path) *)
       (match Jit.z_gt (Jit.int_of v1) (Jit.int_of v3) with
- | true -> kk54 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_GT_2 (>) v1 v3 then kk54 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
+ | true -> kk57 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_GT_2 (>) v1 v3 then kk57 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -2113,8 +2186,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "504724366334857afb8c3aa1d0241785" (fun () ->
-  let batch = "504724366334857afb8c3aa1d0241785" in
+let () = Jit.register "bc2f0a5474636af409847c085fd1d241" (fun () ->
+  let batch = "bc2f0a5474636af409847c085fd1d241" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -2067,47 +2067,13 @@ and p14_c3_body v0 v1 v2 (ctx:pl_context) cc alt =
    ========================================================================== *)
 (* entry: first-argument indexing, then the candidate clauses in order *)
 let rec p21 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p21_t2 0 a0 a1 a2 ctx cc alt | [] ->
+  match !pending_wakeups with _ :: _ -> p21_c0_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c1_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c2_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c4_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c5_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c6_slow a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c7_slow a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt) | [] ->
   (* jit: entry => first_arg_indexing *)
       match pl_deref a0 with
-  | `V _ as v -> p21_t0 0 v a0 a1 a2 ctx cc alt
-  | #is_var -> p21_t1 0 a0 a1 a2 ctx cc alt
+  | `V _ as v -> (let alt = (plPushAlt (fun alt -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (let alt = (plPushAlt (fun alt -> (Jit.bind_plain v (`Atom "ground" : plTerm); p21_c7_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "uninit" : plTerm); p21_c6_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "ground" : plTerm); p21_c5_k a0 a1 a2 ctx cc alt)) alt) in Jit.bind_plain v (`Atom "uninit" : plTerm); p21_c4_k a0 a1 a2 ctx cc alt)) alt)) alt) in Jit.bind_plain v (`Atom "any" : plTerm); p21_c2_k a0 a1 a2 ctx cc alt)) alt)) alt) in Jit.bind_plain v (`Atom "unknown" : plTerm); p21_c0_k a0 a1 a2 ctx cc alt)
+  | #is_var -> p21_c0 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c2 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c4 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c5 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c6 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c7 a0 a1 a2 ctx cc alt) alt)) alt)) alt)) alt)) alt)) alt)) alt)
   | `Atom s -> (match s with "any" -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c2_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc alt) alt)) alt) | "ground" -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c5_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c7_k a0 a1 a2 ctx cc alt) alt)) alt)) alt) | "uninit" -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c4_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c6_k a0 a1 a2 ctx cc alt) alt)) alt)) alt) | "unknown" -> p21_c0_k a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc alt) alt)) alt) | _ -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc alt) alt))
   | _ -> p21_c1 a0 a1 a2 ctx cc (plPushAlt (fun alt -> p21_c3 a0 a1 a2 ctx cc alt) alt)
-(* long candidate lists: one choicepoint closure of constant size per clause *)
-and p21_t0 i v a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p21_t0 (i + 1) v a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> (Jit.bind_plain v (`Atom "unknown" : plTerm); p21_c0_k a0 a1 a2 ctx cc alt)
-  | 1 -> p21_c1 a0 a1 a2 ctx cc alt
-  | 2 -> (Jit.bind_plain v (`Atom "any" : plTerm); p21_c2_k a0 a1 a2 ctx cc alt)
-  | 3 -> p21_c3 a0 a1 a2 ctx cc alt
-  | 4 -> (Jit.bind_plain v (`Atom "uninit" : plTerm); p21_c4_k a0 a1 a2 ctx cc alt)
-  | 5 -> (Jit.bind_plain v (`Atom "ground" : plTerm); p21_c5_k a0 a1 a2 ctx cc alt)
-  | 6 -> (Jit.bind_plain v (`Atom "uninit" : plTerm); p21_c6_k a0 a1 a2 ctx cc alt)
-  | _ -> (Jit.bind_plain v (`Atom "ground" : plTerm); p21_c7_k a0 a1 a2 ctx cc alt)
-and p21_t1 i a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p21_t1 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p21_c0 a0 a1 a2 ctx cc alt
-  | 1 -> p21_c1 a0 a1 a2 ctx cc alt
-  | 2 -> p21_c2 a0 a1 a2 ctx cc alt
-  | 3 -> p21_c3 a0 a1 a2 ctx cc alt
-  | 4 -> p21_c4 a0 a1 a2 ctx cc alt
-  | 5 -> p21_c5 a0 a1 a2 ctx cc alt
-  | 6 -> p21_c6 a0 a1 a2 ctx cc alt
-  | _ -> p21_c7 a0 a1 a2 ctx cc alt
-and p21_t2 i a0 a1 a2 (ctx:pl_context) cc alt =
-  let alt = if i < 7 then plPushAlt (fun alt -> p21_t2 (i + 1) a0 a1 a2 ctx cc alt) alt else alt in
-  match i with
-  | 0 -> p21_c0_slow a0 a1 a2 ctx cc alt
-  | 1 -> p21_c1_slow a0 a1 a2 ctx cc alt
-  | 2 -> p21_c2_slow a0 a1 a2 ctx cc alt
-  | 3 -> p21_c3_slow a0 a1 a2 ctx cc alt
-  | 4 -> p21_c4_slow a0 a1 a2 ctx cc alt
-  | 5 -> p21_c5_slow a0 a1 a2 ctx cc alt
-  | 6 -> p21_c6_slow a0 a1 a2 ctx cc alt
-  | _ -> p21_c7_slow a0 a1 a2 ctx cc alt
 
 (* clause 0:  lub(unknown,V0,V0):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -7884,8 +7850,8 @@ and p50_c0_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p52 ((`Int (Z.of_int (1)) : plTerm)) (v0) (v5) (v4) (v3) ((`Atom "true" : plTerm)) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) in (* jit: functor(V4,V1,V0) => positional(plSx__functor_3) -- no functional form fits (outputs must be first occurrences) *)
       (if plSx__functor_3 (v4) (v1) (v0) (ctx_in m2 ctx) alt then (match !pending_wakeups with [] -> kk130 alt | _ -> flush_wakeups kk130 alt) else plFail alt))
 
-let () = Jit.register "24f3e6cffb5da6f56fbadc3cc697896b" (fun () ->
-  let batch = "24f3e6cffb5da6f56fbadc3cc697896b" in
+let () = Jit.register "db3f543b35ba4b2f1b528417870d1b9c" (fun () ->
+  let batch = "db3f543b35ba4b2f1b528417870d1b9c" in
   Jit.install batch "user" "make_key" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "analyze_closure" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);
