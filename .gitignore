@@ -21,7 +21,8 @@
 *.s
 
 # Built helper executables
-/subsumption_trees/subsumption_tree
+*.exe
+a.out
 # The `MI_Pl` symlink is created by `make` and points into /tmp
 /MI_Pl
 
