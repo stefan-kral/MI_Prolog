@@ -144,3 +144,5 @@ try(G, R) :- catch((G -> R = ok(G) ; R = failed), E, (E = error(F, _) -> R = err
 :- findall(R, (member(X, [4, 7, -4, -7, 4611686018427387904, 4611686018427387905]), z_gd2(X, R)), L),
    L == [even, odd, even, odd, even, odd].
 :- try(z_gd2(2.0, _), T), T == error(type_error(integer, 2.0)).
+% integer_rounding_function describes //: it truncates
+:- current_prolog_flag(integer_rounding_function, toward_zero), -7 // 2 =:= -3, 7 // -2 =:= -3.

@@ -9592,7 +9592,7 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "dialect" -> `Atom "mi"
   | "max_integer" -> plTerm_NULL
   | "min_integer" -> plTerm_NULL (* FAIL when querying this key *)
-  | "integer_rounding_function" -> `Atom "down"
+  | "integer_rounding_function" -> `Atom "toward_zero"   (* // truncates (Z.div, OCaml /) *)
   | "redefine_warnings" -> `Atom "error"
   | "syntax_errors" -> `Atom "error"
   | "bounded" -> `Atom "false"
