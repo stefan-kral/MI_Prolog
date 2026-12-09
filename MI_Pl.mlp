@@ -552,8 +552,9 @@ let [@inline always] z_in_01 : Z.t -> bool = fun z -> 0 = unsafe__int_of_z z lan
 
 let [@inline always] z_fits_int : Z.t -> bool = fun z -> obj_is_int z
 
+(* the tag bit of x land y is set only if both have it (lor: either one) *)
 let [@inline always] both_z_fit_int : Z.t -> Z.t -> bool =
-  fun x y -> obj_is_int ((unsafe__int_of_obj x) lor (unsafe__int_of_obj y))
+  fun x y -> obj_is_int ((unsafe__int_of_obj x) land (unsafe__int_of_obj y))
 
 (* `z_fits_byte` saves a few instructions by exploiting that 0x00-0xff can't be pointers *)
 let [@inline always] z_fits_byte z = unsafe__int_of_z z land -256 = 0
