@@ -2574,8 +2574,8 @@ and p26_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "48d6cb9ebb2471f6d0e6afb445fa47ff" (fun () ->
-  let batch = "48d6cb9ebb2471f6d0e6afb445fa47ff" in
+let () = Jit.register "8658a819249cabf8810a8fc70b027d0c" (fun () ->
+  let batch = "8658a819249cabf8810a8fc70b027d0c" in
   Jit.install batch "user" "intersect_vars" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "extract_disj" 7 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);

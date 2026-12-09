@@ -399,8 +399,8 @@ and p4_c0_k a0 (ctx:pl_context) cc alt =
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 (`Int (Z.of_int (98)) : plTerm) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "0d76fe782403897d6c3f3101c82100d7" (fun () ->
-  let batch = "0d76fe782403897d6c3f3101c82100d7" in
+let () = Jit.register "20c7ab6086fe8b77753f53ffe38c36f3" (fun () ->
+  let batch = "20c7ab6086fe8b77753f53ffe38c36f3" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "primes" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "remove" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -1338,8 +1338,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "3ad773af120f583aaa8eb15f9802fbdb" (fun () ->
-  let batch = "3ad773af120f583aaa8eb15f9802fbdb" in
+let () = Jit.register "5a024ae790b03ef3b73a27d2aa39bb58" (fun () ->
+  let batch = "5a024ae790b03ef3b73a27d2aa39bb58" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -4,6 +4,7 @@ $bx_delete_file 1
 $bx_finish_output 2
 $bx_numbervars 3
 $bx_tmp_file 1
+$pred_registry 1
 , 2
 --> 2
 -> 2
@@ -47,6 +48,7 @@ call_cleanup 2
 call_residue_vars 2
 call_with_depth_limit 3
 call_with_inference_limit 3
+callable 1
 catch 3
 char_code 2
 char_conversion 2

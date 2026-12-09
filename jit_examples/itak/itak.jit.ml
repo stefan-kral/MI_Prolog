@@ -148,8 +148,8 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (* jit: call(tak(V4,V5,V6,V3)) => generic_call *)
       (if not !limits_active || limits_check (ctx.depth + 1) then !r2 [| ((pl_callable "tak" [| v4; v5; v6; v3 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
-let () = Jit.register "6977815b15fc02976fa26874e0842d31" (fun () ->
-  let batch = "6977815b15fc02976fa26874e0842d31" in
+let () = Jit.register "eeabb7f476378967daca62a8374f7077" (fun () ->
+  let batch = "eeabb7f476378967daca62a8374f7077" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

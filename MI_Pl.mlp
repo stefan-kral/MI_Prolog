@@ -978,6 +978,7 @@ let plFlag__unknown       = ref UNK_Error
    by the generated code, so each setting gets its own plugin). *)
 type jit_flag = JF_bool of bool ref | JF_int of int ref
 let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_sync on the whole term *)
+let plFlag__jit_fact_table   = ref 32    (* at least this many ground facts, nothing else: one table (0: never) *)
 let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)
 let plFlag__jit_functional   = ref true  (* functional forms of built-ins, outputs let-bound *)
 let plFlag__jit_positional   = ref true  (* semidet/det calls without argument array *)
@@ -990,6 +991,7 @@ let plFlags_jit =
   [ "jit_align_labels", JF_bool plFlag__jit_align_labels;
     "jit_big_head",     JF_int  plFlag__jit_big_head;
     "jit_comments",     JF_bool plFlag__jit_comments;
+    "jit_fact_table",   JF_int  plFlag__jit_fact_table;
     "jit_functional",   JF_bool plFlag__jit_functional;
     "jit_guards",       JF_bool plFlag__jit_guards;
     "jit_indexing",     JF_bool plFlag__jit_indexing;

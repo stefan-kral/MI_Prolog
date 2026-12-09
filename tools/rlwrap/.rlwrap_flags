@@ -10,6 +10,7 @@ integer_rounding_function
 jit_align_labels = true false
 jit_big_head = 40 0
 jit_comments = true false
+jit_fact_table = 32 0
 jit_functional = true false
 jit_guards = true false
 jit_indexing = true false

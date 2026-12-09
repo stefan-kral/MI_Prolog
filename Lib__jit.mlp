@@ -225,6 +225,151 @@ let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
 
 let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not_int
 
+(* ----------------------------- fact tables ----------------------------- *)
+(* a predicate made only of ground facts: its rows (static constants), run
+   by this one routine instead of code per clause.  Each argument position
+   gets an index (key -> its rows, in clause order) the first time a call
+   has that argument bound; a call takes the smallest candidate set.  A
+   choicepoint is pushed only while another row could still match, so the
+   last candidate leaves none. *)
+type fact_key = FK_nil | FK_atom of string | FK_int of Z.t | FK_float of float
+              | FK_cons | FK_fun of (string * int)
+let fact_key (t:plTerm) : fact_key option =
+  match t with
+  | `Nil _            -> Some FK_nil
+  | `Atom s           -> Some (FK_atom s)
+  | `Int z            -> Some (FK_int z)       (* Zarith: equal values, equal representation *)
+  | `Float f          -> Some (FK_float f)     (* compare/hash: 0.0 = -0.0, nan = nan: a superset *)
+  | #is_CONS          -> Some FK_cons
+  | #is_compound as c -> Some (FK_fun (functor_and_arity_of_callable (c :> is_callable)))
+  | _                 -> None                  (* variables, mutables: no key *)
+
+module FactKeyTbl = Stdlib.Hashtbl.Make (struct
+  type t = fact_key
+  let equal a b = match a, b with
+    | FK_atom x, FK_atom y       -> x == y || Stdlib.String.equal x y
+    | FK_int x, FK_int y         -> Z.equal x y
+    | FK_float x, FK_float y     -> Stdlib.Float.equal x y || (x = 0.0 && y = 0.0)
+    | FK_nil, FK_nil | FK_cons, FK_cons -> true
+    | FK_fun (f, n), FK_fun (g, m) -> n = m && Stdlib.String.equal f g
+    | _ -> false
+  let hash = function
+    | FK_atom s      -> Stdlib.Hashtbl.hash s
+    | FK_int z       -> Z.hash z
+    | FK_float f     -> Stdlib.Hashtbl.hash (if f = 0.0 then 0.0 else f)
+    | FK_nil         -> 1
+    | FK_cons        -> 2
+    | FK_fun (f, n)  -> Stdlib.Hashtbl.hash f + n
+end)
+
+type fact_table = { ft_rows : plTerm array array; ft_all : int array;
+                    ft_index : int array FactKeyTbl.t option array }
+
+let fact_table (rows : plTerm array array) : fact_table =
+  let a = if Stdlib.Array.length rows = 0 then 0 else Stdlib.Array.length rows.(0) in
+  { ft_rows = rows; ft_all = Stdlib.Array.init (Stdlib.Array.length rows) (fun i -> i);
+    ft_index = Stdlib.Array.make a None }
+
+let fact_index (t:fact_table) (j:int) =
+  match t.ft_index.(j) with
+  | Some h -> h
+  | None ->
+     let lists = FactKeyTbl.create 64 in
+     for i = Stdlib.Array.length t.ft_rows - 1 downto 0 do       (* prepend: ascending *)
+       match fact_key t.ft_rows.(i).(j) with
+       | Some k -> FactKeyTbl.replace lists k
+                     (i :: Option.value ~default:[] (FactKeyTbl.find_opt lists k))
+       | None   -> assert false                                 (* rows are ground *)
+     done;
+     let h = FactKeyTbl.create (FactKeyTbl.length lists) in
+     FactKeyTbl.iter (fun k l -> FactKeyTbl.replace h k (Stdlib.Array.of_list l)) lists;
+     t.ft_index.(j) <- Some h; h
+
+let no_rows : int array = [||]
+
+(* the arguments of a call (dereferenced) as a bit mask: bit j set when
+   argument j is an atom, an integer or [] -- decided by
+   fact_row_may_match, then skipped by fact_sync_row (arity > 62: none) *)
+let fact_decided (dargs:plTerm array) : int =
+  let n = Stdlib.Array.length dargs in
+  if n > 62 then 0 else begin
+    let m = ref 0 in
+    for j = 0 to n - 1 do
+      match Stdlib.Array.unsafe_get dargs j with
+      | `Atom _ | `Int _ | `Nil _ -> m := !m lor (1 lsl j)
+      | _ -> ()
+    done; !m
+  end
+
+(* the rows a call can match: the smallest bucket of its bound arguments *)
+let fact_candidates (t:fact_table) (dargs:plTerm array) : int array =
+  let best = ref t.ft_all and j = ref 0 and n = Stdlib.Array.length dargs in
+  while !j < n do
+    (match fact_key (Stdlib.Array.unsafe_get dargs !j) with
+     | None   -> ()
+     | Some k ->
+        let c = match FactKeyTbl.find_opt (fact_index t !j) k with
+          | Some c -> c | None -> no_rows in
+        if Stdlib.Array.length c < Stdlib.Array.length !best then best := c);
+    if !best == no_rows then j := n else incr j
+  done;
+  !best
+
+(* could the row match?  decides the arguments in the mask *)
+let fact_row_may_match (dargs:plTerm array) (decided:int) (row:plTerm array) : bool =
+  let ok = ref true and j = ref 0 and m = ref decided in
+  while !ok && !m <> 0 do
+    (if !m land 1 <> 0 then
+       ok := (match Stdlib.Array.unsafe_get dargs !j, Stdlib.Array.unsafe_get row !j with
+              | `Atom a, `Atom b -> a == b || Stdlib.String.equal a b
+              | `Int x, `Int y   -> x == y || Z.equal x y
+              | `Nil _, `Nil _   -> true
+              | _                -> false));
+    incr j; m := !m lsr 1
+  done;
+  !ok
+
+(* the generic unification of a row: attributed variables, wakeups, ... *)
+let rec fact_unify_row (args:plTerm array) (row:plTerm array) j cc alt =
+  if j >= Stdlib.Array.length args then flush_wakeups cc alt
+  else unify args.(j) row.(j) (fun alt -> fact_unify_row args row (j + 1) cc alt) alt
+
+(* the arguments not decided by fact_row_may_match *)
+let fact_sync_row (dargs:plTerm array) (decided:int) (row:plTerm array) : Status.t =
+  let st = ref Ok and j = ref 0 and n = Stdlib.Array.length dargs in
+  while !st == Ok && !j < n do
+    (if (decided lsr !j) land 1 = 0 then
+       st := match_ground (Stdlib.Array.unsafe_get dargs !j) (Stdlib.Array.unsafe_get row !j));
+    incr j
+  done;
+  !st
+
+(* dargs: the call's arguments, dereferenced (the generated code builds the
+   array literal: no caml_modify) *)
+let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
+  (* goals woken before the call run after head unification (as in the
+     interpreter): then every row is unified generically *)
+  let generic = match !pending_wakeups with [] -> false | _ -> true in
+  let decided = fact_decided dargs in
+  let cands = fact_candidates t dargs in
+  let m = Stdlib.Array.length cands in
+  let rows = t.ft_rows in
+  let rec next p =
+    if p >= m then -1
+    else if fact_row_may_match dargs decided (Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p))
+    then p else next (p + 1) in
+  let rec try_row p alt =
+    let q = next (p + 1) in
+    let alt = if q < 0 then alt else plPushAlt (fun alt -> try_row q alt) alt in
+    let row = Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p) in
+    if generic then fact_unify_row dargs row 0 cc alt
+    else match fact_sync_row dargs decided row with
+      | Ok   -> cc alt
+      | Fail -> plFail alt
+      | Slow -> fact_unify_row dargs row 0 cc alt in       (* redone idempotently *)
+  let p = next 0 in
+  if p < 0 then plFail alt else try_row p alt
+
 (* ------------------------------ registry ------------------------------- *)
 
 let installers : (string, unit -> unit) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
@@ -1358,9 +1503,39 @@ let guard_code g ~var tests : string option =
   if Stdlib.List.mem None conds then None
   else Some (Stdlib.String.concat " && " (Stdlib.List.map Option.get conds))
 
+(* a table of ground facts (Jit.call_facts) instead of code per clause *)
+let fact_table_of (p:pred) : plTerm array list option =
+  let min = !plFlag__jit_fact_table in
+  if min <= 0 || p.p_a = 0 || Stdlib.List.length p.p_clauses < min then None
+  else if Stdlib.List.for_all (fun (head, icode) ->
+              icode = I_True && Stdlib.Array.for_all is_ground head) p.p_clauses
+  then Some (Stdlib.List.map fst p.p_clauses) else None
+
+let gen_fact_table g (p:pred) (rows : plTerm array list) =
+  g.cur_clause <- -1; g.order <- [];
+  let params = Stdlib.String.concat " " (Stdlib.List.init p.p_a (Printf.sprintf "a%d")) in
+  let n = Stdlib.List.length rows in
+  let note = decide g (`Atom "entry") (kind0 "fact_table")
+               (Printf.sprintf "%d ground facts (jit_fact_table %d): one table, each argument indexed on first use"
+                  n !plFlag__jit_fact_table) in
+  let tbl = add_const g "Jit.fact_table"
+              ~comment:(Printf.sprintf "%s:%s/%d: %d facts" p.p_sm.name p.p_f p.p_a n)
+              (Printf.sprintf "Jit.fact_table [|\n%s|]"
+                 (Stdlib.String.concat "" (Stdlib.List.map (fun head ->
+                      Printf.sprintf "  [| %s |];\n"
+                        (Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (ground_expr g) head))))
+                    rows))) in
+  Printf.sprintf "\n(* %s\n   %s:%s/%d: %d ground facts\n   %s *)\n\
+                  and %s %s (ctx:pl_context) cc alt =\n  %sJit.call_facts %s [| %s |] cc alt\n"
+    (Stdlib.String.make 74 '=') p.p_sm.name p.p_f p.p_a n (Stdlib.String.make 74 '=')
+    p.p_fn params note tbl (Stdlib.String.concat "; " (Stdlib.List.init p.p_a (Printf.sprintf "pl_deref a%d")))
+
 let gen_pred g (p:pred) =
   g.cur <- p.p_fn;
   g.cur_key <- (p.p_sm.name, p.p_f, p.p_a);
+  match fact_table_of p with
+  | Some rows -> gen_fact_table g p rows
+  | None ->
   let n = p.p_a in
   let params = Stdlib.String.concat " " (Stdlib.List.init n (Printf.sprintf "a%d")) in
   let clauses = Stdlib.List.mapi (fun j c -> (gen_clause g p j c, c)) p.p_clauses in

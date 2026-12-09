@@ -12,7 +12,7 @@ Regenerate after changing the engine or the generator (needs `make` first):
     sh jit_examples/make.sh
 
 The examples use the default settings of the `jit_*` Prolog flags
-(`jit_big_head`, `jit_inline_arith`, `jit_functional`, `jit_positional`,
+(`jit_big_head`, `jit_fact_table`, `jit_inline_arith`, `jit_functional`, `jit_positional`,
 `jit_inline_tests`, `jit_guards`, `jit_indexing`, `jit_comments`).
 
 ## Reading a `.jit.ml`
@@ -34,6 +34,12 @@ The examples use the default settings of the `jit_*` Prolog flags
   clauses in order (one `plPushAlt` choicepoint per remaining candidate).
   Guard clauses (`Test, !, Rest` with integer comparisons) appear here as a
   plain `match`, without a choicepoint.
+* A predicate of at least `jit_fact_table` (default 32) ground facts and
+  nothing else is one table instead: a constant `Jit.fact_table [| row; … |]`
+  and an entry `Jit.call_facts kN [| … |]`.  Each argument position is
+  indexed (a hash table, key -> rows) the first time a call has it bound; a
+  call takes the smallest candidate set, and leaves a choicepoint only while
+  another row can still match.  Below that size the clause code is faster.
 * `pN_cJ` is clause J: the fast path unifies the head synchronously (each
   step gives `Ok`, `Fail`, or `Slow` = take the slow path), then runs the
   body in CPS (`fun alt -> …` continuations, as the engine's own clause

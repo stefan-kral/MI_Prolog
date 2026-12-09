@@ -1,10 +1,10 @@
-% jit: user:analyze_closure/3  (batch 676c3c998ca5)
+% jit: user:analyze_closure/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   traverse_strees(V0,V1,V3,0,V4)
 %                 => direct_call(p24)
 %   clause 0   analyze_closure(V0,V3,V2,V4)
 %                 => direct_call(p19)
-% jit: user:analyze_closure/4  (batch 676c3c998ca5)
+% jit: user:analyze_closure/4  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V2=<0
 %                 => inline_compare(int_fast_path)
@@ -12,7 +12,7 @@
 %                 => inline_compare(int_fast_path)
 %   clause 1   analyze_closure(V0,V1,V2)
 %                 => direct_call(p2)
-% jit: user:analyze_strees/2  (batch 676c3c998ca5)
+% jit: user:analyze_strees/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   init_strees(V1,V3,V2)
 %                 => direct_call(p56)
@@ -20,20 +20,20 @@
 %                 => direct_call(p38)
 %   clause 0   analyze_closure(V1,V2,V0)
 %                 => direct_call(p2)
-% jit: user:benchmark/2  (batch 676c3c998ca5)
+% jit: user:benchmark/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   analyze_strees([stree(main/0,(main:-qsort([1,2],V48,[]),true;fail),(main:-true),[],1),stree(qsort/3,(qsort(V4,V2,V3):-V4=[V7|V9],part(V9,V7,V5,V8),qsort(V8,V6,V3),qsort(V5,V2,[V7|V6]),true;V4=[],V3=V2,true;fail),(qsort(V10,V11,V12):-true),[],1),stree(part/4,(part(V13,V14,V15,V16):-'$cut_load'(V17),'$cut_part/4_1'(V13,V14,V15,V16,V17),true;fail),(part(V18,V19,V20,V21):-true),[stree('$cut_part/4_1'/5,('$cut_part/4_1'(V24,V26,V23,V22,V27):-V24=[V28|V25],'$fac_$cut_part/4_1/5_2'(V25,V26,V23,V22,V27,V28),true;V24=[],V23=[],V22=[],true;fail),('$cut_part/4_1'(V29,V30,V31,V32,V33):-true),[stree('$fac_$cut_part/4_1/5_2'/6,('$fac_$cut_part/4_1/5_2'(V34,V35,V36,V39,V41,V38):-V36=[V38|V40],V38=<V35,'$cut_shallow'(V41),part(V34,V35,V40,V39),true;V39=[V38|V37],part(V34,V35,V36,V37),true;fail),('$fac_$cut_part/4_1/5_2'(V42,V43,V44,V45,V46,V47):-true),[],1)],1)],1)],V0)
 %                 => direct_call(p36)
-% jit: user:bottom/1  (batch 676c3c998ca5)
+% jit: user:bottom/1  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:bottom_call/2  (batch 676c3c998ca5)
+% jit: user:bottom_call/2  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   functor(V0,V2,V1)
 %                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
 %   clause 0   bottom_call(1,V1,V0)
 %                 => direct_call(p54)
-% jit: user:bottom_call/3  (batch 676c3c998ca5)
+% jit: user:bottom_call/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V0>V1
@@ -48,11 +48,11 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   bottom_call(V3,V1,V2)
 %                 => direct_call(p54)
-% jit: user:call_p/1  (batch 676c3c998ca5)
+% jit: user:call_p/1  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   unify_p(V0)
 %                 => direct_call(p35)
-% jit: user:create_argument/6  (batch 676c3c998ca5)
+% jit: user:create_argument/6  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -60,7 +60,7 @@
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:create_new_call/9  (batch 676c3c998ca5)
+% jit: user:create_new_call/9  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V0>V1
@@ -87,15 +87,15 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   create_new_call(V9,V1,V2,V3,V4,V5,V6,V7,V8)
 %                 => direct_call(p37)
-% jit: user:data/1  (batch 676c3c998ca5)
+% jit: user:data/1  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:diffv/3  (batch 676c3c998ca5)
+% jit: user:diffv/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   diffv_2(V2,V1,V0,V3)
 %                 => direct_call(p32)
-% jit: user:diffv_2/4  (batch 676c3c998ca5)
+% jit: user:diffv_2/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -103,7 +103,7 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   diffv_3(V5,V2,V3,V1,V0,V4)
 %                 => direct_call(p33)
-% jit: user:diffv_3/6  (batch 676c3c998ca5)
+% jit: user:diffv_3/6  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   diffv(V1,[V2|V3],V4)
@@ -114,11 +114,11 @@
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   diffv_2(V3,V0,V1,V4)
 %                 => direct_call(p32)
-% jit: user:filter_dups/2  (batch 676c3c998ca5)
+% jit: user:filter_dups/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   filter_dups(V1,V0,[])
 %                 => direct_call(p55)
-% jit: user:filter_dups/3  (batch 676c3c998ca5)
+% jit: user:filter_dups/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   V0=V1
@@ -150,11 +150,11 @@
 %                 => inline_unify
 %   clause 3   filter_dups(V0,V5,V4)
 %                 => direct_call(p55)
-% jit: user:filter_vars/3  (batch 676c3c998ca5)
+% jit: user:filter_vars/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   filter_vars(V0,V1,V2,[])
 %                 => direct_call(p39)
-% jit: user:filter_vars/4  (batch 676c3c998ca5)
+% jit: user:filter_vars/4  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=<0
 %                 => inline_compare(int_fast_path)
@@ -174,7 +174,7 @@
 %                 => inline_unify
 %   clause 1   filter_vars_arg(V0,V1,V4,V5,V3)
 %                 => direct_call(p68)
-% jit: user:filter_vars_arg/5  (batch 676c3c998ca5)
+% jit: user:filter_vars_arg/5  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V2)
 %                 => inline_test
@@ -202,11 +202,11 @@
 %                 => inline_unify
 %   clause 1   filter_vars(V5,V1,V6,V4)
 %                 => direct_call(p39)
-% jit: user:get/3  (batch 676c3c998ca5)
+% jit: user:get/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   get(V0,V1,V2,V3,V4,V5)
 %                 => direct_call(p53)
-% jit: user:get/5  (batch 676c3c998ca5)
+% jit: user:get/5  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   get(V2,V0,V1)
@@ -214,7 +214,7 @@
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   get(V3,V0,V1)
 %                 => direct_call(p31)
-% jit: user:get/6  (batch 676c3c998ca5)
+% jit: user:get/6  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V4=V0
 %                 => inline_unify
@@ -222,7 +222,7 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   get(V6,V4,V5,V2,V3)
 %                 => direct_call(p15)
-% jit: user:get_entry_modes/4  (batch 676c3c998ca5)
+% jit: user:get_entry_modes/4  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   functor(V1,V6,V5)
 %                 => functional(fn__functor_3_ioo)  -- outputs: arg 2 let-bound, arg 3 let-bound
@@ -230,7 +230,7 @@
 %                 => direct_call(p22)
 %   clause 0   sort(V4,V3)
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
-% jit: user:get_entry_modes/6  (batch 676c3c998ca5)
+% jit: user:get_entry_modes/6  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1>V2
 %                 => inline_compare(int_fast_path)
@@ -250,11 +250,11 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 2   get_entry_modes(V0,V6,V2,V3,V4,V5)
 %                 => direct_call(p22)
-% jit: user:goal_dupset/2  (batch 676c3c998ca5)
+% jit: user:goal_dupset/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   goal_dupset_varbag(V1,V0,V2)
 %                 => direct_call(p41)
-% jit: user:goal_dupset_varbag/3  (batch 676c3c998ca5)
+% jit: user:goal_dupset_varbag/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varbag(V0,V2)
 %                 => direct_call(p1)
@@ -264,23 +264,23 @@
 %                 => positional(plSx__keysort_2)
 %   clause 0   filter_dups(V3,V1)
 %                 => direct_call(p8)
-% jit: user:goal_dupset_varset/3  (batch 676c3c998ca5)
+% jit: user:goal_dupset_varset/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   goal_dupset_varbag(V0,V1,V3)
 %                 => direct_call(p41)
 %   clause 0   sort(V3,V2)
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
-% jit: user:ground_flag/3  (batch 676c3c998ca5)
+% jit: user:ground_flag/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varset(V0,V2)
 %                 => direct_call(p29)
 %   clause 0   subsetv(V2,V1)
 %                 => direct_call(p44)
-% jit: user:includev/3  (batch 676c3c998ca5)
+% jit: user:includev/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   includev_2(V1,V0,V2)
 %                 => direct_call(p23)
-% jit: user:includev_2/3  (batch 676c3c998ca5)
+% jit: user:includev_2/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -288,28 +288,28 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   includev_3(V4,V2,V1,V0,V3)
 %                 => direct_call(p57)
-% jit: user:includev_3/5  (batch 676c3c998ca5)
+% jit: user:includev_3/5  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   includev_2(V2,V0,V3)
 %                 => direct_call(p23)
-% jit: user:init_conj/3  (batch 676c3c998ca5)
+% jit: user:init_conj/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   init_goal(V1,V2,V4)
 %                 => direct_call(p61)
 %   clause 1   init_conj(V0,V4,V3)
 %                 => direct_call(p4)
-% jit: user:init_disj/3  (batch 676c3c998ca5)
+% jit: user:init_disj/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   init_conj(V1,V2,V4)
 %                 => direct_call(p4)
 %   clause 1   init_disj(V0,V4,V3)
 %                 => direct_call(p13)
-% jit: user:init_goal/3  (batch 676c3c998ca5)
+% jit: user:init_goal/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   call_p(V0)
 %                 => direct_call(p49)
@@ -321,7 +321,7 @@
 %                 => direct_call(p63)
 %   clause 1   unify_p(V0)
 %                 => direct_call(p35)
-% jit: user:init_strees/3  (batch 676c3c998ca5)
+% jit: user:init_strees/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -337,13 +337,13 @@
 %                 => direct_call(p56)
 %   clause 1   init_strees(V0,V4,V3)
 %                 => direct_call(p56)
-% jit: user:intersectv/3  (batch 676c3c998ca5)
+% jit: user:intersectv/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   intersectv_2(V2,V1,V0,V3)
 %                 => direct_call(p16)
-% jit: user:intersectv_2/4  (batch 676c3c998ca5)
+% jit: user:intersectv_2/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -351,7 +351,7 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   intersectv_3(V5,V2,V3,V1,V0,V4)
 %                 => direct_call(p5)
-% jit: user:intersectv_3/6  (batch 676c3c998ca5)
+% jit: user:intersectv_3/6  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   intersectv_2(V1,V2,V3,V4)
@@ -362,23 +362,23 @@
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   intersectv_2(V3,V0,V1,V4)
 %                 => direct_call(p16)
-% jit: user:inv/2  (batch 676c3c998ca5)
+% jit: user:inv/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   compare(V3,V2,V1)
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 0   inv_2(V3,V2,V0)
 %                 => direct_call(p43)
-% jit: user:inv_2/3  (batch 676c3c998ca5)
+% jit: user:inv_2/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   inv(V0,V1)
 %                 => direct_call(p66)
-% jit: user:lattice_modes_arg/4  (batch 676c3c998ca5)
+% jit: user:lattice_modes_arg/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:lattice_modes_call/3  (batch 676c3c998ca5)
+% jit: user:lattice_modes_call/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   functor(V4,V1,V0)
 %                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
@@ -386,7 +386,7 @@
 %                 => direct_call(p31)
 %   clause 0   lattice_modes_call(1,V0,V5,V4,V3,true)
 %                 => direct_call(p52)
-% jit: user:lattice_modes_call/6  (batch 676c3c998ca5)
+% jit: user:lattice_modes_call/6  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0>V1
 %                 => inline_compare(int_fast_path)
@@ -402,7 +402,7 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   lattice_modes_call(V6,V1,V2,V3,V7,V5)
 %                 => direct_call(p52)
-% jit: user:lub/3  (batch 676c3c998ca5)
+% jit: user:lub/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
@@ -410,7 +410,7 @@
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:lub_call/3  (batch 676c3c998ca5)
+% jit: user:lub_call/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   functor(V0,V4,V3)
 %                 => functional(fn__functor_3_ioo)  -- outputs: arg 2 let-bound, arg 3 let-bound
@@ -420,7 +420,7 @@
 %                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
 %   clause 0   lub_call(1,V3,V0,V1,V2)
 %                 => direct_call(p64)
-% jit: user:lub_call/5  (batch 676c3c998ca5)
+% jit: user:lub_call/5  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V0>V1
@@ -439,31 +439,31 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   lub_call(V5,V1,V2,V3,V4)
 %                 => direct_call(p64)
-% jit: user:make_key/2  (batch 676c3c998ca5)
+% jit: user:make_key/2  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   make_key(V2,V0)
 %                 => direct_call(p0)
-% jit: user:membership_flag/3  (batch 676c3c998ca5)
+% jit: user:membership_flag/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   inv(V0,V1)
 %                 => direct_call(p66)
-% jit: user:seal/1  (batch 676c3c998ca5)
+% jit: user:seal/1  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   seal(V2)
 %                 => direct_call(p38)
 %   clause 1   seal(V3)
 %                 => direct_call(p38)
-% jit: user:set/4  (batch 676c3c998ca5)
+% jit: user:set/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   compare(V9,V4,V0)
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   set_2(V9,V4,V5,V1,V2,V3,V6,V7,V8)
 %                 => direct_call(p12)
-% jit: user:set_2/9  (batch 676c3c998ca5)
+% jit: user:set_2/9  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   set(V3,V0,V1,V5)
@@ -472,7 +472,7 @@
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   set(V4,V0,V1,V5)
 %                 => direct_call(p59)
-% jit: user:set_command/3  (batch 676c3c998ca5)
+% jit: user:set_command/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   diffv(V1,[V0],V2)
 %                 => direct_call(p45)
@@ -482,9 +482,9 @@
 %                 => direct_call(p45)
 %   clause 3   unionv(V0,V1,V2)
 %                 => direct_call(p30)
-% jit: user:split_unify/3  (batch 676c3c998ca5)
+% jit: user:split_unify/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
-% jit: user:subsetv/2  (batch 676c3c998ca5)
+% jit: user:subsetv/2  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -492,7 +492,7 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   subsetv_2(V4,V3,V2,V0)
 %                 => direct_call(p65)
-% jit: user:subsetv_2/4  (batch 676c3c998ca5)
+% jit: user:subsetv_2/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   subsetv(V1,V2)
@@ -500,13 +500,13 @@
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   subsetv([V0|V1],V2)
 %                 => direct_call(p44)
-% jit: user:table_command/3  (batch 676c3c998ca5)
+% jit: user:table_command/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   get(V2,V1,V0)
 %                 => direct_call(p31)
 %   clause 1   set(V2,V1,V0,V3)
 %                 => direct_call(p59)
-% jit: user:traverse_conj/6  (batch 676c3c998ca5)
+% jit: user:traverse_conj/6  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varset(V0,V11)
 %                 => direct_call(p29)
@@ -520,7 +520,7 @@
 %                 => direct_call(p18)
 %   clause 0   traverse_conj(V1,V6,V3,V4,V5,V7,V8,V9,V10,V11,V12)
 %                 => direct_call(p47)
-% jit: user:traverse_conj/11  (batch 676c3c998ca5)
+% jit: user:traverse_conj/11  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   varset(V1,V17)
@@ -531,13 +531,13 @@
 %                 => direct_call(p30)
 %   clause 1   traverse_conj(V0,V12,V3,V13,V5,V14,V7,V15,V9,V16,V11)
 %                 => direct_call(p47)
-% jit: user:traverse_disj/6  (batch 676c3c998ca5)
+% jit: user:traverse_disj/6  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   traverse_conj(V0,V2,V3,V7,V5,V8)
 %                 => direct_call(p26)
 %   clause 1   traverse_disj(V0,V1,V7,V4,V8,V6)
 %                 => direct_call(p17)
-% jit: user:traverse_strees/5  (batch 676c3c998ca5)
+% jit: user:traverse_strees/5  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -549,15 +549,15 @@
 %                 => direct_call(p24)
 %   clause 1   traverse_strees(V0,V6,V3,V7,V5)
 %                 => direct_call(p24)
-% jit: user:unify_p/1  (batch 676c3c998ca5)
+% jit: user:unify_p/1  (batch 85bf87016801)
 %   entry      => first_arg_indexing
-% jit: user:unionv/3  (batch 676c3c998ca5)
+% jit: user:unionv/3  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   unionv_2(V2,V1,V0,V3)
 %                 => direct_call(p69)
-% jit: user:unionv_2/4  (batch 676c3c998ca5)
+% jit: user:unionv_2/4  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -565,7 +565,7 @@
 %                 => functional(fn__compare_3_oii)  -- outputs: arg 1 let-bound
 %   clause 1   unionv_3(V5,V2,V3,V1,V0,V4)
 %                 => direct_call(p58)
-% jit: user:unionv_3/6  (batch 676c3c998ca5)
+% jit: user:unionv_3/6  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   unionv_2(V1,V2,V3,V4)
@@ -576,7 +576,7 @@
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   unionv_2(V3,V0,V1,V4)
 %                 => direct_call(p69)
-% jit: user:update_goal/12  (batch 676c3c998ca5)
+% jit: user:update_goal/12  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   split_unify(V0,V9,V11)
 %                 => direct_call(p60)
@@ -642,7 +642,7 @@
 %                 => direct_call(p28)
 %   clause 4   set_command(sub_set(V1),V7,V8)
 %                 => direct_call(p14)
-% jit: user:update_table/6  (batch 676c3c998ca5)
+% jit: user:update_table/6  (batch 85bf87016801)
 %   entry      => first_arg_indexing
 %   clause 0   table_command(get(V1/V0,V9),V3,V8)
 %                 => direct_call(p63)
@@ -654,7 +654,7 @@
 %                 => direct_call(p63)
 %   clause 0   V6 is V5+1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:var_args/2  (batch 676c3c998ca5)
+% jit: user:var_args/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   functor(V1,V4,V3)
 %                 => functional(fn__functor_3_ioo)  -- outputs: arg 2 let-bound, arg 3 let-bound
@@ -662,11 +662,11 @@
 %                 => direct_call(p10)
 %   clause 0   sort(V2,V0)
 %                 => generic_call  -- last goal: a call with a port, as in the interpreter
-% jit: user:varbag/2  (batch 676c3c998ca5)
+% jit: user:varbag/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varbag(V1,V0,[])
 %                 => direct_call(p51)
-% jit: user:varbag/3  (batch 676c3c998ca5)
+% jit: user:varbag/3  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V0)
 %                 => inline_test
@@ -684,7 +684,7 @@
 %                 => inline_unify
 %   clause 1   varbag(V0,1,V3,V4,V2)
 %                 => direct_call(p48)
-% jit: user:varbag/5  (batch 676c3c998ca5)
+% jit: user:varbag/5  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1>V2
 %                 => inline_compare(int_fast_path)
@@ -710,7 +710,7 @@
 %                 => inline_unify
 %   clause 1   varbag(V0,V5,V2,V6,V4)
 %                 => direct_call(p48)
-% jit: user:varset/2  (batch 676c3c998ca5)
+% jit: user:varset/2  (batch 85bf87016801)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varbag(V1,V2)
 %                 => direct_call(p1)
