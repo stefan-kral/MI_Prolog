@@ -1,5 +1,7 @@
 module Lib__timeout : sig
-  V_Nx(time_out,3)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__timeout.preds.mlh"
+
   DEFINE_MODULE_NAMEx(timeout);;                                     (* SICStus 4 style timeouts *)
 
   NondetPred_3(time_out,goal,time_ms,result)
@@ -26,5 +28,6 @@ module Lib__timeout : sig
               | Failure    -> set_timer 0.0; alt |> plFail
               | exn        -> set_timer 0.0; exn |> raise;;
 
-  R_NN_3(time_out)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__timeout.preds.mlh"
 end;;

@@ -1,0 +1,13 @@
+(* library(si): its predicates, the one place they are declared.
+   Expanded into Lib__si's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+SEMIDET(atom_si,1)
+SEMIDET(atomic_si,1)
+SEMIDET(callable_si,1)
+SEMIDET(compound_si,1)
+SEMIDET(float_si,1)
+SEMIDET(ground_si,1)
+SEMIDET(integer_si,1)
+SEMIDET(mutable_si,1)
+SEMIDET(nonvar_si,1)
+SEMIDET(number_si,1)

@@ -6,24 +6,11 @@ open MI_Pl;;
 #include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__ints : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_01x(is_byte,1) V_01x(perfectpower,1)
-  V_01x(eq_minus_one,1) V_01x(neq_minus_one,1)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__ints.preds.mlh"
 
   (* TBD add conversion to/fro different bases using Zarith *)
-  V_01x(is_even,1)
-
-  V_Nx(n0_sqrt,2)
-  V_Nx(byte,1) V_Nx(even,1) V_01x(is_minus_one,1) V_01x(is_small,1) V_Nx(n,1) V_Nx(n0,1)
-  V_Nx(n0_doublefactorial,2) V_Nx(n0_factorial,2) V_Nx(n0_fibonacci,2) V_Nx(n0_lucasnumber,2)
-  V_Nx(n0_n0_binomial,3) V_Nx(n0_primorial,2) V_Nx(n0_weight,2) V_Nx(n_log2,2) V_Nx(n_log2up,2)
-  V_Nx(n_lsb,2) V_Nx(n_msb,2) V_Nx(odd,1) V_Nx(z,1) V_Nx(z_z_gcd,3) V_Nx(n0_bits,2) V_01x(succ,2)
-  V_Nx(bits_combined,2) V_Nx(z_z_lcm,3) V_Nx(z_z_sum,3) V_01x(test_bit,2)
   (*  V_Nx(nth0_bit_of,3) *)
-  V_01x(is_power_of_two,1)
-  val fn__succ_2_oi : plFunctional_1_1
-  val fn__succ_2_io : plFunctional_1_1
-  val k__succ_2 : plTerm
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(ints);;
@@ -66,13 +53,11 @@ end = struct
                                   alt |> aux__in01Xs ~me tl cc)
     | _____________ -> alt |> plFail;;
 
-
   NondetPred_1(in01X,x)     alt |> aux__in01X  ~me x  cc;;
   NondetPred_1(in01Xs,xs)   alt |> aux__in01Xs ~me xs cc;;
 
 (*
 STH FASTER THAN IN01XS??
-
 
   let rec aux__in01Ys__prep ~me xs =
     let list = getList_of_plList ~me xs in
@@ -80,9 +65,7 @@ STH FASTER THAN IN01XS??
     let uniq = List.map ~f:(fun `V _ as v -> v | _ -> failwith "aux__in01Ys__prep") dereffed in
     (* 2DO ensure all vars are unique plain-vars *)
     let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int v 0;
-    
 
-    
     match pl_get_nonvar ~me x with
     | #is_Nil       -> []
     | #is_CONS as c -> let (hd,tl) = args_of_CONS c in
@@ -100,16 +83,12 @@ STH FASTER THAN IN01XS??
     | ______ -> match pl_get_nonvar ~me x with
                 | `Int z  -> z_fits_byte z
                 | _______ -> false;;
-  SemidetPredV_of_SemidetPred_1(is_byte);;
-  NondetPredV_of_SemidetPred_1(is_byte);;
 
   SemidetPred_1(neq_minus_one,x)
     match x with `Int z -> z_neq_mone z (* z != (Z.of_int (-1)) *)
                | ______ -> match pl_deref x with
                            | `Int z  -> z_neq_mone z (* z != (Z.of_int (-1)) *)
                            | _______ -> true;;
-  SemidetPredV_of_SemidetPred_1(neq_minus_one);;
-  NondetPredV_of_SemidetPred_1(neq_minus_one);;
 
   SemidetPred_1(eq_minus_one,x)
 (*    match x with `Int z -> z == (Z.of_int (-1))
@@ -117,9 +96,7 @@ STH FASTER THAN IN01XS??
                   match pl_deref x with
                   | `Int z  -> z_eq_mone z (* z == (Z.of_int (-1)) *)
                   | _______ -> true;;
-  SemidetPredV_of_SemidetPred_1(eq_minus_one);;
-  NondetPredV_of_SemidetPred_1(eq_minus_one);;
-  
+
   SemidetPred_1(is_power_of_two,n)
     match n with
     | `Int z when z_fits_int z -> let  i = unsafe__int_of_z z in i land (i-1) = 0
@@ -127,8 +104,6 @@ STH FASTER THAN IN01XS??
                                   if   z_fits_int z
                                   then let i = unsafe__int_of_z z in i land (i-1) = 0
                                   else Z.popcount z = 1;;
-  SemidetPredV_of_SemidetPred_1(is_power_of_two);;
-  NondetPredV_of_SemidetPred_1(is_power_of_two);;
 
   NondetPred_2(n0_bits,z,bits)
     let ps,z = (ref [], z |> pl_get_UInt ~me) in
@@ -168,8 +143,6 @@ STH FASTER THAN IN01XS??
            if z_fits_int v
            then bool_of_bit0 ((unsafe__int_of_z v) asr n)
            else Z.testbit v n;;
-  SemidetPredV_of_SemidetPred_2(test_bit);;
-  NondetPredV_of_SemidetPred_2(test_bit);;
 
   DEFINE_K_n(succ,2);;
   let [@inline always] plE1__succ_2 ~me s ctx alt =    (* return value in 1st argument *)
@@ -207,10 +180,6 @@ STH FASTER THAN IN01XS??
     then plE1__succ_2 ~me (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 ~me x ctx alt
 
-  let () =
-    register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_out; FF_in |] "Lib__ints.fn__succ_2_oi" ~unify_outs:false;
-    register_functional ~owner:ml_module_name ~me:"Lib__ints.k__succ_2" "succ" [| FF_in; FF_out |] "Lib__ints.fn__succ_2_io" ~unify_outs:false;;
-
   NondetPred_2(z_succ,z0,z)   alt |> pl_unify_integer (Z.succ (pl_get_Z ~me z0)) z cc;;
   NondetPred_2(z_pred,z1,z)   alt |> pl_unify_integer (Z.pred (pl_get_Z ~me z1)) z cc;;
 
@@ -245,8 +214,6 @@ STH FASTER THAN IN01XS??
     match x with
     | `Int z -> z_fits_int z
     | ______ -> z_fits_int (pl_get_Z ~me x);;
-  SemidetPredV_of_SemidetPred_1(is_small);;
-  NondetPredV_of_SemidetPred_1(is_small);;
 
   (***)
 
@@ -268,10 +235,7 @@ STH FASTER THAN IN01XS??
     let  z = pl_get_Z ~me x in
     if   z |> z_fits_int then unsafe__int_of_z z land 1 = 0
     else z |> Z.is_even;;
-  SemidetPredV_of_SemidetPred_1(is_even);;
-  NondetPredV_of_SemidetPred_1(is_even);;
 
- 
   (* bake properties of factorial into an idiom: monotonically increasing, unique sol except for i=0;i=1 ... *)
   NondetPred_2(n0_factorial,x,y)
     alt |> aux__gen_nat ~me ~start:0 x (fun alt1 ->
@@ -288,8 +252,6 @@ STH FASTER THAN IN01XS??
   NondetPred_2(n0_doublefactorial,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.fac2      ~me n x cc;;
 
   SemidetPred_1(perfectpower,x)   Z.perfect_power (pl_get_Z x ~me);;
-  SemidetPredV_of_SemidetPred_1(perfectpower);;
-  NondetPredV_of_SemidetPred_1(perfectpower);;
 
   (* binary integer functions = ternary predicates *)
   NondetPred_3(z_z_gcd,a,b,x)
@@ -308,29 +270,17 @@ STH FASTER THAN IN01XS??
 
   SemidetPred_1(is_minus_one,z)
     z |> pl_get_Z ~me |> z_eq_mone;;
-  SemidetPredV_of_SemidetPred_1(is_minus_one);;
-  NondetPredV_of_SemidetPred_1(is_minus_one);;
 
   NondetPred_2(z_to_hex,z,x)  let s = Z.format "%#x" (pl_get_Z ~me z) in
                               alt |> pl_bind_var_to_varfree (pl_get_var ~me x) (plAtom s) cc;;
 
   (***)
 
-  R_NN_1(in01X) R_NN_1(in01Xs)
-  R_NN_1(in01) R_NN_1(in01s)
-  R_NN_2(bits_combined) R_NN_2(z_to_hex) R_NN_2(n0_bits) R_NN_3(z_z_gcd)
-  R_NN_2(z_succ) R_NN_2(z_pred)
-  R_NN_3(z_z_sum) R_NN_3(z_z_lcm) R_NN_2(n0_factorial) R_NN_2(n0_fibonacci)
-  R_NN_2(n0_lucasnumber) R_NN_2(n0_primorial) R_NN_2(n0_doublefactorial) R_NN_3(n0_n0_binomial)
-  R_NN_2(n_lsb) R_NN_2(n_msb) R_NN_2(n0_bit) R_NN_2(n0_weight) R_NN_2(n_log2) R_NN_2(n_log2up)
-  R_01_2(succ) R_NN_1(odd) R_NN_1(even) R_NN_1(n) R_NN_1(n0) R_NN_1(z) R_NN_1(byte) R_NN_2(n0_sqrt)
-
   let register () =
     add_new_library_module_NU ~source:AdHoc "ints";
-    R_01x(perfectpower,1);
-    R_01x(is_byte,1); R_01x(neq_minus_one,1);
-    R_01x(eq_minus_one,1); R_01x(is_power_of_two,1);
-    R_01x(test_bit,2); R_01x(is_minus_one,1);
-    R_01x(is_even,1); R_01x(is_small,1);
+
     REGISTER_ALL;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__ints.preds.mlh"
 end;;

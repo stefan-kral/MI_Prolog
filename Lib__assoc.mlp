@@ -1,6 +1,7 @@
 module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_01x(is_assoc,1)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__assoc.preds.mlh"
+
   DEFINE_MODULE_NAMEx(assoc);;
 
   (*  AVL tree representation  _________________________________________
@@ -51,7 +52,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   let a_node0 key value =
     `CompoundN("a",[| key; value; plIntTerm__1; plNIL; plNIL |])
-  
+
   let rotate_right_t t = match pl_deref t with
     | `CompoundN("a",[|k;v;_;l;r|]) ->  (* l must be a non-empty node *)
        (match pl_deref l with
@@ -253,11 +254,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     | exception exn -> handle_assoc_error ~me exn;;
 
   (***)
-  R_NN_1(empty_assoc) R_NN_3(get_assoc) R_NN_2(assoc_to_list)
-  R_NN_2(assoc_to_keys) R_NN_2(assoc_to_values)
-  R_NN_4(put_assoc) R_NN_3(gen_assoc) R_NN_3(rev_gen_assoc)
-  R_NN_3(max_assoc) R_NN_3(min_assoc) R_NN_4(get_next_assoc)
-  R_NN_4(get_prev_assoc) R_NN_4(gen_next_assoc)
-  R_NN_4(gen_prev_assoc) R_NN_2(assoc_height) R_01_1(is_assoc)
-  R_NN_2(list_to_assoc) R_NN_2(ord_list_to_assoc) R_NN_2(assoc_size)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__assoc.preds.mlh"
 end;;

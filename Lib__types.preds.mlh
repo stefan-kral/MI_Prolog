@@ -1,0 +1,6 @@
+(* library(types): its predicates, the one place they are declared.
+   Expanded into Lib__types's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(must_be,4)
+NONDET(illarg,3)
+NONDET(illarg,4)

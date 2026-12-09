@@ -1,4 +1,7 @@
 module Lib__stars : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__stars.preds.mlh"
+
   DEFINE_MODULE_NAMEx(stars);;
 
   PlainNondetPred_1(Star,"*",_)        alt |> cc
@@ -6,5 +9,6 @@ module Lib__stars : sig
   PlainNondetPred_3(Star,"*",_,_,_)    alt |> cc
   PlainNondetPred_4(Star,"*",_,_,_,_)  alt |> cc
 
-  R_NN_1(Star) R_NN_2(Star) R_NN_3(Star) R_NN_4(Star)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__stars.preds.mlh"
 end;;

@@ -1,0 +1,6 @@
+(* library(time): its predicates, the one place they are declared.
+   Expanded into Lib__time's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(time,1)
+NONDET(call_runtime_totalruntime_walltime,4)
+NONDET(call_time,2)

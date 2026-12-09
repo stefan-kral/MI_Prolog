@@ -1,0 +1,17 @@
+(* library(random): its predicates, the one place they are declared.
+   Expanded into Lib__random's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(getrand,1)
+NONDET(random,1)
+NONDET(random_member,2)
+DET(setrand,1)
+NONDET(n_ground_random_bools,4)
+NONDET(random,3)
+NONDET(random_select,3)
+NONDET(random_subseq,3)
+NONDET(random_numlist,4)
+NONDET(random_perm2,4)
+NONDET(random_permutation,2)
+SEMIDET(maybe,0)
+SEMIDET(maybe,1)
+SEMIDET(maybe,2)

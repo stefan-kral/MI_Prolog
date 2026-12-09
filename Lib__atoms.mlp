@@ -1,4 +1,7 @@
 module Lib__atoms : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__atoms.preds.mlh"
+
   DEFINE_MODULE_NAMEx(atoms);;
 
   (*  atom_commasub/2  _____________________________________________  *)
@@ -61,7 +64,7 @@ module Lib__atoms : sig
                        alt |> plUnify num n cc;;
   (* ___ *)
 
-  R_NN_2(atom_commasub) R_NN_2(atom_prefix) R_NN_2(atom_suffix)
-  R_NN_2(number_atom) R_NN_3(atom_split_sub)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__atoms.preds.mlh"
 end;;
 

@@ -10214,6 +10214,37 @@ NondetPred_1(jit_positional_bad,l)
     | None   -> Jit.positional_bad () in
   alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
 
+(* '$pred_registry'(L): every registered predicate of every module so far,
+   reg(Module, Name, Arity, Kind, OCamlName, HasFun, Owner, Bits, Forms), and
+   every functional form, ff(Name, Arity, Modes, Fn, Me, UnifyOuts,
+   NeverFails, Owner) -- to compare registrations before and after a
+   refactoring (Kind: semidet | det | nondet | func; HasFun: whether the
+   array function is a real one; Owner: builtin | general(OCamlModule)) *)
+NondetPred_1(pred_registry,l)
+  let a = plAtom and i n = plIntTerm n and b x = plAtom (if x then "true" else "false") in
+  let regs =
+    List.concat_map ~f:(fun m ->
+        List.map ~f:(fun ((f,n), (_, forms, d, owner)) ->
+            let (kind, name, hasfun) = match d with
+              | Semidet(fs,s) -> ("semidet", s, obj_is_block fs)
+              | Det(fd,s)     -> ("det", s, obj_is_block fd)
+              | Nondet(fn,s)  -> ("nondet", s, obj_is_block fn)
+              | Func(s,_,_)   -> ("func", s, true) in
+            let (own, bits) = match owner with
+              | Built_in pp -> (a "builtin", pp.pp_bits)
+              | General(pp, g) -> (`Compound1("general", a g.pi_caml_module_name), pp.pp_bits) in
+            let forms = plList_of_list (List.map ~f:(fun fl -> plList_of_list (List.map ~f:i fl)) forms) in
+            (`CompoundN("reg", [| a m.name; a f; i n; a kind; a name; b hasfun; own; i bits; forms |]) : plTerm))
+          (ModulePreds.to_list m.preds)) (Modules.all ()) in
+  let ffs =
+    Stdlib.Hashtbl.fold (fun (f,n) fl acc ->
+        List.map ~f:(fun ff ->
+            (`CompoundN("ff", [| a f; i n;
+                                 plList_of_list (Array.to_list (Array.map ~f:(function FF_in -> a "i" | FF_out -> a "o") ff.ff_modes));
+                                 a ff.ff_fn; a ff.ff_me; b ff.ff_unify_outs; b ff.ff_never_fails; a ff.ff_owner |]) : plTerm)) fl @ acc)
+      functional_forms [] in
+  alt |> plUnify l (plList_of_list (regs @ ffs)) cc;;
+
 (* jit_status: how many predicates are jitted, in how many batches; how often
    each kind of decision was taken in them; how many were rejected *)
 DetPred_0(jit_status)
@@ -10643,62 +10674,45 @@ let aux__same_length_2 ~me xs ys cc alt =
 ignore (Modules.add_library ~source:AdHoc "xclpz");;
 
 module Lib__xclpz : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_01x(cis_geq,2) V_01x(cis_geq_numeric,2) V_01x(cis_gt,2) V_01x(cis_gt_numeric,2) V_01x(cis_leq_numeric,2) V_01x(cis_lt_numeric,2) V_01x(domain_equals,2) V_01x(eq_dot,1) V_01x(eq_empty,1) V_01x(eq_no,1) V_01x(eq_upto_ground,1) V_01x(eq_yes,1) V_01x(global_constraint,1) V_01x(neq_empty,1) V_01x(neq_free,1)
-end = struct
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__xclpz.preds.mlh"
+
+  end = struct
   DEFINE_MODULE_NAME(xclpz);;
 
   SemidetPred_1(eq_upto_ground,x)   pl_deref x
                                     |> function `Atom "upto_ground" -> true
                                               | ___________________ -> false;;
-  SemidetPredV_of_SemidetPred_1(eq_upto_ground);;
-  NondetPredV_of_SemidetPred_1(eq_upto_ground);;
 
   SemidetPred_1(eq_yes,x)   pl_deref x
                             |> function `Atom "yes" -> true
                                       | ___________ -> false;;
-  SemidetPredV_of_SemidetPred_1(eq_yes);;
-  NondetPredV_of_SemidetPred_1(eq_yes);;
 
   SemidetPred_1(eq_no,x)   pl_deref x
                            |> function `Atom "no" -> true
                                      | __________ -> false;;
-  SemidetPredV_of_SemidetPred_1(eq_no);;
-  NondetPredV_of_SemidetPred_1(eq_no);;
 
   SemidetPred_1(eq_dot,x)   pl_deref x
                             |> function `Atom "." -> true
                                       | _________ -> false;;
-  SemidetPredV_of_SemidetPred_1(eq_dot);;
-  NondetPredV_of_SemidetPred_1(eq_dot);;
-
-
 
   SemidetPred_1(eq_empty,x)   pl_deref x
                               |> function `Atom "empty" -> true
                                         | _____________ -> false;;
-  SemidetPredV_of_SemidetPred_1(eq_empty);;
-  NondetPredV_of_SemidetPred_1(eq_empty);;
 
   SemidetPred_1(neq_empty,x)   pl_deref x
                                |> function `Atom "empty" -> false
                                          | _____________ -> true;;
-  SemidetPredV_of_SemidetPred_1(neq_empty);;
-  NondetPredV_of_SemidetPred_1(neq_empty);;
 
   SemidetPred_1(neq_free,x)   pl_deref x
                               |> function `Atom "free" -> false
                                         | ____________ -> true;;
-  SemidetPredV_of_SemidetPred_1(neq_free);;
-  NondetPredV_of_SemidetPred_1(neq_free);;
 
   NondetPred_4(unify_or,order,a,b,x)
     match pl_deref order with
     | `Atom "up"   -> alt |> plPushAlt (plUnify b x cc) |> plUnify a x cc
     | `Atom "down" -> alt |> plPushAlt (plUnify a x cc) |> plUnify b x cc
     | ____________ -> alt |> plFail;;
-
-  R_NN_4(unify_or);;
 
   let aux__cis_plus_opt a b = pl_deref2 a b
                               |> function `Int a     , `Int b      -> Some(`Int(Z.add a b))
@@ -10748,8 +10762,6 @@ end = struct
                                         | `Atom "sup", `Int _      -> true
                                         | `Atom "sup", `Atom "inf" -> true
                                         | ________________________ -> false;;
-  SemidetPredV_of_SemidetPred_2(cis_gt);;
-  NondetPredV_of_SemidetPred_2(cis_gt);;
 
   SemidetPred_2(cis_geq,a,b)  pl_deref2 a b
                               |> function `Int a     , `Int b      -> Z.geq a b
@@ -10760,37 +10772,26 @@ end = struct
                                         | `Atom "sup", `Atom "sup" -> true
                                         | `Atom "inf", `Atom "inf" -> true
                                         | ________________________ -> false;;
-  SemidetPredV_of_SemidetPred_2(cis_geq);;
-  NondetPredV_of_SemidetPred_2(cis_geq);;
-
 
   SemidetPred_2(cis_geq_numeric,a,b)   pl_deref2 a b
                                        |> function `Int a     , `Int b -> Z.geq a b
                                                  | `Atom "sup", ______ -> true
                                                  | ___________________ -> false
-  SemidetPredV_of_SemidetPred_2(cis_geq_numeric);;
-  NondetPredV_of_SemidetPred_2(cis_geq_numeric);;
 
   SemidetPred_2(cis_gt_numeric,a,b)    pl_deref2 a b
                                        |> function `Int a     , `Int b -> Z.gt a b
                                                  | `Atom "sup", ______ -> true
                                                  | ___________________ -> false
-  SemidetPredV_of_SemidetPred_2(cis_gt_numeric);;
-  NondetPredV_of_SemidetPred_2(cis_gt_numeric);;
 
   SemidetPred_2(cis_leq_numeric,a,b)   pl_deref2 a b
                                        |> function `Int a     , `Int b -> Z.leq a b
                                                  | `Atom "inf", ______ -> true
                                                  | ___________________ -> false
-  SemidetPredV_of_SemidetPred_2(cis_leq_numeric);;
-  NondetPredV_of_SemidetPred_2(cis_leq_numeric);;
 
   SemidetPred_2(cis_lt_numeric,a,b)    pl_deref2 a b
                                        |> function `Int a     , `Int b -> Z.lt a b
                                                  | `Atom "inf", ______ -> true
                                                  | ___________________ -> false
-  SemidetPredV_of_SemidetPred_2(cis_lt_numeric);;
-  NondetPredV_of_SemidetPred_2(cis_lt_numeric);;
 
   let aux__cis_abs_opt a = pl_deref a
                            |> function `Int a      -> Some(`Int(Z.abs a))
@@ -10838,7 +10839,6 @@ end = struct
   NondetPred_2(domain_num_elements,dom,n)
     alt |> plUnify_opt n (aux__domain_num_elements_opt ~me dom) cc;;
 
-
   let rec aux__domain_equals d1 d2 =
     match pl_deref2 d1 d2 with
     | `CompoundN("split",[|n1;l1;r1|]), `CompoundN("split",[|n2;l2;r2|]) ->
@@ -10850,8 +10850,6 @@ end = struct
 
   SemidetPred_2(domain_equals,dom1,dom2)
     aux__domain_equals dom1 dom2;;
-  SemidetPredV_of_SemidetPred_2(domain_equals);;
-  NondetPredV_of_SemidetPred_2(domain_equals);;
 
   (***)
 
@@ -10874,7 +10872,6 @@ end = struct
             end
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> alt |> plFail;;
-
 
   let rec aux__domain_infimum_opt ~me t =
     match pl_deref t with
@@ -10933,7 +10930,6 @@ end = struct
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> alt |> plFail;;
 
-
   let [@inline] plUnify3 (x0,x) (y0,y) (z0,z) cc alt =
     alt |> plUnify x0 x (fun alt ->
                alt |> plUnify y0 y (fun alt ->
@@ -10946,33 +10942,11 @@ end = struct
     | `Compound2(("pnvalue" | "pgcc_single"),_,_)       -> true
     | `CompoundN("pgcc"                     ,[|_;_;_|]) -> true
     | _________________________________________________ -> false;;
-  SemidetPredV_of_SemidetPred_1(global_constraint);;
-  NondetPredV_of_SemidetPred_1(global_constraint);;
 
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__xclpz.preds.mlh"
 
-  R_NN_2(domain_singleton);;
-  R_NN_2(domain_num_elements);;
-  R_NN_2(domain_supremum) R_NN_2(domain_infimum)
-  R_NN_2(xdomain_supremum) R_NN_2(xdomain_infimum) R_NN_2(xdomain_fininf) R_NN_2(xdomain_finsup)
-
-  R_NN_2(cis_uminus) R_NN_2(cis_abs) R_NN_2(cis_sign)
-
-  R_NN_3(cis_min) R_NN_3(cis_max)
-  R_NN_3(cis_plus) R_NN_3(cis_minus)
-  !registering_actions |> List.iter ~f:(fun f -> f ());
-
-  R_01x(domain_equals,2);;
-  R_01x(eq_upto_ground,1);;
-  R_01x(neq_empty,1);; R_01x(eq_empty,1);; R_01x(neq_free,1);;
-  R_01x(eq_yes,1);; R_01x(eq_no,1);; R_01x(eq_dot,1);;
-  R_01x(global_constraint,1);;
-
-  R_01x(cis_gt,2);;
-  R_01x(cis_geq,2);;
-  R_01x(cis_geq_numeric,2);;
-  R_01x(cis_leq_numeric,2);;
-  R_01x(cis_gt_numeric,2);;
-  R_01x(cis_lt_numeric,2);;
+  let () = !registering_actions |> List.iter ~f:(fun f -> f ())
 end;;
 
 (***)
@@ -11035,37 +11009,25 @@ end;;
 ignore (Modules.add_library ~source:AdHoc "prolog");;
 
 module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_1x(caml_failwith,1) V_1x(dump_info,0) V_1x(trail_nop,0) V_1x(write_file_from_atom,2) V_01x(export_to,2) V_01x(transform_to_builtin_as,2)
-  V_1x(run,1) V_Nx(do_compile,1) V_Nx(nondet_nop,0) V_1x(det_nop,0) V_01x(semidet_nop,0)
-  V_Nx(project_attributes,2) V_Nx(attribute_goal,2)
-  V_01x(attvar,1) V_01x(plainvar,1) V_Nx(var_id,2)
-  V_1x(doio,0) V_01x(didio,0)
-end = struct
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__prolog.preds.mlh"
+
+  end = struct
   DEFINE_MODULE_NAME(prolog);;
 
   DetPred_0(doio)   MARK_DID_IO;;
-  DetPredV_of_DetPred_0(doio);;
-  NondetPredV_of_DetPred_0(doio);;
 
   SemidetPred_0(didio)   GET_DID_IO_FLAG;;
-  SemidetPredV_of_SemidetPred_0(didio);;
-  NondetPredV_of_SemidetPred_0(didio);;
+
   (* cyclic_term/1 is defined with the type-testing predicates (see T(...) above)
      and registered via Y(cyclic_term,1), parallel to acyclic_term/1. *)
 
   NondetPred_2(var_id,v,id)
     let v = pl_get_var ~me v in
     alt |> pl_unify_int63 (get_var_id v) id cc;;
-  R_NN_2(var_id)
-
   SemidetPred_1(attvar  ,x)   x |> pl_is_AttVar;;
-  SemidetPredV_of_SemidetPred_1(attvar);;
-  NondetPredV_of_SemidetPred_1(attvar);;
 
   SemidetPred_1(plainvar,x)   x |> pl_is_PlainVar;;
-  SemidetPredV_of_SemidetPred_1(plainvar);;
-  NondetPredV_of_SemidetPred_1(plainvar);;
 
   NondetPred_2(project_attributes,queryVars,attrVars)
     let f_arity  = ("project_attributes",2)  in
@@ -11076,11 +11038,9 @@ end = struct
       | (m,_)::ms -> let ctx = { ctx with source_module = m } in
                      alt |> pl__call_if_exists ~me f_arity q_a_vars ctx (loop ms) in
     alt |> loop !all_modules_with_attributes;;
-  NondetPredV_of_NondetPred_2(project_attributes);;
 
   NondetPred_2(attribute_goal,v,conj)
     alt |> aux__attribute_goal_2 ~me v conj ctx cc;;
-  NondetPredV_of_NondetPred_2(attribute_goal);;
 
   (* listing/0, listing/1   only for dynamic predicates! *)
   (* portray hook! *)
@@ -11102,7 +11062,6 @@ style? tab=3
    *-> fo
    )
  *)
-
 
   let get_atom_properties (s:string) =
     let open PlOperators in
@@ -11137,19 +11096,15 @@ style? tab=3
 
   NondetPred_2(read_file_to_atom,name,dst)
     alt |> pl_unify_atom (aux__read_raw_file ~me name) dst cc;;
-  NondetPredV_of_NondetPred_2(read_file_to_atom);;
 
   NondetPred_2(read_file_to_chars,name,dst)
     alt |> pl_unify_string ~chars:true (aux__read_raw_file ~me name) dst cc;;
-  NondetPredV_of_NondetPred_2(read_file_to_chars);;
 
   DetPred_2(write_file_from_atom, name, src)
     let (name,src) = (pl_get_atom ~me name, pl_get_atom ~me src) in
     let dst = open_out_bin name in
     output_string dst src;
     close_out dst;;
-  DetPredV_of_DetPred_2(write_file_from_atom);;
-  NondetPredV_of_DetPred_2(write_file_from_atom);;
 
   DetPred_1(run,file_name)
     let file_name  = pl_get_atom ~me file_name in
@@ -11173,8 +11128,6 @@ style? tab=3
           loop ()
        | unknown -> printf "! ignoring unknown `%s`\n" (pl_writeq_to_string unknown); loop ()) in
     loop ();;
-  DetPredV_of_DetPred_1(run);;
-  NondetPredV_of_DetPred_1(run);;
 
   let collect_nu_var_ids vn_tbl (t:plTerm) =
     let all = ref [] in
@@ -11187,7 +11140,6 @@ style? tab=3
       | #is_compound as c -> c |> args_of_callable |> Array.iter ~f:loop in
     loop t;
     List.sort_uniq ~cmp:Int.compare !all;;
-
 
   let n_plugin_modules_created = ref 0;;
   (* unify head -> unify head _and_ do single body *)
@@ -11242,12 +11194,9 @@ let replace_identical_by ~old_term ~new_term term =
   loop term;;
  *)
 
-
   DetPred_0(dump_info)
     plDumpGlobalState ();
     Gc.print_stat stdout;;
-  DetPredV_of_DetPred_0(dump_info);;
-  NondetPredV_of_DetPred_0(dump_info);;
 
   (* SICStus Prolog internal predicate `prolog:'$list_info'/3` *)
   PlainNondetPred_3(List_info,"$list_info",list,len,rem)
@@ -11278,7 +11227,6 @@ let replace_identical_by ~old_term ~new_term term =
 
   NondetPred_2(term_to_type,term,ty)
     alt |> pl_bind_var_to_varfree (pl_get_var ~me ty) (term |> pl_type_of) cc;;
-  NondetPredV_of_NondetPred_2(term_to_type);;
 
   let pl_itype_of (x:plTerm) = `Atom (match pl_deref x with
                                       | #is_Nil      -> "nil"
@@ -11297,7 +11245,6 @@ let replace_identical_by ~old_term ~new_term term =
                                       | `AV _        -> "attvar");;
   NondetPred_2(term_to_itype,term,ty)
     alt |> pl_bind_var_to_varfree (pl_get_var ~me ty) (term |> pl_itype_of) cc;;
-  NondetPredV_of_NondetPred_2(term_to_itype);;
 
   (***)
 
@@ -11305,11 +11252,8 @@ let replace_identical_by ~old_term ~new_term term =
   NondetPred_2(directory_members,dir_name,members)
     let xs = dir_name |> pl_get_atom ~me |> Sys.readdir |> map_array_to_plList ~f:plAtom in
     alt |> plUnify_no_occ_chk xs members cc;;
-  NondetPredV_of_NondetPred_2(directory_members);;
 
   DetPred_1(caml_failwith, s)   s |> pl_get_atom ~me |> failwith;;
-  DetPredV_of_DetPred_1(caml_failwith);;
-  NondetPredV_of_DetPred_1(caml_failwith);;
 
   DetPred_1(print,x)          plWriteTermToCurrentOutput  ~flags:!PlWriteTermFlags.print ~me x
   DetPred_2(print,s_or_a,x)   plWriteTermToStream ~s_or_a ~flags:!PlWriteTermFlags.print ~me x
@@ -11321,8 +11265,6 @@ let replace_identical_by ~old_term ~new_term term =
   SemidetPred_2(export_to, m_pred_ind, dst)
     let sm = ctx.source_module in
     None <> (ModulePreds.export_to ~me ~sm ~predicate:m_pred_ind (pl_get_atom ~me dst));;
-  SemidetPredV_of_SemidetPred_2(export_to);;
-  NondetPredV_of_SemidetPred_2(export_to);;
 
   (* transform_to_builtin_as(+Module:Name/Arity, +NewName): promote the source
      predicate to a builtin under NewName/Arity (used by the bootstrap to turn
@@ -11331,52 +11273,38 @@ let replace_identical_by ~old_term ~new_term term =
     let sm = ctx.source_module in
         None <> (aux__transform_to_builtin_as ~me ~sm ~predicate:m_pred_ind
                    ~dst_f:(pl_get_atom ~me new_name));;
-  SemidetPredV_of_SemidetPred_2(transform_to_builtin_as);;
-  NondetPredV_of_SemidetPred_2(transform_to_builtin_as);;
 
   NondetPred_2(nonemptylist_to_commalist_si,list,term) (* functional! *)
     alt |> plUnify term (plCommaList_of_list ~empty:(`Atom "true") (getList_of_plList ~me list)) cc;;
-  NondetPredV_of_NondetPred_2(nonemptylist_to_commalist_si);;
 
   NondetPred_2(commalist_to_list_si,term,list) (* functional! *)
     alt |> plUnify list (term |> plCommaList_to_list_si ~me |> plList_of_list) cc;;
-  NondetPredV_of_NondetPred_2(commalist_to_list_si);;
 
   NondetPred_2(call_det,goal,det)
     alt |> pl__call_1 ~me [|goal|] ctx (fun alt1 ->
                alt1 |> pl_unify_atom (string_of_bool (alt == alt1)) det cc);;
-  NondetPredV_of_NondetPred_2(call_det);;
 
   (***)
 
   DetPred_0(det_nop)                    let v = ARRAY_GET([|1;2;3;4|],2) in
                                             ignore (Sys.opaque_identity (to_unit v));;
-  DetPredV_of_DetPred_0(det_nop);;
-  NondetPredV_of_DetPred_0(det_nop);;
 
   DetPred_0(trail_nop)                  entrail to_unit;;
-  DetPredV_of_DetPred_0(trail_nop);;
-  NondetPredV_of_DetPred_0(trail_nop);;
 
   NondetPred_1(meta_nop,goal)           let sm = ctx.source_module in
                                         let _ : plTerm -> pl_cont -> pl_alt -> unit =
                                           prepare_1 ~me ~sm goal in
                                         cc alt;;
-  NondetPredV_of_NondetPred_1(meta_nop);;
 
   NondetPred_1(meta_call0_nop,goal)     let sm = ctx.source_module in
                                         let p_0 = prepare_0 ~me ~sm goal in
                                         alt |> p_0 cc;;
-  NondetPredV_of_NondetPred_1(meta_call0_nop);;
 
   SemidetPred_0(semidet_nop)            ignore (Sys.opaque_identity (to_unit ()));
                                         true;;
-  SemidetPredV_of_SemidetPred_0(semidet_nop);;
-  NondetPredV_of_SemidetPred_0(semidet_nop);;
 
   NondetPred_0(nondet_nop)              ignore (Sys.opaque_identity (to_unit ()));
                                         cc alt;;
-  NondetPredV_of_NondetPred_0(nondet_nop);;
 
 (***)
 
@@ -11524,7 +11452,6 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
       let in_channel = open_in file_name in
       let src = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create in_channel) in
       (src,fun () -> ()) in
-
 
   let (src,maybe_reset) = do_load file_name in
   let (src,maybe_reset) = (ref src),(ref maybe_reset) in
@@ -11729,7 +11656,6 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                   | x  -> Printf.printf "! initialization  camlEXN('%s')\n\n" (Printexc.to_string x)));
         loop ()
 
-
      | `Compound1(":-",`Compound1("include",file_name)) ->
 
         let file_name = pl_get_atom ~me file_name in
@@ -11811,7 +11737,6 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                        let predicate = plPredicateIndicator_of_pair (f,a) in
                        if None = ModulePreds.export_to ~me ~sm:m ~predicate source_module then
 	                 Printf.printf "! error importing %s/%d\n" f a));
-
 
             plFlag__typein_module := module_name_string;
             ctx :=  { !ctx with source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
@@ -11954,8 +11879,6 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 
   alt |> cc;;
 
-
-NondetPredV_of_NondetPred_1(do_compile);;
     (*
       open file
 
@@ -11987,25 +11910,14 @@ NondetPredV_of_NondetPred_1(do_compile);;
       restore typein-module (if set)
      *)
 
-    !registering_actions |> List.iter ~f:(fun f -> f ());
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__prolog.preds.mlh"
 
-    R_01x(didio,0); R_1x(doio,0);
-    R_01x(attvar,1); R_01x(plainvar,1); R_NN(attribute_goal,2); R_NN(project_attributes,2);
-    R_NN(nondet_nop,0); R_1x(det_nop,0); R_01x(semidet_nop,0); R_NN(meta_nop,1); R_1x(trail_nop,0);
+  let () = !registering_actions |> List.iter ~f:(fun f -> f ())
     (*    R_NN(cause_c_stack_overflow,0); *)
     (*R_1x(portray_clause,1); R_1x(portray_clause,2); *)
-    R_n(atom_property,2); R_NN(meta_call0_nop,1);
-    R_1x(run,1); R_NN(read_file_to_atom,2); R_NN(read_file_to_chars,2);
-    R_1x(write_file_from_atom,2);
     (*    R_NN(get_ops_info,1); *)
-    R_1x(dump_info,0);
-    R_Nx(List_info,"$list_info",3); R_Nx(Skip_list,"$skip_list",3);
-    R_Nx(Skip_max_list,"$skip_max_list",4);
-    R_NN(nonemptylist_to_commalist_si,2); R_NN(commalist_to_list_si,2); R_NN(call_det,2);
-
-    R_NN(term_to_type,2); R_NN(term_to_itype,2);
-    R_NN(directory_members,2); R_1x(caml_failwith,1); (*R_1(print,1); R_1(print,2); *)
-    R_NN(do_compile,1); R_01x(transform_to_builtin_as,2); R_01x(export_to,2);;
+    (*R_1(print,1); R_1(print,2); *)
 end;; (*** MODULE PROLOG ENDS*)
 
 (*add_xMeta_pred_decl_for "prolog" "predicate_property" ":?";; *)

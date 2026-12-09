@@ -1,0 +1,8 @@
+(* library(answer_sequences): its predicates, the one place they are declared.
+   Expanded into Lib__answer_sequences's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(call_nth,2)
+NONDET(countall,2)
+NONDET(limit,2)
+NONDET(offset,2)
+NONDET(entrail_test,0)

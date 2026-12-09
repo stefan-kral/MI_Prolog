@@ -1,0 +1,4 @@
+(* library(timeout): its predicates, the one place they are declared.
+   Expanded into Lib__timeout's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(time_out,3)

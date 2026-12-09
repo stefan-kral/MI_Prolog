@@ -1,0 +1,8 @@
+(* library(unsafe_destabilizer): its predicates, the one place they are declared.
+   Expanded into Lib__unsafe_destabilizer's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+SEMIDET(normal,1)
+DET(do_nop,1)
+DET(provoke_out_of_memory,0)
+DET(provoke_stack_overflow,0)
+DET(provoke_stack_overflow,1)

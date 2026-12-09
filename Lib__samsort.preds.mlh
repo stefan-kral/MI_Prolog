@@ -1,0 +1,4 @@
+(* library(samsort): its predicates, the one place they are declared.
+   Expanded into Lib__samsort's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(samsort,2)

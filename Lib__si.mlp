@@ -1,12 +1,15 @@
 module Lib__si : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_01x(atom_si,1) V_01x(atomic_si,1) V_01x(callable_si,1) V_01x(compound_si,1) V_01x(float_si,1) V_01x(ground_si,1) V_01x(integer_si,1) V_01x(mutable_si,1) V_01x(nonvar_si,1) V_01x(number_si,1)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__si.preds.mlh"
+
   DEFINE_MODULE_NAMEx(si);;
 
   #define T(t)  SemidetPred_1(CONCAT(t,_si),x)                       \
-                  CONCAT(pl_is_,t) ((pl_get_nonvar ~me x):>plTerm);; \
-                R_01_1(CONCAT(t,_si));;
+                  CONCAT(pl_is_,t) ((pl_get_nonvar ~me x):>plTerm);;
     T(atom) T(atomic) T(callable) T(compound) T(float) T(ground)
     T(integer) T(mutable) T(nonvar) T(number)
   #undef T
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__si.preds.mlh"
 end;;

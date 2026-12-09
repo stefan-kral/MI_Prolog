@@ -1,4 +1,7 @@
 module Lib__samsort : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__samsort.preds.mlh"
+
   DEFINE_MODULE_NAMEx(samsort);;
 
   (*  samsort/2  ___________________________________________________  *)
@@ -8,6 +11,7 @@ module Lib__samsort : sig
 
   (***)
 
-  R_NN_2(samsort)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__samsort.preds.mlh"
 end;;
 

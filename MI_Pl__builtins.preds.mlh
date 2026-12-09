@@ -14,3 +14,6 @@ SEMIDET(peek_byte,2)
 FUNCTIONAL(peek_byte, fn__peek_byte_2_io, [| FF_in; FF_out |], 1, 1, false, true)
 DET(put_byte,1)
 DET(put_byte,2)
+
+(* development: the registry, to compare registrations (see the definition) *)
+NONDET_AS(pred_registry,"$pred_registry",1)

@@ -1,6 +1,7 @@
 module Lib__gc : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_1x(do_compaction,0) V_1x(do_full_major_collection,0) V_1x(do_major_collection,0) V_1x(do_major_collection_slice,1) V_1x(do_minor_collection,0)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__gc.preds.mlh"
+
   DEFINE_MODULE_NAMEx(gc);;
   open Gc;;
 
@@ -62,10 +63,6 @@ module Lib__gc : sig
   #undef RETURN_F
   #undef RETURN
 
-  R_1_0(do_minor_collection) R_1_0(do_major_collection)
-  R_1_0(do_full_major_collection) R_1_0(do_compaction)
-  R_1_1(do_major_collection_slice)  
-  R_NN_1(get_params) R_NN_1(get_stats) R_NN_1(get_quick_stats)
-  R_NN_1(get_allocated_bytes) R_NN_1(get_minor_free)
-  R_NN_1(get_minor_words) R_NN_1(get_counters)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__gc.preds.mlh"
 end;;

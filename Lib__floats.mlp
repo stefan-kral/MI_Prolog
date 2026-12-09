@@ -1,12 +1,14 @@
 module Lib__floats : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__floats.preds.mlh"
+
   DEFINE_MODULE_NAMEx(floats);;
 
   #define K(f,num)                                                     \
       NondetPred_1(f,x)   let x = pl_get_var ~me x in                  \
                           let n = `Float(Float.(num)) in               \
-                          alt |> pl_bind_var_to_varfree x n cc;;       \
-      NondetPredV_of_NondetPred_1(f)
-                          
+                          alt |> pl_bind_var_to_varfree x n cc;;
+
     K(e,exp 1.0) K(epsilon,epsilon)
     K(maximum,max_float) K(min_positive,min_float)
   #undef K
@@ -24,7 +26,8 @@ module Lib__floats : sig
     alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
 
   (***)
-  R_NN_1(e) R_NN_1(epsilon) R_NN_1(maximum)
-  R_NN_1(min_positive) R_NN_2(f_log2) R_NN_2(f_log10)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__floats.preds.mlh"
 end;;
 

@@ -1,4 +1,7 @@
 module Lib__types : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__types.preds.mlh"
+
   DEFINE_MODULE_NAMEx(types);;
 
   (* library(types): SICStus-style type checking and error raising.
@@ -117,5 +120,7 @@ module Lib__types : sig
     cc alt;;
 
   (***)
-  R_NN_4(must_be) R_NN_3(illarg) R_NN_4(illarg)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__types.preds.mlh"
 end;;

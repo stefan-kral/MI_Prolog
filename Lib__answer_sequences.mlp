@@ -7,7 +7,9 @@
 
          *)
 module Lib__answer_sequences : sig
-  V_Nx(call_nth,2) V_Nx(limit,2) V_Nx(offset,2) V_Nx(countall,2)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__answer_sequences.preds.mlh"
+
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(answer_sequences);;
@@ -80,9 +82,10 @@ end = struct
 
   (***)
 
-  R_NN_2(call_nth) R_NN_2(countall) R_NN_2(limit) R_NN_2(offset) R_NN_0(entrail_test)
-
   let register () =
     add_new_library_module_NU ~source:AdHoc "answer_sequences";
     REGISTER_ALL;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__answer_sequences.preds.mlh"
 end;;

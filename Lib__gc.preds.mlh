@@ -1,0 +1,15 @@
+(* library(gc): its predicates, the one place they are declared.
+   Expanded into Lib__gc's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+DET(do_minor_collection,0)
+DET(do_major_collection,0)
+DET(do_full_major_collection,0)
+DET(do_compaction,0)
+DET(do_major_collection_slice,1)
+NONDET(get_params,1)
+NONDET(get_stats,1)
+NONDET(get_quick_stats,1)
+NONDET(get_allocated_bytes,1)
+NONDET(get_minor_free,1)
+NONDET(get_minor_words,1)
+NONDET(get_counters,1)

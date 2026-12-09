@@ -1,0 +1,10 @@
+(* library(atts): its predicates, the one place they are declared.
+   Expanded into Lib__atts's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+DET(put_att1,3)
+DET(del_att,2)
+SEMIDET(absent_att,2)
+NONDET(get_atts,2)
+NONDET(put_atts,2)
+SEMIDET(get_att1,3)
+FUNCTIONAL(get_att1, fn__get_att1_3_iio, [| FF_in; FF_in; FF_out |], 2, 1, true, false)

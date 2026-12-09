@@ -1,0 +1,11 @@
+(* library(between): its predicates, the one place they are declared.
+   Expanded into Lib__between's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(repeat,1)
+NONDET(gen_nat,1)
+NONDET(gen_nat0,1)
+NONDET(gen_nat1,1)
+NONDET(gen_int,1)
+NONDET(numlist,2)
+NONDET(between,3)
+NONDET(numlist,3)

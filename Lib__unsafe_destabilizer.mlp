@@ -4,7 +4,6 @@ random_destabilizer(+Tree, -Tree)
 
 *)
 
-
 (*open MI_Pl;;
 
 #include "MI_Pl__library.mlh"
@@ -13,31 +12,26 @@ random_destabilizer(+Tree, -Tree)
  *)
 
 module Lib__unsafe_destabilizer : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__unsafe_destabilizer.preds.mlh"
+
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(unsafe_destabilizer);;
 
   DetPred_1(do_nop,n)
     for _ = 1 to pl_get_UInt63 ~me n do ignore (Sys.opaque_identity ()); done;;
-  DetPredV_of_DetPred_1(do_nop);;
-  NondetPredV_of_DetPred_1(do_nop);;
 
   DetPred_0(provoke_out_of_memory)
     let rec loop x n = if n < 0 then x else loop (n::x) (n+1) in
     ignore (loop [] 0);;
-  DetPredV_of_DetPred_0(provoke_out_of_memory);;
-  NondetPredV_of_DetPred_0(provoke_out_of_memory);;
 
   DetPred_1(provoke_stack_overflow,n)
     let rec loop n = if n <= 0 then [] else n :: (loop (n-1)) in
     ignore (n |> pl_get_UInt63 ~me |> loop);;
-  DetPredV_of_DetPred_1(provoke_stack_overflow);;
-  NondetPredV_of_DetPred_1(provoke_stack_overflow);;
 
   DetPred_0(provoke_stack_overflow)
     alt |> plDx__provoke_stack_overflow_1 (plIntTerm max_int) ctx;;
-  DetPredV_of_DetPred_0(provoke_stack_overflow);;
-  NondetPredV_of_DetPred_0(provoke_stack_overflow);;
 
   SemidetPred_1(normal,x)              (* NORMAL FORMS -------++                    *)
     let rec f x =                      (*                     ||                    *)
@@ -50,15 +44,12 @@ end = struct
       | #is_compound as c                  -> Array.for_all ~f (args_of_callable c)
       | __________________________________ -> true in
     f x;;
-  SemidetPredV_of_SemidetPred_1(normal);;
-  NondetPredV_of_SemidetPred_1(normal);;
 
   let register () =
     add_new_library_module_NU ~source:AdHoc "unsafe_destabilizer";
-    R_01x(normal,1);
-    R_1x(do_nop,1);
-    R_1x(provoke_out_of_memory,0);
-    R_1x(provoke_stack_overflow,0);
-    R_1x(provoke_stack_overflow,1);
+
     REGISTER_ALL;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__unsafe_destabilizer.preds.mlh"
 end;;

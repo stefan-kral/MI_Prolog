@@ -6,6 +6,9 @@ open MI_Pl;;
 #include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__file_systems : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__file_systems.preds.mlh"
+
   (* which does Ocaml 4.12.0 new bring in module Sys ?
 
 some dir ops
@@ -17,11 +20,6 @@ some dir ops
 ?
 ?  to reasonable / usables ones (e.g., permission_error(access,source_sink,XXX)
  *)
-  V_1x(delete_directory,1) V_1x(delete_file,1) V_1x(make_directory,1)
-  V_1x(rename_directory,2) V_1x(rename_file,2) V_01x(directory_exists,1)
-  V_01x(file_exists,1)  V_Nx(current_directory,1) V_Nx(current_directory,2)
-  V_Nx(file_property,3)
-
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(file_systems);;
@@ -79,7 +77,6 @@ end = struct
                             alt |> pl_unify_atom k property (fun alt ->
                                        alt |> plUnify_no_occ_chk value v cc))
 
-
   (*  current_directory/1  _________________________________________  *)
   NondetPred_1(current_directory,x)
     alt |> plUnify x (plAtom (plCallUNIX ~me ~f:Unix.getcwd ())) cc;;
@@ -100,7 +97,7 @@ end = struct
   (*  delete_directory/1  __________________________________________  *)
   DetPred_1(delete_directory,x)
     x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.rmdir;;
-  
+
   (*  delete_file/1  _______________________________________________  *)
   DetPred_1(delete_file,x)
     x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.unlink;;
@@ -113,11 +110,6 @@ end = struct
   SemidetPred_1(file_exists,x)
     x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:false;;
 
-  SemidetPredV_of_SemidetPred_1(directory_exists);;
-  SemidetPredV_of_SemidetPred_1(file_exists);;
-  NondetPredV_of_SemidetPred_1(directory_exists);;
-  NondetPredV_of_SemidetPred_1(file_exists);;
-
   (*  rename_directory/2, rename_file/2   __________________________  *)
   let rename_dir_or_file ~me old_name new_name =
     (pl_get_atom ~me old_name, pl_get_atom ~me new_name)
@@ -129,27 +121,14 @@ end = struct
     rename_dir_or_file old_name new_name ~me;;
 
   (***)
-  NondetPredV_of_DetPred_1(delete_directory);;
-  NondetPredV_of_DetPred_1(delete_file);;
-  NondetPredV_of_DetPred_2(rename_directory);;
-  NondetPredV_of_DetPred_2(rename_file);;
-  NondetPredV_of_DetPred_1(make_directory);;
-
-  DetPredV_of_DetPred_1(delete_directory);;
-  DetPredV_of_DetPred_1(delete_file);;
-  DetPredV_of_DetPred_2(rename_directory);;
-  DetPredV_of_DetPred_2(rename_file);;
-  DetPredV_of_DetPred_1(make_directory);;
-  
-  R_NN_1(current_directory) R_NN_2(current_directory)
-  R_NN_3(file_property)
 
   let register () =
     add_new_library_module_NU ~source:AdHoc "file_systems";
-    R_01x(directory_exists,1);
-    R_1x(delete_directory,1); R_1x(make_directory,1); R_1x(delete_file,1);
-    R_1x(rename_directory,2); R_01x(file_exists,1);  R_1x(rename_file,2);
+
     REGISTER_ALL;;
   (*  let register () = !registering_actions |> List.iter ~f:(fun f -> f ()); *)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__file_systems.preds.mlh"
 end;;
 

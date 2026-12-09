@@ -1,0 +1,13 @@
+(* library(file_systems): its predicates, the one place they are declared.
+   Expanded into Lib__file_systems's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+SEMIDET(directory_exists,1)
+DET(delete_directory,1)
+DET(make_directory,1)
+DET(delete_file,1)
+DET(rename_directory,2)
+SEMIDET(file_exists,1)
+DET(rename_file,2)
+NONDET(current_directory,1)
+NONDET(current_directory,2)
+NONDET(file_property,3)

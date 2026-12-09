@@ -1,4 +1,7 @@
 module Lib__time : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__time.preds.mlh"
+
   DEFINE_MODULE_NAMEx(time);;
 
   (* TBD export duration_to_string to Prolog *)
@@ -76,6 +79,7 @@ module Lib__time : sig
                      in alt2 |> cc);;
 
    (***)
-   R_NN_1(time) R_NN_4(call_runtime_totalruntime_walltime)
-   R_NN_2(call_time)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__time.preds.mlh"
 end;;

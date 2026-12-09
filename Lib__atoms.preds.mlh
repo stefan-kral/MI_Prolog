@@ -1,0 +1,8 @@
+(* library(atoms): its predicates, the one place they are declared.
+   Expanded into Lib__atoms's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(atom_commasub,2)
+NONDET(atom_prefix,2)
+NONDET(atom_suffix,2)
+NONDET(number_atom,2)
+NONDET(atom_split_sub,3)

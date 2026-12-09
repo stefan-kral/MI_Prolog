@@ -1,4 +1,7 @@
 module Lib__compat : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__compat.preds.mlh"
+
   DEFINE_MODULE_NAMEx(compat);;
 
   (* library(compat): predicates other Prolog systems provide as built-ins.
@@ -39,5 +42,7 @@ module Lib__compat : sig
     | _ -> plThrow__error__type_error ~me (`Atom "atomic") x;;
 
   (***)
-  R_NN_2(forall) R_NN_2(name)
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__compat.preds.mlh"
 end;;

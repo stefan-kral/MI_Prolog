@@ -1,4 +1,7 @@
 module Lib__termio : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__termio.preds.mlh"
+
   DEFINE_MODULE_NAMEx(termio);;
 
   (*  read_from_atom/2, read_term_from_atom/3  ______________________ *)
@@ -14,8 +17,7 @@ module Lib__termio : sig
                  (CONCAT(pl_get_,x) ~me x) cc;;                        \
       NondetPred_2(CONCAT(read_from_,x),x,term)                        \
         alt |> aux__read_term_from_string ~me ~term ~options:plNIL     \
-                 (CONCAT(pl_get_,x) ~me x) cc;;                        \
-      R_NN_2(CONCAT(read_from_,x)) R_NN_3(CONCAT(read_term_from_,x))
+                 (CONCAT(pl_get_,x) ~me x) cc;;
 
     X(atom) X(chars) X(codes)
   #undef X
@@ -26,8 +28,6 @@ module Lib__termio : sig
       process__write_options ~me ~allow_var_names:true ~options in
     let str = write_term_to_string ~flags ~var_name_assoc t in
     pl_unify_atom str (pl_deref_atom ~me a) cc alt;;
-  R_NN_3(write_term_to_atom)
-
   (*  write_term_to_chars/3, write_term_to_codes/3  _________________ *)
   let aux__write_to_chars_or_codes ~me ~chars ~flags ~list ~term
                                    ?(var_name_assoc = []) cc alt =
@@ -40,8 +40,7 @@ module Lib__termio : sig
         let (flags,var_name_assoc) =                                   \
           process__write_options ~me ~allow_var_names:true ~options in \
         alt |> aux__write_to_chars_or_codes ~me ~chars:__is_chars__    \
-                              ~var_name_assoc ~flags ~list ~term cc;;  \
-      R_NN_3(CONCAT(write_term_to_,__dst__))
+                              ~var_name_assoc ~flags ~list ~term cc;;
 
     X(chars,true) X(codes,false)
   #undef X
@@ -63,11 +62,11 @@ module Lib__termio : sig
       NondetPred_2(CONCAT(__name__,_to_codes),list,term)               \
         let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
         alt |> aux__write_to_chars_or_codes ~me ~chars:false           \
-                                       ~flags ~list ~term cc;;         \
-      R_NN_2(CONCAT(__name__,_to_atom))                                \
-      R_NN_2(CONCAT(__name__,_to_chars))                               \
-      R_NN_2(CONCAT(__name__,_to_codes))
+                                       ~flags ~list ~term cc;;
 
     X(print,!) X(write,) X(writeq,) X(write_canonical,)
   #undef X
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__termio.preds.mlh"
 end;;

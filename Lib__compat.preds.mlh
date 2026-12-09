@@ -1,0 +1,5 @@
+(* library(compat): its predicates, the one place they are declared.
+   Expanded into Lib__compat's signature and its registration.
+   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
+NONDET(forall,2)
+NONDET(name,2)

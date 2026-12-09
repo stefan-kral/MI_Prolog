@@ -1,9 +1,8 @@
 module Lib__atts : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_1x(del_att,2) V_1x(put_att1,3) V_01x(absent_att,2) V_01x(get_att1,3)
-  (*  V_Nx(get_atts,2) V_1x(put_atts,2) *)
-  val fn__get_att1_3_iio : plFunctional_2_1
-  val k__get_att1_3 : plTerm
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__atts.preds.mlh"
+
+  (*  *)
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(atts);;
@@ -35,20 +34,16 @@ maintain a mask of all modules being used for attvars (int63)
    ...
   ]
 
-
        attribute-spec
        vvvvvv
   clpz:clpz/1           ===> some integer that is globally valid
   ^^^^
   module-name
 
-
-
   e.g., clpz:clpz/1 => 0, clpz:clpz_relation/1 => 1, clpz:free/1 => 2, 
         clpz:used/1 => 3, clpz:flow/1 => 4,
         ...,
         clpb:clpb/1 => 9
-
 
   example used above corresponds to:
 
@@ -77,15 +72,13 @@ maintain a mask of all modules being used for attvars (int63)
 
   (* get_att1(+,+,-) *)
   let fn__get_att1_3_iio ~me v index (_:pl_context) (_:pl_alt) : plTerm = aux__get_att1 ~me v index
-  let () = register_functional ~owner:ml_module_name ~me:"Lib__atts.k__get_att1_3" "get_att1" [| FF_in; FF_in; FF_out |] "Lib__atts.fn__get_att1_3_iio" ~unify_outs:true;;
+
 
   SemidetPred_2(absent_att,v,index)
     match pl_get_var ~me v with
     | `V  _ -> true
     | `AV x -> let index = pl_get_Int63 ~me index in
                List.for_all ~f:(fun (ix,_) -> ix <> index) x.a_atts;;
-  SemidetPredV_of_SemidetPred_2(absent_att);;
-  NondetPredV_of_SemidetPred_2(absent_att);;
 
   let maybe_trail_attributes a =
     let ts  = !plOnlyTrailLT
@@ -96,7 +89,6 @@ maintain a mask of all modules being used for attvars (int63)
                                                 a.a_time <- ts0);
                              a.a_time <- ts
                        end;;
-
 
   let rec remove_one_att_with_index ~index acc = function
     | []                             -> None
@@ -112,8 +104,6 @@ maintain a mask of all modules being used for attvars (int63)
                | None    -> ()
                | Some xs -> maybe_trail_attributes a; (* DO only if found! *)
                             a.a_atts <- xs;;
-  DetPredV_of_DetPred_2(del_att);;
-  NondetPredV_of_DetPred_2(del_att);;
 
   DetPred_3(put_att1,v,index,x)
     let index = pl_get_Int63 ~me index in
@@ -131,9 +121,6 @@ maintain a mask of all modules being used for attvars (int63)
                let nu_atts = (index,x) :: others in
                maybe_trail_attributes a;
                a.a_atts <- nu_atts;;
-  DetPredV_of_DetPred_3(put_att1);;
-  NondetPredV_of_DetPred_3(put_att1);;
-
 
   (* Runtime get_atts/2 and put_atts/2. Normally these calls are rewritten away
      by goal-expansion (aux__lower_atts_spec at compile time). This fallback is
@@ -150,17 +137,13 @@ maintain a mask of all modules being used for attvars (int63)
     let goal = aux__lower_atts_spec ~me ~m ~op:`Put v att in
     alt |> pl__call_1 ~me [| goal |] ctx cc;;
     (*
-      DELit NondetPredV_of_NondetPred_2(put_atts);;
-  NondetPredV_of_NondetPred_2(get_atts);;
+      DELit 
+
      *)
-  R_NN_2(get_atts) R_NN_2(put_atts)
-  R_01_3(get_att1)
-  
   let register () =
     add_new_library_module_NU ~source:AdHoc "atts";
     PlOperators.pl_unsafe__op ~pre:1150 ~fix:FX "attribute";
-    R_1x(put_att1,3);
-    R_1x(del_att,2); R_01x(absent_att,2);
+
     (* get_atts/put_atts are sugar lowered at compile time; register that with
        the generic goal expander instead of special-casing "atts" in it. *)
     Hashtbl.replace builtin_goal_expanders "atts"
@@ -170,6 +153,9 @@ maintain a mask of all modules being used for attvars (int63)
          | `Compound2("put_atts", v, spec) -> aux__lower_atts_spec ~me ~m:sm.name ~op:`Put v spec
          | c -> c);
     REGISTER_ALL;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__atts.preds.mlh"
 end;;
 
 (*

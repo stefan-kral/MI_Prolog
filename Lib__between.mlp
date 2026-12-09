@@ -1,4 +1,7 @@
 module Lib__between : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__between.preds.mlh"
+
   DEFINE_MODULE_NAMEx(between);;
 
   NondetPred_1(repeat,e)
@@ -23,7 +26,7 @@ module Lib__between : sig
 
   (****)
 
-  R_NN_1(repeat) R_NN_1(gen_nat) R_NN_1(gen_nat0) R_NN_1(gen_nat1)
-  R_NN_1(gen_int) R_NN_2(numlist) R_NN_3(between) R_NN_3(numlist)
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__between.preds.mlh"
 end;;
 

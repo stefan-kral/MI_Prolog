@@ -5,17 +5,10 @@
 #include "MI_Pl__register_library_predicate.mlh"
  *)
 module Lib__lists : sig
-  (* positional semidet/det forms (the JIT calls them directly) *)
-  V_01x(is_integers,1)
-  V_Nx(member,2) V_Nx(memberchk,2) V_Nx(select,3) V_Nx(selectchk,3) V_Nx(reverse,2)
-  V_Nx(same_length,2) V_Nx(head,2) V_Nx(tail,2) V_Nx(cons,3) V_Nx(last,2) V_Nx(append_item,3)
-  V_Nx(append,2) V_Nx(append,3)
-  V_Nx(nil_or_cons,1) V_Nx(nil_or_cons,2) V_Nx(nil_or_cons,3) V_Nx(nth0,3) V_Nx(min_member,2) V_Nx(max_member,2)
-  V_Nx(include,3) V_Nx(exclude,3) (* also [ex|in]clude/4, [ex|in]clude/5 ? *)
-  V_Nx(convlist,3) V_Nx(map_product,4) V_Nx(partition,5) V_01x(is_list,1) V_01x(ordered,1) V_Nx(ordered,2)
-  V_Nx(append,5) V_Nx(scanlist,4) V_Nx(scanlist,5) V_Nx(cumlist,4)
-  V_Nx(transpose,2) V_Nx(sumlist,2) V_Nx(correspond,4)
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__lists.preds.mlh"
 
+  (* also [ex|in]clude/4, [ex|in]clude/5 ? *)
   val register: unit -> unit
 end = struct
   DEFINE_MODULE_NAME(lists);;
@@ -50,7 +43,6 @@ end = struct
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> None;;
 
-
   NondetPred_2(list_vars,xs,vs)
     match aux__list_rev_vars_opt ~me ~acc:[] xs with
     | None -> alt |> plFail
@@ -67,7 +59,6 @@ end = struct
     | _____________ -> plNIL;;
   NondetPred_3(delete_eq,xs,x,vs)
     alt |> plUnify vs (aux__delete_eq xs x) cc;;
-
 
   NondetPred_4(correspond,x_val,xs,ys,y_val)
     let (u_x,u_y) = (get_unify_for x_val,get_unify_for y_val) in
@@ -198,8 +189,6 @@ end = struct
 
   (*  is_list/1  _____________________________________________________________________________  *)
   SemidetPred_1(is_list,xs)   xs |> pl_skip_list |> pl0_is_Nil;;
-  SemidetPredV_of_SemidetPred_1(is_list);;
-  NondetPredV_of_SemidetPred_1(is_list);;
 
   (*  nil_or_cons/[1,2,3]  ___________________________________________________________________  *)
   NondetPred_1(nil_or_cons,xs)         alt |> aux__nil_or_cons_1 xs       cc;;
@@ -219,8 +208,6 @@ end = struct
                                   | `List(x,xs)       -> pl_is_integer x &&  loop_H xs   in
     fun ~me xs -> loop_I ~me xs;;
   SemidetPred_1(is_integers,xs)   aux__is_integers_1 ~me xs;;
-  SemidetPredV_of_SemidetPred_1(is_integers);;
-  NondetPredV_of_SemidetPred_1(is_integers);;
 
   (*  maplist/2  _____________________________________________________________________________  *)
   let aux__call ~me goal ctx cc alt =
@@ -305,8 +292,6 @@ end = struct
                     | []     -> true
                     | x1::xs -> plTermCompare x0 x1 <= 0 && loop x1 xs in
                   loop x xs;;
-  SemidetPredV_of_SemidetPred_1(ordered);;
-  NondetPredV_of_SemidetPred_1(ordered);;
 
   NondetPred_2(ordered,goal,xs)
     match pl_deref xs with
@@ -796,26 +781,12 @@ end = struct
 
   (***)
 
-  R_NN_1(nil_or_cons) R_NN_2(append)
-  R_NN_2(min_member) R_NN_2(max_member)
-  R_NN_2(ordered) R_NN_5(append)
-  R_NN_2(head) R_NN_2(last) R_NN_2(length) R_NN_2(list_uniq) R_NN_2(maplist) R_NN_2(member)
-  R_NN_2(memberchk) R_NN_2(nil_or_cons) R_NN_2(permutation)
-  R_NN_2(reverse) R_NN_2(same_length) R_NN_2(some) R_NN_2(somechk) R_NN_2(tail) R_NN_3(some) R_NN_3(somechk)
-  R_NN_2(to_ilist) R_NN_3(append) R_NN_3(append_item) R_NN_3(cons) R_NN_3(maplist)
-  R_NN_3(nil_or_cons) R_NN_3(rev_append) R_NN_3(select) R_NN_3(selectchk)
-  R_NN_4(maplist) R_NN_3(nth0) R_NN_3(nth1)
-  R_NN_3(include) R_NN_3(exclude) R_NN_5(partition) R_NN_3(convlist) R_NN_4(map_product)
-  R_NN_4(cumlist) R_NN_4(scanlist) R_NN_5(scanlist)
-  R_NN_2(transpose) R_NN_2(sumlist)
-  R_NN_4(correspond) R_NN_2(list_vars) (* R_NN_3(delete_eq)*)
 
-  registering_actions := (fun () -> R_01x(is_list,1)) :: !registering_actions;;
-  registering_actions := (fun () -> R_01x(ordered,1)) :: !registering_actions;;
-  registering_actions := (fun () -> R_01x(is_integers,1)) :: !registering_actions;;
- 
   let register () =
     add_new_library_module_NU ~source:AdHoc "lists";
     REGISTER_ALL;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__lists.preds.mlh"
 end;;
 
