@@ -28,7 +28,8 @@ let rec p2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* clause 0:  tak(V0,V1,V2,V3):-V0=<V1,!,V2=V3. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 ctx cc alt | [] ->
+  let[@local] slow () = p2_c0_slow a0 a1 a2 a3 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -58,7 +59,8 @@ and p2_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* clause 1:  tak(V0,V1,V2,V3):-V9 is V0-1,tak(V9,V1,V2,V4),V8 is V1-1,tak(V8,V2,V0,V5),V7 is V2-1,tak(V7,V0,V1,V6),tak(V4,V5,V6,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c1_slow a0 a1 a2 a3 ctx cc alt | [] ->
+  let[@local] slow () = p2_c1_slow a0 a1 a2 a3 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -116,7 +118,8 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(triple(V1,V2,V3),V0):-tak(V1,V2,V3,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: triple(V1,V2,V3) *)
   let st, v1, v2, v3 = match pl_deref a0 with
     | `CompoundN ("triple", xs) when Array.length xs = 3 ->
@@ -126,7 +129,7 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "triple" [| v1; v2; v3 |]) :> plTerm); (Ok, v1, v2, v3)
     | t -> (Jit.compound_mismatch t "triple" 3, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p0_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   p0_c0_body v1 v2 v3 v0 ctx cc alt
@@ -156,17 +159,18 @@ let rec p1 a0 (ctx:pl_context) cc alt =
 (* clause 0:  data(triple(18,12,6)). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c0_slow a0 ctx cc alt | [] ->
+  let[@local] slow () = p1_c0_slow a0 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: triple(18,12,6) *)
   match Jit.match_ground a0 k2 with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k2 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "b25b150a150b3132340d604d0656ef04" (fun () ->
-  let batch = "b25b150a150b3132340d604d0656ef04" in
+let () = Jit.register "ef99510fde11325f21bf150a079f50e2" (fun () ->
+  let batch = "ef99510fde11325f21bf150a079f50e2" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "tak" 4 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) ctx cc alt);

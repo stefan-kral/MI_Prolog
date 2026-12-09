@@ -9,29 +9,29 @@ let k3 : plTerm = (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)
 (* +a *)
 let k4 : plTerm = (`Compound1 ("+", (`Atom "a" : plTerm)) : plTerm)
 (* -a& -a *)
-let k5 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
+let k6 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
 (* +to_be# -to_be *)
-let k6 : plTerm = (`Compound2 ("#", (`Compound1 ("+", (`Atom "to_be" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "to_be" : plTerm)) : plTerm)) : plTerm)
+let k8 : plTerm = (`Compound2 ("#", (`Compound1 ("+", (`Atom "to_be" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "to_be" : plTerm)) : plTerm)) : plTerm)
 (* +b# -a *)
-let k7 : plTerm = (`Compound2 ("#", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
+let k11 : plTerm = (`Compound2 ("#", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
 (* -a& -b *)
-let k8 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm)) : plTerm)
+let k13 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm)) : plTerm)
 (* -b& -a *)
-let k9 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
+let k14 : plTerm = (`Compound2 ("&", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)
 (* -b# +b& -a *)
-let k10 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound2 ("&", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)) : plTerm)
+let k16 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound2 ("&", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm)) : plTerm)) : plTerm)
 (* -a# -b# +c *)
-let k11 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
+let k18 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
 (* -b# -a# +c *)
-let k12 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
+let k19 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
 (* -a# +b *)
-let k13 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm)) : plTerm)
+let k21 : plTerm = (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm)) : plTerm)
 (* +b& -c# -a# +c *)
-let k14 : plTerm = (`Compound2 ("#", (`Compound2 ("&", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "c" : plTerm)) : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
+let k22 : plTerm = (`Compound2 ("#", (`Compound2 ("&", (`Compound1 ("+", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "c" : plTerm)) : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
 (* (-a# +c)&(-b# +c) *)
-let k15 : plTerm = (`Compound2 ("&", (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
+let k24 : plTerm = (`Compound2 ("&", (`Compound2 ("#", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm), (`Compound2 ("#", (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)) : plTerm)
 (* -a& -b# +c *)
-let k16 : plTerm = (`Compound2 ("#", (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)
+let k25 : plTerm = (`Compound2 ("#", (`Compound2 ("&", (`Compound1 ("-", (`Atom "a" : plTerm)) : plTerm), (`Compound1 ("-", (`Atom "b" : plTerm)) : plTerm)) : plTerm), (`Compound1 ("+", (`Atom "c" : plTerm)) : plTerm)) : plTerm)
 
 
 
@@ -54,7 +54,8 @@ let rec p7 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  includes([V0|V1],V0):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p7_c0 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p7_c0_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p7_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: [V0|V1] *)
   let st, v0, v1 = match pl_deref a0 with
     | #is_CONS as c ->
@@ -65,22 +66,23 @@ and p7_c0 a0 a1 (ctx:pl_context) cc alt =
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p7_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: V0 *)
   match Jit.unify_sync v0 a1 with
-  | Fail -> plFail alt | Slow -> p7_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p7_c0_body v0 v1 ctx cc alt
 (* fast path, the first argument known from the index: [V0|V1] *)
 and p7_c0_k a0 ah at a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
-      match !pending_wakeups with _ :: _ -> p7_c0_slow a0 a1 ctx cc alt | [] ->
+      let[@local] slow () = p7_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1, head: V0 *)
   let v0 = ah in
   (* arg 1, tail: V1 *)
   let v1 = at in
   (* arg 2: V0 *)
   match Jit.unify_sync v0 a1 with
-  | Fail -> plFail alt | Slow -> p7_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p7_c0_body v0 v1 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p7_c0_slow a0 a1 (ctx:pl_context) cc alt =
@@ -93,7 +95,8 @@ and p7_c0_body v0 v1 (ctx:pl_context) cc alt =
 (* clause 1:  includes([V2|V1],V0):-includes(V1,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p7_c1 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p7_c1_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p7_c1_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: [V2|V1] *)
   let st, v2, v1 = match pl_deref a0 with
     | #is_CONS as c ->
@@ -104,14 +107,15 @@ and p7_c1 a0 a1 (ctx:pl_context) cc alt =
     | `AV _ | `Mut _ -> (Slow, Jit.nil, Jit.nil)
     | _ -> (Fail, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p7_c1_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: V0 *)
   let v0 = a1 in
   p7_c1_body v2 v1 v0 ctx cc alt
 (* fast path, the first argument known from the index: [V2|V1] *)
 and p7_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched [_|_]: head and tail passed, no deref *)
-      match !pending_wakeups with _ :: _ -> p7_c1_slow a0 a1 ctx cc alt | [] ->
+      let[@local] slow () = p7_c1_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1, head: V2 *)
   let v2 = ah in
   (* arg 1, tail: V1 *)
@@ -144,7 +148,8 @@ let rec p2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 (* clause 0:  extend(V0,V1,V2,V3,V4,refuted):-includes(V2,V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
+  let[@local] slow () = p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -156,9 +161,11 @@ and p2_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 5: V4 *)
   let v4 = a4 in
   (* arg 6: refuted *)
-  match Jit.match_atom a5 (`Atom "refuted" : plTerm) "refuted" with
-  | Fail -> plFail alt | Slow -> p2_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
-  p2_c0_body v0 v1 v2 v3 v4 ctx cc alt
+  (match pl_deref a5 with
+   | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then p2_c0_body v0 v1 v2 v3 v4 ctx cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "refuted" : plTerm); p2_c0_body v0 v1 v2 v3 v4 ctx cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c0_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in 
@@ -172,7 +179,8 @@ and p2_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
 (* clause 1:  extend(V0,V1,V2,V1,V3,V3):-includes(V1,V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
+  let[@local] slow () = p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -181,12 +189,12 @@ and p2_c1 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v2 = a2 in
   (* arg 4: V1 *)
   match Jit.unify_sync v1 a3 with
-  | Fail -> plFail alt | Slow -> p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 5: V3 *)
   let v3 = a4 in
   (* arg 6: V3 *)
   match Jit.unify_sync v3 a5 with
-  | Fail -> plFail alt | Slow -> p2_c1_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p2_c1_body v0 v1 v2 v3 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c1_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
@@ -201,7 +209,8 @@ and p2_c1_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
 (* clause 2:  extend(V0,V1,V2,[V0|V1],V3,V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p2_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | [] ->
+  let[@local] slow () = p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -211,20 +220,20 @@ and p2_c2 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   (* arg 4: [V0|V1] *)
   let st = match pl_deref a3 with
     | #is_CONS as c ->
-        (let h17 = head_of_CONS c and t18 = tail_of_CONS c in
-        match Jit.unify_sync v0 h17 with (Fail | Slow) as st -> st | Ok ->
-        Jit.unify_sync v1 t18)
+        (let h27 = head_of_CONS c and t28 = tail_of_CONS c in
+        match Jit.unify_sync v0 h27 with (Fail | Slow) as st -> st | Ok ->
+        Jit.unify_sync v1 t28)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) (Jit.cons v0 v1)
     | `AV _ | `Mut _ -> Slow
     | _ -> Fail in
   match st with
-  | Fail -> plFail alt | Slow -> p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 5: V3 *)
   let v3 = a4 in
   (* arg 6: V3 *)
   match Jit.unify_sync v3 a5 with
-  | Fail -> plFail alt | Slow -> p2_c2_slow a0 a1 a2 a3 a4 a5 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c2_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
@@ -251,7 +260,8 @@ let rec p6 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  opposite(V3&V2,V1#V0):-!,opposite(V3,V1),opposite(V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c0 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p6_c0_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p6_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V3&V2 *)
   let st, v3, v2 = match pl_deref a0 with
     | `Compound2 ("&", v3, v2) ->
@@ -260,7 +270,7 @@ and p6_c0 a0 a1 (ctx:pl_context) cc alt =
         let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v3; v2 |]) :> plTerm); (Ok, v3, v2)
     | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: V1#V0 *)
   let st, v1, v0 = match pl_deref a1 with
     | `Compound2 ("#", v1, v0) ->
@@ -269,7 +279,7 @@ and p6_c0 a0 a1 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "#" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c0_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p6_c0_body v3 v2 v1 v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c0_slow a0 a1 (ctx:pl_context) cc alt =
@@ -290,7 +300,8 @@ and p6_c0_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
 (* clause 1:  opposite(V3#V2,V1&V0):-!,opposite(V3,V1),opposite(V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c1 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p6_c1_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p6_c1_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V3#V2 *)
   let st, v3, v2 = match pl_deref a0 with
     | `Compound2 ("#", v3, v2) ->
@@ -299,7 +310,7 @@ and p6_c1 a0 a1 (ctx:pl_context) cc alt =
         let v3 = plFreshVar () and v2 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v3; v2 |]) :> plTerm); (Ok, v3, v2)
     | t -> (Jit.compound_mismatch t "#" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c1_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: V1&V0 *)
   let st, v1, v0 = match pl_deref a1 with
     | `Compound2 ("&", v1, v0) ->
@@ -308,7 +319,7 @@ and p6_c1 a0 a1 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c1_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p6_c1_body v3 v2 v1 v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c1_slow a0 a1 (ctx:pl_context) cc alt =
@@ -329,7 +340,8 @@ and p6_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
 (* clause 2:  opposite(+V0,-V0):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c2 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p6_c2_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p6_c2_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: +V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("+", v0) ->
@@ -338,16 +350,16 @@ and p6_c2 a0 a1 (ctx:pl_context) cc alt =
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 1, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c2_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: -V0 *)
   let st = match pl_deref a1 with
-    | `Compound1 ("-", x23) ->
-        (Jit.unify_sync v0 x23)
+    | `Compound1 ("-", x34) ->
+        (Jit.unify_sync v0 x34)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "-" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "-" 1 in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c2_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p6_c2_body v0 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c2_slow a0 a1 (ctx:pl_context) cc alt =
@@ -360,7 +372,8 @@ and p6_c2_body v0 (ctx:pl_context) cc alt =
 (* clause 3:  opposite(-V0,+V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p6_c3 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p6_c3_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p6_c3_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: -V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("-", v0) ->
@@ -369,16 +382,16 @@ and p6_c3 a0 a1 (ctx:pl_context) cc alt =
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "-" [| v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "-" 1, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c3_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: +V0 *)
   let st = match pl_deref a1 with
-    | `Compound1 ("+", x24) ->
-        (Jit.unify_sync v0 x24)
+    | `Compound1 ("+", x35) ->
+        (Jit.unify_sync v0 x35)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "+" [| v0 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "+" 1 in
   match st with
-  | Fail -> plFail alt | Slow -> p6_c3_slow a0 a1 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c3_slow a0 a1 (ctx:pl_context) cc alt =
@@ -408,16 +421,23 @@ let rec p5 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  expand(V0,refuted,refuted):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c0_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c0_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: refuted *)
-  match Jit.match_atom a1 (`Atom "refuted" : plTerm) "refuted" with
-  | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok29 () =
   (* arg 3: refuted *)
-  match Jit.match_atom a2 (`Atom "refuted" : plTerm) "refuted" with
-  | Fail -> plFail alt | Slow -> p5_c0_slow a0 a1 a2 ctx cc alt | Ok ->
-  p5_c0_body v0 ctx cc alt
+  (match pl_deref a2 with
+   | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then p5_c0_body v0 ctx cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "refuted" : plTerm); p5_c0_body v0 ctx cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt) in
+  (match pl_deref a1 with
+   | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then ok29 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "refuted" : plTerm); ok29 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
@@ -429,7 +449,8 @@ and p5_c0_body v0 (ctx:pl_context) cc alt =
 (* clause 1:  expand(V1&V0,fs(V2,V3,V4,V5),refuted):-includes(V2,V1&V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c1_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c1_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -438,7 +459,7 @@ and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V2,V3,V4,V5) *)
   let st, v2, v3, v4, v5 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -448,11 +469,13 @@ and p5_c1 a0 a1 a2 (ctx:pl_context) cc alt =
         let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm); (Ok, v2, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: refuted *)
-  match Jit.match_atom a2 (`Atom "refuted" : plTerm) "refuted" with
-  | Fail -> plFail alt | Slow -> p5_c1_slow a0 a1 a2 ctx cc alt | Ok ->
-  p5_c1_body v1 v0 v2 v3 v4 v5 ctx cc alt
+  (match pl_deref a2 with
+   | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then p5_c1_body v1 v0 v2 v3 v4 v5 ctx cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "refuted" : plTerm); p5_c1_body v1 v0 v2 v3 v4 v5 ctx cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in let v5 = plFreshVar () in 
@@ -466,7 +489,8 @@ and p5_c1_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 2:  expand(V1&V0,fs(V2,V3,V4,V5),fs(V2,V3,V4,V5)):-includes(V3,V1&V0),!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c2 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c2_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c2_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -475,7 +499,7 @@ and p5_c2 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V2,V3,V4,V5) *)
   let st, v2, v3, v4, v5 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -485,20 +509,20 @@ and p5_c2 a0 a1 a2 (ctx:pl_context) cc alt =
         let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm); (Ok, v2, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: fs(V2,V3,V4,V5) *)
   let st = match pl_deref a2 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
-        (let x19 = xs.(0) in let x20 = xs.(1) in let x21 = xs.(2) in let x22 = xs.(3) in
-        match Jit.unify_sync v2 x19 with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v3 x20 with (Fail | Slow) as st -> st | Ok ->
-        match Jit.unify_sync v4 x21 with (Fail | Slow) as st -> st | Ok ->
-        Jit.unify_sync v5 x22)
+        (let x30 = xs.(0) in let x31 = xs.(1) in let x32 = xs.(2) in let x33 = xs.(3) in
+        match Jit.unify_sync v2 x30 with (Fail | Slow) as st -> st | Ok ->
+        match Jit.unify_sync v3 x31 with (Fail | Slow) as st -> st | Ok ->
+        match Jit.unify_sync v4 x32 with (Fail | Slow) as st -> st | Ok ->
+        Jit.unify_sync v5 x33)
     | `V _ as v ->
         Jit.bind_checked (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm)
     | t -> Jit.compound_mismatch t "fs" 4 in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p5_c2_body v1 v0 v2 v3 v4 v5 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
@@ -513,7 +537,8 @@ and p5_c2_body v1 v0 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 3:  expand(V1&V0,fs(V2,V3,V4,V5),V6):-!,expand(V1,fs(V2,[V1&V0|V3],V4,V5),V7),expand(V0,V7,V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c3 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c3_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c3_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1&V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("&", v1, v0) ->
@@ -522,7 +547,7 @@ and p5_c3 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "&" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "&" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V2,V3,V4,V5) *)
   let st, v2, v3, v4, v5 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -532,7 +557,7 @@ and p5_c3 a0 a1 a2 (ctx:pl_context) cc alt =
         let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm); (Ok, v2, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: V6 *)
   let v6 = a2 in
   p5_c3_body v1 v0 v2 v3 v4 v5 v6 ctx cc alt
@@ -556,7 +581,8 @@ and p5_c3_body v1 v0 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* clause 4:  expand(V1#V0,fs(V2,V3,V4,V5),V6):-!,opposite(V1#V0,V7),extend(V7,V2,V3,V8,fs(V8,V3,V4,V5),V6). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c4 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c4_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c4_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1#V0 *)
   let st, v1, v0 = match pl_deref a0 with
     | `Compound2 ("#", v1, v0) ->
@@ -565,7 +591,7 @@ and p5_c4 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "#" [| v1; v0 |]) :> plTerm); (Ok, v1, v0)
     | t -> (Jit.compound_mismatch t "#" 2, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V2,V3,V4,V5) *)
   let st, v2, v3, v4, v5 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -575,7 +601,7 @@ and p5_c4 a0 a1 a2 (ctx:pl_context) cc alt =
         let v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v2; v3; v4; v5 |]) :> plTerm); (Ok, v2, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: V6 *)
   let v6 = a2 in
   p5_c4_body v1 v0 v2 v3 v4 v5 v6 ctx cc alt
@@ -599,7 +625,8 @@ and p5_c4_body v1 v0 v2 v3 v4 v5 v6 (ctx:pl_context) cc alt =
 (* clause 5:  expand(+V0,fs(V1,V2,V3,V4),V5):-!,extend(V0,V3,V4,V6,fs(V1,V2,V6,V4),V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c5 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c5_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c5_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: +V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("+", v0) ->
@@ -608,7 +635,7 @@ and p5_c5 a0 a1 a2 (ctx:pl_context) cc alt =
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "+" [| v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "+" 1, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V1,V2,V3,V4) *)
   let st, v1, v2, v3, v4 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -618,7 +645,7 @@ and p5_c5 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v1; v2; v3; v4 |]) :> plTerm); (Ok, v1, v2, v3, v4)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: V5 *)
   let v5 = a2 in
   p5_c5_body v0 v1 v2 v3 v4 v5 ctx cc alt
@@ -638,7 +665,8 @@ and p5_c5_body v0 v1 v2 v3 v4 v5 (ctx:pl_context) cc alt =
 (* clause 6:  expand(-V0,fs(V1,V2,V3,V4),V5):-extend(V0,V4,V3,V6,fs(V1,V2,V3,V6),V5). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p5_c6 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p5_c6_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p5_c6_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: -V0 *)
   let st, v0 = match pl_deref a0 with
     | `Compound1 ("-", v0) ->
@@ -647,7 +675,7 @@ and p5_c6 a0 a1 a2 (ctx:pl_context) cc alt =
         let v0 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "-" [| v0 |]) :> plTerm); (Ok, v0)
     | t -> (Jit.compound_mismatch t "-" 1, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 2: fs(V1,V2,V3,V4) *)
   let st, v1, v2, v3, v4 = match pl_deref a1 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
@@ -657,7 +685,7 @@ and p5_c6 a0 a1 a2 (ctx:pl_context) cc alt =
         let v1 = plFreshVar () and v2 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| v1; v2; v3; v4 |]) :> plTerm); (Ok, v1, v2, v3, v4)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p5_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: V5 *)
   let v5 = a2 in
   p5_c6_body v0 v1 v2 v3 v4 v5 ctx cc alt
@@ -685,7 +713,8 @@ let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  add_conjunction(V0,V1,V2):-expand(V0,V2,V4),expand(V1,V4,V3),refute(V3). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p10_c0_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p10_c0_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   (* arg 2: V1 *)
@@ -725,15 +754,19 @@ and p8 a0 (ctx:pl_context) cc alt =
 (* clause 0:  refute(refuted):-!. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c0 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p8_c0_slow a0 ctx cc alt | [] ->
+  let[@local] slow () = p8_c0_slow a0 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: refuted *)
-  match Jit.match_atom a0 (`Atom "refuted" : plTerm) "refuted" with
-  | Fail -> plFail alt | Slow -> p8_c0_slow a0 ctx cc alt | Ok ->
-  p8_c0_body ctx cc alt
+  (match pl_deref a0 with
+   | `Atom a -> if a == "refuted" || Stdlib.String.equal a "refuted" then p8_c0_body ctx cc alt else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Atom "refuted" : plTerm); p8_c0_body ctx cc alt
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: refuted *)
 and p8_c0_k a0 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p8_c0_slow a0 ctx cc alt | [] ->
+      let[@local] slow () = p8_c0_slow a0 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   p8_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p8_c0_slow a0 (ctx:pl_context) cc alt =
@@ -745,15 +778,16 @@ and p8_c0_body (ctx:pl_context) cc alt =
 (* clause 1:  refute(fs([V2&V1|V0],V3,V4,V5)):-opposite(V2,V8),opposite(V1,V6),V7=fs(V0,V3,V4,V5),add_conjunction(V8,V1,V7),add_conjunction(V8,V6,V7),add_conjunction(V2,V6,V7). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p8_c1 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p8_c1_slow a0 ctx cc alt | [] ->
+  let[@local] slow () = p8_c1_slow a0 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: fs([V2&V1|V0],V3,V4,V5) *)
   let st, v2, v1, v0, v3, v4, v5 = match pl_deref a0 with
     | `CompoundN ("fs", xs) when Array.length xs = 4 ->
-        (let x26 = xs.(0) in let v3 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
-        let st, v2, v1, v0 = match pl_deref x26 with
+        (let x37 = xs.(0) in let v3 = xs.(1) in let v4 = xs.(2) in let v5 = xs.(3) in
+        let st, v2, v1, v0 = match pl_deref x37 with
           | #is_CONS as c ->
-              (let h27 = head_of_CONS c and v0 = tail_of_CONS c in
-              let st, v2, v1 = match pl_deref h27 with
+              (let h38 = head_of_CONS c and v0 = tail_of_CONS c in
+              let st, v2, v1 = match pl_deref h38 with
                 | `Compound2 ("&", v2, v1) ->
                     (Ok, v2, v1)
                 | `V _ as v ->
@@ -769,7 +803,7 @@ and p8_c1 a0 (ctx:pl_context) cc alt =
         let v2 = plFreshVar () and v1 = plFreshVar () and v0 = plFreshVar () and v3 = plFreshVar () and v4 = plFreshVar () and v5 = plFreshVar () in Jit.bind_plain (v :> plTerm) ((pl_callable "fs" [| (Jit.cons ((pl_callable "&" [| v2; v1 |]) :> plTerm) v0); v3; v4; v5 |]) :> plTerm); (Ok, v2, v1, v0, v3, v4, v5)
     | t -> (Jit.compound_mismatch t "fs" 4, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil, Jit.nil) in
   match st with
-  | Fail -> plFail alt | Slow -> p8_c1_slow a0 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   p8_c1_body v2 v1 v0 v3 v4 v5 ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p8_c1_slow a0 (ctx:pl_context) cc alt =
@@ -782,14 +816,14 @@ and p8_c1_body v2 v1 v0 v3 v4 v5 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v2) (v8) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: opposite(V1,V6) => direct_call(p6) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p6 (v1) (v6) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk25 = (fun alt ->
+      (let kk36 = (fun alt ->
       (* jit: add_conjunction(V8,V1,V7) => direct_call(p10) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v8) (v1) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: add_conjunction(V8,V6,V7) => direct_call(p10) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v8) (v6) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: add_conjunction(V2,V6,V7) => direct_call(p10) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p10 (v2) (v6) (v7) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V7=fs(V0,V3,V4,V5) => inline_unify *)
-      (if pl_unify v7 ((pl_callable "fs" [| v0; v3; v4; v5 |]) :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk25 alt | _ -> flush_wakeups kk25 alt) else plFail alt))) alt) alt else plFail alt)) alt) alt else plFail alt)
+      (if pl_unify v7 ((pl_callable "fs" [| v0; v3; v4; v5 |]) :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk36 alt | _ -> flush_wakeups kk36 alt) else plFail alt))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -805,7 +839,8 @@ let rec p0 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  implies(V1,V0):-opposite(V0,V2),add_conjunction(V1,V2,fs([],[],[],[])). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p0_c0 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p0_c0_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p0_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -849,27 +884,33 @@ let rec p1 a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 0:  problem(1,-a,+a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c0 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c0_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 1 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (1)) : plTerm) (Z.of_int (1)) with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok5 () =
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +a *)
   match Jit.match_ground a2 k4 with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (1)) then ok5 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (1)) : plTerm); ok5 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 1 *)
 and p1_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c0_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c0_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +a *)
   match Jit.match_ground a2 k4 with
-  | Fail -> plFail alt | Slow -> p1_c0_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
@@ -878,263 +919,317 @@ and p1_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
 (* clause 1:  problem(2,+a,-a& -a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c1 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c1_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c1_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 2 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (2)) : plTerm) (Z.of_int (2)) with
-  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok7 () =
   (* arg 2: +a *)
   match Jit.match_ground a1 k4 with
-  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a& -a *)
-  match Jit.match_ground a2 k5 with
-  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k6 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (2)) then ok7 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (2)) : plTerm); ok7 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 2 *)
 and p1_c1_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c1_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c1_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: +a *)
   match Jit.match_ground a1 k4 with
-  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a& -a *)
-  match Jit.match_ground a2 k5 with
-  | Fail -> plFail alt | Slow -> p1_c1_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k6 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (2)) : plTerm) (fun alt -> Jit.unify a1 k4 (fun alt -> Jit.unify a2 k5 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (2)) : plTerm) (fun alt -> Jit.unify a1 k4 (fun alt -> Jit.unify a2 k6 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 2:  problem(3,-a,+to_be# -to_be). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c2 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c2_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c2_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 3 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (3)) : plTerm) (Z.of_int (3)) with
-  | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok9 () =
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +to_be# -to_be *)
-  match Jit.match_ground a2 k6 with
-  | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k8 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (3)) then ok9 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (3)) : plTerm); ok9 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 3 *)
 and p1_c2_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c2_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c2_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +to_be# -to_be *)
-  match Jit.match_ground a2 k6 with
-  | Fail -> plFail alt | Slow -> p1_c2_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k8 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c2_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (3)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k6 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (3)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k8 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 3:  problem(4,-a& -a,-a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c3 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c3_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c3_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 4 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (4)) : plTerm) (Z.of_int (4)) with
-  | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok10 () =
   (* arg 2: -a& -a *)
-  match Jit.match_ground a1 k5 with
-  | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k6 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a *)
   match Jit.match_ground a2 k3 with
-  | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (4)) then ok10 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (4)) : plTerm); ok10 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 4 *)
 and p1_c3_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c3_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c3_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a& -a *)
-  match Jit.match_ground a1 k5 with
-  | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k6 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a *)
   match Jit.match_ground a2 k3 with
-  | Fail -> plFail alt | Slow -> p1_c3_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c3_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (4)) : plTerm) (fun alt -> Jit.unify a1 k5 (fun alt -> Jit.unify a2 k3 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (4)) : plTerm) (fun alt -> Jit.unify a1 k6 (fun alt -> Jit.unify a2 k3 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 4:  problem(5,-a,+b# -a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c4 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c4_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c4_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 5 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (5)) : plTerm) (Z.of_int (5)) with
-  | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok12 () =
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +b# -a *)
-  match Jit.match_ground a2 k7 with
-  | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k11 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (5)) then ok12 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (5)) : plTerm); ok12 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 5 *)
 and p1_c4_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c4_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c4_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +b# -a *)
-  match Jit.match_ground a2 k7 with
-  | Fail -> plFail alt | Slow -> p1_c4_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k11 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c4_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (5)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k7 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (5)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k11 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 5:  problem(6,-a& -b,-b& -a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c5 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c5_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c5_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 6 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (6)) : plTerm) (Z.of_int (6)) with
-  | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok15 () =
   (* arg 2: -a& -b *)
-  match Jit.match_ground a1 k8 with
-  | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k13 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b& -a *)
-  match Jit.match_ground a2 k9 with
-  | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k14 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (6)) then ok15 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (6)) : plTerm); ok15 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 6 *)
 and p1_c5_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c5_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c5_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a& -b *)
-  match Jit.match_ground a1 k8 with
-  | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k13 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b& -a *)
-  match Jit.match_ground a2 k9 with
-  | Fail -> plFail alt | Slow -> p1_c5_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k14 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c5_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (6)) : plTerm) (fun alt -> Jit.unify a1 k8 (fun alt -> Jit.unify a2 k9 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (6)) : plTerm) (fun alt -> Jit.unify a1 k13 (fun alt -> Jit.unify a2 k14 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 6:  problem(7,-a,-b# +b& -a). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c6 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c6_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c6_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 7 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (7)) : plTerm) (Z.of_int (7)) with
-  | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok17 () =
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b# +b& -a *)
-  match Jit.match_ground a2 k10 with
-  | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k16 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (7)) then ok17 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (7)) : plTerm); ok17 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 7 *)
 and p1_c6_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c6_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c6_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a *)
   match Jit.match_ground a1 k3 with
-  | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b# +b& -a *)
-  match Jit.match_ground a2 k10 with
-  | Fail -> plFail alt | Slow -> p1_c6_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k16 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c6_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (7)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k10 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (7)) : plTerm) (fun alt -> Jit.unify a1 k3 (fun alt -> Jit.unify a2 k16 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 7:  problem(8,-a# -b# +c,-b# -a# +c). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c7 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c7_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c7_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 8 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (8)) : plTerm) (Z.of_int (8)) with
-  | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok20 () =
   (* arg 2: -a# -b# +c *)
-  match Jit.match_ground a1 k11 with
-  | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k18 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b# -a# +c *)
-  match Jit.match_ground a2 k12 with
-  | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k19 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (8)) then ok20 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (8)) : plTerm); ok20 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 8 *)
 and p1_c7_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c7_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c7_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a# -b# +c *)
-  match Jit.match_ground a1 k11 with
-  | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k18 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -b# -a# +c *)
-  match Jit.match_ground a2 k12 with
-  | Fail -> plFail alt | Slow -> p1_c7_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k19 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c7_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (8)) : plTerm) (fun alt -> Jit.unify a1 k11 (fun alt -> Jit.unify a2 k12 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (8)) : plTerm) (fun alt -> Jit.unify a1 k18 (fun alt -> Jit.unify a2 k19 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 8:  problem(9,-a# +b,+b& -c# -a# +c). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c8 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c8_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c8_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 9 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (9)) : plTerm) (Z.of_int (9)) with
-  | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok23 () =
   (* arg 2: -a# +b *)
-  match Jit.match_ground a1 k13 with
-  | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k21 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +b& -c# -a# +c *)
-  match Jit.match_ground a2 k14 with
-  | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k22 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (9)) then ok23 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (9)) : plTerm); ok23 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 9 *)
 and p1_c8_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c8_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c8_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: -a# +b *)
-  match Jit.match_ground a1 k13 with
-  | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k21 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: +b& -c# -a# +c *)
-  match Jit.match_ground a2 k14 with
-  | Fail -> plFail alt | Slow -> p1_c8_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k22 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c8_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (9)) : plTerm) (fun alt -> Jit.unify a1 k13 (fun alt -> Jit.unify a2 k14 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (9)) : plTerm) (fun alt -> Jit.unify a1 k21 (fun alt -> Jit.unify a2 k22 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 9:  problem(10,(-a# +c)&(-b# +c),-a& -b# +c). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p1_c9 a0 a1 a2 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p1_c9_slow a0 a1 a2 ctx cc alt | [] ->
+  let[@local] slow () = p1_c9_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: 10 *)
-  match Jit.match_small_int a0 (`Int (Z.of_int (10)) : plTerm) (Z.of_int (10)) with
-  | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
+  let[@local] ok26 () =
   (* arg 2: (-a# +c)&(-b# +c) *)
-  match Jit.match_ground a1 k15 with
-  | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k24 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a& -b# +c *)
-  match Jit.match_ground a2 k16 with
-  | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
-  cc alt
+  match Jit.match_ground a2 k25 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
+  cc alt in
+  (match pl_deref a0 with
+   | `Int y -> if y == (Z.of_int (10)) then ok26 () else plFail alt
+   | `V _ as v -> Jit.bind_plain (v :> plTerm) (`Int (Z.of_int (10)) : plTerm); ok26 ()
+   | `AV _ | `Mut _ -> slow ()
+   | _ -> plFail alt)
 (* fast path, the first argument known from the index: 10 *)
 and p1_c9_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
-      match !pending_wakeups with _ :: _ -> p1_c9_slow a0 a1 a2 ctx cc alt | [] ->
+      let[@local] slow () = p1_c9_slow a0 a1 a2 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 2: (-a# +c)&(-b# +c) *)
-  match Jit.match_ground a1 k15 with
-  | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a1 k24 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   (* arg 3: -a& -b# +c *)
-  match Jit.match_ground a2 k16 with
-  | Fail -> plFail alt | Slow -> p1_c9_slow a0 a1 a2 ctx cc alt | Ok ->
+  match Jit.match_ground a2 k25 with
+  | Fail -> plFail alt | Slow -> slow () | Ok ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c9_slow a0 a1 a2 (ctx:pl_context) cc alt =
-  Jit.unify a0 (`Int (Z.of_int (10)) : plTerm) (fun alt -> Jit.unify a1 k15 (fun alt -> Jit.unify a2 k16 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify a0 (`Int (Z.of_int (10)) : plTerm) (fun alt -> Jit.unify a1 k24 (fun alt -> Jit.unify a2 k25 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 
 (* ==========================================================================
@@ -1151,7 +1246,8 @@ let rec p3  (ctx:pl_context) cc alt =
 (* clause 0:  prover:-problem(V2,V1,V0),implies(V1,V0),fail. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p3_c0_slow ctx cc alt | [] ->
+  let[@local] slow () = p3_c0_slow ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   p3_c0_body ctx cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow (ctx:pl_context) cc alt =
@@ -1168,7 +1264,8 @@ and p3_c0_body (ctx:pl_context) cc alt =
 (* clause 1:  prover. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p3_c1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p3_c1_slow ctx cc alt | [] ->
+  let[@local] slow () = p3_c1_slow ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c1_slow (ctx:pl_context) cc alt =
@@ -1188,7 +1285,8 @@ let rec p4 a0 a1 (ctx:pl_context) cc alt =
 (* clause 0:  benchmark(V1,V0):-prover. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p4_c0 a0 a1 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p4_c0_slow a0 a1 ctx cc alt | [] ->
+  let[@local] slow () = p4_c0_slow a0 a1 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V1 *)
   let v1 = a0 in
   (* arg 2: V0 *)
@@ -1217,7 +1315,8 @@ let rec p9 a0 (ctx:pl_context) cc alt =
 (* clause 0:  data(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
 and p9_c0 a0 (ctx:pl_context) cc alt =
-  match !pending_wakeups with _ :: _ -> p9_c0_slow a0 ctx cc alt | [] ->
+  let[@local] slow () = p9_c0_slow a0 ctx cc alt in
+  match !pending_wakeups with _ :: _ -> slow () | [] ->
   (* arg 1: V0 *)
   let v0 = a0 in
   cc alt
@@ -1226,8 +1325,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "58d506c89a0806b84811d81b8b186dfd" (fun () ->
-  let batch = "58d506c89a0806b84811d81b8b186dfd" in
+let () = Jit.register "40659ff4c2678a290dca417779c37086" (fun () ->
+  let batch = "40659ff4c2678a290dca417779c37086" in
   Jit.install batch "user" "implies" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "problem" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "extend" 6 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) ctx cc alt);

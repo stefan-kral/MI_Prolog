@@ -701,6 +701,11 @@ let direct_vars plans = Stdlib.List.concat_map (fun (_,p) -> p.fp_direct) plans
    head variables that already have a name.                                 *)
 type hstep = Alias of int                  (* first occurrence of variable N *)
            | Step of string * int list     (* status expression, variables it binds *)
+           | Direct of string * (ok:string -> slow:string -> string)
+             (* a test binding no head variable: its status expression (in
+                a sub-term), or -- at the top of a fast path -- code that
+                continues with ok, slow, or plFail alt itself: no status
+                value built and matched again *)
 
 let nils k = Stdlib.String.concat ", " (Stdlib.List.init k (fun _ -> "Jit.nil"))
 let vname i = Printf.sprintf "v%d" i
@@ -721,6 +726,7 @@ let multi_line s = Stdlib.String.contains s '\n'
      let st, v5 = <step> in match st with ... | Ok -> (Ok, v2, v5)
                                 ==>  let st, v5 = <step> in (st, v2, v5) *)
 let rec seq ?ok_vars ind ~(err:string) (items : (hstep * string) list) (final:string) : string =
+  let items = Stdlib.List.map (function (Direct (c, _), e) -> (Step (c, []), e) | it -> it) items in
   match items, ok_vars with
   | [], _ -> final
   | [ (Step (c, vs), _) ], Some ok ->
@@ -752,6 +758,17 @@ let term_size_exceeds (limit:int) (t:plTerm) : bool =
     | _                 -> () in
   try walk t; false with Exit -> true
 
+(* the code of Jit.match_nil / match_atom / match_small_int written out,
+   continuing with ok / slow / plFail alt (pattern, the constant as a term
+   for binding, the test on the pattern's variable or "" for none) *)
+let direct_test (e:string) (pat:string) (c:string) (test:string) ~ok ~slow =
+  Printf.sprintf "(match pl_deref %s with\n\
+                 \   | %s -> %s\n\
+                 \   | `V _ as v -> Jit.bind_plain (v :> plTerm) %s; %s\n\
+                 \   | `AV _ | `Mut _ -> %s\n\
+                 \   | _ -> plFail alt)"
+    e pat (if test = "" then ok else Printf.sprintf "if %s then %s else plFail alt" test ok) c ok slow
+
 let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
@@ -759,10 +776,17 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
     if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync %s %s" (vname i) e, [])
     else (Stdlib.Hashtbl.replace bound i (); Alias i)
   end else match p with
-  | `Nil _ -> Step (Printf.sprintf "Jit.match_nil %s" e, [])
-  | `Atom s -> Step (Printf.sprintf "Jit.match_atom %s %s %S" e (build g (fun _ -> assert false) p) s, [])
+  | `Nil _ ->
+     Direct (Printf.sprintf "Jit.match_nil %s" e,
+             direct_test e "`Nil _" "plNIL" "" )
+  | `Atom s ->
+     let c = build g (fun _ -> assert false) p in
+     Direct (Printf.sprintf "Jit.match_atom %s %s %S" e c s,
+             direct_test e "`Atom a" c (Printf.sprintf "a == %S || Stdlib.String.equal a %S" s s))
   | `Int z when Z.fits_int z && Z.to_int z <> min_int ->
-     Step (Printf.sprintf "Jit.match_small_int %s %s %s" e (build g (fun _ -> assert false) p) (z_const g z), [])
+     let c = build g (fun _ -> assert false) p and zc = z_const g z in
+     Direct (Printf.sprintf "Jit.match_small_int %s %s %s" e c zc,
+             direct_test e "`Int y" c (Printf.sprintf "y == %s" zc))
   | `Int _ | `Float _ ->                    (* big integers, floats *)
      Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
@@ -1173,20 +1197,35 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   (* fast path: one step per head argument *)
   let bound = Stdlib.Hashtbl.create 8 in
   let slow_call = Printf.sprintf "%s_slow %s%sctx cc alt" cname params (if params = "" then "" else " ") in
-  let err = Printf.sprintf "\n  | Fail -> plFail alt | Slow -> %s" slow_call in
+  (* in a fast path the slow path is one local join point: slow () jumps *)
+  let slow_def = Printf.sprintf "let[@local] slow () = %s in\n  " slow_call in
+  let err = "\n  | Fail -> plFail alt | Slow -> slow ()" in
   let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a ->
                   let e = Printf.sprintf "a%d" i in (head_step g bound "  " e a, e, i, a)) head) in
-  let rec chain = function
-    | [] -> call_body
-    | (st, e, i, a) :: rest ->
-       Printf.sprintf "(* arg %d: %s *)\n  %s" (i+1) (term_comment a)
-         (seq "  " ~err [ (st, e) ] (chain rest)) in
+  (* the steps of a fast path; label: the comment of step (e, i) *)
+  let fast_chain label steps =
+    let rec chain = function
+      | [] -> call_body
+      | (Direct (_, code), e, i, a) :: rest ->
+         (* continue straight from the test; a longer rest becomes a join
+            point, as the test reaches it twice (matched, variable bound) *)
+         let k = chain rest in
+         let def, ok =
+           if Stdlib.String.length k <= 60 && not (multi_line k) then "", k
+           else let n = fresh g "ok" in
+                Printf.sprintf "let[@local] %s () =\n  %s in\n  " n k, n ^ " ()" in
+         Printf.sprintf "(* %s: %s *)\n  %s%s" (label e i) (term_comment a) def (code ~ok ~slow:"slow ()")
+      | (st, e, i, a) :: rest ->
+         Printf.sprintf "(* %s: %s *)\n  %s" (label e i) (term_comment a)
+           (seq "  " ~err [ (st, e) ] (chain rest)) in
+    chain steps in
   let fast =
     Printf.sprintf "(* fast path: synchronous head unification; on Slow redo the head generically *)\n\
                     and %s %s(ctx:pl_context) cc alt =\n\
-                    \  match !pending_wakeups with _ :: _ -> %s | [] ->\n\
+                    \  %smatch !pending_wakeups with _ :: _ -> slow () | [] ->\n\
                     \  %s\n"
-      cname (if params = "" then "" else params ^ " ") slow_call (chain steps) in
+      cname (if params = "" then "" else params ^ " ") slow_def
+      (fast_chain (fun _ i -> Printf.sprintf "arg %d" (i+1)) steps) in
   (* the same fast path when the entry's first-argument index has already
      matched the first argument: [], an atom, an integer -- its step is
      left out (it would be Ok); [H|T] -- the index passes the dereferenced
@@ -1214,19 +1253,15 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
        let note = decide g (`Atom "clause") (kind0 "first_arg_known")
                     (match k with `Cons _ -> "index matched [_|_]: head and tail passed, no deref"
                                 | _ -> "index matched the first argument: its step left out") in
-       let rec chain = function
-         | [] -> call_body
-         | (st, e, i, a) :: rest ->
-            Printf.sprintf "(* %s: %s *)\n  %s"
-              (if e = "ah" then "arg 1, head" else if e = "at" then "arg 1, tail" else Printf.sprintf "arg %d" (i+1))
-              (term_comment a) (seq "  " ~err [ (st, e) ] (chain rest)) in
+       let label e i =
+         if e = "ah" then "arg 1, head" else if e = "at" then "arg 1, tail" else Printf.sprintf "arg %d" (i+1) in
        let kparams = match k with `Cons _ -> "a0 ah at" ^ Stdlib.String.concat "" (Stdlib.List.map (fun (i,_) -> Printf.sprintf " a%d" i) rest)
                                 | _ -> params in
        Printf.sprintf "(* fast path, the first argument known from the index: %s *)\n\
                        and %s_k %s (ctx:pl_context) cc alt =\n\
-                       \  %smatch !pending_wakeups with _ :: _ -> %s | [] ->\n\
+                       \  %s%smatch !pending_wakeups with _ :: _ -> slow () | [] ->\n\
                        \  %s\n"
-         (term_comment head.(0)) cname kparams note slow_call (chain steps) in
+         (term_comment head.(0)) cname kparams note slow_def (fast_chain label steps) in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, a, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
