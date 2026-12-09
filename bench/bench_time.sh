@@ -3,7 +3,9 @@
 # which checks correctness). For each program we run its benchmark/2 Count times
 # (Count from main.pl, scalable with SCALE=) under MI-Prolog, SWI and Scryer, and
 # report wall-clock seconds with the load/startup baseline (a Count=0 run)
-# subtracted, so the figure approximates compute only.
+# subtracted, so the figure approximates compute only.  MI runs twice:
+# interpreted, and after jit_all (one untimed run fills the JIT's cache
+# first, so the compile is a cache hit in every timed run).
 #
 # Timing is wall-clock and external -- fine for order-of-magnitude comparison, not
 # a microbenchmark. We take the min of a few repeats to damp noise. Only programs
@@ -33,9 +35,10 @@ build_src() { o="$TMP/$1.pl"; : > "$o"
     printf '%s\n' ":- use_module(library(lists))." >> "$o"
   sed '/:-[[:space:]]*ensure_loaded(/d' "$2" >> "$o"; }
 
-# wall seconds for one invocation, or 9999 on timeout/error
-walltime() { t=$(/usr/bin/time -f '%e' timeout "$TO" sh -c "$1" >/dev/null 2>"$TMP/t"; tail -1 "$TMP/t");
-  printf '%s\n' "$t" | grep -qE '^[0-9.]+$' && printf '%s' "$t" || printf '9999'; }
+# wall seconds for one invocation, or 9999 on timeout/error -- a run that
+# does not print the driver's DONE failed (an error exits fast: not a time)
+walltime() { t=$(/usr/bin/time -f '%e' timeout "$TO" sh -c "$1" >"$TMP/o" 2>"$TMP/t"; tail -1 "$TMP/t");
+  grep -q '^DONE' "$TMP/o" && printf '%s\n' "$t" | grep -qE '^[0-9.]+$' && printf '%s' "$t" || printf '9999'; }
 # min wall over REPS
 mintime() { m=9999; i=0; while [ "$i" -lt "$REPS" ]; do v=$(walltime "$1");
   awk -v a="$v" -v b="$m" 'BEGIN{exit !(a<b)}' && m=$v; i=$((i+1)); done; printf '%s' "$m"; }
@@ -46,9 +49,11 @@ cmd() { # eng nm count -> the shell command string
     swi)    printf "swipl --traditional -q -g 'runN(%s),halt' -t halt '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     scryer) printf "scryer-prolog -g 'runN(%s),halt' '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     mi)     printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
+    mijit)  printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], jit_all, runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
   esac; }
 
 net() { # eng nm count : compute = min(count) - min(0), clamped >=0, or -- if it can't run
+  [ "$1" = mijit ] && walltime "$(cmd "$1" "$2" 0)" >/dev/null   # compile once: the JIT cache
   base=$(mintime "$(cmd "$1" "$2" 0)")
   full=$(mintime "$(cmd "$1" "$2" "$3")")
   awk -v f="$full" -v b="$base" 'BEGIN{ if(f>=9999||b>=9999){print"--";exit} d=f-b; if(d<0)d=0; printf "%.2f", d }'; }
@@ -59,8 +64,8 @@ if [ "$#" -gt 0 ]; then
 else ENTRIES=$(sed -nE 's/^\(:-\[([a-z_0-9]+)\],bench\(([0-9]+)\).*/\1 \2/p' "$HERE/main.pl"); fi
 
 printf 'runtime (compute seconds, baseline-subtracted; min of %s; SCALE=%s)\n' "$REPS" "$SCALE"
-printf '%-20s %8s  %8s %8s %8s\n' "benchmark" "count" "SWI" "Scryer" "MI"
-printf '%s\n' "------------------------------------------------------------------"
+printf '%-20s %8s  %8s %8s %8s %8s\n' "benchmark" "count" "SWI" "Scryer" "MI" "MI-JIT"
+printf '%s\n' "---------------------------------------------------------------------------"
 printf '%s\n' "$ENTRIES" | while read -r nm cnt; do
   [ -n "$nm" ] || continue
   src="$HERE/$nm.pl"; [ -f "$src" ] || continue
@@ -68,8 +73,8 @@ printf '%s\n' "$ENTRIES" | while read -r nm cnt; do
   build_src "$nm" "$src"
   sw="--"; sc="--"; [ "$have_swi" = 1 ]    && sw=$(net swi    "$nm" "$c")
   [ "$have_scryer" = 1 ] && sc=$(net scryer "$nm" "$c")
-  mi=$(net mi "$nm" "$c")
-  printf '%-20s %8s  %8s %8s %8s\n' "$nm" "$c" "$sw" "$sc" "$mi"
+  mi=$(net mi "$nm" "$c"); mj=$(net mijit "$nm" "$c")
+  printf '%-20s %8s  %8s %8s %8s %8s\n' "$nm" "$c" "$sw" "$sc" "$mi" "$mj"
 done
-printf '%s\n' "------------------------------------------------------------------"
+printf '%s\n' "---------------------------------------------------------------------------"
 printf 'note: "--" = program did not run on that engine (see diff_check.sh);  9999-cap = timeout(%ss)\n' "$TO"
