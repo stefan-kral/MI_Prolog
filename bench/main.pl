@@ -2,6 +2,7 @@
 (:-[boyer],bench(100)).
 (:-[browse],bench(100)).
 (:-[chat_parser2],bench(100)).
+(:-[chat80],bench(1000)).
 (:-[crypt],bench(10000)).
 (:-[deriv],bench(100000)).
 (:-[dynamic_unit_clause],bench(10000)).
