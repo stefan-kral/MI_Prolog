@@ -44,7 +44,12 @@ and p1_c0 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in 
-  Jit.unify a0 v0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> Jit.unify a3 v1 (fun alt -> flush_wakeups cc alt) alt) alt) alt) alt
+  if Jit.unify_b a0 v0 alt
+     && Jit.unify_b a1 v0 alt
+     && Jit.unify_b a2 v1 alt
+     && Jit.unify_b a3 v1 alt
+  then flush_wakeups cc alt
+  else plFail alt
 
 (* clause 1:  qdelete(V0,V1,[V3|V2],[V1|V4]):-qdelete(V0,V3,V2,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -80,7 +85,12 @@ and p1_c1 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 5 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v3 = plFreeVarWithID (id + 2) and v2 = plFreeVarWithID (id + 3) and v4 = plFreeVarWithID (id + 4) in 
-  Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 (Jit.cons v3 v2) (fun alt -> Jit.unify a3 (Jit.cons v1 v4) (fun alt -> flush_wakeups (fun alt -> p1_c1_body v0 v1 v3 v2 v4 ctx cc alt) alt) alt) alt) alt) alt
+  if Jit.unify_b a0 v0 alt
+     && Jit.unify_b a1 v1 alt
+     && Jit.unify_b a2 (Jit.cons v3 v2) alt
+     && Jit.unify_b a3 (Jit.cons v1 v4) alt
+  then flush_wakeups (fun alt -> p1_c1_body v0 v1 v3 v2 v4 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p1_c1_body v0 v1 v3 v2 v4 (ctx:pl_context) cc alt =
   (* jit: qdelete(V0,V3,V2,V4) => direct_call(p1) *)
@@ -135,7 +145,10 @@ and p3_c0_k a0 a1 (ctx:pl_context) cc alt =
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  Jit.unify_nil a0 (fun alt -> Jit.unify_nil a1 (fun alt -> flush_wakeups cc alt) alt) alt
+  if Jit.unify_nil_b a0 alt
+     && Jit.unify_nil_b a1 alt
+  then flush_wakeups cc alt
+  else plFail alt
 
 (* clause 1:  qperm([V3|V2],[V1|V0]):-qdelete(V1,V3,V2,V4),qperm(V4,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -187,7 +200,10 @@ and p3_c1_k a0 ah at a1 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c1_slow a0 a1 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 4 in let v3 = plFreeVarWithID id and v2 = plFreeVarWithID (id + 1) and v1 = plFreeVarWithID (id + 2) and v0 = plFreeVarWithID (id + 3) in 
-  Jit.unify a0 (Jit.cons v3 v2) (fun alt -> Jit.unify a1 (Jit.cons v1 v0) (fun alt -> flush_wakeups (fun alt -> p3_c1_body v3 v2 v1 v0 ctx cc alt) alt) alt) alt
+  if Jit.unify_b a0 (Jit.cons v3 v2) alt
+     && Jit.unify_b a1 (Jit.cons v1 v0) alt
+  then flush_wakeups (fun alt -> p3_c1_body v3 v2 v1 v0 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p3_c1_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
   let v4 = plFreshVar () in 
@@ -221,7 +237,11 @@ and p7_c0 a0 a1 a2 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p7_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 3 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) in 
-  Jit.unify a0 v0 (fun alt -> Jit.unify a1 v1 (fun alt -> Jit.unify a2 v2 (fun alt -> flush_wakeups (fun alt -> p7_c0_body v0 v1 v2 ctx cc alt) alt) alt) alt) alt
+  if Jit.unify_b a0 v0 alt
+     && Jit.unify_b a1 v1 alt
+     && Jit.unify_b a2 v2 alt
+  then flush_wakeups (fun alt -> p7_c0_body v0 v1 v2 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p7_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
   (let alt10 = alt in let alt = plPushAlt (fun alt -> (let alt12 = alt in let alt = plPushAlt (fun alt -> (* jit: V0=\=abs(V1-V2) => inline_compare(general) *)
@@ -279,7 +299,11 @@ and p5_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v0 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) in 
-  Jit.unify_nil a0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  if Jit.unify_nil_b a0 alt
+     && Jit.unify_b a1 v0 alt
+     && Jit.unify_b a2 v1 alt
+  then flush_wakeups cc alt
+  else plFail alt
 
 (* clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4 is V3+1,nodiag(V0,V2,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -316,7 +340,11 @@ and p5_c1_k a0 ah at a1 a2 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 4 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) and v2 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) in 
-  Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify a1 v2 (fun alt -> Jit.unify a2 v3 (fun alt -> flush_wakeups (fun alt -> p5_c1_body v1 v0 v2 v3 ctx cc alt) alt) alt) alt) alt
+  if Jit.unify_b a0 (Jit.cons v1 v0) alt
+     && Jit.unify_b a1 v2 alt
+     && Jit.unify_b a2 v3 alt
+  then flush_wakeups (fun alt -> p5_c1_body v1 v0 v2 v3 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p5_c1_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
   (* jit: safe_n_b(V3,V1,V2) => direct_call(p7) *)
@@ -365,7 +393,9 @@ and p4_c0_k a0 (ctx:pl_context) cc alt =
       cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify_nil a0 (fun alt -> flush_wakeups cc alt) alt
+  if Jit.unify_nil_b a0 alt
+  then flush_wakeups cc alt
+  else plFail alt
 
 (* clause 1:  safe([V1|V0]):-nodiag(V0,V1,1),safe(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -394,7 +424,9 @@ and p4_c1_k a0 ah at (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c1_slow a0 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in 
-  Jit.unify a0 (Jit.cons v1 v0) (fun alt -> flush_wakeups (fun alt -> p4_c1_body v1 v0 ctx cc alt) alt) alt
+  if Jit.unify_b a0 (Jit.cons v1 v0) alt
+  then flush_wakeups (fun alt -> p4_c1_body v1 v0 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p4_c1_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: nodiag(V0,V1,1) => direct_call(p5) *)
@@ -425,7 +457,10 @@ and p0_c0 a0 a1 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p0_c0_slow a0 a1 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in 
-  Jit.unify a0 v1 (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p0_c0_body v1 v0 ctx cc alt) alt) alt) alt
+  if Jit.unify_b a0 v1 alt
+     && Jit.unify_b a1 v0 alt
+  then flush_wakeups (fun alt -> p0_c0_body v1 v0 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p0_c0_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: same_length(V1,V0) => generic_call *)
@@ -458,7 +493,10 @@ and p2_c0 a0 a1 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c0_slow a0 a1 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v1 = plFreeVarWithID id and v0 = plFreeVarWithID (id + 1) in 
-  Jit.unify a0 v1 (fun alt -> Jit.unify a1 v0 (fun alt -> flush_wakeups (fun alt -> p2_c0_body v1 v0 ctx cc alt) alt) alt) alt
+  if Jit.unify_b a0 v1 alt
+     && Jit.unify_b a1 v0 alt
+  then flush_wakeups (fun alt -> p2_c0_body v1 v0 ctx cc alt) alt
+  else plFail alt
 (* body (head variables bound by either path) *)
 and p2_c0_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: queen(V1,V0) => direct_call(p0) *)
@@ -507,10 +545,12 @@ and p6_c0_k a0 ah at (ctx:pl_context) cc alt =
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 k7 (fun alt -> flush_wakeups cc alt) alt
+  if Jit.unify_b a0 k7 alt
+  then flush_wakeups cc alt
+  else plFail alt
 
-let () = Jit.register "641e462ae03c3621d92f5f358e173dd6" (fun () ->
-  let batch = "641e462ae03c3621d92f5f358e173dd6" in
+let () = Jit.register "d375fdfafb7c7001919c98aa8f421c8f" (fun () ->
+  let batch = "d375fdfafb7c7001919c98aa8f421c8f" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

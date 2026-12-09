@@ -191,19 +191,22 @@ let cons (x:plTerm) (xs:plTerm) : plTerm =
   | `List(y,ys) -> `List (x, y :: ys)
   | _           -> `Cons (x, xs)
 
-(* plUnify is [@inline always] in the engine; the generated slow paths call
-   this out-of-line copy instead -- inlining it at hundreds of rarely taken
-   call sites made plugins ~5x larger and 3x slower to compile.  Hot sites
-   (=/2, the result of is/2) keep the inlined plUnify. *)
-let[@inline never] unify (x:plTerm) (y:plTerm) cc alt = plUnify x y cc alt
-(* the slow path's unify against []: decided here unless a variable (plain,
-   attributed: trail, hooks, wakeups) or something unusual is involved --
-   those go to plUnify.  ([] is always `Nil, never `Atom "[]".) *)
-let[@inline never] unify_nil (x:plTerm) cc alt =
+(* the slow path's head unification, semidet: pl_unify, as plUnify does
+   (unify_ctx0 for the verify_attributes/3 hooks), without a continuation
+   closure per argument.  false may leave bindings (trailed): the caller
+   fails.  Woken goals are queued: flush_wakeups next.  pl_unify is
+   [@inline always] in the engine; this is an out-of-line copy -- inlining
+   it at hundreds of rarely taken call sites made plugins ~5x larger and 3x
+   slower to compile.  Hot sites (=/2, the result of is/2) keep it inline. *)
+let[@inline never] unify_b (x:plTerm) (y:plTerm) alt = pl_unify x y unify_ctx0 alt
+(* against []: decided here unless a variable (plain, attributed: trail,
+   hooks, wakeups) or something unusual is involved.  ([] is always `Nil,
+   never `Atom "[]".) *)
+let[@inline never] unify_nil_b (x:plTerm) alt =
   match pl_deref x with
-  | `Nil _                                  -> cc alt
-  | `Atom _ | `Int _ | `Float _ | #is_compound -> plFail alt
-  | t                                       -> plUnify t plNIL cc alt
+  | `Nil _                                     -> true
+  | `Atom _ | `Int _ | `Float _ | #is_compound -> false
+  | t                                          -> pl_unify t plNIL unify_ctx0 alt
 
 (* compiled arithmetic: the evaluator's own function of an evaluable functor
    (looked up once, when a plugin is loaded), and the value of a leaf *)
@@ -330,9 +333,10 @@ let fact_row_may_match (dargs:plTerm array) (decided:int) (row:plTerm array) : b
   !ok
 
 (* the generic unification of a row: attributed variables, wakeups, ... *)
-let rec fact_unify_row (args:plTerm array) (row:plTerm array) j cc alt =
-  if j >= Stdlib.Array.length args then flush_wakeups cc alt
-  else unify args.(j) row.(j) (fun alt -> fact_unify_row args row (j + 1) cc alt) alt
+let fact_unify_row (args:plTerm array) (row:plTerm array) cc alt =
+  let n = Stdlib.Array.length args in
+  let rec go j = j >= n || (unify_b args.(j) row.(j) alt && go (j + 1)) in
+  if go 0 then flush_wakeups cc alt else plFail alt
 
 (* the arguments not decided by fact_row_may_match *)
 let fact_sync_row (dargs:plTerm array) (decided:int) (row:plTerm array) : Status.t =
@@ -362,11 +366,11 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
     let q = next (p + 1) in
     let alt = if q < 0 then alt else plPushAlt (fun alt -> try_row q alt) alt in
     let row = Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p) in
-    if generic then fact_unify_row dargs row 0 cc alt
+    if generic then fact_unify_row dargs row cc alt
     else match fact_sync_row dargs decided row with
       | Ok   -> cc alt
       | Fail -> plFail alt
-      | Slow -> fact_unify_row dargs row 0 cc alt in       (* redone idempotently *)
+      | Slow -> fact_unify_row dargs row cc alt in       (* redone idempotently *)
   let p = next 0 in
   if p < 0 then plFail alt else try_row p alt
 
@@ -1454,13 +1458,17 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                (build g vname (head_of_CONS c)) (build g vname (tail_of_CONS c))) in
   (* slow path: generic CPS head unification against freshly built patterns *)
   let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, a, build g var a)) head) in
-  let slow_head = Stdlib.List.fold_right
-                    (fun (i,a,b) acc ->
-                       match pl_deref a with
-                       | `Nil _ -> Printf.sprintf "Jit.unify_nil a%d (fun alt -> %s) alt" i acc
-                       | _      -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
-                    unifs (if trivial then "flush_wakeups cc alt"
-                     else Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
+  (* semidet, left to right: no continuation closure per argument; a
+     pattern is built only once the arguments before it are unified *)
+  let slow_head =
+    let conds = Stdlib.List.map (fun (i,a,b) ->
+                    match pl_deref a with
+                    | `Nil _ -> Printf.sprintf "Jit.unify_nil_b a%d alt" i
+                    | _      -> Printf.sprintf "Jit.unify_b a%d %s alt" i b) unifs in
+    let k = if trivial then "flush_wakeups cc alt"
+            else Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body in
+    if conds = [] then k
+    else Printf.sprintf "if %s\n  then %s\n  else plFail alt" (Stdlib.String.concat "\n     && " conds) k in
   let hv_fresh = fresh_vars hvars in
   let slow =
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\

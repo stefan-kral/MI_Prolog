@@ -1,10 +1,10 @@
-% jit: user:benchmark/2  (batch 8658a819249c)
+% jit: user:benchmark/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   eliminate_disjunctions([(a(V5,V6,V4):-b(V5);c(V4))],V3,V2,[])
 %                 => direct_call(p7)
 %   clause 0   inst_vars((V3,V2))
 %                 => direct_call(p18)
-% jit: user:copy/2  (batch 8658a819249c)
+% jit: user:copy/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varset(V1,V3)
 %                 => direct_call(p23)
@@ -12,7 +12,7 @@
 %                 => direct_call(p16)
 %   clause 0   copy2(V1,V0,V2)
 %                 => direct_call(p20)
-% jit: user:copy2/3  (batch 8658a819249c)
+% jit: user:copy2/3  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V0)
 %                 => inline_test
@@ -26,7 +26,7 @@
 %                 => positional(plSx__functor_3)  -- no functional form fits (outputs must be first occurrences)
 %   clause 1   copy2(V0,V1,V2,1,V3)
 %                 => direct_call(p11)
-% jit: user:copy2/5  (batch 8658a819249c)
+% jit: user:copy2/5  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V3>V4
@@ -43,15 +43,15 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   copy2(V0,V1,V2,V5,V4)
 %                 => direct_call(p11)
-% jit: user:data/1  (batch 8658a819249c)
+% jit: user:data/1  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:eliminate_disjunctions/4  (batch 8658a819249c)
+% jit: user:eliminate_disjunctions/4  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   gather_disj(V0,V1,V4,[])
 %                 => direct_call(p9)
 %   clause 0   treat_disj(V4,V2,V3)
 %                 => direct_call(p4)
-% jit: user:extract_disj/4  (batch 8658a819249c)
+% jit: user:extract_disj/4  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=(V2:-V5)
 %                 => inline_unify
@@ -59,7 +59,7 @@
 %                 => inline_unify
 %   clause 0   extract_disj(V5,V1,V3,V4,V0,V6,V7)
 %                 => direct_call(p2)
-% jit: user:extract_disj/7  (batch 8658a819249c)
+% jit: user:extract_disj/7  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   extract_disj(V1,V3,V4,V9,V6,V7,V10)
 %                 => direct_call(p2)
@@ -71,13 +71,13 @@
 %                 => inline_unify
 %   clause 1   V6 is V5+1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:find_vars/2  (batch 8658a819249c)
+% jit: user:find_vars/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   find_vars(V1,V0,V2)
 %                 => direct_call(p13)
 %   clause 0   V2=[]
 %                 => inline_unify
-% jit: user:find_vars/3  (batch 8658a819249c)
+% jit: user:find_vars/3  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   var(V0)
 %                 => inline_test
@@ -92,7 +92,7 @@
 %                 => positional(plSx__Univ_2)  -- no functional form fits (outputs must be first occurrences)
 %   clause 3   find_vars(V3,V1,V2)
 %                 => direct_call(p13)
-% jit: user:gather_disj/4  (batch 8658a819249c)
+% jit: user:gather_disj/4  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -102,7 +102,7 @@
 %                 => inline_unify
 %   clause 1   gather_disj(V0,V5,V6,V4)
 %                 => direct_call(p9)
-% jit: user:inst_vars/1  (batch 8658a819249c)
+% jit: user:inst_vars/1  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varset(V0,V2)
 %                 => direct_call(p23)
@@ -110,7 +110,7 @@
 %                 => inline_unify
 %   clause 0   inst_vars_list(V2,V1)
 %                 => direct_call(p22)
-% jit: user:inst_vars_list/2  (batch 8658a819249c)
+% jit: user:inst_vars_list/2  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -120,7 +120,7 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   inst_vars_list(V1,V3)
 %                 => direct_call(p22)
-% jit: user:intersect_sorted_vars/3  (batch 8658a819249c)
+% jit: user:intersect_sorted_vars/3  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -138,7 +138,7 @@
 %                 => inline_test
 %   clause 4   intersect_sorted_vars([V1|V0],V2,V4)
 %                 => direct_call(p6)
-% jit: user:intersect_vars/3  (batch 8658a819249c)
+% jit: user:intersect_vars/3  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   sort_vars(V0,V3)
 %                 => direct_call(p12)
@@ -146,9 +146,9 @@
 %                 => direct_call(p12)
 %   clause 0   intersect_sorted_vars(V3,V4,V2)
 %                 => direct_call(p6)
-% jit: user:is_disj/2  (batch 8658a819249c)
+% jit: user:is_disj/2  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
-% jit: user:make_dummy_clauses/4  (batch 8658a819249c)
+% jit: user:make_dummy_clauses/4  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   copy((V2:-V1),V4)
 %                 => direct_call(p14)
@@ -156,7 +156,7 @@
 %                 => direct_call(p21)
 %   clause 1   copy((V1:-V0),V3)
 %                 => direct_call(p14)
-% jit: user:make_dummy_name/2  (batch 8658a819249c)
+% jit: user:make_dummy_name/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   name('_dummy_',V3)
 %                 => generic_call
@@ -166,23 +166,23 @@
 %                 => generic_call
 %   clause 0   name(V0,V2)
 %                 => generic_call
-% jit: user:make_sym/2  (batch 8658a819249c)
+% jit: user:make_sym/2  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   make_sym(V3,V0)
 %                 => direct_call(p16)
-% jit: user:retrieve_sym/3  (batch 8658a819249c)
+% jit: user:retrieve_sym/3  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0==V3
 %                 => inline_test
 %   clause 1   retrieve_sym(V0,V1,V3)
 %                 => direct_call(p25)
-% jit: user:sort_vars/2  (batch 8658a819249c)
+% jit: user:sort_vars/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   sort_vars(V1,V0,[])
 %                 => direct_call(p3)
-% jit: user:sort_vars/3  (batch 8658a819249c)
+% jit: user:sort_vars/3  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -192,7 +192,7 @@
 %                 => direct_call(p3)
 %   clause 1   sort_vars(V4,V5,V3)
 %                 => direct_call(p3)
-% jit: user:split_vars/4  (batch 8658a819249c)
+% jit: user:split_vars/4  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -210,7 +210,7 @@
 %                 => inline_test
 %   clause 3   split_vars(V0,V2,V3,V4)
 %                 => direct_call(p24)
-% jit: user:treat_disj/3  (batch 8658a819249c)
+% jit: user:treat_disj/3  (batch 5ab2083d96c5)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -228,11 +228,11 @@
 %                 => direct_call(p21)
 %   clause 1   treat_disj(V0,V8,V7)
 %                 => direct_call(p4)
-% jit: user:varbag/2  (batch 8658a819249c)
+% jit: user:varbag/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varbag(V1,V0,[])
 %                 => direct_call(p19)
-% jit: user:varbag/3  (batch 8658a819249c)
+% jit: user:varbag/3  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   var(V0)
 %                 => inline_test
@@ -250,7 +250,7 @@
 %                 => inline_unify
 %   clause 1   varbag(V0,1,V3,V4,V2)
 %                 => direct_call(p15)
-% jit: user:varbag/5  (batch 8658a819249c)
+% jit: user:varbag/5  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V1>V2
 %                 => inline_compare(int_fast_path)
@@ -276,7 +276,7 @@
 %                 => inline_unify
 %   clause 1   varbag(V0,V5,V2,V6,V4)
 %                 => direct_call(p15)
-% jit: user:varset/2  (batch 8658a819249c)
+% jit: user:varset/2  (batch 5ab2083d96c5)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   varbag(V1,V2)
 %                 => direct_call(p1)

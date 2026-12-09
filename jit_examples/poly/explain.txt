@@ -1,17 +1,17 @@
-% jit: user:add_to_order_zero_term/3  (batch 0b622b4237ab)
+% jit: user:add_to_order_zero_term/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   poly_add(V1,V2,V3)
 %                 => direct_call(p8)
-% jit: user:benchmark/2  (batch 0b622b4237ab)
+% jit: user:benchmark/2  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   poly_exp(10,V1,V0)
 %                 => direct_call(p0)
-% jit: user:data/1  (batch 0b622b4237ab)
+% jit: user:data/1  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   test_poly(V0)
 %                 => direct_call(p1)
-% jit: user:mul_through/3  (batch 0b622b4237ab)
+% jit: user:mul_through/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -19,7 +19,7 @@
 %                 => direct_call(p9)
 %   clause 1   mul_through(V0,V3,V4)
 %                 => direct_call(p6)
-% jit: user:poly_add/3  (batch 0b622b4237ab)
+% jit: user:poly_add/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   term_add(V0,V2,V3)
 %                 => direct_call(p3)
@@ -33,7 +33,7 @@
 %                 => direct_call(p10)
 %   clause 4   V2 is V0+V1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:poly_exp/3  (batch 0b622b4237ab)
+% jit: user:poly_exp/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   V0/\1=:=0
@@ -50,7 +50,7 @@
 %                 => direct_call(p0)
 %   clause 2   poly_mul(V1,V3,V2)
 %                 => direct_call(p9)
-% jit: user:poly_mul/3  (batch 0b622b4237ab)
+% jit: user:poly_mul/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   term_mul(V0,V2,V3)
 %                 => direct_call(p2)
@@ -64,7 +64,7 @@
 %                 => direct_call(p6)
 %   clause 4   V2 is V0*V1
 %                 => inline_is(int_fast_path,unified)
-% jit: user:single_term_mul/3  (batch 0b622b4237ab)
+% jit: user:single_term_mul/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -74,7 +74,7 @@
 %                 => direct_call(p9)
 %   clause 1   single_term_mul(V0,term(V4,V3),V5)
 %                 => direct_call(p5)
-% jit: user:term_add/3  (batch 0b622b4237ab)
+% jit: user:term_add/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -89,7 +89,7 @@
 %                 => direct_call(p3)
 %   clause 4   term_add(V0,V1,V4)
 %                 => direct_call(p3)
-% jit: user:term_mul/3  (batch 0b622b4237ab)
+% jit: user:term_mul/3  (batch a89d679b1b30)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -99,21 +99,21 @@
 %                 => direct_call(p2)
 %   clause 2   term_add(V4,V5,V3)
 %                 => direct_call(p3)
-% jit: user:test_poly/1  (batch 0b622b4237ab)
+% jit: user:test_poly/1  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   poly_add(poly(x,[term(0,1),term(1,1)]),poly(y,[term(1,1)]),V1)
 %                 => direct_call(p8)
 %   clause 0   poly_add(poly(z,[term(1,1)]),V1,V0)
 %                 => direct_call(p8)
-% jit: user:test_poly1/1  (batch 0b622b4237ab)
+% jit: user:test_poly1/1  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=poly(x,[term(0,1),term(1,1)])
 %                 => inline_unify
-% jit: user:test_poly2/1  (batch 0b622b4237ab)
+% jit: user:test_poly2/1  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=poly(y,[term(1,1)])
 %                 => inline_unify
-% jit: user:test_poly3/1  (batch 0b622b4237ab)
+% jit: user:test_poly3/1  (batch a89d679b1b30)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   V0=poly(z,[term(1,1)])
 %                 => inline_unify
