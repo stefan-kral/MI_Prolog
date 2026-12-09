@@ -332,7 +332,7 @@ and p6_c0_k a0 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> flush_wakeups cc alt) alt
+  Jit.unify_nil a0 (fun alt -> flush_wakeups cc alt) alt
 
 (* clause 1:  zero([0|V0]):-zero(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -449,7 +449,7 @@ and p1_c0_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p1_c0_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in let v3 = plFreshVar () in let v2 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> Jit.unify a3 (Jit.cons v3 (Jit.cons v2 Jit.nil)) (fun alt -> flush_wakeups (fun alt -> p1_c0_body v0 v1 v3 v2 ctx cc alt) alt) alt) alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> Jit.unify a3 (Jit.cons v3 (Jit.cons v2 Jit.nil)) (fun alt -> flush_wakeups (fun alt -> p1_c0_body v0 v1 v3 v2 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p1_c0_body v0 v1 v3 v2 (ctx:pl_context) cc alt =
   (let kk34 = (fun alt ->
@@ -722,7 +722,7 @@ and p10_c1_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c1_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 (`Int (Z.of_int (0)) : plTerm) (fun alt -> Jit.unify a3 v0 (fun alt -> flush_wakeups (fun alt -> p10_c1_body v0 ctx cc alt) alt) alt) alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 (`Int (Z.of_int (0)) : plTerm) (fun alt -> Jit.unify a3 v0 (fun alt -> flush_wakeups (fun alt -> p10_c1_body v0 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c1_body v0 (ctx:pl_context) cc alt =
   (let cp = ctx.cut_parent in if cp == alt then cc alt else raise (CutTo (cp.depth, cc, cp)))
@@ -746,7 +746,7 @@ and p10_c2 a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c2_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 v0 (fun alt -> Jit.unify a1 Jit.nil (fun alt -> Jit.unify a2 (`Int (Z.of_int (0)) : plTerm) (fun alt -> Jit.unify a3 v0 (fun alt -> flush_wakeups (fun alt -> p10_c2_body v0 ctx cc alt) alt) alt) alt) alt) alt
+  Jit.unify a0 v0 (fun alt -> Jit.unify_nil a1 (fun alt -> Jit.unify a2 (`Int (Z.of_int (0)) : plTerm) (fun alt -> Jit.unify a3 v0 (fun alt -> flush_wakeups (fun alt -> p10_c2_body v0 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c2_body v0 (ctx:pl_context) cc alt =
   (let cp = ctx.cut_parent in if cp == alt then cc alt else raise (CutTo (cp.depth, cc, cp)))
@@ -815,7 +815,7 @@ and p10_c3_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c3_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v4 = plFreshVar () in let v3 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 (Jit.cons v1 v0) (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c3_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify a1 (Jit.cons v1 v0) (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c3_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
   (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
@@ -904,7 +904,7 @@ and p10_c4_k a0 ah at a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c4_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v1 = plFreshVar () in let v0 = plFreshVar () in let v2 = plFreshVar () in let v4 = plFreshVar () in let v3 = plFreshVar () in 
-  Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify a1 Jit.nil (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c4_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
+  Jit.unify a0 (Jit.cons v1 v0) (fun alt -> Jit.unify_nil a1 (fun alt -> Jit.unify a2 v2 (fun alt -> Jit.unify a3 (Jit.cons v4 v3) (fun alt -> flush_wakeups (fun alt -> p10_c4_body v1 v0 v2 v4 v3 ctx cc alt) alt) alt) alt) alt) alt
 (* body (head variables bound by either path) *)
 and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
   (let cp = ctx.cut_parent in if cp == alt then (fun alt ->
@@ -983,7 +983,7 @@ and p10_c5_k a0 a1 a2 a3 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p10_c5_slow a0 a1 a2 a3 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> Jit.unify a2 v0 (fun alt -> Jit.unify a3 (Jit.cons v0 Jit.nil) (fun alt -> flush_wakeups cc alt) alt) alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify_nil a1 (fun alt -> Jit.unify a2 v0 (fun alt -> Jit.unify a3 (Jit.cons v0 Jit.nil) (fun alt -> flush_wakeups cc alt) alt) alt) alt) alt
 
 
 (* ==========================================================================
@@ -1405,8 +1405,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in 
   Jit.unify a0 v0 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "0bbd7758539587df1781d0a1507612bc" (fun () ->
-  let batch = "0bbd7758539587df1781d0a1507612bc" in
+let () = Jit.register "3064fafa40dda4a2ac7e1a8d8eac4061" (fun () ->
+  let batch = "3064fafa40dda4a2ac7e1a8d8eac4061" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

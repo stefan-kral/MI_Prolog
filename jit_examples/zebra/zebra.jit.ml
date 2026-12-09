@@ -441,8 +441,8 @@ and p2_c0_slow a0 (ctx:pl_context) cc alt =
   let v20 = plFreshVar () in let v21 = plFreshVar () in let v22 = plFreshVar () in let v23 = plFreshVar () in let v24 = plFreshVar () in let v0 = plFreshVar () in let v1 = plFreshVar () in let v2 = plFreshVar () in let v3 = plFreshVar () in let v4 = plFreshVar () in let v5 = plFreshVar () in let v6 = plFreshVar () in let v7 = plFreshVar () in let v8 = plFreshVar () in let v9 = plFreshVar () in let v10 = plFreshVar () in let v11 = plFreshVar () in let v12 = plFreshVar () in let v13 = plFreshVar () in let v14 = plFreshVar () in let v15 = plFreshVar () in let v16 = plFreshVar () in let v17 = plFreshVar () in let v18 = plFreshVar () in let v19 = plFreshVar () in 
   Jit.unify a0 (Jit.cons ((pl_callable "house" [| v20; v21; v22; v23; v24 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v0; v1; v2; v3; v4 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v5; v6; v7; v8; v9 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v10; v11; v12; v13; v14 |]) :> plTerm) (Jit.cons ((pl_callable "house" [| v15; v16; v17; v18; v19 |]) :> plTerm) Jit.nil))))) (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "b0a2446e87370bb6847f161d03f686c9" (fun () ->
-  let batch = "b0a2446e87370bb6847f161d03f686c9" in
+let () = Jit.register "0cc94c6546eb1ac67a4ff84ad454fd8c" (fun () ->
+  let batch = "0cc94c6546eb1ac67a4ff84ad454fd8c" in
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "next_to" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -49,7 +49,7 @@ and p0_c0_k a0 a1 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p0_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> flush_wakeups cc alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify_nil a1 (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  nreverse([V2|V1],V0):-nreverse(V1,V3),lists:append_item(V3,V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -161,8 +161,8 @@ and p2_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p2_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k4 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "29ea8746d1c46669c69f19c2e384afa5" (fun () ->
-  let batch = "29ea8746d1c46669c69f19c2e384afa5" in
+let () = Jit.register "7ac36da727ebed301a86ea6e42c961cb" (fun () ->
+  let batch = "7ac36da727ebed301a86ea6e42c961cb" in
   Jit.install batch "user" "nreverse" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "data" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -44,7 +44,7 @@ and p2_c0_k a0 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p2_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> flush_wakeups cc alt) alt
+  Jit.unify_nil a0 (fun alt -> flush_wakeups cc alt) alt
 
 (* clause 1:  init_dynamic_clause1([V1|V0]):-V2 is(V1+42)mod 31,assertz(dynamic_clause(V1,'Foo',V2)),init_dynamic_clause1(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -159,7 +159,7 @@ and p4_c0_k a0 a1 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> flush_wakeups cc alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify_nil a1 (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  dynamic_unit_clause([V3|V2],[V1|V0]):-dynamic_clause(V3,'Foo',V1),dynamic_unit_clause(V2,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -277,8 +277,8 @@ and p3_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: init_dynamic_clause(V0) => direct_call(p0) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) { source_module = m2; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
-let () = Jit.register "a449f74893a167d28549ce8e398db9b6" (fun () ->
-  let batch = "a449f74893a167d28549ce8e398db9b6" in
+let () = Jit.register "8816666fc74882725718734bdd1a2c95" (fun () ->
+  let batch = "8816666fc74882725718734bdd1a2c95" in
   Jit.install batch "user" "init_dynamic_clause" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "init_dynamic_clause1" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

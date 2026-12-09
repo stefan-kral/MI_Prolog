@@ -177,6 +177,14 @@ let cons (x:plTerm) (xs:plTerm) : plTerm =
    call sites made plugins ~5x larger and 3x slower to compile.  Hot sites
    (=/2, the result of is/2) keep the inlined plUnify. *)
 let[@inline never] unify (x:plTerm) (y:plTerm) cc alt = plUnify x y cc alt
+(* the slow path's unify against []: decided here unless a variable (plain,
+   attributed: trail, hooks, wakeups) or something unusual is involved --
+   those go to plUnify.  ([] is always `Nil, never `Atom "[]".) *)
+let[@inline never] unify_nil (x:plTerm) cc alt =
+  match pl_deref x with
+  | `Nil _                                  -> cc alt
+  | `Atom _ | `Int _ | `Float _ | #is_compound -> plFail alt
+  | t                                       -> plUnify t plNIL cc alt
 
 (* compiled arithmetic: the evaluator's own function of an evaluable functor
    (looked up once, when a plugin is loaded), and the value of a leaf *)
@@ -1220,9 +1228,12 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                        \  %s\n"
          (term_comment head.(0)) cname kparams note slow_call (chain steps) in
   (* slow path: generic CPS head unification against freshly built patterns *)
-  let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, build g var a)) head) in
+  let unifs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a -> (i, a, build g var a)) head) in
   let slow_head = Stdlib.List.fold_right
-                    (fun (i,b) acc -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
+                    (fun (i,a,b) acc ->
+                       match pl_deref a with
+                       | `Nil _ -> Printf.sprintf "Jit.unify_nil a%d (fun alt -> %s) alt" i acc
+                       | _      -> Printf.sprintf "Jit.unify a%d %s (fun alt -> %s) alt" i b acc)
                     unifs (if trivial then "flush_wakeups cc alt"
                      else Printf.sprintf "flush_wakeups (fun alt -> %s) alt" call_body) in
   let hv_fresh = Stdlib.String.concat "" (Stdlib.List.map (fun i -> Printf.sprintf "let v%d = plFreshVar () in " i) hvars) in

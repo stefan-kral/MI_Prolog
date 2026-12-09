@@ -125,7 +125,7 @@ and p3_c0_k a0 a1 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p3_c0_slow a0 a1 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 Jit.nil (fun alt -> flush_wakeups cc alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify_nil a1 (fun alt -> flush_wakeups cc alt) alt) alt
 
 (* clause 1:  qperm([V3|V2],[V1|V0]):-qdelete(V1,V3,V2,V4),qperm(V4,V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -265,7 +265,7 @@ and p5_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p5_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   let v0 = plFreshVar () in let v1 = plFreshVar () in 
-  Jit.unify a0 Jit.nil (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> flush_wakeups cc alt) alt) alt) alt
+  Jit.unify_nil a0 (fun alt -> Jit.unify a1 v0 (fun alt -> Jit.unify a2 v1 (fun alt -> flush_wakeups cc alt) alt) alt) alt
 
 (* clause 1:  nodiag([V1|V0],V2,V3):-safe_n_b(V3,V1,V2),V4 is V3+1,nodiag(V0,V2,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -349,7 +349,7 @@ and p4_c0_k a0 (ctx:pl_context) cc alt =
   cc alt
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
 and p4_c0_slow a0 (ctx:pl_context) cc alt =
-  Jit.unify a0 Jit.nil (fun alt -> flush_wakeups cc alt) alt
+  Jit.unify_nil a0 (fun alt -> flush_wakeups cc alt) alt
 
 (* clause 1:  safe([V1|V0]):-nodiag(V0,V1,1),safe(V0). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -490,8 +490,8 @@ and p6_c0_k a0 ah at (ctx:pl_context) cc alt =
 and p6_c0_slow a0 (ctx:pl_context) cc alt =
   Jit.unify a0 k5 (fun alt -> flush_wakeups cc alt) alt
 
-let () = Jit.register "92e84a5ae9febe98b4600cc852678b76" (fun () ->
-  let batch = "92e84a5ae9febe98b4600cc852678b76" in
+let () = Jit.register "d12ab46984fbfd103f49d3f8d8bef024" (fun () ->
+  let batch = "d12ab46984fbfd103f49d3f8d8bef024" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
