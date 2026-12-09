@@ -5024,6 +5024,15 @@ let [@inline always] nondet_array_2 f : plNondetPred_N = fun a ctx cc alt -> f (
 let [@inline always] nondet_array_3 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) ctx cc alt
 let [@inline always] nondet_array_4 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) ctx cc alt
 let [@inline always] nondet_array_5 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) ctx cc alt
+let [@inline always] semidet_array_6 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) ctx alt
+let [@inline always] semidet_array_7 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) ctx alt
+let [@inline always] semidet_array_8 f : plSemidetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) (Array.unsafe_get a 7) ctx alt
+let [@inline always] det_array_6 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) ctx alt
+let [@inline always] det_array_7 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) ctx alt
+let [@inline always] det_array_8 f : plDetPred_N = fun a ctx alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) (Array.unsafe_get a 7) ctx alt
+let [@inline always] nondet_array_6 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) ctx cc alt
+let [@inline always] nondet_array_7 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) ctx cc alt
+let [@inline always] nondet_array_8 f : plNondetPred_N = fun a ctx cc alt -> f (Array.unsafe_get a 0) (Array.unsafe_get a 1) (Array.unsafe_get a 2) (Array.unsafe_get a 3) (Array.unsafe_get a 4) (Array.unsafe_get a 5) (Array.unsafe_get a 6) (Array.unsafe_get a 7) ctx cc alt
 (* the CPS form of a semidet / det predicate (array form) *)
 let [@inline always] nondet_of_semidet (s:plSemidetPred_N) : plNondetPred_N =
   fun a ctx cc alt -> alt |> plSucceedIf (s a ctx alt) cc
@@ -10336,95 +10345,6 @@ DetPred_0(jit_explain)
 
 #include "Builtins__format.mlp"
 
-NondetPredV_of_NondetPred_3(bx_numbervars);; R_Nx(bx_numbervars,"$bx_numbervars",3)
-R_NN_3(format) R_NN_2(term_to_atom) R_NN_3(atom_to_term)
-NondetPredV_of_NondetPred_1(bx_tmp_file);;      R_Nx(bx_tmp_file,"$bx_tmp_file",1)
-NondetPredV_of_NondetPred_2(bx_finish_output);; R_Nx(bx_finish_output,"$bx_finish_output",2)
-
-R_NN_0(repeat)
-
-R_NN_1(once) R_NN_1(call) R_NN_1(current_input) R_NN_1(current_output)
-R_NN_1(read) R_NN_1(current_predicate) R_NN_1(current_module) R_NN_1(current_stream)
-R_NN_1(get_char)
-R_NN_1(get_code) R_NN_1(peek_char) R_NN_1(peek_code) R_NN_1(retract)
-(*R_NN(read_tokens,1) (* => termio *) *)
-R_NN_1(compile) R_NN_1(consult)
-
-R_NN_1(get_depth)
-
-DetPredV_of_DetPred_1(ensure_loaded) R_Dx(ensure_loaded,1)
-R_Nx(Consult,".",2) R_Nx(Cut,"!",0) R_Nx(IfThen,"->",2) R_Nx(Conj,",",2) R_Nx(Disj,";",2)
-
-R_NN(call,6) R_NN(call,7) R_NN(call,8)
-R_NN_2(prolog_load_context) R_NN_2(expand_term) R_NN_2(expand_goal) R_NN_3(expand_goal) R_NN_2(phrase) R_NN_2(predicate_property)
-R_NN_2(peek_char) R_NN_2(get_char) R_NN_2(get_code) R_NN_2(peek_code)
-R_NN_2(call) R_NN_2(read) R_NN_2(read_term) R_NN_2(char_code)
-R_NN_2(number_chars) R_NN_2(number_codes) R_NN_2(atom_chars) R_NN_2(atom_codes)
-R_NN_2(stream_property) R_NN_2(clause) R_NN_2(dif) R_NN_2(when) R_NN_2(call_residue_vars)
-R_NN_2(call_cleanup)
-R_NN_2(copy_term) R_NN_3(copy_term) R_NN_2(term_variables)
-R_01_2(atom_length) R_NN_2(is) R_NN_2(current_prolog_flag)
-R_01_2(sort) R_01_2(keysort) R_NN_2(unify_with_occurs_check) R_NN_2(freeze)
-R_NN_2(frozen) R_NN_2(statistics)
-
-R_NN_3(current_op) R_NN_3(atom_concat) R_NN_3(phrase)
-R_01_3(arg) R_01_3(functor)
-
-let () =
-  register_functional ~me:"k__compare_3" "compare" [| FF_out; FF_in; FF_in |] "fn__compare_3_oii" ~unify_outs:false;
-  register_functional ~me:"k__functor_3" "functor" [| FF_in; FF_out; FF_out |] "fn__functor_3_ioo" ~unify_outs:false;
-  register_functional ~me:"k__functor_3" "functor" [| FF_out; FF_in; FF_in |]  "fn__functor_3_oii" ~unify_outs:false ~never_fails:true;
-  register_functional ~me:"k__arg_3" "arg"     [| FF_in; FF_in; FF_out |]  "fn__arg_3_iio"     ~unify_outs:true;
-  register_functional ~me:"k__Univ_2" "=.."     [| FF_in; FF_out |]         "fn__univ_2_io"  ~unify_outs:false;
-  register_functional ~me:"k__Univ_2" "=.."     [| FF_out; FF_in |]         "fn__univ_2_oi" ~unify_outs:false;
-  register_functional ~me:"k__atom_length_2" "atom_length" [| FF_in; FF_out |]     "fn__atom_length_2_io" ~unify_outs:false;;
-
-R_01_3(compare)
-R_NN_3(read_term) R_NN_3(open) R_NN_3(call) R_NN_3(catch) R_NN_3(freezex) R_NN_3(setup_call_cleanup)
-R_NN_3(call_with_inference_limit) R_NN_3(call_with_depth_limit)
-R_NN_3(findall)
-
-R_NN_3(e_n_repeated)
-
-R_NN_4(call) R_NN_4(open) R_NN_4(findnsols)
-
-R_NN_5(call) R_NN_5(sub_atom)
-
-R_Nx(Not_Provable,"\\+",1)
-
-R_Sx(Univ,"=..",2) R_Nx(DCG_arrow,"-->",2) R_Nx(Not_Unifiable,"\\=",2)
-R_Nx(DCG_dotdotdot, "...",2)
-R_Nx(DCG_seq, "seq",3)
-
-(***)
-
-#define R_Dx_0(f)   DetPredV_of_DetPred_0(f) NondetPredV_of_DetPred_0(f);; R_Dx(f,0)
-#define R_Dx_1(f)   DetPredV_of_DetPred_1(f) NondetPredV_of_DetPred_1(f);; R_Dx(f,1)
-#define R_Dx_2(f)   DetPredV_of_DetPred_2(f) NondetPredV_of_DetPred_2(f);; R_Dx(f,2)
-#define R_Dx_3(f)   DetPredV_of_DetPred_3(f) NondetPredV_of_DetPred_3(f);; R_Dx(f,3)
-
-R_Dx_0(true) R_Dx_0(halt) R_Dx_0(nl) R_Dx_0(flush_output)
-
-R_Dx_1(portray_clause) R_Dx_1(abolish) R_Dx_1(asserta) R_Dx_1(assertz) R_Dx_1(retractall)
-R_Dx_1(flush_output) R_Dx_1(set_input) R_Dx_1(set_output)
-R_Dx_1(nl) R_Dx_1(halt) R_Dx_1(throw) R_Dx_1(true) R_Dx_1(jit) R_Dx_0(jit_all) R_Dx_1(jit_verbose) R_Dx_1(jit_source_file) R_Dx_1(jit_auto) R_Dx_0(jit_reset) R_Dx_0(jit_status) R_NN_1(jit_positional_bad) R_Dx_0(jit_explain) R_Dx_1(jit_explain) R_NN_2(jit_explain)
-R_Dx_1(close) R_Dx_1(put_char) R_Dx_1(put_code)
-R_Dx_1(write) R_Dx_1(write_canonical) R_Dx_1(writeq) R_Dx_1(use_module)
-
-R_Dx_2(portray_clause)
-R_Dx_2(char_conversion) R_Dx_2(close) R_Dx_2(put_char) R_Dx_2(put_code)
-R_Dx_2(set_prolog_flag) R_Dx_2(set_stream_position) R_Dx_2(use_module) R_Dx_2(write)
-R_Dx_2(write_canonical) R_Dx_2(write_term) R_Dx_2(writeq) R_Dx_2(true)
-
-R_Dx_3(write_term) R_Dx_3(op) R_Dx_3(true)
-
-R_Dx_1(format) R_Dx_2(format) R_Dx_1(print) R_Dx_2(print)
-DetPredV_of_DetPred_1(bx_check_sink) NondetPredV_of_DetPred_1(bx_check_sink);;  register_builtin_Dx plN__bx_check_sink_1 plD__bx_check_sink_1 "plDx__bx_check_sink_1"  "$bx_check_sink" 1;;
-DetPredV_of_DetPred_1(bx_delete_file) NondetPredV_of_DetPred_1(bx_delete_file);; register_builtin_Dx plN__bx_delete_file_1 plD__bx_delete_file_1 "plDx__bx_delete_file_1" "$bx_delete_file" 1;;
-
-DetPredV_of_DetPred_4(true) DetPredV_of_DetPred_5(true) DetPredV_of_DetPred_6(true) DetPredV_of_DetPred_7(true)
-R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
-
 (* the built-ins declared via the predicate list *)
 #include "MI_Pl__preds_as_builtins.mlh"
 #include "MI_Pl__builtins.preds.mlh"
@@ -10433,27 +10353,6 @@ R_Dx(true,4) R_Dx(true,5) R_Dx(true,6) R_Dx(true,7)
 
 
 (*HEREEE*)
-register_builtin_Sx plN__Unify_2 plS__Unify_2 "plSx__Unify_2" "=" 2;;
-
-#define X(ml,pl,a)   register_builtin_Sx CONCAT4(plN__,ml,_,a) \
-                                         CONCAT4(plS__,ml,_,a) \
-                                         STRINGIFY(CONCAT4(plSx__,ml,_,a)) pl a;;
-#define Y(ml,a) X(ml,STRINGIFY(ml),a)
-  Y(at_end_of_stream,0) Y(at_end_of_stream,1)
-  Y(false,0) Y(fail,0)
-
-  Y(atom,1) Y(atomic,1) Y(float,1) Y(integer,1) Y(compound,1) Y(number,1)
-  Y(nonvar,1) Y(var,1) Y(ground,1)
-  Y(acyclic_term,1) Y(cyclic_term,1)
-
-  Y(current_char_conversion,2)
-  Y(subsumes_term,2)
-
-  X(Term_LT ,"@<" ,2)   X(Term_LEQ,"@=<" ,2)   X(Arith_LT ,"<"  ,2)   X(Arith_LEQ,"=<"  ,2)
-  X(Term_EQ ,"==" ,2)   X(Term_NEQ,"\\==",2)   X(Arith_EQ ,"=:=",2)   X(Arith_NEQ,"=\\=",2)
-  X(Term_GEQ,"@>=",2)   X(Term_GT ,"@>"  ,2)   X(Arith_GEQ,">=" ,2)   X(Arith_GT ,">"   ,2)
-#undef X
-#undef Y
 
 
 let add_xMeta_pred_decl_for_builtin (f:string) (decl:string) =
