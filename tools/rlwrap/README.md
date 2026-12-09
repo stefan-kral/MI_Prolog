@@ -25,6 +25,8 @@ Beyond a flat word list, completion depends on *where* you are:
 | `X is ma`⇥ | `max(` (arithmetic functions) |
 | `X #= ab`⇥ | `abs(` (clpz functions) |
 | `=:`⇥ | `=:=` (symbolic tokens stay whole words) |
+| `jit_verbose(` | `true)`, `false)` (first-argument values from `.rlwrap_args`) |
+| `set_prolog_flag(jit_comments,` | `true)`, `false)` |
 
 ## Files
 
@@ -32,6 +34,8 @@ Beyond a flat word list, completion depends on *where* you are:
 - `.rlwrap_completions` — the words that are offered at all (a deliberate
   subset — not every library predicate).
 - `.rlwrap_libraries` — library names for `use_module(` / `library(`.
+- `.rlwrap_args` — values offered for a predicate's first argument, one
+  predicate per line: `name value1 value2 ...` (e.g. `jit_verbose true false`).
 - `.rlwrap_evaluables` — arithmetic functions (`is/2`) with arities. MI-Prolog
   has no `evaluable_property/2`, so these are maintained here, not introspected.
 

@@ -7,6 +7,15 @@ discontiguous_warnings
 double_quotes = chars codes atom
 fileerrors
 integer_rounding_function
+jit_align_labels = true false
+jit_big_head = 40 0
+jit_comments = true false
+jit_functional = true false
+jit_guards = true false
+jit_indexing = true false
+jit_inline_arith = true false
+jit_inline_tests = true false
+jit_positional = true false
 legacy_char_classification
 max_arity
 max_tagged_integer

@@ -43,6 +43,8 @@ nach Stelle:
                              auch in einer Klammer nach ( , ;)
   statis<TAB>                statistics.  statistics(runtime,  ...
   statistics(<TAB>           runtime,  walltime,  ...  (die Schlüssel)
+  jit_verbose(<TAB>          true), false)       (Werte des ersten Arguments
+                             aus .rlwrap_args, handgepflegt)
   X =:<TAB>                  =:=                 (symbolische Wörter: =.. \==
                              @< ...; auch ohne Leerzeichen: X=:<TAB>)
   sonst                      die Wörter aus .rlwrap_completions; ein
@@ -167,6 +169,17 @@ def read_words(path=os.path.join(HERE, ".rlwrap_completions")):
         return []
 
 
+def read_args(path=os.path.join(HERE, ".rlwrap_args")):
+    """Werte des ersten Arguments: "name wert1 wert2 ..." je Zeile (# leitet
+    einen Kommentar ein)."""
+    args = {}
+    for l in read_lines(path):
+        ws = l.split()
+        if ws and not ws[0].startswith("#"):
+            args[ws[0]] = ws[1:]
+    return args
+
+
 def read_lines(path):
     """Die nicht leeren Zeilen einer Datei (ohne Zeilenende)."""
     try:
@@ -189,6 +202,7 @@ def load():
         "statistics": read_lines(os.path.join(HERE, ".rlwrap_statistics")),
         "char_types": read_char_types(),
         "clpz": read_predicates(os.path.join(HERE, ".rlwrap_clpz")),
+        "args": read_args(),
     }
 
 
@@ -198,6 +212,8 @@ CHAR_TYPE = re.compile(r"\b(char_type|code_type)\([^,]*,\s*$")
 EVAL_PROP = re.compile(r"\bevaluable_property\(\s*$")
 PRED_PROP = re.compile(r"\b(?:predicate_property|bb_get)\(\s*$")
 STAT_KEY = re.compile(r"\bstatistics\(\s*$")
+# erstes Argument eines Prädikats aus .rlwrap_args
+FIRST_ARG = re.compile(r"\b([a-z][A-Za-z0-9_]*)\(\s*$")
 WHEN = re.compile(r"\bwhen\(")
 WHEN_CONDITIONS = ["nonvar(", "ground(", "?=(", "("]
 
@@ -378,6 +394,9 @@ def complete_token(line, prefix, words, data):
     m = FLAG_VALUE.search(before)
     if m:
         return [v + ")" for v in flags.get(m.group(1)) or [] if v.startswith(prefix)]
+    m = FIRST_ARG.search(before)
+    if m and m.group(1) in data.get("args", {}):
+        return [v + ")" for v in data["args"][m.group(1)] if v.startswith(prefix)]
     m = LIB_CLOSING.search(before) if prefix == "" else None
     if m:
         # ) ist für rlwrap ein Trennzeichen: nach "use_module(library(si)"

@@ -124,4 +124,4 @@ when
 write
 write_canonical
 write_term
-writeq
+writeq jit jit_all jit_auto jit_explain jit_reset jit_source_file jit_status jit_verbose
