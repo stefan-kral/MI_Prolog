@@ -124,7 +124,7 @@ let f_insert (x:Z.t) (t:stree) = incr n_insert; t |> f_remove_subsumed x |> raw_
 let findextrema_f n test = 
   let fs = ref E in
   let rec traverse_f_dfs m i ~cont =
-    if z_eq_0 m then ()
+    if z_eq_0 m then cont ()
     else let msk = Z.(~! (one lsl (msb m))) in
          let   m = Z.(m land msk) in
          let  i0 = Z.(i land msk) in
@@ -150,12 +150,12 @@ let findextrema_f n test =
     | None   -> if test x
                 then
                   (* return x, as an alternative: continue *)
-                  incr n_test_succeeds
+                  (incr n_test_succeeds; cont ())
                 
                 else (incr n_test_fails;  fs := f_insert x !fs;  traverse_f_dfs b x ~cont) in
 
   let (v_0s,v_1s) = Z.(zero, (one lsl n) - one) in
-  if not (test v_0s) then () (* corner cases *)
+  if not (test v_0s) then fs := I v_0s (* corner cases *)
   else if test v_1s  then ()
   else traverse_f_dfs v_1s v_1s ~cont:(fun _ -> ());
   !fs;;
