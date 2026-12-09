@@ -222,6 +222,22 @@ let me_cmp = function
   | "<"  -> k__Arith_LT_2  | ">"  -> k__Arith_GT_2  | "=<" -> k__Arith_LEQ_2
   | ">=" -> k__Arith_GEQ_2 | "=:=" -> k__Arith_EQ_2 | _    -> k__Arith_NEQ_2
 
+(* the general case of compiled arithmetic on leaves (variables, numbers):
+   one shared out-of-line function instead of code at each site.  The
+   order of evaluation is the evaluator's: a comparison evaluates its right
+   side first (pl_TEST_2), an operation its left. *)
+let[@inline never] cmp_leaves (me:plTerm) (rel : int -> int -> bool) (a:plTerm) (b:plTerm) : bool =
+  let n2 = BasicArithmetic.num ~me b in
+  let n1 = BasicArithmetic.num ~me a in
+  BasicArithmetic.pl0_TEST_2 ~me n1 rel n2
+let[@inline never] op2_leaves (o : me:plTerm -> is_number -> is_number -> is_number)
+                              (me:plTerm) (a:plTerm) (b:plTerm) : is_number =
+  let n1 = BasicArithmetic.num ~me a in
+  let n2 = BasicArithmetic.num ~me b in
+  o ~me n1 n2
+let[@inline never] op1_leaf (o : me:plTerm -> is_number -> is_number) (me:plTerm) (a:plTerm) : is_number =
+  o ~me (BasicArithmetic.num ~me a)
+
 (* [X1,...,Xn|T] as `Cons cells (hoisted constants) *)
 let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
   Stdlib.List.fold_right (fun x acc -> (`Cons (x, acc) : plTerm)) xs t
@@ -1077,6 +1093,16 @@ let rec zexpr g (var : int -> string) e : string option =
    A leaf that is not an evaluable compound goes through BasicArithmetic.num
    (a number, else eval_expr: a variable bound to an expression at run
    time, pi, the errors). *)
+(* a leaf of an arithmetic expression as a term: a variable, an integer, a
+   finite float; None for anything else *)
+let leaf_term g (var : int -> string) e : string option =
+  let e = pl_deref e in
+  if is_var e then Some (var (vid e))
+  else match e with
+  | `Int _ -> Some (build g var e)
+  | `Float f when Float.is_finite f -> Some (build g var e)
+  | _ -> None
+
 let rec nexpr g (var : int -> string) (me:string) e : string =
   let e = pl_deref e in
   let leaf t = Printf.sprintf "(BasicArithmetic.num ~me:%s %s)" me t in
@@ -1097,6 +1123,27 @@ let rec nexpr g (var : int -> string) (me:string) e : string =
   | `Compound2(f,x,y) when BasicArithmetic.op2 f <> None -> bin f x y
   | `Pair(x,y) -> bin "-" x y
   | _ -> leaf (build g var e)
+
+(* the cold general case behind an int fast path (Jit.Not_int: a leaf is
+   not an integer): one call of a shared Jit function when
+   the expression is one operation on leaves, else the expression out of
+   line (keeps the hot function small).  Where there is no int fast path,
+   nexpr's inline code is the hot path itself. *)
+let cold_expr g (var : int -> string) (me:string) e : string option =
+  match pl_deref e with
+  | `Compound2(f,x,y) when BasicArithmetic.op2 f <> None ->
+     (match leaf_term g var x, leaf_term g var y with
+      | Some a, Some b -> Some (Printf.sprintf "(Jit.op2_leaves %s %s %s %s)" (arith_op_var g 2 f) me a b)
+      | _ -> None)
+  | `Pair(x,y) ->
+     (match leaf_term g var x, leaf_term g var y with
+      | Some a, Some b -> Some (Printf.sprintf "(Jit.op2_leaves %s %s %s %s)" (arith_op_var g 2 "-") me a b)
+      | _ -> None)
+  | `Compound1(f,x) when BasicArithmetic.op1 f <> None ->
+     Option.map (fun a -> Printf.sprintf "(Jit.op1_leaf %s %s %s)" (arith_op_var g 1 f) me a)
+       (leaf_term g var x)
+  | _ -> None
+let out_of_line (e:string) = Printf.sprintf "let[@inline never] general () = %s in general ()" e
 
 (* type tests (8.3) and term comparisons (8.4): pure tests -- they bind
    nothing (so wake nothing) and do not read ctx.  Not at the end of a
@@ -1250,7 +1297,10 @@ and call g ~var ~tail sm (c:is_callable) k =
            | None   -> n
            | Some z -> Printf.sprintf "(match %s with\n\
                                        \ | z -> plIntTerm_of_z z\n\
-                                       \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())" z n in
+                                       \ | exception Jit.Not_int -> %s)" z
+                         (match cold_expr g var "Jit.me_is" args.(1) with
+                          | Some c -> Printf.sprintf "((%s) :> plTerm)" c
+                          | None -> out_of_line n) in
          Printf.sprintf "%s(let %s = %s in\n      %s alt)" c (var v) value k
       | _ ->
      with_k g k (fun k ->
@@ -1266,7 +1316,11 @@ and call g ~var ~tail sm (c:is_callable) k =
             (* the general case out of line: keeps the hot function small *)
             Printf.sprintf "%s(match %s with\n\
                             \ | z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
-                            \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())" c z lhs go compiled))
+                            \ | exception Jit.Not_int -> %s)" c z lhs go
+              (match cold_expr g var "Jit.me_is" args.(1) with
+               | Some e -> Printf.sprintf "(let n = %s in if pl_unify %s (n :> plTerm) ctx alt then %s else plFail alt)"
+                             e lhs go
+               | None -> out_of_line compiled)))
   | _ when (match plan with Some { fp_form = Some _; _ } -> semidet | _ -> false) ->
      (* a functional form: the outputs let-bound (first occurrences) or
         unified with the results; no variable, no binding, no array *)
@@ -1313,16 +1367,22 @@ and call g ~var ~tail sm (c:is_callable) k =
            | ">=" -> "k__Arith_GEQ_2" | "=:=" -> "k__Arith_EQ_2" | _    -> "k__Arith_NEQ_2" in
          let rel = match op with "<" -> "(<)" | ">" -> "(>)" | "=<" -> "(<=)" | ">=" -> "(>=)"
                                | "=:=" -> "(=)" | _ -> "(<>)" in
+         (* both sides leaves: the cold case is one call of Jit.cmp_leaves *)
+         let leaves = match leaf_term g var args.(0), leaf_term g var args.(1) with
+           | Some a, Some b -> Some (a, b) | _ -> None in
          let compiled =
            Printf.sprintf "(let n2 = %s in let n1 = %s in\n\
                            \  if BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2 then %s alt else plFail alt)"
              (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel k in
+         let general = match leaves with
+           | Some (a, b) -> Printf.sprintf "(if Jit.cmp_leaves %s %s %s %s then %s alt else plFail alt)" me_v rel a b k
+           | None -> out_of_line compiled in
          match zexpr g var args.(0), zexpr g var args.(1) with
          | Some x, Some y ->
             Printf.sprintf "%s(match %s %s %s with\n\
                             \ | true -> %s alt | false -> plFail alt\n\
-                            \ | exception Jit.Not_int -> let[@inline never] general () = %s in general ())"
-              (note (kind1 "inline_compare" "int_fast_path") "") (Stdlib.List.assoc op cmp_ops) x y k compiled
+                            \ | exception Jit.Not_int -> %s)"
+              (note (kind1 "inline_compare" "int_fast_path") "") (Stdlib.List.assoc op cmp_ops) x y k general
          | _ -> note (kind1 "inline_compare" "general") "" ^ compiled)
   | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
 

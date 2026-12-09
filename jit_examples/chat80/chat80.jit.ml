@@ -1539,7 +1539,7 @@ and p11_c1_body v1 v0 v2 v3 (ctx:pl_context) cc alt =
   (* jit: V4 is V2+1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v4 = (match (Jit.z_add (Jit.int_of v2) (Z.of_int (1))) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v2) in let n2 = (`Int (Z.of_int (1)) : is_number) in o13 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o13 Jit.me_is v2 (`Int (Z.of_int (1)) : plTerm))) :> plTerm)) in
       (fun alt ->
       (* jit: len(V0,V4,V3) => direct_call(p11) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p11 (v0) (v4) (v3) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)
@@ -1964,8 +1964,8 @@ and p14_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "5825ca5f8c01b1b79babd1c4a688285d" (fun () ->
-  let batch = "5825ca5f8c01b1b79babd1c4a688285d" in
+let () = Jit.register "721a081d3c2e9c2a114efef6c71efe03" (fun () ->
+  let batch = "721a081d3c2e9c2a114efef6c71efe03" in
   Jit.install batch "user" "q3" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "city" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "count" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

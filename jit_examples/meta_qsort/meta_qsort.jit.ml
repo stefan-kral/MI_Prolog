@@ -449,8 +449,7 @@ and p6_c1_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: V1=<V0 => inline_compare(int_fast_path) *)
       (match Jit.z_le (Jit.int_of v1) (Jit.int_of v0) with
  | true -> cc alt | false -> plFail alt
- | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v0) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_LEQ_2 n1 (<=) n2 then cc alt else plFail alt) in general ())
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_LEQ_2 (<=) v1 v0 then cc alt else plFail alt))
 
 
 (* ==========================================================================
@@ -968,8 +967,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "04d1297f213ce293e379d67c9bc70cf4" (fun () ->
-  let batch = "04d1297f213ce293e379d67c9bc70cf4" in
+let () = Jit.register "fc05e75ac01e67747ef531998a671982" (fun () ->
+  let batch = "fc05e75ac01e67747ef531998a671982" in
   Jit.install batch "user" "interpret" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "interpret" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "define" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -952,7 +952,7 @@ and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
       (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
       (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
@@ -964,7 +964,7 @@ and p10_c3_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
       (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
       (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
@@ -1054,7 +1054,7 @@ and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
       (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
       (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
@@ -1066,7 +1066,7 @@ and p10_c4_body v1 v0 v2 v4 v3 (ctx:pl_context) cc alt =
       (* jit: V6 is V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_add (Jit.int_of v1) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v1) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o42 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o42 Jit.me_is v1 v2)) :> plTerm)) in
       (fun alt ->
       (* jit: V5 is V6//10 => inline_is(general,let_bound) -- result is a first occurrence *)
       (let v5 = (((let n1 = (BasicArithmetic.num ~me:Jit.me_is v6) in let n2 = (`Int (Z.of_int (10)) : is_number) in o33 ~me:Jit.me_is n1 n2)) :> plTerm) in
@@ -1575,8 +1575,8 @@ and p9_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "2fbe5db87edf7e77d235889607cf129e" (fun () ->
-  let batch = "2fbe5db87edf7e77d235889607cf129e" in
+let () = Jit.register "24c87d612aa667c6b914a46b1f09f53a" (fun () ->
+  let batch = "24c87d612aa667c6b914a46b1f09f53a" in
   Jit.install batch "user" "crypt" 1 (fun args ctx cc alt -> p0 args.(0) ctx cc alt);
   Jit.install batch "user" "mult" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "lefteven" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

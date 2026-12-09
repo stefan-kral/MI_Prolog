@@ -1869,22 +1869,20 @@ and p4_c0_body v0 v1 v2 v3 (ctx:pl_context) cc alt =
       (* jit: V5 is 20*V1 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v5 = (match (Jit.z_mul (Z.of_int (20)) (Jit.int_of v1)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (`Int (Z.of_int (20)) : is_number) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v1) in o2 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o2 Jit.me_is (`Int (Z.of_int (20)) : plTerm) v1)) :> plTerm)) in
       (fun alt ->
       (* jit: V4 is 21*V3 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v4 = (match (Jit.z_mul (Z.of_int (21)) (Jit.int_of v3)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (`Int (Z.of_int (21)) : is_number) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v3) in o2 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o2 Jit.me_is (`Int (Z.of_int (21)) : plTerm) v3)) :> plTerm)) in
       (fun alt ->
       (* jit: V5<V4 => inline_compare(int_fast_path) *)
       (match Jit.z_lt (Jit.int_of v5) (Jit.int_of v4) with
  | true -> cc alt | false -> plFail alt
- | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LT_2 v4) in let n1 = (BasicArithmetic.num ~me:k__Arith_LT_2 v5) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_LT_2 n1 (<) n2 then cc alt else plFail alt) in general ())) alt)) alt)) in (* jit: V1>V3 => inline_compare(int_fast_path) *)
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_LT_2 (<) v5 v4 then cc alt else plFail alt))) alt)) alt)) in (* jit: V1>V3 => inline_compare(int_fast_path) *)
       (match Jit.z_gt (Jit.int_of v1) (Jit.int_of v3) with
  | true -> kk54 alt | false -> plFail alt
- | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_GT_2 v3) in let n1 = (BasicArithmetic.num ~me:k__Arith_GT_2 v1) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_GT_2 n1 (>) n2 then kk54 alt else plFail alt) in general ()))) alt) alt else plFail alt)) alt) alt else plFail alt)
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_GT_2 (>) v1 v3 then kk54 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -1943,8 +1941,8 @@ and p5_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "dfcff9efa8de33556776edbc10b2b52c" (fun () ->
-  let batch = "dfcff9efa8de33556776edbc10b2b52c" in
+let () = Jit.register "ce7f152817aa53d8f782eb35b6385912" (fun () ->
+  let batch = "ce7f152817aa53d8f782eb35b6385912" in
   Jit.install batch "user" "density" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "area" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

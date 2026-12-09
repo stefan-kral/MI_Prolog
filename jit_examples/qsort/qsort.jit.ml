@@ -158,8 +158,7 @@ and p0_c1_body v1 v0 v2 v3 v4 (ctx:pl_context) cc alt =
       (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v2) (v3) (v4) { source_module = m4; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)), cp)))) in (* jit: V1=<V2 => inline_compare(int_fast_path) *)
       (match Jit.z_le (Jit.int_of v1) (Jit.int_of v2) with
  | true -> kk5 alt | false -> plFail alt
- | exception Jit.Not_int -> let[@inline never] general () = (let n2 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v2) in let n1 = (BasicArithmetic.num ~me:k__Arith_LEQ_2 v1) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_LEQ_2 n1 (<=) n2 then kk5 alt else plFail alt) in general ()))
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_LEQ_2 (<=) v1 v2 then kk5 alt else plFail alt)))
 
 (* clause 2:  partition([V1|V0],V2,V3,[V1|V4]):-partition(V0,V2,V3,V4). *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -415,8 +414,8 @@ and p3_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "0501720b68a34ee76e969c26e6ef20d9" (fun () ->
-  let batch = "0501720b68a34ee76e969c26e6ef20d9" in
+let () = Jit.register "5f2a0883feeaf4feb771273569d283d9" (fun () ->
+  let batch = "5f2a0883feeaf4feb771273569d283d9" in
   Jit.install batch "user" "partition" 4 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "qsort" 3 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);
