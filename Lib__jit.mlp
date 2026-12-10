@@ -1296,6 +1296,25 @@ let is_value g (var : int -> string) e : string =
                  | Some c -> Printf.sprintf "((%s) :> plTerm)" c
                  | None -> out_of_line n)
 
+(* the arguments of a call, built; module-sensitive arguments of a
+   meta_predicate qualified with the caller's module, as the interpreter
+   does (pl_MaybeColon) -- else a goal passed to an imported meta-predicate
+   runs in the callee's module *)
+let call_args g (var : int -> string) sm (f,a) (args : plTerm array) : string array =
+  let bools = match ModulePreds.find_opt sm.preds (f,a) with
+    | Some(_,_,_,(Built_in props | General(props,_))) ->
+       Stdlib.List.find_map (function PP_Meta_predicate(_,bools) -> Some bools | _ -> None) props.pp_list
+    | _ -> None in
+  match bools with
+  | None -> Stdlib.Array.map (build g var) args
+  | Some bools ->
+     Stdlib.Array.mapi (fun j t ->
+         if j >= Stdlib.Array.length bools || not bools.(j) then build g var t
+         else match pl_deref t with
+           | `Compound2(":",_,_) -> build g var t
+           | t' when is_var t' -> Printf.sprintf "(pl_MaybeColon (plAtom %S) %s)" sm.name (build g var t)
+           | _ -> build g var (pl_Colon (plAtom sm.name) t)) args
+
 (* ---- synchronous conditions (jit_sync_ite) ----
    The choicepoint of (C -> T ; E) prunes C's alternatives and undoes C's
    bindings when C fails.  A semidet C has no alternatives; its bindings
@@ -1337,14 +1356,15 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
       | _ -> Some (general, false))
   | _ when builtin && semidet_entry sm (f,a) <> None ->
      let ctx_s = Printf.sprintf "(ctx_in %s ctx)" (mod_var g sm.name) in
+     let built = call_args g var sm (f,a) args in
      (match positional sm (f,a) with
       | Some p ->
          let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
-                                                  (Stdlib.Array.map (fun t -> "(" ^ build g var t ^ ")") args)) in
+                                                  (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") built)) in
          if p.pos_det then woken (Printf.sprintf "(%s %s %s alt; true)" p.pos_name args_s ctx_s)
          else woken (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)
       | None ->
-         let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+         let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list built) in
          woken (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s))
   | _ -> None
 
@@ -1466,8 +1486,9 @@ and call g ~var ~tail sm (c:is_callable) k =
          else Some "no functional form fits (outputs must be first occurrences)") ] in
   let with_not_taken why =
     Stdlib.String.concat "; " (Stdlib.List.filter (( <> ) "") (why :: not_taken ())) in
+  let built = lazy (call_args g var sm (f,a) args) in
   let generic ~counted k =
-    let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+    let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
     let kk = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1 }"
                  (mod_var g sm.name) in
@@ -1483,7 +1504,7 @@ and call g ~var ~tail sm (c:is_callable) k =
     let invoke = match target with
       | Some p -> Printf.sprintf "%s %s %s %s alt"
                     p.p_fn (if a = 0 then "" else Stdlib.String.concat " " (Stdlib.Array.to_list
-                              (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Stdlib.Array.map (build g var) args))))
+                              (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built))))
                     ctx' kk
       | None   -> Printf.sprintf "!%s [| %s |] %s %s alt" (ref_var g sm f a) args_s ctx' kk in
     if counted
@@ -1506,13 +1527,13 @@ and call g ~var ~tail sm (c:is_callable) k =
     | Some p ->
        let n = note (kind1 (if p.pos_det then "positional_det" else "positional") p.pos_name) (with_not_taken "") in
        let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
-                                                (Stdlib.Array.map (fun t -> "(" ^ build g var t ^ ")") args)) in
+                                                (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built))) in
        with_k g k (fun k ->
            if p.pos_det then Printf.sprintf "%s(%s %s %s alt; %s)" n p.pos_name args_s ctx_s (then_flushed k)
            else Printf.sprintf "%s(if %s %s %s alt then %s else plFail alt)" n p.pos_name args_s ctx_s (then_flushed k))
     | None ->
        let n = note (kind0 "semidet_array") (with_not_taken (why_array sm (f,a))) in
-       let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+       let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
        with_k g k (fun k -> Printf.sprintf "%s(if %s [| %s |] %s alt then %s else plFail alt)"
                               n (semidet_var g sm f a) args_s ctx_s (then_flushed k)) in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
