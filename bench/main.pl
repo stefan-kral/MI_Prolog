@@ -3,6 +3,7 @@
 (:-[browse],bench(100)).
 (:-[chat_parser2],bench(100)).
 (:-[collatz],bench(10)).
+(:-[collatz_ite],bench(10)).
 (:-[chat80],bench(1000)).
 (:-[crypt],bench(10000)).
 (:-[deriv],bench(100000)).

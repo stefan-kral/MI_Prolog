@@ -1,9 +1,9 @@
 [@@@warning "-a"]
 open MI_Pl
 open Jit.Status
-let o5 = Jit.op2 "-"
-let o6 = Jit.op2 "+"
-let m7 = Jit.module_ "user"
+let o3 = Jit.op2 "-"
+let o4 = Jit.op2 "+"
+let m5 = Jit.module_ "user"
 
 
 
@@ -47,20 +47,19 @@ and p0_c0_body v0 v1 v2 v3 v4 (ctx:pl_context) cc alt =
   (* jit: V5 is V0+V1+V2 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v5 = (match (Jit.z_add (Jit.z_add (Jit.int_of v0) (Jit.int_of v1)) (Jit.int_of v2)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v1) in o6 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o6 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v0) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v1) in o4 ~me:Jit.me_is n1 n2) in let n2 = (BasicArithmetic.num ~me:Jit.me_is v2) in o4 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
-      (let alt1 = alt in let alt = plPushAlt (fun alt -> (let kk4 = (fun alt ->
+      (* jit: -> => sync_ite(test) -- semidet condition: no choicepoint *)
+      (if (match Jit.z_lt (Jit.int_of v5) (Z.of_int (10)) with r -> r | exception Jit.Not_int -> Jit.cmp_leaves k__Arith_LT_2 (<) v5 (`Int (Z.of_int (10)) : plTerm)) then (let kk1 = (fun alt ->
+      (* jit: V4=0 => inline_unify *)
+      (if pl_unify v4 (`Int (Z.of_int (0)) : plTerm) ctx alt then cc alt else plFail alt)) in (* jit: V3=V5 => inline_unify *)
+      (if pl_unify v3 v5 ctx alt then (match !pending_wakeups with [] -> kk1 alt | _ -> flush_wakeups kk1 alt) else plFail alt))
+      else (let kk2 = (fun alt ->
       (* jit: V4=1 => inline_unify *)
       (if pl_unify v4 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt)) in (* jit: V3 is V5-10 => inline_is(int_fast_path,unified) *)
       (match (Jit.z_sub (Jit.int_of v5) (Z.of_int (10))) with
- | z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt
- | exception Jit.Not_int -> (let n = (Jit.op2_leaves o5 Jit.me_is v5 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk4 alt | _ -> flush_wakeups kk4 alt) else plFail alt)))) alt1 in (let kk3 = (fun _ -> scc_prune alt1; let alt = alt1 in (let kk2 = (fun alt ->
-      (* jit: V4=0 => inline_unify *)
-      (if pl_unify v4 (`Int (Z.of_int (0)) : plTerm) ctx alt then cc alt else plFail alt)) in (* jit: V3=V5 => inline_unify *)
-      (if pl_unify v3 v5 ctx alt then (match !pending_wakeups with [] -> kk2 alt | _ -> flush_wakeups kk2 alt) else plFail alt))) in (* jit: V5<10 => inline_compare(int_fast_path) *)
-      (match Jit.z_lt (Jit.int_of v5) (Z.of_int (10)) with
- | true -> kk3 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_LT_2 (<) v5 (`Int (Z.of_int (10)) : plTerm) then kk3 alt else plFail alt))))) alt)
+ | z -> if pl_unify v3 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk2 alt | _ -> flush_wakeups kk2 alt) else plFail alt
+ | exception Jit.Not_int -> (let n = (Jit.op2_leaves o3 Jit.me_is v5 (`Int (Z.of_int (10)) : plTerm)) in if pl_unify v3 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk2 alt | _ -> flush_wakeups kk2 alt) else plFail alt))))) alt)
 
 
 (* ==========================================================================
@@ -519,132 +518,132 @@ and p3_c0_slow (ctx:pl_context) cc alt =
 and p3_c0_body (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 11 in let v2 = plFreeVarWithID id and v1 = plFreeVarWithID (id + 1) and v0 = plFreeVarWithID (id + 2) and v3 = plFreeVarWithID (id + 3) and v9 = plFreeVarWithID (id + 4) and v8 = plFreeVarWithID (id + 5) and v7 = plFreeVarWithID (id + 6) and v10 = plFreeVarWithID (id + 7) and v6 = plFreeVarWithID (id + 8) and v5 = plFreeVarWithID (id + 9) and v4 = plFreeVarWithID (id + 10) in 
   (* jit: digit(V4) => direct_call(p5) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v4) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v4) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: digit(V5) => direct_call(p5) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v5) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk33 = (fun alt ->
-      (* jit: sumdigit(0,V4,V5,V6,V10) => direct_call(p0) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p0 ((`Int (Z.of_int (0)) : plTerm)) (v4) (v5) (v6) (v10) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (* jit: digit(V7) => direct_call(p5) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v7) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (let kk32 = (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v5) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk31 = (fun alt ->
+      (* jit: sumdigit(0,V4,V5,V6,V10) => direct_call(p0) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 ((`Int (Z.of_int (0)) : plTerm)) (v4) (v5) (v6) (v10) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: digit(V7) => direct_call(p5) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v7) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk30 = (fun alt ->
-      (* jit: digit(V8) => direct_call(p5) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v8) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk29 = (fun alt ->
       (let kk28 = (fun alt ->
+      (* jit: digit(V8) => direct_call(p5) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v8) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk27 = (fun alt ->
       (let kk26 = (fun alt ->
-      (* jit: sumdigit(V10,V7,V8,V5,V9) => direct_call(p0) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v10) (v7) (v8) (v5) (v9) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (* jit: digit(V3) => direct_call(p5) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk25 = (fun alt ->
       (let kk24 = (fun alt ->
+      (* jit: sumdigit(V10,V7,V8,V5,V9) => direct_call(p0) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v10) (v7) (v8) (v5) (v9) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: digit(V3) => direct_call(p5) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p5 (v3) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk23 = (fun alt ->
       (let kk22 = (fun alt ->
       (let kk21 = (fun alt ->
-      (* jit: sumdigit(V9,V5,V3,V7,V0) => direct_call(p0) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v9) (v5) (v3) (v7) (v0) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
-      (* jit: leftdigit(V1) => direct_call(p2) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v1) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk20 = (fun alt ->
       (let kk19 = (fun alt ->
+      (* jit: sumdigit(V9,V5,V3,V7,V0) => direct_call(p0) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v9) (v5) (v3) (v7) (v0) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (* jit: leftdigit(V1) => direct_call(p2) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v1) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk18 = (fun alt ->
       (let kk17 = (fun alt ->
       (let kk16 = (fun alt ->
       (let kk15 = (fun alt ->
-      (* jit: leftdigit(V2) => direct_call(p2) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v2) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk14 = (fun alt ->
       (let kk13 = (fun alt ->
+      (* jit: leftdigit(V2) => direct_call(p2) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v2) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (let kk12 = (fun alt ->
       (let kk11 = (fun alt ->
       (let kk10 = (fun alt ->
       (let kk9 = (fun alt ->
       (let kk8 = (fun alt ->
+      (let kk7 = (fun alt ->
+      (let kk6 = (fun alt ->
       (* jit: sumdigit(V0,V1,V2,V3,V2) => direct_call(p0) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v1) (v2) (v3) (v2) { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then p0 (v0) (v1) (v2) (v3) (v2) { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       plFail alt) alt) alt else plFail alt)) in (* jit: V2=\=V4 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v4) with
- | true -> kk8 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v4 then kk8 alt else plFail alt)))) in (* jit: V2=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk6 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v4 then kk6 alt else plFail alt)))) in (* jit: V2=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v5) with
- | true -> kk9 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v5 then kk9 alt else plFail alt)))) in (* jit: V2=\=V6 => inline_compare(int_fast_path) *)
+ | true -> kk7 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v5 then kk7 alt else plFail alt)))) in (* jit: V2=\=V6 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v6) with
- | true -> kk10 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v6 then kk10 alt else plFail alt)))) in (* jit: V2=\=V7 => inline_compare(int_fast_path) *)
+ | true -> kk8 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v6 then kk8 alt else plFail alt)))) in (* jit: V2=\=V7 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v7) with
- | true -> kk11 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v7 then kk11 alt else plFail alt)))) in (* jit: V2=\=V8 => inline_compare(int_fast_path) *)
+ | true -> kk9 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v7 then kk9 alt else plFail alt)))) in (* jit: V2=\=V8 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v8) with
- | true -> kk12 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v8 then kk12 alt else plFail alt)))) in (* jit: V2=\=V3 => inline_compare(int_fast_path) *)
+ | true -> kk10 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v8 then kk10 alt else plFail alt)))) in (* jit: V2=\=V3 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v3) with
- | true -> kk13 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v3 then kk13 alt else plFail alt)))) in (* jit: V2=\=V1 => inline_compare(int_fast_path) *)
+ | true -> kk11 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v3 then kk11 alt else plFail alt)))) in (* jit: V2=\=V1 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v2) (Jit.int_of v1) with
- | true -> kk14 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v1 then kk14 alt else plFail alt)))) alt) alt else plFail alt)) in (* jit: V1=\=V4 => inline_compare(int_fast_path) *)
+ | true -> kk12 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v2 v1 then kk12 alt else plFail alt)))) alt) alt else plFail alt)) in (* jit: V1=\=V4 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v4) with
- | true -> kk15 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v4 then kk15 alt else plFail alt)))) in (* jit: V1=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk13 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v4 then kk13 alt else plFail alt)))) in (* jit: V1=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v5) with
- | true -> kk16 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v5 then kk16 alt else plFail alt)))) in (* jit: V1=\=V6 => inline_compare(int_fast_path) *)
+ | true -> kk14 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v5 then kk14 alt else plFail alt)))) in (* jit: V1=\=V6 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v6) with
- | true -> kk17 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v6 then kk17 alt else plFail alt)))) in (* jit: V1=\=V7 => inline_compare(int_fast_path) *)
+ | true -> kk15 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v6 then kk15 alt else plFail alt)))) in (* jit: V1=\=V7 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v7) with
- | true -> kk18 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v7 then kk18 alt else plFail alt)))) in (* jit: V1=\=V8 => inline_compare(int_fast_path) *)
+ | true -> kk16 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v7 then kk16 alt else plFail alt)))) in (* jit: V1=\=V8 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v8) with
- | true -> kk19 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v8 then kk19 alt else plFail alt)))) in (* jit: V1=\=V3 => inline_compare(int_fast_path) *)
+ | true -> kk17 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v8 then kk17 alt else plFail alt)))) in (* jit: V1=\=V3 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v1) (Jit.int_of v3) with
- | true -> kk20 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v3 then kk20 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V3=\=V4 => inline_compare(int_fast_path) *)
+ | true -> kk18 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v1 v3 then kk18 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V3=\=V4 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v3) (Jit.int_of v4) with
- | true -> kk21 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v4 then kk21 alt else plFail alt)))) in (* jit: V3=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk19 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v4 then kk19 alt else plFail alt)))) in (* jit: V3=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v3) (Jit.int_of v5) with
- | true -> kk22 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v5 then kk22 alt else plFail alt)))) in (* jit: V3=\=V6 => inline_compare(int_fast_path) *)
+ | true -> kk20 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v5 then kk20 alt else plFail alt)))) in (* jit: V3=\=V6 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v3) (Jit.int_of v6) with
- | true -> kk23 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v6 then kk23 alt else plFail alt)))) in (* jit: V3=\=V7 => inline_compare(int_fast_path) *)
+ | true -> kk21 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v6 then kk21 alt else plFail alt)))) in (* jit: V3=\=V7 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v3) (Jit.int_of v7) with
- | true -> kk24 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v7 then kk24 alt else plFail alt)))) in (* jit: V3=\=V8 => inline_compare(int_fast_path) *)
+ | true -> kk22 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v7 then kk22 alt else plFail alt)))) in (* jit: V3=\=V8 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v3) (Jit.int_of v8) with
- | true -> kk25 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v8 then kk25 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V8=\=V4 => inline_compare(int_fast_path) *)
+ | true -> kk23 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v3 v8 then kk23 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V8=\=V4 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v8) (Jit.int_of v4) with
- | true -> kk26 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v4 then kk26 alt else plFail alt)))) in (* jit: V8=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk24 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v4 then kk24 alt else plFail alt)))) in (* jit: V8=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v8) (Jit.int_of v5) with
- | true -> kk27 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v5 then kk27 alt else plFail alt)))) in (* jit: V8=\=V6 => inline_compare(int_fast_path) *)
+ | true -> kk25 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v5 then kk25 alt else plFail alt)))) in (* jit: V8=\=V6 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v8) (Jit.int_of v6) with
- | true -> kk28 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v6 then kk28 alt else plFail alt)))) in (* jit: V8=\=V7 => inline_compare(int_fast_path) *)
+ | true -> kk26 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v6 then kk26 alt else plFail alt)))) in (* jit: V8=\=V7 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v8) (Jit.int_of v7) with
- | true -> kk29 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v7 then kk29 alt else plFail alt)))) alt) alt else plFail alt)) in (* jit: V7=\=V4 => inline_compare(int_fast_path) *)
+ | true -> kk27 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v8 v7 then kk27 alt else plFail alt)))) alt) alt else plFail alt)) in (* jit: V7=\=V4 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v7) (Jit.int_of v4) with
- | true -> kk30 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v4 then kk30 alt else plFail alt)))) in (* jit: V7=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk28 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v4 then kk28 alt else plFail alt)))) in (* jit: V7=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v7) (Jit.int_of v5) with
- | true -> kk31 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v5 then kk31 alt else plFail alt)))) in (* jit: V7=\=V6 => inline_compare(int_fast_path) *)
+ | true -> kk29 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v5 then kk29 alt else plFail alt)))) in (* jit: V7=\=V6 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v7) (Jit.int_of v6) with
- | true -> kk32 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v6 then kk32 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V4=\=V5 => inline_compare(int_fast_path) *)
+ | true -> kk30 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v7 v6 then kk30 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)) in (* jit: V4=\=V5 => inline_compare(int_fast_path) *)
       (match Jit.z_ne (Jit.int_of v4) (Jit.int_of v5) with
- | true -> kk33 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v4 v5 then kk33 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
+ | true -> kk31 alt | false -> plFail alt
+ | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_NEQ_2 (<>) v4 v5 then kk31 alt else plFail alt)))) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 (* clause 1:  top. *)
 (* fast path: synchronous head unification; on Slow redo the head generically *)
@@ -684,7 +683,7 @@ and p1_c0_slow a0 a1 (ctx:pl_context) cc alt =
 (* body (head variables bound by either path) *)
 and p1_c0_body v1 v0 (ctx:pl_context) cc alt =
   (* jit: top => direct_call(p3) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p3  { source_module = m7; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p3  { source_module = m5; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
 
 
 (* ==========================================================================
@@ -711,8 +710,8 @@ and p4_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "98f82eb77f2840e7a4c81dc96467fa7c" (fun () ->
-  let batch = "98f82eb77f2840e7a4c81dc96467fa7c" in
+let () = Jit.register "73f48432c589f7188635426ffe4ccbeb" (fun () ->
+  let batch = "73f48432c589f7188635426ffe4ccbeb" in
   Jit.install batch "user" "sumdigit" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "leftdigit" 1 (fun args ctx cc alt -> p2 args.(0) ctx cc alt);

@@ -1,10 +1,8 @@
 % Longest Collatz chain for a start value up to N (integers only).
 % benchmark/2 returns best(Start, Steps).
 %
-% Written with guard clauses (Test, !, ...) on purpose: the JIT turns them
-% into a plain match.  The same test in an if-then-else currently pushes a
-% choicepoint and binds the result through pl_unify (about 1.3x instead of
-% 10x over the interpreter, 10 Dec 2026).
+% Written with guard clauses (Test, !, ...): the JIT turns them into a plain
+% match.  collatz_ite.pl is the same with an if-then-else in steps/3.
 
 data(100000).
 

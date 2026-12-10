@@ -8,9 +8,9 @@ let o6 = Jit.op2 "+"
 let k7 : plTerm = (`List ((`Int (Z.of_int (1)) : plTerm), [(`Int (Z.of_int (2)) : plTerm); (`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm)]) : plTerm)
 (* [2,3,4,5,6,7,8,9] *)
 let k8 : plTerm = (`List ((`Int (Z.of_int (2)) : plTerm), [(`Int (Z.of_int (3)) : plTerm); (`Int (Z.of_int (4)) : plTerm); (`Int (Z.of_int (5)) : plTerm); (`Int (Z.of_int (6)) : plTerm); (`Int (Z.of_int (7)) : plTerm); (`Int (Z.of_int (8)) : plTerm); (`Int (Z.of_int (9)) : plTerm)]) : plTerm)
-let r11 = Jit.find_ref "user" "freeze" 2
-let o13 = Jit.op1 "abs"
-let o14 = Jit.op2 "-"
+let r10 = Jit.find_ref "user" "freeze" 2
+let o11 = Jit.op1 "abs"
+let o12 = Jit.op2 "-"
 
 
 
@@ -244,13 +244,15 @@ and p7_c0_slow a0 a1 a2 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p7_c0_body v0 v1 v2 (ctx:pl_context) cc alt =
-  (let alt10 = alt in let alt = plPushAlt (fun alt -> (let alt12 = alt in let alt = plPushAlt (fun alt -> (* jit: V0=\=abs(V1-V2) => inline_compare(general) *)
-      (let n2 = (let n1 = (let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v1) in let n2 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v2) in o14 ~me:k__Arith_NEQ_2 n1 n2) in o13 ~me:k__Arith_NEQ_2 n1) in let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v0) in
-  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_NEQ_2 n1 (<>) n2 then cc alt else plFail alt)) alt12 in (* jit: var(V2) => inline_test *)
-      (if pl_is_var (v2) then (fun _ -> scc_prune alt12; let alt = alt12 in (* jit: freeze(V2,safe_n_b(V0,V1,V2)) => generic_call *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then !r11 [| v2; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt else plFail alt))) alt10 in (* jit: var(V1) => inline_test *)
-      (if pl_is_var (v1) then (fun _ -> scc_prune alt10; let alt = alt10 in (* jit: freeze(V1,safe_n_b(V0,V1,V2)) => generic_call *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then !r11 [| v1; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt else plFail alt))
+  (* jit: -> => sync_ite(test) -- semidet condition: no choicepoint *)
+      (if pl_is_var (v1) then (* jit: freeze(V1,safe_n_b(V0,V1,V2)) => generic_call *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r10 [| v1; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+      else (* jit: -> => sync_ite(test) -- semidet condition: no choicepoint *)
+      (if pl_is_var (v2) then (* jit: freeze(V2,safe_n_b(V0,V1,V2)) => generic_call *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r10 [| v2; ((pl_callable "safe_n_b" [| v0; v1; v2 |]) :> plTerm) |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)
+      else (* jit: V0=\=abs(V1-V2) => inline_compare(general) *)
+      (let n2 = (let n1 = (let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v1) in let n2 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v2) in o12 ~me:k__Arith_NEQ_2 n1 n2) in o11 ~me:k__Arith_NEQ_2 n1) in let n1 = (BasicArithmetic.num ~me:k__Arith_NEQ_2 v0) in
+  if BasicArithmetic.pl0_TEST_2 ~me:k__Arith_NEQ_2 n1 (<>) n2 then cc alt else plFail alt)))
 
 
 (* ==========================================================================
@@ -549,8 +551,8 @@ and p6_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "5069f71d04f67f6a8193863bf6be73f4" (fun () ->
-  let batch = "5069f71d04f67f6a8193863bf6be73f4" in
+let () = Jit.register "20df1329720b6b9c9d4b502ace904af1" (fun () ->
+  let batch = "20df1329720b6b9c9d4b502ace904af1" in
   Jit.install batch "user" "queen" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "qdelete" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p2 args.(0) args.(1) ctx cc alt);

@@ -2805,8 +2805,8 @@ and p26_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "527cb75b513d8c816affb8cf5fce469b" (fun () ->
-  let batch = "527cb75b513d8c816affb8cf5fce469b" in
+let () = Jit.register "5d3e661612ecc60c3b742b47e5ab6f7d" (fun () ->
+  let batch = "5d3e661612ecc60c3b742b47e5ab6f7d" in
   Jit.install batch "user" "intersect_vars" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "varbag" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "extract_disj" 7 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);

@@ -56,7 +56,7 @@ run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
         w["unknown"]             = "error fail warning";
         w["jit_big_head"]        = "40 0";             # an integer >= 0
         w["jit_fact_table"]      = "32 0";             # an integer >= 0 (0: never)
-        split("jit_align_labels jit_comments jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_positional", jb, " ");
+        split("jit_align_labels jit_comments jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_positional jit_sync_ite", jb, " ");
         for (i in jb) w[jb[i]] = "true false";
       }
       /^[a-z_]+$/ { print ($1 in w) ? $1 " = " w[$1] : $1 }

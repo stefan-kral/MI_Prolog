@@ -11,9 +11,9 @@ let k14 : plTerm = (`List ((`Atom "b" : plTerm), [(`Atom "a" : plTerm)]) : plTer
 let k15 : plTerm = (`List ((`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm)]) : plTerm), [(`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "a" : plTerm); (`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm)]) : plTerm); (`List ((`Atom "b" : plTerm), [(`Atom "b" : plTerm)]) : plTerm)]) : plTerm); (`List ((`Atom "a" : plTerm), [(`Atom "a" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`List ((`Atom "b" : plTerm), [(`Atom "a" : plTerm)]) : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm); (`Atom "b" : plTerm); (`Atom "a" : plTerm)]) : plTerm)]) : plTerm)
 let r19 = Jit.find_ref "user" "arg" 3
 let r23 = Jit.find_ref "user" "append" 3
-let o34 = Jit.op2 "mod"
-let o35 = Jit.op2 "*"
-let r36 = Jit.find_ref "user" "length" 2
+let o30 = Jit.op2 "mod"
+let o31 = Jit.op2 "*"
+let r32 = Jit.find_ref "user" "length" 2
 
 
 
@@ -325,7 +325,7 @@ let rec p9 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
 and p9_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let[@local] slow () = p9_c0_slow a0 a1 a2 a3 a4 a5 ctx cc alt in
   (* arg 1: 0 *)
-  let[@local] ok27 () =
+  let[@local] ok26 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   (* arg 3: V1 *)
@@ -338,8 +338,8 @@ and p9_c0 a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   let v4 = a5 in
   p9_c0_body v0 v1 v2 v3 v4 ctx cc alt in
   (match pl_deref a0 with
-   | `Int y -> if y == (Z.of_int (0)) then ok27 () else plFail alt
-   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok27 ()
+   | `Int y -> if y == (Z.of_int (0)) then ok26 () else plFail alt
+   | `V _ as v -> Jit.bind_plain v (`Int (Z.of_int (0)) : plTerm); ok26 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: 0 *)
@@ -410,7 +410,7 @@ and p9_c1_slow a0 a1 a2 a3 a4 a5 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p9_c1_body v0 v1 v2 v3 v4 v6 v5 (ctx:pl_context) cc alt =
-  let id = Jit.fresh_ids 3 in let v8 = plFreeVarWithID id and v11 = plFreeVarWithID (id + 1) and v10 = plFreeVarWithID (id + 2) in 
+  let id = Jit.fresh_ids 2 in let v11 = plFreeVarWithID id and v10 = plFreeVarWithID (id + 1) in 
   (* jit: fill(V1,[],V10) => direct_call(p2) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p2 (v1) (Jit.nil) (v10) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: get_pats(V3,V4,V11) => direct_call(p11) *)
@@ -427,18 +427,20 @@ and p9_c1_body v0 v1 v2 v3 v4 v6 v5 (ctx:pl_context) cc alt =
  | z -> plIntTerm_of_z z
  | exception Jit.Not_int -> (((Jit.op2_leaves o5 Jit.me_is v0 (`Int (Z.of_int (1)) : plTerm))) :> plTerm)) in
       (fun alt ->
-      (let kk29 = (fun alt ->
+      (* jit: -> => value_ite(v8) -- pure condition, both branches is/2 of the same first occurrences: let-bound *)
+      (let v8 =
+      if (match Jit.z_eq (Jit.int_of v1) (Z.of_int (0)) with r -> r | exception Jit.Not_int -> Jit.cmp_leaves k__Arith_EQ_2 (=) v1 (`Int (Z.of_int (0)) : plTerm))
+      then (let v8 = (match (Jit.int_of v2) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> let[@inline never] general () = (((BasicArithmetic.num ~me:Jit.me_is v2)) :> plTerm) in general ()) in
+        v8)
+      else (let v8 = (match (Jit.z_sub (Jit.int_of v1) (Z.of_int (1))) with
+ | z -> plIntTerm_of_z z
+ | exception Jit.Not_int -> (((Jit.op2_leaves o5 Jit.me_is v1 (`Int (Z.of_int (1)) : plTerm))) :> plTerm)) in
+        v8) in
+      (fun alt ->
       (* jit: init(V7,V8,V2,V3,V4,V5) => direct_call(p9) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p9 (v7) (v8) (v2) (v3) (v4) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (let alt28 = alt in let alt = plPushAlt (fun alt -> (* jit: V8 is V1-1 => inline_is(int_fast_path,unified) *)
-      (match (Jit.z_sub (Jit.int_of v1) (Z.of_int (1))) with
- | z -> if pl_unify v8 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk29 alt | _ -> flush_wakeups kk29 alt) else plFail alt
- | exception Jit.Not_int -> (let n = (Jit.op2_leaves o5 Jit.me_is v1 (`Int (Z.of_int (1)) : plTerm)) in if pl_unify v8 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk29 alt | _ -> flush_wakeups kk29 alt) else plFail alt))) alt28 in (let kk30 = (fun _ -> scc_prune alt28; let alt = alt28 in (* jit: V8 is V2 => inline_is(int_fast_path,unified) *)
-      (match (Jit.int_of v2) with
- | z -> if pl_unify v8 (plIntTerm_of_z z) ctx alt then (match !pending_wakeups with [] -> kk29 alt | _ -> flush_wakeups kk29 alt) else plFail alt
- | exception Jit.Not_int -> let[@inline never] general () = (let n = (BasicArithmetic.num ~me:Jit.me_is v2) in if pl_unify v8 (n :> plTerm) ctx alt then (match !pending_wakeups with [] -> kk29 alt | _ -> flush_wakeups kk29 alt) else plFail alt) in general ())) in (* jit: V1=:=0 => inline_compare(int_fast_path) *)
-      (match Jit.z_eq (Jit.int_of v1) (Z.of_int (0)) with
- | true -> kk30 alt | false -> plFail alt
- | exception Jit.Not_int -> (if Jit.cmp_leaves k__Arith_EQ_2 (=) v1 (`Int (Z.of_int (0)) : plTerm) then kk30 alt else plFail alt)))))) alt)) alt) alt else plFail alt)) alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p9 (v7) (v8) (v2) (v3) (v4) (v5) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt)) alt)) alt) alt else plFail alt)) alt)) alt) alt else plFail alt)) alt) alt else plFail alt)
 
 
 (* ==========================================================================
@@ -839,12 +841,13 @@ and p8_c3_slow a0 a1 (ctx:pl_context) cc alt =
   else plFail alt
 (* body (head variables bound by either path) *)
 and p8_c3_body v3 v2 v1 v0 (ctx:pl_context) cc alt =
-  (let kk26 = (fun alt ->
+  (let kk25 = (fun alt ->
       (* jit: match(V2,V0) => direct_call(p8) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p8 (v2) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (let alt25 = alt in let alt = plPushAlt (fun alt -> (* jit: match(V3,V1) => direct_call(p8) *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then p8 (v3) (v1) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk26 alt) alt else plFail alt)) alt25 in (* jit: atom(V3) => inline_test *)
-      (if pl_is_atom (v3) then (fun _ -> scc_prune alt25; let alt = alt25 in (* jit: V3=V1 => inline_unify *)
-      (if pl_unify v3 v1 ctx alt then (match !pending_wakeups with [] -> kk26 alt | _ -> flush_wakeups kk26 alt) else plFail alt)) alt else plFail alt)))
+      (if not !limits_active || limits_check (ctx.depth + 1) then p8 (v2) (v0) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) in (* jit: -> => sync_ite(test) -- semidet condition: no choicepoint *)
+      (if pl_is_atom (v3) then (* jit: V3=V1 => inline_unify *)
+      (if pl_unify v3 v1 ctx alt then (match !pending_wakeups with [] -> kk25 alt | _ -> flush_wakeups kk25 alt) else plFail alt)
+      else (* jit: match(V3,V1) => direct_call(p8) *)
+      (if not !limits_active || limits_check (ctx.depth + 1) then p8 (v3) (v1) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups kk25 alt) alt else plFail alt)))
 
 
 (* ==========================================================================
@@ -1049,20 +1052,20 @@ let rec p10 a0 a1 a2 (ctx:pl_context) cc alt =
 and p10_c0 a0 a1 a2 (ctx:pl_context) cc alt =
   let[@local] slow () = p10_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 1: [] *)
-  let[@local] ok32 () =
+  let[@local] ok28 () =
   (* arg 2: [] *)
-  let[@local] ok31 () =
+  let[@local] ok27 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   p10_c0_body v0 ctx cc alt in
   (match pl_deref a1 with
-   | `Nil _ -> ok31 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok31 ()
+   | `Nil _ -> ok27 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok27 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt) in
   (match pl_deref a0 with
-   | `Nil _ -> ok32 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok32 ()
+   | `Nil _ -> ok28 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok28 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -1070,13 +1073,13 @@ and p10_c0_k a0 a1 a2 (ctx:pl_context) cc alt =
   (* jit: clause => first_arg_known -- index matched the first argument: its step left out *)
       let[@local] slow () = p10_c0_slow a0 a1 a2 ctx cc alt in
   (* arg 2: [] *)
-  let[@local] ok33 () =
+  let[@local] ok29 () =
   (* arg 3: V0 *)
   let v0 = a2 in
   p10_c0_body v0 ctx cc alt in
   (match pl_deref a1 with
-   | `Nil _ -> ok33 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok33 ()
+   | `Nil _ -> ok29 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok29 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* slow path: generic CPS head unification (attvars, occurs check, ...) *)
@@ -1123,16 +1126,16 @@ and p10_c1_slow a0 a1 a2 (ctx:pl_context) cc alt =
 and p10_c1_body v0 v2 v1 v3 (ctx:pl_context) cc alt =
   let id = Jit.fresh_ids 2 in let v4 = plFreeVarWithID id and v7 = plFreeVarWithID (id + 1) in 
   (* jit: length(V0,V7) => generic_call *)
-      (if not !limits_active || limits_check (ctx.depth + 1) then !r36 [| v0; v7 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
+      (if not !limits_active || limits_check (ctx.depth + 1) then !r32 [| v0; v7 |] { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
       (* jit: V5 is V3*17 mod 251 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v5 = (match (Jit.z_floormod (Jit.z_mul (Jit.int_of v3) (Z.of_int (17))) (Z.of_int (251))) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (17)) : is_number) in o35 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (251)) : is_number) in o34 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
+ | exception Jit.Not_int -> let[@inline never] general () = (((let n1 = (let n1 = (BasicArithmetic.num ~me:Jit.me_is v3) in let n2 = (`Int (Z.of_int (17)) : is_number) in o31 ~me:Jit.me_is n1 n2) in let n2 = (`Int (Z.of_int (251)) : is_number) in o30 ~me:Jit.me_is n1 n2)) :> plTerm) in general ()) in
       (fun alt ->
       (* jit: V6 is V5 mod V7 => inline_is(int_fast_path,let_bound) -- result is a first occurrence *)
       (let v6 = (match (Jit.z_floormod (Jit.int_of v5) (Jit.int_of v7)) with
  | z -> plIntTerm_of_z z
- | exception Jit.Not_int -> (((Jit.op2_leaves o34 Jit.me_is v5 v7)) :> plTerm)) in
+ | exception Jit.Not_int -> (((Jit.op2_leaves o30 Jit.me_is v5 v7)) :> plTerm)) in
       (fun alt ->
       (* jit: split(V6,V0,V2,V4) => direct_call(p3) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 (v6) (v0) (v2) (v4) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } (fun alt -> flush_wakeups (fun alt ->
@@ -1317,13 +1320,13 @@ let rec p13 a0 a1 (ctx:pl_context) cc alt =
 and p13_c0 a0 a1 (ctx:pl_context) cc alt =
   let[@local] slow () = p13_c0_slow a0 a1 ctx cc alt in
   (* arg 1: [] *)
-  let[@local] ok37 () =
+  let[@local] ok33 () =
   (* arg 2: V0 *)
   let v0 = a1 in
   p13_c0_body v0 ctx cc alt in
   (match pl_deref a0 with
-   | `Nil _ -> ok37 ()
-   | `V _ as v -> Jit.bind_plain v plNIL; ok37 ()
+   | `Nil _ -> ok33 ()
+   | `V _ as v -> Jit.bind_plain v plNIL; ok33 ()
    | `AV _ | `Mut _ -> slow ()
    | _ -> plFail alt)
 (* fast path, the first argument known from the index: [] *)
@@ -1453,8 +1456,8 @@ and p12_c0_slow a0 (ctx:pl_context) cc alt =
   then flush_wakeups cc alt
   else plFail alt
 
-let () = Jit.register "20a1817e83f154f5d228da02802f2292" (fun () ->
-  let batch = "20a1817e83f154f5d228da02802f2292" in
+let () = Jit.register "f3711fafd526fd0333d788ac19949c3c" (fun () ->
+  let batch = "f3711fafd526fd0333d788ac19949c3c" in
   Jit.install batch "user" "init" 5 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) ctx cc alt);
   Jit.install batch "user" "get_pats" 4 (fun args ctx cc alt -> p1 args.(0) args.(1) args.(2) args.(3) ctx cc alt);
   Jit.install batch "user" "fill" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

@@ -256,6 +256,16 @@ let[@inline] z_floordiv a b = if z_eq_0 b then raise Not_int else z_floordiv a b
 let[@inline] z_trem a b     = if z_eq_0 b then raise Not_int else z_trem a b
 let[@inline] z_floormod a b = if z_eq_0 b then raise Not_int else z_floormod a b
 
+(* the goals woken by a binding in a synchronous condition belong to the
+   condition (as in the interpreter's semidet if-then-else): run them now,
+   once, under a throw-away choicepoint -- a condition commits to its first
+   solution anyway.  false: they failed (their bindings undone).  Exceptions
+   propagate; the trail horizon never goes down (a trail mark stays valid). *)
+let[@inline never] run_wakeups_once alt =
+  pl_run_hook_once (fun cc alt -> flush_wakeups cc alt) alt
+let[@inline] wakeups_ok alt =
+  match !pending_wakeups with [] -> true | _ -> run_wakeups_once alt
+
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run
    by this one routine instead of code per clause.  Each argument position
@@ -903,6 +913,67 @@ let rec icode_vars acc = function
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_vars (icode_vars (icode_vars acc x) y) z
   | I_Call(_,c) -> term_vars acc (c :> plTerm)
 
+(* type tests (8.3) and term comparisons (8.4): pure tests -- they bind
+   nothing (so wake nothing) and do not read ctx.  Not at the end of a
+   clause the JIT puts the test inline (as the interpreter, no call port):
+   no call, no wakeup check, and the continuation once, inline, instead of
+   a closure.  The expressions are the built-ins' own (pl_is_<t>,
+   plTermCompare), so the semantics are the same. *)
+let pure_test f (args : string array) =
+  match f, Stdlib.Array.length args with
+  | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
+    | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
+     Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
+  | ("==" | "\\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
+     let rel = match f with "==" -> "=" | "\\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
+                          | "@=<" -> "<=" | _ -> ">=" in
+     Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
+  | _ -> None
+
+(* a pure condition: tests and arithmetic comparisons only (built-ins),
+   in conjunctions and negations -- binds nothing *)
+let rec pure_cond (i:i_code) =
+  match i with
+  | I_True | I_False -> true
+  | I_And(x,y) -> pure_cond x && pure_cond y
+  | I_NotProvable x -> pure_cond x
+  | I_Call(sm,c) ->
+     let (f,_,a) = functor_and_args_and_arity_of_callable c in
+     (match ModulePreds.find_opt sm.preds (f,a) with
+      | Some(_,_,_,Built_in _) ->
+         (a = 2 && Stdlib.List.mem f [ "<"; ">"; "=<"; ">="; "=:="; "=\\=" ] && !plFlag__jit_inline_arith)
+         || (!plFlag__jit_inline_tests && semidet_entry sm (f,a) = Some ""
+             && pure_test f (Stdlib.Array.make a "") <> None)
+      | _ -> false)
+  | _ -> false
+
+(* (C -> V1 is E1, ... ; V1 is E1', ...): a pure C, and both branches only
+   is/2 goals binding the same variables, each for the first time (not seen
+   before, not in C, not in its own expression or before in its branch):
+   a value if-then-else, `let v1 = if C then E1 else E1' in' -- the
+   variables' ids, in the order of the Then branch *)
+and value_ite ~(seen:int list) x y z : int list option =
+  if not (!plFlag__jit_sync_ite && !plFlag__jit_inline_arith && pure_cond x) then None else
+  let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+  let outs branch =
+    let known = ref (icode_vars seen x) in
+    let ok = ref true in
+    let vs = Stdlib.List.filter_map (fun goal ->
+                 match goal with
+                 | I_Call(sm,c) ->
+                    let (f,args,a) = functor_and_args_and_arity_of_callable c in
+                    if f = "is" && a = 2 && is_inline_builtin sm (f,a) && is_var args.(0)
+                       && not (Stdlib.List.mem (vid args.(0)) !known)
+                       && count_var (vid args.(0)) 0 args.(1) = 0
+                    then (known := icode_vars !known goal; Some (vid args.(0)))
+                    else (ok := false; None)
+                 | _ -> ok := false; None) (spine branch) in
+    if !ok && vs <> [] then Some vs else None in
+  match outs y, outs z with
+  | Some vy, Some vz when Stdlib.List.length vy = Stdlib.List.length vz
+                          && Stdlib.List.for_all (fun v -> Stdlib.List.mem v vz) vy -> Some vy
+  | _ -> None
+
 (* the goals of a body (generated with ~tail) that compute outputs, see
    fplan; `seen': the variables known before the body (head, guard) *)
 let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
@@ -934,6 +1005,10 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                  Stdlib.List.find_map fits (Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)))
               | _ -> None in
           (match plan with Some p -> plans := (Obj.repr c, p) :: !plans | None -> ())
+       | I_IfThenElse(x,y,z) ->
+          (match value_ite ~seen:!seen x y z with
+           | Some vs -> plans := (Obj.repr goal, { fp_form = None; fp_direct = vs }) :: !plans
+           | None -> ())
        | _ -> ());
       seen := icode_vars !seen goal) goals;
   !plans
@@ -1205,25 +1280,92 @@ let cold_expr g (var : int -> string) (me:string) e : string option =
   | _ -> None
 let out_of_line (e:string) = Printf.sprintf "let[@inline never] general () = %s in general ()" e
 
-(* type tests (8.3) and term comparisons (8.4): pure tests -- they bind
-   nothing (so wake nothing) and do not read ctx.  Not at the end of a
-   clause the JIT puts the test inline (as the interpreter, no call port):
-   no call, no wakeup check, and the continuation once, inline, instead of
-   a closure.  The expressions are the built-ins' own (pl_is_<t>,
-   plTermCompare), so the semantics are the same. *)
-let pure_test f (args : string array) =
-  match f, Stdlib.Array.length args with
-  | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
-    | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
-     Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
-  | ("==" | "\\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
-     let rel = match f with "==" -> "=" | "\\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
-                          | "@=<" -> "<=" | _ -> ">=" in
-     Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
-  | _ -> None
-
 let cmp_ops = [ "<", "Jit.z_lt"; ">", "Jit.z_gt"; "=<", "Jit.z_le"; ">=", "Jit.z_ge";
                 "=:=", "Jit.z_eq"; "=\\=", "Jit.z_ne" ]
+
+(* the value of an is/2 expression as a plTerm: the int fast path, the
+   cold general case out of line *)
+let is_value g (var : int -> string) e : string =
+  let n = Printf.sprintf "((%s) :> plTerm)" (nexpr g var "Jit.me_is" e) in
+  match zexpr g var e with
+  | None   -> n
+  | Some z -> Printf.sprintf "(match %s with\n\
+                              \ | z -> plIntTerm_of_z z\n\
+                              \ | exception Jit.Not_int -> %s)" z
+                (match cold_expr g var "Jit.me_is" e with
+                 | Some c -> Printf.sprintf "((%s) :> plTerm)" c
+                 | None -> out_of_line n)
+
+(* ---- synchronous conditions (jit_sync_ite) ----
+   The choicepoint of (C -> T ; E) prunes C's alternatives and undoes C's
+   bindings when C fails.  A semidet C has no alternatives; its bindings
+   need only a trail mark.  sync_goal: an OCaml bool expression for a goal
+   of C, and whether it may bind.  Pure tests and arithmetic comparisons
+   bind nothing (no mark needed); =/2, is/2 and other semidet built-ins may
+   -- each is followed by Jit.wakeups_ok (the goals it woke run before the
+   next goal, as part of the condition).  Errors are raised as the goals
+   raise them. *)
+let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) option =
+  let (f,args,a) = functor_and_args_and_arity_of_callable c in
+  let builtin = (match ModulePreds.find_opt sm.preds (f,a) with
+                 | Some(_,_,_,Built_in _) -> true | _ -> false) in
+  let woken e = Some (Printf.sprintf "(%s && Jit.wakeups_ok alt)" e, true) in
+  match f, a with
+  | "true", 0 -> Some ("true", false)
+  | "fail", 0 | "false", 0 -> Some ("false", false)
+  | "=", 2 when is_inline_builtin sm (f,a) ->
+     woken (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)))
+  | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
+     woken (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (is_value g var args.(1)))
+  | _ when builtin && !plFlag__jit_inline_tests && semidet_entry sm (f,a) = Some ""
+           && pure_test f (Stdlib.Array.make a "") <> None ->
+     Some (Option.get (pure_test f (Stdlib.Array.map (build g var) args)), false)
+  | op, 2 when builtin && Stdlib.List.mem_assoc op cmp_ops && !plFlag__jit_inline_arith ->
+     let me_v = match op with
+       | "<"  -> "k__Arith_LT_2"  | ">"  -> "k__Arith_GT_2"  | "=<" -> "k__Arith_LEQ_2"
+       | ">=" -> "k__Arith_GEQ_2" | "=:=" -> "k__Arith_EQ_2" | _    -> "k__Arith_NEQ_2" in
+     let rel = match op with "<" -> "(<)" | ">" -> "(>)" | "=<" -> "(<=)" | ">=" -> "(>=)"
+                           | "=:=" -> "(=)" | _ -> "(<>)" in
+     let general = match leaf_term g var args.(0), leaf_term g var args.(1) with
+       | Some x, Some y -> Printf.sprintf "Jit.cmp_leaves %s %s %s %s" me_v rel x y
+       | _ -> Printf.sprintf "(let n2 = %s in let n1 = %s in BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2)"
+                (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel in
+     (match zexpr g var args.(0), zexpr g var args.(1) with
+      | Some x, Some y ->
+         Some (Printf.sprintf "(match %s %s %s with r -> r | exception Jit.Not_int -> %s)"
+                 (Stdlib.List.assoc op cmp_ops) x y general, false)
+      | _ -> Some (general, false))
+  | _ when builtin && semidet_entry sm (f,a) <> None ->
+     let ctx_s = Printf.sprintf "(ctx_in %s ctx)" (mod_var g sm.name) in
+     (match positional sm (f,a) with
+      | Some p ->
+         let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
+                                                  (Stdlib.Array.map (fun t -> "(" ^ build g var t ^ ")") args)) in
+         if p.pos_det then woken (Printf.sprintf "(%s %s %s alt; true)" p.pos_name args_s ctx_s)
+         else woken (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)
+      | None ->
+         let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Stdlib.Array.map (build g var) args)) in
+         woken (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s))
+  | _ -> None
+
+(* a condition of conjunctions, negations and such goals, or None *)
+let rec sync_cond g ~var (i:i_code) : (string * bool) option =
+  match i with
+  | I_True -> Some ("true", false)
+  | I_False -> Some ("false", false)
+  | I_And(x,y) ->
+     (match sync_cond g ~var x, sync_cond g ~var y with
+      | Some (a, ba), Some (b, bb) -> Some (Printf.sprintf "(%s && %s)" a b, ba || bb)
+      | _ -> None)
+  | I_NotProvable x ->
+     (match sync_cond g ~var x with
+      | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
+      | Some (c, true) ->                         (* \+ undoes its bindings *)
+         let m = fresh g "tm" in
+         Some (Printf.sprintf "(let %s = pl_trail_mark () in let r = %s in pl_undo_to %s; not r)" m c m, false)
+      | None -> None)
+  | I_Call(sm,c) -> sync_goal g ~var sm c
+  | _ -> None
 
 (* NB: a continuation string k must not refer to `alt' freely -- it may end up
    inside another (fun alt -> ...) and capture the wrong choicepoint.  So every
@@ -1238,6 +1380,30 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   | I_And(x,y) ->
      body g ~var ~cut ~tail:false x
        (Printf.sprintf "(fun alt ->\n      %s)" (body g ~var ~cut ~tail y k))
+  | I_IfThenElse(x,y,z) when (match Stdlib.List.assq_opt (Obj.repr i) g.direct with
+                              | Some { fp_form = None; fp_direct = _ :: _ } -> true | _ -> false) ->
+     let vs = (Option.get (Stdlib.List.assq_opt (Obj.repr i) g.direct)).fp_direct in
+     let (c, _) = Option.get (sync_cond g ~var x) in
+     let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+     let tuple = match vs with [v] -> var v
+                             | _ -> "(" ^ Stdlib.String.concat ", " (Stdlib.List.map var vs) ^ ")" in
+     let branch b =
+       Stdlib.String.concat "" (Stdlib.List.map (function
+           | I_Call(_,c) -> let (_,args,_) = functor_and_args_and_arity_of_callable c in
+                            Printf.sprintf "let %s = %s in\n        " (var (vid args.(0))) (is_value g var args.(1))
+           | _ -> assert false) (spine b)) ^ tuple in
+     Printf.sprintf "%s(let %s =\n      if %s\n      then (%s)\n      else (%s) in\n      %s alt)"
+       (decide g (`Atom "->") (kind1 "value_ite" (Stdlib.String.concat "," (Stdlib.List.map var vs)))
+          "pure condition, both branches is/2 of the same first occurrences: let-bound")
+       tuple c (branch y) (branch z) k
+  | I_IfThen(x,y) when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
+     sync_ite g ~var ~cut ~tail (Option.get (sync_cond g ~var x)) y None k
+  | I_IfThenElse(x,y,z) when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
+     sync_ite g ~var ~cut ~tail (Option.get (sync_cond g ~var x)) y (Some z) k
+  | I_NotProvable x when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
+     let (c, _) = Option.get (sync_cond g ~var (I_NotProvable x)) in
+     Printf.sprintf "%s(if %s then %s alt else plFail alt)"
+       (decide g (`Atom "\\+") (kind0 "sync_not") "semidet: no choicepoint") c k
   | I_IfThen(x,y) ->
      let a0 = fresh g "alt" in
      Printf.sprintf "(let %s = alt in %s)" a0
@@ -1263,6 +1429,22 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
                      (Printf.sprintf "(fun _ -> scc_prune %s; plFail %s)" a0 a0))
   | I_SoftIfThenElse _ -> reject "*->"
   | I_Call(sm,c) -> call g ~var ~tail sm c k
+
+(* if-then-else with a synchronous condition: an OCaml if.  A condition
+   that may bind runs under a trail mark: committed for Then, undone before
+   Else.  No choicepoint, no closures for the branches. *)
+and sync_ite g ~var ~cut ~tail (c, binds) y z k =
+  let note = decide g (`Atom "->") (kind1 "sync_ite" (if binds then "trail_mark" else "test"))
+               "semidet condition: no choicepoint" in
+  with_k g k (fun k ->
+      let yb = body g ~var ~cut ~tail y k in
+      let zb = match z with Some z -> body g ~var ~cut ~tail z k | None -> "plFail alt" in
+      if not binds then Printf.sprintf "%s(if %s then %s\n      else %s)" note c yb zb
+      else
+        let m = fresh g "tm" in
+        Printf.sprintf "%s(let %s = pl_trail_mark () in\n\
+                        \   if %s then (pl_trail_commit %s; %s)\n\
+                        \   else (pl_undo_to %s; %s))" note m c m yb m zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in

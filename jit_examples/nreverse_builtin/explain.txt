@@ -1,11 +1,11 @@
-% jit: user:benchmark/2  (batch 578dc8644646)
+% jit: user:benchmark/2  (batch 98ee80ae070b)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   nreverse(V1,V0)
 %                 => direct_call(p0)
-% jit: user:data/1  (batch 578dc8644646)
+% jit: user:data/1  (batch 98ee80ae070b)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:nreverse/2  (batch 578dc8644646)
+% jit: user:nreverse/2  (batch 98ee80ae070b)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref

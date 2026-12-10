@@ -13,7 +13,7 @@ Regenerate after changing the engine or the generator (needs `make` first):
 
 The examples use the default settings of the `jit_*` Prolog flags
 (`jit_big_head`, `jit_fact_table`, `jit_inline_arith`, `jit_functional`, `jit_positional`,
-`jit_inline_tests`, `jit_guards`, `jit_indexing`, `jit_comments`).
+`jit_inline_tests`, `jit_sync_ite`, `jit_guards`, `jit_indexing`, `jit_comments`).
 
 ## Reading a `.jit.ml`
 
