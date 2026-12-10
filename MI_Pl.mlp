@@ -3332,7 +3332,9 @@ let pl_wakeup_delayed =
     | []    -> alt |> cc
     | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt; depth = 0 } in
                alt |> e.g_closure ctx (fun alt -> alt |> loop es cc) in
-  fun blocked cc alt -> alt |> loop blocked cc;;
+  (* a_blocked is newest first (consed on); wake in creation order, like SWI
+     and SICStus: freeze(X,write(a)), freeze(X,write(b)), X = 1 prints ab *)
+  fun blocked cc alt -> alt |> loop (List.rev blocked) cc;;
 
 
 let pl__call_goals_in_list ~me goals ctx cc alt =
@@ -7102,8 +7104,17 @@ let all_builtin_and_control_structures ~ctx =
     | _ -> false in
   fun x -> loop x;;
 
-let aux__freeze_3 ~me v goal att_goal ctx cc alt =
+let rec aux__freeze_3 ?(oldest = false) ~me v goal att_goal0 ctx cc alt =
   let p_0 = prepare_for_execution ~me ~ctx goal in
+  let att_goal = att_goal0 in
+  (* Blocked goals are woken whenever the variable is bound -- also to another
+     attributed variable (X = Y with Y constrained).  freeze/2 waits for a
+     nonvar: still a variable then, freeze again on what it is now (SWI, SICStus;
+     running the goal there made e.g. (X > 0 -> ...) raise instantiation_error). *)
+  let wake ctx' cc alt =
+    match pl_deref v with
+    | #is_nonvar -> alt |> p_0 ctx' cc
+    | _          -> alt |> aux__freeze_3 ~oldest:true ~me v goal att_goal0 ctx cc in
   match pl_deref v with
   | #is_nonvar   -> alt |> p_0 ctx cc
   | #is_var as v ->
@@ -7118,11 +7129,12 @@ let aux__freeze_3 ~me v goal att_goal ctx cc alt =
      (*     let complete = att_goal != plTerm_NULL in *)
      let blocked = { g_goal          = att_goal;         (* attributed residual goal *)
                      g_source_module = ctx.source_module;
-                     g_closure       = p_0; } in
+                     g_closure       = wake; } in
      match v with
      | `AV a -> let old_blocked = a.a_blocked in
                 entrail (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
-                a.a_blocked <- blocked :: old_blocked;
+                (* re-frozen after X = Y: X's goals were there first *)
+                a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
                 alt |> cc
      | `V id as v -> let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
                      pl_maybe_entrail_PlainVar v;
@@ -7139,7 +7151,7 @@ NondetPred_2(frozen,v,goal)
   alt |> plUnify goal (plCommaList_of_list ~empty:(`Atom "true")
                          (match pl_deref v with
                           | #no_AttVar -> []
-                          | `AV v      -> v.a_blocked |> List.map ~f:(fun e -> e.g_goal))) cc;;
+                          | `AV v      -> v.a_blocked |> List.rev_map ~f:(fun e -> e.g_goal))) cc;;
 
 (*  call_residue_vars/2  ___________________________________________  *)
 NondetPred_2(call_residue_vars,goal,vars)
@@ -7831,15 +7843,33 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
 let aux__copy_term_3 ~me ~ctx x alt =
 (*  let get_blocked v e = let goal = pl_Colon (plAtom e.g_source_module.name) e.g_goal in
                         `Compound2("freeze",v,goal) in *)
-  let x_residue = ((pl_term_variables_rev x) :> plTerm list)
-                  |> List.concat_map ~f:(fun v ->
-                         let also = (match v with
-                                     | `AV a -> a.a_blocked |> List.map ~f:(fun e -> e.g_goal)
-                                     (*                                     | `AV a -> a.a_blocked |> List.map ~f:(get_blocked v) *)
-                                     | _____ -> []) in
-                         let dst = plFreshVar () in
-                         alt |> aux__attribute_goal_2 ~me v dst ctx to_unit;
-                         also @ (plCommaList_to_list_si ~me dst))
+  let goals_of v =
+    let also = (match v with
+                | `AV a -> a.a_blocked |> List.map ~f:(fun e -> e.g_goal)
+                | _____ -> []) in
+    let dst = plFreshVar () in
+    alt |> aux__attribute_goal_2 ~me v dst ctx to_unit;
+    also @ (plCommaList_to_list_si ~me dst) in
+  (* Transitively: a residual goal may mention further attributed variables
+     (e.g. the auxiliary _B of clpz's  abs(Y) rem 2 #> 0  ->  _B #= abs(Y));
+     their goals belong to the residue too (SWI: term_attvars/2 follows
+     attribute values).  Without them the copy lost constraints. *)
+  let is_attvar w = (match w with `AV _ -> true | _ -> false) in
+  let seen_in seen w = List.exists ~f:(fun s -> plIdenticalTo s w) seen in
+  let rec collect seen todo acc =
+    match todo with
+    | []        -> acc
+    | v :: rest ->
+       let gs = goals_of v in
+       let (seen, fresh) =
+         gs |> List.concat_map ~f:(fun g -> ((pl_term_variables_rev g) :> plTerm list))
+            |> List.fold_left ~init:(seen, [])
+                 ~f:(fun (seen, fresh) w ->
+                     if is_attvar w && not (seen_in seen w) then (w :: seen, w :: fresh)
+                     else (seen, fresh)) in
+       collect seen (rest @ List.rev fresh) (List.rev_append gs acc) in
+  let vs0 = ((pl_term_variables_rev x) :> plTerm list) in
+  let x_residue = collect vs0 vs0 []
                   |> List.filter ~f:(fun x -> not (plIdenticalTo x (`Atom "true")))
                   |> pl__aux_sort_raw_2 ~me ~uniq:true
                   |> plCommaList_of_list ~empty:(`Atom "true") in
@@ -8718,10 +8748,32 @@ NondetPred_3(findall,template,goal,insts)
                  else plThrow__error__resource_error__big_answer_counter ~me)
 
   | template -> let acc = ref [] in                 (* generic path: copyterm^{n} then List.rev *)
-                let alt1 = alt |> plPushAlt (fun alt -> let vs = plList_of_rev_list !acc in
-                                                        alt |> plUnify_no_occ_chk insts vs cc) in
-                let ctx = { ctx with cut_parent = alt1 } in
-                alt1 |> p_0 ctx (fun alt -> acc := plCopyTerm template :: !acc; plFail alt);;
+                (* A solution with attributed variables (constraints, freeze/2,
+                   dif/2) is copied like copy_term/3: copy plus residual goals,
+                   which are run on the copies when the list is delivered (as
+                   SWI and Scryer do; plCopyTerm alone dropped them). *)
+                let residues = ref [] in
+                let has_attvars t =     (* none exists in this branch: skip the scan *)
+                  !last_attvar <> None &&
+                  List.exists ~f:(function `AV _ -> true | _ -> false)
+                    ((pl_term_variables_rev t) :> plTerm list) in
+                let deliver alt =
+                  let vs = plList_of_rev_list !acc in
+                  match !residues with
+                  | [] -> alt |> plUnify_no_occ_chk insts vs cc
+                  | rs -> let g = plCommaList_of_list ~empty:(`Atom "true") (List.rev rs) in
+                          let p_r = prepare_for_execution ~me ~ctx g in
+                          alt |> plUnify_no_occ_chk insts vs (fun alt -> alt |> p_r ctx cc) in
+                let alt1 = alt |> plPushAlt deliver in
+                let ctx1 = { ctx with cut_parent = alt1 } in
+                alt1 |> p_0 ctx1 (fun alt ->
+                            (if has_attvars template
+                             then (let (c, r) = alt |> aux__copy_term_3 ~me ~ctx template in
+                                   acc := c :: !acc;
+                                   if not (plIdenticalTo r (`Atom "true"))
+                                   then residues := r :: !residues)
+                             else acc := plCopyTerm template :: !acc);
+                            plFail alt);;
 
 
 let aux__e_n_repeated ~me elem n xs cc alt =

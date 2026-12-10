@@ -14,6 +14,25 @@ result(label, All, Lab, Opt, G, R) :-
     sort(L0, L),
     length(L0, N0), length(L, N),
     ( N0 =:= N -> R = sols(L) ; R = sols_dup(L, N0) ).
+% opt: labeling with min(E)/max(E); the objective values in enumeration order
+result(opt, All, Lab, Opt, G, R) :-
+    Opt = [MM|_], arg(1, MM, E),
+    findall(V, (G, labeling(Opt, Lab), V is E), Vs),
+    R = objs(Vs), All = All.
+% resid: the residual goals of copy_term/3, re-posted on the copy, must have
+% the same solutions as the original (list: SWI/Scryer, conjunction: MI)
+result(resid, All, Lab, Opt, G, R) :-
+    findall(All, (G, labeling(Opt, Lab)), L0), sort(L0, L),
+    findall(C, ( G, copy_term(All-Lab, C-CL, Gs), call_resid(Gs),
+                 labeling(Opt, CL) ), K0), sort(K0, K),
+    (   L == K -> R = same(L) ; R = resid_differs(L, K) ).
+% fcopy: findall/3 copies the attributed variables with their constraints;
+% labeling the copies must give the direct solutions
+result(fcopy, All, Lab, Opt, G, R) :-
+    findall(All, (G, labeling(Opt, Lab)), L0), sort(L0, L),
+    findall(All-Lab, G, Cs),
+    findall(C, ( member(C-CL, Cs), labeling(Opt, CL) ), K0), sort(K0, K),
+    (   L == K -> R = same(L) ; R = fcopy_differs(L, K) ).
 result(prop, All, _, _, G, R) :-
     (   G -> doms(All, Ds), R = doms(Ds)
     ;   R = fail
@@ -30,3 +49,11 @@ norm_err(F, F).
 
 name_vars([], _).
 name_vars(['$VAR'(N)|Vs], N) :- N1 is N + 1, name_vars(Vs, N1).
+
+call_resid(Gs) :- ( is_list(Gs) -> call_list(Gs) ; call(Gs) ).
+call_list([]).
+call_list([G|Gs]) :- call(G), call_list(Gs).
+
+% chain/2: SWI chain(Zs, Rel), clpz chain(Rel, Zs)
+xchain(Zs, R) :-
+    (   catch(chain([1,2], #<), _, fail) -> chain(Zs, R) ; chain(R, Zs) ).

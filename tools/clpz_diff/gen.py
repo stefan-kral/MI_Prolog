@@ -125,11 +125,205 @@ def case(r, i):
                     '[leftmost,up,step]', '[enum]'])
     return f"case({i}, {allv}, {lab}, {opt}, ({goal}), {mode})."
 
+def obj_expr(r, vs, depth=2):
+    if depth <= 0 or r.random() < 0.3:
+        return r.choice(vs) if r.random() < 0.8 else str(r.randint(-3, 3))
+    op = r.choice(['+', '-', '*', 'abs', 'min', 'max'])
+    a = obj_expr(r, vs, depth - 1)
+    if op == 'abs':
+        return f"abs({a})"
+    b = obj_expr(r, vs, depth - 1)
+    if op in ('min', 'max'):
+        return f"{op}({a},{b})"
+    return f"({a}) {op} ({b})"
+
+def case2(r, i):
+    """Mix v2: interleaved aliasing/binding steps, optimisation, residuals."""
+    n = r.randint(2, 5)
+    vs = ["X", "Y", "Z", "W", "V"][:n]
+    mode = r.choice(['label', 'label', 'opt', 'resid'])
+    parts = []
+    for v in vs:
+        lo = r.randint(-3, 2)
+        hi = lo + r.randint(1, 5)
+        d = f"{lo} .. {hi}"
+        if r.random() < 0.2:
+            d += f" \\/ {hi + 2} .. {hi + r.randint(2, 4)}"
+        parts.append(f"{v} in {d}")
+    for _ in range(r.randint(1, 4)):
+        k = r.choice(['arith', 'arith', 'reif', 'global'])
+        if k == 'arith':
+            parts.append(rel(r, vs, False))
+        elif k == 'reif':
+            c = reif(r, vs, False)
+            while c in ('0', '1'):
+                c = reif(r, vs, False)
+            parts.append(c)
+        else:
+            parts.append(global_c(r, vs))
+    r.shuffle(parts)
+    # steps: aliasing, binding, late domain restriction / disequality
+    for _ in range(r.randint(1, 3)):
+        k = r.choice(['alias', 'alias', 'bind', 'dom', 'neq'])
+        a, b = r.sample(vs, 2)
+        if k == 'alias':
+            st = f"{a} = {b}"
+        elif k == 'bind':
+            st = f"{a} = {r.randint(-2, 4)}"
+        elif k == 'dom':
+            lo = r.randint(-3, 2)
+            st = f"{a} in {lo} .. {lo + r.randint(1, 5)}"
+        else:
+            st = f"{a} #\\= {r.randint(-2, 4)}"
+        parts.insert(r.randint(1, len(parts)), st)
+    goal = ", ".join(parts)
+    extra = []
+    if "B #<==>" in goal:
+        extra.append("B")
+    if "zcompare(O" in goal:
+        extra.append("O")
+    allv = "[" + ",".join(vs + extra) + "]"
+    lab = "[" + ",".join(vs + [e for e in extra if e == "B"]) + "]"
+    if mode == 'opt':
+        opt = f"[{r.choice(['min', 'max'])}({obj_expr(r, vs)})" + r.choice(['', ',ff', ',down']) + "]"
+    else:
+        opt = r.choice(['[]', '[ff]', '[ffc]', '[min]', '[max]', '[down]', '[bisect]',
+                        '[leftmost,up,step]', '[enum]'])
+    return f"case({i}, {allv}, {lab}, {opt}, ({goal}), {mode})."
+
+def global3(r, vs):
+    """Heavier global constraints over (some of) vs."""
+    L = "[" + ",".join(vs) + "]"
+    k = r.choice(['cumulative', 'disjoint2', 'automaton', 'chain', 'gcc3', 'serialized',
+                  'element', 'circuit', 'lex', 'sumvar'])
+    if k == 'cumulative':
+        ts = [f"task({v},{r.randint(1, 3)},_,{r.randint(1, 2)},{j})" for j, v in enumerate(vs[:3])]
+        return f"cumulative([{','.join(ts)}], [limit({r.randint(1, 3)})])"
+    if k == 'disjoint2':
+        a, b = r.sample(vs, 2)
+        return f"disjoint2([r({a},{r.randint(1, 2)},0,1), r({b},{r.randint(1, 2)},0,1)])"
+    if k == 'automaton':
+        # a small DFA over 0..2: no two consecutive equal values / ends in 1, etc.
+        dfa = r.choice([
+            "[source(a),sink(a),sink(b)], [arc(a,0,a),arc(a,1,b),arc(b,0,a),arc(b,2,b)]",
+            "[source(s),sink(t)], [arc(s,0,s),arc(s,1,t),arc(t,1,t),arc(t,2,s)]",
+            "[source(p),sink(p)], [arc(p,0,q),arc(q,1,p),arc(p,2,p)]"])
+        return f"automaton({L}, {dfa})"
+    if k == 'chain':
+        return f"xchain({L}, {r.choice(['#<', '#=<', '#>', '#>=', '#='])})"
+    if k == 'gcc3':
+        ks = sorted(set(r.randint(-1, 3) for _ in range(r.randint(1, 3))))
+        return (f"global_cardinality({L}, [{','.join(f'{k_}-{r.choice(vs)}' for k_ in ks)}], "
+                f"[consistency({r.choice(['value', 'value'])})])")
+    if k == 'serialized':
+        a, b = r.sample(vs, 2)
+        return f"serialized([{a},{b}], [{r.randint(1, 3)},{r.randint(1, 3)}])"
+    if k == 'element':
+        lst = ",".join(r.choice(vs + [str(r.randint(-2, 4))]) for _ in range(r.randint(2, 5)))
+        return f"element({r.choice(vs)}, [{lst}], {r.choice(vs)})"
+    if k == 'circuit':
+        return f"circuit({L})"
+    if k == 'lex':
+        a = vs[:len(vs) // 2] or vs[:1]
+        b = vs[len(vs) - len(a):]
+        c = [r.choice(vs) for _ in a]
+        return f"lex_chain([[{','.join(a)}],[{','.join(b)}],[{','.join(c)}]])"
+    return f"sum({L}, #=, {r.choice(vs)})"
+
+def case3(r, i):
+    """Mix v3: global constraints, freeze/dif on the same variables, findall copies."""
+    n = r.randint(2, 5)
+    vs = ["X", "Y", "Z", "W", "V"][:n]
+    mode = r.choice(['label', 'label', 'fcopy', 'resid'])
+    parts = []
+    for v in vs:
+        lo = r.randint(-2, 1)
+        parts.append(f"{v} in {lo} .. {lo + r.randint(1, 4)}")
+    for _ in range(r.randint(1, 3)):
+        k = r.choice(['global3', 'global3', 'arith', 'reif'])
+        if k == 'global3':
+            parts.append(global3(r, vs))
+        elif k == 'arith':
+            parts.append(rel(r, vs, False))
+        else:
+            c = reif(r, vs, False)
+            while c in ('0', '1'):
+                c = reif(r, vs, False)
+            parts.append(c)
+    r.shuffle(parts)
+    for _ in range(r.randint(0, 3)):
+        k = r.choice(['alias', 'bind', 'freeze', 'dif', 'freeze2'])
+        a, b = r.sample(vs, 2)
+        if k == 'alias':
+            st = f"{a} = {b}"
+        elif k == 'bind':
+            st = f"{a} = {r.randint(-1, 3)}"
+        elif k == 'freeze':
+            st = f"freeze({a}, {b} #\\= {a})"
+        elif k == 'freeze2':
+            st = f"freeze({a}, ({a} > 0 -> {b} #> 0 ; true))"
+        else:
+            st = f"dif({a}, {b})"
+        parts.insert(r.randint(0, len(parts)), st)
+    goal = ", ".join(parts)
+    extra = []
+    if "B #<==>" in goal:
+        extra.append("B")
+    allv = "[" + ",".join(vs + extra) + "]"
+    lab = allv
+    opt = r.choice(['[]', '[ff]', '[ffc]', '[min]', '[max]', '[down]', '[bisect]',
+                    '[leftmost,up,step]', '[enum]'])
+    return f"case({i}, {allv}, {lab}, {opt}, ({goal}), {mode})."
+
+def case4(r, i):
+    """Mix v4: infinite and half-infinite domains, propagation only."""
+    n = r.randint(2, 4)
+    vs = ["X", "Y", "Z", "W"][:n]
+    parts = []
+    for v in vs:
+        k = r.choice(['none', 'ge', 'le', 'fin', 'hole'])
+        c = r.randint(-3, 3)
+        if k == 'ge':
+            parts.append(f"{v} #>= {c}")
+        elif k == 'le':
+            parts.append(f"{v} in inf .. {c}")
+        elif k == 'fin':
+            parts.append(f"{v} in {c} .. {c + r.randint(0, 4)}")
+        elif k == 'hole':
+            parts.append(f"{v} #\\= {c}")
+    for _ in range(r.randint(1, 3)):
+        k = r.choice(['arith', 'arith', 'reif', 'global', 'global3'])
+        if k == 'arith':
+            parts.append(rel(r, vs, False))
+        elif k == 'reif':
+            c = reif(r, vs, False)
+            while c in ('0', '1'):
+                c = reif(r, vs, False)
+            parts.append(c)
+        elif k == 'global':
+            g = global_c(r, vs)
+            if not g.startswith('circuit'):      # needs finite domains
+                parts.append(g)
+        else:
+            g = global3(r, vs)
+            if not g.startswith(('circuit', 'automaton')):
+                parts.append(g)
+    r.shuffle(parts)
+    goal = ", ".join(parts) if parts else "true"
+    extra = []
+    if "B #<==>" in goal:
+        extra.append("B")
+    if "zcompare(O" in goal:
+        extra.append("O")
+    allv = "[" + ",".join(vs + extra) + "]"
+    return f"case({i}, {allv}, {allv}, [], ({goal}), prop)."
+
 def main():
     seed, count = int(sys.argv[1]), int(sys.argv[2])
+    mix = sys.argv[4] if len(sys.argv) > 4 else 'v1'
     r = random.Random(seed)
     with open(sys.argv[3] if len(sys.argv) > 3 else "cases.pl", "w") as f:
         for i in range(count):
-            f.write(case(r, i) + "\n")
+            f.write({'v2': case2, 'v3': case3, 'v4': case4}.get(mix, case)(r, i) + "\n")
 
 main()

@@ -2311,20 +2311,29 @@ label([V|Vs], Selection, Order, Choice, Consistency) :-
     ).
 
 
+% Var may have been bound meanwhile (propagation runs nested, after every
+% unification), then only compare -- as the original's  F = n(X)  does.
+% put_atts/2 on the bound Var threw uninstantiation_error.
 assign_value_vm_q(Var-Attr,Value,Q) :-
-    get_mutable(t(_,dom_inf_sup(Dom,_,_),Ps,_),Attr),
-    domain_contains(Dom, Value),
-    put_atts(Var, -clpz(_)),
-    Var = Value,
-    trigger_props(Ps,Q).
+    (  var(Var)
+    -> get_mutable(t(_,dom_inf_sup(Dom,_,_),Ps,_),Attr),
+       domain_contains(Dom, Value),
+       put_atts(Var, -clpz(_)),
+       Var = Value,
+       trigger_props(Ps,Q)
+    ;  Var =:= Value
+    ).
 
 
 %domain_singleton(F-F,F).
 
-unsafe_assign_value_q(Var,Value,Ps,Q) :-
-    put_atts(Var, -clpz(_)),
-    Var = Value,
-    trigger_props(Ps,Q).
+unsafe_assign_value_q(Var,Value,Ps,Q) :-      % see assign_value_vm_q/3
+    (  var(Var)
+    -> put_atts(Var, -clpz(_)),
+       Var = Value,
+       trigger_props(Ps,Q)
+    ;  Var =:= Value
+    ).
 
 
 
@@ -7916,15 +7925,17 @@ serialize([S-D|Rest], S0, D0, Orig) :-
 % consistency check / propagation
 % Currently implements 2-b-consistency
 
+% Both fail for an infinite bound, like the original's n(EST) / n(LST);
+% serialized/2 compared inf/sup arithmetically otherwise.
 earliest_start_time(Start, EST) :-
         (   fd_get(Start, D, _) ->
-            domain_infimum(D, EST)
+            domain_infimum(D, EST), integer(EST)
         ;   EST = Start
         ).
 
 latest_start_time(Start, LST) :-
         (   fd_get(Start, D, _) ->
-            domain_supremum(D, LST)
+            domain_supremum(D, LST), integer(LST)
         ;   LST = Start
         ).
 
@@ -7940,7 +7951,7 @@ serialize_lower_upper_q(S_I, D_I, S_J, D_J, MState, Q) :-
 
 serialize_lower_bound_q(I, D_I, J, D_J, MState, Q) :-
     fd_get(I, DomI, Ps),
-    (  domain_infimum(DomI, EST_I),
+    (  domain_infimum(DomI, EST_I), integer(EST_I),
        latest_start_time(J, LST_J),
        EST_I + D_I > LST_J,
        earliest_start_time(J, EST_J)
@@ -7956,7 +7967,7 @@ serialize_lower_bound_q(I, D_I, J, D_J, MState, Q) :-
 
 serialize_upper_bound_q(I, D_I, J, D_J, MState, Q) :-
     fd_get(I, DomI, Ps),
-    (  domain_supremum(DomI, LST_I),
+    (  domain_supremum(DomI, LST_I), integer(LST_I),
        earliest_start_time(J, EST_J),
        EST_J + D_J > LST_I,
        latest_start_time(J, LST_J)

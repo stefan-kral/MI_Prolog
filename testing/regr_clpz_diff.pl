@@ -84,3 +84,31 @@ sols(Vs, G, L) :- findall(Vs, G, L0), sort(L0, L).
 % Where SWI-Prolog 9.0.4's clpfd is wrong (its own pdiv propagator), MI and
 % Scryer agree:
 :- sols(D, (D in -2..3, D div -2 #\= 0, label([D])), L), L == [-2,1,2,3].
+
+% --- second round (11 Dec 2026): steps/aliasing, residuals, globals ------
+
+% 12. copy_term/3 (engine): residual goals mentioning further attributed
+%     variables (the auxiliary of abs/1 here) must bring their goals too.
+:- Y in 0..5, abs(Y) rem 2 #> 0, copy_term(Y, C, G),
+   findall(C, (call(G), label([C])), L), L == [1,3,5].
+
+% 13. assign_value_vm_q/3, unsafe_assign_value_q/4: the variable may have been
+%     bound meanwhile by nested propagation (uninstantiation_error in
+%     atts:del_att/2 with labeling([bisect])).
+:- findall([B,C,A,D,E], (A in -1..0, lex_chain([[B,C],[D,E]]), B+E-D #= A+abs(E),
+           E in -2..1, A div (3*A) #>= (C+B)*abs(E), B in -1..3, C in 0..1\/3..4,
+           D in -3..2\/4..5, labeling([bisect],[B,C,A,D,E])), L), length(L, 19).
+
+% 14. serialized/2: earliest/latest_start_time and the bound checks compared
+%     inf/sup arithmetically (the original's n(EST) fails for them).
+:- findall(Y-Z, (serialized([Y,Z], [2,2]), Y in 0..3, Z in 0..3, label([Y,Z])), L),
+   L == [0-2,0-3,1-3,2-0,3-0,3-1].
+:- serialized([Y,_], [2,2]), fd_dom(Y, D), D == (inf..sup).
+
+% 15. findall/3 (engine) keeps the constraints of non-ground solutions, like
+%     SWI and Scryer (plCopyTerm dropped them).
+:- findall(X, X in 0..2, [C]), fd_dom(C, D), D == (0..2).
+:- findall(X-Y, (X in 0..2, Y #= X + 1), [A-B]), A = 1, B == 2.
+:- findall(X, (X in 0..2, X #\= 1), [C]), findall(C, label([C]), L), L == [0,2].
+:- findall([X,Y], (Y in -2..1, lex_chain([[X],[Y],[X]]), X in 0..2), [C]),
+   findall(C, label(C), L), L == [[0,0],[1,1]].

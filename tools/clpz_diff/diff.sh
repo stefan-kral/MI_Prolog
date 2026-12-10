@@ -14,10 +14,16 @@
 # show.py DIR [PATTERN] lists differing cases; reduce.pl shrinks one:
 #   swipl tools/clpz_diff/reduce.pl -- $TMPDIR/clpz_diff_SEED/cases.pl ID
 # Domain differences in prop mode are often only propagation strength.
+# MIX selects the generator: v1 (default) as above; v2 aliasing/binding steps
+# interleaved with posting, labeling([min(E)]) objective sequences, copy_term/3
+# residuals re-posted; v3 cumulative/disjoint2/automaton/chain/serialized/gcc,
+# freeze/2 and dif/2 on the same variables, findall/3 copies; v4 infinite and
+# half-infinite domains, propagation only.  MI_PRE="jit_all, call(clpz:jit_all)"
+# runs MI's side with clpz compiled by the JIT.
 set -u
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../.." && pwd)
-W=${TMPDIR:-/tmp}/clpz_diff_$1; mkdir -p "$W"
-python3 "$D/gen.py" "$1" "$2" "$W/cases.pl"
+W=${TMPDIR:-/tmp}/clpz_diff_${MIX:-v1}_$1; mkdir -p "$W"
+python3 "$D/gen.py" "$1" "$2" "$W/cases.pl" ${MIX:-v1}
 printf ':- use_module(library(clpfd)).\n:- consult(%s).\n:- consult(%s).\n' "'$W/cases.pl'" "'$D/run.pl'" > "$W/swi.pl"
 printf ':- use_module(library(clpz)).\n:- use_module(library(lists)).\n:- consult(%s).\n:- consult(%s).\n' "'$W/cases.pl'" "'$D/run.pl'" > "$W/mi.pl"
 timeout ${TMO:-600} swipl -q -g "consult('$W/swi.pl'), run_all, halt" > "$W/swi.out" 2> "$W/swi.err"
