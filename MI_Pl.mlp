@@ -4263,10 +4263,19 @@ end = struct
   let find s = StringHashtbl.find all s;;
   let find_opt s = StringHashtbl.find_opt all s;;
 
-  let to_list () = all |> StringHashtbl.to_seq |> List.of_seq;;
+  (* the table sorted by operator name, for current_op/3: an order that does
+     not depend on the hash function; sorted once, cached until the table
+     changes (remove, replace -- every write goes through them) *)
+  let sorted : (string * int) list option ref = ref None;;
+  let to_list () =
+    match !sorted with
+    | Some l -> l
+    | None -> let l = all |> StringHashtbl.to_seq |> List.of_seq
+                      |> List.sort ~cmp:(fun (a,_) (b,_) -> String.compare a b) in
+              sorted := Some l; l;;
 
-  let remove s = StringHashtbl.remove all s;;
-  let replace s ((_,_,_,_) as v) = StringHashtbl.replace all s (int_of_kdb_vec v);;
+  let remove s = sorted := None; StringHashtbl.remove all s;;
+  let replace s ((_,_,_,_) as v) = sorted := None; StringHashtbl.replace all s (int_of_kdb_vec v);;
 
   let lookup op =
     match find_opt op with
