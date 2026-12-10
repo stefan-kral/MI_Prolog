@@ -2906,6 +2906,19 @@ and run_items items cc alt =
   | []          -> cc alt
   | run :: rest -> alt |> run (fun alt -> alt |> run_items rest cc)
 
+(* PL_STEP(k,alt): a step boundary inside a NATIVE nondeterministic built-in, i.e.
+   where the Prolog definition of the predicate makes its recursive call (and
+   the engine would flush there).  A built-in that binds and then searches on by
+   itself (pushes choicepoints, loops) must run the goals woken by that binding
+   before going on -- otherwise they run only at the next solution: no pruning,
+   and with an infinite search space no termination (freeze(T,fail),
+   L=[a|T], length(L,N)).  Not after every unification: f(X,Y) = f(1,2) must be
+   complete before X's goal runs.  Continuations that lead to `cc` need none.  *)
+#define PL_STEP(k,alt) (match !pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
+(* a macro, not a function: `k' is a partial application (loop xs ys zs); as a
+   function argument it would be allocated as a closure on every step, also when
+   the queue is empty (append/length on bound lists: +5.5 % instructions) *)
+
 (* ===== setup_call_cleanup/3: pruning hook =====
    A Goal that exited nondeterministically must get its Cleanup run when its
    choicepoints are pruned.  A cut (!) raises CutTo through the frame, and
@@ -8781,7 +8794,7 @@ let aux__append_3 xs ys zs cc alt =
                                     alt |> plUnify zs !ys cc
 
          | `Cons(x,xs)       -> alt |> pl_unify_CONS zs (fun z zs alt ->
-                                           alt |> plUnify x z (fun alt -> alt |> loop xs ys zs))
+                                           alt |> plUnify x z (fun alt -> PL_STEP(loop xs ys zs,alt)))
          | `List(x,xs)       -> let xys = plList_rev_append (List.rev xs) ys in
                                 alt |> plUnify zs (`Cons(x,xys)) cc in
        alt |> loop xs ys zs   [@@inline];;
@@ -10636,7 +10649,7 @@ let aux__list_length_2 ~me ~list ~len cc alt =
           let rec loop xs alt =
             let xs = pl_deref xs in
             let cc = pl_unify_int63 (get_int_and_incr ir) v_len cc in
-            let alt = alt |> plPushAlt (pl0_unify_CONS xs (fun _ xs -> loop xs)) in
+            let alt = alt |> plPushAlt (pl0_unify_CONS xs (fun _ xs alt -> PL_STEP(loop xs,alt))) in
             alt |> pl0_unify_Nil xs cc in
           alt |> loop (v :> plTerm);;
 

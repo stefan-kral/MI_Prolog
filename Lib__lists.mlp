@@ -481,7 +481,7 @@ end = struct
       match xs with
       | []    -> alt |> unify_e x (pl_unify_Nil xs0 cc)
       | z::zs -> alt
-                 |> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys -> loop_H unify_e z zs ys cc))
+                 |> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys alt -> PL_STEP(loop_H unify_e z zs ys cc,alt)))
                  |> unify_e x (plUnify xs0 (`List(z,zs)) cc) in
     let rec loop_I unify_e xs xs0 cc alt =
       match pl_deref xs with
@@ -493,8 +493,8 @@ end = struct
                      | #is_CONS_var as xs ->
                         alt |> match pl_deref xs0 with
                                | #is_Nil -> Fun.id
-                               | _ -> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys ->
-                                                     loop_I unify_e xs ys cc)))
+                               | _ -> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys alt ->
+                                                     PL_STEP(loop_I unify_e xs ys cc,alt))))
                     |> unify_e x (plUnify xs0 xs cc)) in
     fun e xs xs0 cc alt -> alt |> loop_I (get_unify_for e) xs xs0 cc;;
   NondetPred_3(select   ,e,xs,xs0)   alt |> aux__select_3 e xs xs0 cc;;
@@ -748,7 +748,7 @@ end = struct
     | #is_CONS_var as l -> alt |> pl_unify_CONS ys (fun p p1 alt ->
                                       let l1 = plFreshVar () in
                                       alt |> aux__select_3 p l l1 (fun alt ->
-                                                 aux__permutation_2 l1 p1 cc alt))
+                                                 PL_STEP(aux__permutation_2 l1 p1 cc,alt)))
   let aux__perm_2 ~me xs ys cc alt =
     let xs = Array.of_list (List.map ~f:pl_deref (getList_of_plList ~me xs))
     and ys = Array.of_list (List.map ~f:pl_deref (getList_of_plList ~me ys)) in
@@ -765,11 +765,11 @@ end = struct
                   let (x1,x2) = (ARRAY_GET(xs,p0)  , ARRAY_GET(xs,p))
                   and (y1,y2) = (ARRAY_GET(ys,ix_y), ARRAY_GET(ys,ix_y+1)) in
                   alt
-                  |> plPushAlt (plUnify x1 y1 (plUnify x2 y2 cc))
-                  |>            plUnify x1 y2 (plUnify x2 y1 cc)
+                  |> plPushAlt (plUnify x1 y1 (fun alt -> PL_STEP(plUnify x2 y2 cc,alt)))
+                  |>            plUnify x1 y2 (fun alt -> PL_STEP(plUnify x2 y1 cc,alt))
              else alt |> aux__i_bit_2 ~me ix_x (fun p alt ->
                              let (x,y) = (ARRAY_GET(xs,p), ARRAY_GET(ys,ix_y)) in
-                             alt |> plUnify x y (loop (ix_x lxor (1 lsl p)) (ix_y+1))) in
+                             alt |> plUnify x y (fun alt -> PL_STEP(loop (ix_x lxor (1 lsl p)) (ix_y+1),alt))) in
            alt |> loop ((1 lsl n) - 1) 0;;
 
   NondetPred_2(permutation,xs,ys)
