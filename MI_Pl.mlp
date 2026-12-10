@@ -7746,7 +7746,7 @@ PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
      alt |> plLoopAlt step |> cc
   | #is_var as v, xs ->
      alt
-     |> plPushAlt (pl_unify_CONS v (fun _ xs0 -> plNx__DCG_dotdotdot_2 xs0 xs ctx cc))
+     |> plPushAlt (pl_unify_CONS v (fun _ xs0 alt -> PL_STEP(plNx__DCG_dotdotdot_2 xs0 xs ctx cc,alt)))
      |> plUnify v xs cc
   | _ -> alt |> plFail;;
 
@@ -7765,11 +7765,11 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
   | #is_Nil         , xs0, xs -> alt |> plUnify xs0 xs cc
   | #is_CONS as list, xs0, xs -> let (e,es) = args_of_CONS list in
                                  alt |> pl0_unify_CONS xs0 (fun x xs0 ->
-                                            plUnify x e (plNx__DCG_seq_3 es xs0 xs ctx cc))
+                                            plUnify x e (fun alt -> PL_STEP(plNx__DCG_seq_3 es xs0 xs ctx cc,alt)))
   | (list, xs0, xs) -> alt
                        |> plPushAlt (pl0_unify_CONS list (fun e es ->
                                          pl_unify_CONS xs0 (fun x xs0 ->
-                                             plUnify x e (plNx__DCG_seq_3 es xs0 xs ctx cc))))
+                                             plUnify x e (fun alt -> PL_STEP(plNx__DCG_seq_3 es xs0 xs ctx cc,alt)))))
                        |> pl0_unify_Nil list (plUnify xs0 xs cc);;
 
 (*  copy_term/2  ____________________________________________  8.5.4  *)
@@ -10660,7 +10660,7 @@ let aux__same_length_2 ~me xs ys cc alt =
       |                _, #no_ListFront_var -> alt |> plFail
     | (         #is_Nil), xs
       |               xs, #is_Nil           -> alt |> pl_unify_Nil xs cc
-    |        `Cons(_,xs), `Cons(_,ys)       -> alt |> loop xs ys
+    |        `Cons(_,xs), `Cons(_,ys)       -> PL_STEP(loop xs ys,alt)
     |     #is_LIST as xs, (#is_LIST as ys)  -> let l = length_of_LIST xs in
                                                alt |> plSucceedIf (l = length_of_LIST ys) cc
     | (   `Cons(_,list)), (#is_LIST as es)
@@ -10669,7 +10669,7 @@ let aux__same_length_2 ~me xs ys cc alt =
                                                         ~len:(plIntTerm (length_of_LIST es - 1))
     | (    #is_var as v), `Cons(_,xs)
       |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons () in
-                                               alt |> pl_bind_var_to_varfree v t (loop xs tl)
+                                               alt |> pl_bind_var_to_varfree v t (fun alt -> PL_STEP(loop xs tl,alt))
     | (    #is_var as v), (#is_LIST as es)
       | (#is_LIST as es), (#is_var as v)    -> let t = gen_n_freshVars (length_of_LIST es)
                                                        |> plList_of_list in

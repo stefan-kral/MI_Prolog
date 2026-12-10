@@ -64,7 +64,7 @@ end = struct
     let rec loop xs ys alt =
       alt |> pl_unify_2CONS xs ys (fun x xs y ys alt ->
                  alt
-                 |> plPushAlt (loop xs ys)
+                 |> plPushAlt (fun alt -> PL_STEP(loop xs ys,alt))
                  |> u_x x (u_y y cc)) in
     alt |> loop xs ys;;
 
@@ -88,8 +88,8 @@ end = struct
     | #is_var   as v -> alt |> aux__nil_or_cons_1 v (plNx__append_5 v tl1 list1 tl2 list2 ctx cc)
     | #is_CONS as ps -> let (p,ps) = args_of_CONS ps in
                         alt |> pl_unify_CONS_hd list1 p (fun list1 ->
-                                   pl_unify_CONS_hd list2 p (fun list2 ->
-                                       plNx__append_5 ps tl1 list1 tl2 list2 ctx cc));;
+                                   pl_unify_CONS_hd list2 p (fun list2 alt ->
+                                       PL_STEP(plNx__append_5 ps tl1 list1 tl2 list2 ctx cc,alt)));;
 
   (*  partition/5  ___________________________________________________________________________  *)
   let aux__partition_5 ~me ~ctx p list less equal greater cc alt =
@@ -241,7 +241,7 @@ end = struct
       | #is_Nil           -> alt |> cc
       | `List(x,xs)       -> alt |> p_1 x (fun alt -> alt |> aux__maplist_2__loop_H p_1 xs cc)
       | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
-                             alt |> p_1 x (fun alt -> alt |> loop                   p_1 xs cc)
+                             PL_STEP(p_1 x (fun alt -> alt |> loop p_1 xs cc),alt)
       | #is_var      as v -> alt |> aux__nil_or_cons_1 v (fun alt -> alt |> loop p_1 v cc)  in
     loop;;
 
@@ -263,7 +263,7 @@ end = struct
               | #is_Nil           -> alt |> pl_unify_Nil ys cc
               | #is_CONS   as xxs -> let (x,xs) = args_of_CONS xxs in
                                      alt |> pl_unify_CONS ys (fun y ys alt ->
-                                                alt |> p_2 x y (loop xs ys))
+                                                PL_STEP(p_2 x y (loop xs ys),alt))
               | #is_var           -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys)
               | #no_ListFront_var -> alt |> plFail in
             alt |> loop xs ys;;
@@ -278,7 +278,7 @@ end = struct
               | #is_Nil           -> alt |> pl_unify_Nil ys (pl_unify_Nil zs cc)
               | #is_CONS   as xxs -> let (x,xs) = args_of_CONS xxs in
                                      alt |> pl_unify_2CONS ys zs (fun y ys z zs alt ->
-                                                alt |> p_3 x y z (loop xs ys zs))
+                                                PL_STEP(p_3 x y z (loop xs ys zs),alt))
               | #is_var           -> alt |> aux__nil_or_cons_3 xs ys zs (loop xs ys zs)
               | #no_ListFront_var -> alt |> plFail in
             alt |> loop xs ys zs;;
@@ -323,9 +323,9 @@ end = struct
       (match pl_deref es with
        | `List(e,es)  -> alt |> plPushAlt (fun alt -> alt |> loop_H unify_x e es cc)
        | #is_CONS as c -> let (e,es) = args_of_CONS c in
-                          alt |> plPushAlt (fun alt -> alt |> loop_I unify_x e es cc)
-       | #is_var as v -> alt |> plPushAlt (fun alt -> alt |> pl_unify_CONS v (fun e es alt ->
-                                                                 alt |> loop_I unify_x e es cc))
+                          alt |> plPushAlt (fun alt -> PL_STEP(loop_I unify_x e es cc,alt))
+       | #is_var as v -> alt |> plPushAlt (fun alt -> PL_STEP(pl_unify_CONS v (fun e es alt ->
+                                                                 alt |> loop_I unify_x e es cc),alt))
        | #no_CONS_var -> alt)
       |> unify_x e cc in
     fun x es cc alt ->
@@ -448,7 +448,7 @@ end = struct
            match pl_deref es with
            | #no_CONS_var  -> alt
            | `List(e,es)   -> alt |> plPushAlt (loop_H (i+1) e es)
-           | #is_var  as v -> alt |> plPushAlt (pl_unify_CONS v (loop_I (i+1)))
+           | #is_var  as v -> alt |> plPushAlt (fun alt -> PL_STEP(pl_unify_CONS v (loop_I (i+1)),alt))
            | #is_CONS as c -> let (e,es) = args_of_CONS c in
                               alt |> plPushAlt (loop_I (i+1) e es) in
          pl_unify_int63 i n (u_x e cc) alt in
@@ -552,7 +552,7 @@ end = struct
     | #no_ListFront_var -> alt |> plFail
     | #is_Nil           -> alt |> plUnify last x0 cc
     | `List(x1,xs)      -> alt |> plUnify last (get_last_of_list x1 xs) cc
-    | `Cons(x1,xs)      -> alt |> aux__last_3 x1 xs last cc
+    | `Cons(x1,xs)      -> PL_STEP(aux__last_3 x1 xs last cc,alt)
     | `Chrs(str,ofs,len) ->       alt |> pl_unify_char (String.unsafe_get str (ofs+len-1)) last cc
     | #is_var     as xs -> alt |> aux__nil_or_cons_1 xs (aux__last_3 x0 xs last cc)
 
@@ -667,7 +667,7 @@ end = struct
               | #is_Nil           -> alt |> plUnify v0 v cc
               | `List(x,xs)       -> let v1 = plFreshVar () in alt |> p_3 x v0 v1 (loop_H xs v1 v)
               | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
-                                     let v1 = plFreshVar () in alt |> p_3 x v0 v1 (loop_I xs v1 v)
+                                     let v1 = plFreshVar () in PL_STEP(p_3 x v0 v1 (loop_I xs v1 v),alt)
               | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I x v0 v) in
             alt |> loop_I xs v0 v;;
 
@@ -690,7 +690,7 @@ end = struct
               | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
                                      alt |> pl_unify_CONS ys (fun y ys alt ->
                                                 let v1 = plFreshVar () in
-  	  	                                alt |> p_4 x y v0 v1 (loop_I xs ys v1 v)) in
+  	  	                                PL_STEP(p_4 x y v0 v1 (loop_I xs ys v1 v),alt)) in
             alt |> loop_I xs ys v0 v;;
 
   (*  cumlist/4  _____________________________________________________________________________  *)
@@ -703,15 +703,15 @@ end = struct
               | #no_ListFront_var -> alt |> plFail
               | #is_Nil           -> alt |> pl_unify_Nil vs cc
               | #is_CONS    as xs -> let (x,xs) = args_of_CONS xs in
-                                     alt |> pl_unify_CONS vs (fun v1 vs ->
-                                                p_3 x v0 v1 (loop xs v1 vs))
+                                     alt |> pl_unify_CONS vs (fun v1 vs alt ->
+                                                PL_STEP(p_3 x v0 v1 (loop xs v1 vs),alt))
               | #is_var     as xs ->
                  match pl_deref vs with
                  | #no_ListFront_var -> alt |> plFail
                  | #is_Nil           -> alt |> pl_unify_Nil xs cc
                  | #is_CONS    as vs -> let (v1,vs) = args_of_CONS vs in
-                                        alt |> pl_unify_CONS xs (fun x xs ->
-                                                   p_3 x v0 v1 (loop xs v1 vs))
+                                        alt |> pl_unify_CONS xs (fun x xs alt ->
+                                                   PL_STEP(p_3 x v0 v1 (loop xs v1 vs),alt))
                  | #is_var     as vs -> alt |> aux__nil_or_cons_1 xs (loop xs v0 vs) in
             alt |> loop xs v0 vs;;
 
