@@ -1784,8 +1784,8 @@ and p13_c0_body v0 (ctx:pl_context) cc alt =
   (* jit: V0=poly(z,[term(1,1)]) => inline_unify *)
       (if pl_unify v0 k7 ctx alt then cc alt else plFail alt)
 
-let () = Jit.register "cc97082ea3a7835962b7e3695c5e1199" (fun () ->
-  let batch = "cc97082ea3a7835962b7e3695c5e1199" in
+let () = Jit.register "8578fa7b97db9ba3b6e39d261d94aded" (fun () ->
+  let batch = "8578fa7b97db9ba3b6e39d261d94aded" in
   Jit.install batch "user" "poly_exp" 3 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) ctx cc alt);
   Jit.install batch "user" "test_poly" 1 (fun args ctx cc alt -> p1 args.(0) ctx cc alt);
   Jit.install batch "user" "term_mul" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

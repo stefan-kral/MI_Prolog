@@ -654,8 +654,8 @@ and p7_c0_body (ctx:pl_context) cc alt =
       (* jit: show_rows(0,V0,V1,V2) => direct_call(p3) *)
       (if not !limits_active || limits_check (ctx.depth + 1) then p3 ((`Int (Z.of_int (0)) : plTerm)) (v0) (v1) (v2) { source_module = m1; cut_parent = alt; depth = ctx.depth + 1 } cc alt else plFail alt)) alt) alt else plFail alt)
 
-let () = Jit.register "86713a5f534352e97c71ef2fe92a0ae7" (fun () ->
-  let batch = "86713a5f534352e97c71ef2fe92a0ae7" in
+let () = Jit.register "2af5aa2a78f7da7bd2428daa48ad32b6" (fun () ->
+  let batch = "2af5aa2a78f7da7bd2428daa48ad32b6" in
   Jit.install batch "user" "rows" 7 (fun args ctx cc alt -> p0 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);
   Jit.install batch "user" "benchmark" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "cols" 7 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) args.(3) args.(4) args.(5) args.(6) ctx cc alt);

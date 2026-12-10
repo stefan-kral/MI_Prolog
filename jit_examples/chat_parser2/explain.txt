@@ -1,4 +1,4 @@
-% jit: user:@/1  (batch 0af13f265637)
+% jit: user:@/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -20,13 +20,13 @@
 %   clause 17  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 18  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 19  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:@/5  (batch 0af13f265637)
+% jit: user:@/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V0,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   @(V0)
 %                 => direct_call(p7)
-% jit: user:adj/2  (batch 0af13f265637)
+% jit: user:adj/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -43,13 +43,13 @@
 %   clause 12  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 13  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 14  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:adj/6  (batch 0af13f265637)
+% jit: user:adj/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V1,V2,V3,V4,V5)
 %                 => direct_call(p97)
 %   clause 0   adj(V1,V0)
 %                 => direct_call(p139)
-% jit: user:adj_phrase/6  (batch 0af13f265637)
+% jit: user:adj_phrase/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   adj(V6,V0,V2,V3,V4,V5)
 %                 => direct_call(p156)
@@ -57,7 +57,7 @@
 %                 => direct_call(p105)
 %   clause 1   comp_phrase(V0,V1,V2,V3,V4,V5)
 %                 => direct_call(p82)
-% jit: user:adjs/5  (batch 0af13f265637)
+% jit: user:adjs/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   pre_adj(V1,V2,V6,V4,V7)
@@ -65,9 +65,9 @@
 %   clause 0   adjs(V0,V6,V3,V7,V5)
 %                 => direct_call(p28)
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:adv/1  (batch 0af13f265637)
+% jit: user:adv/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:adv_phrase/7  (batch 0af13f265637)
+% jit: user:adv_phrase/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(adv_phrase(V0,V1,V2),V4,V5)
 %                 => direct_call(p37)
@@ -75,17 +75,17 @@
 %                 => direct_call(p124)
 %   clause 1   pp(pp(prep(of),V0),compl,V2,V3,V8,V5,V9,V7)
 %                 => direct_call(p153)
-% jit: user:adverb/1  (batch 0af13f265637)
+% jit: user:adverb/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:adverb/5  (batch 0af13f265637)
+% jit: user:adverb/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V0,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   adverb(V0)
 %                 => direct_call(p11)
-% jit: user:advs/7  (batch 0af13f265637)
+% jit: user:advs/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   is_adv(V3)
@@ -94,36 +94,36 @@
 %                 => direct_call(p19)
 %   clause 0   advs(V0,V2,V3,V8,V5,V9,V7)
 %                 => direct_call(p146)
-% jit: user:ag_number/2  (batch 0af13f265637)
+% jit: user:ag_number/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   V0>1
 %                 => inline_compare(int_fast_path)
-% jit: user:an_s/4  (batch 0af13f265637)
+% jit: user:an_s/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(s,V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:anot/3  (batch 0af13f265637)
+% jit: user:anot/3  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:be/9  (batch 0af13f265637)
+% jit: user:be/9  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 1   passive(V0,V1,V2,V3,V4,V5,V6)
 %                 => direct_call(p123)
-% jit: user:benchmark/2  (batch 0af13f265637)
+% jit: user:benchmark/2  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   findall(V2,chat_parser(V3,V2),V0)
 %                 => generic_call
-% jit: user:chat_parser/2  (batch 0af13f265637)
+% jit: user:chat_parser/2  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   input_string(V1)
 %                 => direct_call(p21)
 %   clause 0   determinate_say(V1,V0)
 %                 => direct_call(p85)
-% jit: user:close/4  (batch 0af13f265637)
+% jit: user:close/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   virtual(close,V1,V2)
 %                 => direct_call(p37)
-% jit: user:comp/6  (batch 0af13f265637)
+% jit: user:comp/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   comp_adv(V0,V2,V8,V4,V9)
 %                 => direct_call(p142)
@@ -143,7 +143,7 @@
 %                 => direct_call(p156)
 %   clause 2   @(as,V5,V2,V6,V4)
 %                 => direct_call(p68)
-% jit: user:comp_adv/5  (batch 0af13f265637)
+% jit: user:comp_adv/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   @(less,V0,V1,V2,V3)
@@ -151,7 +151,7 @@
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   @(more,V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:comp_phrase/6  (batch 0af13f265637)
+% jit: user:comp_phrase/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   comp(V0,V1,V4,V12,V6,V13)
 %                 => direct_call(p110)
@@ -161,13 +161,13 @@
 %                 => direct_call(p76)
 %   clause 0   np(V2,V8,V9,V10,compl,V11,V3,V12,V5,V13,V7)
 %                 => direct_call(p14)
-% jit: user:compl_case/1  (batch 0af13f265637)
+% jit: user:compl_case/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:conj/1  (batch 0af13f265637)
+% jit: user:conj/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:conj/7  (batch 0af13f265637)
+% jit: user:conj/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(',',V1,V2,V3,V4)
 %                 => direct_call(p97)
@@ -175,23 +175,23 @@
 %                 => direct_call(p97)
 %   clause 1   conj(V0)
 %                 => direct_call(p131)
-% jit: user:conj/9  (batch 0af13f265637)
+% jit: user:conj/9  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   conj(V1,V0,V2,V5,V6,V7,V8)
 %                 => direct_call(p66)
-% jit: user:context_pron/6  (batch 0af13f265637)
+% jit: user:context_pron/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   @(where,V0,V1,V2,V3)
 %                 => direct_call(p68)
 %   clause 1   @(when,V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:data/1  (batch 0af13f265637)
+% jit: user:data/1  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:declarative/5  (batch 0af13f265637)
+% jit: user:declarative/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   s(V0,V5,V1,V2,V3,V4)
 %                 => direct_call(p112)
-% jit: user:det/4  (batch 0af13f265637)
+% jit: user:det/4  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -202,7 +202,7 @@
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:det/7  (batch 0af13f265637)
+% jit: user:det/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(det(V0,V1,V2),V4,V5)
 %                 => direct_call(p37)
@@ -211,19 +211,19 @@
 %   clause 1   det(V7,V1,V0,V2)
 %                 => direct_call(p64)
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:determinate_say/2  (batch 0af13f265637)
+% jit: user:determinate_say/2  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   say(V1,V0)
 %                 => direct_call(p47)
-% jit: user:determiner/7  (batch 0af13f265637)
+% jit: user:determiner/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   det(V0,V1,V2,V3,V4,V5,V6)
 %                 => direct_call(p23)
 %   clause 1   quant_phrase(V0,V1,V2,V3,V4,V5,V6)
 %                 => direct_call(p107)
-% jit: user:empty/1  (batch 0af13f265637)
+% jit: user:empty/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:fronted_verb/6  (batch 0af13f265637)
+% jit: user:fronted_verb/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   verb_form(V5,V6,V7,V16,V2,V13,V4,V14)
 %                 => direct_call(p22)
@@ -233,14 +233,14 @@
 %                 => direct_call(p78)
 %   clause 0   neg(V12,V9,V13,V3,V14,V11)
 %                 => direct_call(p106)
-% jit: user:gap/1  (batch 0af13f265637)
+% jit: user:gap/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:gen_case/4  (batch 0af13f265637)
+% jit: user:gen_case/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   gen_marker(V0,V1,V2,V3)
 %                 => direct_call(p99)
-% jit: user:gen_marker/4  (batch 0af13f265637)
+% jit: user:gen_marker/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   virtual(gen_marker,V1,V2)
 %                 => direct_call(p37)
@@ -248,24 +248,24 @@
 %                 => direct_call(p68)
 %   clause 1   an_s(V4,V1,V5,V3)
 %                 => direct_call(p125)
-% jit: user:have/8  (batch 0af13f265637)
+% jit: user:have/8  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   verb_form(V8,V7,V11,V12,V3,V9,V5,V10)
 %                 => direct_call(p22)
 %   clause 0   be(V7,V8,V0,V1,V2,V9,V4,V10,V6)
 %                 => direct_call(p108)
-% jit: user:imperative/5  (batch 0af13f265637)
+% jit: user:imperative/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   imperative_verb(V1,V6,V3,V7)
 %                 => direct_call(p27)
 %   clause 0   s(V0,V5,V6,V2,V7,V4)
 %                 => direct_call(p112)
-% jit: user:imperative_verb/4  (batch 0af13f265637)
+% jit: user:imperative_verb/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   verb_form(V3,inf,V5,V6,V0,V1,V2,V4)
 %                 => direct_call(p22)
-% jit: user:input_string/1  (batch 0af13f265637)
+% jit: user:input_string/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -283,15 +283,15 @@
 %   clause 13  => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 14  => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 15  => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:int_art/4  (batch 0af13f265637)
+% jit: user:int_art/4  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:int_art/6  (batch 0af13f265637)
+% jit: user:int_art/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   int_art(V0,V1,V5,V2,V3,V4,V6)
 %                 => direct_call(p55)
-% jit: user:int_art/7  (batch 0af13f265637)
+% jit: user:int_art/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(how,V1,V5,V3,V6)
 %                 => direct_call(p68)
@@ -301,45 +301,45 @@
 %                 => direct_call(p97)
 %   clause 1   int_art(V7,V0,V1,V2)
 %                 => direct_call(p35)
-% jit: user:int_det/6  (batch 0af13f265637)
+% jit: user:int_det/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   whose(V0,V1,V2,V3,V4,V5)
 %                 => direct_call(p13)
 %   clause 1   int_art(V0,V1,V2,V3,V4,V5)
 %                 => direct_call(p49)
-% jit: user:int_pron/2  (batch 0af13f265637)
+% jit: user:int_pron/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:int_pron/5  (batch 0af13f265637)
+% jit: user:int_pron/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   int_pron(V5,V0)
 %                 => direct_call(p36)
-% jit: user:is_adv/1  (batch 0af13f265637)
+% jit: user:is_adv/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:is_pp/1  (batch 0af13f265637)
+% jit: user:is_pp/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:is_pred/1  (batch 0af13f265637)
+% jit: user:is_pred/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:is_trace/1  (batch 0af13f265637)
+% jit: user:is_trace/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:loc_pred/2  (batch 0af13f265637)
+% jit: user:loc_pred/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:loc_pred/5  (batch 0af13f265637)
+% jit: user:loc_pred/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   loc_pred(V5,V0)
 %                 => direct_call(p5)
-% jit: user:minus/3  (batch 0af13f265637)
+% jit: user:minus/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   anot(V0,V4,V8)
 %                 => direct_call(p86)
@@ -349,9 +349,9 @@
 %                 => direct_call(p86)
 %   clause 0   anot(V3,V7,V11)
 %                 => direct_call(p86)
-% jit: user:myopen/4  (batch 0af13f265637)
+% jit: user:myopen/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:myplus/3  (batch 0af13f265637)
+% jit: user:myplus/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   or(V0,V4,V8)
 %                 => direct_call(p17)
@@ -361,9 +361,9 @@
 %                 => direct_call(p17)
 %   clause 0   or(V3,V7,V11)
 %                 => direct_call(p17)
-% jit: user:name/1  (batch 0af13f265637)
+% jit: user:name/1  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:name/5  (batch 0af13f265637)
+% jit: user:name/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   opt_the(V1,V5,V3,V6)
 %                 => direct_call(p44)
@@ -371,28 +371,28 @@
 %                 => direct_call(p97)
 %   clause 0   name(V0)
 %                 => direct_call(p141)
-% jit: user:neg/6  (batch 0af13f265637)
+% jit: user:neg/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(neg(V0,V1),V3,V4)
 %                 => direct_call(p37)
 %   clause 1   @(not,V1,V2,V3,V4)
 %                 => direct_call(p68)
-% jit: user:neg_adv/6  (batch 0af13f265637)
+% jit: user:neg_adv/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(not,V1,V2,V3,V4)
 %                 => direct_call(p68)
-% jit: user:no_args/1  (batch 0af13f265637)
+% jit: user:no_args/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:noun/6  (batch 0af13f265637)
+% jit: user:noun/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V6,V2,V3,V4,V5)
 %                 => direct_call(p97)
 %   clause 0   noun_form(V6,V0,V1)
 %                 => direct_call(p120)
-% jit: user:noun_form/3  (batch 0af13f265637)
+% jit: user:noun_form/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   noun_plu(V0,V1)
 %                 => direct_call(p53)
@@ -400,7 +400,7 @@
 %                 => direct_call(p132)
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:noun_plu/2  (batch 0af13f265637)
+% jit: user:noun_plu/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -428,7 +428,7 @@
 %   clause 23  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 24  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 25  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:noun_sin/1  (batch 0af13f265637)
+% jit: user:noun_sin/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -455,7 +455,7 @@
 %   clause 22  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 23  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 24  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:np/11  (batch 0af13f265637)
+% jit: user:np/11  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(np(V0,V1,V2,V3,V4,V5,V6),V8,V9)
 %                 => direct_call(p37)
@@ -487,9 +487,9 @@
 %                 => direct_call(p76)
 %   clause 3   np(V0,3+plu,V11,def,V4,V12,V6,V13,V8,V14,V10)
 %                 => direct_call(p14)
-% jit: user:np_all/1  (batch 0af13f265637)
+% jit: user:np_all/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:np_compls/10  (batch 0af13f265637)
+% jit: user:np_compls/10  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   empty(V3)
@@ -501,13 +501,13 @@
 %                 => direct_call(p1)
 %   clause 1   relative(V0,V9,V10,V11,V4,V12,V6,V13,V8)
 %                 => direct_call(p95)
-% jit: user:np_head/9  (batch 0af13f265637)
+% jit: user:np_head/9  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   np_head0(V9,V10,V11,V5,V13,V7,V14)
 %                 => direct_call(p155)
 %   clause 0   possessive(V9,V10,V11,V12,V12,V0,V1,V2,V3,V4,V13,V6,V14,V8)
 %                 => direct_call(p127)
-% jit: user:np_head0/7  (batch 0af13f265637)
+% jit: user:np_head0/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(np_head0(V0,V1,V2),V4,V5)
 %                 => direct_call(p37)
@@ -523,13 +523,13 @@
 %                 => direct_call(p56)
 %   clause 4   quantifier_pron(V0,V1,V2,V3,V4,V5)
 %                 => direct_call(p96)
-% jit: user:np_mod/9  (batch 0af13f265637)
+% jit: user:np_mod/9  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   pp(V2,V1,V3,V4,V5,V6,V7,V8)
 %                 => direct_call(p153)
 %   clause 1   reduced_relative(V0,V2,V3,V4,V5,V6,V7,V8)
 %                 => direct_call(p93)
-% jit: user:np_mods/12  (batch 0af13f265637)
+% jit: user:np_mods/12  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   np_mod(V0,V1,V4,V5,V17,V9,V15,V11,V16)
 %                 => direct_call(p50)
@@ -543,27 +543,27 @@
 %                 => direct_call(p118)
 %   clause 0   np_mods(V0,V1,V2,V3,V13,V6,V14,V8,V15,V10,V16,V12)
 %                 => direct_call(p1)
-% jit: user:np_no_trace/1  (batch 0af13f265637)
+% jit: user:np_no_trace/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:number/3  (batch 0af13f265637)
+% jit: user:number/3  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   tr_number(V0,V1)
 %                 => direct_call(p15)
 %   clause 0   ag_number(V1,V2)
 %                 => direct_call(p115)
-% jit: user:number/6  (batch 0af13f265637)
+% jit: user:number/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V6,V2,V3,V4,V5)
 %                 => direct_call(p97)
 %   clause 0   number(V6,V0,V1)
 %                 => direct_call(p103)
-% jit: user:obj/8  (batch 0af13f265637)
+% jit: user:obj/8  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   verb_arg(np,V0,V2,V3,V4,V5,V6)
 %                 => direct_call(p79)
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:object/8  (batch 0af13f265637)
+% jit: user:object/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   adv(V12)
 %                 => direct_call(p59)
@@ -573,22 +573,22 @@
 %                 => direct_call(p146)
 %   clause 0   obj(V0,V8,V2,V3,V9,V5,V10,V7)
 %                 => direct_call(p90)
-% jit: user:opt_comma/4  (batch 0af13f265637)
+% jit: user:opt_comma/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(',',V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:opt_the/4  (batch 0af13f265637)
+% jit: user:opt_the/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   @(the,V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:or/3  (batch 0af13f265637)
+% jit: user:or/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:participle/3  (batch 0af13f265637)
+% jit: user:participle/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:participle/7  (batch 0af13f265637)
+% jit: user:participle/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   neg(V14,V3,V5,V12,V7,V13)
 %                 => direct_call(p106)
@@ -598,9 +598,9 @@
 %                 => direct_call(p91)
 %   clause 0   verb_type(V0,V4)
 %                 => direct_call(p80)
-% jit: user:passive/1  (batch 0af13f265637)
+% jit: user:passive/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:passive/7  (batch 0af13f265637)
+% jit: user:passive/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   verb_form(V0,past+part,V6,V7,V1,V2,V3,V4)
@@ -609,7 +609,7 @@
 %                 => direct_call(p80)
 %   clause 0   passive(V5)
 %                 => direct_call(p29)
-% jit: user:pers_pron/5  (batch 0af13f265637)
+% jit: user:pers_pron/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -623,13 +623,13 @@
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 10  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 11  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:pers_pron/7  (batch 0af13f265637)
+% jit: user:pers_pron/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V8,V4,V5,V6,V7)
 %                 => direct_call(p97)
 %   clause 0   pers_pron(V8,V0,V2,V1,V3)
 %                 => direct_call(p10)
-% jit: user:poss_pron/4  (batch 0af13f265637)
+% jit: user:poss_pron/4  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -638,13 +638,13 @@
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:poss_pron/6  (batch 0af13f265637)
+% jit: user:poss_pron/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V7,V3,V4,V5,V6)
 %                 => direct_call(p97)
 %   clause 0   poss_pron(V7,V0,V2,V1)
 %                 => direct_call(p87)
-% jit: user:possessive/14  (batch 0af13f265637)
+% jit: user:possessive/14  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   gen_case(V9,V19,V11,V20)
 %                 => direct_call(p51)
@@ -652,7 +652,7 @@
 %                 => direct_call(p155)
 %   clause 0   possessive(V13,V14,V15,V16,[pp(poss,np(V1,V0,V3))|V16],V4,V5,V6,V7,V8,V17,V10,V18,V12)
 %                 => direct_call(p127)
-% jit: user:pp/8  (batch 0af13f265637)
+% jit: user:pp/8  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(pp(V0,V1,V2,V3),V5,V6)
 %                 => direct_call(p37)
@@ -662,25 +662,25 @@
 %                 => direct_call(p76)
 %   clause 1   np(V0,V9,V10,V11,V2,V3,V4,V12,V6,V13,V8)
 %                 => direct_call(p14)
-% jit: user:pre_adj/5  (batch 0af13f265637)
+% jit: user:pre_adj/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   adj(V5,V0,V1,V2,V3,V4)
 %                 => direct_call(p156)
 %   clause 1   sup_phrase(V0,V1,V2,V3,V4)
 %                 => direct_call(p38)
-% jit: user:pred_conj/7  (batch 0af13f265637)
+% jit: user:pred_conj/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   predicate(V11,V7,V8,V3,V9,V5,V10)
 %                 => direct_call(p31)
 %   clause 0   pred_rest(V0,V7,V1,V8,V2,V9,V4,V10,V6)
 %                 => direct_call(p134)
-% jit: user:pred_rest/9  (batch 0af13f265637)
+% jit: user:pred_rest/9  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   conj(V0,V9,V1,V10,V2,V5,V11,V7,V12)
 %                 => direct_call(p147)
 %   clause 0   pred_conj(V9,V10,V4,V11,V6,V12,V8)
 %                 => direct_call(p40)
-% jit: user:predicate/7  (batch 0af13f265637)
+% jit: user:predicate/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(predicate(V0,V1,V2),V4,V5)
 %                 => direct_call(p37)
@@ -695,7 +695,7 @@
 %                 => direct_call(p136)
 %   clause 3   adv_phrase(V1,V7,V2,V3,V4,V5,V6)
 %                 => direct_call(p152)
-% jit: user:prep/1  (batch 0af13f265637)
+% jit: user:prep/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -708,15 +708,15 @@
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 10  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:prep/5  (batch 0af13f265637)
+% jit: user:prep/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V0,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   prep(V0)
 %                 => direct_call(p119)
-% jit: user:prep_case/1  (batch 0af13f265637)
+% jit: user:prep_case/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:quant/6  (batch 0af13f265637)
+% jit: user:quant/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   neg_adv(V7,V0,V1,V8,V3,V9)
 %                 => direct_call(p3)
@@ -734,13 +734,13 @@
 %   clause 2   @(the,V0,V1,V2,V3)
 %                 => direct_call(p68)
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:quant_phrase/7  (batch 0af13f265637)
+% jit: user:quant_phrase/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   quant(V1,V3,V4,V8,V6,V9)
 %                 => direct_call(p42)
 %   clause 0   number(V0,V2,V8,V5,V9,V7)
 %                 => direct_call(p34)
-% jit: user:quantifier_pron/3  (batch 0af13f265637)
+% jit: user:quantifier_pron/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -753,13 +753,13 @@
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 10  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:quantifier_pron/6  (batch 0af13f265637)
+% jit: user:quantifier_pron/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V6,V2,V3,V4,V5)
 %                 => direct_call(p97)
 %   clause 0   quantifier_pron(V6,V0,V1)
 %                 => direct_call(p61)
-% jit: user:question/7  (batch 0af13f265637)
+% jit: user:question/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   subj_question(V0)
 %                 => direct_call(p8)
@@ -771,7 +771,7 @@
 %                 => direct_call(p109)
 %   clause 1   s(V2,V7,V8,V4,V9,V6)
 %                 => direct_call(p112)
-% jit: user:reduced_rel/7  (batch 0af13f265637)
+% jit: user:reduced_rel/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   myopen(V4,V14,V6,V15)
 %                 => direct_call(p58)
@@ -785,25 +785,25 @@
 %                 => direct_call(p16)
 %   clause 0   close(V8,V5,V9,V7)
 %                 => direct_call(p57)
-% jit: user:reduced_rel_conj/8  (batch 0af13f265637)
+% jit: user:reduced_rel_conj/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   reduced_rel(V0,V8,V9,V4,V10,V6,V11)
 %                 => direct_call(p67)
 %   clause 0   reduced_rel_rest(V0,V1,V8,V2,V9,V3,V10,V5,V11,V7)
 %                 => direct_call(p88)
-% jit: user:reduced_rel_rest/10  (batch 0af13f265637)
+% jit: user:reduced_rel_rest/10  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   conj(V1,V10,V2,V11,V3,V6,V12,V8,V13)
 %                 => direct_call(p147)
 %   clause 0   reduced_rel_conj(V0,V10,V11,V5,V12,V7,V13,V9)
 %                 => direct_call(p73)
-% jit: user:reduced_relative/8  (batch 0af13f265637)
+% jit: user:reduced_relative/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   is_pred(V2)
 %                 => direct_call(p32)
 %   clause 0   reduced_rel_conj(V0,V8,V1,V3,V4,V5,V6,V7)
 %                 => direct_call(p73)
-% jit: user:reduced_wh/6  (batch 0af13f265637)
+% jit: user:reduced_wh/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   neg(V17,V10,V2,V15,V4,V16)
 %                 => direct_call(p106)
@@ -831,7 +831,7 @@
 %                 => direct_call(p104)
 %   clause 2   trace1(V15,V16)
 %                 => direct_call(p104)
-% jit: user:regular_past/2  (batch 0af13f265637)
+% jit: user:regular_past/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -839,7 +839,7 @@
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:regular_pres/1  (batch 0af13f265637)
+% jit: user:regular_pres/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -849,7 +849,7 @@
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:rel/7  (batch 0af13f265637)
+% jit: user:rel/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   myopen(V4,V14,V6,V15)
 %                 => direct_call(p58)
@@ -863,7 +863,7 @@
 %                 => direct_call(p16)
 %   clause 0   close(V8,V5,V9,V7)
 %                 => direct_call(p57)
-% jit: user:rel_adj/2  (batch 0af13f265637)
+% jit: user:rel_adj/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -872,42 +872,42 @@
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:rel_adj/5  (batch 0af13f265637)
+% jit: user:rel_adj/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   rel_adj(V5,V0)
 %                 => direct_call(p9)
-% jit: user:rel_conj/8  (batch 0af13f265637)
+% jit: user:rel_conj/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   rel(V0,V8,V9,V4,V10,V6,V11)
 %                 => direct_call(p54)
 %   clause 0   rel_rest(V0,V1,V8,V2,V9,V3,V10,V5,V11,V7)
 %                 => direct_call(p74)
-% jit: user:rel_pron/2  (batch 0af13f265637)
+% jit: user:rel_pron/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:rel_pron/5  (batch 0af13f265637)
+% jit: user:rel_pron/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   rel_pron(V5,V0)
 %                 => direct_call(p113)
-% jit: user:rel_rest/10  (batch 0af13f265637)
+% jit: user:rel_rest/10  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   conj(V1,V10,V2,V11,V3,V6,V12,V8,V13)
 %                 => direct_call(p147)
 %   clause 0   rel_conj(V0,V10,V11,V5,V12,V7,V13,V9)
 %                 => direct_call(p148)
-% jit: user:relative/9  (batch 0af13f265637)
+% jit: user:relative/9  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   is_pred(V2)
 %                 => direct_call(p32)
 %   clause 0   rel_conj(V0,V9,V1,V4,V5,V6,V7,V8)
 %                 => direct_call(p148)
-% jit: user:rest_verb/9  (batch 0af13f265637)
+% jit: user:rest_verb/9  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   verb_form(V7,past+part,V10,V11,V3,V8,V5,V9)
@@ -923,7 +923,7 @@
 %   clause 2   verb_form(V0,inf,V5,V6,V1,V2,V3,V4)
 %                 => direct_call(p22)
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:role/3  (batch 0af13f265637)
+% jit: user:role/3  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -931,9 +931,9 @@
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 5   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:root_form/1  (batch 0af13f265637)
+% jit: user:root_form/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:s/6  (batch 0af13f265637)
+% jit: user:s/6  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   subj(V0,V20,V15,V5,V21,V7,V22)
 %                 => direct_call(p6)
@@ -951,13 +951,13 @@
 %                 => direct_call(p118)
 %   clause 0   verb_mods(V3,V9,V10,V4,V11,V6,V12,V8)
 %                 => direct_call(p89)
-% jit: user:s_all/1  (batch 0af13f265637)
+% jit: user:s_all/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:say/2  (batch 0af13f265637)
+% jit: user:say/2  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   sentence(V0,V1,[],[],[])
 %                 => direct_call(p81)
-% jit: user:sentence/5  (batch 0af13f265637)
+% jit: user:sentence/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   declarative(V0,V1,V5,V3,V6)
 %                 => direct_call(p43)
@@ -981,7 +981,7 @@
 %                 => direct_call(p70)
 %   clause 4   terminator(!,V5,V2,V6,V4)
 %                 => direct_call(p157)
-% jit: user:subj/7  (batch 0af13f265637)
+% jit: user:subj/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   @(there,V2,V3,V4,V5)
@@ -992,26 +992,26 @@
 %                 => direct_call(p151)
 %   clause 1   np(V0,V1,V7,V8,subj,V9,V10,V3,V4,V5,V6)
 %                 => direct_call(p14)
-% jit: user:subj_case/1  (batch 0af13f265637)
+% jit: user:subj_case/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:subj_question/1  (batch 0af13f265637)
+% jit: user:subj_question/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:sup_adj/2  (batch 0af13f265637)
+% jit: user:sup_adj/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 3   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 4   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:sup_adj/5  (batch 0af13f265637)
+% jit: user:sup_adj/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   sup_adj(V5,V0)
 %                 => direct_call(p144)
-% jit: user:sup_adv/5  (batch 0af13f265637)
+% jit: user:sup_adv/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   @(least,V0,V1,V2,V3)
@@ -1019,11 +1019,11 @@
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   @(most,V0,V1,V2,V3)
 %                 => direct_call(p68)
-% jit: user:sup_op/2  (batch 0af13f265637)
+% jit: user:sup_op/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:sup_phrase/5  (batch 0af13f265637)
+% jit: user:sup_phrase/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   sup_adj(V0,V1,V2,V3,V4)
 %                 => direct_call(p2)
@@ -1031,28 +1031,28 @@
 %                 => direct_call(p114)
 %   clause 1   adj(quant,V0,V6,V3,V7,V5)
 %                 => direct_call(p156)
-% jit: user:terminal/5  (batch 0af13f265637)
+% jit: user:terminal/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   gap(V2)
 %                 => direct_call(p12)
-% jit: user:terminator/2  (batch 0af13f265637)
+% jit: user:terminator/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:terminator/5  (batch 0af13f265637)
+% jit: user:terminator/5  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   terminal(V5,V1,V2,V3,V4)
 %                 => direct_call(p97)
 %   clause 0   terminator(V5,V0)
 %                 => direct_call(p65)
-% jit: user:topic/4  (batch 0af13f265637)
+% jit: user:topic/4  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   pp(V3,compl,V4,V5,V0,V7,V2,V8)
 %                 => direct_call(p153)
 %   clause 0   opt_comma(V7,V1,V8,V6)
 %                 => direct_call(p30)
-% jit: user:tr_number/2  (batch 0af13f265637)
+% jit: user:tr_number/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 2   => first_arg_known  -- index matched the first argument: its step left out
@@ -1064,11 +1064,11 @@
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 9   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 10  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:trace1/1  (batch 0af13f265637)
+% jit: user:trace1/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:trace1/2  (batch 0af13f265637)
+% jit: user:trace1/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:variable/6  (batch 0af13f265637)
+% jit: user:variable/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(that,V2,V3,V4,V10)
 %                 => direct_call(p68)
@@ -1086,7 +1086,7 @@
 %                 => direct_call(p104)
 %   clause 2   compl_case(V10)
 %                 => direct_call(p18)
-% jit: user:variable_q/8  (batch 0af13f265637)
+% jit: user:variable_q/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   whq(V0,V1,V7,V2,V4,V5,V6,V12)
 %                 => direct_call(p145)
@@ -1114,7 +1114,7 @@
 %                 => direct_call(p105)
 %   clause 3   verb_case(V2)
 %                 => direct_call(p33)
-% jit: user:verb/8  (batch 0af13f265637)
+% jit: user:verb/8  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   virtual(verb(V0,V1,V2,V3),V5,V6)
 %                 => direct_call(p37)
@@ -1128,7 +1128,7 @@
 %                 => direct_call(p77)
 %   clause 1   verb_type(V0,V6)
 %                 => direct_call(p80)
-% jit: user:verb_arg/7  (batch 0af13f265637)
+% jit: user:verb_arg/7  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 0   s_all(V9)
@@ -1137,7 +1137,7 @@
 %                 => direct_call(p33)
 %   clause 0   np(V0,V6,V7,V8,compl,V9,V1,V2,V3,V4,V5)
 %                 => direct_call(p14)
-% jit: user:verb_args/9  (batch 0af13f265637)
+% jit: user:verb_args/9  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   advs(V3,V10,V13,V6,V11,V8,V12)
 %                 => direct_call(p146)
@@ -1165,9 +1165,9 @@
 %                 => direct_call(p79)
 %   clause 7   no_args(V0)
 %                 => direct_call(p63)
-% jit: user:verb_case/1  (batch 0af13f265637)
+% jit: user:verb_case/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
-% jit: user:verb_form/4  (batch 0af13f265637)
+% jit: user:verb_form/4  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   verb_root(V0)
 %                 => direct_call(p150)
@@ -1208,7 +1208,7 @@
 %   clause 29  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 30  => first_arg_known  -- index matched the first argument: its step left out
 %   clause 31  => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:verb_form/8  (batch 0af13f265637)
+% jit: user:verb_form/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   virtual(verb_form(V0,V1,V2,V3),V5,V6)
 %                 => direct_call(p37)
@@ -1216,7 +1216,7 @@
 %                 => direct_call(p97)
 %   clause 1   verb_form(V8,V0,V1,V2)
 %                 => direct_call(p4)
-% jit: user:verb_mod/7  (batch 0af13f265637)
+% jit: user:verb_mod/7  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   adv_phrase(V0,V1,V2,V3,V4,V5,V6)
 %                 => direct_call(p152)
@@ -1228,7 +1228,7 @@
 %                 => direct_call(p105)
 %   clause 2   pp(V0,compl,V1,V2,V3,V4,V5,V6)
 %                 => direct_call(p153)
-% jit: user:verb_mods/8  (batch 0af13f265637)
+% jit: user:verb_mods/8  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
 %   clause 0   verb_mod(V1,V2,V13,V5,V11,V7,V12)
@@ -1244,7 +1244,7 @@
 %   clause 0   verb_mods(V0,V9,V10,V4,V11,V6,V12,V8)
 %                 => direct_call(p89)
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:verb_root/1  (batch 0af13f265637)
+% jit: user:verb_root/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -1255,7 +1255,7 @@
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:verb_type/2  (batch 0af13f265637)
+% jit: user:verb_type/2  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched the first argument: its step left out
@@ -1266,9 +1266,9 @@
 %   clause 6   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 7   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 8   => first_arg_known  -- index matched the first argument: its step left out
-% jit: user:virtual/3  (batch 0af13f265637)
+% jit: user:virtual/3  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
-% jit: user:wh/9  (batch 0af13f265637)
+% jit: user:wh/9  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   rel_pron(V7,V3,V4,V5,V6)
 %                 => direct_call(p45)
@@ -1286,17 +1286,17 @@
 %                 => direct_call(p136)
 %   clause 2   np(V2,V3,V4,def,subj,V9,V10,V11,V6,V12,V8)
 %                 => direct_call(p14)
-% jit: user:wh_question/5  (batch 0af13f265637)
+% jit: user:wh_question/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   variable_q(V1,V10,V6,V7,V2,V8,V4,V9)
 %                 => direct_call(p133)
 %   clause 0   question(V6,V7,V0,V8,V3,V9,V5)
 %                 => direct_call(p154)
-% jit: user:whose/6  (batch 0af13f265637)
+% jit: user:whose/6  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   @(whose,V2,V3,V4,V5)
 %                 => direct_call(p68)
-% jit: user:whq/8  (batch 0af13f265637)
+% jit: user:whq/8  (batch 0cf5e172a0be)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   int_det(V0,V1,V3,V11,V5,V12)
 %                 => direct_call(p137)
@@ -1306,7 +1306,7 @@
 %                 => direct_call(p14)
 %   clause 1   int_pron(V2,V3,V4,V5,V6)
 %                 => direct_call(p84)
-% jit: user:word/1  (batch 0af13f265637)
+% jit: user:word/1  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   @(V0)
 %                 => direct_call(p7)
@@ -1348,7 +1348,7 @@
 %                 => direct_call(p36)
 %   clause 19  loc_pred(V0,V1)
 %                 => direct_call(p5)
-% jit: user:yn_question/5  (batch 0af13f265637)
+% jit: user:yn_question/5  (batch 0cf5e172a0be)
 %   entry      => first_arg_indexing
 %   clause 0   fronted_verb(nil,V8,V1,V6,V3,V7)
 %                 => direct_call(p109)

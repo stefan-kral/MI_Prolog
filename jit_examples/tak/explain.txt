@@ -1,10 +1,10 @@
-% jit: user:benchmark/2  (batch 90e05ce991af)
+% jit: user:benchmark/2  (batch 19d313b82687)
 %   entry      => first_arg_indexing
 %   clause 0   tak(V1,V2,V3,V0)
 %                 => direct_call(p2)
-% jit: user:data/1  (batch 90e05ce991af)
+% jit: user:data/1  (batch 19d313b82687)
 %   entry      => first_arg_indexing
-% jit: user:tak/4  (batch 90e05ce991af)
+% jit: user:tak/4  (batch 19d313b82687)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
 %   clause 0   V0=<V1

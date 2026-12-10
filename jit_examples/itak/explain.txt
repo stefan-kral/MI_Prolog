@@ -1,10 +1,10 @@
-% jit: user:benchmark/2  (batch d0fc89a796cd)
+% jit: user:benchmark/2  (batch d3070acefd70)
 %   entry      => first_arg_indexing
 %   clause 0   call(tak(V1,V2,V3,V0))
 %                 => generic_call
-% jit: user:data/1  (batch d0fc89a796cd)
+% jit: user:data/1  (batch d3070acefd70)
 %   entry      => first_arg_indexing
-% jit: user:tak/4  (batch d0fc89a796cd)
+% jit: user:tak/4  (batch d3070acefd70)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   call(V0=<V1)
 %                 => generic_call

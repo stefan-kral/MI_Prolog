@@ -1,4 +1,4 @@
-% jit: user:benchmark/2  (batch 9c9b9f6094bd)
+% jit: user:benchmark/2  (batch 2c014a28c054)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 0   member(house(red,english,V76,V77,V78),V1)
 %                 => generic_call
@@ -32,14 +32,14 @@
 %                 => generic_call
 %   clause 0   member(house(V2,V3,V4,water,V5),V1)
 %                 => generic_call
-% jit: user:data/1  (batch 9c9b9f6094bd)
+% jit: user:data/1  (batch 2c014a28c054)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
-% jit: user:next_to/3  (batch 9c9b9f6094bd)
+% jit: user:next_to/3  (batch 2c014a28c054)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 2   next_to(V0,V1,V2)
 %                 => direct_call(p1)
-% jit: user:right_of/3  (batch 9c9b9f6094bd)
+% jit: user:right_of/3  (batch 2c014a28c054)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   right_of(V0,V1,V2)
 %                 => direct_call(p3)

@@ -1,0 +1,347 @@
+% jit: user:benchmark/2  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   rows(0,V2,V1,0,V0)
+%                 => direct_call(p3)
+% jit: user:closer/6  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0<V1
+%                 => inline_compare(int_fast_path)
+% jit: user:cols/6  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0>=V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   pixel(V0,V1,V2,V3,V8)
+%                 => direct_call(p10)
+%   clause 1   V7 is V4+V8
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   V6 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   cols(V6,V1,V2,V3,V7,V5)
+%                 => direct_call(p9)
+% jit: user:data/1  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+% jit: user:dim/3  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   V1 is V0//4
+%                 => inline_is(int_fast_path,unified)
+% jit: user:floor_shade/8  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V9 is V1+V0*V3//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V10 is V2+V0*V5//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V19 is(V9 div 1024+V10 div 1024)mod 2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   tile(V19,V14)
+%                 => direct_call(p27)
+%   clause 0   light(V16,V17,V18)
+%                 => direct_call(p4)
+%   clause 0   spheres(V15)
+%                 => direct_call(p28)
+%   clause 0   shadowed(V15,V9,1,V10,V16,V17,V18,V13)
+%                 => direct_call(p18)
+%   clause 0   dim(V13,V14,V12)
+%                 => direct_call(p25)
+%   clause 0   V11 is-V4
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   mirror(V6,300,V9,1,V10,V3,V11,V5,V12,V8)
+%                 => direct_call(p8)
+%   clause 0   V7 is V8*9000//(9000+V0)
+%                 => inline_is(int_fast_path,unified)
+% jit: user:floor_t/3  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 0   V1< -2
+%                 => inline_compare(int_fast_path)
+%   clause 0   V0>8
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2 is V0*1024// -V1
+%                 => inline_is(int_fast_path,unified)
+%   clause 1   inf(V2)
+%                 => direct_call(p26)
+% jit: user:front/2  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0>16
+%                 => inline_compare(int_fast_path)
+%   clause 1   inf(V0)
+%                 => direct_call(p26)
+% jit: user:inf/1  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:isqrt/2  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0<2
+%                 => inline_compare(int_fast_path)
+%   clause 1   V2 is(1024+V1//1024)//2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   newton(V1,V2,V0)
+%                 => direct_call(p24)
+% jit: user:level/2  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0>=1024
+%                 => inline_compare(int_fast_path)
+%   clause 1   V0=<0
+%                 => inline_compare(int_fast_path)
+%   clause 2   V0 is V1*10//1024
+%                 => inline_is(int_fast_path,unified)
+% jit: user:light/3  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:lit/9  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0=<0
+%                 => inline_compare(int_fast_path)
+%   clause 1   shadowed(V1,V2,V3,V4,V5,V6,V7,V9)
+%                 => direct_call(p18)
+%   clause 1   unshadowed(V9,V0,V8)
+%                 => direct_call(p2)
+% jit: user:mirror/10  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 2   V11 is V0-1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   trace(V2,V3,V4,V5,V6,V7,V11,V10)
+%                 => direct_call(p12)
+%   clause 2   V9 is(V8*(1024-V1)+V10*V1)//1024
+%                 => inline_is(int_fast_path,unified)
+% jit: user:nearest/11  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
+%   clause 1   sphere_t(V1,V2,V3,V4,V5,V6,V7,V14)
+%                 => direct_call(p14)
+%   clause 1   closer(V14,V8,V1,V9,V12,V13)
+%                 => direct_call(p32)
+%   clause 1   nearest(V0,V2,V3,V4,V5,V6,V7,V12,V13,V10,V11)
+%                 => direct_call(p0)
+% jit: user:newton/3  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V3 is(V1+V0//V1)//2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   newton_(V3,V1,V0,V2)
+%                 => direct_call(p5)
+% jit: user:newton_/4  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0>=V1
+%                 => inline_compare(int_fast_path)
+%   clause 1   newton(V2,V0,V3)
+%                 => direct_call(p24)
+% jit: user:normalize/6  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V7 is V0*V0+V1*V1+V2*V2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   isqrt(V7,V6)
+%                 => direct_call(p33)
+%   clause 0   V3 is V0*1024//V6
+%                 => inline_is(int_fast_path,unified)
+%   clause 0   V4 is V1*1024//V6
+%                 => inline_is(int_fast_path,unified)
+%   clause 0   V5 is V2*1024//V6
+%                 => inline_is(int_fast_path,unified)
+% jit: user:pixel/5  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V9 is(2*V0-V2)*1024//(2*V3)
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V10 is(V3-2*V1)*1024//V3-420
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   normalize(V9,V10,1536,V6,V7,V8)
+%                 => direct_call(p19)
+%   clause 0   trace(0,1500,-2900,V6,V7,V8,2,V5)
+%                 => direct_call(p12)
+%   clause 0   level(V5,V4)
+%                 => direct_call(p17)
+% jit: user:ray_show/0  (batch 9917f2352e59)
+%   entry      => no_indexing  -- arity 0
+%   clause 0   data(img(V0,V1))
+%                 => direct_call(p30)
+%   clause 0   show_rows(0,V0,V1)
+%                 => direct_call(p13)
+% jit: user:root/3  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 0   V0<0
+%                 => inline_compare(int_fast_path)
+%   clause 0   inf(V2)
+%                 => direct_call(p26)
+%   clause 1   V5 is V0*1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   isqrt(V5,V4)
+%                 => direct_call(p33)
+%   clause 1   V3 is-V1-V4
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   front(V3,V2)
+%                 => direct_call(p20)
+% jit: user:rows/5  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0>=V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   cols(0,V0,V1,V2,V3,V6)
+%                 => direct_call(p9)
+%   clause 1   V5 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   rows(V5,V1,V2,V6,V4)
+%                 => direct_call(p3)
+% jit: user:shade/11  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   inf(V11)
+%                 => direct_call(p26)
+%   clause 0   V1>=V11
+%                 => inline_compare(int_fast_path)
+%   clause 0   V2>=V11
+%                 => inline_compare(int_fast_path)
+%   clause 0   V10 is V7//5
+%                 => inline_is(int_fast_path,unified)
+%   clause 1   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 1   V1<V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   sphere_shade(V0,V1,V3,V4,V5,V6,V7,V8,V9,V10)
+%                 => direct_call(p29)
+%   clause 2   floor_shade(V2,V3,V5,V6,V7,V8,V9,V10)
+%                 => direct_call(p16)
+% jit: user:shadowed/8  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
+%   clause 1   sphere_t(V1,V2,V3,V4,V5,V6,V7,V9)
+%                 => direct_call(p14)
+%   clause 1   shadowed_(V9,V0,V2,V3,V4,V5,V6,V7,V8)
+%                 => direct_call(p22)
+% jit: user:shadowed_/9  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   inf(V8)
+%                 => direct_call(p26)
+%   clause 0   V0<V8
+%                 => inline_compare(int_fast_path)
+%   clause 1   shadowed(V1,V2,V3,V4,V5,V6,V7,V8)
+%                 => direct_call(p18)
+% jit: user:show_cols/4  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 0   V0>=V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   pixel(V0,V1,V2,V3,V6)
+%                 => direct_call(p10)
+%   clause 1   sub_atom(' .:-=+*#%@',V6,1,V7,V5)
+%                 => generic_call
+%   clause 1   put_char(V5)
+%                 => positional_det(plDx__put_char_1)
+%   clause 1   V4 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   show_cols(V4,V1,V2,V3)
+%                 => direct_call(p31)
+% jit: user:show_rows/3  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   => guard  -- integer tests, then !: committed without a choicepoint
+%   clause 0   V0>=V2
+%                 => inline_compare(int_fast_path)
+%   clause 1   show_cols(0,V0,V1,V2)
+%                 => direct_call(p31)
+%   clause 1   nl
+%                 => positional_det(plDx__nl_0)
+%   clause 1   V3 is V0+1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 1   show_rows(V3,V1,V2)
+%                 => direct_call(p13)
+% jit: user:specular/3  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   V0=<0
+%                 => inline_compare(int_fast_path)
+%   clause 1   V1=<0
+%                 => inline_compare(int_fast_path)
+%   clause 2   V6 is V0*V0//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V5 is V6*V6//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V4 is V5*V5//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V3 is V4*V4//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 2   V2 is V3*V3//1024
+%                 => inline_is(int_fast_path,unified)
+% jit: user:sphere_shade/10  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   V36 is V6+V5*V9//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V35 is V7+V5*V10//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V34 is V8+V5*V11//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V31 is(V36-V0)*1024//V3
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V30 is(V35-V1)*1024//V3
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V28 is(V34-V2)*1024//V3
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V16 is V36+V31//64
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V17 is V35+V30//64
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V18 is V34+V28//64
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   light(V27,V26,V25)
+%                 => direct_call(p4)
+%   clause 0   V32 is(V31*V27+V30*V26+V28*V25)//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   spheres(V33)
+%                 => direct_call(p28)
+%   clause 0   lit(V32,V33,V16,V17,V18,V27,V26,V25,V23)
+%                 => direct_call(p7)
+%   clause 0   V29 is(V9*V31+V10*V30+V11*V28)//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V19 is V9-2*V29*V31//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V20 is V10-2*V29*V30//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V21 is V11-2*V29*V28//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V24 is(V19*V27+V20*V26+V21*V25)//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   specular(V24,V23,V14)
+%                 => direct_call(p23)
+%   clause 0   V22 is 120+V23*760//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   mirror(V12,V4,V16,V17,V18,V19,V20,V21,V22,V15)
+%                 => direct_call(p8)
+%   clause 0   V13 is V15+V14
+%                 => inline_is(int_fast_path,unified)
+% jit: user:sphere_t/8  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   V17 is V5-V0
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V16 is V6-V1
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V15 is V7-V2
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V13 is(V17*V8+V16*V9+V15*V10)//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V14 is(V17*V17+V16*V16+V15*V15-V3*V3)//1024
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   V12 is V13*V13//1024-V14
+%                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
+%   clause 0   root(V12,V13,V11)
+%                 => direct_call(p6)
+% jit: user:spheres/1  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
+% jit: user:tile/2  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out
+% jit: user:trace/8  (batch 9917f2352e59)
+%   entry      => no_indexing  -- every first argument has the same candidates
+%   clause 0   spheres(V11)
+%                 => direct_call(p28)
+%   clause 0   inf(V12)
+%                 => direct_call(p26)
+%   clause 0   nearest(V11,V0,V1,V2,V3,V4,V5,V12,none,V9,V8)
+%                 => direct_call(p0)
+%   clause 0   floor_t(V1,V4,V10)
+%                 => direct_call(p21)
+%   clause 0   shade(V8,V9,V10,V0,V1,V2,V3,V4,V5,V6,V7)
+%                 => direct_call(p1)
+% jit: user:unshadowed/3  (batch 9917f2352e59)
+%   entry      => first_arg_indexing
+%   clause 0   => first_arg_known  -- index matched the first argument: its step left out
+%   clause 1   => first_arg_known  -- index matched the first argument: its step left out

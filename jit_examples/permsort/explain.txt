@@ -1,4 +1,4 @@
-% jit: user:benchmark/2  (batch 10536398ddac)
+% jit: user:benchmark/2  (batch 40744db401af)
 %   entry      => first_arg_indexing
 %   clause 0   perm(V1,V0)
 %                 => direct_call(p1)
@@ -10,9 +10,9 @@
 %                 => direct_call(p4)
 %   clause 1   perm(V1,V0)
 %                 => direct_call(p1)
-% jit: user:data/1  (batch 10536398ddac)
+% jit: user:data/1  (batch 40744db401af)
 %   entry      => first_arg_indexing
-% jit: user:fsorted/1  (batch 10536398ddac)
+% jit: user:fsorted/1  (batch 40744db401af)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref
@@ -21,18 +21,18 @@
 %                 => generic_call
 %   clause 2   fsorted([V1|V0])
 %                 => direct_call(p4)
-% jit: user:perm/2  (batch 10536398ddac)
+% jit: user:perm/2  (batch 40744db401af)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   sel(V1,V2,V3)
 %                 => direct_call(p3)
 %   clause 1   perm(V3,V0)
 %                 => direct_call(p1)
-% jit: user:sel/3  (batch 10536398ddac)
+% jit: user:sel/3  (batch 40744db401af)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   sel(V0,V1,V3)
 %                 => direct_call(p3)
-% jit: user:sorted/1  (batch 10536398ddac)
+% jit: user:sorted/1  (batch 40744db401af)
 %   entry      => first_arg_indexing
 %   clause 0   => first_arg_known  -- index matched the first argument: its step left out
 %   clause 1   => first_arg_known  -- index matched [_|_]: head and tail passed, no deref

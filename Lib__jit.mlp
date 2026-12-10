@@ -1354,7 +1354,7 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
          Some (Printf.sprintf "(match %s %s %s with r -> r | exception Jit.Not_int -> %s)"
                  (Stdlib.List.assoc op cmp_ops) x y general, false)
       | _ -> Some (general, false))
-  | _ when builtin && semidet_entry sm (f,a) <> None ->
+  | _ when semidet_entry sm (f,a) <> None ->       (* built-ins, and OCaml-implemented library predicates *)
      let ctx_s = Printf.sprintf "(ctx_in %s ctx)" (mod_var g sm.name) in
      let built = call_args g var sm (f,a) args in
      (match positional sm (f,a) with

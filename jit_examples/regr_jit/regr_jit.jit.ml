@@ -2897,8 +2897,8 @@ and p30_c0_body v0 (ctx:pl_context) cc alt =
       (if pl_unify v0 (`Int (Z.of_int (2)) : plTerm) ctx alt then cc alt else plFail alt))) alt in (* jit: V0=1 => inline_unify *)
       (if pl_unify v0 (`Int (Z.of_int (1)) : plTerm) ctx alt then cc alt else plFail alt))
 
-let () = Jit.register "22e09d0911a99cfb5ebe823ec98171a9" (fun () ->
-  let batch = "22e09d0911a99cfb5ebe823ec98171a9" in
+let () = Jit.register "41d6e3319985922a4a33b120f2f28375" (fun () ->
+  let batch = "41d6e3319985922a4a33b120f2f28375" in
   Jit.install batch "user" "deep" 2 (fun args ctx cc alt -> p0 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "arith2" 2 (fun args ctx cc alt -> p1 args.(0) args.(1) ctx cc alt);
   Jit.install batch "user" "app" 3 (fun args ctx cc alt -> p2 args.(0) args.(1) args.(2) ctx cc alt);

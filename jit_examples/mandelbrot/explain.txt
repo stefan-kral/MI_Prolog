@@ -1,8 +1,8 @@
-% jit: user:benchmark/2  (batch 86713a5f5343)
+% jit: user:benchmark/2  (batch 2af5aa2a78f7)
 %   entry      => first_arg_indexing
 %   clause 0   rows(0,V2,V1,V2,V3,0,V0)
 %                 => direct_call(p0)
-% jit: user:cols/7  (batch 86713a5f5343)
+% jit: user:cols/7  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   V10 is -8602+12288*V0//V2
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -14,9 +14,9 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   cols(V7,V1,V2,V3,V4,V8,V6)
 %                 => direct_call(p2)
-% jit: user:data/1  (batch 86713a5f5343)
+% jit: user:data/1  (batch 2af5aa2a78f7)
 %   entry      => first_arg_indexing
-% jit: user:iter/7  (batch 86713a5f5343)
+% jit: user:iter/7  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   ->
 %                 => sync_ite(test)  -- semidet condition: no choicepoint
@@ -34,13 +34,13 @@
 %                 => inline_is(int_fast_path,unified)
 %   clause 1   iter(V7,V8,V2,V3,V9,V5,V6)
 %                 => direct_call(p4)
-% jit: user:mandel_show/0  (batch 86713a5f5343)
+% jit: user:mandel_show/0  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- arity 0
 %   clause 0   data(grid(V1,V0,V2))
 %                 => direct_call(p6)
 %   clause 0   show_rows(0,V0,V1,V2)
 %                 => direct_call(p3)
-% jit: user:rows/7  (batch 86713a5f5343)
+% jit: user:rows/7  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   V9 is -4915+9830*V0//V3
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -50,13 +50,13 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   rows(V7,V1,V2,V3,V4,V8,V6)
 %                 => direct_call(p0)
-% jit: user:shade/3  (batch 86713a5f5343)
+% jit: user:shade/3  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   V3 is min(V0//2,9)
 %                 => inline_is(general,let_bound)  -- result is a first occurrence
 %   clause 1   sub_atom(' .:-=+*#%$',V3,1,V4,V2)
 %                 => generic_call
-% jit: user:show_cols/4  (batch 86713a5f5343)
+% jit: user:show_cols/4  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   V7 is -8602+12288*V0//V1
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
@@ -70,7 +70,7 @@
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
 %   clause 1   show_cols(V4,V1,V2,V3)
 %                 => direct_call(p8)
-% jit: user:show_rows/4  (batch 86713a5f5343)
+% jit: user:show_rows/4  (batch 2af5aa2a78f7)
 %   entry      => no_indexing  -- every first argument has the same candidates
 %   clause 1   V5 is -4915+9830*V0//V1
 %                 => inline_is(int_fast_path,let_bound)  -- result is a first occurrence
