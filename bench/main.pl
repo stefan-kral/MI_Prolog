@@ -22,6 +22,7 @@
 (:-[prover],bench(10000)).
 (:-[qsort],bench(100000)).
 (:-[queens],bench(10000)).
+(:-[raytrace],bench(100)).
 (:-[query],bench(100000)).
 (:-[reducer],bench(500)).
 (:-[sendmore],bench(500)).
