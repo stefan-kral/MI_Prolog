@@ -22,9 +22,8 @@
 :- A in 1..3, B in 1..3, A+B #= 4, copy_term(A-B, _C, _R).
 
 % all_distinct: no over-pruning. The get_assoc bug collapsed [A,B] ins 1..2 to
-% A=1,B=2 at post time; so BOTH assignments must stay reachable. (findall OVER
-% all_distinct is a separate, still-open bug -- regr tests avoid it, forcing
-% values instead.)
+% A=1,B=2 at post time; so BOTH assignments must stay reachable. (findall over
+% all_distinct is covered by regr_clpz_all_distinct.pl since f446925.)
 :- [A1,B1] ins 1..2, all_distinct([A1,B1]), A1 #= 1, label([A1,B1]), B1 == 2.
 :- [A2,B2] ins 1..2, all_distinct([A2,B2]), A2 #= 2, label([A2,B2]), B2 == 1.
 % all_distinct + labeling yields a valid distinct assignment

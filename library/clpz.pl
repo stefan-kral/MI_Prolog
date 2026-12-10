@@ -1660,7 +1660,8 @@ domain_removeX(L0-U0, X, D) :- %5domain_remove_(L0,U0, X, D).
        )
     ;  L0 == inf,
        (  U0 == X -> z_pred(U0,U1), D = inf-U1
-       ;  U0 >  X -> z_succ(X,L1), z_pred(X,U1), D = split(X, inf-U1, L1-U0)
+       ;  ( U0 == sup ; U0 > X ) ->     % inf..sup: no `>` on sup
+          z_succ(X,L1), z_pred(X,U1), D = split(X, inf-U1, L1-U0)
        )
     ).
 domain_removeX(split(S, Left0, Right0), X, D) :-
@@ -2787,14 +2788,38 @@ tighten(max, E, V) :- E #> V.
 % Like all_distinct/1, but with weaker propagation.
 
 all_different(Ls) :-
-    Ls ins inf..sup,
         fd_must_be_list(Ls, all_different(Ls)-1),
         maplist(fd_variable, Ls),
-%        Orig = original_goal(_, all_different(Ls)),
-        (  maplist(var, Ls)
-        -> true
-        ;  throw(nyi__all_different__handle_nonvars_upfront)
-        ),
+        Ls ins inf..sup,
+        all_different_(Ls).
+
+% Integers in the list: pairwise distinct, removed from every variable's
+% domain; that may bind further variables, so repeat on the rest.
+all_different_(Ls) :-
+        ints_vars(Ls, Ns, Vs),
+        (  Ns == []
+        -> all_different_vars(Vs)
+        ;  sort(Ns, Ns1),
+           length(Ns, L), length(Ns1, L),
+           vars_neq_nums(Vs, Ns1),
+           all_different_(Vs)
+        ).
+
+ints_vars([], [], []).
+ints_vars([X|Xs], Ns, Vs) :-
+        (  var(X) -> Vs = [X|Vs1], ints_vars(Xs, Ns, Vs1)
+        ;  Ns = [X|Ns1], ints_vars(Xs, Ns1, Vs)
+        ).
+
+vars_neq_nums([], _).
+vars_neq_nums([V|Vs], Ns) :-
+        neq_nums(Ns, V),
+        vars_neq_nums(Vs, Ns).
+
+neq_nums([], _).
+neq_nums([N|Ns], V) :- V #\= N, neq_nums(Ns, V).
+
+all_different_vars(Ls) :-
         map_to_aux_repr(Ls,Triples),
         create_mutable(Triples,SharedState),
         fire_up_all_different_propagators(Triples,SharedState),
@@ -2946,9 +2971,16 @@ abs(N, A) :- A is abs(N).
 
 divide(D, N, R) :- R is N // D.
 
+% A variable may already be bound when its propagator is made (e.g. by the
+% multiples/3 constraints posted just before scalar_product_eq); failing here
+% made make_propagator/2 fall back to a non-mutable propagator that has no
+% run_propagator/3 clause, so the constraint failed.  The users
+% (coeffs_variables_const_vm/6, neq_num_vm_q/4) test nonvar(V) first.
 var_varstate(V,V-M) :-
-    var(V),
-    fd_getD(V,M).
+    (  var(V)
+    -> fd_getD(V,M)
+    ;  M = V
+    ).
 %    get_atts(V, clpz(M)).
 
 
@@ -3354,8 +3386,9 @@ propagator_init_trigger(Vs, P) -->
         [p(Prop)],
         { make_propagator(P, Prop),
           maplist(prop_init(Prop), Vs),
-          variables_same_queue(Vs),
-          trigger_once(Prop) }.
+          variables_same_queue(Vs, Q),
+          trigger_prop(Prop, Q),
+          do_queue(Q) }.
 
 %mpropagator_init_trigger(Vs, P) :-
 %    create_mutable(P, MProp),
@@ -3365,8 +3398,11 @@ propagator_init_trigger(Vs, P) -->
 %    trigger_once(Prop).
 
 
-variables_same_queue(Vs0) :-
-%    write(variables_same_queue(Vs0)),nl,halt,
+% variables_same_queue(+Vs, -Q): one fresh queue Q for all variables in Vs,
+% holding everything that was pending in their queues.  The caller must run
+% do_queue(Q): the pending propagators are in state `queued', so nothing
+% else will ever schedule them again (they were lost when Q was dropped).
+variables_same_queue(Vs0, Q) :-
     include(var, Vs0, Vs),
     new_queue(Q),
     maplist(variable_queue, Vs, Qs),
@@ -4569,9 +4605,28 @@ drep_to_domain(DR, D) :-
         merge_intervals(Is0, Is1),
         intervals_to_domain(Is1, D).
 
+% Bounds are plain integers, inf and sup (not n(N) as in the original), so
+% keysort/2 puts an `inf-U` interval (atom key) after all integer keys; it
+% must come first.
 merge_intervals(Is0, Is) :-
         keysort(Is0, Is1),
-        merge_overlapping(Is1, Is).
+        inf_keys_first(Is1, Is2),
+        merge_overlapping(Is2, Is).
+
+inf_keys_first(Is0, Is) :-
+        finite_prefix(Is0, Fins, Infs),
+        (   Infs == [] -> Is = Is0
+        ;   append_intervals(Infs, Fins, Is)
+        ).
+
+finite_prefix([], [], []).
+finite_prefix([I|Is], Fins, Infs) :-
+        (   I = inf-_ -> Fins = [], Infs = [I|Is]
+        ;   Fins = [I|Fins1], finite_prefix(Is, Fins1, Infs)
+        ).
+
+append_intervals([], Ys, Ys).
+append_intervals([X|Xs], Ys, [X|Zs]) :- append_intervals(Xs, Ys, Zs).
 
 merge_overlapping([], []).
 merge_overlapping([A-B0|ABs0], [A-B|ABs]) :-
@@ -5654,7 +5709,7 @@ run_propagator(rel_tuple(R,Tuple), MState, Q) :-
     var(R),
     get_atts(R, clpz_relation(Relation)),
     (  ground(Tuple)
-    -> kill(MState), { memberchk(Tuple, Relation) }
+    -> kill(MState), memberchk(Tuple, Relation)   % was { ... } (DCG leftover)
     ;  relation_unifiable(Relation, Tuple, Us, false, Changed),
        Us = [_|_],
        (  Tuple = [First,Second], ( ground(First) ; ground(Second) )
@@ -5786,7 +5841,7 @@ run_propagator(x_neq_y_plus_z(X,Y,Z), MState, Q) :-
 %       -> kill(MState), neq(X, Z, Q)
        ;  true
        )
-    ;  Z = 0
+    ;  Z == 0      % was Z = 0: bound a free Z to 0
     -> kill(MState), clpz_neq(X, Y)
 %    -> kill(MState), neq(X, Y, Q)
     ;  true
@@ -6376,22 +6431,23 @@ run_propagator(pmod(X,Y,Z), MState, Q) :-
                 )
             )
         ;   X == Y -> kill(MState), Z = 0
-        ;   fd_get(X, XD, XPs),
-              fd_get(Y, YD, _),
-              fd_get(Z, ZD, ZPs),
-            (   domain_infimum(XD, XMin), integer(XMin), XMin >= 0,
-                  domain_infimum(YD, YMin), integer(YMin), YMin > 0 ->
-                domain_remove_smaller_than(ZD, 0, ZD1)
+        ;   fd_get(Y, YD, _),
+            fd_get(Z, ZD, ZPs) ->   % Z may be an integer already
+            % Y > 0: Z in 0..Y-1;  Y < 0: Z in Y+1..0  (was: -(YMax-1)..YMax-1,
+            % which lost e.g. -2 mod -4 = -2 for Y in -4..2)
+            (   domain_supremum(YD, YMax), integer(YMax) ->
+                (   YMax > 0 -> ZMax is YMax - 1 ; ZMax = 0 ),
+                domain_remove_greater_than(ZD, ZMax, ZD1)
             ;   ZD1 = ZD
             ),
-            (   domain_supremum(YD, YMax), integer(YMax), YMax > 0 ->
-                Max is YMax - 1, Min is -Max,
-                  domain_remove_smaller_than(ZD1, Min, ZD2),
-                  domain_remove_greater_than(ZD2, Max, ZD3)
+            (   domain_infimum(YD, YMin), integer(YMin) ->
+                (   YMin < 0 -> ZMin is YMin + 1 ; ZMin = 0 ),
+                domain_remove_smaller_than(ZD1, ZMin, ZD3)
             ;   ZD3 = ZD1
             ),
             fd_put_q(Z, ZD3, ZPs, Q)
             % TODO: propagate more
+        ;   true
         ).
 
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -6499,7 +6555,7 @@ run_propagator(pmax(X,Y,Z), MState, Q) :-
        ;  fd_get(Y, _, YInf, YSup, _),
           (  YInf cis_gt X -> queue_goal(Z = Y, Q)
           ;  YSup cis_lt X -> queue_goal(Z = X, Q)
-          ;  YSup = M
+          ;  YSup = M, integer(M)
           -> fd_get(Z, ZD, ZPs),
              domain_remove_greater_than(ZD, M, ZD1),
              fd_put_q(Z, ZD1, ZPs, Q)
@@ -6512,7 +6568,7 @@ run_propagator(pmax(X,Y,Z), MState, Q) :-
        fd_get(Y, _, YInf, YSup, _),
        (  YInf cis_gt YSup -> kill(MState), queue_goal(Z = Y, Q)
        ;  YSup cis_lt XInf -> kill(MState), queue_goal(Z = X, Q)
-       ;  M cis max(XSup, YSup)
+       ;  M cis max(XSup, YSup), integer(M)   % original: n(M) cis ...
        -> domain_remove_greater_than(ZD, M, ZD1),
           fd_put_q(Z, ZD1, ZPs, Q)
        ;  true
@@ -6545,7 +6601,7 @@ run_propagator(pmin(X,Y,Z), MState, Q) :-
        fd_get(Y, _, YInf, YSup, _),
        (  YSup cis_lt YInf -> kill(MState), Z = Y
        ;  YInf cis_gt XSup -> kill(MState), Z = X
-       ;  M cis min(XInf, YInf)
+       ;  M cis min(XInf, YInf), integer(M)   % original: n(M) cis ...
        -> domain_remove_smaller_than(ZD, M, ZD1),
           fd_put_q(Z, ZD1, ZPs, Q)
        ;  true
@@ -7140,7 +7196,9 @@ domain_to_list(Domain, List) :-
 
 domain_to_listX(split(_,L,R), Xs0, Xs) :- domain_to_listX(R, Xs0, Xs1), domain_to_listX(L, Xs1, Xs).
 domain_to_listX(empty       , Xs , Xs).
-domain_to_listX(F-T         , Xs0, Xs) :- numlist(F, T, Ns), append(Ns, Xs0, Xs).
+domain_to_listX(F-T         , Xs0, Xs) :-   % fails for infinite domains, as
+        integer(F), integer(T),                 % the original's n(F)-n(T) does
+        numlist(F, T, Ns), append(Ns, Xs0, Xs).
 
 
 difference_arcs__s0_s([], [], S, S).
@@ -9110,14 +9168,54 @@ verify_attributes(Var, Other, Gs) :-
        ;  fd_get(Other, OD, OPs),
           domains_intersection(OD, Dom, Dom1),
           append_propagators(Ps, OPs, Ps1),
-          new_queue(Q0),
-          variables_same_queue([Var,Other]),
+          variables_same_queue([Var,Other], Q0),
           fd_put_q(Other,Dom1,Ps1,Q0),
           trigger_props(Ps1,Q0),
-          Gs = [do_queue(Q0)]
+          % runs after Var = Other (MI verifies before binding)
+          Gs = [refresh_cached_attrs(Ps1), do_queue(Q0)]
        )
     ;  Gs = []
     ).
+
+% Mutable propagators cache the attribute mutable of each variable (V-M
+% pairs, prepare_mpropagator/2), all_different/1 caches it in its t(V,M,I)
+% triples.  After Var = Other the cached M of Var is stale: binding through it
+% (assign_value_vm_q/3, unsafe_assign_value_q/4) checked the wrong domain and
+% removed Other's attribute, e.g.  M #= 7 mod A, Z #= A div M, Z #> 5, A = 3
+% gave Z = 3.  Re-read the mutables of all propagators of the merged variable.
+refresh_cached_attrs(fd_props(Gs,Bs,Os)) :-
+    refresh_props(Gs), refresh_props(Bs), refresh_props(Os).
+
+refresh_props([]).
+refresh_props([P|Ps]) :- refresh_prop(P), refresh_props(Ps).
+
+refresh_prop(propagatr(MProp,_)) :-
+    (  mutable(MProp)
+    -> get_mutable(P0, MProp),
+       (  refresh_mprop(P0, P) -> update_mutable(P, MProp) ; true )
+    ;  MProp = pdifferentNU(_,_,MVars)
+    -> get_mutable(Ts0, MVars),
+       refresh_triples(Ts0, Ts),
+       update_mutable(Ts, MVars)
+    ;  true
+    ).
+
+refresh_mprop(pplus6(X,_,Y,_,Z,_), pplus6(X,Xm,Y,Ym,Z,Zm)) :-
+    vm_state(X, Xm), vm_state(Y, Ym), vm_state(Z, Zm).
+refresh_mprop(x_leq_y_plus_c(X-_,Y-_,C), x_leq_y_plus_c(X-Xm,Y-Ym,C)) :-
+    vm_state(X, Xm), vm_state(Y, Ym).
+refresh_mprop(scalar_product_eq(Cs,VMs0,P), scalar_product_eq(Cs,VMs,P)) :-
+    refresh_vms(VMs0, VMs).
+refresh_mprop(pdifferent(VMs0,X,O), pdifferent(VMs,X,O)) :-
+    refresh_vms(VMs0, VMs).
+
+refresh_vms([], []).
+refresh_vms([V-_|VMs0], [V-M|VMs]) :- vm_state(V, M), refresh_vms(VMs0, VMs).
+
+refresh_triples([], []).
+refresh_triples([t(V,_,I)|Ts0], [t(V,M,I)|Ts]) :- vm_state(V, M), refresh_triples(Ts0, Ts).
+
+vm_state(V, M) :- ( var(V) -> fd_getD(V, M) ; M = V ).
 
 append_propagators(fd_props(Gs0,Bs0,Os0), fd_props(Gs1,Bs1,Os1), fd_props(Gs,Bs,Os)) :-
     append(Gs0,Gs1,Gs),
