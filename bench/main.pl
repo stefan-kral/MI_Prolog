@@ -2,6 +2,7 @@
 (:-[boyer],bench(100)).
 (:-[browse],bench(100)).
 (:-[chat_parser2],bench(100)).
+(:-[collatz],bench(10)).
 (:-[chat80],bench(1000)).
 (:-[crypt],bench(10000)).
 (:-[deriv],bench(100000)).
@@ -9,10 +10,12 @@
 (:-[fast_mu],bench(10000)).
 (:-[flatten],bench(100000)).
 (:-[itak],bench(100)).
+(:-[mandelbrot],bench(100)).
 (:-[meta_qsort],bench(5000)).
 (:-[mu],bench(10000)).
 (:-[nreverse],bench(100000)).
 (:-[nreverse_builtin],bench(100000)).
+(:-[permsort],bench(1000)).
 (:-[poly],bench(1000)).
 (:-[primes],bench(10000)).
 (:-[prover],bench(10000)).
