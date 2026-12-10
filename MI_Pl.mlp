@@ -467,6 +467,16 @@ module PredIndHash = struct type t = pl_pred_ind
                      end
 module PredIndHashtbl = Hashtbl.Make(PredIndHash)
 
+(* hash functions without OCaml >= 5.1 (Int.hash, String.hash).  int: a
+   multiplicative mixer in OCaml -- a few instructions, no C call (under
+   OCaml 5 even a noalloc external switches to the C stack); string: the
+   CRC32C atoms already hash with (PlTermHash), word by word including
+   OCaml's padding bytes, so the length is part of it *)
+let [@inline] int_hash (x:int) : int =
+  let h = x * 0x1E3779B97F4A7C15 in                   (* odd, below 2^62 *)
+  (h lxor (h lsr 29)) land max_int
+let [@inline] string_hash (s:string) : int = caml__string_crc32c s
+
 #define X(mOd,tY,hAsH)   module CONCAT(mOd,Hash) = struct type    t = tY           \
                                                           let equal = mOd.equal    \
                                                           let  hash = hAsH         \
@@ -479,8 +489,8 @@ module PredIndHashtbl = Hashtbl.Make(PredIndHash)
                              else begin replace tbl k v; true end \
                          end
 
-  X( Int    , int    , Int.hash    )
-  X( String , string , String.hash )
+  X( Int    , int    , int_hash    )
+  X( String , string , string_hash )
   X( Z      , Z.t    , Z.hash      )
   X( Float  , float  , Float.hash  )
 #undef X
@@ -1658,17 +1668,24 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (* DAG term operations *)
 
 let pl_copy_term ~map x : plTerm =
-  let terms  = Dynarray.create () in
+  (* the copies, by mark: a local array doubled when full (no Dynarray,
+     which needs OCaml >= 5.2) *)
+  let terms  = ref [||] and n_terms = ref 0 in
   let marked = ref [] in
   let mark original copy = marked := original :: !marked;
-                           Dynarray.add_last terms copy;
-                           let index1 = Dynarray.length terms in
-                           plTerm_mark original index1;
+                           if !n_terms = Array.length !terms then begin
+                             let a = Array.make (max 8 (2 * !n_terms)) plNIL in
+                             Array.blit ~src:!terms ~src_pos:0 ~dst:a ~dst_pos:0 ~len:!n_terms;
+                             terms := a
+                           end;
+                           Array.unsafe_set !terms !n_terms copy;
+                           incr n_terms;
+                           plTerm_mark original !n_terms;
                            copy in
   let rec f x =
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
-                                   Dynarray.get terms index0
+                                   Array.unsafe_get !terms index0
     | `Int x       -> `Int x                (* perform actual copy... *)
     | `Nil ()      -> `Nil ()                   (* ...but do not mark *)
     | `Chrs(s,o,l) -> `Chrs(s,o,l)
