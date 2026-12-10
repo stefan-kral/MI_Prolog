@@ -2878,6 +2878,11 @@ let rec flush_wakeups cc alt =
   | []  -> cc alt
   | ws  -> pending_wakeups := [];                        (* drain; re-check after, as
                                                             woken goals may enqueue more *)
+           (* trailed, as enqueue_wakeup: a choicepoint pushed while these were
+              pending (a built-in such as append/3 binds, then pushes its
+              alternatives) gets them back on backtracking -- the bindings that
+              woke them are still there, so they must run again *)
+           entrail (fun () -> pending_wakeups := ws);
            alt |> run_items ws (fun alt -> alt |> flush_wakeups cc)
 and run_items items cc alt =
   match items with
@@ -7750,7 +7755,11 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
                    let rec innerloop cc alt =
                      try  cc alt
                      with CutTo(lvl,ccn,cpn) when lvl >= alt1.depth -> innerloop ccn cpn in
-                   alt1 |> innerloop (pl__call_if_exists ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
+                   (* a module without attribute_goal/2 contributes nothing: fail
+                      to the next one (pl__call_if_exists would go on with nu
+                      unbound -- an instantiation_error in every copy_term/3,
+                      findall/3 of a variable) *)
+                   alt1 |> innerloop (pl__call_if_exists_else_fail ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
                                (* Qualify the attribute_goal result with the
                                   module, but PER CONJUNCT and idempotently: an
                                   attribute_goal/2 that already returns a
