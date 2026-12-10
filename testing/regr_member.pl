@@ -73,7 +73,7 @@ chk(X, L) :- same(member(X, L), ref_member(X, L)).
 :- freeze(X, X \== a), memberchk(X, [a, b, c]), X == b.
 :- X in 2..3, memberchk(X, [1, 2, 3]), X == 2.
 :- X #> 2, memberchk(X, [1, 2, 3, 4]), X == 3.
-% (X #= Y * 2 with memberchk: see testing/xfail_clpz_times.pl -- a clpz bug)
+% (X #= Y * 2 with memberchk: see testing/regr_clpz_times.pl -- a clpz bug, fixed)
 :- findall(X, (X in 0..5, memberchk(X, [9, 8, 4, 2])), L), L == [4].
 
 % errors: none for non-lists (as the textbook definitions)

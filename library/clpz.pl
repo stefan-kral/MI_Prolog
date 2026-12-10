@@ -1306,21 +1306,25 @@ cis_minus(A,B,Minus) :- (  integer(A), integer(B) -> Minus is A-B
 %                     ;  /* A == inf */ Sign = -1
 %                     ).
 
-cis_times(A,B,Times) :- (  integer(A), integer(B) -> Times is A*B
-                        ;  A == sup,   B == sup   -> Times = sup
-                        ;  A == inf,   B == sup   -> Times = inf
-                        ;  A == sup,   B == inf   -> Times = inf
-                        ;  A == 0                 -> Times = 0
-                        ;              B == 0     -> Times = 0
-                        ;  A < 0,      B == inf   -> Times = sup
-                        ;  A > 0,      B == inf   -> Times = inf
-                        ;  A > 0,      B == sup   -> Times = sup
-                        ;  A < 0,      B == sup   -> Times = inf
-                        ;  A == inf,   B < 0      -> Times = sup
-                        ;  A == inf,   B > 0      -> Times = inf
-                        ;  A == sup,   B > 0      -> Times = sup
-                        ;  A == sup,   B < 0      -> Times = inf
-                        ).
+% A bound times a bound.  As the original's cis_times/3 (with n(N) for N):
+% inf*inf = sup*sup = sup, inf*sup = sup*inf = inf, an infinity times 0 is
+% 0, times N =\= 0 an infinity by the sign of N.  (The version before
+% compared inf and sup arithmetically -- A < 0 with A = inf or sup -- and
+% had no case for inf*inf: X #= Y*2, X = 4 raised
+% type_error(evaluable, inf/0); testing/regr_clpz_times.pl.)
+cis_times(A, B, Times) :-
+        (   integer(A) ->
+            (   integer(B) -> Times is A*B
+            ;   cis_times_inf(B, A, Times)
+            )
+        ;   integer(B) -> cis_times_inf(A, B, Times)
+        ;   A == B     -> Times = sup           % inf*inf, sup*sup
+        ;   Times = inf                         % inf*sup, sup*inf
+        ).
+
+% an infinity (inf or sup) times an integer
+cis_times_inf(inf, N, P) :- ( N < 0 -> P = sup ; N > 0 -> P = inf ; P = 0 ).
+cis_times_inf(sup, N, P) :- ( N < 0 -> P = inf ; N > 0 -> P = sup ; P = 0 ).
 
 cis_div(X,Y,Z) :- (  integer(X) -> cis_div_(Y, X, Z)
                   ;  X == sup   -> ( Y cis_geq 0 -> Z = sup ; Z = inf )
