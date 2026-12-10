@@ -13,6 +13,10 @@
 
 :- attribute goals/1.            % goals(ListOfDelayedGoals) -- arity must be 1
 
+% Goal is module-sensitive: a caller's goal runs in the caller's module
+% (freez(X, foo(X)) from user runs user:foo/1), not in freez.
+:- meta_predicate(freez(?, 0)).
+
 % --- public ---------------------------------------------------------------
 
 freez(X, Goal) :-
@@ -40,6 +44,11 @@ verify_attributes(X, Value, Goals) :-
             Goals = []
        ;  Goals = Gs )
     ;  Goals = [] ).
+
+% the delayed goals of X as a goal (copy_term/3, findall/3 residues)
+attribute_goal(X, freez(X, Conj)) :-
+    get_atts(X, goals(Gs)),
+    list_to_conj(Gs, Conj).
 
 % --- helper ----------------------------------------------------------------
 
