@@ -2529,6 +2529,7 @@ let user_module (sm:pl_module) =
   sm.name = "user"
   || (match sm.source with
       | File (path, _) -> not (Stdlib.String.starts_with ~prefix:(Filename.concat mi_path_to_rts "library") path)
+      | Mentioned      -> true             (* created by the user's m:G, typein_module *)
       | AdHoc          -> false)
 
 let wrap_all () =

@@ -757,6 +757,8 @@ and pl_BlockedGoal = { g_goal          : plTerm;
                        g_source_module : pl_module;
                        g_closure       : plNondetPred }
 and pl_module_source = (* Integrated of pl_integrated_module *)
+                     | Mentioned  (* created by a reference (m:G, typein_module) only:
+                                     not loaded -- a library of that name still is *)
                      | AdHoc
                      | File of string (* absolute path *) * float (* modification-time *)
 and pl_export_set = [ `All | `Some of unit PredIndHashtbl.t | `None ]
@@ -1610,9 +1612,15 @@ end = struct
     registry := m :: !registry;
     m
 
-  let find_or_create name = match find name with Some m -> m | None -> create name
-  let ensure name = if find name = None then ignore (create name)
-  let add_library ~source name = let m = create name in m.source <- source; m
+  (* a module created by a reference is `Mentioned': use_module/ensure_loaded
+     still load a library of that name, which then takes the module over *)
+  let mentioned name = let m = create name in m.source <- Mentioned; m
+  let find_or_create name = match find name with Some m -> m | None -> mentioned name
+  let ensure name = if find name = None then ignore (mentioned name)
+  let add_library ~source name =
+    match find name with
+    | Some m when m.source = Mentioned -> m.source <- source; m
+    | _ -> let m = create name in m.source <- source; m
 end
 
 let pl_module__user = Modules.create "user";; (* add/init hook predicates *)
@@ -2611,9 +2619,7 @@ end = struct
     match pl_deref_atom ~me term with
     | #is_var       -> plThrow__error__instantiation_error ~me
     | #is_atom as a -> let name = functor_of_atom a in     (* => looks like `set_module' *)
-                       (match Modules.find name with
-                        | None   -> Modules.create name
-                        | Some m -> m)
+                       Modules.find_or_create name
 
   let resolve_source ~me ~sm (t:plTerm) =
     let rec loop lagged_module_name term =
@@ -6391,7 +6397,9 @@ end = struct
          (* already loaded -- in-engine (AdHoc) or earlier consulted from a
             File: hand back the module WITHOUT re-consulting. *)
          | Some("library", `Atom name)
-              when (match Modules.find name with Some _ -> true | None -> false) ->
+              when (match Modules.find name with
+                    | Some m -> m.source <> Mentioned    (* only referenced: load it *)
+                    | None -> false) ->
             get_option ~me:(pl_writeq_to_string me) (Modules.find name)
          (* a prepackaged (compiled-in) library: run its registration. *)
          | Some("library", `Atom name)
@@ -11719,7 +11727,9 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
         let export_list = getList_of_plList ~me export_list in
         let pred_inds = List.map ~f:(pl_get_predicate_indicator ~me) export_list in
 
-        if None <> Modules.find module_name_string then
+        if (match Modules.find module_name_string with
+            | Some m -> m.source <> Mentioned           (* only referenced: take it over *)
+            | None -> false) then
           failwith (Printf.sprintf "module '%s' is already defined! skipping the rest..." module_name_string)
         else begin
 (*              Printf.printf "!!! got module name '%s'\n" module_name_string;
