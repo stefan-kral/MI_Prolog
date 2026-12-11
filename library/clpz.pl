@@ -2021,6 +2021,269 @@ intervals_to_domain(Is, D) :-
         intervals_to_domain(Tail, Right),
         D = split(Hole, Left, Right).
 
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   NEW DOMAIN REPRESENTATION (in progress, prefix ld_): a domain is a list
+   [L1-U1, L2-U2, ...] of intervals in ascending order, canonical:
+     - Li cis_leq Ui, and L(i+1) > U(i)+1 (disjoint, not adjacent);
+     - inf can only be L1, sup only the last U;
+     - [] is the empty domain.
+   Being canonical, two domains are equal as sets iff they are ==.
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+ld_is_domain([]).
+ld_is_domain([L-U|Is]) :-
+        is_bound(L), is_bound(U), L cis_leq U,
+        ld_is_domain_(Is, U).
+
+ld_is_domain_([], _).
+ld_is_domain_([L-U|Is], U0) :-
+        integer(U0), integer(L), L > U0 + 1,
+        is_bound(U), L cis_leq U,
+        ld_is_domain_(Is, U).
+
+ld_default_domain([inf-sup]).
+
+ld_domain_infimum([L-_|_], L).
+
+ld_domain_supremum([I|Is], S) :- ld_domain_supremum_(Is, I, S).
+ld_domain_supremum_([], _-S, S).
+ld_domain_supremum_([I|Is], _, S) :- ld_domain_supremum_(Is, I, S).
+
+ld_domain_num_elements([], 0).
+ld_domain_num_elements([I|Is], N) :- ld_domain_num_elements_([I|Is], 0, N).
+ld_domain_num_elements_([], N, N).
+ld_domain_num_elements_([L-U|Is], N0, N) :-
+        N1 cis N0 + U - L + 1,
+        ld_domain_num_elements_(Is, N1, N).
+
+ld_domain_singleton([F-F], F).
+
+ld_findom_fininf_removed([L-U|Is], L, Dom) :-
+    (  L < U -> z_succ(L,L1), Dom = [L1-U|Is]
+    ;           Dom = Is
+    ).
+
+ld_findom_finsup_removed([I|Is], X, Dom) :- ld_finsup_removed_(Is, I, X, Dom).
+ld_finsup_removed_([], L-U, U, Dom) :-
+    (  L == U -> Dom = []
+    ;            z_pred(U,U0), Dom = [L-U0]
+    ).
+ld_finsup_removed_([J|Js], I, X, [I|Dom]) :- ld_finsup_removed_(Js, J, X, Dom).
+
+ld_domain_up_element([L-U|Is], E) :-
+    (  between(L, U, E)
+    ;  ld_domain_up_element(Is, E)
+    ).
+
+ld_domain_down_element(Is, E) :- reverse(Is, Rs), ld_domain_down_element_(Rs, E).
+ld_domain_down_element_([L-U|Rs], E) :-
+    (  between1dX(L, U, E)
+    ;  ld_domain_down_element_(Rs, E)
+    ).
+
+ld_domain_contains([L-U|Is], I) :-
+    (  U cis_lt I -> ld_domain_contains(Is, I)
+    ;  L cis_leq I
+    ).
+
+% as the split version: fails for an empty Dom
+ld_domain_subdomain([I|Is], Sub) :- ld_subdomain_(Sub, I, Is).
+ld_subdomain_([], _, _).
+ld_subdomain_([SL-SU|Ss], L-U, Is) :-
+    (  U cis_lt SL -> Is = [I|Is1], ld_subdomain_([SL-SU|Ss], I, Is1)
+    ;  L cis_leq SL, SU cis_leq U, ld_subdomain_(Ss, L-U, Is)
+    ).
+
+ld_domain_remove(Dom0, X, Dom) :-
+    (  ld_domain_removeX(Dom0, X, Dom1)
+    -> Dom = Dom1
+    ;  Dom = Dom0
+    ).
+
+% X integer; fails if X is not in the domain
+ld_domain_removeX([L-U|Is], X, D) :-
+    (  U cis_lt X
+    -> D = [L-U|D1], ld_domain_removeX(Is, X, D1)
+    ;  L cis_leq X,
+       (  X == L -> (  X == U -> D = Is
+                    ;  z_succ(X,L1), D = [L1-U|Is]
+                    )
+       ;  X == U -> z_pred(X,U1), D = [L-U1|Is]
+       ;  z_pred(X,U1), z_succ(X,L1), D = [L-U1,L1-U|Is]
+       )
+    ).
+
+ld_domain_remove_greater_than(Dom0, X, Dom) :-
+    (  ld_domain_remove_greater_thanX(Dom0, X, Dom1)
+    -> Dom1 = Dom
+    ;  Dom0 = Dom
+    ).
+
+% G integer; fails if nothing is removed
+ld_domain_remove_greater_thanX([L-U|Is], G, D) :-
+    (  L cis_gt G -> D = []
+    ;  U cis_gt G -> D = [L-G]
+    ;  Is = [_|_], D = [L-U|D1], ld_domain_remove_greater_thanX(Is, G, D1)
+    ).
+
+ld_domain_remove_smaller_than(Dom0, X, Dom) :-
+    (  ld_domain_remove_smaller_thanX(Dom0, X, Dom1)
+    -> Dom1 = Dom
+    ;  Dom0 = Dom
+    ).
+
+% V integer; fails if nothing is removed
+ld_domain_remove_smaller_thanX([L-U|Is], V, D) :-
+    (  U cis_lt V -> ld_remove_smaller_than_(Is, V, D)
+    ;  L cis_lt V, D = [V-U|Is]
+    ).
+
+ld_remove_smaller_than_([], _, []).
+ld_remove_smaller_than_([L-U|Is], V, D) :-
+    (  U cis_lt V -> ld_remove_smaller_than_(Is, V, D)
+    ;  L cis_lt V -> D = [V-U|Is]
+    ;  D = [L-U|Is]
+    ).
+
+ld_domain_subtract([], _, []).
+ld_domain_subtract([I|Is], Sub, D) :- ld_subtract_(Sub, I, Is, D).
+
+ld_subtract_([], I, Is, [I|Is]).
+ld_subtract_([SL-SU|Ss], L-U, Is, D) :-
+    (  SU cis_lt L -> ld_subtract_(Ss, L-U, Is, D)
+    ;  SL cis_gt U -> D = [L-U|D1], ld_domain_subtract(Is, [SL-SU|Ss], D1)
+    ;  (  SL cis_gt L -> z_pred(SL, SL1), D = [L-SL1|D1]
+       ;  D = D1
+       ),
+       (  SU cis_lt U -> z_succ(SU, SU1), ld_subtract_(Ss, SU1-U, Is, D1)
+       ;  ld_domain_subtract(Is, [SL-SU|Ss], D1)
+       )
+    ).
+
+ld_domain_complement(D, C) :-
+        ld_default_domain(Default),
+        ld_domain_subtract(Default, D, C).
+
+ld_domain_intervals(D, D).
+
+ld_domains_intersection(D1, D2, Intersection) :-
+    ld_domains_intersection_(D1, D2, Intersection),
+    Intersection \== [].
+
+ld_domains_intersection_([], _, []).
+ld_domains_intersection_([I|Is], D2, D) :- ld_intersection_(D2, I, Is, D).
+
+ld_intersection_([], _, _, []).
+ld_intersection_([L2-U2|Js], L1-U1, Is, D) :-
+    (  U1 cis_lt L2 -> ld_domains_intersection_(Is, [L2-U2|Js], D)
+    ;  U2 cis_lt L1 -> ld_intersection_(Js, L1-U1, Is, D)
+    ;  L cis max(L1,L2), U cis min(U1,U2), D = [L-U|D1],
+       (  U1 cis_lt U2 -> ld_domains_intersection_(Is, [L2-U2|Js], D1)
+       ;  ld_intersection_(Js, L1-U1, Is, D1)
+       )
+    ).
+
+ld_domains_union(D1, D2, Union) :-
+        append(D1, D2, Is),
+        merge_intervals(Is, Union).
+
+ld_domain_shift([], _, []).
+ld_domain_shift([L0-U0|Is0], O, [L-U|Is]) :-
+        L cis L0 + O, U cis U0 + O,
+        ld_domain_shift(Is0, O, Is).
+
+% as the split version: fails for the empty domain
+ld_domain_negate_and_shift([I|Is], O, D) :- ld_negate_and_shift_(Is, I, O, [], D).
+ld_negate_and_shift_([], L0-U0, O, D0, [L-U|D0]) :-
+        L cis O-U0, U cis O-L0.
+ld_negate_and_shift_([J|Js], L0-U0, O, D0, D) :-
+        L cis O-U0, U cis O-L0,
+        ld_negate_and_shift_(Js, J, O, [L-U|D0], D).
+
+ld_domain_expand(D0, M, D) :-
+        (   M < 0 ->
+            ld_domain_negate(D0, D1),
+            M1 is abs(M),
+            ld_domain_expand_(D1, M1, D)
+        ;   M =:= 1 -> D = D0
+        ;   ld_domain_expand_(D0, M, D)
+        ).
+
+ld_domain_expand_([], _, []).
+ld_domain_expand_([L0-U0|Is0], M, [L-U|Is]) :-
+        L cis L0*M, U cis U0*M,
+        ld_domain_expand_(Is0, M, Is).
+
+ld_domain_expand_more(D0, M, D) :-
+        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+        ;   D1 = D0, M1 = M
+        ),
+        ld_domain_expand_more_(D1, M1, D).
+
+ld_domain_expand_more_([], _, []).
+ld_domain_expand_more_([From0-To0|Is0], M, [From-To|Is]) :-
+        (   From0 cis_leq 0 ->
+            From cis (From0-1)*M + 1
+        ;   From cis From0*M
+        ),
+        (   To0 cis_lt 0 ->
+            To cis To0*M
+        ;   To cis (To0+1)*M - 1
+        ),
+        ld_domain_expand_more_(Is0, M, Is).
+
+ld_domain_contract(D0, M, D) :-
+        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+        ;   D1 = D0, M1 = M
+        ),
+        ld_contract_map_(D1, M1, Is),
+        merge_intervals(Is, D).
+
+% an interval without a multiple of M (e.g. 11-11, M = 4) yields From > To
+% and is dropped (the split/3 version kept it as a bogus interval)
+ld_contract_map_([], _, []).
+ld_contract_map_([From0-To0|Is0], M, Is) :-
+        (   From0 cis_geq 0 ->
+            From cis (From0 + M - 1) // M
+        ;   From cis From0 // M
+        ),
+        (   To0 cis_geq 0 ->
+            To cis To0 // M
+        ;   To cis (To0 - M + 1) // M
+        ),
+        (   From cis_gt To -> Is = Is1
+        ;   Is = [From-To|Is1]
+        ),
+        ld_contract_map_(Is0, M, Is1).
+
+ld_domain_contract_less(D0, M, D) :-
+        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+        ;   D1 = D0, M1 = M
+        ),
+        ld_contract_less_map_(D1, M1, Is),
+        merge_intervals(Is, D).
+
+ld_contract_less_map_([], _, []).
+ld_contract_less_map_([From0-To0|Is0], M, [From-To|Is]) :-
+        From cis From0 // M, To cis To0 // M,
+        ld_contract_less_map_(Is0, M, Is).
+
+ld_domain_negate(Is, D) :- ld_negate_(Is, [], D).
+ld_negate_([], D, D).
+ld_negate_([L0-U0|Is], D0, D) :-
+        L cis -U0, U cis -L0,
+        ld_negate_(Is, [L-U|D0], D).
+
+ld_list_to_domain(List0, D) :-
+        (   List0 == [] -> D = []
+        ;   sort(List0, List),
+            list_to_disjoint_intervals(List, D)
+        ).
+
+ld_intervals_to_domain(Is, Is).
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %% ?Var in +Domain
