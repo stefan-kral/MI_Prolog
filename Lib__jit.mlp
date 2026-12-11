@@ -573,7 +573,10 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable skip  : (Obj.t * ((int array * int) list)) list;
              mutable calls : (Obj.t * (pl_module * string * int * (int * int) list)) list;
              mutable needs_mask : bool;               (* body binds fm (entry mask) *)
-             mutable dvars : int list; }              (* let-bound (direct) variables *)
+             mutable dvars : int list;                (* let-bound (direct) variables *)
+             (* continuation literals "(fun alt -> BODY)" made by I_And, by
+                physical identity of the string: their BODY *)
+             mutable k_bodies : (string * string) list; }
 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
@@ -1209,7 +1212,22 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   | _ -> reject "unsupported head term"
 
 (* ---- body: CPS expression of type unit, `alt' in scope; k : pl_alt -> unit ---- *)
-let with_k g (k:string) (f : string -> string) =
+(* f go: go is the expression to run after a goal that may have bound
+   attributed variables succeeded -- the woken goals first, then k.  A short
+   literal continuation (fun alt -> B) is inlined: B directly when nothing
+   woke (no closure at all), a closure of B only when something did.  B is
+   then duplicated, so only up to `inline_k_max' characters (keeps the code
+   linear in the clause).  Otherwise k is bound to a name (with_k). *)
+let inline_k_max = 1200
+let rec with_flushed g (k:string) (f : string -> string) =
+  match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
+  | Some (_, b) when Stdlib.String.length b <= inline_k_max ->
+     f (Printf.sprintf "(if !pending_wakeups == [] then (%s)\n      \
+                        else flush_wakeups (fun alt -> %s) alt)" b b)
+  | _ -> with_k g k (fun k ->
+             f (Printf.sprintf "(match !pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k))
+
+and with_k g (k:string) (f : string -> string) =
   if Stdlib.String.length k <= 12 && Stdlib.String.for_all (fun c -> c = '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) k
   then f k
   else let kn = fresh g "kk" in Printf.sprintf "(let %s = %s in %s)" kn k (f kn)
@@ -1452,7 +1470,10 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
                                else raise (CutTo (cp.depth, %s, cp)))" cut k k
   | I_And(x,y) ->
      body g ~var ~cut ~tail:false x
-       (Printf.sprintf "(fun alt ->\n      %s)" (body g ~var ~cut ~tail y k))
+       (let b = body g ~var ~cut ~tail y k in
+        let lit = Printf.sprintf "(fun alt ->\n      %s)" b in
+        g.k_bodies <- (lit, b) :: g.k_bodies;
+        lit)
   | I_IfThenElse(x,y,z) when (match Stdlib.List.assq_opt (Obj.repr i) g.direct with
                               | Some { fp_form = None; fp_direct = _ :: _ } -> true | _ -> false) ->
      let vs = (Option.get (Stdlib.List.assq_opt (Obj.repr i) g.direct)).fp_direct in
@@ -1542,7 +1563,17 @@ and call g ~var ~tail sm (c:is_callable) k =
   let built = lazy (call_args g var sm (f,a) args) in
   let generic ~counted k =
     let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
-    let kk = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
+    (* the continuation runs the goals woken by the call first.  A literal
+       (fun alt -> BODY) becomes ONE self-referential closure that does so
+       itself, instead of a wrapper closure plus BODY's closure: *)
+    let kk = if tail then k
+             else match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
+               | Some (_, b) ->
+                  let kw = fresh g "kw" in
+                  Printf.sprintf "(let rec %s = (fun alt ->\n      \
+                                  if !pending_wakeups == [] || !wakeup_suppressed > 0 then (%s)\n      \
+                                  else flush_wakeups %s alt) in %s)" kw b kw kw
+               | None -> Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
                  (mod_var g sm.name) in
     let target = match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
@@ -1588,16 +1619,16 @@ and call g ~var ~tail sm (c:is_callable) k =
        let n = note (kind1 (if p.pos_det then "positional_det" else "positional") p.pos_name) (with_not_taken "") in
        let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
                                                 (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built))) in
-       with_k g k (fun k ->
-           if p.pos_det then Printf.sprintf "%s(%s %s %s alt; %s)" n p.pos_name args_s ctx_s (then_flushed k)
+       with_flushed g k (fun go ->
+           if p.pos_det then Printf.sprintf "%s(%s %s %s alt; %s)" n p.pos_name args_s ctx_s go
            else Printf.sprintf "%s(if %s then %s else plFail alt)" n
-                  (skip_wrap g ~var c (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)) (then_flushed k))
+                  (skip_wrap g ~var c (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)) go)
     | None ->
        let n = note (kind0 "semidet_array") (with_not_taken (why_array sm (f,a))) in
        let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
-       with_k g k (fun k -> Printf.sprintf "%s(if %s then %s else plFail alt)" n
+       with_flushed g k (fun go -> Printf.sprintf "%s(if %s then %s else plFail alt)" n
                               (skip_wrap g ~var c (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s))
-                              (then_flushed k)) in
+                              go) in
   (* a unifying built-in with exemptions as the last goal: called as semidet
      (the exemptions must not cover the continuation), with the call port *)
   let tail_semidet_with_skip k =
@@ -1626,7 +1657,7 @@ and call g ~var ~tail sm (c:is_callable) k =
              else Printf.sprintf "(if Jit.binds_compound %s || Jit.binds_compound %s then %s else %s)"
                     (build g var args.(0)) (build g var args.(1)) wrapped plain in
      if tail then Printf.sprintf "%s(if %s then %s alt else plFail alt)" n u k
-     else with_k g k (fun k -> Printf.sprintf "%s(if %s then %s else plFail alt)" n u (then_flushed k))
+     else with_flushed g k (fun go -> Printf.sprintf "%s(if %s then %s else plFail alt)" n u go)
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
      let lhs = build g var args.(0) in
@@ -2494,7 +2525,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; dvars = [] } in
+              skip = []; calls = []; needs_mask = false; dvars = []; k_bodies = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
