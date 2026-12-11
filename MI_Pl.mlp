@@ -11728,6 +11728,117 @@ module Lib__xclpz : sig
         pl_unify x u ctx alt && pl_unify d (dom_of_ivs (Stdlib.List.rev_append rrev last)) ctx alt
      | _ -> false);;
 
+  (* ---- all_distinct/1: Régin's filtering, natively ----------------------
+     distinct_prune(+VDs, -Gs): VDs = [V-Dom, ...] (the variables of the
+     constraint with their domains; infinite domains are skipped, as in the
+     Prolog version).  Fails if there is no matching that covers all
+     variables; otherwise Gs = [V-N, ...]: the values N to remove from V,
+     i.e. the edges of the value graph that belong to no maximum matching
+     (J-C. Régin, AAAI-94).  Any maximum matching yields the same Gs. *)
+  let distinct_prune ~me (vds : plTerm) : plTerm =
+    (* left nodes: (variable, values) *)
+    let rec items acc t = match pl_deref t with
+      | `Nil () -> Stdlib.List.rev acc
+      | `Cons(x,tl) -> items (x :: acc) tl
+      | `List(x,xs) -> Stdlib.List.rev_append acc (x :: xs)
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> raise Dom_fail in
+    let vals_of dom =
+      let ivs = dom_ivs ~me dom in
+      if Stdlib.List.exists (fun (l,u) -> (match l, u with `Int _, `Int _ -> false | _ -> true)) ivs
+      then None
+      else Some (Stdlib.List.concat_map (fun (l,u) -> match l, u with
+                   | `Int a, `Int b ->
+                      let rec up z acc = if Z.lt z a then acc else up (Z.pred z) (z :: acc) in
+                      up b []
+                   | _ -> []) ivs) in
+    let left = Stdlib.List.filter_map (fun it -> match pl_deref it with
+        | `Pair(v, dom) -> (match vals_of dom with
+                            | Some vs -> Some (v, vs)
+                            | None -> None)
+        | _ -> raise Dom_fail) (items [] vds) in
+    let n = Stdlib.List.length left in
+    let vars = Stdlib.Array.of_list (Stdlib.List.map fst left) in
+    let index : (Z.t, int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64 in
+    let values = ref [] and m = ref 0 in
+    let adj = Stdlib.Array.of_list (Stdlib.List.map (fun (_, vs) ->
+        Stdlib.Array.of_list (Stdlib.List.map (fun z ->
+            match Stdlib.Hashtbl.find_opt index z with
+            | Some j -> j
+            | None -> let j = !m in Stdlib.Hashtbl.add index z j; values := z :: !values; incr m; j) vs))
+        left) in
+    let m = !m in
+    let value = Stdlib.Array.of_list (Stdlib.List.rev !values) in
+    if n > m then raise Dom_fail;
+    (* maximum matching (augmenting paths) *)
+    let matchL = Stdlib.Array.make n (-1) and matchR = Stdlib.Array.make m (-1) in
+    let seen = Stdlib.Array.make m (-1) in
+    let rec augment stamp i =
+      let a = adj.(i) in
+      let rec loop k =
+        if k >= Stdlib.Array.length a then false
+        else let j = a.(k) in
+             if seen.(j) = stamp then loop (k+1)
+             else begin
+               seen.(j) <- stamp;
+               if matchR.(j) < 0 || augment stamp matchR.(j)
+               then (matchR.(j) <- i; matchL.(i) <- j; true)
+               else loop (k+1)
+             end in
+      loop 0 in
+    for i = 0 to n - 1 do
+      if not (augment i i) then raise Dom_fail
+    done;
+    (* reverse adjacency: right j -> left i over unmatched edges *)
+    let radj = Stdlib.Array.make m [] in
+    for i = n - 1 downto 0 do
+      Stdlib.Array.iter (fun j -> if matchL.(i) <> j then radj.(j) <- i :: radj.(j)) adj.(i)
+    done;
+    (* edges on alternating paths from free values are "used" *)
+    let reachR = Stdlib.Array.make m false and reachL = Stdlib.Array.make n false in
+    let rec from_right j =
+      if not reachR.(j) then begin
+        reachR.(j) <- true;
+        Stdlib.List.iter (fun i -> if not reachL.(i) then (reachL.(i) <- true; from_right matchL.(i))) radj.(j)
+      end in
+    for j = 0 to m - 1 do if matchR.(j) < 0 then from_right j done;
+    (* Tarjan's SCC on G0: left i -> its matched value; value j -> left i (unmatched) *)
+    let nn = n + m in
+    let idx = Stdlib.Array.make nn (-1) and low = Stdlib.Array.make nn 0
+    and onst = Stdlib.Array.make nn false and comp = Stdlib.Array.make nn (-1) in
+    let stack = ref [] and counter = ref 0 and ncomp = ref 0 in
+    let succs v = if v < n then [n + matchL.(v)] else radj.(v - n) in
+    let rec strong v =
+      idx.(v) <- !counter; low.(v) <- !counter; incr counter;
+      stack := v :: !stack; onst.(v) <- true;
+      Stdlib.List.iter (fun w ->
+          if idx.(w) < 0 then (strong w; if low.(w) < low.(v) then low.(v) <- low.(w))
+          else if onst.(w) && idx.(w) < low.(v) then low.(v) <- idx.(w)) (succs v);
+      if low.(v) = idx.(v) then begin
+        let rec pop () = match !stack with
+          | w :: rest -> stack := rest; onst.(w) <- false; comp.(w) <- !ncomp;
+                         if w <> v then pop ()
+          | [] -> () in
+        pop (); incr ncomp
+      end in
+    for v = 0 to nn - 1 do if idx.(v) < 0 then strong v done;
+    (* removals *)
+    let res = ref [] in
+    for i = n - 1 downto 0 do
+      let a = adj.(i) in
+      for k = Stdlib.Array.length a - 1 downto 0 do
+        let j = a.(k) in
+        if matchL.(i) <> j && not reachR.(j) && comp.(i) <> comp.(n + j) then
+          res := (`Pair(vars.(i), (`Int value.(j) : plTerm)) : plTerm) :: !res
+      done
+    done;
+    Stdlib.List.fold_right (fun g r -> pl_Cons g r) !res (plNIL :> plTerm);;
+
+  SemidetPred_2(distinct_prune,vds,gs)
+    (match (try distinct_prune ~me vds with Dom_fail -> plTerm_NULL) with
+     | r when r == plTerm_NULL -> false
+     | r -> pl_unify gs r ctx alt);;
+
   let fn__xdomain_fininf_2_io ~me xdom0 ctx alt : plTerm =
     match fn__xdomain_infimum_2_io ~me xdom0 ctx alt with
     | `Int _ as i -> i

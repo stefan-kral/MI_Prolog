@@ -7680,7 +7680,33 @@ aux__distinct_with_local_attributes(Vars, Result) :-
           local_attributes(Result,Vars),
           true).
 
+% [SK] Régin's filtering is done natively by distinct_prune/2
+% (library(xclpz)); the Prolog version below remains as distinct_pl/1 and
+% aux__distinct_with_local_attributes/2 for testing/clpz_distinct_diff.pl.
 distinct(Vars) :-
+    distinct_vds(Vars, VDs),
+    distinct_prune(VDs, Gs),
+    disable_queue,
+    new_queue(Q),
+    neq_pairs__q(Gs, Q),
+    do_queue(Q),
+    enable_queue.
+
+% V-Dom for the variables of Vars (fd_get/3 as difference_arcs/3 does)
+distinct_vds([], []).
+distinct_vds([V|Vs], VDs) :-
+    (  fd_get(V, Dom, _)
+    -> VDs = [V-Dom|VDs1]
+    ;  VDs = VDs1
+    ),
+    distinct_vds(Vs, VDs1).
+
+neq_pairs__q([], _Q).
+neq_pairs__q([V-N|Gs], Q) :-
+    neq_num_q(V, N, Q),
+    neq_pairs__q(Gs, Q).
+
+distinct_pl(Vars) :-
     aux__distinct_with_local_attributes(Vars, Gs),
 
     %    with_local_attributes(Vars,

@@ -19,7 +19,7 @@ SWI="$(command -v swipl || true)"
 PX="$(command -v "${PROLOG_EX:-prolog-ex}" || true)"
 BENCHES="${*:-examples clpzb}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-SYSTEMS="mi mijit swi scryer px pxn"
+SYSTEMS="${SYSTEMS:-mi mijit swi scryer px pxn}"
 
 # a copy of bench file $1 for system $2: absolute paths, the system's shims
 prepare() {
