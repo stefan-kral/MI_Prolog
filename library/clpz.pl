@@ -1383,8 +1383,12 @@ list_goal_(G, G0, (G0,G)).
 
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   A domain is a finite set of disjoint intervals. Internally, domains
-   are represented as trees. Each node is one of:
+   [SK] A domain is now an ascending list of intervals From-To, see
+   "DOMAIN REPRESENTATION" below.  The former split/3 trees described here
+   remain only as the sd_* predicates for testing/clpz_ldom_diff.pl.
+
+   A domain is a finite set of disjoint intervals. Formerly, domains
+   were represented as trees. Each node is one of:
 
    empty: empty domain.
 
@@ -1403,39 +1407,44 @@ list_goal_(G, G0, (G0,G)).
    Type definition and inspection of domains.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   The former representation (split/3 trees, see below), kept with the
+   prefix sd_ for testing/clpz_ldom_diff.pl only.
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
 check_domain(D) :-
         (   var(D)       -> instantiation_error(D)
         ;   is_domain(D) -> true
         ;   domain_error(clpz_domain, D)
         ).
 
-is_domain(empty).
-is_domain(From-To) :-
+sd_is_domain(empty).
+sd_is_domain(From-To) :-
         is_bound(From), is_bound(To),
         From cis_leq To.
-is_domain(split(S, Left, Right)) :-
+sd_is_domain(split(S, Left, Right)) :-
         integer_si(S),
-        is_domain(Left), is_domain(Right),
-        all_less_than(Left, S),
-        all_greater_than(Right, S).
+        sd_is_domain(Left), sd_is_domain(Right),
+        sd_all_less_than(Left, S),
+        sd_all_greater_than(Right, S).
 
-all_less_than(empty, _).  % this is curious [SK]
-all_less_than(From-To, S) :-
+sd_all_less_than(empty, _).  % this is curious [SK]
+sd_all_less_than(From-To, S) :-
         From cis_lt S, To cis_lt S.
-all_less_than(split(S0,Left,Right), S) :-
+sd_all_less_than(split(S0,Left,Right), S) :-
         S0 < S,
-        all_less_than(Left, S),
-        all_less_than(Right, S).
+        sd_all_less_than(Left, S),
+        sd_all_less_than(Right, S).
 
-all_greater_than(empty, _).  % see above [SK]
-all_greater_than(From-To, S) :-
+sd_all_greater_than(empty, _).  % see above [SK]
+sd_all_greater_than(From-To, S) :-
         From cis_gt S, To cis_gt S.
-all_greater_than(split(S0,Left,Right), S) :-
+sd_all_greater_than(split(S0,Left,Right), S) :-
         S0 > S,
-        all_greater_than(Left,  S),
-        all_greater_than(Right, S).
+        sd_all_greater_than(Left,  S),
+        sd_all_greater_than(Right, S).
 
-default_domain(inf-sup).
+sd_default_domain(inf-sup).
 
 %domain_infimum(X-_, X).
 %domain_infimum(split(_,L,_), X) :- domain_infimum(L, X).
@@ -1479,19 +1488,19 @@ xdomain_supremum(Dom-Sup0, Sup) :-
 % NB: the version that just failed for a singleton L-L (and took the
 % else-branch "Dom = R" in the split/3 clause) relied on the binding X = L
 % surviving the failed if-then-else condition -- an engine bug, now fixed.
-findom_fininf_removed(L-U, L, Dom) :-
+sd_findom_fininf_removed(L-U, L, Dom) :-
     (  L < U -> z_succ(L,L1), Dom = L1-U
     ;           Dom = empty
     ).
-findom_fininf_removed(split(S,L0,R), X, Dom) :-
-    findom_fininf_removed(L0,X,L),
+sd_findom_fininf_removed(split(S,L0,R), X, Dom) :-
+    sd_findom_fininf_removed(L0,X,L),
     (  L == empty
     -> Dom = R
     ;  Dom = split(S,L,R)
     ).
 
 /*
-findom_fininf_removed(L-U, L, Dom) :-
+sd_findom_fininf_removed(L-U, L, Dom) :-
     (  L < U -> z_succ(L,L1), Dom = L1-U
     ;           Dom = empty
     ).
@@ -1500,20 +1509,20 @@ findom_fininf_removed(L-U, L, Dom) :-
 %Dom = L1-U
 %    ).
 
-findom_fininf_removed(split(S,L0,R), X, Dom) :-
-    findom_fininf_removed(L0,X,L),
+sd_findom_fininf_removed(split(S,L0,R), X, Dom) :-
+    sd_findom_fininf_removed(L0,X,L),
     (  L == empty
     -> Dom = R
     ;  Dom = split(S,L,R)
     ).
 */
 
-findom_finsup_removed(L-U, U, Dom) :-
+sd_findom_finsup_removed(L-U, U, Dom) :-
     (  L == U -> Dom = empty
     ;            z_pred(U,U0), /* U0 is U-1, */ Dom = L-U0
     ).
-findom_finsup_removed(split(S,L,R0), X, Dom) :-
-    findom_finsup_removed(R0,X,R),
+sd_findom_finsup_removed(split(S,L,R0), X, Dom) :-
+    sd_findom_finsup_removed(R0,X,R),
     (  R == empty
     -> Dom = L
     ;  Dom = split(S,L,R)
@@ -1571,17 +1580,17 @@ between1d(L, U, N) :- M is U-1, between1d(L, M, N).
 
 % a specialisation of `domain_direction_element/3`
 :- use_module(library(between),[between/3]).
-domain_up_element(From-To,        E) :- between(From, To, E).
-%domain_up_element(From-To,        E) :- between1uX(From, To, E).
-domain_up_element(split(_,D1,D2), E) :- (  domain_up_element(D1, E)
-                                        ;  domain_up_element(D2, E)
+sd_domain_up_element(From-To,        E) :- between(From, To, E).
+%sd_domain_up_element(From-To,        E) :- between1uX(From, To, E).
+sd_domain_up_element(split(_,D1,D2), E) :- (  sd_domain_up_element(D1, E)
+                                        ;  sd_domain_up_element(D2, E)
                                         ).
-%domain_up_element(split(_,D1,_), E) :- domain_up_element(D1, E).
-%domain_up_element(split(_,_,D2), E) :- domain_up_element(D2, E).
+%sd_domain_up_element(split(_,D1,_), E) :- sd_domain_up_element(D1, E).
+%sd_domain_up_element(split(_,_,D2), E) :- sd_domain_up_element(D2, E).
 
-domain_down_element(From-To,       E) :- between1dX(From, To, E).
-domain_down_element(split(_,_,D2), E) :- domain_down_element(D2, E).
-domain_down_element(split(_,D1,_), E) :- domain_down_element(D1, E).
+sd_domain_down_element(From-To,       E) :- between1dX(From, To, E).
+sd_domain_down_element(split(_,_,D2), E) :- sd_domain_down_element(D2, E).
+sd_domain_down_element(split(_,D1,_), E) :- sd_domain_down_element(D1, E).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Test whether domain contains a given integer.
@@ -1589,39 +1598,39 @@ domain_down_element(split(_,D1,_), E) :- domain_down_element(D1, E).
 
 cis_leq3(A,B,C) :- cis_leq(A,B), cis_leq(B,C).
 
-domain_contains(From-To, I) :- cis_leq3(From,I,To).  % WAS: cis_leq n(I), n(I) cis_leq To.
-domain_contains(split(S, Left, Right), I) :-
+sd_domain_contains(From-To, I) :- cis_leq3(From,I,To).  % WAS: cis_leq n(I), n(I) cis_leq To.
+sd_domain_contains(split(S, Left, Right), I) :-
     I \== S,
-    (   I < S -> domain_contains(Left,  I)
-    ;   /* I > S -> */ domain_contains(Right, I)
+    (   I < S -> sd_domain_contains(Left,  I)
+    ;   /* I > S -> */ sd_domain_contains(Right, I)
     ).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Test whether a domain contains another domain.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_subdomain(Dom, Sub) :- domain_subdomain(Dom, Dom, Sub).
+sd_domain_subdomain(Dom, Sub) :- sd_domain_subdomain(Dom, Dom, Sub).
 
-domain_subdomain(_-_, Dom, Sub) :-
-        domain_subdomain_fromto(Sub, Dom).
-domain_subdomain(split(_, _, _), Dom, Sub) :-
-        domain_subdomain_split(Sub, Dom, Sub).
+sd_domain_subdomain(_-_, Dom, Sub) :-
+        sd_domain_subdomain_fromto(Sub, Dom).
+sd_domain_subdomain(split(_, _, _), Dom, Sub) :-
+        sd_domain_subdomain_split(Sub, Dom, Sub).
 
-domain_subdomain_split(empty, _, _).
-domain_subdomain_split(From-To, split(S,Left0,Right0), Sub) :-
-        (  To   cis_lt S -> domain_subdomain(Left0,  Left0,  Sub)
-        ;  From cis_gt S -> domain_subdomain(Right0, Right0, Sub)
+sd_domain_subdomain_split(empty, _, _).
+sd_domain_subdomain_split(From-To, split(S,Left0,Right0), Sub) :-
+        (  To   cis_lt S -> sd_domain_subdomain(Left0,  Left0,  Sub)
+        ;  From cis_gt S -> sd_domain_subdomain(Right0, Right0, Sub)
         ).
-domain_subdomain_split(split(_,Left,Right), Dom, _) :-
-        domain_subdomain(Dom, Dom, Left),
-        domain_subdomain(Dom, Dom, Right).
+sd_domain_subdomain_split(split(_,Left,Right), Dom, _) :-
+        sd_domain_subdomain(Dom, Dom, Left),
+        sd_domain_subdomain(Dom, Dom, Right).
 
-domain_subdomain_fromto(empty, _).
-domain_subdomain_fromto(From-To, From0-To0) :-
+sd_domain_subdomain_fromto(empty, _).
+sd_domain_subdomain_fromto(From-To, From0-To0) :-
         From0 cis_leq From, To0 cis_geq To.
-domain_subdomain_fromto(split(_,Left,Right), Dom) :-
-        domain_subdomain_fromto(Left, Dom),
-        domain_subdomain_fromto(Right, Dom).
+sd_domain_subdomain_fromto(split(_,Left,Right), Dom) :-
+        sd_domain_subdomain_fromto(Left, Dom),
+        sd_domain_subdomain_fromto(Right, Dom).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Remove an integer from a domain. The domain is traversed until an
@@ -1629,8 +1638,8 @@ domain_subdomain_fromto(split(_,Left,Right), Dom) :-
    it is clear that no such interval exists.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_remove(Dom0, X, Dom) :-
-    (  domain_removeX(Dom0, X, Dom1)
+sd_domain_remove(Dom0, X, Dom) :-
+    (  sd_domain_removeX(Dom0, X, Dom1)
     -> Dom = Dom1
     ;  Dom = Dom0
     ).
@@ -1641,7 +1650,7 @@ domain_remove(Dom0, X, Dom) :-
 %:- bb_put(domain_removeX__branch2b,0).
 
 % X must be finite, otherwise plain is/2 arithmetic doesn't work
-domain_removeX(L0-U0, X, D) :- %5domain_remove_(L0,U0, X, D).
+sd_domain_removeX(L0-U0, X, D) :- %5domain_remove_(L0,U0, X, D).
     (  integer(L0)
     -> (  integer(U0)
        -> (  X == L0 -> (  X = U0
@@ -1664,23 +1673,23 @@ domain_removeX(L0-U0, X, D) :- %5domain_remove_(L0,U0, X, D).
           z_succ(X,L1), z_pred(X,U1), D = split(X, inf-U1, L1-U0)
        )
     ).
-domain_removeX(split(S, Left0, Right0), X, D) :-
+sd_domain_removeX(split(S, Left0, Right0), X, D) :-
     X \== S,                            % 
     (  X < S
-    -> domain_removeX(Left0, X, Left1),
+    -> sd_domain_removeX(Left0, X, Left1),
        (  Left1 == empty
        -> D = Right0
        ;  D = split(S, Left1, Right0)
        )
     ;  % X > S,         (implied if `X \== S, \+ X > S`)
-       domain_removeX(Right0, X, Right1),
+       sd_domain_removeX(Right0, X, Right1),
        (  Right1 == empty
        -> D = Left0
        ;  D = split(S, Left0, Right1)
        )
     ).
 
-%?- domain_remove(n(0)-n(5), 3, D).
+%?- sd_domain_remove(n(0)-n(5), 3, D).
 
 %domain_remove_(L0, U0, X, D) :-
 
@@ -1688,54 +1697,54 @@ domain_removeX(split(S, Left0, Right0), X, D) :-
    Remove all elements greater than / less than a constant.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_remove_greater_than(Dom0, X, Dom) :-
-    (  domain_remove_greater_thanX(Dom0, X, Dom1)
+sd_domain_remove_greater_than(Dom0, X, Dom) :-
+    (  sd_domain_remove_greater_thanX(Dom0, X, Dom1)
     -> Dom1 = Dom
     ;  Dom0 = Dom
     ).
 
-domain_remove_greater_thanX(From0-To0, G, D) :-
+sd_domain_remove_greater_thanX(From0-To0, G, D) :-
     (  From0 cis_gt G
     -> D = empty
     ;  To cis min(To0,G),
        To \== To0, % demand change
        D = From0-To
     ).
-domain_remove_greater_thanX(split(S,Left0,Right0), G, D) :-
+sd_domain_remove_greater_thanX(split(S,Left0,Right0), G, D) :-
     (  S =< G
-    -> domain_remove_greater_thanX(Right0, G, Right1), % demand change
+    -> sd_domain_remove_greater_thanX(Right0, G, Right1), % demand change
        (  Right1 == empty
        -> D = Left0
        ;  D = split(S,Left0,Right1)
        )
-    ;  domain_remove_greater_than(Left0, G, D)
-%$    ;  domain_remove_greater_thanX(Left0, G, Left1)
+    ;  sd_domain_remove_greater_than(Left0, G, D)
+%$    ;  sd_domain_remove_greater_thanX(Left0, G, Left1)
 %    -> D = Left1
 %    ;  D = Left0
     ).
 
-domain_remove_smaller_than(Dom0, X, Dom) :-
-    (  domain_remove_smaller_thanX(Dom0, X, Dom1)
+sd_domain_remove_smaller_than(Dom0, X, Dom) :-
+    (  sd_domain_remove_smaller_thanX(Dom0, X, Dom1)
     -> Dom1 = Dom
     ;  Dom0 = Dom
     ).
 
-domain_remove_smaller_thanX(From0-To0, V, D) :-
+sd_domain_remove_smaller_thanX(From0-To0, V, D) :-
     (  To0 cis_lt V
     -> D = empty
     ;  From cis max(From0,V),
        From \== From0, % demand change
        D = From-To0
     ).
-domain_remove_smaller_thanX(split(S,Left0,Right0), V, D) :-
+sd_domain_remove_smaller_thanX(split(S,Left0,Right0), V, D) :-
     (  S >= V
-    -> domain_remove_smaller_thanX(Left0, V, Left),  % demand change
+    -> sd_domain_remove_smaller_thanX(Left0, V, Left),  % demand change
        (  Left == empty
        -> D = Right0
        ;  D = split(S,Left,Right0)
        )
-    ;  domain_remove_smaller_than(Right0, V, D)
-%    ;  domain_remove_smaller_thanX(Right0, V, Right)
+    ;  sd_domain_remove_smaller_than(Right0, V, D)
+%    ;  sd_domain_remove_smaller_thanX(Right0, V, Right)
 %    -> D = Right
 %    ;  D = Right0
     ).
@@ -1745,13 +1754,13 @@ domain_remove_smaller_thanX(split(S,Left0,Right0), V, D) :-
    Remove a whole domain from another domain. (Set difference.)
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_subtract(Dom0, Sub, Dom) :- domain_subtract(Dom0, Dom0, Sub, Dom).
+sd_domain_subtract(Dom0, Sub, Dom) :- sd_domain_subtract(Dom0, Dom0, Sub, Dom).
 
-domain_subtract(empty, _, _, empty).
-domain_subtract(From0-To0, Dom, Sub, D) :-
+sd_domain_subtract(empty, _, _, empty).
+sd_domain_subtract(From0-To0, Dom, Sub, D) :-
         (   Sub == empty -> D = Dom
         ;   Sub = From-To ->
-            (   From == To -> From = X, domain_remove(Dom, X, D)
+            (   From == To -> From = X, sd_domain_remove(Dom, X, D)
             ;   From cis_gt To0 -> D = Dom
             ;   To cis_lt From0 -> D = Dom
             ;   From cis_leq From0 ->
@@ -1768,15 +1777,15 @@ domain_subtract(From0-To0, Dom, Sub, D) :-
                 )
             )
         ;   Sub = split(S, Left, Right) ->
-            (   S cis_gt To0   -> domain_subtract(Dom, Dom, Left,  D)
-            ;   S cis_lt From0 -> domain_subtract(Dom, Dom, Right, D)
-            ;   domain_subtract(Dom, Dom, Left, D1),
-                domain_subtract(D1, D1, Right, D)
+            (   S cis_gt To0   -> sd_domain_subtract(Dom, Dom, Left,  D)
+            ;   S cis_lt From0 -> sd_domain_subtract(Dom, Dom, Right, D)
+            ;   sd_domain_subtract(Dom, Dom, Left, D1),
+                sd_domain_subtract(D1, D1, Right, D)
             )
         ).
-domain_subtract(split(S, Left0, Right0), _, Sub, D) :-
-        domain_subtract(Left0, Left0, Sub, Left),
-        domain_subtract(Right0, Right0, Sub, Right),
+sd_domain_subtract(split(S, Left0, Right0), _, Sub, D) :-
+        sd_domain_subtract(Left0, Left0, Sub, Left),
+        sd_domain_subtract(Right0, Right0, Sub, Right),
         (   Left  == empty -> D = Right
         ;   Right == empty -> D = Left
         ;   D = split(S, Left, Right)
@@ -1786,19 +1795,19 @@ domain_subtract(split(S, Left0, Right0), _, Sub, D) :-
    Complement of a domain
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_complement(D, C) :-
-        default_domain(Default),
-        domain_subtract(Default, D, C).
+sd_domain_complement(D, C) :-
+        sd_default_domain(Default),
+        sd_domain_subtract(Default, D, C).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Convert domain to a list of disjoint intervals From-To.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_intervals(D, Is) :- phrase(domain_intervals(D), Is).
+sd_domain_intervals(D, Is) :- phrase(sd_domain_intervals(D), Is).
 
-domain_intervals(split(_,L,R)) --> domain_intervals(L), domain_intervals(R).
-domain_intervals(empty)        --> [].
-domain_intervals(From-To)      --> [From-To].
+sd_domain_intervals(split(_,L,R)) --> sd_domain_intervals(L), sd_domain_intervals(R).
+sd_domain_intervals(empty)        --> [].
+sd_domain_intervals(From-To)      --> [From-To].
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    To compute the intersection of two domains D1 and D2, we choose D1
@@ -1806,33 +1815,33 @@ domain_intervals(From-To)      --> [From-To].
    far and to which values D2 lets us extend it.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domains_intersection(D1, D2, Intersection) :-
-    domains_intersection_(D1, D2, Intersection),
+sd_domains_intersection(D1, D2, Intersection) :-
+    sd_domains_intersection_(D1, D2, Intersection),
     Intersection \== empty.
 
-domains_intersection_(L0-U0, D2, Dom) :-
-    narrow(D2, L0,U0, Dom).
-domains_intersection_(split(S,Left0,Right0), D2, Dom) :-
-    domains_intersection_(Left0, D2, Left),
+sd_domains_intersection_(L0-U0, D2, Dom) :-
+    sd_narrow(D2, L0,U0, Dom).
+sd_domains_intersection_(split(S,Left0,Right0), D2, Dom) :-
+    sd_domains_intersection_(Left0, D2, Left),
     (  Left == empty
-    -> domains_intersection_(Right0, D2, Dom)
-    ;  domains_intersection_(Right0, D2, Right),
+    -> sd_domains_intersection_(Right0, D2, Dom)
+    ;  sd_domains_intersection_(Right0, D2, Right),
        Right \== empty
     -> Dom = split(S,Left,Right)
     ;  Dom = Left
     ).
 
-narrow(L0-U0, From0,To0, Dom) :-
+sd_narrow(L0-U0, From0,To0, Dom) :-
     From cis max(From0,L0), To cis min(To0,U0),
     (  From cis_gt To
     -> Dom = empty
     ;  Dom = From-To
     ).
-narrow(split(S,Left0,Right0), From0,To0, Dom) :-
-    (  To0   cis_lt S -> narrow(Left0,  From0,To0, Dom)
-    ;  From0 cis_gt S -> narrow(Right0, From0,To0, Dom)
-    ;   narrow(Left0,  From0,To0, Left),
-        narrow(Right0, From0,To0, Right),
+sd_narrow(split(S,Left0,Right0), From0,To0, Dom) :-
+    (  To0   cis_lt S -> sd_narrow(Left0,  From0,To0, Dom)
+    ;  From0 cis_gt S -> sd_narrow(Right0, From0,To0, Dom)
+    ;   sd_narrow(Left0,  From0,To0, Left),
+        sd_narrow(Right0, From0,To0, Right),
         (   Left  == empty -> Dom = Right
         ;   Right == empty -> Dom = Left
         ;   Dom = split(S,Left,Right)
@@ -1844,31 +1853,31 @@ narrow(split(S,Left0,Right0), From0,To0, Dom) :-
    Union of 2 domains.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domains_union(D1, D2, Union) :-     % [SK] $$$
-        domain_intervals(D1, Is1),
-        domain_intervals(D2, Is2),
+sd_domains_union(D1, D2, Union) :-     % [SK] $$$
+        sd_domain_intervals(D1, Is1),
+        sd_domain_intervals(D2, Is2),
         append(Is1, Is2, IsU0),
         merge_intervals(IsU0, IsU1),
-        intervals_to_domain(IsU1, Union).
+        sd_intervals_to_domain(IsU1, Union).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Shift the domain by an offset.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_shift(empty, _, empty).
-domain_shift(From0-To0, O, From-To) :-
+sd_domain_shift(empty, _, empty).
+sd_domain_shift(From0-To0, O, From-To) :-
         From cis From0 + O, To cis To0 + O.
-domain_shift(split(S0, Left0, Right0), O, split(S, Left, Right)) :-
+sd_domain_shift(split(S0, Left0, Right0), O, split(S, Left, Right)) :-
         S is S0 + O,
-        domain_shift(Left0, O, Left),
-        domain_shift(Right0, O, Right).
+        sd_domain_shift(Left0, O, Left),
+        sd_domain_shift(Right0, O, Right).
 
-domain_negate_and_shift(From0-To0, O, From-To) :-
+sd_domain_negate_and_shift(From0-To0, O, From-To) :-
         From cis O-To0, To cis O-From0.
-domain_negate_and_shift(split(S0,Left0,Right0), O, split(S,Left,Right)) :-
+sd_domain_negate_and_shift(split(S0,Left0,Right0), O, split(S,Left,Right)) :-
         S is O - S0,
-        domain_negate_and_shift(Left0,  O, Right),
-        domain_negate_and_shift(Right0, O, Left).
+        sd_domain_negate_and_shift(Left0,  O, Right),
+        sd_domain_negate_and_shift(Right0, O, Left).
 
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1876,23 +1885,23 @@ domain_negate_and_shift(split(S0,Left0,Right0), O, split(S,Left,Right)) :-
    multiplied by a constant multiplier.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_expand(D0, M, D) :-
+sd_domain_expand(D0, M, D) :-
         (   M < 0 ->
-            domain_negate(D0, D1),
+            sd_domain_negate(D0, D1),
             M1 is abs(M),
-            domain_expand_(D1, M1, D)
+            sd_domain_expand_(D1, M1, D)
         ;   M =:= 1 -> D = D0
-        ;   domain_expand_(D0, M, D)
+        ;   sd_domain_expand_(D0, M, D)
         ).
 
-domain_expand_(empty, _, empty).
-domain_expand_(From0-To0, M, From-To) :-
+sd_domain_expand_(empty, _, empty).
+sd_domain_expand_(From0-To0, M, From-To) :-
         From cis From0*M,
         To cis To0*M.
-domain_expand_(split(S0, Left0, Right0), M, split(S, Left, Right)) :-
+sd_domain_expand_(split(S0, Left0, Right0), M, split(S, Left, Right)) :-
         S is M*S0,
-        domain_expand_(Left0, M, Left),
-        domain_expand_(Right0, M, Right).
+        sd_domain_expand_(Left0, M, Left),
+        sd_domain_expand_(Right0, M, Right).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    similar to domain_expand/3, tailored for truncated division: an
@@ -1901,16 +1910,16 @@ domain_expand_(split(S0, Left0, Right0), M, split(S, Left, Right)) :-
    from interval.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_expand_more(D0, M, D) :-
+sd_domain_expand_more(D0, M, D) :-
         %format("expanding ~w by ~w\n", [D0,M]),
-        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
+        (   M < 0 -> sd_domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        domain_expand_more_(D1, M1, D).
+        sd_domain_expand_more_(D1, M1, D).
         %format("yield: ~w\n", [D]).
 
-domain_expand_more_(empty, _, empty).
-domain_expand_more_(From0-To0, M, From-To) :-
+sd_domain_expand_more_(empty, _, empty).
+sd_domain_expand_more_(From0-To0, M, From-To) :-
         (   From0 cis_leq 0 ->
             From cis (From0-1)*M + 1
         ;   From cis From0*M
@@ -1919,24 +1928,24 @@ domain_expand_more_(From0-To0, M, From-To) :-
             To cis To0*M
         ;   To cis (To0+1)*M - 1
         ).
-domain_expand_more_(split(S0, Left0, Right0), M, split(S, Left, Right)) :-
+sd_domain_expand_more_(split(S0, Left0, Right0), M, split(S, Left, Right)) :-
         S is M*S0,
-        domain_expand_more_(Left0, M, Left),
-        domain_expand_more_(Right0, M, Right).
+        sd_domain_expand_more_(Left0, M, Left),
+        sd_domain_expand_more_(Right0, M, Right).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Scale a domain down by a constant multiplier. Assuming (//)/2.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_contract(D0, M, D) :-
+sd_domain_contract(D0, M, D) :-
         %format("contracting ~w by ~w\n", [D0,M]),
-        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
+        (   M < 0 -> sd_domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        domain_contract_(D1, M1, D).
+        sd_domain_contract_(D1, M1, D).
 
-domain_contract_(empty, _, empty).
-domain_contract_(From0-To0, M, From-To) :-
+sd_domain_contract_(empty, _, empty).
+sd_domain_contract_(From0-To0, M, From-To) :-
         (   From0 cis_geq 0 ->
             From cis (From0 + M - 1) // M
         ;   From cis From0 // M
@@ -1945,45 +1954,45 @@ domain_contract_(From0-To0, M, From-To) :-
             To cis To0 // M
         ;   To cis (To0 - M + 1) // M
         ).
-domain_contract_(split(_,Left0,Right0), M, D) :-
+sd_domain_contract_(split(_,Left0,Right0), M, D) :-
         %  Scaled down domains do not necessarily retain any holes of
         %  the original domain.
-        domain_contract_(Left0, M, Left),
-        domain_contract_(Right0, M, Right),
-        domains_union(Left, Right, D).
+        sd_domain_contract_(Left0, M, Left),
+        sd_domain_contract_(Right0, M, Right),
+        sd_domains_union(Left, Right, D).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Similar to domain_contract, tailored for division, i.e.,
    {21,23} contracted by 4 is 5. It contracts "less".
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_contract_less(D0, M, D) :-
-        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
+sd_domain_contract_less(D0, M, D) :-
+        (   M < 0 -> sd_domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        domain_contract_less_(D1, M1, D).
+        sd_domain_contract_less_(D1, M1, D).
 
-domain_contract_less_(empty, _, empty).
-domain_contract_less_(From0-To0, M, From-To) :-
+sd_domain_contract_less_(empty, _, empty).
+sd_domain_contract_less_(From0-To0, M, From-To) :-
         From cis From0 // M, To cis To0 // M.
-domain_contract_less_(split(_,Left0,Right0), M, D) :-
+sd_domain_contract_less_(split(_,Left0,Right0), M, D) :-
         %  Scaled down domains do not necessarily retain any holes of
         %  the original domain.
-        domain_contract_less_(Left0, M, Left),
-        domain_contract_less_(Right0, M, Right),
-        domains_union(Left, Right, D).
+        sd_domain_contract_less_(Left0, M, Left),
+        sd_domain_contract_less_(Right0, M, Right),
+        sd_domains_union(Left, Right, D).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Negate the domain. Left and Right sub-domains and bounds switch sides.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_negate(empty, empty).
-domain_negate(From0-To0, From-To) :-
+sd_domain_negate(empty, empty).
+sd_domain_negate(From0-To0, From-To) :-
         From cis -To0, To cis -From0.
-domain_negate(split(S0, Left0, Right0), split(S, Left, Right)) :-
+sd_domain_negate(split(S0, Left0, Right0), split(S, Left, Right)) :-
         S is -S0,
-        domain_negate(Left0, Right),
-        domain_negate(Right0, Left).
+        sd_domain_negate(Left0, Right),
+        sd_domain_negate(Right0, Left).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Construct a domain from a list of integers. Try to balance it.
@@ -2001,28 +2010,40 @@ list_to_disjoint_intervals([B|Bs], M, N, Is) :-
             list_to_disjoint_intervals(Bs, B, B, Rest)
         ).
 
-list_to_domain(List0, D) :-
+sd_list_to_domain(List0, D) :-
         (   List0 == [] -> D = empty
         ;   sort(List0, List),
             list_to_disjoint_intervals(List, Is),
-            intervals_to_domain(Is, D)
+            sd_intervals_to_domain(Is, D)
         ).
 
-intervals_to_domain([],  empty) :- !.
-intervals_to_domain([M-N], M-N) :- !.
-intervals_to_domain(Is, D) :-
+sd_intervals_to_domain([],  empty) :- !.
+sd_intervals_to_domain([M-N], M-N) :- !.
+sd_intervals_to_domain(Is, D) :-
         length(Is, L),
         FL is L // 2,
         length(Front, FL),
         append(Front, Tail, Is),
         Tail = [Start-_|_],
         Hole is Start - 1,
-        intervals_to_domain(Front, Left),
-        intervals_to_domain(Tail, Right),
+        sd_intervals_to_domain(Front, Left),
+        sd_intervals_to_domain(Tail, Right),
         D = split(Hole, Left, Right).
 
+
+% split/3 versions of what library(xclpz) implements, for the differential test
+sd_domain_infimum(L-_, L).
+sd_domain_infimum(split(_,L,_), X) :- sd_domain_infimum(L, X).
+sd_domain_supremum(_-U, U).
+sd_domain_supremum(split(_,_,R), X) :- sd_domain_supremum(R, X).
+sd_domain_num_elements(empty, 0).
+sd_domain_num_elements(From-To, N) :- N cis To - From + 1.
+sd_domain_num_elements(split(_, L, R), N) :-
+        sd_domain_num_elements(L, NL), sd_domain_num_elements(R, NR), N cis NL + NR.
+sd_domain_singleton(F-F, F).
+
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   NEW DOMAIN REPRESENTATION (in progress, prefix ld_): a domain is a list
+   NEW DOMAIN REPRESENTATION (in progress, prefix ): a domain is a list
    [L1-U1, L2-U2, ...] of intervals in ascending order, canonical:
      - Li cis_leq Ui, and L(i+1) > U(i)+1 (disjoint, not adjacent);
      - inf can only be L1, sup only the last U;
@@ -2030,80 +2051,65 @@ intervals_to_domain(Is, D) :-
    Being canonical, two domains are equal as sets iff they are ==.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-ld_is_domain([]).
-ld_is_domain([L-U|Is]) :-
+is_domain([]).
+is_domain([L-U|Is]) :-
         is_bound(L), is_bound(U), L cis_leq U,
-        ld_is_domain_(Is, U).
+        is_domain_(Is, U).
 
-ld_is_domain_([], _).
-ld_is_domain_([L-U|Is], U0) :-
+is_domain_([], _).
+is_domain_([L-U|Is], U0) :-
         integer(U0), integer(L), L > U0 + 1,
         is_bound(U), L cis_leq U,
-        ld_is_domain_(Is, U).
+        is_domain_(Is, U).
 
-ld_default_domain([inf-sup]).
+default_domain([inf-sup]).
 
-ld_domain_infimum([L-_|_], L).
-
-ld_domain_supremum([I|Is], S) :- ld_domain_supremum_(Is, I, S).
-ld_domain_supremum_([], _-S, S).
-ld_domain_supremum_([I|Is], _, S) :- ld_domain_supremum_(Is, I, S).
-
-ld_domain_num_elements([], 0).
-ld_domain_num_elements([I|Is], N) :- ld_domain_num_elements_([I|Is], 0, N).
-ld_domain_num_elements_([], N, N).
-ld_domain_num_elements_([L-U|Is], N0, N) :-
-        N1 cis N0 + U - L + 1,
-        ld_domain_num_elements_(Is, N1, N).
-
-ld_domain_singleton([F-F], F).
-
-ld_findom_fininf_removed([L-U|Is], L, Dom) :-
+findom_fininf_removed([L-U|Is], L, Dom) :-
     (  L < U -> z_succ(L,L1), Dom = [L1-U|Is]
     ;           Dom = Is
     ).
 
-ld_findom_finsup_removed([I|Is], X, Dom) :- ld_finsup_removed_(Is, I, X, Dom).
-ld_finsup_removed_([], L-U, U, Dom) :-
+findom_finsup_removed([I|Is], X, Dom) :- finsup_removed_(Is, I, X, Dom).
+finsup_removed_([], L-U, U, Dom) :-
     (  L == U -> Dom = []
     ;            z_pred(U,U0), Dom = [L-U0]
     ).
-ld_finsup_removed_([J|Js], I, X, [I|Dom]) :- ld_finsup_removed_(Js, J, X, Dom).
+finsup_removed_([J|Js], I, X, [I|Dom]) :- finsup_removed_(Js, J, X, Dom).
 
-ld_domain_up_element([L-U|Is], E) :-
+domain_up_element([L-U|Is], E) :-
     (  between(L, U, E)
-    ;  ld_domain_up_element(Is, E)
+    ;  domain_up_element(Is, E)
     ).
 
-ld_domain_down_element(Is, E) :- reverse(Is, Rs), ld_domain_down_element_(Rs, E).
-ld_domain_down_element_([L-U|Rs], E) :-
+domain_down_element(Is, E) :- reverse(Is, Rs), domain_down_element_(Rs, E).
+domain_down_element_([L-U|Rs], E) :-
     (  between1dX(L, U, E)
-    ;  ld_domain_down_element_(Rs, E)
+    ;  domain_down_element_(Rs, E)
     ).
 
-ld_domain_contains([L-U|Is], I) :-
-    (  U cis_lt I -> ld_domain_contains(Is, I)
+domain_contains([L-U|Is], I) :-
+    (  U cis_lt I -> domain_contains(Is, I)
     ;  L cis_leq I
     ).
 
 % as the split version: fails for an empty Dom
-ld_domain_subdomain([I|Is], Sub) :- ld_subdomain_(Sub, I, Is).
-ld_subdomain_([], _, _).
-ld_subdomain_([SL-SU|Ss], L-U, Is) :-
-    (  U cis_lt SL -> Is = [I|Is1], ld_subdomain_([SL-SU|Ss], I, Is1)
-    ;  L cis_leq SL, SU cis_leq U, ld_subdomain_(Ss, L-U, Is)
+domain_subdomain([I|Is], Sub) :- subdomain_(Sub, I, Is).
+subdomain_([], _, _).
+subdomain_([SL-SU|Ss], L-U, Is) :-
+    (  U cis_lt SL -> Is = [I|Is1], subdomain_([SL-SU|Ss], I, Is1)
+    ;  L cis_leq SL, SU cis_leq U, subdomain_(Ss, L-U, Is)
     ).
 
-ld_domain_remove(Dom0, X, Dom) :-
-    (  ld_domain_removeX(Dom0, X, Dom1)
+domain_remove(Dom0, X, Dom) :-
+    (  domain_removeX(Dom0, X, Dom1)
     -> Dom = Dom1
     ;  Dom = Dom0
     ).
 
 % X integer; fails if X is not in the domain
-ld_domain_removeX([L-U|Is], X, D) :-
+domain_removeX([L-U|Is], X, D) :-
     (  U cis_lt X
-    -> D = [L-U|D1], ld_domain_removeX(Is, X, D1)
+    -> D = [L-U|D1], domain_removeX(Is, X, D1)
     ;  L cis_leq X,
        (  X == L -> (  X == U -> D = Is
                     ;  z_succ(X,L1), D = [L1-U|Is]
@@ -2113,115 +2119,118 @@ ld_domain_removeX([L-U|Is], X, D) :-
        )
     ).
 
-ld_domain_remove_greater_than(Dom0, X, Dom) :-
-    (  ld_domain_remove_greater_thanX(Dom0, X, Dom1)
+domain_remove_greater_than(Dom0, X, Dom) :-
+    (  domain_remove_greater_thanX(Dom0, X, Dom1)
     -> Dom1 = Dom
     ;  Dom0 = Dom
     ).
 
 % G integer; fails if nothing is removed
-ld_domain_remove_greater_thanX([L-U|Is], G, D) :-
+domain_remove_greater_thanX([L-U|Is], G, D) :-
     (  L cis_gt G -> D = []
     ;  U cis_gt G -> D = [L-G]
-    ;  Is = [_|_], D = [L-U|D1], ld_domain_remove_greater_thanX(Is, G, D1)
+    ;  Is = [_|_], D = [L-U|D1], domain_remove_greater_thanX(Is, G, D1)
     ).
 
-ld_domain_remove_smaller_than(Dom0, X, Dom) :-
-    (  ld_domain_remove_smaller_thanX(Dom0, X, Dom1)
+domain_remove_smaller_than(Dom0, X, Dom) :-
+    (  domain_remove_smaller_thanX(Dom0, X, Dom1)
     -> Dom1 = Dom
     ;  Dom0 = Dom
     ).
 
 % V integer; fails if nothing is removed
-ld_domain_remove_smaller_thanX([L-U|Is], V, D) :-
-    (  U cis_lt V -> ld_remove_smaller_than_(Is, V, D)
+domain_remove_smaller_thanX([L-U|Is], V, D) :-
+    (  U cis_lt V -> remove_smaller_than_(Is, V, D)
     ;  L cis_lt V, D = [V-U|Is]
     ).
 
-ld_remove_smaller_than_([], _, []).
-ld_remove_smaller_than_([L-U|Is], V, D) :-
-    (  U cis_lt V -> ld_remove_smaller_than_(Is, V, D)
+remove_smaller_than_([], _, []).
+remove_smaller_than_([L-U|Is], V, D) :-
+    (  U cis_lt V -> remove_smaller_than_(Is, V, D)
     ;  L cis_lt V -> D = [V-U|Is]
     ;  D = [L-U|Is]
     ).
 
-ld_domain_subtract([], _, []).
-ld_domain_subtract([I|Is], Sub, D) :- ld_subtract_(Sub, I, Is, D).
+domain_subtract([], _, []).
+domain_subtract([I|Is], Sub, D) :- subtract_(Sub, I, Is, D).
 
-ld_subtract_([], I, Is, [I|Is]).
-ld_subtract_([SL-SU|Ss], L-U, Is, D) :-
-    (  SU cis_lt L -> ld_subtract_(Ss, L-U, Is, D)
-    ;  SL cis_gt U -> D = [L-U|D1], ld_domain_subtract(Is, [SL-SU|Ss], D1)
+subtract_([], I, Is, [I|Is]).
+subtract_([SL-SU|Ss], L-U, Is, D) :-
+    (  SU cis_lt L -> subtract_(Ss, L-U, Is, D)
+    ;  SL cis_gt U -> D = [L-U|D1], domain_subtract(Is, [SL-SU|Ss], D1)
     ;  (  SL cis_gt L -> z_pred(SL, SL1), D = [L-SL1|D1]
        ;  D = D1
        ),
-       (  SU cis_lt U -> z_succ(SU, SU1), ld_subtract_(Ss, SU1-U, Is, D1)
-       ;  ld_domain_subtract(Is, [SL-SU|Ss], D1)
+       (  SU cis_lt U -> z_succ(SU, SU1), subtract_(Ss, SU1-U, Is, D1)
+       ;  domain_subtract(Is, [SL-SU|Ss], D1)
        )
     ).
 
-ld_domain_complement(D, C) :-
-        ld_default_domain(Default),
-        ld_domain_subtract(Default, D, C).
+domain_complement(D, C) :-
+        default_domain(Default),
+        domain_subtract(Default, D, C).
 
-ld_domain_intervals(D, D).
+domain_intervals(D, D).
 
-ld_domains_intersection(D1, D2, Intersection) :-
-    ld_domains_intersection_(D1, D2, Intersection),
+domains_intersection(D1, D2, Intersection) :-
+    domains_intersection_(D1, D2, Intersection),
     Intersection \== [].
 
-ld_domains_intersection_([], _, []).
-ld_domains_intersection_([I|Is], D2, D) :- ld_intersection_(D2, I, Is, D).
+domains_intersection_([], _, []).
+domains_intersection_([I|Is], D2, D) :- intersection_(D2, I, Is, D).
 
-ld_intersection_([], _, _, []).
-ld_intersection_([L2-U2|Js], L1-U1, Is, D) :-
-    (  U1 cis_lt L2 -> ld_domains_intersection_(Is, [L2-U2|Js], D)
-    ;  U2 cis_lt L1 -> ld_intersection_(Js, L1-U1, Is, D)
-    ;  L cis max(L1,L2), U cis min(U1,U2), D = [L-U|D1],
-       (  U1 cis_lt U2 -> ld_domains_intersection_(Is, [L2-U2|Js], D1)
-       ;  ld_intersection_(Js, L1-U1, Is, D1)
+intersection_([], _, _, []).
+intersection_([L2-U2|Js], L1-U1, Is, D) :-
+    (  U1 cis_lt L2 -> domains_intersection_(Is, [L2-U2|Js], D)
+    ;  U2 cis_lt L1 -> intersection_(Js, L1-U1, Is, D)
+    ;  L cis max(L1,L2), U cis min(U1,U2),
+       (  L cis_gt U -> D = D1      % only for an argument [L-U] with L > U
+       ;  D = [L-U|D1]
+       ),
+       (  U1 cis_lt U2 -> domains_intersection_(Is, [L2-U2|Js], D1)
+       ;  intersection_(Js, L1-U1, Is, D1)
        )
     ).
 
-ld_domains_union(D1, D2, Union) :-
+domains_union(D1, D2, Union) :-
         append(D1, D2, Is),
         merge_intervals(Is, Union).
 
-ld_domain_shift([], _, []).
-ld_domain_shift([L0-U0|Is0], O, [L-U|Is]) :-
+domain_shift([], _, []).
+domain_shift([L0-U0|Is0], O, [L-U|Is]) :-
         L cis L0 + O, U cis U0 + O,
-        ld_domain_shift(Is0, O, Is).
+        domain_shift(Is0, O, Is).
 
 % as the split version: fails for the empty domain
-ld_domain_negate_and_shift([I|Is], O, D) :- ld_negate_and_shift_(Is, I, O, [], D).
-ld_negate_and_shift_([], L0-U0, O, D0, [L-U|D0]) :-
+domain_negate_and_shift([I|Is], O, D) :- negate_and_shift_(Is, I, O, [], D).
+negate_and_shift_([], L0-U0, O, D0, [L-U|D0]) :-
         L cis O-U0, U cis O-L0.
-ld_negate_and_shift_([J|Js], L0-U0, O, D0, D) :-
+negate_and_shift_([J|Js], L0-U0, O, D0, D) :-
         L cis O-U0, U cis O-L0,
-        ld_negate_and_shift_(Js, J, O, [L-U|D0], D).
+        negate_and_shift_(Js, J, O, [L-U|D0], D).
 
-ld_domain_expand(D0, M, D) :-
+domain_expand(D0, M, D) :-
         (   M < 0 ->
-            ld_domain_negate(D0, D1),
+            domain_negate(D0, D1),
             M1 is abs(M),
-            ld_domain_expand_(D1, M1, D)
+            domain_expand_(D1, M1, D)
         ;   M =:= 1 -> D = D0
-        ;   ld_domain_expand_(D0, M, D)
+        ;   domain_expand_(D0, M, D)
         ).
 
-ld_domain_expand_([], _, []).
-ld_domain_expand_([L0-U0|Is0], M, [L-U|Is]) :-
+domain_expand_([], _, []).
+domain_expand_([L0-U0|Is0], M, [L-U|Is]) :-
         L cis L0*M, U cis U0*M,
-        ld_domain_expand_(Is0, M, Is).
+        domain_expand_(Is0, M, Is).
 
-ld_domain_expand_more(D0, M, D) :-
-        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+domain_expand_more(D0, M, D) :-
+        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        ld_domain_expand_more_(D1, M1, D).
+        domain_expand_more_(D1, M1, D).
 
-ld_domain_expand_more_([], _, []).
-ld_domain_expand_more_([From0-To0|Is0], M, [From-To|Is]) :-
+domain_expand_more_([], _, []).
+domain_expand_more_([From0-To0|Is0], M, [From-To|Is]) :-
         (   From0 cis_leq 0 ->
             From cis (From0-1)*M + 1
         ;   From cis From0*M
@@ -2230,19 +2239,19 @@ ld_domain_expand_more_([From0-To0|Is0], M, [From-To|Is]) :-
             To cis To0*M
         ;   To cis (To0+1)*M - 1
         ),
-        ld_domain_expand_more_(Is0, M, Is).
+        domain_expand_more_(Is0, M, Is).
 
-ld_domain_contract(D0, M, D) :-
-        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+domain_contract(D0, M, D) :-
+        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        ld_contract_map_(D1, M1, Is),
+        contract_map_(D1, M1, Is),
         merge_intervals(Is, D).
 
 % an interval without a multiple of M (e.g. 11-11, M = 4) yields From > To
 % and is dropped (the split/3 version kept it as a bogus interval)
-ld_contract_map_([], _, []).
-ld_contract_map_([From0-To0|Is0], M, Is) :-
+contract_map_([], _, []).
+contract_map_([From0-To0|Is0], M, Is) :-
         (   From0 cis_geq 0 ->
             From cis (From0 + M - 1) // M
         ;   From cis From0 // M
@@ -2254,33 +2263,33 @@ ld_contract_map_([From0-To0|Is0], M, Is) :-
         (   From cis_gt To -> Is = Is1
         ;   Is = [From-To|Is1]
         ),
-        ld_contract_map_(Is0, M, Is1).
+        contract_map_(Is0, M, Is1).
 
-ld_domain_contract_less(D0, M, D) :-
-        (   M < 0 -> ld_domain_negate(D0, D1), M1 is abs(M)
+domain_contract_less(D0, M, D) :-
+        (   M < 0 -> domain_negate(D0, D1), M1 is abs(M)
         ;   D1 = D0, M1 = M
         ),
-        ld_contract_less_map_(D1, M1, Is),
+        contract_less_map_(D1, M1, Is),
         merge_intervals(Is, D).
 
-ld_contract_less_map_([], _, []).
-ld_contract_less_map_([From0-To0|Is0], M, [From-To|Is]) :-
+contract_less_map_([], _, []).
+contract_less_map_([From0-To0|Is0], M, [From-To|Is]) :-
         From cis From0 // M, To cis To0 // M,
-        ld_contract_less_map_(Is0, M, Is).
+        contract_less_map_(Is0, M, Is).
 
-ld_domain_negate(Is, D) :- ld_negate_(Is, [], D).
-ld_negate_([], D, D).
-ld_negate_([L0-U0|Is], D0, D) :-
+domain_negate(Is, D) :- negate_(Is, [], D).
+negate_([], D, D).
+negate_([L0-U0|Is], D0, D) :-
         L cis -U0, U cis -L0,
-        ld_negate_(Is, [L-U|D0], D).
+        negate_(Is, [L-U|D0], D).
 
-ld_list_to_domain(List0, D) :-
+list_to_domain(List0, D) :-
         (   List0 == [] -> D = []
         ;   sort(List0, List),
             list_to_disjoint_intervals(List, D)
         ).
 
-ld_intervals_to_domain(Is, Is).
+intervals_to_domain(Is, Is).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
@@ -2630,7 +2639,7 @@ choice_order_variable(step, Order, Var, Vars, Vars0, Selection, Consistency) :-
        put_atts(Var,-clpz(_)),
        Var   = Next,
        Vars1 = Vars
-    ;  Dom1 \== empty,
+    ;  Dom1 \== [],
        update_mutable(t(LRS,Dom1-[],Ps,Q),Attr),
        Vars1 = Vars0
     ),
@@ -5036,7 +5045,7 @@ put_terminatingD_xdom(X, Xats,XatsM, XDom, Ps, Queue) :-
 
 %       write(F=X),nl,
 %       queue_goal(unsafe_assign_value(X,F), Queue)
-    ;  Dom \== empty,
+    ;  Dom \== [],
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
        OldDom0 = OldDom-_,
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
@@ -5096,7 +5105,7 @@ put_terminatingD(X, Xats,XatsM, Dom, Ps, Queue) :-
 
 %       write(F=X),nl,
 %       queue_goal(unsafe_assign_value(X,F), Queue)
-    ;  Dom \== empty,
+    ;  Dom \== [],
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
        OldDom0 = OldDom-_,
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
@@ -5204,7 +5213,7 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
 
 %       write(F=X),nl,
 %       queue_goal(unsafe_assign_value(X,F), Queue)
-    ;  Dom \== empty,
+    ;  Dom \== [],
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
        OldDom0 = OldDom-_,
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
@@ -5259,7 +5268,7 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
 
 
 put_terminating(X, Dom, Ps, Queue) :-
-    Dom \== empty,
+    Dom \== [],
     (  domain_singleton(Dom, F)  % Dom = n(F)-n(F)
     -> %queue_goal((bb_inc(unify2),F = X), Queue)
        unsafe_assign_value_q(X,F, Ps,Queue)
@@ -5365,14 +5374,14 @@ domain_spread(Dom, Spread) :-
 smallest_finite(N, _, N) :- integer(N), !.
 smallest_finite(inf,  Y, Y).
 
-domain_smallest_finite(F-T, S)          :- smallest_finite(F, T, S).
-domain_smallest_finite(split(_,L,_), S) :- domain_smallest_finite(L, S).
+domain_smallest_finite([F-T|_], S) :- smallest_finite(F, T, S).
 
 largest_finite(N, _, N) :- integer(N), !.
 largest_finite(sup, Y, Y).
 
-domain_largest_finite(F-T, L)          :- largest_finite(T, F, L).
-domain_largest_finite(split(_,_,R), L) :- domain_largest_finite(R, L).
+domain_largest_finite([I|Is], L) :- domain_largest_finite_(Is, I, L).
+domain_largest_finite_([], F-T, L) :- largest_finite(T, F, L).
+domain_largest_finite_([I|Is], _, L) :- domain_largest_finite_(Is, I, L).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    All relevant constraints get a propagation opportunity whenever a
@@ -5393,8 +5402,8 @@ maplist__reinforce_([X|Xs]) :-
     maplist__reinforce_(Xs).
 
 put_full(X, Dom, Ps) :-
-    Dom \== empty,
-    (  Dom = F-F
+    Dom \== [],
+    (  Dom = [F-F]
     -> F = X
     ;  var(X),
        get_atts(X, clpz(Attr))
@@ -5914,7 +5923,7 @@ run_propagator(check_distinct(Left,Right,X), _MState, _Q) :-
 run_propagator(pelement(N,Is,V), MState, Q) :-
     (  fd_get(N, NDom, _)
     -> (  fd_get(V, VDom, VPs)
-       -> integers_remaining(Is, 1, NDom, empty, VDom1),
+       -> integers_remaining(Is, 1, NDom, [], VDom1),
           domains_intersection(VDom, VDom1, VDom2),
           fd_put_q(V, VDom2, VPs, Q)
        ;  true
@@ -5964,11 +5973,11 @@ run_propagator(pgeq(A,B), MState, Q) :-
        ;  AU == BL
        -> kill(MState), A = B
        ;  NAL cis max(AL,BL),
-          domains_intersection(AD, NAL-AU, NAD),
+          domains_intersection(AD, [NAL-AU], NAD),
           fd_put_q(A, NAD, APs, Q),
           (  fd_get(B, BD2, BL2, BU2, BPs2)
           -> NBU cis min(BU2, AU),
-             domains_intersection(BD2, BL2-NBU, NBD),
+             domains_intersection(BD2, [BL2-NBU], NBD),
              fd_put_q(B, NBD, BPs2, Q)
           ;  true
           )
@@ -6499,7 +6508,7 @@ run_propagator(ptimes(X,Y,Z), MState, Q) :-
                 max_product(NXL, NXU, NYL, NYU, NZU),
                 (  NZL cis_leq ZL2, NZU cis_geq ZU2
                 -> ZD3 = ZD2
-                ;  domains_intersection(ZD2, NZL-NZU, ZD3),
+                ;  domains_intersection(ZD2, [NZL-NZU], ZD3),
                    fd_put_q(Z, ZD3, ZPs2, Q)
                 ),
                 (  domain_contains(ZD3, 0)
@@ -6533,11 +6542,7 @@ run_propagator(ptzdiv(X,Y,Z), MState, Q) :-
           -> (  Z =:= 0
              -> NYL is -abs(X) - 1,
                 NYU is  abs(X) + 1,
-                domains_intersection(YD,
-                                     split(0,   % [SK] 0?
-                                           inf-NYL,
-                                           NYU-sup),
-                                     NYD),
+                domains_intersection(YD, [inf-NYL, NYU-sup], NYD),
                 fd_put_q(Y, NYD, YPs, Q)
              ;  (  sign(X) =:= sign(Z)
                 -> NYL cis max(X // (Z+sign(Z)) + 1, YL),
@@ -6562,7 +6567,7 @@ run_propagator(ptzdiv(X,Y,Z), MState, Q) :-
              (  X >= 0, NZL cis_gt 0, fd_get(Y, YD1, YPs1)
              -> NYL cis X // (NZU + 1) + 1,
                 NYU cis X // NZL,
-                domains_intersection(YD1, NYL-NYU, NYD1),
+                domains_intersection(YD1, [NYL-NYU], NYD1),
                 fd_put_q(Y, NYD1, YPs1, Q)
              ;  true
              )
@@ -6614,7 +6619,7 @@ run_propagator(ptzdiv(X,Y,Z), MState, Q) :-
           fd_get(Z, ZD, ZPs),
           NZU cis max(abs(XL), XU),
           NZL cis -NZU,
-          domains_intersection(ZD, NZL-NZU, NZD0),
+          domains_intersection(ZD, [NZL-NZU], NZD0),
           (  XL cis_geq 0, YL cis_geq 0
           -> domain_remove_smaller_than(NZD0, 0, NZD1)
           ;  % TODO: cover more cases
@@ -6647,7 +6652,7 @@ run_propagator(pmod(X,Y,Z), MState, Q) :-
                 ;   YN is -YP, ZL = YN, ZU = 0
                 ),
                 (  fd_get(Z, ZD, ZPs)
-                -> domains_intersection(ZD, ZL-ZU, ZD1),
+                -> domains_intersection(ZD, [ZL-ZU], ZD1),
                    domain_infimum(ZD1, ZMin),
                    domain_supremum(ZD1, ZMax),
                    fd_put_q(Z, ZD1, ZPs, Q)
@@ -6757,9 +6762,9 @@ run_propagator(prem(X,Y,Z), MState, Q) :-
           ;  ZL = YN, ZU = YP
           ),
           (  fd_get(Z, ZD, ZPs)
-          -> domains_intersection(ZD, ZL-ZU, ZD1),
+          -> domains_intersection(ZD, [ZL-ZU], ZD1),
              fd_put_q(Z, ZD1, ZPs, Q)
-          ;  ZD1 = Z-Z
+          ;  ZD1 = [Z-Z]
           ),
           (  fd_get(X, XD, _), domain_infimum(XD, Min), integer(Min)
           -> Z1 is Min rem Y,
@@ -6810,7 +6815,7 @@ run_propagator(prem(X,Y,Z), MState, Q) :-
        ( XSup cis_leq 0 -> Sup0 = 0 ; Sup0 = XSup ),
        NInf cis max(max(Inf0, -M + 1), min(XInf,-XSup)),
        NSup cis min(min(Sup0,  M - 1), max(abs(XInf),XSup)),
-       domains_intersection(ZD, NInf-NSup, ZD1),
+       domains_intersection(ZD, [NInf-NSup], ZD1),
        fd_put_q(Z, ZD1, ZPs, Q)
     ;  true % TODO: propagate more
     ).
@@ -6906,7 +6911,7 @@ run_propagator(pexp(X,Y,Z), MState, Q) :-
           (  X > 0, YL cis_geq 0
           -> NZL cis X^YL,
              NZU cis X^YU,
-             domains_intersection(ZD, NZL-NZU, NZD),
+             domains_intersection(ZD, [NZL-NZU], NZD),
              fd_put_q(Z, NZD, ZPs, Q)
           ;  true
           ),
@@ -6927,12 +6932,12 @@ run_propagator(pexp(X,Y,Z), MState, Q) :-
        -> (  Z > 1, between(NXL, Z, Exp), NXL^Exp > Z
           -> Exp1 is Exp - 1,
              fd_get(Y, YD, YPs),
-             domains_intersection(YD, 1-Exp1, YD1),
+             domains_intersection(YD, [1-Exp1], YD1),
              fd_put_q(Y, YD1, YPs, Q),
              (  fd_get(X, XD, XPs)
              -> domain_infimum(YD1, YL), integer(YL),
                 integer_kth_root_leq(Z, YL, RU),
-                domains_intersection(XD, NXL-RU, XD1),
+                domains_intersection(XD, [NXL-RU], XD1),
                 fd_put_q(X, XD1, XPs, Q)
              ;  true
              )
@@ -6951,11 +6956,11 @@ run_propagator(pexp(X,Y,Z), MState, Q) :-
              ;                  NZL = 0
              ),
              NZU cis max(abs(XL),abs(XU))^Y,
-             domains_intersection(ZD1, NZL-NZU, ZD2)
+             domains_intersection(ZD1, [NZL-NZU], ZD2)
           ;  finite(XL)
           -> NZL cis XL^Y,
              NZU cis XU^Y,
-             domains_intersection(ZD1, NZL-NZU, ZD2)
+             domains_intersection(ZD1, [NZL-NZU], ZD2)
           ;  ZD2 = ZD1
           ),
           fd_put_q(Z, ZD2, ZPs, Q),
@@ -6969,7 +6974,7 @@ run_propagator(pexp(X,Y,Z), MState, Q) :-
              ;  RL is -RU
              ),
              RL =< RU,
-             NXD = RL-RU
+             NXD = [RL-RU]
           ;  odd(Y), ZL cis_geq 0, ZU = Num, integer(ZU)
           -> integer_kth_root_leq(Num, Y, RU),
              ZL = Num1,
@@ -6979,7 +6984,7 @@ run_propagator(pexp(X,Y,Z), MState, Q) :-
              ;   RL = RL0
              ),
              RL =< RU,
-             NXD = RL-RU
+             NXD = [RL-RU]
           ;  NXD = XD1   % TODO: propagate more
           ),
           (  fd_get(X, XD2, XPs)
@@ -7290,13 +7295,13 @@ run_propagator(preified_slash(X, Y, D, R), MState, Q) :-
 update_bounds_q(X, XD, XPs, XL, XU, NXL, NXU, Q) :-
    (  NXL == XL, NXU == XU
    -> true
-   ;  domains_intersection(XD, NXL-NXU, NXD),
+   ;  domains_intersection(XD, [NXL-NXU], NXD),
       fd_put_q(X, NXD, XPs, Q)
    ).
 
 %update_bounds(X, XD, XPs, XL, XU, NXL, NXU) -->
 %        (   NXL == XL, NXU == XU -> []
-%        ;   { domains_intersection(XD, NXL-NXU, NXD) },
+%        ;   { domains_intersection(XD, [NXL-NXU], NXD) },
 %            fd_put(X, NXD, XPs)
 %        ).
 
@@ -7309,7 +7314,7 @@ finite(N) :- integer(N).
 
 in_(L, U, X) :-
         fd_get(X, XD, XPs),
-        domains_intersection(XD, L-U, NXD),
+        domains_intersection(XD, [L-U], NXD),
         fd_put(X, NXD, XPs).
 
 min_max_factor(L1, U1, L2, U2, L3, U3, Min, Max) :-
@@ -7466,11 +7471,11 @@ domain_to_list(Domain, List) :-
 %domain_to_list(n(F)-n(T))    --> { numlist(F, T, Ns) }, list(Ns).
 
 
-domain_to_listX(split(_,L,R), Xs0, Xs) :- domain_to_listX(R, Xs0, Xs1), domain_to_listX(L, Xs1, Xs).
-domain_to_listX(empty       , Xs , Xs).
-domain_to_listX(F-T         , Xs0, Xs) :-   % fails for infinite domains, as
-        integer(F), integer(T),                 % the original's n(F)-n(T) does
-        numlist(F, T, Ns), append(Ns, Xs0, Xs).
+domain_to_listX([], Xs, Xs).
+domain_to_listX([F-T|Is], Xs0, Xs) :-   % fails for infinite domains, as
+        integer(F), integer(T),         % the original's n(F)-n(T) does
+        domain_to_listX(Is, Xs0, Xs1),
+        numlist(F, T, Ns), append(Ns, Xs1, Xs).
 
 
 difference_arcs__s0_s([], [], S, S).
@@ -8101,7 +8106,7 @@ kill_if_isolated(Left, Right, X, MState) :-
 all_empty_intersection([], _).
 all_empty_intersection([V|Vs], XDom) :-
         (   fd_get(V, VDom, _) ->
-            domains_intersection_(VDom, XDom, empty),
+            domains_intersection_(VDom, XDom, []),
             all_empty_intersection(Vs, XDom)
         ;   all_empty_intersection(Vs, XDom)
         ).
@@ -8260,7 +8265,7 @@ element(N, Is, V) :-
 
 element_domain(V, VD) :-
         (   fd_get(V, VD, _) -> true
-        ;   VD = V-V
+        ;   VD = [V-V]
         ).
 
 element_([], _, _, _).

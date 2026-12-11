@@ -1,5 +1,5 @@
-% Differential test: domain predicates of library(clpz) on the old split/3
-% representation versus the new interval-list representation (ld_*).
+% Differential test: the domain predicates of library(clpz) on interval
+% lists versus their former split/3-tree versions (kept as sd_* in clpz.pl).
 %
 %   ?- ['testing/clpz_ldom_diff'], ldom_diff(N).     % N random cases per op
 %
@@ -53,7 +53,7 @@ to_tree(Is, split(S, L, R)) :-
 % bogus intervals From-To with From > To (domain_contract/3 of the split
 % version can produce them) are dropped before comparing
 to_list(T, Is) :-
-    clpz:domain_intervals(T, Is0),
+    clpz:sd_domain_intervals(T, Is0),
     exclude(bogus, Is0, Is1),
     clpz:merge_intervals(Is1, Is).
 bogus(L-U) :- clpz:cis_gt(L, U).
@@ -76,7 +76,7 @@ failures(0).
 check(Op, Args, OldG, OldR, NewG, NewR, Kind) :-
     outcome(OldG, OldR, O0), conv(O0, Kind, O1),
     outcome(NewG, NewR, N1),
-    (  N1 = ok(D), Kind == tree, \+ clpz:ld_is_domain(D)
+    (  N1 = ok(D), Kind == tree, \+ clpz:is_domain(D)
     -> report(Op, Args, O1, noncanonical(D))
     ;  same(O1, N1) -> true
     ;  report(Op, Args, O1, N1)
@@ -95,74 +95,74 @@ report(Op, Args, Old, New) :-
 % ---- the operations --------------------------------------------------------
 
 case(infimum) :- rnd_dom(I), to_tree(I, T),
-    check(infimum, [I], clpz:domain_infimum(T,X), X, clpz:ld_domain_infimum(I,Y), Y, plain).
+    check(infimum, [I], clpz:sd_domain_infimum(T,X), X, clpz:domain_infimum(I,Y), Y, plain).
 case(supremum) :- rnd_dom(I), to_tree(I, T),
-    check(supremum, [I], clpz:domain_supremum(T,X), X, clpz:ld_domain_supremum(I,Y), Y, plain).
+    check(supremum, [I], clpz:sd_domain_supremum(T,X), X, clpz:domain_supremum(I,Y), Y, plain).
 case(num_elements) :- rnd_dom(I), to_tree(I, T),
-    check(num_elements, [I], clpz:domain_num_elements(T,X), X, clpz:ld_domain_num_elements(I,Y), Y, plain).
+    check(num_elements, [I], clpz:sd_domain_num_elements(T,X), X, clpz:domain_num_elements(I,Y), Y, plain).
 case(singleton) :- rnd_dom(I), to_tree(I, T),
-    check(singleton, [I], clpz:domain_singleton(T,X), X, clpz:ld_domain_singleton(I,Y), Y, plain).
+    check(singleton, [I], clpz:sd_domain_singleton(T,X), X, clpz:domain_singleton(I,Y), Y, plain).
 case(fininf_removed) :- rnd_fin_dom(I), to_tree(I, T),
-    check(fininf_removed, [I], clpz:findom_fininf_removed(T,X,D), X-D,
-          clpz:ld_findom_fininf_removed(I,Y,E), Y-E, pair).
+    check(fininf_removed, [I], clpz:sd_findom_fininf_removed(T,X,D), X-D,
+          clpz:findom_fininf_removed(I,Y,E), Y-E, pair).
 case(finsup_removed) :- rnd_fin_dom(I), to_tree(I, T),
-    check(finsup_removed, [I], clpz:findom_finsup_removed(T,X,D), X-D,
-          clpz:ld_findom_finsup_removed(I,Y,E), Y-E, pair).
+    check(finsup_removed, [I], clpz:sd_findom_finsup_removed(T,X,D), X-D,
+          clpz:findom_finsup_removed(I,Y,E), Y-E, pair).
 case(up_element) :- rnd_fin_dom(I), to_tree(I, T),
-    check(up_element, [I], findall(E, clpz:domain_up_element(T,E), Es), Es,
-          findall(F, clpz:ld_domain_up_element(I,F), Fs), Fs, bag).
+    check(up_element, [I], findall(E, clpz:sd_domain_up_element(T,E), Es), Es,
+          findall(F, clpz:domain_up_element(I,F), Fs), Fs, bag).
 case(down_element) :- rnd_fin_dom(I), to_tree(I, T),
-    check(down_element, [I], findall(E, clpz:domain_down_element(T,E), Es), Es,
-          findall(F, clpz:ld_domain_down_element(I,F), Fs), Fs, bag).
+    check(down_element, [I], findall(E, clpz:sd_domain_down_element(T,E), Es), Es,
+          findall(F, clpz:domain_down_element(I,F), Fs), Fs, bag).
 case(contains) :- rnd_nonempty(I), to_tree(I, T), rnd(-20, 30, X),
-    check(contains, [I,X], clpz:domain_contains(T,X), t, clpz:ld_domain_contains(I,X), t, plain).
+    check(contains, [I,X], clpz:sd_domain_contains(T,X), t, clpz:domain_contains(I,X), t, plain).
 case(subdomain) :- rnd_dom(I), rnd_dom(J), to_tree(I, T), to_tree(J, U),
-    check(subdomain, [I,J], clpz:domain_subdomain(T,U), t, clpz:ld_domain_subdomain(I,J), t, plain).
+    check(subdomain, [I,J], clpz:sd_domain_subdomain(T,U), t, clpz:domain_subdomain(I,J), t, plain).
 case(subdomain2) :- rnd_nonempty(I), to_tree(I, T), rnd_sub(I, J), to_tree(J, U),
-    check(subdomain2, [I,J], clpz:domain_subdomain(T,U), t, clpz:ld_domain_subdomain(I,J), t, plain).
+    check(subdomain2, [I,J], clpz:sd_domain_subdomain(T,U), t, clpz:domain_subdomain(I,J), t, plain).
 case(remove) :- rnd_dom(I), to_tree(I, T), rnd(-20, 30, X),
-    check(remove, [I,X], clpz:domain_remove(T,X,D), D, clpz:ld_domain_remove(I,X,E), E, tree).
+    check(remove, [I,X], clpz:sd_domain_remove(T,X,D), D, clpz:domain_remove(I,X,E), E, tree).
 case(removeX) :- rnd_dom(I), to_tree(I, T), rnd_elem(I, X),
-    check(removeX, [I,X], clpz:domain_removeX(T,X,D), D, clpz:ld_domain_removeX(I,X,E), E, tree).
+    check(removeX, [I,X], clpz:sd_domain_removeX(T,X,D), D, clpz:domain_removeX(I,X,E), E, tree).
 case(remove_gt) :- rnd_dom(I), to_tree(I, T), rnd(-20, 30, X),
-    check(remove_gt, [I,X], clpz:domain_remove_greater_than(T,X,D), D,
-          clpz:ld_domain_remove_greater_than(I,X,E), E, tree).
+    check(remove_gt, [I,X], clpz:sd_domain_remove_greater_than(T,X,D), D,
+          clpz:domain_remove_greater_than(I,X,E), E, tree).
 case(remove_gtX) :- rnd_dom(I), to_tree(I, T), rnd(-20, 30, X),
-    check(remove_gtX, [I,X], clpz:domain_remove_greater_thanX(T,X,D), D,
-          clpz:ld_domain_remove_greater_thanX(I,X,E), E, tree).
+    check(remove_gtX, [I,X], clpz:sd_domain_remove_greater_thanX(T,X,D), D,
+          clpz:domain_remove_greater_thanX(I,X,E), E, tree).
 case(remove_lt) :- rnd_dom(I), to_tree(I, T), rnd(-20, 30, X),
-    check(remove_lt, [I,X], clpz:domain_remove_smaller_than(T,X,D), D,
-          clpz:ld_domain_remove_smaller_than(I,X,E), E, tree).
+    check(remove_lt, [I,X], clpz:sd_domain_remove_smaller_than(T,X,D), D,
+          clpz:domain_remove_smaller_than(I,X,E), E, tree).
 case(remove_ltX) :- rnd_dom(I), to_tree(I, T), rnd(-20, 30, X),
-    check(remove_ltX, [I,X], clpz:domain_remove_smaller_thanX(T,X,D), D,
-          clpz:ld_domain_remove_smaller_thanX(I,X,E), E, tree).
+    check(remove_ltX, [I,X], clpz:sd_domain_remove_smaller_thanX(T,X,D), D,
+          clpz:domain_remove_smaller_thanX(I,X,E), E, tree).
 case(subtract) :- rnd_dom(I), rnd_dom(J), to_tree(I, T), to_tree(J, U),
-    check(subtract, [I,J], clpz:domain_subtract(T,U,D), D, clpz:ld_domain_subtract(I,J,E), E, tree).
+    check(subtract, [I,J], clpz:sd_domain_subtract(T,U,D), D, clpz:domain_subtract(I,J,E), E, tree).
 case(complement) :- rnd_dom(I), to_tree(I, T),
-    check(complement, [I], clpz:domain_complement(T,D), D, clpz:ld_domain_complement(I,E), E, tree).
+    check(complement, [I], clpz:sd_domain_complement(T,D), D, clpz:domain_complement(I,E), E, tree).
 case(intersection) :- rnd_dom(I), rnd_dom(J), to_tree(I, T), to_tree(J, U),
-    check(intersection, [I,J], clpz:domains_intersection(T,U,D), D,
-          clpz:ld_domains_intersection(I,J,E), E, tree).
+    check(intersection, [I,J], clpz:sd_domains_intersection(T,U,D), D,
+          clpz:domains_intersection(I,J,E), E, tree).
 case(union) :- rnd_dom(I), rnd_dom(J), to_tree(I, T), to_tree(J, U),
-    check(union, [I,J], clpz:domains_union(T,U,D), D, clpz:ld_domains_union(I,J,E), E, tree).
+    check(union, [I,J], clpz:sd_domains_union(T,U,D), D, clpz:domains_union(I,J,E), E, tree).
 case(shift) :- rnd_dom(I), to_tree(I, T), rnd(-10, 10, O),
-    check(shift, [I,O], clpz:domain_shift(T,O,D), D, clpz:ld_domain_shift(I,O,E), E, tree).
+    check(shift, [I,O], clpz:sd_domain_shift(T,O,D), D, clpz:domain_shift(I,O,E), E, tree).
 case(negate_and_shift) :- rnd_dom(I), to_tree(I, T), rnd(-10, 10, O),
-    check(negate_and_shift, [I,O], clpz:domain_negate_and_shift(T,O,D), D,
-          clpz:ld_domain_negate_and_shift(I,O,E), E, tree).
+    check(negate_and_shift, [I,O], clpz:sd_domain_negate_and_shift(T,O,D), D,
+          clpz:domain_negate_and_shift(I,O,E), E, tree).
 case(negate) :- rnd_dom(I), to_tree(I, T),
-    check(negate, [I], clpz:domain_negate(T,D), D, clpz:ld_domain_negate(I,E), E, tree).
+    check(negate, [I], clpz:sd_domain_negate(T,D), D, clpz:domain_negate(I,E), E, tree).
 case(expand) :- rnd_dom(I), to_tree(I, T), rnd_m(M),
-    check(expand, [I,M], clpz:domain_expand(T,M,D), D, clpz:ld_domain_expand(I,M,E), E, tree).
+    check(expand, [I,M], clpz:sd_domain_expand(T,M,D), D, clpz:domain_expand(I,M,E), E, tree).
 case(expand_more) :- rnd_dom(I), to_tree(I, T), rnd_m(M),
-    check(expand_more, [I,M], clpz:domain_expand_more(T,M,D), D, clpz:ld_domain_expand_more(I,M,E), E, tree).
+    check(expand_more, [I,M], clpz:sd_domain_expand_more(T,M,D), D, clpz:domain_expand_more(I,M,E), E, tree).
 case(contract) :- rnd_dom(I), to_tree(I, T), rnd_m(M),
-    check(contract, [I,M], clpz:domain_contract(T,M,D), D, clpz:ld_domain_contract(I,M,E), E, tree).
+    check(contract, [I,M], clpz:sd_domain_contract(T,M,D), D, clpz:domain_contract(I,M,E), E, tree).
 case(contract_less) :- rnd_dom(I), to_tree(I, T), rnd_m(M),
-    check(contract_less, [I,M], clpz:domain_contract_less(T,M,D), D,
-          clpz:ld_domain_contract_less(I,M,E), E, tree).
+    check(contract_less, [I,M], clpz:sd_domain_contract_less(T,M,D), D,
+          clpz:domain_contract_less(I,M,E), E, tree).
 case(list_to_domain) :- rnd(0, 8, N), length(L, N), maplist(rnd(-10,10), L),
-    check(list_to_domain, [L], clpz:list_to_domain(L,D), D, clpz:ld_list_to_domain(L,E), E, tree).
+    check(list_to_domain, [L], clpz:sd_list_to_domain(L,D), D, clpz:list_to_domain(L,E), E, tree).
 
 rnd_m(M) :- rnd(-4, 4, M0), ( M0 =:= 0 -> M = 3 ; M = M0 ).
 

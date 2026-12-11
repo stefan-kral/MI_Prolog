@@ -11257,45 +11257,63 @@ module Lib__xclpz : sig
 
   (***)
 
-  (* domain_singleton(+Dom, ?N): Dom is N-N.  Dom is a clpz domain, i.e.
-     ground; a variable in it is an instantiation error. *)
+  (* clpz domains: an ascending list [L1-U1, L2-U2, ...] of disjoint,
+     non-adjacent intervals (bounds: integers, inf first, sup last); []
+     is the empty domain.  They are ground. *)
+
+  (* domain_singleton(+Dom, ?N): Dom is [N-N].  A variable in Dom is an
+     instantiation error. *)
   let fn__domain_singleton_2_io ~me dom _ctx _alt : plTerm =
+    let single_pair i =
+      match pl_deref i with
+      | `Pair(x,y) -> (match pl_deref x, pl_deref y with
+                       | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
+                       | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> plTerm_NULL in
     match pl_deref dom with
-    | `Pair(x,y) -> (match pl_deref x, pl_deref y with
-                     | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
-                     | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
+    | `List(i,[]) -> single_pair i
+    | `List(_,_) -> plTerm_NULL
+    | `Cons(i,tl) ->
+       (match pl_deref tl, pl_deref i with
+        | `Nil (), `Pair(x,y) ->
+           (match pl_deref x, pl_deref y with
+            | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
+            | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
+        | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
+        | _ -> plTerm_NULL)
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> plTerm_NULL;;
   SemidetPred_2(domain_singleton,dom,n)
     let r = fn__domain_singleton_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
-  let rec aux__domain_num_elements_opt ~me t =
-    match pl_deref t with
-    | `Atom "empty"                 -> Some(`Int Z.zero)
-    | `Pair(lb,ub)                  -> begin match aux__cis_minus_opt ub lb with
-                                             | None   -> None
-                                             | Some d -> aux__cis_plus_opt d (`Int Z.one)
-                                       end
-    | `CompoundN("split",[|_;l;r|]) -> begin match (aux__domain_num_elements_opt ~me l,
-                                                    aux__domain_num_elements_opt ~me r) with
-                                             | (Some i, Some j) -> aux__cis_plus_opt i j
-                                             | ________________ -> None
-                                       end
-    | #is_var                       -> plThrow__error__instantiation_error ~me
-    | _____________________________ -> None;;
+  let aux__domain_num_elements_opt ~me t =
+    let rec loop acc t =
+      match pl_deref t with
+      | `Nil () -> Some(acc)
+      | `List(i,is) -> loop acc (`Cons(i, plList_of_list is))
+      | `Cons(i,tl) ->
+         (match pl_deref i with
+          | `Pair(lb,ub) ->
+             (match aux__cis_minus_opt ub lb with
+              | None   -> None
+              | Some d -> match aux__cis_plus_opt d (`Int Z.one) with
+                          | None   -> None
+                          | Some n -> match aux__cis_plus_opt acc n with
+                                      | None   -> None
+                                      | Some a -> loop a tl)
+          | #is_var -> plThrow__error__instantiation_error ~me
+          | _ -> None)
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> None in
+    loop (`Int Z.zero) t;;
 
   let fn__domain_num_elements_2_io ~me dom _ctx _alt : plTerm = of_opt (aux__domain_num_elements_opt ~me dom);;
   SemidetPred_2(domain_num_elements,dom,n)
     let r = fn__domain_num_elements_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
-  let rec aux__domain_equals d1 d2 =
-    match pl_deref (d1:>plTerm), pl_deref (d2:>plTerm) with
-    | `CompoundN("split",[|n1;l1;r1|]), `CompoundN("split",[|n2;l2;r2|]) ->
-       plIdenticalTo n1 n2
-       && aux__domain_equals l1 l2
-       && aux__domain_equals r1 r2
-    | `Pair(l1,u1), `Pair(l2,u2) -> plIdenticalTo l1 l2 && plIdenticalTo u1 u2
-    | __________________________ -> false;;
+  (* domains are canonical: equal as sets iff identical *)
+  let aux__domain_equals d1 d2 = plIdenticalTo d1 d2;;
 
   SemidetPred_2(domain_equals,dom1,dom2)
     aux__domain_equals dom1 dom2;;
@@ -11304,10 +11322,20 @@ module Lib__xclpz : sig
 
   let rec aux__domain_supremum_opt ~me t =
     match pl_deref t with
-    | `CompoundN("split",[|_;_;r|]) -> aux__domain_supremum_opt ~me r
-    | `Pair(_,ub)                   -> Some(ub)
-    | #is_var                       -> plThrow__error__instantiation_error ~me
-    | _ (* this includes `empty` *) -> None;;
+    | `List(i,is) ->
+       (match pl_deref (Stdlib.List.fold_left (fun _ x -> x) i is) with
+        | `Pair(_,ub) -> Some(ub)
+        | #is_var     -> plThrow__error__instantiation_error ~me
+        | _           -> None)
+    | `Cons(i,tl) ->
+       (match pl_deref tl with
+        | `Nil () -> (match pl_deref i with
+                      | `Pair(_,ub) -> Some(ub)
+                      | #is_var     -> plThrow__error__instantiation_error ~me
+                      | _           -> None)
+        | _ -> aux__domain_supremum_opt ~me tl)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ (* this includes [] *) -> None;;
 
   (* XDom = Dom-Sup: a clpz domain together with a cache of its supremum.
      library(clpz) creates it as Dom-[] ("not yet known") or with the
@@ -11352,8 +11380,16 @@ module Lib__xclpz : sig
      (or a non-domain) -- the caller then takes the general path *)
   let rec xdom_sup_plain (t : plTerm) : plTerm =
     match t with
-    | `CompoundN("split",[|_;_;r|]) -> xdom_sup_plain r
-    | `Pair(_,ub) -> (match ub with #is_var -> plTerm_NULL | _ -> ub)
+    | `List(i,is) ->
+       (match Stdlib.List.fold_left (fun _ x -> x) i is with
+        | `Pair(_,ub) -> (match ub with #is_var -> plTerm_NULL | _ -> ub)
+        | _ -> plTerm_NULL)
+    | `Cons(i,tl) ->
+       (match tl with
+        | `Nil () -> (match i with
+                      | `Pair(_,ub) -> (match ub with #is_var -> plTerm_NULL | _ -> ub)
+                      | _ -> plTerm_NULL)
+        | _ -> xdom_sup_plain tl)
     | _ -> plTerm_NULL;;
 
   let xdom_sup_fill ~me (xdom : plTerm) dom : plTerm =     (* general path *)
@@ -11403,12 +11439,14 @@ module Lib__xclpz : sig
     let x = fn__xdomain_finsup_2_io ~me xdom0 ctx alt in
     x != plTerm_NULL && pl_unify sup x ctx alt;;
 
-  let rec aux__domain_infimum_opt ~me t =
+  let aux__domain_infimum_opt ~me t =
     match pl_deref t with
-    | `CompoundN("split",[|_;l;_|]) -> aux__domain_infimum_opt ~me l
-    | `Pair(lb,_)                   -> Some(lb)
-    | #is_var                       -> plThrow__error__instantiation_error ~me
-    | _ (* this includes `empty` *) -> None;;
+    | `Cons(i,_) | `List(i,_) -> (match pl_deref i with
+                     | `Pair(lb,_) -> Some(lb)
+                     | #is_var     -> plThrow__error__instantiation_error ~me
+                     | _           -> None)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ (* this includes [] *) -> None;;
 
   let fn__xdomain_infimum_2_io ~me xdom0 _ctx _alt : plTerm =
     match pl_deref xdom0 with
