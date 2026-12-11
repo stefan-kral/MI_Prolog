@@ -11187,13 +11187,17 @@ module Lib__xclpz : sig
   let fn__cis_max_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_max_opt a b);;
   SemidetPred_3(cis_max,a,b,x) let r = fn__cis_max_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
 
-  SemidetPred_2(cis_gt,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                          `Int a     , `Int b      -> Z.gt a b
-                                        | `Int _     , `Atom "inf" -> true
-                                        | `Int _     , `Atom "sup" -> false
-                                        | `Atom "sup", `Int _      -> true
-                                        | `Atom "sup", `Atom "inf" -> true
-                                        | ________________________ -> false;;
+  SemidetPred_2(cis_gt,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Z.gt a b
+    | `Int _     , `Atom "inf" -> true
+    | `Int _     , `Atom "sup" -> false
+    | `Atom "sup", `Int _      -> true
+    | `Atom "sup", `Atom "inf" -> true
+    | ________________________ -> false;;
+
+(*---------------------------------------------------------------------*)
+
 
   SemidetPred_2(cis_geq,a,b)  match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
                                           `Int a     , `Int b      -> Z.geq a b
@@ -11249,6 +11253,7 @@ module Lib__xclpz : sig
   SemidetPred_2(cis_sign,a,x) let r = fn__cis_sign_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
   let fn__cis_uminus_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_uminus_opt a);;
   SemidetPred_2(cis_uminus,a,x) let r = fn__cis_uminus_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+
 
   (***)
 
