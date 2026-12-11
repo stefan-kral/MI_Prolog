@@ -1046,7 +1046,8 @@ let plFlag__occurs_check  = ref OC_Error
 
 (* Variables that may be bound WITHOUT an occurs check during the current
    semidet built-in call (see `fresh_linear_args' in aux_compile_body).  Set
-   only around a call of a unifying built-in (=/2, get_mutable/2, ...) whose
+   only around a call of a unifying built-in (=/2, get_mutable/2,
+   get_mutable_arg/3, ...) whose
    argument consists of fresh, singleton body variables and atomic terms: such
    an argument is linear and shares no variable with the term it is unified
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
@@ -8406,7 +8407,8 @@ let unify_head_args head_args =
    indices) list, looked up by physical equality of the callable. *)
 let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
   let unifying (f,a) = match (f,a) with
-    | ("=",2) | ("get_mutable",2) | ("maybe_get_mutable",2) -> true
+    | ("=",2) | ("get_mutable",2) | ("maybe_get_mutable",2) | ("get_mutable_arg",3)
+    | ("arg",3) -> true
     | _ -> false in
   let seen = Array.make (max n_vars 0) false in
   for i = 0 to min n_head_vars n_vars - 1 do seen.(i) <- true done;
@@ -8733,7 +8735,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                                                            else g) bools args in
                       !f_nondet args ctx cc alt
                  | [] when (match ModulePreds.find_opt sm.preds (f,a) with
-                            | Some(_,_,Semidet(fs,_),Built_in _) -> obj_is_block fs
+                            | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs   (* built-in or library *)
                             | _ -> false)
                            && List.exists ~f:(fun (c',_) -> c' == c) skip_table ->
                     (* a unifying built-in with occurs-check exemptions (see

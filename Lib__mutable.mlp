@@ -70,6 +70,46 @@ module Lib__mutable : sig
     let `Mut m = pl_get_mutable ~me s in
     aux__update_mutable ~me ~m ~alt (`Cons(v,m.m_dat));;
 
+  (*  get_mutable_arg/3  ___________________________________________  *)
+  (* get_mutable_arg(+N, +Mutable, ?Arg): like get_mutable(T, Mutable),
+     arg(N, T, Arg), without binding a variable to the whole stored term.
+     Fails if the stored term is no compound of arity >= N (as arg/3). *)
+  let fn__get_mutable_arg_3_iio ~me index s ctx alt : plTerm =   (* mode(+,+,-) *)
+    let `Mut m = pl_get_mutable ~me s in
+    aux__arg_3 ~me index m.m_dat;;
+
+  SemidetPred_3(get_mutable_arg,index,s,v)
+    let x = fn__get_mutable_arg_3_iio ~me index s ctx alt in
+    x != plTerm_NULL && pl_unify v x ctx alt;;
+
+  (*  update_mutable_arg/3  ________________________________________  *)
+  (* update_mutable_arg(+N, +Mutable, +Arg): replace argument N of the stored
+     compound -- a copy with that argument changed is stored, as
+     update_mutable/2 would (backtrackable; the old term is not modified).
+     Fails if the stored term is no compound of arity >= N. *)
+  SemidetPred_3(update_mutable_arg,index,s,v)
+    let `Mut m = pl_get_mutable ~me s in
+    let z = pl_get_Z ~me index in
+    if Z.sign z < 0 then plThrow__error__domain_error__not_less_than_zero ~me index;
+    match pl_deref m.m_dat with
+    | #is_compound as c when z_fits_uint z ->
+       let i = Z.to_int z in
+       let n = arity_of_compound c in
+       if i < 1 || i > n then false
+       else begin
+         let t = match c with
+           | `CompoundN(f,xs) -> let ys = Array.copy xs in
+                                 ys.(i-1) <- pl_deref v;
+                                 (`CompoundN(f,ys) :> plTerm)
+           | _ -> let (f,xs) = functor_and_args_of_callable (c :> is_callable) in
+                  let ys = Array.copy xs in
+                  ys.(i-1) <- pl_deref v;
+                  (pl_callable f ys :> plTerm) in
+         aux__update_mutable ~me ~m ~alt t;
+         true
+       end
+    | _ -> false;;
+
   SemidetPred_2(pop_mutable,v,s)
     let `Mut m = pl_get_mutable ~me s in
     match pl_deref m.m_dat with

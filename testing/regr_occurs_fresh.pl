@@ -62,3 +62,9 @@ g5(A, B, C) :- A = h(B, C).
 k(H) :- H = a, fail.
 k(H) :- H = f(_).
 :- k(X), X = f(_).
+
+% arg/3 is exempted like =/2 (one unification of argument 3 with a subterm)
+:- oc((T = f(g(Z)), arg(1, T, Z))).
+:- T = f(g(_)), arg(1, T, A), A = g(_).
+a1(A) :- arg(1, f(t(b)), A).
+:- a1(t(B)), B == b.

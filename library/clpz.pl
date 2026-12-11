@@ -3072,7 +3072,7 @@ sum_finite_domains([C|Cs], [V|Vs], Inf0,Sup0, Inf,Sup, Infs0,Infs, Sups0,Sups) :
 
 sum_finite_domains_vm([],     [],       Inf ,Sup,  Inf,Sup, Infs ,Infs, Sups ,Sups).
 sum_finite_domains_vm([C|Cs], [V-M|Vs], Inf0,Sup0, Inf,Sup, Infs0,Infs, Sups0,Sups) :-
-    get_mutable(t(_,XDom,_,_),M),
+    get_mutable_arg(2,M,XDom),          % [SK] t(_,XDom,_,_)
     xdomain_infimum( XDom,Inf1),
     xdomain_supremum(XDom,Sup1),
     (  C < 0
@@ -3448,13 +3448,12 @@ collect_all_(Q, Which, Queue) :-
 variable_queue(Var, Q) :-
     var(Var),
     get_atts(Var, clpz(Attr)),
-    get_mutable(t(_LeftRightSpread,_Dom,_Ps,Q), Attr).
+    get_mutable_arg(4, Attr, Q).        % [SK] t(_LeftRightSpread,_Dom,_Ps,Q)
 
 set_variable_queue(Q, Var) :-
     var(Var),
     get_atts(Var, clpz(Attr)),
-    get_mutable(t(LeftRightSpread,Dom,Ps,_Q0),  Attr),
-    update_mutable(t(LeftRightSpread,Dom,Ps,Q), Attr).
+    update_mutable_arg(4, Attr, Q).     % [SK] t(LeftRightSpread,Dom,Ps,_Q0) -> ..Q
 
 
 propagator_init_trigger(P) :-
@@ -4711,8 +4710,9 @@ fd_getDom(X, Dom) :-
 fd_get(X, Dom, Ps) :-
     var(X),
     (  get_atts(X, clpz(Attr))
-    -> get_mutable(t(_,XDom,Ps,_),Attr),
-       arg(1,XDom,Dom)
+    -> get_mutable_arg(2,Attr,XDom),    % [SK] t(_,XDom,Ps,_): no binding of the
+       arg(1,XDom,Dom),                 %      whole state term
+       get_mutable_arg(3,Attr,Ps)
 %    -> get_mutable(t(_,dom_inf_sup(Dom,_,_),Ps,_),Attr)
     ;  default_domain(Dom),
        Ps = fd_props([],[],[]),
@@ -5404,12 +5404,12 @@ init_propagator_q(V, Prop, Q) :-
 
 init_propagator(V, Prop) :-
     !,
-    (  fd_getD(V, VatsM), get_mutable(Vats,VatsM), Vats = t(LRS,Dom,VPs0,Q)
+    (  fd_getD(V, VatsM), get_mutable_arg(3, VatsM, VPs0)   % [SK] t(LRS,Dom,VPs0,Q)
     -> insert_propagator(Prop, VPs0, VPs),
        %new_queue(QQ),
        %put_terminatingD(V,Vats,VatsM, Dom, VPs, QQ),
        %do_queue(QQ)
-       update_mutable(t(LRS,Dom,VPs,Q), VatsM)
+       update_mutable_arg(3, VatsM, VPs)                     % [SK] t(LRS,Dom,VPs,Q)
        %       do_queue(Q)
 %       fd_put(V, Dom, VPs)
     ;  true
