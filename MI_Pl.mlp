@@ -1103,6 +1103,7 @@ let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_syn
 let plFlag__jit_fact_table   = ref 32    (* at least this many ground facts, nothing else: one table (0: never) *)
 let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)
 let plFlag__jit_functional   = ref true  (* functional forms of built-ins, outputs let-bound *)
+let plFlag__jit_destructure  = ref true  (* X = f(A,B), A and B first occurrences: take X apart *)
 let plFlag__jit_positional   = ref true  (* semidet/det calls without argument array *)
 let plFlag__jit_inline_tests = ref true  (* type tests and ==, @<, ... inline *)
 let plFlag__jit_sync_ite     = ref true  (* (C -> T ; E), \+ C with a semidet C: no choicepoint *)
@@ -1114,6 +1115,7 @@ let plFlags_jit =
   [ "jit_align_labels", JF_bool plFlag__jit_align_labels;
     "jit_big_head",     JF_int  plFlag__jit_big_head;
     "jit_comments",     JF_bool plFlag__jit_comments;
+    "jit_destructure",  JF_bool plFlag__jit_destructure;
     "jit_fact_table",   JF_int  plFlag__jit_fact_table;
     "jit_functional",   JF_bool plFlag__jit_functional;
     "jit_guards",       JF_bool plFlag__jit_guards;

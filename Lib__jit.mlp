@@ -59,6 +59,20 @@ let verbose_ref = ref false
    separate plFreshVar () each load, increment and store it) *)
 let[@inline] fresh_ids n = let id = !plNextVarID in plNextVarID := id + n; id
 
+(* X = f(A1,...,An) taken apart (plan fp_destr); t is dereferenced *)
+let[@inline] has_fa (t:plTerm) (f:string) (n:int) : bool =
+  match t with
+  | #is_compound as c -> arity_of_compound c = n && Stdlib.String.equal (functor_of_compound c) f
+  | _ -> false
+let[@inline] arg_i (t:plTerm) (i:int) : plTerm =
+  match t with
+  | `Compound1(_,a) -> a
+  | `Compound2(_,a,b) | `Cons(a,b) | `Pair(a,b) -> if i = 0 then a else b
+  | `CompoundN(_,args) -> Stdlib.Array.unsafe_get args i
+  | #is_compound as c -> (args_of_compound c).(i)
+  | _ -> assert false
+let[@inline] is_unbound (t:plTerm) : bool = match t with #is_var -> true | _ -> false
+
 (* V = W with V exempted: only a binding to a compound needs an occurs check *)
 let[@inline] binds_compound (t:plTerm) : bool =
   match pl_deref t with #is_compound -> true | _ -> false
@@ -551,7 +565,12 @@ type pred = { p_sm      : pl_module;
    fp_direct: its outputs that are first occurrences -- never created as
    variables, the goal let-binds them (the rest of the clause is in its
    continuation, so every later use is in scope) *)
-type fplan = { fp_form : functional_form option; fp_direct : int list }
+type fplan = { fp_form : functional_form option; fp_direct : int list;
+               fp_destr : bool }
+(* fp_destr: X = f(A1,...,An) (either side), X known, the Ai distinct first
+   occurrences: a compound X is taken apart -- the Ai are its arguments, no
+   variables are created, nothing is bound or trailed; an unbound X gets
+   f(A1,...,An) with fresh Ai as before *)
 
 type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, refs *)
              consts_memo  : (string, string) Stdlib.Hashtbl.t;  (* "type = expr" -> name *)
@@ -574,6 +593,9 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable calls : (Obj.t * (pl_module * string * int * (int * int) list)) list;
              mutable needs_mask : bool;               (* body binds fm (entry mask) *)
              mutable dvars : int list;                (* let-bound (direct) variables *)
+             (* branches (then/else, disjuncts) and the variables created at
+                their start: those occurring only inside them *)
+             mutable scoped : (Obj.t * int list) list;
              (* continuation literals "(fun alt -> BODY)" made by I_And, by
                 physical identity of the string: their BODY *)
              mutable k_bodies : (string * string) list; }
@@ -1007,8 +1029,24 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
             is_var t && not (Stdlib.List.mem (vid t) !seen)
             && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1 in
           let plan =
-            if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
-              (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)] } else None)
+            if f = "=" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_destructure then
+              (let pattern x p =
+                 if not (is_var x) || not (Stdlib.List.mem (vid x) !seen) || is_var p then None else
+                 match pl_deref p with
+                 | #is_compound as cp ->
+                    let pa = args_of_compound cp in
+                    if Stdlib.Array.length pa = 0
+                       || not (Stdlib.Array.for_all (fun t -> is_var t && not (Stdlib.List.mem (vid t) !seen)) pa)
+                    then None
+                    else let ids = Stdlib.List.map vid (Stdlib.Array.to_list pa) in
+                         if Stdlib.List.length (Stdlib.List.sort_uniq compare ids) <> Stdlib.List.length ids
+                         then None else Some ids
+                 | _ -> None in
+               match pattern args.(0) args.(1), pattern args.(1) args.(0) with
+               | Some ids, _ | None, Some ids -> Some { fp_form = None; fp_direct = ids; fp_destr = true }
+               | None, None -> None)
+            else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
+              (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false } else None)
             else if (tail && i = last) || not !plFlag__jit_functional then None
             else match semidet_entry sm (f,a) with
               | Some owner ->
@@ -1017,20 +1055,69 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                    let outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) (Stdlib.List.init a Fun.id) in
                    let direct = Stdlib.List.filter first_occ outs in
                    if ff.ff_unify_outs || Stdlib.List.length direct = Stdlib.List.length outs
-                   then Some { fp_form = Some ff; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) direct }
+                   then Some { fp_form = Some ff; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) direct; fp_destr = false }
                    else None in
                  Stdlib.List.find_map fits (Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)))
               | _ -> None in
           (match plan with Some p -> plans := (Obj.repr c, p) :: !plans | None -> ())
        | I_IfThenElse(x,y,z) ->
           (match value_ite ~seen:!seen x y z with
-           | Some vs -> plans := (Obj.repr goal, { fp_form = None; fp_direct = vs }) :: !plans
+           | Some vs -> plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false }) :: !plans
            | None -> ())
        | _ -> ());
       seen := icode_vars !seen goal) goals;
   !plans
 
 let direct_vars plans = Stdlib.List.concat_map (fun (_,p) -> p.fp_direct) plans
+
+(* variables created where they are needed: a variable of `cands' whose
+   occurrences all lie in one branch (then/else of an if-then-else, a
+   disjunct) is created at the start of the innermost such branch, not at
+   clause entry -- not at all if the branch is not taken, and after the
+   trail mark of a condition (a binding of it is then not trailed).  Not
+   for the branches of a value_ite (`no_branch'), whose code is no body.
+   Returns the branches with their variables, and the variables placed. *)
+let branch_scopes ~(no_branch : Obj.t list) ~(cands : int list) (icode : i_code)
+    : (Obj.t * int list) list * int list =
+  let occ : (int, Obj.t list list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16 in
+  let add stack v =
+    if Stdlib.List.mem v cands then
+      Stdlib.Hashtbl.replace occ v (stack :: Option.value ~default:[] (Stdlib.Hashtbl.find_opt occ v)) in
+  let br n stack = stack @ [Obj.repr n] in
+  let rec walk stack = function
+    | I_True | I_False | I_Cut -> ()
+    | I_And(x,y) -> walk stack x; walk stack y
+    | I_Call(_,c) -> Stdlib.List.iter (add stack) (term_vars [] (c :> plTerm))
+    | I_NotProvable x -> walk stack x
+    | I_IfThen(x,y) -> walk stack x; walk (br y stack) y
+    | (I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z)) as i ->
+       walk stack x;
+       if Stdlib.List.memq (Obj.repr i) no_branch then (walk stack y; walk stack z)
+       else (walk (br y stack) y; walk (br z stack) z)
+    | I_Or(x,y) -> walk (br x stack) x; walk (br y stack) y in
+  walk [] icode;
+  let rec lcp a b = match a, b with
+    | x :: a', y :: b' when x == y -> x :: lcp a' b'
+    | _ -> [] in
+  let placed = ref [] and scopes = ref [] in
+  Stdlib.List.iter (fun v ->
+      match Stdlib.Hashtbl.find_opt occ v with
+      | Some (st :: sts) ->
+         (match Stdlib.List.rev (Stdlib.List.fold_left lcp st sts) with
+          | b :: _ ->
+             placed := v :: !placed;
+             scopes := (match Stdlib.List.assq_opt b !scopes with
+                        | Some vs -> (b, vs @ [v]) :: Stdlib.List.remove_assq b !scopes
+                        | None -> (b, [v]) :: !scopes)
+          | [] -> ())
+      | _ -> ()) cands;
+  (!scopes, !placed)
+
+(* the value_ite nodes of a plan: their branches are no bodies *)
+let value_ites plans =
+  Stdlib.List.filter_map (fun (o, p) -> if p.fp_form = None && not p.fp_destr && p.fp_direct <> []
+                                            && (match (Obj.obj o : i_code) with I_IfThenElse _ -> true | _ -> false)
+                                        then Some o else None) plans
 
 (* ---- synchronous head unification ----
    Every head argument becomes one step.  A variable seen for the first time
@@ -1465,6 +1552,13 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
    construct that needs the choicepoint of its start saves it under a FRESH
    name (altN), and refers to that one from its continuations. *)
 let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) : string =
+  match (match i with I_True | I_False | I_Cut -> None | _ -> Stdlib.List.assq_opt (Obj.repr i) g.scoped) with
+  | Some vs when vs <> [] ->
+     g.scoped <- Stdlib.List.remove_assq (Obj.repr i) g.scoped;
+     let b = body g ~var ~cut ~tail i k in
+     g.scoped <- (Obj.repr i, vs) :: g.scoped;
+     Printf.sprintf "(%s%s)" (fresh_vars vs) b
+  | _ ->
   match i with
   | I_True  -> Printf.sprintf "%s alt" k
   | I_False -> "plFail alt"
@@ -1650,6 +1744,28 @@ and call g ~var ~tail sm (c:is_callable) k =
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
   | "true", 0 -> Printf.sprintf "%s alt" k
+  | "=", 2 when is_inline_builtin sm (f,a)
+               && (match plan with Some { fp_destr = true; _ } -> true | _ -> false) ->
+     (* X = f(A1,...,An), Ai first occurrences: take X apart (fp_destr) *)
+     let ids = (Option.get plan).fp_direct in
+     let (x, p) = if is_var args.(0) && not (Stdlib.List.mem (vid args.(0)) ids) then (args.(0), args.(1))
+                  else (args.(1), args.(0)) in
+     let (pf, _, pn) = functor_and_args_and_arity_of_callable (match pl_deref p with
+                                                              | #is_callable as c -> c | _ -> assert false) in
+     let n = note (kind1 "destructure" (Printf.sprintf "%s/%d" pf pn))
+               "the arguments are first occurrences: no variables, no binding" in
+     let xd = fresh g "xd" and go = fresh g "go" in
+     let vs = Stdlib.String.concat " " (Stdlib.List.map var ids) in
+     let args_of = Stdlib.String.concat " " (Stdlib.List.mapi (fun j _ -> Printf.sprintf "(Jit.arg_i %s %d)" xd j) ids) in
+     Printf.sprintf "%s(let %s = pl_deref (%s) in\n\
+                     \  let[@local] %s %s alt = %s alt in\n\
+                     \  if Jit.has_fa %s %S %d then %s %s alt\n\
+                     \  else if Jit.is_unbound %s then (%sif pl_unify %s %s ctx alt\n\
+                     \    then (match !pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups (fun alt -> %s %s alt) alt)\n\
+                     \    else plFail alt)\n\
+                     \  else plFail alt)"
+       n xd (build g var x) go vs k xd pf pn go args_of
+       xd (fresh_vars ids) xd (build g var p) go vs go vs
   | "=", 2 when is_inline_builtin sm (f,a) ->
      (* semidet unification: no continuation closure *)
      let n = note (kind0 "inline_unify") "" in
@@ -1823,6 +1939,9 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   g.direct <- plan_body ~seen:hvars ~tail:true icode;
   let dvars = direct_vars g.direct in
   let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars) && not (Stdlib.List.mem i dvars)) all_vars in
+  let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars icode in
+  g.scoped <- scopes;
+  let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
   let var i = Printf.sprintf "v%d" i in
   (* occurs-check exemptions / hand-over, exactly as the interpreter's *)
   let hset = Stdlib.List.sort_uniq compare hvars in
@@ -1848,7 +1967,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                then Printf.sprintf "let fm = Jit.entry_mask ctx %s in " (use_var g m_name f_name a_n) else "" in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
   let body_vars = fm_def ^ fresh_vars bvars in
-  g.skip <- []; g.calls <- []; g.needs_mask <- false; g.dvars <- [];
+  g.skip <- []; g.calls <- []; g.needs_mask <- false; g.dvars <- []; g.scoped <- [];
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
   (* the body is a function of the head variables, shared by both paths *)
   let hparams = Stdlib.String.concat " " (Stdlib.List.map vname hvars) in
@@ -2077,8 +2196,12 @@ let gen_pred g (p:pred) =
           let dvars = direct_vars g.direct in
           let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
                         (icode_vars [] rest) in
+          let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars rest in
+          g.scoped <- scopes;
+          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
           let fresh_b = fresh_vars bvars in
           let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
+          g.scoped <- [];
           Some (alias, cond, gnote ^ fresh_b ^ body_s) in
   (* A long candidate list becomes a function of the recursive group,
        and pN_tK i <extra> a0 .. (ctx) cc alt =
@@ -2529,7 +2652,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; dvars = []; k_bodies = [] } in
+              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;

@@ -43,13 +43,13 @@ has(PI, Kind) :- jit_explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
 hasnt(PI, Kind) :- jit_explain(PI, Ds), \+ memberchk(decision(_, _, Kind, _), Ds).
 
 % --- flags --------------------------------------------------------------------
-flag_defaults([jit_align_labels-false, jit_big_head-40, jit_comments-true, jit_fact_table-32,
+flag_defaults([jit_align_labels-false, jit_big_head-40, jit_comments-true, jit_destructure-true, jit_fact_table-32,
                jit_functional-true, jit_guards-true,
                jit_indexing-true, jit_inline_arith-true, jit_inline_tests-true,
                jit_positional-true, jit_sync_ite-true]).
 
 :- flag_defaults(Ds), all(member(F-V, Ds), current_prolog_flag(F, V)).
-:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 11).
+:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 12).
 :- set_prolog_flag(jit_functional, false), current_prolog_flag(jit_functional, false),
    set_prolog_flag(jit_functional, true).
 :- set_prolog_flag(jit_big_head, 7), current_prolog_flag(jit_big_head, 7),
