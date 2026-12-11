@@ -11286,32 +11286,72 @@ module Lib__xclpz : sig
     | #is_var                       -> plThrow__error__instantiation_error ~me
     | _ (* this includes `empty` *) -> None;;
 
-  (* Sup cache of dom_inf_sup(Dom,Inf,Sup) -- the third argument.
-     A dom_inf_sup/3 term is created by library(clpz) with Sup = [] ("not yet
-     known") or with the supremum of Dom already in place.  The first
-     xdomain_supremum/2 or xdomain_finsup/2 on it writes the supremum straight
-     into the argument array -- no binding, no trail entry, so the value also
-     survives backtracking.  Safe because:
-       - Dom is a ground domain term that is never changed in place (clpz makes
-         a new dom_inf_sup/3 for every new domain), so the value written is a
-         function of the term itself and stays right for as long as the term
+  (* XDom = Dom-Sup: a clpz domain together with a cache of its supremum.
+     library(clpz) creates it as Dom-[] ("not yet known") or with the
+     supremum of Dom already in place.  The first xdomain_supremum/2 or
+     xdomain_finsup/2 on it writes the supremum straight into the pair --
+     no binding, no trail entry, so the value also survives backtracking.
+     Safe because:
+       - Dom is a ground domain term that is never changed in place (clpz
+         makes a new XDom for every new domain), so the value written is a
+         function of the pair itself and stays right for as long as the pair
          exists, on every branch;
-       - nothing but xdomain_supremum/2 and xdomain_finsup/2 reads the slot.
-     An unbound variable in the slot (an older clpz construction) is treated
-     like []: the variable is left alone, the slot is overwritten.
+       - nothing but xdomain_supremum/2 and xdomain_finsup/2 reads the slot
+         (and one test in clpz that only uses it when it is a value).
+     An unbound variable in the slot is treated like []: the variable is
+     left alone, the slot is overwritten.
+     `Pair(d,s) is a block [hash; tuple], the tuple a block [d; s].
+
+     Write barrier.  The fast path stores without caml_modify.  It is taken
+     only when (1) the old slot value is [] and (2) the supremum was reached
+     from the pair through plain (non-variable) fields only:
+       - (1): [] is plNIL, a static constant outside the OCaml heap, so the
+         deletion barrier (darkening the old value while marking) has
+         nothing to protect;
+       - (2): the new value is then reachable from the pair through
+         immutable fields only, so it is at least as old as the pair: if the
+         pair is in the major heap, so is the value (a minor GC promotes
+         everything reachable from a promoted block), and no old-to-young
+         pointer (remembered-set entry) can arise.
+     A bound variable on the way (an old variable may point to a young
+     term) or a variable in the slot: Obj.set_field, i.e. caml_modify.
+     No infimum cache: the infimum is read from Dom directly.
      MI_XDOM_CHECK=1: every cache hit is compared with a fresh computation. *)
   let xdom_check = (match Sys.getenv_opt "MI_XDOM_CHECK" with
                     | None | Some ("" | "0") -> false | Some _ -> true);;
 
-  let aux__xdom_sup ~me (arr : plTerm array) : plTerm =   (* plTerm_NULL: empty *)
-    match pl_deref (Array.unsafe_get arr 2) with
-    | `Nil () | #is_var ->
-       (match aux__domain_supremum_opt ~me (Array.unsafe_get arr 0) with
-        | None   -> plTerm_NULL
-        | Some x -> let x = pl_deref x in Array.unsafe_set arr 2 x; x)
+  let [@inline always] block_unsafe_get : 'a -> int -> 'b =
+    fun blk i -> Sys.opaque_identity (Obj.(magic (Array.unsafe_get (magic blk : int array) i)));;
+  let [@inline always] block_unsafe_set_nobarrier : 'a -> int -> 'b -> unit =
+    fun blk i el -> Obj.(Array.unsafe_set (magic blk : int array) i (magic el : int));;
+
+  (* supremum along plain fields only; plTerm_NULL: a variable on the way
+     (or a non-domain) -- the caller then takes the general path *)
+  let rec xdom_sup_plain (t : plTerm) : plTerm =
+    match t with
+    | `CompoundN("split",[|_;_;r|]) -> xdom_sup_plain r
+    | `Pair(_,ub) -> (match ub with #is_var -> plTerm_NULL | _ -> ub)
+    | _ -> plTerm_NULL;;
+
+  let xdom_sup_fill ~me (xdom : plTerm) dom : plTerm =     (* general path *)
+    match aux__domain_supremum_opt ~me dom with
+    | None   -> plTerm_NULL
+    | Some x -> let x = pl_deref x in
+                Obj.set_field (Obj.field (Obj.repr xdom) 1) 1 (Obj.repr x); x;;
+
+  let aux__xdom_sup ~me (xdom : plTerm) dom sup : plTerm =   (* plTerm_NULL: empty *)
+    match sup with
+    | `Nil () ->
+       let x = (match dom with #is_var -> plTerm_NULL | _ -> xdom_sup_plain dom) in
+       if x != plTerm_NULL
+       then (block_unsafe_set_nobarrier (block_unsafe_get xdom 1 : Obj.t) 1 x; x)
+       else xdom_sup_fill ~me xdom dom
+    | _ ->
+    match pl_deref sup with
+    | `Nil () | #is_var -> xdom_sup_fill ~me xdom dom
     | v ->
        if xdom_check then begin
-         match aux__domain_supremum_opt ~me (Array.unsafe_get arr 0) with
+         match aux__domain_supremum_opt ~me dom with
          | Some x when plIdenticalTo x v -> ()
          | _ -> failwith "xdomain: stale Sup cache"
        end;
@@ -11319,7 +11359,7 @@ module Lib__xclpz : sig
 
   let fn__xdomain_supremum_2_io ~me xdom0 _ctx _alt : plTerm =
     match pl_deref xdom0 with
-    | `CompoundN("dom_inf_sup",([|_;_;_|] as arr)) -> aux__xdom_sup ~me arr
+    | `Pair(dom,sup) as xdom -> aux__xdom_sup ~me xdom dom sup
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> plTerm_NULL;;
 
@@ -11329,8 +11369,8 @@ module Lib__xclpz : sig
 
   let fn__xdomain_finsup_2_io ~me xdom0 _ctx _alt : plTerm =
     match pl_deref xdom0 with
-    | `CompoundN("dom_inf_sup",([|_;_;_|] as arr)) ->
-       (match aux__xdom_sup ~me arr with
+    | `Pair(dom,sup) as xdom ->
+       (match aux__xdom_sup ~me xdom dom sup with
         | `Int _ as i -> i
         | _           -> plTerm_NULL)
     | #is_var -> plThrow__error__instantiation_error ~me
@@ -11347,38 +11387,29 @@ module Lib__xclpz : sig
     | #is_var                       -> plThrow__error__instantiation_error ~me
     | _ (* this includes `empty` *) -> None;;
 
-  NondetPred_2(xdomain_infimum,xdom0,inf)
-    match pl_get_nonvar ~me xdom0 with
-    | `CompoundN("dom_inf_sup",[|dom0;inf0;_|]) ->
-       if   pl_is_nonvar inf0
-       then alt |> plUnify inf inf0 cc
-       else begin match aux__domain_infimum_opt ~me dom0 with
-                  | None   -> alt |> plFail
-                  | Some x -> alt |> plUnify inf0 x (fun alt ->
-                                         alt |> plUnify inf x cc)
-            end
+  let fn__xdomain_infimum_2_io ~me xdom0 _ctx _alt : plTerm =
+    match pl_deref xdom0 with
+    | `Pair(dom,_) -> (match aux__domain_infimum_opt ~me dom with
+                       | None   -> plTerm_NULL
+                       | Some x -> pl_deref x)
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _______ -> failwith "xdomain_infimum";;
+    | _______ -> plTerm_NULL;;
+
+  SemidetPred_2(xdomain_infimum,xdom0,inf)
+    let x = fn__xdomain_infimum_2_io ~me xdom0 ctx alt in
+    x != plTerm_NULL && pl_unify inf x ctx alt;;
 
   NondetPred_2(domain_infimum ,d,x)   alt |> plUnify_opt x (aux__domain_infimum_opt  ~me d) cc;;
   NondetPred_2(domain_supremum,d,x)   alt |> plUnify_opt x (aux__domain_supremum_opt ~me d) cc;;
 
-  NondetPred_2(xdomain_fininf,xdom0,inf)
-    match pl_get_nonvar ~me xdom0 with
-    | `CompoundN("dom_inf_sup",[|dom0;inf0;_|]) ->
-       (match pl_deref inf0 with
-        | `Int _  as i -> alt |> pl_unify_integer_term i inf cc
-        | #no_var      -> alt |> plFail
-        | #is_var as v -> match aux__domain_infimum_opt ~me dom0 with
-                          | None   -> alt |> plFail
-                          | Some x ->
-                             match pl_deref x with
-                             | `Int _ as i -> alt |> pl_bind_var_to_varfree v i (fun alt ->
-                                                         alt |> pl_unify_integer_term i inf cc)
-                             | #no_var     -> alt |> plFail
-                             | #is_var     -> plThrow__error__instantiation_error ~me)
-    | #is_var -> plThrow__error__instantiation_error ~me
-    | _______ -> alt |> plFail;;
+  let fn__xdomain_fininf_2_io ~me xdom0 ctx alt : plTerm =
+    match fn__xdomain_infimum_2_io ~me xdom0 ctx alt with
+    | `Int _ as i -> i
+    | _           -> plTerm_NULL;;
+
+  SemidetPred_2(xdomain_fininf,xdom0,inf)
+    let x = fn__xdomain_fininf_2_io ~me xdom0 ctx alt in
+    x != plTerm_NULL && pl_unify inf x ctx alt;;
 
   let [@inline] plUnify3 (x0,x) (y0,y) (z0,z) cc alt =
     alt |> plUnify x0 x (fun alt ->
