@@ -2879,9 +2879,8 @@ fds_sespsize(Vs, S) :-
         bound_portray(S1, S).
 
 fd_size_(V, S) :-
-%    (  fd_get(V, D, _)
-    (  fd_getDom(V, D)
-    -> domain_num_elements(D, S)
+    (  fd_getXDom(V, XD)
+    -> xdomain_size(XD, S)          % cached in XD, see xdomain_size/2
     ;  S = 1
     ).
 
@@ -3254,7 +3253,7 @@ remove_dist_upper_lower_q([], _Vs, _D1, _D2, _Q).
 remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
     get_mutable(Vats,M),
     Vats = t(_,XDom,VPs,_),
-    XDom = VD-XSup0,
+    XDom = VD-_,
     (  C < 0
     -> %write(<),
        Sup0 = Sup,
@@ -3290,7 +3289,7 @@ remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
        Inf0 = Inf,
        integer(Inf),
        G is Inf + D1//C,
-       (  ( nonvar(XSup0), XSup0 \== [] -> XSup0 cis_gt G ; true ),
+       (  ( xdomain_supremum(XDom, XSup0) -> XSup0 cis_gt G ; true ),
           domain_remove_greater_thanX(VD, G, VD1)
        -> % some change
           domain_supremum(VD1, Sup0),
@@ -4856,6 +4855,11 @@ fd_getD_q(X, Attr, Q) :-
     -> default_domain(Dom), Ps = fd_props([],[],[])
     ).
 */
+
+fd_getXDom(X, XDom) :-
+    var(X),
+    get_atts(X, clpz(Attr)),
+    get_mutable_arg(2, Attr, XDom).
 
 fd_getDom(X, Dom) :-
     var(X),

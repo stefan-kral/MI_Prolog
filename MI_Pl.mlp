@@ -11410,6 +11410,7 @@ module Lib__xclpz : sig
     match pl_deref sup with
     | `Nil () | #is_var -> xdom_sup_fill ~me xdom dom
     | v ->
+       let v = (match v with `Pair(s,_) -> pl_deref s | _ -> v) in
        if xdom_check then begin
          match aux__domain_supremum_opt ~me dom with
          | Some x when plIdenticalTo x v -> ()
@@ -11439,6 +11440,38 @@ module Lib__xclpz : sig
   SemidetPred_2(xdomain_finsup,xdom0,sup)
     let x = fn__xdomain_finsup_2_io ~me xdom0 ctx alt in
     x != plTerm_NULL && pl_unify sup x ctx alt;;
+
+  (* xdomain_size(+XDom, ?Size): the number of elements of the domain (sup
+     if infinite).  On a miss, one walk over Dom yields both supremum and
+     size, and the cache becomes Sup-Size -- a fresh term, so it is stored
+     with caml_modify (the pair may be old).  Like Sup alone, it survives
+     backtracking: it is a function of Dom. *)
+  let fn__xdomain_size_2_io ~me xdom0 _ctx _alt : plTerm =
+    match pl_deref xdom0 with
+    | `Pair(dom,cache) as xdom ->
+       (match pl_deref cache with
+        | `Pair(_,sz) ->
+           let sz = pl_deref sz in
+           if xdom_check then begin
+             match aux__domain_num_elements_opt ~me dom with
+             | Some x when plIdenticalTo x sz -> ()
+             | _ -> failwith "xdomain: stale Size cache"
+           end;
+           sz
+        | _ ->
+           match aux__domain_supremum_opt ~me dom, aux__domain_num_elements_opt ~me dom with
+           | Some s, Some sz ->
+              let s = pl_deref s in
+              Obj.set_field (Obj.field (Obj.repr xdom) 1) 1 (Obj.repr (`Pair(s,sz) : plTerm));
+              sz
+           | _, Some sz -> sz                            (* empty domain: size 0 *)
+           | _ -> plTerm_NULL)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _______ -> plTerm_NULL;;
+
+  SemidetPred_2(xdomain_size,xdom0,n)
+    let x = fn__xdomain_size_2_io ~me xdom0 ctx alt in
+    x != plTerm_NULL && pl_unify n x ctx alt;;
 
   let aux__domain_infimum_opt ~me t =
     match pl_deref t with
