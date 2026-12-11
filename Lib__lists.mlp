@@ -76,6 +76,8 @@ end = struct
     (* TBD impl fair enum? *)
     let xss = xss |> getList_of_plList ~me |> List.map ~f:(getList_of_plList ~me) in
     match array2D_of_lists_opt xss with
+    | None when List.for_all xss ~f:(fun xs -> xs = [])     (* no columns: [] / [[],...] -> [] *)
+                -> alt |> pl_unify_Nil yss cc                  (* as SWI clpfd, Scryer lists *)
     | None     -> alt |> plFail
     | Some xss -> let tss = transpose_array2D xss
                             |> Array.map ~f:(fun ts -> plList_of_list (Array.to_list ts)) in
@@ -282,6 +284,60 @@ end = struct
               | #is_var           -> alt |> aux__nil_or_cons_3 xs ys zs (loop xs ys zs)
               | #no_ListFront_var -> alt |> plFail in
             alt |> loop xs ys zs;;
+
+  (*  foldl/4, foldl/5, foldl/6  ______________________________________________________________  *)
+  (* as in SWI and Scryer:
+       foldl(G, [X1,..,Xn], V0, V) :- call(G, X1, V0, V1), .., call(G, Xn, Vn-1, V)
+     foldl/5 and foldl/6 walk two and three lists of the same length; an
+     unbound (part of a) list is enumerated, shortest first.  With an empty
+     list the goal is not called (nor checked). *)
+  let [@inline always] list_front xs = match pl_deref xs with
+    | `List(x,rest) -> `Front(x, plList_of_list rest)
+    | #is_CONS as c -> let (x,xs) = args_of_CONS c in `Front(x, xs)
+    | #is_Nil       -> `Nil
+    | #is_var       -> `Var
+    | _             -> `Other
+
+  NondetPred_4(foldl,goal,xs,v0,v)
+    match pl_deref xs with
+    | #is_Nil -> alt |> plUnify v0 v cc
+    | _ -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
+           let rec loop xs v0 alt =
+             match list_front xs with
+             | `Nil         -> alt |> plUnify v0 v cc
+             | `Front(x,xs) -> let v1 = plFreshVar () in
+                               PL_STEP(p_3 x v0 v1 (loop xs v1),alt)
+             | `Var         -> alt |> aux__nil_or_cons_1 xs (loop xs v0)
+             | `Other       -> alt |> plFail in
+           alt |> loop xs v0;;
+
+  NondetPred_5(foldl,goal,xs,ys,v0,v)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
+    | _ -> let p_4 = prepare_4 ~me ~sm:ctx.source_module goal in
+           let rec loop xs ys v0 alt =
+             match list_front xs with
+             | `Nil         -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
+             | `Front(x,xs) -> alt |> pl_unify_CONS ys (fun y ys alt ->
+                                   let v1 = plFreshVar () in
+                                   PL_STEP(p_4 x y v0 v1 (loop xs ys v1),alt))
+             | `Var         -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys v0)
+             | `Other       -> alt |> plFail in
+           alt |> loop xs ys v0;;
+
+  NondetPred_6(foldl,goal,xs,ys,zs,v0,v)
+    match pl_deref xs with
+    | #is_Nil -> alt |> pl_unify_Nil ys (pl_unify_Nil zs (plUnify v0 v cc))
+    | _ -> let p_5 = prepare_5 ~me ~sm:ctx.source_module goal in
+           let rec loop xs ys zs v0 alt =
+             match list_front xs with
+             | `Nil         -> alt |> pl_unify_Nil ys (pl_unify_Nil zs (plUnify v0 v cc))
+             | `Front(x,xs) -> alt |> pl_unify_2CONS ys zs (fun y ys z zs alt ->
+                                   let v1 = plFreshVar () in
+                                   PL_STEP(p_5 x y z v0 v1 (loop xs ys zs v1),alt))
+             | `Var         -> alt |> aux__nil_or_cons_3 xs ys zs (loop xs ys zs v0)
+             | `Other       -> alt |> plFail in
+           alt |> loop xs ys zs v0;;
 
   (*  ordered/[1,2]  _________________________________________________________________________  *)
   SemidetPred_1(ordered,list)

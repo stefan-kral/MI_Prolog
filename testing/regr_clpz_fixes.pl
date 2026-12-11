@@ -103,3 +103,8 @@ t_pow7 :- X #= Y^2, var(X), var(Y).
 :- t_pow5.
 :- t_pow6.
 :- t_pow7.
+
+% circuit([]) holds (as SWI clpfd); was: fail (0 SCCs =\= 1)
+:- circuit([]).
+:- length(Vs, N), circuit(Vs), !, N == 0.
+:- \+ (circuit([A,B]), A == 1), circuit([C,D]), C == 2, D == 1.

@@ -1,0 +1,63 @@
+/*  clpz benchmark over the example programs in testing/clpz_examples/.
+
+    Run from the repository root (MI finds library/ relative to the cwd):
+
+        ./MI_Pl.opt --goal "['bench/clpz/examples_bench'], run(plain), halt"
+
+    Mode: plain  -- interpreted
+          user   -- jit_all (user code only)
+          clpz   -- jit_all, then clpz:jit_all (library clpz jitted too)
+
+    Output lines: "Mode Workload Milliseconds" (CPU time, statistics(runtime)),
+    then "Mode compile Milliseconds" (time spent in the jit calls).
+    Use bench/clpz/run.sh to run all modes.
+*/
+
+:- ensure_loaded('testing/clpz_examples/n_factorial.pl').
+:- ensure_loaded('testing/clpz_examples/sendmory.pl').
+:- ensure_loaded('testing/clpz_examples/n_queens.pl').
+:- ensure_loaded('testing/clpz_examples/sudoku.pl').
+:- ensure_loaded('testing/clpz_examples/magic_square.pl').
+:- ensure_loaded('testing/clpz_examples/magic_hexagon.pl').
+:- ensure_loaded('testing/clpz_examples/knight_tour.pl').
+:- ensure_loaded('testing/clpz_examples/tasks.pl').
+:- use_module(library(lists)).
+:- use_module(library(between)).
+:- use_module(library(compat)).
+
+%  w(Name): one workload; each checks its answer, so a wrong result fails.
+
+w(factorial)     :- forall(between(1, 20, _), (n_factorial(N, 3628800), N == 10)).
+w(sendmory)      :- forall(between(1, 100, _),
+                           findall(A+B=C, (puzzle(A+B=C), label(A), label(B), label(C)), [_])).
+w(queens_ff)     :- forall(member(N, [40,60,80]), once((n_queens(N, Qs), labeling([ff], Qs)))).
+w(queens8_all)   :- findall(x, (n_queens(8, Qs), label(Qs)), L), length(L, 92).
+w(sudoku)        :- forall(between(1, 5, _),
+                           (problem(1, Rows), sudoku(Rows), maplist(labeling([ff]), Rows))).
+w(magic_square3) :- forall(between(1, 5, _),
+                           (findall(S, (magic_square(3, S), append(S, Vs), label(Vs)), L), length(L, 8))).
+w(magic_square4) :- once((magic_square(4, S), append(S, Vs), label(Vs))).
+w(magic_hexagon) :- findnsols(3, Vs, (magic_hexagon(Vs), labeling([ff], Vs)), L), !, length(L, 3).
+w(knight6_ff)    :- once((n_tour(6, Ts), append(Ts, Vs), labeling([ff], Vs))).
+w(knight8)       :- once((n_tour(8, Ts), append(Ts, Vs), label(Vs))).
+w(tasks)         :- forall(between(1, 5, _),
+                           once((tasks(_, Starts, End), labeling([min(End)], Starts), End == 6))).
+
+workloads([factorial, sendmory, queens_ff, queens8_all, sudoku, magic_square3,
+           magic_square4, magic_hexagon, knight6_ff, knight8, tasks]).
+
+time(G, T) :- statistics(runtime, [T0,_]), call(G), statistics(runtime, [T1,_]), T is T1 - T0.
+
+run(Mode) :- workloads(Ws), run(Mode, Ws).
+
+run(Mode, Ws) :-
+    (  Mode == plain -> Tc = 0
+    ;  statistics(runtime, [C0,_]),
+       (  Mode == user -> jit_all ; jit_all, M = clpz, call(M:jit_all) ),
+       statistics(runtime, [C1,_]), Tc is C1 - C0
+    ),
+    forall(member(W, Ws),
+           (  time(w(W), T) -> format("~w ~w ~w~n", [Mode, W, T])
+           ;  format("~w ~w FAILED~n", [Mode, W])
+           )),
+    format("~w compile ~w~n", [Mode, Tc]).

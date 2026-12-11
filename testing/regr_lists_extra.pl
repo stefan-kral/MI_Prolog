@@ -38,3 +38,10 @@ le_free(A, B, C) :- append(A, B, C).
 % a module with its own append/3: left alone
 :- mown_expanded(G), G = append(_, [_], _).
 :- mown_one([1], 2, R), R == own(2).
+
+% transpose/2 with no columns: [] / [[]] / [[],[]] -> [] (as SWI clpfd, Scryer)
+:- transpose([], T), T == [].
+:- transpose([[]], T), T == [].
+:- transpose([[],[]], T), T == [].
+:- transpose([[1,2],[3,4]], T), T == [[1,3],[2,4]].
+:- \+ transpose([[1],[2,3]], _).

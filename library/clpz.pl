@@ -8459,7 +8459,9 @@ all_neq_vm_q([VM|VMs], C, Q) :-
 circuit(Vs) :-
         must_be(list, Vs),
         maplist(fd_variable, Vs),
-        (  Vs = [V]
+        (  Vs == []                     % [SK] circuit([]) holds, as in SWI clpfd
+        -> true
+        ;  Vs = [V]
         -> V = 1
         ;  length(Vs, L),
            Vs ins 1..L,
