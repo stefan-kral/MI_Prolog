@@ -11199,15 +11199,16 @@ module Lib__xclpz : sig
 (*---------------------------------------------------------------------*)
 
 
-  SemidetPred_2(cis_geq,a,b)  match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                          `Int a     , `Int b      -> Z.geq a b
-                                        | `Int _     , `Atom "inf" -> true
-                                        | `Int _     , `Atom "sup" -> false
-                                        | `Atom "sup", `Int _      -> true
-                                        | `Atom "sup", `Atom "inf" -> true
-                                        | `Atom "sup", `Atom "sup" -> true
-                                        | `Atom "inf", `Atom "inf" -> true
-                                        | ________________________ -> false;;
+  SemidetPred_2(cis_geq,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Z.geq a b
+    | `Int _     , `Atom "inf" -> true
+    | `Int _     , `Atom "sup" -> false
+    | `Atom "sup", `Int _      -> true
+    | `Atom "sup", `Atom "inf" -> true
+    | `Atom "sup", `Atom "sup" -> true
+    | `Atom "inf", `Atom "inf" -> true
+    | ________________________ -> false;;
 
   SemidetPred_2(cis_geq_numeric,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
                                                    `Int a     , `Int b -> Z.geq a b
