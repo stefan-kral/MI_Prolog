@@ -2043,13 +2043,21 @@ sd_domain_num_elements(split(_, L, R), N) :-
 sd_domain_singleton(F-F, F).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   NEW DOMAIN REPRESENTATION (in progress, prefix ): a domain is a list
+   DOMAIN REPRESENTATION: a domain is a list
    [L1-U1, L2-U2, ...] of intervals in ascending order, canonical:
      - Li cis_leq Ui, and L(i+1) > U(i)+1 (disjoint, not adjacent);
      - inf can only be L1, sup only the last U;
      - [] is the empty domain.
    Being canonical, two domains are equal as sets iff they are ==.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+% domain_contains/2, domain_remove(X)/3, domain_remove_greater_than(X)/3,
+% domain_remove_smaller_than(X)/3, domain_subtract/3, domains_intersection(_)/3,
+% domains_union/3, domain_shift/3, domain_negate/2, domain_negate_and_shift/3,
+% findom_fininf_removed/3 and findom_finsup_removed/3 are in library(xclpz)
+% (OCaml), as are domain_infimum/2, domain_supremum/2, domain_num_elements/2
+% and domain_singleton/2.
+
 
 is_domain([]).
 is_domain([L-U|Is]) :-
@@ -2064,18 +2072,6 @@ is_domain_([L-U|Is], U0) :-
 
 default_domain([inf-sup]).
 
-findom_fininf_removed([L-U|Is], L, Dom) :-
-    (  L < U -> z_succ(L,L1), Dom = [L1-U|Is]
-    ;           Dom = Is
-    ).
-
-findom_finsup_removed([I|Is], X, Dom) :- finsup_removed_(Is, I, X, Dom).
-finsup_removed_([], L-U, U, Dom) :-
-    (  L == U -> Dom = []
-    ;            z_pred(U,U0), Dom = [L-U0]
-    ).
-finsup_removed_([J|Js], I, X, [I|Dom]) :- finsup_removed_(Js, J, X, Dom).
-
 domain_up_element([L-U|Is], E) :-
     (  between(L, U, E)
     ;  domain_up_element(Is, E)
@@ -2087,11 +2083,6 @@ domain_down_element_([L-U|Rs], E) :-
     ;  domain_down_element_(Rs, E)
     ).
 
-domain_contains([L-U|Is], I) :-
-    (  U cis_lt I -> domain_contains(Is, I)
-    ;  L cis_leq I
-    ).
-
 % as the split version: fails for an empty Dom
 domain_subdomain([I|Is], Sub) :- subdomain_(Sub, I, Is).
 subdomain_([], _, _).
@@ -2100,115 +2091,16 @@ subdomain_([SL-SU|Ss], L-U, Is) :-
     ;  L cis_leq SL, SU cis_leq U, subdomain_(Ss, L-U, Is)
     ).
 
-domain_remove(Dom0, X, Dom) :-
-    (  domain_removeX(Dom0, X, Dom1)
-    -> Dom = Dom1
-    ;  Dom = Dom0
-    ).
-
 % X integer; fails if X is not in the domain
-domain_removeX([L-U|Is], X, D) :-
-    (  U cis_lt X
-    -> D = [L-U|D1], domain_removeX(Is, X, D1)
-    ;  L cis_leq X,
-       (  X == L -> (  X == U -> D = Is
-                    ;  z_succ(X,L1), D = [L1-U|Is]
-                    )
-       ;  X == U -> z_pred(X,U1), D = [L-U1|Is]
-       ;  z_pred(X,U1), z_succ(X,L1), D = [L-U1,L1-U|Is]
-       )
-    ).
-
-domain_remove_greater_than(Dom0, X, Dom) :-
-    (  domain_remove_greater_thanX(Dom0, X, Dom1)
-    -> Dom1 = Dom
-    ;  Dom0 = Dom
-    ).
-
 % G integer; fails if nothing is removed
-domain_remove_greater_thanX([L-U|Is], G, D) :-
-    (  L cis_gt G -> D = []
-    ;  U cis_gt G -> D = [L-G]
-    ;  Is = [_|_], D = [L-U|D1], domain_remove_greater_thanX(Is, G, D1)
-    ).
-
-domain_remove_smaller_than(Dom0, X, Dom) :-
-    (  domain_remove_smaller_thanX(Dom0, X, Dom1)
-    -> Dom1 = Dom
-    ;  Dom0 = Dom
-    ).
-
 % V integer; fails if nothing is removed
-domain_remove_smaller_thanX([L-U|Is], V, D) :-
-    (  U cis_lt V -> remove_smaller_than_(Is, V, D)
-    ;  L cis_lt V, D = [V-U|Is]
-    ).
-
-remove_smaller_than_([], _, []).
-remove_smaller_than_([L-U|Is], V, D) :-
-    (  U cis_lt V -> remove_smaller_than_(Is, V, D)
-    ;  L cis_lt V -> D = [V-U|Is]
-    ;  D = [L-U|Is]
-    ).
-
-domain_subtract([], _, []).
-domain_subtract([I|Is], Sub, D) :- subtract_(Sub, I, Is, D).
-
-subtract_([], I, Is, [I|Is]).
-subtract_([SL-SU|Ss], L-U, Is, D) :-
-    (  SU cis_lt L -> subtract_(Ss, L-U, Is, D)
-    ;  SL cis_gt U -> D = [L-U|D1], domain_subtract(Is, [SL-SU|Ss], D1)
-    ;  (  SL cis_gt L -> z_pred(SL, SL1), D = [L-SL1|D1]
-       ;  D = D1
-       ),
-       (  SU cis_lt U -> z_succ(SU, SU1), subtract_(Ss, SU1-U, Is, D1)
-       ;  domain_subtract(Is, [SL-SU|Ss], D1)
-       )
-    ).
-
 domain_complement(D, C) :-
         default_domain(Default),
         domain_subtract(Default, D, C).
 
 domain_intervals(D, D).
 
-domains_intersection(D1, D2, Intersection) :-
-    domains_intersection_(D1, D2, Intersection),
-    Intersection \== [].
-
-domains_intersection_([], _, []).
-domains_intersection_([I|Is], D2, D) :- intersection_(D2, I, Is, D).
-
-intersection_([], _, _, []).
-intersection_([L2-U2|Js], L1-U1, Is, D) :-
-    (  U1 cis_lt L2 -> domains_intersection_(Is, [L2-U2|Js], D)
-    ;  U2 cis_lt L1 -> intersection_(Js, L1-U1, Is, D)
-    ;  L cis max(L1,L2), U cis min(U1,U2),
-       (  L cis_gt U -> D = D1      % only for an argument [L-U] with L > U
-       ;  D = [L-U|D1]
-       ),
-       (  U1 cis_lt U2 -> domains_intersection_(Is, [L2-U2|Js], D1)
-       ;  intersection_(Js, L1-U1, Is, D1)
-       )
-    ).
-
-domains_union(D1, D2, Union) :-
-        append(D1, D2, Is),
-        merge_intervals(Is, Union).
-
-domain_shift([], _, []).
-domain_shift([L0-U0|Is0], O, [L-U|Is]) :-
-        L cis L0 + O, U cis U0 + O,
-        domain_shift(Is0, O, Is).
-
 % as the split version: fails for the empty domain
-domain_negate_and_shift([I|Is], O, D) :- negate_and_shift_(Is, I, O, [], D).
-negate_and_shift_([], L0-U0, O, D0, [L-U|D0]) :-
-        L cis O-U0, U cis O-L0.
-negate_and_shift_([J|Js], L0-U0, O, D0, D) :-
-        L cis O-U0, U cis O-L0,
-        negate_and_shift_(Js, J, O, [L-U|D0], D).
-
 domain_expand(D0, M, D) :-
         (   M < 0 ->
             domain_negate(D0, D1),
@@ -2276,12 +2168,6 @@ contract_less_map_([], _, []).
 contract_less_map_([From0-To0|Is0], M, [From-To|Is]) :-
         From cis From0 // M, To cis To0 // M,
         contract_less_map_(Is0, M, Is).
-
-domain_negate(Is, D) :- negate_(Is, [], D).
-negate_([], D, D).
-negate_([L0-U0|Is], D0, D) :-
-        L cis -U0, U cis -L0,
-        negate_(Is, [L-U|D0], D).
 
 list_to_domain(List0, D) :-
         (   List0 == [] -> D = []
