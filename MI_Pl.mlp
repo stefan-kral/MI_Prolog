@@ -1043,6 +1043,34 @@ type unknown_flag = UNK_Error | UNK_Fail | UNK_Warning;;
 
 let plFlag__typein_module = ref "user"
 let plFlag__occurs_check  = ref OC_Error
+
+(* Variables that may be bound WITHOUT an occurs check during the current
+   semidet built-in call (see `fresh_linear_args' in aux_compile_body).  Set
+   only around a call of a unifying built-in (=/2, get_mutable/2, ...) whose
+   argument consists of fresh, singleton body variables and atomic terms: such
+   an argument is linear and shares no variable with the term it is unified
+   with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
+   while hooks run Prolog code (pl_run_hook_once). *)
+let plOccSkipVars : Obj.t list ref = ref []
+
+(* Fresh-argument hand-over to an interpreted callee: plFreshMask has bit j
+   set iff argument j of the call is a FRESH SINGLETON variable of the caller
+   (unbound, and referenced by nothing but this argument).  Valid only for the
+   argument array plFreshArgs (physical equality): a clause reads it on entry,
+   so a head variable that is exactly argument j counts as fresh in its body
+   (see fresh_linear_args).  Any other array -> mask 0. *)
+let plFreshArgs : Obj.t ref = ref (Obj.repr 0)
+let plFreshMask : int ref = ref 0
+
+(* Per predicate (module, name, arity): the argument positions whose fresh
+   hand-over its clauses can use -- directly in an exempted unifying built-in,
+   or passed on (one level) to a predicate that uses it directly.  Callers
+   hand over only these bits, so predicates that gain nothing pay nothing. *)
+let pred_fresh_use : (string * string * int, int ref) Hashtbl.t = Hashtbl.create 256
+let fresh_use_ref (m:string) (f:string) (a:int) : int ref =
+  match Hashtbl.find_opt pred_fresh_use (m,f,a) with
+  | Some r -> r
+  | None   -> let r = ref 0 in Hashtbl.add pred_fresh_use (m,f,a) r; r
 let plFlag__double_quotes = ref DQ_Chars
 let plFlag__unknown       = ref UNK_Error
 
@@ -3371,7 +3399,12 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
   let saved_lt = !plOnlyTrailLT in
   let ok = ref false in
   let cp = alt |> plPushAlt to_unit in
-  run_handling_cut (g (fun _ -> ok := true)) cp;
+  (* the hook is arbitrary Prolog code: no occurs-check exemptions inside *)
+  let saved_skip = !plOccSkipVars in
+  plOccSkipVars := [];
+  (try run_handling_cut (g (fun _ -> ok := true)) cp
+   with e -> plOccSkipVars := saved_skip; raise e);
+  plOccSkipVars := saved_skip;
   if !plOnlyTrailLT < saved_lt then plOnlyTrailLT := saved_lt;
   if !ok then scc_prune alt;
   !ok
@@ -5689,6 +5722,9 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
 
 let maybe_do_occurs_check ~occ_chk p q =
   occ_chk = OC_Skip
+  || (match !plOccSkipVars with
+      | [] -> false
+      | vs -> List.memq (Obj.repr p) ~set:vs)
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
 
@@ -8360,8 +8396,153 @@ let unify_head_args head_args =
               alt |> loop 0;;
 
 
-let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a =
+(* fresh_linear_args ~n_head_vars ~n_vars icode: for each call of a unifying
+   built-in in the body (in textual order), the variables that may be bound
+   without an occurs check (plOccSkipVars): those of an argument whose only
+   variables are FRESH SINGLETONS -- body variables occurring neither in the
+   head nor in an earlier goal (so still unbound and referenced by nothing
+   else) and exactly once in this goal.  Such an argument is linear and
+   variable-disjoint from what it is unified with.  Result: (callable, env
+   indices) list, looked up by physical equality of the callable. *)
+let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
+  let unifying (f,a) = match (f,a) with
+    | ("=",2) | ("get_mutable",2) | ("maybe_get_mutable",2) -> true
+    | _ -> false in
+  let seen = Array.make (max n_vars 0) false in
+  for i = 0 to min n_head_vars n_vars - 1 do seen.(i) <- true done;
+  (* a head variable that is exactly argument j (and occurs once in the head)
+     is fresh iff the caller says so: required mask bit j *)
+  let req = Array.make (max n_vars 0) 0 in
+  List.iter ~f:(fun (i,j) -> if i >= 0 && i < n_vars && j < 62 then begin
+                                seen.(i) <- false; req.(i) <- 1 lsl j end) head_fresh;
+  (* variable indices of a clause term (with multiplicity); None: unknown *)
+  let vars_of (t:plTerm) : int list option =
+    let exception Unknown in
+    let rec loop acc (t:plTerm) =
+      match t with
+      | `V id                     -> unsafe__int_of_obj id :: acc
+      | `AV _                     -> raise Unknown
+      | `Compound1(_,x)           -> loop acc x
+      | `Compound2(_,x,y)
+        | `Cons(x,y) | `Pair(x,y) -> loop (loop acc x) y
+      | `List(x,xs)               -> loop_list (loop acc x) xs
+      | `CompoundN(_,xs)          -> Array.fold_left ~f:loop ~init:acc xs
+      | _                         -> acc
+    and loop_list acc = function [] -> acc | x::xs -> loop_list (loop acc x) xs in
+    try Some (loop [] t) with Unknown -> None in
+  let table = ref [] in
+  let calls = ref [] in
+  let rec pre = function
+    | I_Call(csm,c) ->
+       let (f,args,a) = functor_and_args_and_arity_of_callable c in
+       let per_arg = Array.map ~f:(fun x -> vars_of (x:>plTerm)) args in
+       let all = Array.fold_left ~f:(fun acc vs -> match vs with Some vs -> vs @ acc | None -> acc)
+                   ~init:[] per_arg in
+       if unifying (f,a) && Array.for_all ~f:(fun vs -> vs <> None) per_arg then begin
+         let count i = List.length (List.filter ~f:(fun j -> j = i) all) in
+         let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
+         let safe = Array.fold_left ~f:(fun acc vs ->
+                        match vs with
+                        | Some (_::_ as vs) when List.for_all ~f:fresh1 vs ->
+                           let r = List.fold_left ~f:(fun r i -> r lor req.(i)) ~init:0 vs in
+                           (Array.of_list vs, r) :: acc
+                        | _ -> acc) ~init:[] per_arg in
+         if safe <> [] then table := (c, safe) :: !table
+       end
+       else begin
+         (* any other call: hand fresh singleton arguments over to the callee *)
+         let count i = List.length (List.filter ~f:(fun j -> j = i) all) in
+         let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
+         let fa = ref [] in
+         Array.iteri ~f:(fun j x -> match (x:>plTerm) with
+                                    | `V id when j < 62 && fresh1 (unsafe__int_of_obj id) ->
+                                       fa := (j, req.(unsafe__int_of_obj id)) :: !fa
+                                    | _ -> ()) args;
+         if !fa <> [] then calls := (c, (csm, f, a, !fa)) :: !calls
+       end;
+       (* every variable of the goal counts as seen afterwards; an argument we
+          could not analyse (None) forbids exemptions in this clause from here on *)
+       List.iter ~f:(fun i -> if i >= 0 && i < n_vars then seen.(i) <- true) all;
+       if Array.exists ~f:(fun vs -> vs = None) per_arg then Array.fill seen ~pos:0 ~len:(Array.length seen) true
+    | I_NotProvable x -> pre x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> pre x; pre y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> pre x; pre y; pre z
+    | I_True | I_False | I_Cut -> () in
+  pre icode;
+  (!table, !calls)
+
+(* head_fresh head: (variable index, argument position) for each head argument
+   that is a variable occurring exactly once in the head *)
+let head_fresh_args (head:is_callable) =
+  let rec occ acc (t:plTerm) = match t with
+    | `V id -> unsafe__int_of_obj id :: acc
+    | `Compound1(_,x) -> occ acc x
+    | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> occ (occ acc x) y
+    | `List(x,xs) -> List.fold_left ~f:occ ~init:(occ acc x) xs
+    | `CompoundN(_,xs) -> Array.fold_left ~f:occ ~init:acc xs
+    | _ -> acc in
+  let args = args_of_callable head in
+  let all = Array.fold_left ~f:(fun acc x -> occ acc (x:>plTerm)) ~init:[] args in
+  let res = ref [] in
+  Array.iteri ~f:(fun j x -> match (x:>plTerm) with
+                             | `V id -> let i = unsafe__int_of_obj id in
+                                        if List.length (List.filter ~f:(fun k -> k = i) all) = 1
+                                        then res := (i,j) :: !res
+                             | _ -> ()) args;
+  !res
+
+let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
+                     ?make_env_mask ~pred_ind ~sm icode f a =
   let missing = ref [] in
+  (* occurs-check exemptions for unifying built-ins, fresh-argument hand-over
+     to callees (see fresh_linear_args) *)
+  let (skip_table, call_table) =
+    if n_head_vars = max_int then ([],[])
+    else fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode in
+  (* the clause needs the caller's mask iff some entry depends on it; it is kept
+     in the extra environment slot n_vars *)
+  (* argument positions this clause can use: directly (exempted unification)
+     or passed on to a callee that uses them directly *)
+  let use_bits =
+    let direct = List.fold_left ~f:(fun acc (_,l) ->
+                     List.fold_left ~f:(fun acc (_,r) -> acc lor r) ~init:acc l) ~init:0 skip_table in
+    List.fold_left ~f:(fun acc (_,(csm,g,b,fa)) ->
+        let u = !(fresh_use_ref csm.name g b) in
+        List.fold_left ~f:(fun acc (j,r) -> if r <> 0 && u land (1 lsl j) <> 0 then acc lor r else acc)
+          ~init:acc fa) ~init:direct call_table in
+  (if use_bits <> 0 then let r = fresh_use_ref sm.name f a in r := !r lor use_bits);
+  let needs_mask = make_env_mask <> None && use_bits <> 0 in
+  (* the entry mask lives in the extra environment slot n_vars, present only
+     when a non-zero mask came in *)
+  let entry_mask env : int =
+    if needs_mask && Array.length env > n_vars then (Obj.magic ARRAY_GET(env,n_vars) : int) else 0 in
+  let call_semidet c (f_semidet : plSemidetPred_N) make_args =
+    match List.find_opt ~f:(fun (c',_) -> c' == c) skip_table with
+    | None -> (fun env ctx alt -> f_semidet (make_args env) ctx alt)
+    | Some (_,entries) ->
+       (fun env ctx alt ->
+         let args = make_args env in
+         let m = entry_mask env in
+         plOccSkipVars :=
+           List.fold_left ~f:(fun acc (idxs,r) ->
+               if   r land m <> r then acc
+               else Array.fold_left ~f:(fun acc i -> Obj.repr ARRAY_GET(env,i) :: acc) ~init:acc idxs)
+             ~init:[] entries;
+         match f_semidet args ctx alt with
+         | r -> plOccSkipVars := []; r
+         | exception e -> plOccSkipVars := []; raise e) in
+  (* the mask to hand over for a call goal c *)
+  let call_mask c : (plTerm array -> int) option =
+    match List.find_opt ~f:(fun (c',_) -> c' == c) call_table with
+    | None -> None
+    | Some (_,(csm,g,b,fa)) ->
+       let use = fresh_use_ref csm.name g b in
+       Some (fun env -> let u = !use in
+                        if u = 0 then 0 else
+                        let m = entry_mask env in
+                        List.fold_left ~f:(fun acc (j,r) ->
+                            if r land m = r then acc lor (1 lsl j) else acc)
+                          ~init:0 fa land u) in
   let clause =
     match icode with
     | I_True -> if   n_vars < 0
@@ -8419,18 +8600,18 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             let make_body_args1 = make_body_args args1 in
             let make_body_args2 = make_body_args args2 in
 
-            let f1_semidet = get_semidet sm1 (f1,a1) in
-            let f2_semidet = get_semidet sm2 (f2,a2) in
+            let f1_semidet = call_semidet c1 (get_semidet sm1 (f1,a1)) make_body_args1 in
+            let f2_semidet = call_semidet c2 (get_semidet sm2 (f2,a2)) make_body_args2 in
             (* a semidet goal may bind attributed variables (=/2): the goals it
                woke run before the next goal looks at anything *)
             (fun env ctx cc alt ->
               let rest alt =
-                if   f2_semidet (make_body_args2 env) (ctx_in sm2 ctx) alt
+                if   f2_semidet env (ctx_in sm2 ctx) alt
                 then (match !pending_wakeups with
                       | [] -> alt |> y env ctx cc
                       | _  -> alt |> flush_wakeups (fun alt -> y env ctx cc alt))
                 else alt |> plFail in
-              if   f1_semidet (make_body_args1 env) (ctx_in sm1 ctx) alt
+              if   f1_semidet env (ctx_in sm1 ctx) alt
               then (match !pending_wakeups with
                     | [] -> rest alt
                     | _  -> alt |> flush_wakeups rest)
@@ -8445,9 +8626,9 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (*            Printf.printf "compiling AND/IF-THEN(%s) semidet (%s/%d)\n" (string_of_icode n) f a;*)
             let make_body_args = make_body_args args in
 
-            let f_semidet = get_semidet sm (f,a) in
+            let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
             (fun env ctx cc alt ->
-              if   f_semidet (make_body_args env) (ctx_in sm ctx) alt
+              if   f_semidet env (ctx_in sm ctx) alt
               then (match !pending_wakeups with
                     | [] -> alt |> y env ctx cc
                     | _  -> (* woken goals: part of the condition of ( C -> T ) *)
@@ -8481,7 +8662,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (*            Printf.printf "compiling if-then-else semidet (%s/%d)\n" f a; *)
             let make_body_args = make_body_args args in
 
-            let f_semidet = get_semidet sm (f,a) in
+            let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
             let (y,z) = (loop ~tail y,loop ~tail z) in
             (* no choicepoint: a trail mark instead (in locals, no allocation).
                A failing semidet goal (=/2) may have bound variables before it
@@ -8491,7 +8672,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
             (fun env ctx cc alt ->
               let tr = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar in
               plOnlyTrailLT := !plNextVarID;
-              if   f_semidet (make_body_args env) (ctx_in sm ctx) alt
+              if   f_semidet env (ctx_in sm ctx) alt
               then (match !pending_wakeups with
                     | [] -> plOnlyTrailLT := lt;              (* commit *)
                             alt |> y env ctx cc
@@ -8551,9 +8732,26 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                            else g) bools args in
                       !f_nondet args ctx cc alt
+                 | [] when (match ModulePreds.find_opt sm.preds (f,a) with
+                            | Some(_,_,Semidet(fs,_),Built_in _) -> obj_is_block fs
+                            | _ -> false)
+                           && List.exists ~f:(fun (c',_) -> c' == c) skip_table ->
+                    (* a unifying built-in with occurs-check exemptions (see
+                       fresh_linear_args), reached as a lone goal (last of a
+                       conjunction / condition / branch): same as its CPS form
+                       nondet_of_semidet, with the exemptions set *)
+                    let f_sd = call_semidet c (get_semidet sm (f,a)) make_body_args in
+                    fun env ctx cc alt ->
+                      let ctx = { cut_parent    = alt;
+                                  source_module = sm;
+                                  depth         = (ctx:pl_context).depth + 1 } in
+                      if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                      alt |> plSucceedIf (f_sd env ctx alt) cc
                  | [] -> (* let args_str = call_args_to_string args in
                             let prof_str = Printf.sprintf "CALL(%s:%s/%d)" sm.name f a in
                             if f = "is" && a = 2 then ADD_TO_PROFILING(Printf.sprintf "CALLING(%s/%d,%s)" f a args_str); *)
+                         (match call_mask c with
+                          | None ->
                          fun env ctx cc alt ->
                          (* ADD_TO_PROFILING(prof_str); *)
                            let args     = make_body_args env in
@@ -8563,7 +8761,18 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
                                        source_module = sm;
                                        depth         = (ctx:pl_context).depth + 1 } in (* execute body in the right module *)
                            if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
-                           alt |> !f_nondet args ctx cc)
+                           alt |> !f_nondet args ctx cc
+                          | Some mask_of ->
+                         fun env ctx cc alt ->
+                           let args     = make_body_args env in
+                           let ctx = { cut_parent    = alt;
+                                       source_module = sm;
+                                       depth         = (ctx:pl_context).depth + 1 } in
+                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else begin
+                             let m = mask_of env in
+                             if m <> 0 then begin plFreshArgs := Obj.repr args; plFreshMask := m end;
+                             alt |> !f_nondet args ctx cc
+                           end))
              | _ ->
                 missing := (plModPfxPredIndicator_of_string (plAtom sm.name) f a) :: !missing;
                 let make_body = compile_copyterm (c:>plTerm) in
@@ -8584,7 +8793,11 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a 
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
        let ctx = { ctx with source_module = sm } in       (* execute body in the right module *)
-       let env = make_env () in
+       let env = if   needs_mask && !plFreshArgs == Obj.repr args && !plFreshMask <> 0
+                 then begin let env = (match make_env_mask with Some mk -> mk () | None -> make_env ()) in
+                            ARRAY_SET(env, n_vars, (Obj.magic !plFreshMask : plTerm));
+                            env end
+                 else make_env () in
        (* wakeup point after head unification, before the body -- so a head that
           binds an attvar (head more instantiated than the call) wakes before the
           first body goal / a leading cut.  Folded into the head continuation that
@@ -8609,6 +8822,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
 
   let (n_vars,`WithZeroBasedVars(head,body)) = plCopyTerm2_w_zero_based_varIDs' head body in
   let (head0,body0)=(pl_get_callable ~me head,body) in
+  let head_zb = head0 in
   let n_head_vars = List.length (pl_term_variables_rev head) in
   let n_body_vars = n_vars - n_head_vars in
 
@@ -8625,8 +8839,11 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let new_clause =
     let unify_head_args = unify_head_args (args_of_callable head)   in
     let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
+    let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
+    let head_fresh = head_fresh_args head_zb in
 
-    let recompile () = aux_compile_body ~unify_head_args ~make_env ~n_vars ~pred_ind ~sm icode f a in
+    let recompile () = aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
+                         ~make_env_mask ~pred_ind ~sm icode f a in
     let (closure,missing) = recompile () in
 
     { pc_head = head0;
