@@ -11176,10 +11176,16 @@ module Lib__xclpz : sig
                                        | x          , `Atom "inf" -> Some(x)
                                        | ________________________ -> None;;
 
-  NondetPred_3(cis_plus,a,b,x)    alt |> plUnify_opt x (aux__cis_plus_opt  a b) cc;;
-  NondetPred_3(cis_minus,a,b,x)   alt |> plUnify_opt x (aux__cis_minus_opt a b) cc;;
-  NondetPred_3(cis_min,a,b,x)     alt |> plUnify_opt x (aux__cis_min_opt   a b) cc;;
-  NondetPred_3(cis_max,a,b,x)     alt |> plUnify_opt x (aux__cis_max_opt   a b) cc;;
+  let [@inline] of_opt = function None -> plTerm_NULL | Some x -> x;;
+
+  let fn__cis_plus_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_plus_opt a b);;
+  SemidetPred_3(cis_plus,a,b,x) let r = fn__cis_plus_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_minus_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_minus_opt a b);;
+  SemidetPred_3(cis_minus,a,b,x) let r = fn__cis_minus_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_min_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_min_opt a b);;
+  SemidetPred_3(cis_min,a,b,x) let r = fn__cis_min_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_max_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_max_opt a b);;
+  SemidetPred_3(cis_max,a,b,x) let r = fn__cis_max_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
 
   SemidetPred_2(cis_gt,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
                                           `Int a     , `Int b      -> Z.gt a b
@@ -11237,15 +11243,26 @@ module Lib__xclpz : sig
                                       | `Atom "sup" -> Some(`Int(Z.one))
     | ___________ -> None;;
 
-  NondetPred_2(cis_abs   ,a,x)    alt |> plUnify_opt x (aux__cis_abs_opt    a) cc;;
-  NondetPred_2(cis_sign  ,a,x)    alt |> plUnify_opt x (aux__cis_sign_opt   a) cc;;
-  NondetPred_2(cis_uminus,a,x)    alt |> plUnify_opt x (aux__cis_uminus_opt a) cc;;
+  let fn__cis_abs_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_abs_opt a);;
+  SemidetPred_2(cis_abs,a,x) let r = fn__cis_abs_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_sign_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_sign_opt a);;
+  SemidetPred_2(cis_sign,a,x) let r = fn__cis_sign_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_uminus_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_uminus_opt a);;
+  SemidetPred_2(cis_uminus,a,x) let r = fn__cis_uminus_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
 
   (***)
 
-  NondetPred_2(domain_singleton,dom,n)
-    alt |> pl_unify_pair dom (fun x y alt ->
-               alt |> plUnify x y (fun alt -> alt |> plUnify x n cc));;
+  (* domain_singleton(+Dom, ?N): Dom is N-N.  Dom is a clpz domain, i.e.
+     ground; a variable in it is an instantiation error. *)
+  let fn__domain_singleton_2_io ~me dom _ctx _alt : plTerm =
+    match pl_deref dom with
+    | `Pair(x,y) -> (match pl_deref x, pl_deref y with
+                     | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
+                     | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _______ -> plTerm_NULL;;
+  SemidetPred_2(domain_singleton,dom,n)
+    let r = fn__domain_singleton_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
   let rec aux__domain_num_elements_opt ~me t =
     match pl_deref t with
@@ -11262,8 +11279,9 @@ module Lib__xclpz : sig
     | #is_var                       -> plThrow__error__instantiation_error ~me
     | _____________________________ -> None;;
 
-  NondetPred_2(domain_num_elements,dom,n)
-    alt |> plUnify_opt n (aux__domain_num_elements_opt ~me dom) cc;;
+  let fn__domain_num_elements_2_io ~me dom _ctx _alt : plTerm = of_opt (aux__domain_num_elements_opt ~me dom);;
+  SemidetPred_2(domain_num_elements,dom,n)
+    let r = fn__domain_num_elements_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
   let rec aux__domain_equals d1 d2 =
     match pl_deref (d1:>plTerm), pl_deref (d2:>plTerm) with
@@ -11399,8 +11417,10 @@ module Lib__xclpz : sig
     let x = fn__xdomain_infimum_2_io ~me xdom0 ctx alt in
     x != plTerm_NULL && pl_unify inf x ctx alt;;
 
-  NondetPred_2(domain_infimum ,d,x)   alt |> plUnify_opt x (aux__domain_infimum_opt  ~me d) cc;;
-  NondetPred_2(domain_supremum,d,x)   alt |> plUnify_opt x (aux__domain_supremum_opt ~me d) cc;;
+  let fn__domain_infimum_2_io  ~me d _ctx _alt : plTerm = of_opt (aux__domain_infimum_opt  ~me d);;
+  let fn__domain_supremum_2_io ~me d _ctx _alt : plTerm = of_opt (aux__domain_supremum_opt ~me d);;
+  SemidetPred_2(domain_infimum ,d,x) let r = fn__domain_infimum_2_io  ~me d ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_2(domain_supremum,d,x) let r = fn__domain_supremum_2_io ~me d ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
 
   let fn__xdomain_fininf_2_io ~me xdom0 ctx alt : plTerm =
     match fn__xdomain_infimum_2_io ~me xdom0 ctx alt with
