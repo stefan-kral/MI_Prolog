@@ -3,13 +3,14 @@
 #
 # For each program in main.pl, run its benchmark/2 (via diff_driver.pl) under
 # MI-Prolog and whichever reference engines are installed (SWI `swipl`, Scryer
-# `scryer-prolog`), capture the canonical Result, and compare.
+# `scryer-prolog`, PrologEx `prolog-ex` -- with its JIT and with --no-jit),
+# capture the canonical Result, and compare.
 #
 # These benchmarks were written for timing, but each benchmark(Data,Result) is a
 # deterministic function -- a perfect oracle for differential testing: run the
 # SAME program on several engines and the Results must match.
 #
-# Classification per program, printed as [swi scryer mi]:
+# Classification per program, printed as [swi scryer mi px px-nojit]:
 #   R   = produced a result
 #   NA  = program could not run here (e.g. a library predicate the engine does
 #         not autoload) -- NOT a correctness difference
@@ -43,6 +44,9 @@ TO="${TIMEOUT:-60}"
 [ -x "$MI" ] || { echo "diff_check: MI binary '$MI' not found -- run 'make' first" >&2; exit 2; }
 have_swi=0;    command -v swipl          >/dev/null 2>&1 && have_swi=1
 have_scryer=0; command -v scryer-prolog  >/dev/null 2>&1 && have_scryer=1
+PX="${PROLOG_EX:-prolog-ex}"   # PrologEx (github.com/stefan-kral/prolog-ex): a wrapper
+have_px=0;     command -v "$PX"          >/dev/null 2>&1 && have_px=1   # that runs its build
+ENGINES="swi scryer mi px pxn"
 [ "$have_swi$have_scryer" = "00" ] && echo "diff_check: note -- neither swipl nor scryer-prolog found; MI runs alone" >&2
 
 TMP=$(mktemp -d)
@@ -67,6 +71,8 @@ run_engine() { # eng nm ; echoes kind on fd1 via files
     swi)    o=$(timeout "$TO" swipl --traditional -q -g "(run->halt;halt)" -t halt "$DRV" "$s" </dev/null 2>&1);;
     scryer) o=$(timeout "$TO" scryer-prolog -g "(run->halt;halt)" "$DRV" "$s" </dev/null 2>&1);;
     mi)     o=$(timeout "$TO" "$MI" -noinfo -nologo --goal "['$DRV'],['${s%.pl}'], run, halt" </dev/null 2>&1);;
+    px)     o=$(timeout "$TO" "$PX" "$DRV" "$s" -g run -q </dev/null 2>&1);;
+    pxn)    o=$(timeout "$TO" "$PX" "$DRV" "$s" -g run -q --no-jit </dev/null 2>&1);;
   esac
   r=$(printf '%s\n' "$o" | sed -n 's/^RESULT://p' | tail -1)
   if   [ -z "$r" ];                                  then k=NA
@@ -81,19 +87,20 @@ if [ "$#" -gt 0 ]; then NAMES="$*"; else NAMES=$(sed -nE 's/^\(:-\[([a-z_0-9]+)\
 
 trunc() { cut -c1-46 < "$1" | tr -d '\n'; L=$(wc -c < "$1"); [ "$L" -gt 46 ] && printf '…(%sB)' "$L"; }
 agree=0; differ=0; naran=0; n=0
-printf '%-20s %-8s %s\n' "benchmark" "verdict" "[swi scryer mi]   R=ran  NA=missing-lib  ERR=exception"
+printf '%-20s %-8s %s\n' "benchmark" "verdict" "[swi scryer mi px px-nojit]   R=ran  NA=missing-lib  ERR=exception"
 printf '%s\n' "----------------------------------------------------------------------------"
 for nm in $NAMES; do
   src="$HERE/$nm.pl"; [ -f "$src" ] || { printf '%-20s SKIP (no %s.pl)\n' "$nm" "$nm"; continue; }
   n=$((n+1)); build_src "$nm" "$src"
-  for e in swi scryer mi; do
+  for e in $ENGINES; do
     case $e in swi) [ "$have_swi" = 1 ] || { printf -- '-' > "$TMP/$nm.$e.kind"; continue; };;
-               scryer) [ "$have_scryer" = 1 ] || { printf -- '-' > "$TMP/$nm.$e.kind"; continue; };; esac
+               scryer) [ "$have_scryer" = 1 ] || { printf -- '-' > "$TMP/$nm.$e.kind"; continue; };;
+               px|pxn) [ "$have_px" = 1 ] || { printf -- '-' > "$TMP/$nm.$e.kind"; continue; };; esac
     run_engine "$e" "$nm"
   done
-  ks="$(cat "$TMP/$nm.swi.kind") $(cat "$TMP/$nm.scryer.kind") $(cat "$TMP/$nm.mi.kind")"
+  ks=$(for e in $ENGINES; do cat "$TMP/$nm.$e.kind"; printf ' '; done | sed 's/ $//')
   ran=""; mism=0; ref=""
-  for e in swi scryer mi; do
+  for e in $ENGINES; do
     [ "$(cat "$TMP/$nm.$e.kind")" = R ] || continue
     v=$(cat "$TMP/$nm.$e")
     if [ -z "$ran" ]; then ref="$v"; ran="$e"; else ran="$ran,$e"; [ "$v" = "$ref" ] || mism=1; fi
@@ -101,7 +108,7 @@ for nm in $NAMES; do
   nran=$(printf '%s' "$ran" | awk -F, '{print NF}'); [ -z "$ran" ] && nran=0
   if [ "$mism" = 1 ]; then
     differ=$((differ+1)); printf '%-20s %-8s [%s]\n' "$nm" "DIFFER" "$ks"
-    for e in swi scryer mi; do [ "$(cat "$TMP/$nm.$e.kind")" = R ] && printf '    %-7s %s\n' "$e" "$(trunc "$TMP/$nm.$e")"; done
+    for e in $ENGINES; do [ "$(cat "$TMP/$nm.$e.kind")" = R ] && printf '    %-7s %s\n' "$e" "$(trunc "$TMP/$nm.$e")"; done
   elif [ "$nran" -ge 2 ]; then
     agree=$((agree+1));  printf '%-20s %-8s [%s] %s {%s}\n' "$nm" "AGREE" "$ks" "$(trunc "$TMP/$nm.mi")" "$ran"
   else

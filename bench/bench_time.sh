@@ -1,7 +1,8 @@
 #!/bin/sh
 # Cross-engine RUNTIME comparison over the bench suite (companion to diff_check.sh,
 # which checks correctness). For each program we run its benchmark/2 Count times
-# (Count from main.pl, scalable with SCALE=) under MI-Prolog, SWI and Scryer, and
+# (Count from main.pl, scalable with SCALE=) under MI-Prolog, SWI, Scryer and
+# PrologEx (`prolog-ex`, PROLOG_EX= overrides; with its JIT and --no-jit), and
 # report wall-clock seconds with the load/startup baseline (a Count=0 run)
 # subtracted, so the figure approximates compute only.  MI runs twice:
 # interpreted, and after jit_all (one untimed run fills the JIT's cache
@@ -23,6 +24,8 @@ TO="${TIMEOUT:-120}"; REPS="${REPS:-3}"; SCALE="${SCALE:-1}"
 [ -x "$MI" ] || { echo "bench_time: MI binary '$MI' not found -- run 'make'" >&2; exit 2; }
 have_swi=0;    command -v swipl         >/dev/null 2>&1 && have_swi=1
 have_scryer=0; command -v scryer-prolog >/dev/null 2>&1 && have_scryer=1
+PX="${PROLOG_EX:-prolog-ex}"
+have_px=0;     command -v "$PX"         >/dev/null 2>&1 && have_px=1
 command -v /usr/bin/time >/dev/null 2>&1 || { echo "bench_time: needs /usr/bin/time" >&2; exit 2; }
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -50,6 +53,8 @@ cmd() { # eng nm count -> the shell command string
     scryer) printf "scryer-prolog -g 'runN(%s),halt' '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     mi)     printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
     mijit)  printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], jit_all, runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
+    px)     printf "'%s' '%s' '%s' -g 'runN(%s)' -q </dev/null" "$PX" "$DRV" "$s" "$3";;
+    pxn)    printf "'%s' '%s' '%s' -g 'runN(%s)' -q --no-jit </dev/null" "$PX" "$DRV" "$s" "$3";;
   esac; }
 
 net() { # eng nm count : compute = min(count) - min(0), clamped >=0, or -- if it can't run
@@ -64,8 +69,8 @@ if [ "$#" -gt 0 ]; then
 else ENTRIES=$(sed -nE 's/^\(:-\[([a-z_0-9]+)\],bench\(([0-9]+)\).*/\1 \2/p' "$HERE/main.pl"); fi
 
 printf 'runtime (compute seconds, baseline-subtracted; min of %s; SCALE=%s)\n' "$REPS" "$SCALE"
-printf '%-20s %8s  %8s %8s %8s %8s\n' "benchmark" "count" "SWI" "Scryer" "MI" "MI-JIT"
-printf '%s\n' "---------------------------------------------------------------------------"
+printf '%-20s %8s  %8s %8s %8s %8s %8s %8s\n' "benchmark" "count" "SWI" "Scryer" "MI" "MI-JIT" "PX" "PX-noJIT"
+printf '%s\n' "---------------------------------------------------------------------------------------------"
 printf '%s\n' "$ENTRIES" | while read -r nm cnt; do
   [ -n "$nm" ] || continue
   src="$HERE/$nm.pl"; [ -f "$src" ] || continue
@@ -74,7 +79,8 @@ printf '%s\n' "$ENTRIES" | while read -r nm cnt; do
   sw="--"; sc="--"; [ "$have_swi" = 1 ]    && sw=$(net swi    "$nm" "$c")
   [ "$have_scryer" = 1 ] && sc=$(net scryer "$nm" "$c")
   mi=$(net mi "$nm" "$c"); mj=$(net mijit "$nm" "$c")
-  printf '%-20s %8s  %8s %8s %8s %8s\n' "$nm" "$c" "$sw" "$sc" "$mi" "$mj"
+  px="--"; pn="--"; [ "$have_px" = 1 ] && { px=$(net px "$nm" "$c"); pn=$(net pxn "$nm" "$c"); }
+  printf '%-20s %8s  %8s %8s %8s %8s %8s %8s\n' "$nm" "$c" "$sw" "$sc" "$mi" "$mj" "$px" "$pn"
 done
-printf '%s\n' "---------------------------------------------------------------------------"
+printf '%s\n' "---------------------------------------------------------------------------------------------"
 printf 'note: "--" = program did not run on that engine (see diff_check.sh);  9999-cap = timeout(%ss)\n' "$TO"
