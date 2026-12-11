@@ -3557,7 +3557,7 @@ let plCountVariables (x:plTerm) = (* obsolete? superseded by? *)
 
 let plSubsumesTerm ~tbl ~generic ~specific =
   let rec dfs p q =
-    match pl_deref2 p q with
+    match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
     | (p,q) when p == q -> true
 
     | #is_compound, #no_compound -> false
@@ -3607,7 +3607,7 @@ compound: (arity,functor,arguments-left-to-right)
 *)
 
 let rec plTermCompare p q =
-  match pl_deref2 p q with
+  match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
   | (p,q) when p == q -> 0                      (* identical pointers *)
 
   (* comparisons of two values having the same internal type *)
@@ -5646,6 +5646,28 @@ let plWriteTermToStream ~me ~flags ?(var_name_assoc = []) ~s_or_a x (* 8.14.2 *)
 
 (* SEC PL_UNIFY STARTS *)
 (* TBD indicate that `e` must be a VARIABLE:  ==> push type constraint to callees!  *)
+(* Occurs check, fast path: a walk without marking and without allocation
+   (top-level functions, the node budget as a parameter, preallocated
+   exceptions).  Marking is needed only for shared (DAG) subterms, which a
+   plain walk could visit very often: after `occ_budget' nodes the marking
+   walk takes over. *)
+exception Occ_found
+exception Occ_budget
+let occ_budget = 10_000
+let rec occ_walk (e:plTerm) (t:plTerm) (b:int) : int =
+  if b <= 0 then raise_notrace Occ_budget;
+  let t = pl_deref t in
+  if t == e then raise_notrace Occ_found;
+  match t with
+  | `Compound1(_,x)                        -> occ_walk e x (b-1)
+  | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> occ_walk e y (occ_walk e x (b-1))
+  | `List(x,xs)                             -> occ_walk_list e xs (occ_walk e x (b-1))
+  | `CompoundN(_,xs)                        -> occ_walk_arr e xs 0 (b-1)
+  | _                                       -> b - 1
+and occ_walk_list e l b = match l with [] -> b | x :: r -> occ_walk_list e r (occ_walk e x b)
+and occ_walk_arr e xs i b =
+  if i >= Array.length xs then b else occ_walk_arr e xs (i+1) (occ_walk e (Array.unsafe_get xs i) b)
+
 let pl_varterm_not_occurs_in =
   let check_deeper (e:plTerm) (x:plTerm) : bool =
     let marked = ref [] in
@@ -5668,7 +5690,11 @@ let pl_varterm_not_occurs_in =
                                e != x && match x with #is_atomic      -> true
                                                     | #is_mutable_var -> true
                                                     | #is_Chars       -> true
-                                                    | x               -> check_deeper e x;;
+                                                    | x               ->
+                                                       (match occ_walk e x occ_budget with
+                                                        | _ -> true
+                                                        | exception Occ_found  -> false
+                                                        | exception Occ_budget -> check_deeper e x);;
 
 (***)
 
@@ -5769,13 +5795,15 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
        end;;
 
 
+(* is id among plOccSkipIds.(0..i)?  (top level: no closure per call) *)
+let rec occ_skip_mem (id:int) (i:int) : bool =
+  i >= 0 && (Array.unsafe_get plOccSkipIds i = id || occ_skip_mem id (i-1))
+
 let maybe_do_occurs_check ~occ_chk p q =
   occ_chk = OC_Skip
   || (!plOccSkipN > 0
       && (match (Obj.magic p : plTerm) with
-          | `V id -> let id = (Obj.magic id : int) in
-                     let rec mem i = i >= 0 && (Array.unsafe_get plOccSkipIds i = id || mem (i-1)) in
-                     mem (!plOccSkipN - 1)
+          | `V id -> occ_skip_mem (Obj.magic id : int) (!plOccSkipN - 1)
           | _ -> false))
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
@@ -5853,7 +5881,7 @@ let [@inline always] pl_bind_AttVar_only_blocked (`AV v) n =
        end
 
 let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
-  match pl_deref2 x1 x2 with
+  match pl_deref (x1:>plTerm), pl_deref (x2:>plTerm) with
   | (p,q) when p == q      -> true
   | `V i as p, (`V j as q) -> let i : int = Obj.magic i
                               and j : int = Obj.magic j in
@@ -6778,7 +6806,7 @@ end = struct
   let op2 f = if List.mem f ~set:op2_names then Some (op2_fn f) else None
 
   #define EVAL_Compound2       `Compound2(f,x,y) -> \
-                                 (match pl_deref2 x y with                                    \
+                                 (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with                                    \
                                   | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y \
                                   | x,(#is_number as y) -> let x = loop x in eval_2 ~me f x y \
                                   | (#is_number as x),y -> let y = loop y in eval_2 ~me f x y \
@@ -6786,7 +6814,7 @@ end = struct
                                                            let y = loop y in eval_2 ~me f x y)
 
   #define EVAL_Pair            `Pair(x,y) -> \
-                                 (match pl_deref2 x y with                           \
+                                 (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with                           \
                                   | (#is_number as x),(#is_number as y)   -> plArithFun_2fi ~me z_sub Float.sub x y \
                                   | x,(#is_number as y) -> let x = loop x in plArithFun_2fi ~me z_sub Float.sub x y \
                                   | (#is_number as x),y -> let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y \
@@ -6860,13 +6888,13 @@ end = struct
   #undef EVAL_PAIR
   #undef EVAL_COMMON_MATCH_CASES
 
-  let eval_add ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
+  let eval_add ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
     | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_add Float.add x y
     | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_add Float.add x y
     | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
     | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
 
-  let eval_mul ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref2 x y with
+  let eval_mul ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
     | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_mul Float.mul x y
     | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_mul Float.mul x y
     | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_mul Float.mul x y
@@ -7828,7 +7856,7 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (d:is_PlainVar
 
 (*  (...)/2  ________________________________________________________ *)
 PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
-  match pl_deref2 xs0 xs with
+  match pl_deref (xs0:>plTerm), pl_deref (xs:>plTerm) with
   | #is_Nil,   xs      -> alt |> pl_unify_Nil xs cc
   | #is_Chars, #is_Nil -> alt |> cc
   | `Chrs(str,ofs,len), (`V _ as v) ->
@@ -7861,7 +7889,7 @@ PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
 
 
 PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
-  match pl_deref3 list xs0 xs with
+  match pl_deref (list:>plTerm), pl_deref (xs0:>plTerm), pl_deref (xs:>plTerm) with
   | (list, #is_Nil, xs) -> alt |> pl_unify_Nil list (pl_unify_Nil xs cc)
   | (list, `Chrs(str,ofs,len), xs) ->
      let rec loop l alt =
@@ -8008,7 +8036,7 @@ PlainNondetPred_2(Safer_Arith_LEQ,"safer =<",a,b)
   match (a,b) with
   | `Int x, `Int y when both_z_fit_int x y ->
      alt |> plSucceedIf (unsafe__int_of_z x <= unsafe__int_of_z y) cc
-  | _ -> match pl_deref2 a b with
+  | _ -> match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
          | `Int x, `Int y when both_z_fit_int x y ->
             alt |> plSucceedIf (unsafe__int_of_z x <= unsafe__int_of_z y) cc
          | fst, ((#is_var as v) as snd) ->
@@ -11045,7 +11073,7 @@ let aux__list_length_2 ~me ~list ~len cc alt =
 
 let aux__same_length_2 ~me xs ys cc alt =
   let rec loop xs ys alt =
-    match pl_deref2 xs ys with
+    match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm) with
     | #no_ListFront_var , _
       |                _, #no_ListFront_var -> alt |> plFail
     | (         #is_Nil), xs
@@ -11112,8 +11140,8 @@ module Lib__xclpz : sig
     | `Atom "down" -> alt |> plPushAlt (plUnify a x cc) |> plUnify b x cc
     | ____________ -> alt |> plFail;;
 
-  let aux__cis_plus_opt a b = pl_deref2 a b
-                              |> function `Int a     , `Int b      -> Some(`Int(Z.add a b))
+  let aux__cis_plus_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                          `Int a     , `Int b      -> Some(`Int(Z.add a b))
                                         | `Int _     , `Atom "inf" -> Some(`Atom "inf")
                                         | `Int _     , `Atom "sup" -> Some(`Atom "sup")
                                         | `Atom "inf", `Int _      -> Some(`Atom "inf")
@@ -11122,8 +11150,8 @@ module Lib__xclpz : sig
                                         | `Atom "sup", `Atom "sup" -> Some(`Atom "sup")
                                         | ________________________ -> None;;
 
-  let aux__cis_minus_opt a b = pl_deref2 a b
-                               |> function `Int a     , `Int b      -> Some(`Int(Z.sub a b))
+  let aux__cis_minus_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                           `Int a     , `Int b      -> Some(`Int(Z.sub a b))
                                          | `Int _     , `Atom "inf" -> Some(`Atom "sup")
                                          | `Int _     , `Atom "sup" -> Some(`Atom "inf")
                                          | `Atom "inf", `Int _      -> Some(`Atom "inf")
@@ -11132,16 +11160,16 @@ module Lib__xclpz : sig
                                          | `Atom "sup", `Atom "inf" -> Some(`Atom "sup")
                                          | ________________________ -> None;;
 
-  let aux__cis_min_opt a b = pl_deref2 a b
-                             |> function `Int a     , `Int b      -> Some(`Int(Z.min a b))
+  let aux__cis_min_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                         `Int a     , `Int b      -> Some(`Int(Z.min a b))
                                        | `Atom "inf", _
                                        | _          , `Atom "inf" -> Some(`Atom "inf")  (* also min(inf,inf) *)
                                        | `Atom "sup", x           -> Some(x)            (* also min(sup,sup) *)
                                        | x          , `Atom "sup" -> Some(x)
                                        | ________________________ -> None;;
 
-  let aux__cis_max_opt a b = pl_deref2 a b
-                             |> function `Int a     , `Int b      -> Some(`Int(Z.max a b))
+  let aux__cis_max_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                         `Int a     , `Int b      -> Some(`Int(Z.max a b))
                                        | `Atom "sup", _
                                        | _          , `Atom "sup" -> Some(`Atom "sup")  (* also max(sup,sup) *)
                                        | `Atom "inf", x           -> Some(x)            (* also max(inf,inf) *)
@@ -11153,16 +11181,16 @@ module Lib__xclpz : sig
   NondetPred_3(cis_min,a,b,x)     alt |> plUnify_opt x (aux__cis_min_opt   a b) cc;;
   NondetPred_3(cis_max,a,b,x)     alt |> plUnify_opt x (aux__cis_max_opt   a b) cc;;
 
-  SemidetPred_2(cis_gt,a,b)   pl_deref2 a b
-                              |> function `Int a     , `Int b      -> Z.gt a b
+  SemidetPred_2(cis_gt,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                          `Int a     , `Int b      -> Z.gt a b
                                         | `Int _     , `Atom "inf" -> true
                                         | `Int _     , `Atom "sup" -> false
                                         | `Atom "sup", `Int _      -> true
                                         | `Atom "sup", `Atom "inf" -> true
                                         | ________________________ -> false;;
 
-  SemidetPred_2(cis_geq,a,b)  pl_deref2 a b
-                              |> function `Int a     , `Int b      -> Z.geq a b
+  SemidetPred_2(cis_geq,a,b)  match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                          `Int a     , `Int b      -> Z.geq a b
                                         | `Int _     , `Atom "inf" -> true
                                         | `Int _     , `Atom "sup" -> false
                                         | `Atom "sup", `Int _      -> true
@@ -11171,23 +11199,23 @@ module Lib__xclpz : sig
                                         | `Atom "inf", `Atom "inf" -> true
                                         | ________________________ -> false;;
 
-  SemidetPred_2(cis_geq_numeric,a,b)   pl_deref2 a b
-                                       |> function `Int a     , `Int b -> Z.geq a b
+  SemidetPred_2(cis_geq_numeric,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                                   `Int a     , `Int b -> Z.geq a b
                                                  | `Atom "sup", ______ -> true
                                                  | ___________________ -> false
 
-  SemidetPred_2(cis_gt_numeric,a,b)    pl_deref2 a b
-                                       |> function `Int a     , `Int b -> Z.gt a b
+  SemidetPred_2(cis_gt_numeric,a,b)    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                                   `Int a     , `Int b -> Z.gt a b
                                                  | `Atom "sup", ______ -> true
                                                  | ___________________ -> false
 
-  SemidetPred_2(cis_leq_numeric,a,b)   pl_deref2 a b
-                                       |> function `Int a     , `Int b -> Z.leq a b
+  SemidetPred_2(cis_leq_numeric,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                                   `Int a     , `Int b -> Z.leq a b
                                                  | `Atom "inf", ______ -> true
                                                  | ___________________ -> false
 
-  SemidetPred_2(cis_lt_numeric,a,b)    pl_deref2 a b
-                                       |> function `Int a     , `Int b -> Z.lt a b
+  SemidetPred_2(cis_lt_numeric,a,b)    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+                                                   `Int a     , `Int b -> Z.lt a b
                                                  | `Atom "inf", ______ -> true
                                                  | ___________________ -> false
 
@@ -11238,7 +11266,7 @@ module Lib__xclpz : sig
     alt |> plUnify_opt n (aux__domain_num_elements_opt ~me dom) cc;;
 
   let rec aux__domain_equals d1 d2 =
-    match pl_deref2 d1 d2 with
+    match pl_deref (d1:>plTerm), pl_deref (d2:>plTerm) with
     | `CompoundN("split",[|n1;l1;r1|]), `CompoundN("split",[|n2;l2;r2|]) ->
        plIdenticalTo n1 n2
        && aux__domain_equals l1 l2

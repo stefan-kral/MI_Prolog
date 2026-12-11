@@ -385,7 +385,7 @@ end = struct
        | #no_CONS_var -> alt)
       |> unify_x e cc in
     fun x es cc alt ->
-      match pl_deref2 x es with
+      match pl_deref (x:>plTerm), pl_deref (es:>plTerm) with
 (*      | (#is_PlainVar as v),(`Chrs(str,ofs,len)) ->
          DELit
          pl_entrail_and_overwrite_PlainVar_with_Atom v (charStr_of_char (String.unsafe_get str ofs));
@@ -566,7 +566,7 @@ end = struct
     Bytes.unsafe_to_string d;;
 
   NondetPred_2(reverse,xs,ys)
-    match pl_deref2 xs ys with
+    match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm) with
 (*    | `Chrs(str,ofs,len), (#is_var as ys) | (#is_var as ys), `Chrs(str,ofs,len)->
        alt |> pl_unify_string ~chars:true (strrev str ~ofs ~len) ys cc DELit *)
     | `List(x,xs), (#is_var as ys) | (#is_var as ys), `List(x,xs) ->
@@ -647,7 +647,7 @@ end = struct
   NondetPred_2(somechk,goal,es)    alt |> aux__some_2 ~me goal es ctx (fun _ -> cc alt);;
 
   let aux__some_3 ~me goal xs ys ctx cc alt =
-    match pl_deref2 xs ys with
+    match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm) with
     | (#no_CONS_var,_) | (_,#no_CONS_var) -> alt |> plFail
     | (xs,ys) -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
                  let rec loop_H_H e es f fs alt =
@@ -667,7 +667,7 @@ end = struct
   NondetPred_3(somechk,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx (fun _ -> cc alt);;
 
   let aux__some_4 ~me goal xs ys zs ctx cc alt =
-    match pl_deref3 xs ys zs with
+    match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm), pl_deref (zs:>plTerm) with
     | (#no_CONS_var,_,_) | (_,#no_CONS_var,_) | (_,_,#no_CONS_var) -> alt |> plFail
     | (xs,ys,zs) -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
                     let rec loop_H_H_H e es f fs g gs alt =

@@ -53,18 +53,23 @@ maintain a mask of all modules being used for attvars (int63)
   ]
 *)
 
-  let rec find_first_with_index_opt index = function
-    | []                           -> None
-    | (ix,v) :: xs when index = ix -> Some v
-    | _ :: xs                      -> find_first_with_index_opt index xs;;
+  (* the value of attribute `index', or plTerm_NULL (no option: no allocation) *)
+  let rec find_att_with_index index = function
+    | []                           -> plTerm_NULL
+    | (ix,v) :: xs when index = ix -> v
+    | _ :: xs                      -> find_att_with_index index xs;;
+
+  (* atts without attribute `index' (no closure; shares the tail after it) *)
+  let rec remove_att_index index = function
+    | []                           -> []
+    | (ix,_) :: rest when ix = index -> rest
+    | pair :: rest                 -> pair :: remove_att_index index rest;;
 
   let aux__get_att1 ~me v index : plTerm =
     match pl_get_var ~me v with
     | `V  _ -> plTerm_NULL
     | `AV a -> let index = pl_get_Int63 ~me index in    (* pl0_ is justified?! *)
-               match find_first_with_index_opt index a.a_atts with
-               | Some v -> v
-               | None   -> plTerm_NULL
+               find_att_with_index index a.a_atts
 
   SemidetPred_3(get_att1,v,index,x)   (* rename to '$unsafe_get_att1' *)
     let y = aux__get_att1 ~me v index in
@@ -78,7 +83,7 @@ maintain a mask of all modules being used for attvars (int63)
     match pl_get_var ~me v with
     | `V  _ -> true
     | `AV x -> let index = pl_get_Int63 ~me index in
-               List.for_all ~f:(fun (ix,_) -> ix <> index) x.a_atts;;
+               find_att_with_index index x.a_atts == plTerm_NULL;;
 
   let maybe_trail_attributes a =
     let ts  = !plOnlyTrailLT
@@ -117,7 +122,10 @@ maintain a mask of all modules being used for attvars (int63)
                     pl_link_PlainVar v av
 
     | `AV a -> (* print_endline "{putatt1 AV}"; DELit *)
-               let others  = List.filter ~f:(fun (ix,_) -> ix <> index) a.a_atts in
+               (* as before: the attribute goes to the front, others keep their order *)
+               let others  = match a.a_atts with
+                             | (ix,_) :: rest when ix = index -> rest     (* the usual case *)
+                             | atts -> remove_att_index index atts in
                let nu_atts = (index,x) :: others in
                maybe_trail_attributes a;
                a.a_atts <- nu_atts;;
