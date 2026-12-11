@@ -68,3 +68,17 @@ k(H) :- H = f(_).
 :- T = f(g(_)), arg(1, T, A), A = g(_).
 a1(A) :- arg(1, f(t(b)), A).
 :- a1(t(B)), B == b.
+
+% alternatives: an Else / right branch starts with the bindings of the failed
+% branch undone -- its first occurrences count as fresh there
+b1(X) :- ( fail -> X = a ; X = f(_) ).
+:- b1(X), X = f(_).
+b2(X, W) :- ( X = f(Z), Z = 1, fail ; X = g(W) ).
+:- b2(X, W), X == g(W).
+b3(P) :- ( P == x -> Q = 1 ; Q = t(P) ), P \== Q.
+:- b3(y).
+b4(R) :- \+ R == a, R = f(_).
+:- b4(R), R = f(_).
+:- oc(( X = f(_), fail ; Y = f(Y) )).
+:- oc(( fail -> true ; Z = g(Z) )).
+:- oc(( \+ fail, A = h(A) )).

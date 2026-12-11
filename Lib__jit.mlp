@@ -1794,7 +1794,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let n_head_vars = Stdlib.List.length hset in
   let n_vars = 1 + Stdlib.List.fold_left max (-1) all_vars in
   let (sk, cl) =
-    if n > 0 && Stdlib.List.for_all (fun i -> i < n_head_vars) hset && n_head_vars < n_vars
+    if n > 0 && Stdlib.List.for_all (fun i -> i < n_head_vars) hset
     then fresh_linear_args ~n_head_vars ~n_vars ~head_fresh:(head_fresh_args (pl_callable "h" head)) icode
     else ([], []) in
   g.skip <- Stdlib.List.map (fun (c, l) -> (Obj.repr c, l)) sk;

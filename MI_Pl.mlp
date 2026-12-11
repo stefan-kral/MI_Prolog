@@ -8522,10 +8522,30 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
           could not analyse (None) forbids exemptions in this clause from here on *)
        List.iter ~f:(fun i -> if i >= 0 && i < n_vars then seen.(i) <- true) all;
        if Array.exists ~f:(fun vs -> vs = None) per_arg then Array.fill seen ~pos:0 ~len:(Array.length seen) true
-    | I_NotProvable x -> pre x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> pre x; pre y
-    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> pre x; pre y; pre z
-    | I_True | I_False | I_Cut -> () in
+    (* Alternatives: an Else branch / the right branch of a disjunction runs
+       only after the condition / the left branch failed, i.e. with all its
+       bindings undone -- the variables first occurring there are unbound and
+       unreferenced again.  So such a branch starts from the state before the
+       construct; after it, a variable counts as seen if seen in any branch.
+       Likewise \+ G leaves G's variables as they were. *)
+    | I_NotProvable x -> let s0 = Array.copy seen in
+                         pre x;
+                         Array.blit ~src:s0 ~src_pos:0 ~dst:seen ~dst_pos:0 ~len:(Array.length seen)
+    | I_Or(x,y) -> let s0 = Array.copy seen in
+                   pre x;
+                   alternative s0 (fun () -> pre y)
+    | I_IfThenElse(c,t,e) | I_SoftIfThenElse(c,t,e) ->
+       let s0 = Array.copy seen in
+       pre c; pre t;
+       alternative s0 (fun () -> pre e)
+    | I_And(x,y) | I_IfThen(x,y) -> pre x; pre y
+    | I_True | I_False | I_Cut -> ()
+  (* run the alternative branch from state s0; then seen = union of both *)
+  and alternative s0 branch =
+    let s1 = Array.copy seen in
+    Array.blit ~src:s0 ~src_pos:0 ~dst:seen ~dst_pos:0 ~len:(Array.length seen);
+    branch ();
+    Array.iteri ~f:(fun i b -> if b then seen.(i) <- true) s1 in
   pre icode;
   (!table, !calls)
 
@@ -12747,7 +12767,10 @@ let main () =
   (* ??? *)
   (* when we get here, command line arguments have already been pre-processed! *)
 
-  Gc.(set { (get()) with space_overhead = 85 });
+  (* GC: space_overhead 85 (OCaml's default: 120).  MI_SPACE_OVERHEAD=N
+     overrides it -- for experiments: larger values trade memory for less
+     major-GC work (clpz: tasks/sudoku 20-25 % faster with 200). *)
+  Gc.(set { (get()) with space_overhead = (try int_of_string (Sys.getenv "MI_SPACE_OVERHEAD") with _ -> 85) });
 
   (match ["LC_ALL"; "LANG"; "LC_CTYPE"] (* exact order IS important *)
          |> List.find_map ~f:Sys.getenv_opt with
