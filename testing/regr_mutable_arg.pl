@@ -1,6 +1,7 @@
 %  get_mutable_arg/3 and update_mutable_arg/3 (library(mutable)).
 
 :- use_module(library(mutable)).
+:- use_module(library(lists)).
 
 % get_mutable_arg(+N, +M, ?A) == get_mutable(T, M), arg(N, T, A)
 :- create_mutable(t(a, [1,2], X, f(X)), M), get_mutable_arg(1, M, A), A == a.
@@ -41,6 +42,10 @@
    ; update_mutable_arg(1, M, 2), get_mutable_arg(1, M, 2), fail
    ; true ),
    get_mutable(T, M), T == t(0).
+% in findall/3 (copies the goal: independent mutables, see regr_mutable_copy.pl)
+:- create_mutable(t(0), M),
+   findall(V, ( member(I, [1, 2, 3]), update_mutable_arg(1, M, I), get_mutable_arg(1, M, V) ), Vs),
+   Vs == [1, 2, 3], get_mutable(T, M), T == t(0).
 % twice in one branch, then backtracking restores the original
 :- create_mutable(t(a, b), M),
    ( update_mutable_arg(1, M, x), update_mutable_arg(2, M, y), get_mutable(t(x, y), M), fail ; true ),

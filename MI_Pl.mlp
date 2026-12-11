@@ -1724,7 +1724,23 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (*************************************************************************************************)
 (* DAG term operations *)
 
-let pl_copy_term ~map x : plTerm =
+(* a choicepoint that is never current: the m_alt_time of a mutable made by a
+   copy, so its first update_mutable/2 always trails the old value *)
+let mutable_copy_alt : pl_alt =
+  let rec a = { alt = a; depth = -2; top_of_trail = []; last_attvar = None;
+                next_var_id = 0; cont = (fun _ -> ()) } in a
+
+(* a new mutable term with value dat (an independent copy of a mutable) *)
+let pl_new_mutable_copy (dat:plTerm) : plTerm =
+  `Mut { m_id = get_int_and_incr plNextVarID; m_time = !plOnlyTrailLT;
+         m_alt_time = mutable_copy_alt; m_dat = dat }
+
+(* Mutable terms: as in SICStus, a copy (copy_term/2, findall/3, assert, ...)
+   gets an independent NEW mutable with a copy of the current value; a
+   mutable occurring several times stays shared in the copy (also cyclic
+   through its value).  ~share_mutables: keep the same mutable instead
+   (pl_deep_copy: a structure copy that stays connected). *)
+let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
   (* the copies, by mark: a local array doubled when full (no Dynarray,
      which needs OCaml >= 5.2) *)
   let terms  = ref [||] and n_terms = ref 0 in
@@ -1739,6 +1755,9 @@ let pl_copy_term ~map x : plTerm =
                            incr n_terms;
                            plTerm_mark original !n_terms;
                            copy in
+  (* mutables cannot be marked (their block holds the record pointer):
+     original record -> its copy, by physical equality *)
+  let muts = ref [] in
   let rec f x =
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
@@ -1748,7 +1767,13 @@ let pl_copy_term ~map x : plTerm =
     | `Chrs(s,o,l) -> `Chrs(s,o,l)
     | `Atom s      -> `Atom s
     | `Float f     -> `Float f
-    | #is_mutable  -> INVALID_ARG
+    | `Mut m as t when share_mutables -> t
+    | `Mut m       -> (match List.assq_opt m !muts with
+                       | Some c -> c
+                       | None   -> let c = pl_new_mutable_copy plNIL in
+                                   muts := (m, c) :: !muts;
+                                   (match c with `Mut r -> r.m_dat <- f m.m_dat | _ -> ());
+                                   c)
     | original -> (match original with
                    | #is_var      as v -> map v
                    | `Pair(x,y)        -> `Pair(f x,f y)
@@ -2010,7 +2035,7 @@ let plCopyTerm2_w_zero_based_varIDs' l r =
    variable map; pl_copy_term's own marking preserves sharing and tolerates
    cyclic terms.  (It must NOT use pl_copy_term_var_mapper -- that writes the
    shared plCopyTerm__tbl, which only plCopyTerm/plCopyTerm2 reset.) *)
-let pl_deep_copy term = pl_copy_term ~map:(fun v -> (v :> plTerm)) term
+let pl_deep_copy term = pl_copy_term ~share_mutables:true ~map:(fun v -> (v :> plTerm)) term
 
 (***)
 
@@ -8300,7 +8325,11 @@ let compile_copyterm =
                                fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
     | `CompoundN(f,xs)      -> let mk_xs = Array.map ~f:loop xs in
                                fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs)
-    | #is_Chars | #is_atomic | #is_AttVar | #is_mutable -> INVALID_ARG in
+    | `Mut m                -> (* a mutable in a stored clause: an independent
+                                  copy for every execution (as SICStus) *)
+                               let mk = loop m.m_dat in
+                               fun env -> pl_new_mutable_copy (mk env)
+    | #is_Chars | #is_atomic | #is_AttVar -> INVALID_ARG in
   loop;;
 
 
@@ -8837,6 +8866,33 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
   (clause, !missing)
 
 
+(* A mutable in a clause head is replaced by a fresh variable V and the
+   goal V = Mutable put in front of the body: head unification compiles no
+   mutables, and the body makes an independent copy per call (as SICStus).
+   Only the compiled clause is transformed: clause/2, retract/1 and listing
+   see the clause as asserted (pc_head, pc_body). *)
+let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
+  let eqs = ref [] in
+  let rec f (t:plTerm) : plTerm =
+    match pl_deref t with
+    | `Mut r as m        -> (match List.find_opt ~f:(fun (_,m') -> match m' with
+                                                                 | `Mut r' -> r' == r
+                                                                 | _ -> false) !eqs with
+                             | Some (v,_) -> v           (* the same mutable: the same variable *)
+                             | None -> let v = (plFreshVar () :> plTerm) in eqs := (v, m) :: !eqs; v)
+    | #is_CONS as c      -> `Cons(f (head_of_CONS c), f (tail_of_CONS c))
+    | #is_compound as c  -> let (fn,args) = functor_and_args_of_callable (c :> is_callable) in
+                            (pl_callable fn (Array.map ~f args) :> plTerm)
+    | t                  -> t in
+  match head with
+  | #is_atom -> (head, body)
+  | _ ->
+     let (fn,args) = functor_and_args_of_callable head in
+     let args' = Array.map ~f args in
+     if !eqs = [] then (head, body)
+     else (pl_callable fn args',
+           List.fold_left ~f:(fun acc (v,m) -> `Compound2(",", `Compound2("=", v, m), acc)) ~init:body !eqs)
+
 let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let term = pl_copy_term_and_intern_strings term in
 
@@ -8847,10 +8903,18 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let     head  = head |> pl_get_callable ~me in
 
   let body = aux__expand_goal ~me ~sm body in
+  let (head_lifted,body_lifted) = lift_head_mutables head body in
+  (* the clause as asserted, for clause/2 etc., if the compiled one differs *)
+  let asserted = if head_lifted == head then None
+                 else let (_,`WithZeroBasedVars(h,b)) = plCopyTerm2_w_zero_based_varIDs' head body in
+                      Some (pl_get_callable ~me h, b) in
+  let (head,body) = (head_lifted,body_lifted) in
 
   let (n_vars,`WithZeroBasedVars(head,body)) = plCopyTerm2_w_zero_based_varIDs' head body in
-  let (head0,body0)=(pl_get_callable ~me head,body) in
-  let head_zb = head0 in
+  let (head0,body0) = match asserted with
+    | Some hb -> hb
+    | None    -> (pl_get_callable ~me head,body) in
+  let head_zb = pl_get_callable ~me head in          (* the compiled head *)
   let n_head_vars = List.length (pl_term_variables_rev head) in
   let n_body_vars = n_vars - n_head_vars in
 

@@ -1760,7 +1760,25 @@ let goal_order (icode:i_code) : (Obj.t * int) list =
     | I_Call(_,c) -> acc := (Obj.repr c, !n) :: !acc; incr n in
   walk icode; !acc
 
+let rec term_has_mutable (t:plTerm) : bool =
+  match t with
+  | `Mut _ -> true
+  | `Compound1(_,x) -> term_has_mutable x
+  | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> term_has_mutable x || term_has_mutable y
+  | `List(x,xs) -> term_has_mutable x || Stdlib.List.exists term_has_mutable xs
+  | `CompoundN(_,xs) -> Stdlib.Array.exists term_has_mutable xs
+  | _ -> false
+let rec icode_has_mutable = function
+  | I_Call(_,c) -> term_has_mutable (c :> plTerm)
+  | I_NotProvable x -> icode_has_mutable x
+  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_has_mutable x || icode_has_mutable y
+  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
+     icode_has_mutable x || icode_has_mutable y || icode_has_mutable z
+  | I_True | I_False | I_Cut -> false
+
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
+  if Stdlib.Array.exists term_has_mutable head || icode_has_mutable icode
+  then reject "a clause contains a mutable term (asserted)";
   g.cur_clause <- j;
   g.order <- goal_order icode;
   let n = p.p_a in
