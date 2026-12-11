@@ -41,12 +41,12 @@ end = struct
     match pl_deref_UInt63 n ~me with
     | `I63 i -> let i   = ref i in
                 let alt = alt |> plPushAlt (fun alt -> alt |> plSucceedIf (!i = 0) cc) in
-                alt |> p_0 {ctx with cut_parent=alt}          (* never cut through `countall/2` *)
+                alt |> p_0 {ctx with fresh = 0; cut_parent=alt}          (* never cut through `countall/2` *)
                          (fun alt1 -> (if get_int_and_decr i < 0 then alt else alt1) |> plFail)
     | #is_var as n ->
        let i   = ref 0 in
        let alt = alt |> plPushAlt (fun alt -> pl_bind_var_to_varfree n (plInt !i) cc alt) in
-       alt |> p_0 {ctx with cut_parent=alt} (fun alt -> if   incr_and_get_int i > 0  (* checkOV *)
+       alt |> p_0 {ctx with fresh = 0; cut_parent=alt} (fun alt -> if   incr_and_get_int i > 0  (* checkOV *)
                                                         then alt |> plFail
                                                         else error__counter_overflow ~me);;
 

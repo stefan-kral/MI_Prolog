@@ -778,9 +778,12 @@ and pl_alt = { mutable alt            : pl_alt;
 and pl_cont = pl_alt -> unit
 and pl_context = { source_module : pl_module; (* sm cp *)
                    cut_parent    : pl_alt;
-                   depth         : int;  }   (* call depth: for call_with_depth_limit/3.
+                   depth         : int;      (* call depth: for call_with_depth_limit/3.
                                                 Field 1 (cut_parent) is patched in place
                                                 by UPDATE_CTX: keep the field order. *)
+                   fresh         : int; }    (* fresh-argument hand-over to the callee of
+                                                this call: see fresh_tag; 0 = none.  A
+                                                copy ({ctx with fresh = 0; ...}) must reset it *)
 and pl_args = plTerm array
 and  plNondetPred = pl_context -> pl_cont -> pl_alt ->   unit    (* sm cp cc alt -> unit   *)
 and plSemidetPred = pl_context            -> pl_alt ->   bool    (* sm cp    alt -> bool   *)
@@ -1052,26 +1055,43 @@ let plFlag__occurs_check  = ref OC_Error
    an argument is linear and shares no variable with the term it is unified
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
    while hooks run Prolog code (pl_run_hook_once). *)
-let plOccSkipVars : Obj.t list ref = ref []
+let plOccSkipIds : int array = Array.make 16 0     (* ids of unbound plain variables *)
+let plOccSkipN    : int ref   = ref 0              (* number in use; 0: no exemptions *)
+(* add x (dereferenced: an unbound plain variable, else nothing; at most 16) *)
+let occ_skip_add (x:plTerm) =
+  match x with
+  | `V id -> let n = !plOccSkipN in
+             if n < 16 then begin Array.unsafe_set plOccSkipIds n (Obj.magic id : int);
+                                  plOccSkipN := n + 1 end
+  | _ -> ()
 
-(* Fresh-argument hand-over to an interpreted callee: plFreshMask has bit j
-   set iff argument j of the call is a FRESH SINGLETON variable of the caller
-   (unbound, and referenced by nothing but this argument).  Valid only for the
-   argument array plFreshArgs (physical equality): a clause reads it on entry,
-   so a head variable that is exactly argument j counts as fresh in its body
-   (see fresh_linear_args).  Any other array -> mask 0. *)
-let plFreshArgs : Obj.t ref = ref (Obj.repr 0)
-let plFreshMask : int ref = ref 0
+(* Fresh-argument hand-over to the callee (interpreted or jitted): the
+   context record of a call (allocated per call) carries in its field
+   `fresh' the callee's id and a mask with bit j set iff argument j is a
+   FRESH SINGLETON variable of the caller (unbound, referenced by nothing but
+   this argument).  A clause reads it on entry (fresh_of), so a head variable
+   that is exactly argument j counts as fresh in its body (see
+   fresh_linear_args).  Copies of a context reset the field. *)
 
 (* Per predicate (module, name, arity): the argument positions whose fresh
    hand-over its clauses can use -- directly in an exempted unifying built-in,
    or passed on (one level) to a predicate that uses it directly.  Callers
    hand over only these bits, so predicates that gain nothing pay nothing. *)
+(* the cell holds the predicate's id (bits 20..) and its use bits (0..19) *)
+let fresh_bits = 0xFFFFF
 let pred_fresh_use : (string * string * int, int ref) Hashtbl.t = Hashtbl.create 256
 let fresh_use_ref (m:string) (f:string) (a:int) : int ref =
   match Hashtbl.find_opt pred_fresh_use (m,f,a) with
   | Some r -> r
-  | None   -> let r = ref 0 in Hashtbl.add pred_fresh_use (m,f,a) r; r
+  | None   -> let r = ref ((Hashtbl.length pred_fresh_use + 1) lsl 20) in
+              Hashtbl.add pred_fresh_use (m,f,a) r; r
+(* the `fresh' field of a call of the predicate with use cell u, mask m *)
+let[@inline] fresh_tag (u:int ref) (m:int) : int =
+  if m = 0 then 0 else (!u land lnot fresh_bits) lor m
+(* the mask handed over to the predicate with use cell u by this call *)
+let[@inline] fresh_of (ctx:pl_context) (u:int ref) : int =
+  let f = ctx.fresh in
+  if f <> 0 && f lsr 20 = !u lsr 20 then f land fresh_bits else 0
 let plFlag__double_quotes = ref DQ_Chars
 let plFlag__unknown       = ref UNK_Error
 
@@ -3145,7 +3165,7 @@ let prepare_icode_for_execution =
                                                     alt2 |> y ctx cc)
     | I_NotProvable(x) -> let x = loop ~me x in
                           fun ctx cc alt -> let alt1 = alt |> plPushAlt cc in
-                                            let ctx = { ctx with cut_parent = alt1 } in
+                                            let ctx = { ctx with fresh = 0; cut_parent = alt1 } in
                                             alt1 |> x ctx (fun _ -> scc_prune alt; plFail alt)
     | I_Call(sm,c) ->
        let (f,args,a) = functor_and_args_and_arity_of_callable c in
@@ -3154,7 +3174,7 @@ let prepare_icode_for_execution =
         (match ModulePreds.find_opt sm.preds (f,a) with
          | Some(f_nd,_,_,(Built_in props | General(props,_))) ->
             if props.pp_bits land pl_pp__meta_predicate = 0 then
-              fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+              fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                                 !f_nd args ctx cc alt
             else begin
                 (*              Printf.printf "prepare call %s/%d\n" f a;*)
@@ -3166,15 +3186,15 @@ let prepare_icode_for_execution =
                     (*              let margs = args_of_callable x (* (pl_get_callable ~me x) *)
                                     |> Array.map ~f:pl_deref in *)
                     let modul = plAtom sm.name in
-                    fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+                    fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                                            else g) bools args in
                                       !f_nd args ctx cc alt
-                 | _ -> fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+                 | _ -> fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                                           !f_nd args ctx cc alt)
               end
          | _______________ ->
-            fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+            fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                               match ModulePreds.find_opt sm.preds (f,a) with
                               | None             -> alt |> pl__UnknownPredicate ~me f a ctx cc
                               | Some(f_nd,_,_,_) -> alt |> !f_nd args ctx cc) in
@@ -3203,7 +3223,7 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
     let (sm,goal) = (match ModulePreds.strip_module_opt X(0) with                                         \
                      | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)                \
                      | (None     ,goal) -> (ctx.source_module           ,goal)) in            \
-    let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth } in                  \
+    let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth; fresh = 0 } in                  \
     let c = pl0_get_callable ~me goal in \
     let f = functor_of_callable c in \
     let xargs = args_of_callable c in \
@@ -3227,7 +3247,7 @@ let [@inline always] pl__call_1x ~me arg ctx cc alt =
   let (sm,goal) = (match ModulePreds.strip_module_opt arg with
                    | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)
                    | (None     ,goal) -> (ctx.source_module           ,goal)) in
-  let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth } in
+  let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth; fresh = 0 } in
   let c = pl0_get_nonvar ~me goal in
   alt |> pl__prepare_and_call_1 ~me (c :> plTerm) ctx cc;;
 
@@ -3359,7 +3379,7 @@ let pl_wakeup_delayed =
   let rec loop es cc alt =
     match es with
     | []    -> alt |> cc
-    | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt; depth = 0 } in
+    | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt; depth = 0; fresh = 0 } in
                alt |> e.g_closure ctx (fun alt -> alt |> loop es cc) in
   (* a_blocked is newest first (consed on); wake in creation order, like SWI
      and SICStus: freeze(X,write(a)), freeze(X,write(b)), X = 1 prints ab *)
@@ -3370,8 +3390,8 @@ let pl__call_goals_in_list ~me goals ctx cc alt =
   let rec loop goals alt =
     match goals with
     | []         -> alt |> cc
-    | [(m,g)]    -> alt |> pl__call_1 ~me [|g|] {ctx with source_module = m} cc
-    |  (m,g)::gs -> alt |> pl__call_1 ~me [|g|] {ctx with source_module = m} (fun alt -> loop gs alt) in
+    | [(m,g)]    -> alt |> pl__call_1 ~me [|g|] {ctx with fresh = 0; source_module = m} cc
+    |  (m,g)::gs -> alt |> pl__call_1 ~me [|g|] {ctx with fresh = 0; source_module = m} (fun alt -> loop gs alt) in
   alt |> loop goals;;
 
 let pl__call_goals_in_list' ~me goals ctx cc alt = (* no flatten needed! *)
@@ -3379,7 +3399,7 @@ let pl__call_goals_in_list' ~me goals ctx cc alt = (* no flatten needed! *)
     match goals with
     | []          -> alt |> cc
     | (m,gs)::mgs -> let cc = if mgs = [] then cc else fun alt -> loop mgs alt in
-                     alt |> pl__call_many gs {ctx with source_module = m} cc
+                     alt |> pl__call_many gs {ctx with fresh = 0; source_module = m} cc
   and pl__call_many goals ctx cc alt =
     match goals with
     | [] -> alt |> cc
@@ -3401,11 +3421,14 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
   let ok = ref false in
   let cp = alt |> plPushAlt to_unit in
   (* the hook is arbitrary Prolog code: no occurs-check exemptions inside *)
-  let saved_skip = !plOccSkipVars in
-  plOccSkipVars := [];
+  let saved_n = !plOccSkipN in
+  let saved = if saved_n = 0 then [||] else Array.sub plOccSkipIds ~pos:0 ~len:saved_n in
+  let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:plOccSkipIds ~dst_pos:0 ~len:saved_n;
+                   plOccSkipN := saved_n in
+  plOccSkipN := 0;
   (try run_handling_cut (g (fun _ -> ok := true)) cp
-   with e -> plOccSkipVars := saved_skip; raise e);
-  plOccSkipVars := saved_skip;
+   with e -> restore (); raise e);
+  restore ();
   if !plOnlyTrailLT < saved_lt then plOnlyTrailLT := saved_lt;
   if !ok then scc_prune alt;
   !ok
@@ -3430,7 +3453,7 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
           (freeze) goals -- enqueued in that order, run after this unification. *)
        if acc        <> [] then
          enqueue_wakeup (fun cc alt ->
-             alt |> pl__call_goals_in_list' ~me acc { ctx with cut_parent = alt } cc);
+             alt |> pl__call_goals_in_list' ~me acc { ctx with fresh = 0; cut_parent = alt } cc);
        if old_blocked <> [] then
          enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
        true
@@ -3443,7 +3466,7 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
        entrail (fun () -> wakeup_suppressed := saved);
        let ok =
          try pl_run_hook_once (fun cc cp ->
-                 cp |> !verify_atts [| x;y; nu |] { ctx with source_module = m; cut_parent = cp } cc) alt
+                 cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
          with e -> wakeup_suppressed := saved; raise e in
        wakeup_suppressed := saved;
        ok && loop (let  nu = getList_of_plList ~me nu in
@@ -3452,14 +3475,14 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
   loop [] !all_modules_with_attributes
 
 (* context for unifications that have none (plUnify): depth 0 *)
-let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0 }
+let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0; fresh = 0 }
 
 (* the context a goal of module `sm' runs in, for calls that do not build a
    new frame (semidet/det fast paths): built-ins such as assertz/1 or
    library(blackboard) read ctx.source_module, which is the module of the
    clause's *caller*, not of the clause, when the two differ *)
 let [@inline always] ctx_in (sm:pl_module) (ctx:pl_context) =
-  if ctx.source_module == sm then ctx else { ctx with source_module = sm }
+  if ctx.source_module == sm then ctx else { ctx with fresh = 0; source_module = sm }
 
 let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
   if pl_verify_attributes_sd x y ctx alt then cc alt else plFail alt
@@ -5393,7 +5416,7 @@ let dump_term x =
   let (f,arity0) = functor_and_arity_of_callable c in\
   let arity = arity0 + n in\
   let args = c |> args_of_callable in\
-  let ctx = { source_module = sm; cut_parent = Obj.magic 0; depth = 0 } in \
+  let ctx = { source_module = sm; cut_parent = Obj.magic 0; depth = 0; fresh = 0 } in \
   let f_nd = (match ModulePreds.find_opt sm.preds (f,arity) with\
                     | None -> (* delay exn until 1st use *) fun _ ctx cc alt -> alt |> pl__UnknownPredicate ~me f arity ctx cc \
                    | Some(f_nd,_,_,_) -> !f_nd) in \
@@ -5723,9 +5746,12 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
 
 let maybe_do_occurs_check ~occ_chk p q =
   occ_chk = OC_Skip
-  || (match !plOccSkipVars with
-      | [] -> false
-      | vs -> List.memq (Obj.repr p) ~set:vs)
+  || (!plOccSkipN > 0
+      && (match (Obj.magic p : plTerm) with
+          | `V id -> let id = (Obj.magic id : int) in
+                     let rec mem i = i >= 0 && (Array.unsafe_get plOccSkipIds i = id || mem (i-1)) in
+                     mem (!plOccSkipN - 1)
+          | _ -> false))
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
 
@@ -6426,7 +6452,7 @@ end = struct
   (* consult the file at `path' into module `into' *)
   let consult_into ~into path =
     let alt0 = make_alt000 () in
-    let ctx0 = { source_module = into; cut_parent = alt0; depth = 0 } in
+    let ctx0 = { source_module = into; cut_parent = alt0; depth = 0; fresh = 0 } in
     !plRef__compile_1 (`Atom path) ctx0 (fun _ -> ()) alt0
 
   let ensure_loaded ~me ~into spec =
@@ -7230,7 +7256,7 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     let cp = alt |> plPushAlt (fun _ -> ()) in
     let exn =
       try run_handling_cut
-            (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = cp }
+            (pl__call_1 ~me [|cleanup|] { ctx with fresh = 0; cut_parent = cp }
                (fun _ -> if not keep then plFail cp))   (* keep: just return *)
             cp;
           None
@@ -7267,7 +7293,7 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                     let cont alt = alt |> cc in
                     let alt_c = alt0 |> plPushAlt cont in
                     alt_c |> run_handling_cut
-                               (pl__call_1 ~me [|cleanup|] { ctx with cut_parent = alt_c }
+                               (pl__call_1 ~me [|cleanup|] { ctx with fresh = 0; cut_parent = alt_c }
                                   (fun _ -> cont alt0))
       | Scc_fail -> (match finish_sync false with   (* Cleanup's exception wins *)
                      | Some e -> raise e               (* over failing (as SWI)   *)
@@ -7840,7 +7866,7 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
   let rec loop acc list alt =
     match list with
     | []        -> alt |> plUnify conj (plCommaList_of_list ~empty:(`Atom "true") acc) cc
-    | (m,_)::ms -> let ctx = { ctx with source_module = m } in
+    | (m,_)::ms -> let ctx = { ctx with fresh = 0; source_module = m } in
                    let nu = plFreshVar () in
                    let alt0 = alt in
                    let alt1 = alt |> plPushAlt (fun alt -> alt |> loop acc ms) in
@@ -7856,7 +7882,7 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
                       to the next one (pl__call_if_exists would go on with nu
                       unbound -- an instantiation_error in every copy_term/3,
                       findall/3 of a variable) *)
-                   alt1 |> innerloop (pl__call_if_exists_else_fail ~me f_arity [| v; nu |] {ctx with cut_parent=alt1} (fun _ ->
+                   alt1 |> innerloop (pl__call_if_exists_else_fail ~me f_arity [| v; nu |] {ctx with fresh = 0; cut_parent=alt1} (fun _ ->
                                (* Qualify the attribute_goal result with the
                                   module, but PER CONJUNCT and idempotently: an
                                   attribute_goal/2 that already returns a
@@ -8104,7 +8130,7 @@ let call_hook_capturing ?(accept = fun () -> true) ~me ~sm f_arity args ~result 
   with_limits_suppressed @@ fun () ->
   run_handling_cut
     (pl__call_if_exists_else_fail ~me f_arity args
-       { source_module = sm; cut_parent = alt1; depth = 0 }
+       { source_module = sm; cut_parent = alt1; depth = 0; fresh = 0 }
        (fun _ -> rc := if accept () then `Result (pl_deep_copy result) else `Rejected))
     alt1;
   !rc
@@ -8399,7 +8425,7 @@ let unify_head_args head_args =
 
 (* fresh_linear_args ~n_head_vars ~n_vars icode: for each call of a unifying
    built-in in the body (in textual order), the variables that may be bound
-   without an occurs check (plOccSkipVars): those of an argument whose only
+   without an occurs check (plOccSkipIds): those of an argument whose only
    variables are FRESH SINGLETONS -- body variables occurring neither in the
    head nor in an earlier goal (so still unbound and referenced by nothing
    else) and exactly once in this goal.  Such an argument is linear and
@@ -8415,7 +8441,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
   (* a head variable that is exactly argument j (and occurs once in the head)
      is fresh iff the caller says so: required mask bit j *)
   let req = Array.make (max n_vars 0) 0 in
-  List.iter ~f:(fun (i,j) -> if i >= 0 && i < n_vars && j < 62 then begin
+  List.iter ~f:(fun (i,j) -> if i >= 0 && i < n_vars && j < 20 then begin
                                 seen.(i) <- false; req.(i) <- 1 lsl j end) head_fresh;
   (* variable indices of a clause term (with multiplicity); None: unknown *)
   let vars_of (t:plTerm) : int list option =
@@ -8457,7 +8483,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
          let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
          let fa = ref [] in
          Array.iteri ~f:(fun j x -> match (x:>plTerm) with
-                                    | `V id when j < 62 && fresh1 (unsafe__int_of_obj id) ->
+                                    | `V id when j < 20 && fresh1 (unsafe__int_of_obj id) ->
                                        fa := (j, req.(unsafe__int_of_obj id)) :: !fa
                                     | _ -> ()) args;
          if !fa <> [] then calls := (c, (csm, f, a, !fa)) :: !calls
@@ -8525,21 +8551,21 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
        (fun env ctx alt ->
          let args = make_args env in
          let m = entry_mask env in
-         plOccSkipVars :=
-           List.fold_left ~f:(fun acc (idxs,r) ->
-               if   r land m <> r then acc
-               else Array.fold_left ~f:(fun acc i -> Obj.repr ARRAY_GET(env,i) :: acc) ~init:acc idxs)
-             ~init:[] entries;
+         plOccSkipN := 0;
+         List.iter ~f:(fun (idxs,r) ->
+             if r land m = r then Array.iter ~f:(fun i -> occ_skip_add (pl_deref ARRAY_GET(env,i))) idxs)
+           entries;
          match f_semidet args ctx alt with
-         | r -> plOccSkipVars := []; r
-         | exception e -> plOccSkipVars := []; raise e) in
+         | r -> plOccSkipN := 0; r
+         | exception e -> plOccSkipN := 0; raise e) in
   (* the mask to hand over for a call goal c *)
-  let call_mask c : (plTerm array -> int) option =
+  let my_use = fresh_use_ref sm.name f a in
+  let call_mask c : (int ref * (plTerm array -> int)) option =
     match List.find_opt ~f:(fun (c',_) -> c' == c) call_table with
     | None -> None
     | Some (_,(csm,g,b,fa)) ->
        let use = fresh_use_ref csm.name g b in
-       Some (fun env -> let u = !use in
+       Some (use, fun env -> let u = !use land fresh_bits in
                         if u = 0 then 0 else
                         let m = entry_mask env in
                         List.fold_left ~f:(fun acc (j,r) ->
@@ -8585,7 +8611,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
 
             let x = loop ~tail:false x in (* body observed locally by plFail *)
                                fun env ctx cc alt -> let alt1 = alt |> plPushAlt cc in
-                                                     let ctx = { ctx with cut_parent = alt1 } in
+                                                     let ctx = { ctx with fresh = 0; cut_parent = alt1 } in
                                                      alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt)
 
          | I_And(I_Call _,
@@ -8728,7 +8754,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                  | bools::_ ->
                     let modul = plAtom sm.name in
                     fun env ctx cc alt ->
-                      let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1} in
+                      let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                       if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
                       let args = make_body_args env in
                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
@@ -8746,7 +8772,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                     fun env ctx cc alt ->
                       let ctx = { cut_parent    = alt;
                                   source_module = sm;
-                                  depth         = (ctx:pl_context).depth + 1 } in
+                                  depth         = (ctx:pl_context).depth + 1; fresh = 0 } in
                       if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
                       alt |> plSucceedIf (f_sd env ctx alt) cc
                  | [] -> (* let args_str = call_args_to_string args in
@@ -8761,26 +8787,24 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                            (* ADD_TO_PROFILING(Printf.sprintf "CALL(%s/%d,%s)" f a args_str);*)
                            let ctx = { cut_parent    = alt;
                                        source_module = sm;
-                                       depth         = (ctx:pl_context).depth + 1 } in (* execute body in the right module *)
+                                       depth         = (ctx:pl_context).depth + 1; fresh = 0 } in (* execute body in the right module *)
                            if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc
-                          | Some mask_of ->
+                          | Some (use, mask_of) ->
                          fun env ctx cc alt ->
                            let args     = make_body_args env in
                            let ctx = { cut_parent    = alt;
                                        source_module = sm;
-                                       depth         = (ctx:pl_context).depth + 1 } in
-                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else begin
-                             let m = mask_of env in
-                             if m <> 0 then begin plFreshArgs := Obj.repr args; plFreshMask := m end;
-                             alt |> !f_nondet args ctx cc
-                           end))
+                                       depth         = (ctx:pl_context).depth + 1;
+                                       fresh         = fresh_tag use (mask_of env) } in
+                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                           alt |> !f_nondet args ctx cc))
              | _ ->
                 missing := (plModPfxPredIndicator_of_string (plAtom sm.name) f a) :: !missing;
                 let make_body = compile_copyterm (c:>plTerm) in
                 (fun env ctx cc alt ->
                   (* meta-call: its own I_Call does the call port and depth+1 *)
-                  let ctx = { cut_parent = alt; source_module = sm; depth = (ctx:pl_context).depth } in
+                  let ctx = { cut_parent = alt; source_module = sm; depth = (ctx:pl_context).depth; fresh = 0 } in
                   alt |> pl__call_1 ~me:pred_ind [|(make_body env)|] ctx cc)) in
             (* wakeup point: flush deferred attributed-variable goals once this
                body goal succeeds, before the clause continues -- so a terminal
@@ -8794,10 +8818,11 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
      let body_compiled = loop ~tail:true icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
-       let ctx = { ctx with source_module = sm } in       (* execute body in the right module *)
-       let env = if   needs_mask && !plFreshArgs == Obj.repr args && !plFreshMask <> 0
+       let m = if needs_mask then fresh_of ctx my_use else 0 in
+       let ctx = { ctx with fresh = 0; source_module = sm } in       (* execute body in the right module *)
+       let env = if   m <> 0
                  then begin let env = (match make_env_mask with Some mk -> mk () | None -> make_env ()) in
-                            ARRAY_SET(env, n_vars, (Obj.magic !plFreshMask : plTerm));
+                            ARRAY_SET(env, n_vars, (Obj.magic m : plTerm));
                             env end
                  else make_env () in
        (* wakeup point after head unification, before the body -- so a head that
@@ -8962,7 +8987,7 @@ NondetPred_3(findall,template,goal,insts)
                     | ____________ -> plList_of_list (List.init ~f:(fun _ -> g) ~len:!n) in
 
      let alt1 = alt |> plPushAlt (fun alt -> alt |> plUnify_no_occ_chk insts (collect ()) cc) in
-     alt1 |> p_0 { ctx with cut_parent = alt1 } (fun alt ->
+     alt1 |> p_0 { ctx with fresh = 0; cut_parent = alt1 } (fun alt ->
                  if   incr_and_get_int n > 0
                  then alt |> plFail
                  else plThrow__error__resource_error__big_answer_counter ~me)
@@ -8985,7 +9010,7 @@ NondetPred_3(findall,template,goal,insts)
                           let p_r = prepare_for_execution ~me ~ctx g in
                           alt |> plUnify_no_occ_chk insts vs (fun alt -> alt |> p_r ctx cc) in
                 let alt1 = alt |> plPushAlt deliver in
-                let ctx1 = { ctx with cut_parent = alt1 } in
+                let ctx1 = { ctx with fresh = 0; cut_parent = alt1 } in
                 alt1 |> p_0 ctx1 (fun alt ->
                             (if has_attvars template
                              then (let (c, r) = alt |> aux__copy_term_3 ~me ~ctx template in
@@ -9039,7 +9064,7 @@ NondetPred_4(findnsols,n,template,goal,instances)
 
        let alt1 = alt |> plPushAlt final in              (* `alt1`: barrier below the goal      *)
 
-       let ctx = { ctx with cut_parent = alt1 } in       (* never cut thru `alt1` (findnsols/4) *)
+       let ctx = { ctx with fresh = 0; cut_parent = alt1 } in       (* never cut thru `alt1` (findnsols/4) *)
        alt1 |> p_0 ctx (fun alt -> acc := plCopyTerm template :: !acc;   (* copy and add answer *)
                                    if   decr_and_get_int n_rem <= 0      (* chunk size reached? *)
                                    then deliver alt   (* full batch; keep goal's choicepoints live *)
@@ -11323,7 +11348,7 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
     let rec loop list alt =
       match list with
       | []        -> alt |> cc
-      | (m,_)::ms -> let ctx = { ctx with source_module = m } in
+      | (m,_)::ms -> let ctx = { ctx with fresh = 0; source_module = m } in
                      alt |> pl__call_if_exists ~me f_arity q_a_vars ctx (loop ms) in
     alt |> loop !all_modules_with_attributes;;
 
@@ -11400,7 +11425,7 @@ style? tab=3
     let src = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create in_channel) in
 
     let open Printf in
-    let ctx = { ctx with source_module = pl_module__user } in
+    let ctx = { ctx with fresh = 0; source_module = pl_module__user } in
     let rec loop () =
       let  result = read_term ~me src in
       (match result.read_term with
@@ -11737,7 +11762,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
   let (src,maybe_reset) = (ref src),(ref maybe_reset) in
 
   let open Printf in
-  let ctx = ref { ctx with source_module = get_option ~me:"do_compile" (Modules.find !plFlag__typein_module) } in
+  let ctx = ref { ctx with fresh = 0; source_module = get_option ~me:"do_compile" (Modules.find !plFlag__typein_module) } in
 
   let module_decl_allowed = ref true in
 
@@ -12021,7 +12046,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
 	                 Printf.printf "! error importing %s/%d\n" f a));
 
             plFlag__typein_module := module_name_string;
-            ctx :=  { !ctx with source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
+            ctx :=  { !ctx with fresh = 0; source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
 
             already_loaded_modules_and_files := module_name_string :: !already_loaded_modules_and_files;
 
@@ -12217,7 +12242,7 @@ let rec main_loop () =
   let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in
 
   let alt000 = make_alt000 () in
-  let ctx = { source_module = sm; cut_parent = alt000; depth = 0 } in
+  let ctx = { source_module = sm; cut_parent = alt000; depth = 0; fresh = 0 } in
   let rt = ref None in
 
   let n_sols = ref 0 in
@@ -12705,7 +12730,7 @@ let main () =
       (try
          let oc  = open_out tmp in output_string oc src; close_out oc;
          let cp  = make_alt000 () in
-         let ctx = { source_module = pl_module__user; cut_parent = cp; depth = 0 } in
+         let ctx = { source_module = pl_module__user; cut_parent = cp; depth = 0; fresh = 0 } in
          !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) cp
        with e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
                    (Printexc.to_string e));
@@ -12729,7 +12754,7 @@ let main () =
          let goal = rt.read_term in
          let sm = Modules.find !plFlag__typein_module |> get_option ~me:"main startup" in
          let alt000 = make_alt000 () in
-         let ctx = { source_module = sm; cut_parent = alt000; depth = 0 } in
+         let ctx = { source_module = sm; cut_parent = alt000; depth = 0; fresh = 0 } in
 
          (* a failed, erroring or malformed --goal exits with a non-zero status
             (useful for scripting); a succeeding goal continues as before. *)
@@ -12745,7 +12770,7 @@ let main () =
   (match !mi_env__miplrc with
    | "" -> mi_maybe_show_info (fun () -> print_remark "  found no .miplrc file")
    | nm -> try let alt000 = make_alt000 () in
-               let ctx000 = { source_module = pl_module__user; cut_parent = alt000; depth = 0 } in
+               let ctx000 = { source_module = pl_module__user; cut_parent = alt000; depth = 0; fresh = 0 } in
                (*print_endline "before run..."; *)
                Lib__prolog.plDx__run_1 (plAtom nm) ctx000 alt000;
                (*print_endline "after run..." *)

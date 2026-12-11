@@ -59,6 +59,14 @@ let verbose_ref = ref false
    separate plFreshVar () each load, increment and store it) *)
 let[@inline] fresh_ids n = let id = !plNextVarID in plNextVarID := id + n; id
 
+(* V = W with V exempted: only a binding to a compound needs an occurs check *)
+let[@inline] binds_compound (t:plTerm) : bool =
+  match pl_deref t with #is_compound -> true | _ -> false
+
+(* the caller's fresh-argument mask for this call (ctx.fresh, see fresh_of
+   in MI_Pl): ctx is the call's context record, u the callee's use cell *)
+let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
+
 (* v: dereferenced, unbound -- the type says it is a plain variable *)
 let[@inline] bind_plain (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar v; pl_link_PlainVar v t
@@ -559,7 +567,13 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable cur_key : string * string * int;  (* module, name, arity of g.cur *)
              mutable cur_clause : int;                (* clause being generated, -1: entry *)
              mutable notes : note list;               (* decisions, any order *)
-             mutable order : (Obj.t * int) list; }    (* goals of the clause: position *)
+             mutable order : (Obj.t * int) list;      (* goals of the clause: position *)
+             (* occurs-check exemptions and fresh-argument hand-over of the
+                current clause (fresh_linear_args in MI_Pl) *)
+             mutable skip  : (Obj.t * ((int array * int) list)) list;
+             mutable calls : (Obj.t * (pl_module * string * int * (int * int) list)) list;
+             mutable needs_mask : bool;               (* body binds fm (entry mask) *)
+             mutable dvars : int list; }              (* let-bound (direct) variables *)
 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
@@ -1324,6 +1338,45 @@ let call_args g (var : int -> string) sm (f,a) (args : plTerm array) : string ar
    -- each is followed by Jit.wakeups_ok (the goals it woke run before the
    next goal, as part of the condition).  Errors are raised as the goals
    raise them. *)
+(* the use cell of a predicate (pred_fresh_use), hoisted *)
+let use_var g (m:string) (f:string) (a:int) =
+  add_const g "int ref" (Printf.sprintf "fresh_use_ref %S %S %d" m f a)
+
+(* e: an OCaml bool expression that runs the unifying built-in goal c; with
+   the variables of c that may be bound without an occurs check in
+   plOccSkipIds for its extent (as call_semidet in aux_compile_body) *)
+let skip_wrap g ~(var : int -> string) (c:is_callable) (e:string) : string =
+  match Stdlib.List.assq_opt (Obj.repr c) g.skip with
+  | None -> e
+  | Some entries ->
+     let items idxs = Stdlib.List.filter_map (fun i ->
+                          if Stdlib.List.mem i g.dvars then None
+                          else Some (Printf.sprintf "occ_skip_add (pl_deref %s)" (var i))) (Stdlib.Array.to_list idxs) in
+     let parts = Stdlib.List.filter_map (fun (idxs, r) ->
+                     match items idxs with
+                     | [] -> None
+                     | l -> let adds = Stdlib.String.concat "; " l in
+                            if r = 0 then Some adds
+                            else if g.needs_mask then Some (Printf.sprintf "(if fm land %d = %d then (%s))" r r adds)
+                            else None) entries in
+     if parts = [] then e
+     else Printf.sprintf "(plOccSkipN := 0; %s; match %s with r -> plOccSkipN := 0; r \
+                          | exception ex -> plOccSkipN := 0; raise ex)"
+            (Stdlib.String.concat "; " parts) e
+
+(* the hand-over for call goal c: Some (use var of the callee, mask expr) *)
+let hand_over g (c:is_callable) : (string * string) option =
+  match Stdlib.List.assq_opt (Obj.repr c) g.calls with
+  | None -> None
+  | Some (csm, f, a, fa) ->
+     let uv = use_var g csm.name f a in
+     let bits = Stdlib.List.filter_map (fun (j, r) ->
+                    if r = 0 then Some (string_of_int (1 lsl j))
+                    else if g.needs_mask then Some (Printf.sprintf "(if fm land %d = %d then %d else 0)" r r (1 lsl j))
+                    else None) fa in
+     if bits = [] then None
+     else Some (uv, Printf.sprintf "((%s) land !%s land fresh_bits)" (Stdlib.String.concat " lor " bits) uv)
+
 let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) option =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
   let builtin = (match ModulePreds.find_opt sm.preds (f,a) with
@@ -1333,7 +1386,7 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
   | "true", 0 -> Some ("true", false)
   | "fail", 0 | "false", 0 -> Some ("false", false)
   | "=", 2 when is_inline_builtin sm (f,a) ->
-     woken (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)))
+     woken (skip_wrap g ~var c (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1))))
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      woken (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (is_value g var args.(1)))
   | _ when builtin && !plFlag__jit_inline_tests && semidet_entry sm (f,a) = Some ""
@@ -1362,10 +1415,10 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
          let args_s = Stdlib.String.concat " " (Stdlib.Array.to_list
                                                   (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") built)) in
          if p.pos_det then woken (Printf.sprintf "(%s %s %s alt; true)" p.pos_name args_s ctx_s)
-         else woken (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)
+         else woken (skip_wrap g ~var c (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s))
       | None ->
          let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list built) in
-         woken (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s))
+         woken (skip_wrap g ~var c (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s)))
   | _ -> None
 
 (* a condition of conjunctions, negations and such goals, or None *)
@@ -1490,7 +1543,7 @@ and call g ~var ~tail sm (c:is_callable) k =
   let generic ~counted k =
     let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
     let kk = if tail then k else Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
-    let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1 }"
+    let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
                  (mod_var g sm.name) in
     let target = match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
       | Some p when p.p_sm == sm -> Some p
@@ -1501,12 +1554,19 @@ and call g ~var ~tail sm (c:is_callable) k =
     let n = match target with
       | Some p -> note (kind1 "direct_call" p.p_fn) why
       | None   -> note (kind0 "generic_call") why in
+    (* hand the caller's fresh singleton arguments over: in the field `fresh'
+       of this call's context record *)
+    let ctx_arg = match hand_over g c with
+      | None -> ctx'
+      | Some (uv, m) ->
+         Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = fresh_tag %s %s }"
+           (mod_var g sm.name) uv m in
     let invoke = match target with
       | Some p -> Printf.sprintf "%s %s %s %s alt"
                     p.p_fn (if a = 0 then "" else Stdlib.String.concat " " (Stdlib.Array.to_list
                               (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built))))
-                    ctx' kk
-      | None   -> Printf.sprintf "!%s [| %s |] %s %s alt" (ref_var g sm f a) args_s ctx' kk in
+                    ctx_arg kk
+      | None   -> Printf.sprintf "!%s [| %s |] %s %s alt" (ref_var g sm f a) args_s ctx_arg kk in
     if counted
     then Printf.sprintf "%s(if not !limits_active || limits_check (ctx.depth + 1) then %s else plFail alt)" n invoke
     else n ^ invoke in
@@ -1530,12 +1590,27 @@ and call g ~var ~tail sm (c:is_callable) k =
                                                 (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built))) in
        with_k g k (fun k ->
            if p.pos_det then Printf.sprintf "%s(%s %s %s alt; %s)" n p.pos_name args_s ctx_s (then_flushed k)
-           else Printf.sprintf "%s(if %s %s %s alt then %s else plFail alt)" n p.pos_name args_s ctx_s (then_flushed k))
+           else Printf.sprintf "%s(if %s then %s else plFail alt)" n
+                  (skip_wrap g ~var c (Printf.sprintf "%s %s %s alt" p.pos_name args_s ctx_s)) (then_flushed k))
     | None ->
        let n = note (kind0 "semidet_array") (with_not_taken (why_array sm (f,a))) in
        let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
-       with_k g k (fun k -> Printf.sprintf "%s(if %s [| %s |] %s alt then %s else plFail alt)"
-                              n (semidet_var g sm f a) args_s ctx_s (then_flushed k)) in
+       with_k g k (fun k -> Printf.sprintf "%s(if %s then %s else plFail alt)" n
+                              (skip_wrap g ~var c (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s))
+                              (then_flushed k)) in
+  (* a unifying built-in with exemptions as the last goal: called as semidet
+     (the exemptions must not cover the continuation), with the call port *)
+  let tail_semidet_with_skip k =
+    let ctx_s = Printf.sprintf "(ctx_in %s ctx)" (mod_var g sm.name) in
+    let e = match positional sm (f,a) with
+      | Some p when not p.pos_det ->
+         Printf.sprintf "%s %s %s alt" p.pos_name
+           (Stdlib.String.concat " " (Stdlib.Array.to_list (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built)))) ctx_s
+      | _ -> Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a)
+               (Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built))) ctx_s in
+    Printf.sprintf "%s(if not !limits_active || limits_check (ctx.depth + 1) then \
+                    (if %s then %s alt else plFail alt) else plFail alt)"
+      (note (kind0 "semidet_tail") "unifying built-in, occurs-check exemptions") (skip_wrap g ~var c e) k in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
@@ -1543,7 +1618,13 @@ and call g ~var ~tail sm (c:is_callable) k =
   | "=", 2 when is_inline_builtin sm (f,a) ->
      (* semidet unification: no continuation closure *)
      let n = note (kind0 "inline_unify") "" in
-     let u = Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)) in
+     let plain = Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)) in
+     let wrapped = skip_wrap g ~var c plain in
+     (* V = W (two variables): the exemptions pay only for a binding to a
+        compound -- decide at run time *)
+     let u = if wrapped == plain || not (is_var args.(0) && is_var args.(1)) then wrapped
+             else Printf.sprintf "(if Jit.binds_compound %s || Jit.binds_compound %s then %s else %s)"
+                    (build g var args.(0)) (build g var args.(1)) wrapped plain in
      if tail then Printf.sprintf "%s(if %s then %s alt else plFail alt)" n u k
      else with_k g k (fun k -> Printf.sprintf "%s(if %s then %s else plFail alt)" n u (then_flushed k))
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
@@ -1647,6 +1728,10 @@ and call g ~var ~tail sm (c:is_callable) k =
                             \ | exception Jit.Not_int -> %s)"
               (note (kind1 "inline_compare" "int_fast_path") "") (Stdlib.List.assoc op cmp_ops) x y k general
          | _ -> note (kind1 "inline_compare" "general") "" ^ compiled)
+  | _ when tail && Stdlib.List.assq_opt (Obj.repr c) g.skip <> None && semidet_entry sm (f,a) <> None
+           && (match ModulePreds.find_opt sm.preds (f,a) with
+               | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs | _ -> false) ->
+     tail_semidet_with_skip k
   | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
 
 (* ------------------------- predicates & clauses ------------------------- *)
@@ -1686,8 +1771,31 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let dvars = direct_vars g.direct in
   let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars) && not (Stdlib.List.mem i dvars)) all_vars in
   let var i = Printf.sprintf "v%d" i in
+  (* occurs-check exemptions / hand-over, exactly as the interpreter's *)
+  let hset = Stdlib.List.sort_uniq compare hvars in
+  let n_head_vars = Stdlib.List.length hset in
+  let n_vars = 1 + Stdlib.List.fold_left max (-1) all_vars in
+  let (sk, cl) =
+    if n > 0 && Stdlib.List.for_all (fun i -> i < n_head_vars) hset && n_head_vars < n_vars
+    then fresh_linear_args ~n_head_vars ~n_vars ~head_fresh:(head_fresh_args (pl_callable "h" head)) icode
+    else ([], []) in
+  g.skip <- Stdlib.List.map (fun (c, l) -> (Obj.repr c, l)) sk;
+  g.calls <- Stdlib.List.map (fun (c, x) -> (Obj.repr c, x)) cl;
+  g.dvars <- dvars;
+  let (m_name, f_name, a_n) = (p.p_sm.name, p.p_f, p.p_a) in
+  let use_bits =
+    let direct = Stdlib.List.fold_left (fun acc (_,l) -> Stdlib.List.fold_left (fun acc (_,r) -> acc lor r) acc l) 0 sk in
+    Stdlib.List.fold_left (fun acc (_,(csm,gf,gb,fa)) ->
+        let u = !(fresh_use_ref csm.name gf gb) in
+        Stdlib.List.fold_left (fun acc (j,r) -> if r <> 0 && u land fresh_bits land (1 lsl j) <> 0 then acc lor r else acc) acc fa)
+      direct cl in
+  (if use_bits <> 0 then let r = fresh_use_ref m_name f_name a_n in r := !r lor use_bits);
+  g.needs_mask <- use_bits <> 0;
+  let fm_def = if g.needs_mask
+               then Printf.sprintf "let fm = Jit.entry_mask ctx %s in " (use_var g m_name f_name a_n) else "" in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
-  let body_vars = fresh_vars bvars in
+  let body_vars = fm_def ^ fresh_vars bvars in
+  g.skip <- []; g.calls <- []; g.needs_mask <- false; g.dvars <- [];
   let cname = Printf.sprintf "%s_c%d" p.p_fn j in
   (* the body is a function of the head variables, shared by both paths *)
   let hparams = Stdlib.String.concat " " (Stdlib.List.map vname hvars) in
@@ -2367,7 +2475,8 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
-              cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [] } in
+              cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
+              skip = []; calls = []; needs_mask = false; dvars = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;

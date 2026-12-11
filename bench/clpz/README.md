@@ -19,39 +19,50 @@ The three modes:
 Times are CPU milliseconds from `statistics(runtime)`. MI has no inference
 counter, so only time is measured.
 
-## Reference numbers (2026-12-11, 2-core cloud VM)
+## Reference numbers (2026-12-11, 2-core cloud VM, noisy: ±10–20 %)
 
 The SWI column is SWI-Prolog 9.0.4 with `library(clpfd)`. It was run with a
 shim `library(clpz)` that re-exports clpfd and an empty `library(compat)`.
+Measured after the occurs-check exemptions for fresh variables and
+`get_mutable_arg/3` / `update_mutable_arg/3` (see below).
 
 | examples | MI plain | MI user | MI clpz | SWI |
 |---|---:|---:|---:|---:|
-| factorial | 562 | 532 | 273 | 269 |
-| sendmory | 155 | 159 | 80 | 75 |
-| queens_ff | 3297 | 3367 | 2352 | 309 |
-| queens8_all | 70 | 72 | 53 | 36 |
-| sudoku | 513 | 523 | 317 | 94 |
-| magic_square3 | 133 | 129 | 72 | 71 |
-| magic_square4 | 16 | 16 | 11 | 8 |
-| magic_hexagon | 3770 | 3874 | 1872 | 1876 |
-| knight6_ff | 168 | 171 | 102 | 59 |
-| knight8 | 566 | 542 | 367 | 150 |
-| tasks | 2966 | 2851 | 1898 | 363 |
+| factorial | 531 | 810 | 246 | 269 |
+| sendmory | 154 | 148 | 65 | 75 |
+| queens_ff | 1071 | 1045 | 550 | 309 |
+| queens8_all | 58 | 84 | 27 | 36 |
+| sudoku | 482 | 775 | 256 | 94 |
+| magic_square3 | 139 | 181 | 54 | 71 |
+| magic_square4 | 19 | 19 | 6 | 8 |
+| magic_hexagon | 3220 | 3676 | 1259 | 1876 |
+| knight6_ff | 142 | 198 | 85 | 59 |
+| knight8 | 437 | 599 | 293 | 150 |
+| tasks | 1844 | 2246 | 1406 | 363 |
 
 | clpzb | MI plain | MI user | MI clpz | SWI |
 |---|---:|---:|---:|---:|
-| queens_ff | 5665 | 5350 | 3928 | 567 |
-| queens_all | 358 | 369 | 209 | 162 |
-| sendmore | 308 | 312 | 177 | 192 |
-| sudoku | 1126 | 1073 | 672 | 268 |
+| queens_ff | 1812 | 2167 | 1025 | 567 |
+| queens_all | 248 | 232 | 97 | 162 |
+| sendmore | 304 | 262 | 142 | 192 |
+| sudoku | 1154 | 1071 | 716 | 268 |
 
-With clpz jitted, MI is on par with SWI for factorial, sendmore, magic squares
-and the magic hexagon. The largest gaps are queens_ff (7–11×), tasks (5×) and
-sudoku (2.5–3.5×).
+With clpz jitted, MI is as fast as or faster than SWI on factorial,
+sendmore, the magic squares, the magic hexagon and all 9-queens solutions.
+The largest gaps are tasks (4×), sudoku (2.5–3×) and knight8 (2×).
+
+Before (same day, without the exemptions), MI clpz mode: queens_ff 2352,
+magic_hexagon 1872, tasks 1898, sudoku 317, clpzb queens_ff 3928.  The
+cause was the occurs check (MI's default occurs_check=error): clpz reads its
+per-variable state t(LRS,Dom,Ps,Q) with patterns, and each binding walked
+the variable's whole propagator list.  Fresh singleton variables of
+unifying built-ins are now bound without the check (NSTO: a linear term
+sharing no variables), also across calls (fresh-argument hand-over).
 
 The old `/tmp/cw/clpzb.txt` (2026-12-05) showed much lower times, for example
 214 ms for queens_ff. Those were not reproducible: a build of the 2026-12-05
-code (01a7fcd) gives the same times as today. So there is no regression.
+code (01a7fcd) gives the same times as the code of 2026-12-11 before these
+changes. So there was no regression.
 
 ## Known issue
 
