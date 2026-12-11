@@ -2265,7 +2265,7 @@ bisect_ff_up_variable(V, Vars0) :-
     domain_remove_greater_thanX(Dom0,Mid ,DomL),
     domain_remove_smaller_thanX(Dom0,Mid1,DomR),
 
-    (  XDom1 = dom_inf_sup(DomL,Inf,_)
+    (  XDom1 = dom_inf_sup(DomL,Inf,[])
     ;  XDom1 = dom_inf_sup(DomR,_,Sup)
     ),
 
@@ -2368,7 +2368,7 @@ choice_order_variable(step, Order, Var, Vars, Vars0, Selection, Consistency) :-
        Var   = Next,
        Vars1 = Vars
     ;  Dom1 \== empty,
-       update_mutable(t(LRS,dom_inf_sup(Dom1,_,_),Ps,Q),Attr),
+       update_mutable(t(LRS,dom_inf_sup(Dom1,_,[]),Ps,Q),Attr),
        Vars1 = Vars0
     ),
     do_queue(Q),
@@ -2456,7 +2456,7 @@ choice_order_variable(bisect, Order, V, Vars, Vars0, Selection, Consistency) :-
 %       trigger_props_(Bs,Q), % bnds.ch.
 
 
-       unify_or(Order,dom_inf_sup(DomL,Inf,_),dom_inf_sup(DomR,_,Sup),XDom1),
+       unify_or(Order,dom_inf_sup(DomL,Inf,[]),dom_inf_sup(DomR,_,Sup),XDom1),
 %       (     Order ==  up  -> ( XDom1 = XDomL ; XDom1 = XDomR )
 %       ;  /* Order == down */ ( XDom1 = XDomR ; XDom1 = XDomL )
 %       ),
@@ -3111,7 +3111,7 @@ remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
           integer(Inf0),
           G is Inf - D2//C,
           domain_remove_greater_than(VD1, G, VD2),
-          put_terminatingD_xdom(V,Vats,M, dom_inf_sup(VD2,Inf0,_), VPs, Q)
+          put_terminatingD_xdom(V,Vats,M, dom_inf_sup(VD2,Inf0,[]), VPs, Q)
 
        ;  % no change
           xdomain_infimum(XDom, Inf0),
@@ -3121,7 +3121,7 @@ remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
           G is Inf - D2//C,
           (  domain_remove_greater_thanX(VD, G, VD2)
           -> %some change
-             put_terminatingD_xdom(V,Vats,M, dom_inf_sup(VD2,Inf0,_), VPs, Q)
+             put_terminatingD_xdom(V,Vats,M, dom_inf_sup(VD2,Inf0,[]), VPs, Q)
 
           ;  true % write(n),true %  no change % NOP!
           )
@@ -3132,7 +3132,7 @@ remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
        Inf0 = Inf,
        integer(Inf),
        G is Inf + D1//C,
-       (  ( nonvar(XSup0) -> XSup0 cis_gt G ; true ),
+       (  ( nonvar(XSup0), XSup0 \== [] -> XSup0 cis_gt G ; true ),
           domain_remove_greater_thanX(VD, G, VD1)
        -> % some change
           domain_supremum(VD1, Sup0),
@@ -4676,7 +4676,7 @@ fd_getD(X, Attr) :-
     ;  new_queue(Q),
        default_domain(Dom),
        Ps = fd_props([],[],[]),
-       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        put_atts(X, clpz(Attr))
     ).
 
@@ -4686,7 +4686,7 @@ fd_getD_q(X, Attr, Q) :-
     -> true
     ;  default_domain(Dom),
        Ps = fd_props([],[],[]),
-       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        put_atts(X, clpz(Attr))
     ).
 
@@ -4717,7 +4717,7 @@ fd_get(X, Dom, Ps) :-
     ;  default_domain(Dom),
        Ps = fd_props([],[],[]),
        new_queue(Q),
-       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        put_atts(X, clpz(Attr))           % missing put_atts/2 ? [SK]
     ).
 
@@ -4775,7 +4775,7 @@ put_terminatingD_xdom(X, Xats,XatsM, XDom, Ps, Queue) :-
 %       queue_goal(unsafe_assign_value(X,F), Queue)
     ;  Dom \== empty,
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
-       OldDom0 = dom_inf_sup(OldDom,OldInf,OldSup),
+       OldDom0 = dom_inf_sup(OldDom,OldInf,_),
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
        (  %bb_inc(run_test_olddom_eq_dom),
           OldDom == Dom % domain_equals(OldDom,Dom)
@@ -4803,7 +4803,7 @@ put_terminatingD_xdom(X, Xats,XatsM, XDom, Ps, Queue) :-
              (   Inf == OldInf -> LeftP = Left
              ;   LeftP = yes
              ),
-             domain_supremum(OldDom, OldSup),
+             xdomain_supremum(OldDom0, OldSup),
              (   Sup == OldSup -> RightP = Right
              ;   RightP = yes
              ),
@@ -4835,7 +4835,7 @@ put_terminatingD(X, Xats,XatsM, Dom, Ps, Queue) :-
 %       queue_goal(unsafe_assign_value(X,F), Queue)
     ;  Dom \== empty,
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
-       OldDom0 = dom_inf_sup(OldDom,OldInf,OldSup),
+       OldDom0 = dom_inf_sup(OldDom,OldInf,_),
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
        (  OldDom == Dom
        -> update_mutable(t(LeftRightSpread,OldDom0,Ps,Q),XatsM)
@@ -4852,7 +4852,7 @@ put_terminatingD(X, Xats,XatsM, Dom, Ps, Queue) :-
           ),
           (  Bounded == yes
 %          -> XDom = dom_inf_sup(Dom,Inf,Sup),
-          -> XDom = dom_inf_sup(Dom,_,_),
+          -> XDom = dom_inf_sup(Dom,_,[]),
              update_mutable(t(.,XDom,Ps,Q),XatsM),
              trigger_props_xdom(Ps, X, OldDom0, XDom, Queue)
 
@@ -4862,7 +4862,7 @@ put_terminatingD(X, Xats,XatsM, Dom, Ps, Queue) :-
              (   Inf == OldInf -> LeftP = Left
              ;   LeftP = yes
              ),
-             domain_supremum(OldDom, OldSup),
+             xdomain_supremum(OldDom0, OldSup),
              (   Sup == OldSup -> RightP = Right
              ;   RightP = yes
              ),
@@ -4893,7 +4893,7 @@ put_terminatingD_xdom_q(X, Xats,XatsM, Dom, Ps, Queue) :-
     ).
 
 put_terminatingD_xdom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
-    XDom = dom_inf_sup(Dom,_,_),
+    XDom = dom_inf_sup(Dom,_,[]),
     Xats = t(LeftRightSpread,OldDom0,_,Q),
 
     (  LeftRightSpread == (.)
@@ -4905,14 +4905,14 @@ put_terminatingD_xdom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
        -> update_mutable(t(.,XDom,Ps,Q),XatsM),
           trigger_props_xdom(Ps, X, OldDom0, XDom, Queue)
        ;  % infinite domain; consider border and spread changes
-          OldDom0 = dom_inf_sup(OldDom,OldInf,OldSup),
+          OldDom0 = dom_inf_sup(OldDom,OldInf,_),
 
           LeftRightSpread = Left-Right-Spread,
           domain_infimum(OldDom, OldInf),
           (   Inf == OldInf -> LeftP = Left
           ;   LeftP = yes
           ),
-          domain_supremum(OldDom, OldSup),
+          xdomain_supremum(OldDom0, OldSup),
           (   Sup == OldSup -> RightP = Right
           ;   RightP = yes
           ),
@@ -4943,7 +4943,7 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
 %       queue_goal(unsafe_assign_value(X,F), Queue)
     ;  Dom \== empty,
        Xats = t(LeftRightSpread,OldDom0,_OldPs,Q),
-       OldDom0 = dom_inf_sup(OldDom,OldInf,OldSup),
+       OldDom0 = dom_inf_sup(OldDom,OldInf,_),
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
 %       (  OldDom == Dom
 %       -> update_mutable(t(LeftRightSpread,OldDom0,Ps,Q),XatsM)
@@ -4961,7 +4961,7 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
           ),
           (  Bounded == yes
 %          -> XDom = dom_inf_sup(Dom,Inf,Sup),
-          -> XDom = dom_inf_sup(Dom,_,_),
+          -> XDom = dom_inf_sup(Dom,_,[]),
              update_mutable(t(.,XDom,Ps,Q),XatsM),
              trigger_props_xdom(Ps, X, OldDom0, XDom, Queue)
 
@@ -4971,7 +4971,7 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
              (   Inf == OldInf -> LeftP = Left
              ;   LeftP = yes
              ),
-             domain_supremum(OldDom, OldSup),
+             xdomain_supremum(OldDom0, OldSup),
              (   Sup == OldSup -> RightP = Right
              ;   RightP = yes
              ),
@@ -5005,7 +5005,7 @@ put_terminating(X, Dom, Ps, Queue) :-
     ;  var(X),
        get_atts(X, clpz(Attr))
     -> get_mutable(t(LeftRightSpread,OldDom0,_OldPs,Q),Attr),
-       OldDom0 = dom_inf_sup(OldDom,OldInf,OldSup),
+       OldDom0 = dom_inf_sup(OldDom,OldInf,_),
        (  OldDom == Dom
        -> update_mutable(t(LeftRightSpread,OldDom0,Ps,Q),Attr)
        ;  (  LeftRightSpread == (.)
@@ -5029,7 +5029,7 @@ put_terminating(X, Dom, Ps, Queue) :-
              (   Inf == OldInf -> LeftP = Left
              ;   LeftP = yes
              ),
-             domain_supremum(OldDom, OldSup),
+             xdomain_supremum(OldDom0, OldSup),
              (   Sup == OldSup -> RightP = Right
              ;   RightP = yes
              ),
@@ -5050,7 +5050,7 @@ put_terminating(X, Dom, Ps, Queue) :-
        )
     ;  var(X)
     -> new_queue(Q),
-       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        put_atts(X, clpz(Attr))
     ;  true
     ).
@@ -5058,7 +5058,7 @@ put_terminating(X, Dom, Ps, Queue) :-
 nu_fd_var(X) :-
     new_queue(Q),
     default_domain(Dom),
-    create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),[],Q),Attr),
+    create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),[],Q),Attr),
     put_atts(X, clpz(Attr)).
 
 new_queue(queue(Goals,Fast,Slow,Aux)) :-
@@ -5137,7 +5137,7 @@ put_full(X, Dom, Ps) :-
        get_atts(X, clpz(Attr))
     -> get_mutable(t(_,OldDom0,_OldPs,Q),Attr),
        OldDom0 = dom_inf_sup(OldDom,_OldInf,_OldSup),
-       update_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       update_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        %format("putting dom: ~w\n", [Dom]),
        (  OldDom == Dom
        -> true
@@ -5148,7 +5148,7 @@ put_full(X, Dom, Ps) :-
     ;  var(X)
     -> new_queue(Q),
        %format('\t~w in ~w .. ~w\n',[X,L,U]),
-       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,_),Ps,Q),Attr),
+       create_mutable(t(no-no-no,dom_inf_sup(Dom,_,[]),Ps,Q),Attr),
        put_atts(X, clpz(Attr))
     ;  true
     ).

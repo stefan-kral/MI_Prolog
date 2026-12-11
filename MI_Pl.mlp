@@ -11286,18 +11286,59 @@ module Lib__xclpz : sig
     | #is_var                       -> plThrow__error__instantiation_error ~me
     | _ (* this includes `empty` *) -> None;;
 
-  NondetPred_2(xdomain_supremum,xdom0,sup)
+  (* Sup cache of dom_inf_sup(Dom,Inf,Sup) -- the third argument.
+     A dom_inf_sup/3 term is created by library(clpz) with Sup = [] ("not yet
+     known") or with the supremum of Dom already in place.  The first
+     xdomain_supremum/2 or xdomain_finsup/2 on it writes the supremum straight
+     into the argument array -- no binding, no trail entry, so the value also
+     survives backtracking.  Safe because:
+       - Dom is a ground domain term that is never changed in place (clpz makes
+         a new dom_inf_sup/3 for every new domain), so the value written is a
+         function of the term itself and stays right for as long as the term
+         exists, on every branch;
+       - nothing but xdomain_supremum/2 and xdomain_finsup/2 reads the slot.
+     An unbound variable in the slot (an older clpz construction) is treated
+     like []: the variable is left alone, the slot is overwritten.
+     MI_XDOM_CHECK=1: every cache hit is compared with a fresh computation. *)
+  let xdom_check = (match Sys.getenv_opt "MI_XDOM_CHECK" with
+                    | None | Some ("" | "0") -> false | Some _ -> true);;
+
+  let aux__xdom_sup ~me (arr : plTerm array) : plTerm =   (* plTerm_NULL: empty *)
+    match pl_deref (Array.unsafe_get arr 2) with
+    | `Nil () | #is_var ->
+       (match aux__domain_supremum_opt ~me (Array.unsafe_get arr 0) with
+        | None   -> plTerm_NULL
+        | Some x -> let x = pl_deref x in Array.unsafe_set arr 2 x; x)
+    | v ->
+       if xdom_check then begin
+         match aux__domain_supremum_opt ~me (Array.unsafe_get arr 0) with
+         | Some x when plIdenticalTo x v -> ()
+         | _ -> failwith "xdomain: stale Sup cache"
+       end;
+       v;;
+
+  let fn__xdomain_supremum_2_io ~me xdom0 _ctx _alt : plTerm =
     match pl_deref xdom0 with
-    | `CompoundN("dom_inf_sup",[|dom0;_;sup0|]) ->
-       if   pl_is_nonvar sup0
-       then alt |> plUnify sup sup0 cc
-       else begin match aux__domain_supremum_opt ~me dom0 with
-                  | None   -> alt |> plFail
-                  | Some x -> alt |> plUnify sup0 x (fun alt ->
-                                         alt |> plUnify sup x cc)
-            end
+    | `CompoundN("dom_inf_sup",([|_;_;_|] as arr)) -> aux__xdom_sup ~me arr
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _______ -> alt |> plFail;;
+    | _______ -> plTerm_NULL;;
+
+  SemidetPred_2(xdomain_supremum,xdom0,sup)
+    let x = fn__xdomain_supremum_2_io ~me xdom0 ctx alt in
+    x != plTerm_NULL && pl_unify sup x ctx alt;;
+
+  let fn__xdomain_finsup_2_io ~me xdom0 _ctx _alt : plTerm =
+    match pl_deref xdom0 with
+    | `CompoundN("dom_inf_sup",([|_;_;_|] as arr)) ->
+       (match aux__xdom_sup ~me arr with
+        | `Int _ as i -> i
+        | _           -> plTerm_NULL)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _______ -> plTerm_NULL;;
+
+  SemidetPred_2(xdomain_finsup,xdom0,sup)
+    let x = fn__xdomain_finsup_2_io ~me xdom0 ctx alt in
+    x != plTerm_NULL && pl_unify sup x ctx alt;;
 
   let rec aux__domain_infimum_opt ~me t =
     match pl_deref t with
@@ -11334,23 +11375,6 @@ module Lib__xclpz : sig
                              match pl_deref x with
                              | `Int _ as i -> alt |> pl_bind_var_to_varfree v i (fun alt ->
                                                          alt |> pl_unify_integer_term i inf cc)
-                             | #no_var     -> alt |> plFail
-                             | #is_var     -> plThrow__error__instantiation_error ~me)
-    | #is_var -> plThrow__error__instantiation_error ~me
-    | _______ -> alt |> plFail;;
-
-    NondetPred_2(xdomain_finsup,xdom0,sup)
-    match pl_get_nonvar ~me xdom0 with
-    | `CompoundN("dom_inf_sup",[|dom0;_;sup0|]) ->
-       (match pl_deref sup0 with
-        | `Int _  as i -> alt |> pl_unify_integer_term i sup cc
-        | #no_var      -> alt |> plFail
-        | #is_var as v -> match aux__domain_supremum_opt ~me dom0 with
-                          | None   -> alt |> plFail
-                          | Some x ->
-                             match pl_deref x with
-                             | `Int _ as i -> alt |> pl_bind_var_to_varfree v i (fun alt ->
-                                                         alt |> pl_unify_integer_term i sup cc)
                              | #no_var     -> alt |> plFail
                              | #is_var     -> plThrow__error__instantiation_error ~me)
     | #is_var -> plThrow__error__instantiation_error ~me
