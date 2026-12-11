@@ -15,6 +15,7 @@
 # Usage:  sh bench/bench_time.sh [name ...]
 #         SCALE=0.2 sh bench/bench_time.sh      # 1/5th of the main.pl counts
 #         REPS=5 TIMEOUT=120 sh bench/bench_time.sh
+#         ENGINES="mi mijit" sh bench/bench_time.sh   # only these (default: all)
 set -u
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(dirname -- "$HERE")
@@ -46,6 +47,8 @@ walltime() { t=$(/usr/bin/time -f '%e' timeout "$TO" sh -c "$1" >"$TMP/o" 2>"$TM
 mintime() { m=9999; i=0; while [ "$i" -lt "$REPS" ]; do v=$(walltime "$1");
   awk -v a="$v" -v b="$m" 'BEGIN{exit !(a<b)}' && m=$v; i=$((i+1)); done; printf '%s' "$m"; }
 
+want() { case " ${ENGINES:-swi scryer mi mijit px pxn} " in *" $1 "*) return 0;; esac; return 1; }
+
 cmd() { # eng nm count -> the shell command string
   s="$TMP/$2.pl"
   case $1 in
@@ -76,10 +79,13 @@ printf '%s\n' "$ENTRIES" | while read -r nm cnt; do
   src="$HERE/$nm.pl"; [ -f "$src" ] || continue
   c=$(awk -v c="$cnt" -v s="$SCALE" 'BEGIN{v=int(c*s); if(v<1)v=1; print v}')
   build_src "$nm" "$src"
-  sw="--"; sc="--"; [ "$have_swi" = 1 ]    && sw=$(net swi    "$nm" "$c")
-  [ "$have_scryer" = 1 ] && sc=$(net scryer "$nm" "$c")
-  mi=$(net mi "$nm" "$c"); mj=$(net mijit "$nm" "$c")
-  px="--"; pn="--"; [ "$have_px" = 1 ] && { px=$(net px "$nm" "$c"); pn=$(net pxn "$nm" "$c"); }
+  sw="--"; sc="--"; mi="--"; mj="--"; px="--"; pn="--"
+  want swi    && [ "$have_swi" = 1 ]    && sw=$(net swi    "$nm" "$c")
+  want scryer && [ "$have_scryer" = 1 ] && sc=$(net scryer "$nm" "$c")
+  want mi     && mi=$(net mi "$nm" "$c")
+  want mijit  && mj=$(net mijit "$nm" "$c")
+  want px     && [ "$have_px" = 1 ] && px=$(net px "$nm" "$c")
+  want pxn    && [ "$have_px" = 1 ] && pn=$(net pxn "$nm" "$c")
   printf '%-20s %8s  %8s %8s %8s %8s %8s %8s\n' "$nm" "$c" "$sw" "$sc" "$mi" "$mj" "$px" "$pn"
 done
 printf '%s\n' "---------------------------------------------------------------------------------------------"

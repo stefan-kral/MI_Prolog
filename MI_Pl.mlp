@@ -5853,6 +5853,14 @@ let [@inline always] pl_undo_to m =
 let [@inline always] pl_trail_commit m =
   plOnlyTrailLT := m.tm_only_lt
 
+(* the same without the record, for jitted code: the mark is kept in three
+   locals,  let t = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar
+   in plOnlyTrailLT := !plNextVarID;  commit: plOnlyTrailLT := lt;  undo: *)
+let [@inline always] pl_undo_to3 t lt la =
+  backtrack_to t;
+  if !last_attvar != la then last_attvar := la;
+  plOnlyTrailLT := lt
+
 let [@inline always] pl_bind_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) =
   let `V id = p in
   let id = unsafe__int_of_obj id in
@@ -13287,10 +13295,16 @@ let main () =
   (* ??? *)
   (* when we get here, command line arguments have already been pre-processed! *)
 
-  (* GC: space_overhead 85 (OCaml's default: 120).  MI_SPACE_OVERHEAD=N
-     overrides it -- for experiments: larger values trade memory for less
-     major-GC work (clpz: tasks/sudoku 20-25 % faster with 200). *)
-  Gc.(set { (get()) with space_overhead = (try int_of_string (Sys.getenv "MI_SPACE_OVERHEAD") with _ -> 85) });
+  (* GC: space_overhead 200 (OCaml's default: 120): constraint solving keeps
+     much young data alive through the trail and choicepoints, and 200
+     trades memory for less major-GC work (clpz, jitted: tasks 918 -> 760
+     ms; the general bench suite about 5 % faster as well).  A larger minor
+     heap helped clpz a bit more (4M words: tasks 677 ms) but slowed the
+     general suite down, so it stays at OCaml's default.
+     MI_SPACE_OVERHEAD=N and MI_MINOR_HEAP_WORDS=N override them. *)
+  let env_int k d = try int_of_string (Sys.getenv k) with _ -> d in
+  Gc.(set { (get()) with space_overhead  = env_int "MI_SPACE_OVERHEAD" 200;
+                         minor_heap_size = env_int "MI_MINOR_HEAP_WORDS" (get()).minor_heap_size });
 
   (match ["LC_ALL"; "LANG"; "LC_CTYPE"] (* exact order IS important *)
          |> List.find_map ~f:Sys.getenv_opt with

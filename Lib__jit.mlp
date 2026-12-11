@@ -1453,7 +1453,9 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
       | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
       | Some (c, true) ->                         (* \+ undoes its bindings *)
          let m = fresh g "tm" in
-         Some (Printf.sprintf "(let %s = pl_trail_mark () in let r = %s in pl_undo_to %s; not r)" m c m, false)
+         Some (Printf.sprintf "(let %s_t = !trail_stack and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in \
+                               plOnlyTrailLT := !plNextVarID; \
+                               let r = %s in pl_undo_to3 %s_t %s_l %s_a; not r)" m m m c m m m, false)
       | None -> None)
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
@@ -1536,9 +1538,11 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
       if not binds then Printf.sprintf "%s(if %s then %s\n      else %s)" note c yb zb
       else
         let m = fresh g "tm" in
-        Printf.sprintf "%s(let %s = pl_trail_mark () in\n\
-                        \   if %s then (pl_trail_commit %s; %s)\n\
-                        \   else (pl_undo_to %s; %s))" note m c m yb m zb)
+        (* the trail mark in three locals, no record (see pl_undo_to3) *)
+        Printf.sprintf "%s(let %s_t = !trail_stack and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in\n\
+                        \   plOnlyTrailLT := !plNextVarID;\n\
+                        \   if %s then (plOnlyTrailLT := %s_l; %s)\n\
+                        \   else (pl_undo_to3 %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
