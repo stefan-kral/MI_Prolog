@@ -1,5 +1,6 @@
 % Differential test: the domain predicates of library(clpz) on interval
-% lists versus their former split/3-tree versions (kept as sd_* in clpz.pl).
+% lists versus their former split/3-tree versions (sd_*, kept in
+% testing/clpz_reference.pl, asserted into clpz by load_clpz_reference/0).
 %
 %   ?- ['testing/clpz_ldom_diff'], ldom_diff(N).     % N random cases per op
 %
@@ -13,6 +14,8 @@
 :- use_module(library(lists)).
 :- use_module(library(between)).
 :- use_module(library(compat)).
+:- ['testing/clpz_reference_load'].
+:- load_clpz_reference.
 
 % ---- random domains --------------------------------------------------------
 
