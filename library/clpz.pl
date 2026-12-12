@@ -4940,7 +4940,7 @@ put_terminatingD_xdom(X, Xats,XatsM, XDom, Ps, Queue) :-
        OldDom0 = OldDom-_,
        %get_mutable(t(Left,Right,Spread,OldDom,_OldPs,Q),Attr),
        (  %bb_inc(run_test_olddom_eq_dom),
-          OldDom == Dom % domain_equals(OldDom,Dom)
+          OldDom == Dom     % canonical domains: set equality
           %OldDom == Dom,
           %bb_inc(test_olddom_eq_dom_succeeds)
        -> update_mutable(t(LeftRightSpread,OldDom0,Ps,Q),XatsM)

@@ -1,7 +1,6 @@
 (* library(xclpz): its predicates, the one place they are declared.
    Expanded into Lib__xclpz's signature and its registration.
    FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
-SEMIDET(domain_equals,2)
 SEMIDET(eq_upto_ground,1)
 SEMIDET(neq_empty,1)
 SEMIDET(eq_empty,1)

@@ -11350,11 +11350,9 @@ module Lib__xclpz : sig
   SemidetPred_2(domain_num_elements,dom,n)
     let r = fn__domain_num_elements_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
-  (* domains are canonical: equal as sets iff identical *)
-  let aux__domain_equals d1 d2 = plIdenticalTo d1 d2;;
-
-  SemidetPred_2(domain_equals,dom1,dom2)
-    aux__domain_equals dom1 dom2;;
+  (* no domain_equals/2: domains are canonical, so (==)/2 is set equality;
+     operations return an unchanged input domain itself (dom_result1/2),
+     so the usual OldDom == Dom is mostly decided by pointer equality *)
 
   (***)
 
@@ -11590,6 +11588,23 @@ module Lib__xclpz : sig
   (* run f; Dom_fail -> plTerm_NULL (failure) *)
   let [@inline] dom_try f = try f () with Dom_fail -> plTerm_NULL;;
 
+  (* a result equal to an input domain is that input term itself: no new
+     list, and the caller's OldDom == Dom is then decided by pointer
+     equality (in the put_terminating family).  Bounds are dereferenced, so == is fine
+     for the atoms and Z.equal for the integers. *)
+  let ivs_equal (a : (plTerm * plTerm) list) (b : (plTerm * plTerm) list) : bool =
+    let beq x y = match x, y with `Int p, `Int q -> Z.equal p q | _ -> bcmp x y = 0 in
+    Stdlib.List.length a = Stdlib.List.length b
+    && Stdlib.List.for_all2 (fun (l1,u1) (l2,u2) -> beq l1 l2 && beq u1 u2) a b;;
+
+  let dom_result1 (t1 : plTerm) (ivs1 : (plTerm * plTerm) list) res : plTerm =
+    if ivs_equal res ivs1 then pl_deref t1 else dom_of_ivs res;;
+
+  let dom_result2 t1 ivs1 t2 ivs2 res : plTerm =
+    if ivs_equal res ivs1 then pl_deref t1
+    else if ivs_equal res ivs2 then pl_deref t2
+    else dom_of_ivs res;;
+
   let ivs_remove x ivs =                       (* Dom_fail: x not in the domain *)
     let rec go = function
       | [] -> raise Dom_fail
@@ -11702,24 +11717,28 @@ module Lib__xclpz : sig
     let r = fn__domain_remove_smaller_than_3_iio ~me dom v ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection__3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> dom_of_ivs (ivs_intersection (dom_ivs ~me d1) (dom_ivs ~me d2)));;
+    dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
+                       dom_result2 d1 i1 d2 i2 (ivs_intersection i1 i2));;
   SemidetPred_3(domains_intersection_,d1,d2,d)
     let r = fn__domains_intersection__3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection_3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> match ivs_intersection (dom_ivs ~me d1) (dom_ivs ~me d2) with
+    dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
+                       match ivs_intersection i1 i2 with
                        | [] -> plTerm_NULL
-                       | ivs -> dom_of_ivs ivs);;
+                       | ivs -> dom_result2 d1 i1 d2 i2 ivs);;
   SemidetPred_3(domains_intersection,d1,d2,d)
     let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_subtract_3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> dom_of_ivs (ivs_subtract (dom_ivs ~me d1) (dom_ivs ~me d2)));;
+    dom_try (fun () -> let i1 = dom_ivs ~me d1 in
+                       dom_result1 d1 i1 (ivs_subtract i1 (dom_ivs ~me d2)));;
   SemidetPred_3(domain_subtract,d1,d2,d)
     let r = fn__domain_subtract_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_union_3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> dom_of_ivs (ivs_union (dom_ivs ~me d1) (dom_ivs ~me d2)));;
+    dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
+                       dom_result2 d1 i1 d2 i2 (ivs_union i1 i2));;
   SemidetPred_3(domains_union,d1,d2,d)
     let r = fn__domains_union_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
