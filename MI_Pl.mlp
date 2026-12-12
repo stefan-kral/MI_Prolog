@@ -11344,12 +11344,16 @@ end = struct
 
   (* domain_singleton(+Dom, ?N): Dom is [N-N].  A variable in Dom is an
      instantiation error. *)
+
+------------------------------------------------------------------------
   let fn__domain_singleton_2_io ~me dom _ctx _alt : plTerm =
     let single_pair i =
       match pl_deref i with
-      | `Pair(x,y) -> (match pl_deref x, pl_deref y with
-                       | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
-                       | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
+      | `Pair(x,y) ->
+         (match pl_deref x, pl_deref y with
+          | (#is_var, _) | (_, #is_var) ->
+             plThrow__error__instantiation_error ~me
+          | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
       | #is_var -> plThrow__error__instantiation_error ~me
       | _ -> plTerm_NULL in
     match pl_deref dom with
@@ -11359,14 +11363,19 @@ end = struct
        (match pl_deref tl, pl_deref i with
         | `Nil (), `Pair(x,y) ->
            (match pl_deref x, pl_deref y with
-            | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
-            | (x, y) -> if plIdenticalTo x y then x else plTerm_NULL)
-        | (#is_var, _) | (_, #is_var) -> plThrow__error__instantiation_error ~me
+            | (#is_var, _) | (_, #is_var) ->
+               plThrow__error__instantiation_error ~me
+            | (x, y) when plIdenticalTo x y -> x
+            | _____________________________ -> plTerm_NULL)
+        | (#is_var, _) | (_, #is_var) ->
+           plThrow__error__instantiation_error ~me
         | _ -> plTerm_NULL)
     | #is_var -> plThrow__error__instantiation_error ~me
     | _______ -> plTerm_NULL;;
+
   SemidetPred_2(domain_singleton,dom,n)
-    let r = fn__domain_singleton_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
+    let r = fn__domain_singleton_2_io ~me dom ctx alt in
+    r != plTerm_NULL && pl_unify n r ctx alt;;
 
   let aux__domain_num_elements_opt ~me t =
     let rec loop acc t =
@@ -11378,18 +11387,22 @@ end = struct
           | `Pair(lb,ub) ->
              (match aux__cis_minus_opt ub lb with
               | None   -> None
-              | Some d -> match aux__cis_plus_opt d (`Int Z.one) with
-                          | None   -> None
-                          | Some n -> match aux__cis_plus_opt acc n with
-                                      | None   -> None
-                                      | Some a -> loop a tl)
+              | Some d ->
+                 match aux__cis_plus_opt d (`Int Z.one) with
+                 | None   -> None
+                 | Some n ->
+                    match aux__cis_plus_opt acc n with
+                    | None   -> None
+                    | Some a -> loop a tl)
           | #is_var -> plThrow__error__instantiation_error ~me
           | _ -> None)
       | #is_var -> plThrow__error__instantiation_error ~me
       | _ -> None in
     loop (`Int Z.zero) t;;
 
-  let fn__domain_num_elements_2_io ~me dom _ctx _alt : plTerm = of_opt (aux__domain_num_elements_opt ~me dom);;
+  let fn__domain_num_elements_2_io ~me dom _ctx _alt : plTerm =
+    of_opt (aux__domain_num_elements_opt ~me dom);;
+  
   SemidetPred_2(domain_num_elements,dom,n)
     let r = fn__domain_num_elements_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
 
@@ -11398,7 +11411,7 @@ end = struct
      so the usual OldDom == Dom is mostly decided by pointer equality *)
 
   (***)
-
+------------------------------------------------------------------------
   let rec aux__domain_supremum_opt ~me t =
     match pl_deref t with
     | `List(i,is) ->
@@ -11410,8 +11423,9 @@ end = struct
        (match pl_deref tl with
         | `Nil () -> (match pl_deref i with
                       | `Pair(_,ub) -> Some(ub)
-                      | #is_var     -> plThrow__error__instantiation_error ~me
-                      | _           -> None)
+                      | #is_var ->
+                         plThrow__error__instantiation_error ~me
+                      | _______ -> None)
         | _ -> aux__domain_supremum_opt ~me tl)
     | #is_var -> plThrow__error__instantiation_error ~me
     | _ (* this includes [] *) -> None;;
@@ -11480,21 +11494,24 @@ end = struct
   let aux__xdom_sup ~me (xdom : plTerm) dom sup : plTerm =   (* plTerm_NULL: empty *)
     match sup with
     | `Nil () ->
-       let x = (match dom with #is_var -> plTerm_NULL | _ -> xdom_sup_plain dom) in
-       if x != plTerm_NULL
-       then (block_unsafe_set_nobarrier (block_unsafe_get xdom 1 : Obj.t) 1 x; x)
+       let  x = (match dom with #is_var -> plTerm_NULL
+                              | _ -> xdom_sup_plain dom) in
+       if   x != plTerm_NULL
+       then (block_unsafe_set_nobarrier
+               (block_unsafe_get xdom 1 : Obj.t) 1 x;
+             x)
        else xdom_sup_fill ~me xdom dom
     | _ ->
-    match pl_deref sup with
-    | `Nil () | #is_var -> xdom_sup_fill ~me xdom dom
-    | v ->
-       let v = (match v with `Pair(s,_) -> pl_deref s | _ -> v) in
-       if xdom_check then begin
-         match aux__domain_supremum_opt ~me dom with
-         | Some x when plIdenticalTo x v -> ()
-         | _ -> failwith "xdomain: stale Sup cache"
-       end;
-       v;;
+       match pl_deref sup with
+       | `Nil () | #is_var -> xdom_sup_fill ~me xdom dom
+       | v ->
+          let v = (match v with `Pair(s,_) -> pl_deref s | _ -> v) in
+          if xdom_check then begin
+              match aux__domain_supremum_opt ~me dom with
+              | Some x when plIdenticalTo x v -> ()
+              | _ -> failwith "xdomain: stale Sup cache"
+            end;
+          v;;
 
   let fn__xdomain_supremum_2_io ~me xdom0 _ctx _alt : plTerm =
     match pl_deref xdom0 with
@@ -11537,7 +11554,8 @@ end = struct
            end;
            sz
         | _ ->
-           match aux__domain_supremum_opt ~me dom, aux__domain_num_elements_opt ~me dom with
+           match aux__domain_supremum_opt ~me dom,
+                 aux__domain_num_elements_opt ~me dom with
            | Some s, Some sz ->
               let s = pl_deref s in
               Obj.set_field (Obj.field (Obj.repr xdom) 1) 1 (Obj.repr (`Pair(s,sz) : plTerm));
@@ -11555,8 +11573,9 @@ end = struct
     match pl_deref t with
     | `Cons(i,_) | `List(i,_) -> (match pl_deref i with
                      | `Pair(lb,_) -> Some(lb)
-                     | #is_var     -> plThrow__error__instantiation_error ~me
-                     | _           -> None)
+                     | #is_var ->
+                        plThrow__error__instantiation_error ~me
+                     | _ -> None)
     | #is_var -> plThrow__error__instantiation_error ~me
     | _ (* this includes [] *) -> None;;
 
@@ -11572,10 +11591,16 @@ end = struct
     let x = fn__xdomain_infimum_2_io ~me xdom0 ctx alt in
     x != plTerm_NULL && pl_unify inf x ctx alt;;
 
-  let fn__domain_infimum_2_io  ~me d _ctx _alt : plTerm = of_opt (aux__domain_infimum_opt  ~me d);;
-  let fn__domain_supremum_2_io ~me d _ctx _alt : plTerm = of_opt (aux__domain_supremum_opt ~me d);;
-  SemidetPred_2(domain_infimum ,d,x) let r = fn__domain_infimum_2_io  ~me d ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  SemidetPred_2(domain_supremum,d,x) let r = fn__domain_supremum_2_io ~me d ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__domain_infimum_2_io  ~me d _ctx _alt : plTerm =
+    of_opt (aux__domain_infimum_opt  ~me d);;
+  let fn__domain_supremum_2_io ~me d _ctx _alt : plTerm =
+    of_opt (aux__domain_supremum_opt ~me d);;
+  SemidetPred_2(domain_infimum ,d,x)
+    let r = fn__domain_infimum_2_io  ~me d ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_2(domain_supremum,d,x)
+    let r = fn__domain_supremum_2_io ~me d ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
 
   (* ---- domain operations in OCaml ----------------------------------------
      The domain is read into an OCaml list of (lower, upper) bounds
