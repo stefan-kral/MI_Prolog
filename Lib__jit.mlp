@@ -119,7 +119,8 @@ let atomic_status (t:plTerm) (c:plTerm) : Status.t =
 let compound_mismatch (t:plTerm) (f:string) (n:int) : Status.t =
   match t with
   | `AV _ | `Mut _    -> Slow
-  | #is_callable as c -> if functor_and_arity_of_callable c = (f,n) then Slow else Fail
+  | #is_callable as c -> if arity_of_callable c = n && Stdlib.String.equal (functor_of_callable c) f
+                         then Slow else Fail
   | _                 -> Fail
 
 (* synchronous unification.  Binds plain variables only (trailed); partial
@@ -2308,10 +2309,20 @@ let gen_pred g (p:pred) =
                  Printf.sprintf "(%d) -> %s" (Z.to_int z) (for_z z)) small))
             dflt (chain big dflt)
         end in
+      (* matched on the representation itself: no (functor, arity) tuple
+         is built (functor_and_arity_of_callable allocates one) *)
+      let fa_pattern f n =
+        match f, n with
+        | "-", 2 -> "`Pair _ | `Compound2(\"-\", _, _)"
+        | ".", 2 -> "#is_CONS | `Compound2(\".\", _, _)"
+        | _, 1 -> Printf.sprintf "`Compound1(%S, _)" f
+        | _, 2 -> Printf.sprintf "`Compound2(%S, _, _)" f
+        | _ -> Printf.sprintf "`CompoundN(%S, [|%s|])" f
+                 (Stdlib.String.concat ";" (Stdlib.List.init n (fun _ -> "_"))) in
       let fun_case = if funs = [] then try_ any_only else
-          Printf.sprintf "(match functor_and_arity_of_callable (c :> is_callable) with %s | _ -> %s)"
+          Printf.sprintf "(match c with %s | _ -> %s)"
             (Stdlib.String.concat " | " (Stdlib.List.map (fun (f,n) ->
-                 Printf.sprintf "(%S, %d) -> %s" f n (try_ (pick (( = ) (CFun(f,n)))))) funs))
+                 Printf.sprintf "%s -> %s" (fa_pattern f n) (try_ (pick (( = ) (CFun(f,n)))))) funs))
             (try_ any_only) in
       (* a list: with a variant _k among the candidates, one arm per
          representation, head and tail taken from the pattern (no second
