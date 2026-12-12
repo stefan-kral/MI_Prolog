@@ -78,6 +78,11 @@ examples.  `compare.sh examples`, one run each (ms):
 | assign10 | 202 | 115 | 203 | 1311 |
 | assign12 | 814 | 386 | 729 | 4959 |
 
+With element/3 as one native propagator (element_prune/4 in
+library(xclpz), same day; the former decomposition with
+`assertz(clpz:element_decomposition)`), MI jitted, best of 5:
+assign10 ~90 -> ~27 ms, assign12 ~400 -> ~108 ms.
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI

@@ -5244,12 +5244,19 @@ run_propagator(check_distinct(Left,Right,X), _MState, _Q) :-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 run_propagator(pelement(N,Is,V), MState, Q) :-
-    (  fd_get(N, NDom, _)
-    -> (  fd_get(V, VDom, VPs)
-       -> integers_remaining(Is, 1, NDom, [], VDom1),
-          domains_intersection(VDom, VDom1, VDom2),
-          fd_put_q(V, VDom2, VPs, Q)
-       ;  true
+    (  fd_get(N, NDom, NPs)
+    -> (  element_decomposition
+       -> (  fd_get(V, VDom, VPs)
+          -> integers_remaining(Is, 1, NDom, [], VDom1),
+             domains_intersection(VDom, VDom1, VDom2),
+             fd_put_q(V, VDom2, VPs, Q)
+          ;  true
+          )
+       ;  (  ground(Is) -> Ds = Is ; maplist(element_domain, Is, Ds) ),
+          (  fd_get(V, VDom, VPs) -> true ; VDom = [V-V] ),
+          element_prune(NDom, Ds, VDom, NDom1-VDom1),
+          fd_put_q(N, NDom1, NPs, Q),
+          (  var(V) -> fd_put_q(V, VDom1, VPs, Q) ; true )
        )
     ;  kill(MState), nth1(N, Is, V)
     ).
@@ -7637,12 +7644,22 @@ serialize_upper_bound_q(I, D_I, J, D_J, MState, Q) :-
 %     The N-th element of the list of finite domain variables Vs is V.
 %     Analogous to nth1/3.
 
+% [SK] element/3: one propagator, pelement/3, prunes both N and V (see
+% run_propagator/3: element_prune/4 in library(xclpz)).  The former
+% decomposition -- pelement/3 for V only, plus #I #\= #V #==> #N #\= K for
+% every K -- is used while the flag element_decomposition/0 holds:
+% ?- assertz(clpz:element_decomposition).
+:- dynamic(element_decomposition/0).
+
 element(N, Is, V) :-
         must_be(list, Is),
         length(Is, L),
         N in 1..L,
-        element_(Is, 1, N, V),
-        propagator_init_trigger([N|Is], pelement(N,Is,V)).
+        (   element_decomposition ->
+            element_(Is, 1, N, V),
+            propagator_init_trigger([N|Is], pelement(N,Is,V))
+        ;   propagator_init_trigger([N,V|Is], pelement(N,Is,V))
+        ).
 
 element_domain(V, VD) :-
         (   fd_get(V, VD, _) -> true

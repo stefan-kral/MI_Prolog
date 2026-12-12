@@ -12243,6 +12243,41 @@ end = struct
   SemidetPred_1(circuit_scc1,ss)
     (try circuit_scc1 ~me ss with Dom_fail -> false);;
 
+  (* ---- element/3 ---------------------------------------------------------
+     element_prune(+NDom, +Ds, +VDom, -NDom1-VDom1): the propagator of
+     element(N, [I1,...,IL], V).  Ds = [D1,...,DL], Dk an integer or the
+     domain of Ik.  NDom1: the k of NDom with Dk meeting VDom; VDom1: VDom
+     restricted to the union of those Dk.  Fails if either becomes empty.
+     A result equal to its input is the input term itself. *)
+  let element_prune ~me (ndom : plTerm) (ds : plTerm) (vdom : plTerm) : plTerm =
+    let nivs = dom_ivs ~me ndom and vivs = dom_ivs ~me vdom in
+    let mem k ivs = Stdlib.List.exists (fun (l,u) -> bcmp l k <= 0 && bcmp k u <= 0) ivs in
+    let kept = ref [] and union = ref [] in
+    Stdlib.List.iteri (fun j d ->
+        let k : plTerm = `Int (Z.of_int (j + 1)) in
+        if mem k nivs then begin
+          let di = match pl_deref d with
+            | `Int _ as i -> [(i, i)]
+            | d -> dom_ivs ~me d in
+          if ivs_intersection di vivs <> [] then begin
+            kept := k :: !kept;
+            union := ivs_union !union di
+          end
+        end) (ls_items ~me ds);
+    if !kept = [] then raise Dom_fail;
+    (* the kept k (descending) as intervals *)
+    let nivs1 = Stdlib.List.fold_left (fun acc k ->
+                    match acc with
+                    | (l, u) :: r when bcmp (b_pred l) k = 0 -> (k, u) :: r
+                    | _ -> (k, k) :: acc) [] !kept in
+    let vivs1 = ivs_intersection vivs !union in
+    if vivs1 = [] then raise Dom_fail;
+    `Pair(dom_result1 ndom nivs nivs1, dom_result1 vdom vivs vivs1);;
+
+  SemidetPred_4(element_prune,ndom,ds,vdom,r)
+    let x = dom_try (fun () -> element_prune ~me ndom ds vdom) in
+    x != plTerm_NULL && pl_unify r x ctx alt;;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes
