@@ -4982,6 +4982,7 @@ wake_constraint_on_bounds(pplus6(_,_,_)).
 wake_constraint_on_bounds(pgeq(_,_)).
 wake_constraint_on_bounds(pgcc_single(_,_)).
 wake_constraint_on_bounds(pgcc_check_single(_)).
+wake_constraint_on_bounds(pcumulative(_,_)).
 /*
 global_constraint(pdistinct(_)).
 global_constraint(pnvalue(_,_)).
@@ -8201,6 +8202,11 @@ cumulative(Tasks, Options) :-
         ;   domain_error(cumulative_options_empty_or_limit, Options)
         ),
         (   Tasks = [] -> true
+        ;   \+ cumulative_decomposition
+        ->  fully_elastic_relaxation(Tasks, L),
+            maplist(task_init, Tasks),
+            foldl(task_vars, Tasks, Vs, []),
+            propagator_init_trigger(Vs, pcumulative(Tasks, L))
         ;
 %            write(c1),nl,
             fully_elastic_relaxation(Tasks, L),
@@ -8222,6 +8228,50 @@ cumulative(Tasks, Options) :-
             resource_limit(Start, End, Tasks, Bss, L)
 %            write(c10),nl
         ).
+
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   [SK] cumulative/2 is one propagator, pcumulative(Tasks, L), filtering
+   with the compulsory parts of the tasks (time-table, cumulative_tt/3 in
+   library(xclpz)).  The former decomposition (a reified Boolean per task
+   and time slot, a sum per time slot) is used instead while the flag
+   cumulative_decomposition/0 holds:  ?- assertz(clpz:cumulative_decomposition).
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+:- dynamic(cumulative_decomposition/0).
+
+task_init(task(S,D,E,C,_)) :-
+        #D #> 0,
+        #E #= #S + #D,
+        #C #>= 0,
+        maplist(finite_domain, [E,S,D]).
+
+task_vars(task(S,D,E,C,_)) -->
+        (  { var(S) } -> [S] ; [] ),
+        (  { var(D) } -> [D] ; [] ),
+        (  { var(E) } -> [E] ; [] ),
+        (  { var(C) } -> [C] ; [] ).
+
+run_propagator(pcumulative(Tasks, L), MState, Q) :-
+        maplist(task_bounds, Tasks, Bs),
+        cumulative_tt(Bs, L, Us),
+        (  ground(Tasks) -> kill(MState) ; true ),
+        cumulative_update(Tasks, Us, Q).
+
+task_bounds(task(S,D,E,C,_), b(SL,SU,DL,EL,CL,CU)) :-
+        fd_inf(S, SL), fd_sup(S, SU), fd_inf(D, DL), fd_inf(E, EL),
+        fd_inf(C, CL), fd_sup(C, CU).
+
+cumulative_update([], [], _).
+cumulative_update([task(S,_,_,C,_)|Ts], [u(NSL,NSU,NCU)|Us], Q) :-
+        (  fd_get(S, SD, SL, SU, SPs)
+        -> update_bounds_q(S, SD, SPs, SL, SU, NSL, NSU, Q)
+        ;  NSL =< S, S =< NSU
+        ),
+        (  fd_get(C, CD, CL, CU, CPs)
+        -> update_bounds_q(C, CD, CPs, CL, CU, CL, NCU, Q)
+        ;  C cis_leq NCU
+        ),
+        cumulative_update(Ts, Us, Q).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Trivial lower and upper bounds, assuming no gaps and not necessarily
@@ -8999,6 +9049,7 @@ attribute_goal_(pgcc_single(_,_))       --> [].
 attribute_goal_(pgcc_check_single(_))   --> [].
 attribute_goal_(pgcc_check(_))          --> [].
 attribute_goal_(pcircuit(Vs))           --> [circuit(Vs)].
+attribute_goal_(pcumulative(Ts,L))      --> [cumulative(Ts,[limit(L)])].
 attribute_goal_(pserialized(_,_,_,_,O)) --> original_goal(O).
 attribute_goal_(rel_tuple(R, Tuple)) -->
         { var(R), get_atts(R,clpz_relation(Rel)) },

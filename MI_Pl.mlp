@@ -12167,6 +12167,101 @@ module Lib__xclpz : sig
        pl_unify r (ls_dist ~me (ls_int ~me c) m d1 d2) ctx alt
      with Dom_fail -> false);;
 
+  (* ---- cumulative/2: time-table filtering ---------------------------------
+     cumulative_tt(+Bs, +L, -Us): Bs = [b(SMin,SMax,DMin,EMin,CMin,CMax), ...]
+     the current bounds of the tasks (start, duration, end, consumption;
+     CMax may be sup), L the resource limit.  The compulsory part of a task
+     is [SMax, EMin) with height CMin.  Fails if the compulsory parts
+     overload the resource somewhere; otherwise Us = [u(SMin1,SMax1,CMax1),
+     ...]: a start is impossible if [S, S+DMin) meets a time where the
+     other tasks' compulsory parts leave less than CMin; the consumption is
+     at most what the others leave during the task's own compulsory part. *)
+  let cumulative_tt ~me (bs : plTerm) (lim : plTerm) : plTerm =
+    let lim = ls_int ~me lim in
+    let bound t = match pl_deref t with
+      | `Int z -> Some z
+      | `Atom ("inf" | "sup") -> None
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> raise Dom_fail in
+    let get t = match bound t with Some z -> z | None -> raise Dom_fail in
+    let tasks = Stdlib.Array.of_list (Stdlib.List.map (fun b ->
+        match pl_deref b with
+        | `CompoundN("b", [| smin; smax; dmin; emin; cmin; cmax |]) ->
+           (get smin, get smax, get dmin, get emin, get cmin, bound cmax)
+        | _ -> raise Dom_fail) (ls_items ~me bs)) in
+    let n = Stdlib.Array.length tasks in
+    (* compulsory parts *)
+    let comp = Stdlib.Array.map (fun (_, smax, _, emin, cmin, _) ->
+        if Z.lt smax emin then Some (smax, emin, cmin) else None) tasks in
+    (* the profile: sorted, disjoint segments (a, b, h) of the summed heights *)
+    let points = Stdlib.List.sort_uniq Z.compare
+        (Stdlib.List.concat_map (function Some (a, b, _) -> [a; b] | None -> [])
+           (Stdlib.Array.to_list comp)) in
+    let height_at t = Stdlib.Array.fold_left (fun acc c -> match c with
+        | Some (a, b, h) when Z.leq a t && Z.lt t b -> Z.add acc h
+        | _ -> acc) Z.zero comp in
+    let rec segs = function
+      | a :: (b :: _ as rest) -> let h = height_at a in
+                                 if Z.sign h > 0 then (a, b, h) :: segs rest else segs rest
+      | _ -> [] in
+    let profile = segs points in
+    if Stdlib.List.exists (fun (_, _, h) -> Z.gt h lim) profile then raise Dom_fail;
+    if Stdlib.Array.exists (fun (_, _, dmin, _, cmin, _) -> Z.sign dmin > 0 && Z.gt cmin lim) tasks
+    then raise Dom_fail;
+    (* the profile without task i, as a function of t: segments with the
+       own compulsory height taken out *)
+    let others i (a, b, h) =
+      match comp.(i) with
+      | Some (ca, cb, ch) when Z.leq ca a && Z.leq b cb -> (a, b, Z.sub h ch)
+      | _ -> (a, b, h) in
+    let us = Stdlib.List.init n (fun i ->
+        let (smin, smax, dmin, _, cmin, cmax) = tasks.(i) in
+        let prof = Stdlib.List.map (others i) profile in
+        (* the last conflicting time in [s, s+dmin), if any *)
+        let conflict s =
+          let e = Z.add s dmin in
+          Stdlib.List.fold_left (fun acc (a, b, h) ->
+              if Z.gt (Z.add h cmin) lim && Z.lt a e && Z.gt b s
+              then (let last = Z.pred (Z.min b e) in
+                    match acc with Some x when Z.geq x last -> acc | _ -> Some last)
+              else acc) None prof in
+        let first_conflict s =
+          let e = Z.add s dmin in
+          Stdlib.List.fold_left (fun acc (a, b, h) ->
+              if Z.gt (Z.add h cmin) lim && Z.lt a e && Z.gt b s
+              then (let first = Z.max a s in
+                    match acc with Some x when Z.leq x first -> acc | _ -> Some first)
+              else acc) None prof in
+        let (nsmin, nsmax) =
+          if Z.sign cmin = 0 || Z.sign dmin <= 0 then (smin, smax)
+          else begin
+            (* earliest start: jump past the last conflict in the window *)
+            let rec up s = if Z.gt s smax then raise Dom_fail
+                           else match conflict s with None -> s | Some t -> up (Z.succ t) in
+            let lo = up smin in
+            (* latest start: jump before the first conflict in the window *)
+            let rec down s = if Z.lt s lo then raise Dom_fail
+                             else match first_conflict s with None -> s | Some t -> down (Z.sub t dmin) in
+            (lo, down smax)
+          end in
+        (* consumption: at most what the others leave in the compulsory part *)
+        let ncmax = match comp.(i) with
+          | Some (ca, cb, _) ->
+             let cmax = (match cmax with Some c when Z.leq c lim -> Some c | _ -> Some lim) in
+             Stdlib.List.fold_left (fun acc (a, b, h) ->
+                 if Z.lt a cb && Z.gt b ca then
+                   let cap = Z.sub lim h in
+                   (match acc with Some x when Z.leq x cap -> acc | _ -> Some cap)
+                 else acc) cmax prof
+          | None -> cmax in
+        (`CompoundN("u", [| `Int nsmin; `Int nsmax;
+                            (match ncmax with Some z -> `Int z | None -> `Atom "sup") |]) : plTerm)) in
+    ls_list us;;
+
+  SemidetPred_3(cumulative_tt,bs,lim,us)
+    (try pl_unify us (cumulative_tt ~me bs lim) ctx alt
+     with Dom_fail -> false);;
+
   let fn__xdomain_fininf_2_io ~me xdom0 ctx alt : plTerm =
     match fn__xdomain_infimum_2_io ~me xdom0 ctx alt with
     | `Int _ as i -> i
