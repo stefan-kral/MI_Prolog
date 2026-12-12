@@ -11345,7 +11345,6 @@ end = struct
   (* domain_singleton(+Dom, ?N): Dom is [N-N].  A variable in Dom is an
      instantiation error. *)
 
-------------------------------------------------------------------------
   let fn__domain_singleton_2_io ~me dom _ctx _alt : plTerm =
     let single_pair i =
       match pl_deref i with
@@ -11411,7 +11410,7 @@ end = struct
      so the usual OldDom == Dom is mostly decided by pointer equality *)
 
   (***)
-------------------------------------------------------------------------
+
   let rec aux__domain_supremum_opt ~me t =
     match pl_deref t with
     | `List(i,is) ->
@@ -11624,7 +11623,18 @@ end = struct
     go [] t;;
 
   let dom_of_ivs (ivs : (plTerm * plTerm) list) : plTerm =
-    Stdlib.List.fold_right (fun (l,u) r -> pl_Cons (`Pair(l,u)) r) ivs (plNIL :> plTerm);;
+    (* TBD use plList_of_list
+       let [@inline always] plList_of_list x : plTerm = match (x :> plTerm list) with
+
+       ivs
+       |> Stdlib.ListLabels.map ~f:pl_pair
+       |> plList_of_list
+       DELit
+       
+     *)
+    plList_of_list (Stdlib.List.map (fun (i,j) -> `Pair(i,j)) ivs);;
+    (*
+    Stdlib.List.fold_right (fun (l,u) r -> pl_Cons (`Pair(l,u)) r) ivs (plNIL :> plTerm);; *)
 
   (* bounds: inf < integers < sup *)
   let bcmp (a : plTerm) (b : plTerm) : int =
@@ -11673,24 +11683,24 @@ end = struct
     else if ivs_equal res ivs2 then pl_deref t2
     else dom_of_ivs res;;
 
-  let ivs_remove x ivs =                       (* Dom_fail: x not in the domain *)
-    let rec go = function
+  let ivs_remove = (* Dom_fail: x not in the domain *)
+    let rec go x = function
       | [] -> raise Dom_fail
       | (l,u) as iv :: r ->
-         if bcmp u x < 0 then iv :: go r
+         if bcmp u x < 0 then iv :: go x r
          else if bcmp l x > 0 then raise Dom_fail
          else let post = if bcmp u x = 0 then r else (b_succ x, u) :: r in
               if bcmp l x = 0 then post else (l, b_pred x) :: post in
-    go ivs;;
+    fun x ivs -> go x ivs;;
 
-  let ivs_remove_gt g ivs =                    (* Dom_fail: nothing removed *)
-    let rec go = function
+  let ivs_remove_gt =                    (* Dom_fail: nothing removed *)
+    let rec go g = function
       | [] -> raise Dom_fail
       | (l,u) as iv :: r ->
          if bcmp l g > 0 then []
          else if bcmp u g > 0 then [(l,g)]
-         else iv :: go r in
-    go ivs;;
+         else iv :: go g r in
+    fun g ivs -> go g ivs;;
 
   let ivs_remove_lt v ivs =                    (* Dom_fail: nothing removed *)
     let rec rest = function
