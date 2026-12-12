@@ -83,6 +83,24 @@ library(xclpz), same day; the former decomposition with
 `assertz(clpz:element_decomposition)`), MI jitted, best of 5:
 assign10 ~90 -> ~27 ms, assign12 ~400 -> ~108 ms.
 
+## tab_queens (tuples_in/2)
+
+`tab_queens8`, `tab_queens9` (added 2026-12-12) count all N-queens
+solutions of `testing/clpz_examples/tab_queens.pl`, every pair of queens
+constrained by a table with `tuples_in/2` (labeling ff).  The program
+loads `library(between)`; SWI gets an empty shim for it.  With the
+filtering native (tuples_prune/4; the former Prolog filtering with
+`assertz(clpz:tuples_in_prolog)`), MI jitted, best of 3: tab_queens8
+~105 -> ~46 ms, tab_queens9 ~565 -> ~218 ms.  `compare.sh examples`,
+one run each, after the change (ms):
+
+| | mi | mijit | swi | scryer |
+|---|---:|---:|---:|---:|
+| assign10 | 57 | 28 | 192 | 1300 |
+| assign12 | 217 | 128 | 759 | 4910 |
+| tab_queens8 | 96 | 59 | 139 | 551 |
+| tab_queens9 | 418 | 229 | 615 | 2278 |
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI

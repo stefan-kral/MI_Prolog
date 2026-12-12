@@ -12338,8 +12338,73 @@ end = struct
     if vivs1 = [] then raise Dom_fail;
     `Pair(dom_result1 ndom nivs nivs1, dom_result1 vdom vivs vivs1);;
 
+  let fn__element_prune_4_iiio ~me ndom ds vdom _ctx _alt : plTerm =
+    dom_try (fun () -> element_prune ~me ndom ds vdom);;
   SemidetPred_4(element_prune,ndom,ds,vdom,r)
-    let x = dom_try (fun () -> element_prune ~me ndom ds vdom) in
+    let x = fn__element_prune_4_iiio ~me ndom ds vdom ctx alt in
+    x != plTerm_NULL && pl_unify r x ctx alt;;
+
+  (* ---- tuples_in/2 ---------------------------------------------------------
+     tuples_prune(+Ds, +Rows, +Always, -Res): the filtering of
+     tuples_in/2 for one tuple.  Ds: per position an integer (the
+     position is instantiated) or the domain of its variable; Rows: the
+     relation's rows (lists of integers) still possible.  The rows that
+     fit Ds are kept (in order); Res = same if all are and Always is not
+     true, else Res = rows(Us, NDs): Us the kept rows, NDs per position the
+     integer, or the domain of the values the kept rows have there.  Fails
+     if no row fits. *)
+  let tp_rows : plTerm = `Atom "same"
+
+  let tuples_prune ~me (ds : plTerm) (rows : plTerm) (always : bool) : plTerm =
+    let cols = Stdlib.Array.of_list (Stdlib.List.map (fun d ->
+                   match pl_deref d with
+                   | `Int z -> `I z
+                   | d -> `D (dom_ivs ~me d)) (ls_items ~me ds)) in
+    let n = Stdlib.Array.length cols in
+    let fits (row : plTerm) : bool =
+      let rec go i (t : plTerm) =
+        match pl_deref t with
+        | `Nil () -> i = n
+        | (`Cons _ | `List _) as c when i < n ->
+           let (x, tl) = args_of_CONS c in
+           (match pl_deref x with
+            | `Int z ->
+               (match cols.(i) with
+                | `I v -> Z.equal z v
+                | `D ivs -> let x = `Int z in
+                            Stdlib.List.exists (fun (l,u) -> bcmp l x <= 0 && bcmp x u <= 0) ivs)
+               && go (i + 1) tl
+            | _ -> raise Dom_fail)
+        | _ -> false in
+      go 0 row in
+    let all = ls_items ~me rows in
+    let kept = Stdlib.List.filter fits all in
+    if kept = [] then raise Dom_fail;
+    if not always && Stdlib.List.compare_lengths kept all = 0 then tp_rows
+    else begin
+      let vals = Stdlib.Array.make n [] in
+      Stdlib.List.iter (fun row ->
+          Stdlib.List.iteri (fun i x -> match pl_deref x with
+                                        | `Int z -> vals.(i) <- z :: vals.(i)
+                                        | _ -> raise Dom_fail) (ls_items ~me row)) kept;
+      let ndoms = Stdlib.List.init n (fun i ->
+          match cols.(i) with
+          | `I v -> (`Int v : plTerm)
+          | `D ivs ->
+             let zs = Stdlib.List.sort_uniq Z.compare vals.(i) in
+             let ivs1 = Stdlib.List.rev (Stdlib.List.fold_left (fun acc z ->
+                            match acc with
+                            | (l, `Int u) :: r when Z.equal (Z.succ u) z -> (l, `Int z) :: r
+                            | _ -> ((`Int z : plTerm), (`Int z : plTerm)) :: acc) [] zs) in
+             dom_result1 (Stdlib.List.nth (ls_items ~me ds) i) ivs ivs1) in
+      pl_callable "rows" [| ls_list kept; ls_list ndoms |]
+    end;;
+
+  let fn__tuples_prune_4_iiio ~me ds rows always _ctx _alt : plTerm =
+    let always = (match pl_deref always with `Atom "true" -> true | _ -> false) in
+    dom_try (fun () -> tuples_prune ~me ds rows always);;
+  SemidetPred_4(tuples_prune,ds,rows,always,r)
+    let x = fn__tuples_prune_4_iiio ~me ds rows always ctx alt in
     x != plTerm_NULL && pl_unify r x ctx alt;;
 
   (* ---- triggering propagators -------------------------------------------

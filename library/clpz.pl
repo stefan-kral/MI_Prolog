@@ -5147,7 +5147,51 @@ tuples_in(Tuples, Relation) :-
         maplist(relation_tuple(Relation), Tuples),
         do_queue.
 
+% [SK] The filtering of tuples_in/2 is tuples_prune/4 (library(xclpz)): the
+% rows fitting the current domains, and per position the domain of their
+% values -- in one pass, as relation_unifiable/5 and tuple_domain_q/3 below.
+% The former Prolog filtering is used while the flag tuples_in_prolog/0
+% holds:  ?- assertz(clpz:tuples_in_prolog).
+:- dynamic(tuples_in_prolog/0).
+
 relation_tuple(Relation, Tuple) :-
+        (   tuples_in_prolog -> relation_tuple_pl(Relation, Tuple)
+        ;   ground(Tuple) -> memberchk(Tuple, Relation)
+        ;   maplist(tuple_position_domain, Tuple, Ds),
+            tuples_prune(Ds, Relation, true, rows(Us, NDs)),
+            new_queue(Q),
+            tuple_put_domains(Tuple, NDs, Q),
+            do_queue(Q),
+            % do_queue/1 may have bound positions (a variable at several
+            % positions, singleton domains): check, or run the propagator
+            % once on the current state
+            (   ground(Tuple) -> memberchk(Tuple, Us)
+            ;   Tuple = [_,_|_] ->
+                tuple_freeze(Tuple, Us, Prop),
+                trigger_once(Prop)
+            ;   true
+            )
+        ).
+
+tuple_position_domain(T, D) :-
+        (   fd_get(T, D0, _) -> D = D0
+        ;   D = T
+        ).
+
+% (a variable may occur at several positions, and may become bound on
+% the way: so each domain is intersected with the current one, and a bound
+% position is checked)
+tuple_put_domains([], [], _).
+tuple_put_domains([T|Ts], [D|Ds], Q) :-
+        (   fd_get(T, TDom, TPs) ->
+            domains_intersection(TDom, D, TDom1),
+            fd_put_q(T, TDom1, TPs, Q)
+        ;   integer(D) -> T =:= D
+        ;   domain_contains(D, T)
+        ),
+        tuple_put_domains(Ts, Ds, Q).
+
+relation_tuple_pl(Relation, Tuple) :-
         relation_unifiable(Relation, Tuple, Us, _, _),
         (   ground(Tuple) -> memberchk(Tuple, Relation)
         ;   tuple_domain(Tuple, Us),
@@ -5179,6 +5223,9 @@ tuple_domain_q([T|Ts], Relation0, Q) :-
         tuple_domain_q(Ts, Relation1, Q).
 
 tuple_freeze(Tuple, Relation) :-
+        tuple_freeze(Tuple, Relation, _).
+
+tuple_freeze(Tuple, Relation, Prop) :-
         put_atts(R,clpz_relation(Relation)),
         make_propagator(rel_tuple(R,Tuple), Prop),
         tuple_freeze_(Tuple, Prop).
@@ -5321,6 +5368,20 @@ run_propagator(rel_tuple(R,Tuple), MState, Q) :-
     get_atts(R, clpz_relation(Relation)),
     (  ground(Tuple)
     -> kill(MState), memberchk(Tuple, Relation)   % was { ... } (DCG leftover)
+    ;  \+ tuples_in_prolog
+    -> maplist(tuple_position_domain, Tuple, Ds),
+       tuples_prune(Ds, Relation, false, Res),
+       (  Tuple = [First,Second], ( ground(First) ; ground(Second) )
+       -> kill(MState)
+       ;  true
+       ),
+       (  Res = rows([Single], _)
+       -> kill(MState), Single = Tuple
+       ;  Res = rows(Us, NDs)
+       -> put_atts(R,clpz_relation(Us)),
+          tuple_put_domains(Tuple, NDs, Q)
+       ;  true
+       )
     ;  relation_unifiable(Relation, Tuple, Us, false, Changed),
        Us = [_|_],
        (  Tuple = [First,Second], ( ground(First) ; ground(Second) )

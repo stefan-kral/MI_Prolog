@@ -22,6 +22,7 @@
 :- ensure_loaded('testing/clpz_examples/knight_tour.pl').
 :- ensure_loaded('testing/clpz_examples/tasks.pl').
 :- ensure_loaded('testing/clpz_examples/assign.pl').
+:- ensure_loaded('testing/clpz_examples/tab_queens.pl').
 :- use_module(library(lists)).
 :- use_module(library(between)).
 :- use_module(library(compat)).
@@ -45,9 +46,12 @@ w(tasks)         :- forall(between(1, 5, _),
                            once((tasks(_, Starts, End), labeling([min(End)], Starts), End == 6))).
 w(assign10)      :- cost_matrix(10, Rows), once(assign(Rows, _, Total)), Total == 105.
 w(assign12)      :- cost_matrix(12, Rows), once(assign(Rows, _, Total)), Total == 133.
+w(tab_queens8)   :- all(queens_tab, 8, C), C == 92.
+w(tab_queens9)   :- all(queens_tab, 9, C), C == 352.
 
 workloads([factorial, sendmory, queens_ff, queens8_all, sudoku, magic_square3,
-           magic_square4, magic_hexagon, knight6_ff, knight8, tasks, assign10, assign12]).
+           magic_square4, magic_hexagon, knight6_ff, knight8, tasks, assign10, assign12,
+           tab_queens8, tab_queens9]).
 
 time(G, T) :- statistics(runtime, [T0,_]), call(G), statistics(runtime, [T1,_]), T is T1 - T0.
 

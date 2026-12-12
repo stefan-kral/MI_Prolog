@@ -22,6 +22,7 @@ The file here is our own textbook version of the same relation.
 | `knight_tour.pl` | upstream | `library(clpz)`; local `foldl/4` removed; `double_quotes` set to `codes` for the file and reset to `chars` (MI's default) at the end, so the `print_tour` DCG works |
 | `tasks.pl` | upstream | `library(clpz)`; local `foldl/4` removed |
 | `n_factorial.pl` | **own** | written for MI_Prolog |
+| `tab_queens.pl` | **own** (Stefan Kral) | comments and identifiers in English |
 | `assign.pl` | **own** (Stefan Kral) | `library(clpz)` instead of `library(clpfd)`; `library(time)`; `run/0` without `forall/2`; no `encoding/1` |
 
 ## Notes

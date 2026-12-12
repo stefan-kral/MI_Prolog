@@ -17,6 +17,7 @@
 :- ensure_loaded('testing/clpz_examples/knight_tour.pl').
 :- ensure_loaded('testing/clpz_examples/tasks.pl').
 :- ensure_loaded('testing/clpz_examples/assign.pl').
+:- ensure_loaded('testing/clpz_examples/tab_queens.pl').
 
 % n_factorial/2: all directions
 :- n_factorial(47, F), F == 258623241511168180642964355153611979969197632389120000000000.
@@ -82,3 +83,8 @@
 % as with SWI clpfd
 :- cost_matrix(6, Rows), once(assign(Rows, Ts, Total)), Total == 111, Ts == [4,6,2,5,3,1].
 :- cost_matrix(8, Rows), once(assign(Rows, _, Total)), Total == 154.
+
+% tab_queens (tuples_in/2 for every pair of queens)
+:- all(queens_tab, 6, C), C == 4.
+:- all(queens_tab, 8, C), C == 92.
+:- all(queens_arith, 8, C), C == 92.
