@@ -8102,7 +8102,22 @@ aux__propagate_circuit(Vs) :-
     scc_num_eq_1(Ts, circuit_successors).   % scc_num(Ts, circuit_successors, 1).
 
 
+% [SK] the successor graph must be strongly connected: checked by
+% circuit_scc1/1 (library(xclpz)) on the successors' domains.  The former
+% check (temporary variables with edges/lowlink/... attributes, scc/2)
+% remains as propagate_circuit_pl/1 for testing/clpz_circuit_diff.pl.
 propagate_circuit(Vs) :-
+    circuit_succs(Vs, Ss),
+    circuit_scc1(Ss).
+
+circuit_succs([], []).
+circuit_succs([V|Vs], [S|Ss]) :-
+    (  nonvar(V) -> S = V
+    ;  fd_get(V, S, _)
+    ),
+    circuit_succs(Vs, Ss).
+
+propagate_circuit_pl(Vs) :-
     (  ( aux__propagate_circuit(Vs) -> false ; true )
     -> false
     ;  true

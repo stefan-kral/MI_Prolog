@@ -12201,6 +12201,40 @@ end = struct
        pl_unify r (ls_dist ~me (ls_int ~me c) m d1 d2) ctx alt
      with Dom_fail -> false);;
 
+  (* ---- circuit/1: the successor graph is strongly connected ------------
+     circuit_scc1(+Ss): Ss = [S1, ..., Sn], each an integer (the successor
+     of node i) or the domain of the successor variable.  Succeeds iff the
+     graph i -> each value of Si (1-based) is strongly connected: every
+     node reachable from node 1, and node 1 reachable from every node.
+     Fails for a value outside 1..n or an infinite domain (as the former
+     attribute-based version, whose arg/3 failed). *)
+  let circuit_scc1 ~me (ss : plTerm) : bool =
+    let items = Stdlib.Array.of_list (ls_items ~me ss) in
+    let n = Stdlib.Array.length items in
+    let node z = if Z.fits_int z then (let k = Z.to_int z in
+                                       if k >= 1 && k <= n then k - 1 else raise Dom_fail)
+                 else raise Dom_fail in
+    let succ = Stdlib.Array.map (fun t ->
+        match pl_deref t with
+        | `Int z -> [node z]
+        | d -> Stdlib.List.concat_map (fun (l, u) ->
+                   match l, u with
+                   | `Int a, `Int b ->
+                      let rec go z acc = if Z.lt z a then acc else go (Z.pred z) (node z :: acc) in
+                      go b []
+                   | _ -> raise Dom_fail) (dom_ivs ~me d)) items in
+    let pred = Stdlib.Array.make n [] in
+    Stdlib.Array.iteri (fun i js -> Stdlib.List.iter (fun j -> pred.(j) <- i :: pred.(j)) js) succ;
+    let reach adj =
+      let seen = Stdlib.Array.make n false in
+      let rec visit i = if not seen.(i) then (seen.(i) <- true; Stdlib.List.iter visit adj.(i)) in
+      visit 0;
+      Stdlib.Array.for_all (fun b -> b) seen in
+    n = 0 || (reach succ && reach pred);;
+
+  SemidetPred_1(circuit_scc1,ss)
+    (try circuit_scc1 ~me ss with Dom_fail -> false);;
+
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
        Bs = [b(SMin,SMax,DMin,EMin,CMin,CMax), ...]: the current bounds of
