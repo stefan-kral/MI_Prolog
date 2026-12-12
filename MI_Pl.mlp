@@ -780,6 +780,8 @@ and pl_cont = pl_alt -> unit
 and pl_trail = TNil
              | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
              | TFun of (unit -> unit) * pl_trail    (* anything else: undo = call it *)
+             | TMut of Obj.t * int * Obj.t * Obj.t * pl_trail
+                     (* a mutable, its old m_time, m_alt_time, m_dat *)
 and pl_context = { source_module : pl_module; (* sm cp *)
                    cut_parent    : pl_alt;
                    depth         : int;      (* call depth: for call_with_depth_limit/3.
@@ -1371,7 +1373,8 @@ let did_IO_flag = ref false;;
 
 (* The trail (type pl_trail): typed entries instead of closures.  A
    variable bound or overwritten in place is TVar (4 words; a closure plus
-   a cons cell were 8); the rest stays closures (TFun).  A trail mark is the list itself (physical equality). *)
+   a cons cell were 8), a mutable update TMut; the rest stays closures
+   (TFun).  A trail mark is the list itself (physical equality). *)
 let tr_top : pl_trail ref = ref TNil
 
 let last_attvar : is_AttVar option ref = ref None;;
@@ -1442,7 +1445,12 @@ let backtrack_to_slow target =
          block_ununsafe_set v 0 `V;           (* both immediates: no write barrier *)
          block_ununsafe_set v 1 id;
          loop r
-      | TFun(f, r) -> f (); loop r in
+      | TFun(f, r) -> f (); loop r
+      | TMut(m, t0, alt, dat, r) ->           (* plMutable: m_id, m_time, m_alt_time, m_dat *)
+         Obj.set_field m 1 (Obj.repr t0);
+         Obj.set_field m 2 alt;
+         Obj.set_field m 3 dat;
+         loop r in
   loop !tr_top;
   tr_top := target
 
@@ -1479,6 +1487,11 @@ let [@inline always] backtrack_to target =
 let [@inline always] entrail (el : unit -> unit) =
   INCR_N_TRAILED;
   tr_top := TFun(el, !tr_top)
+
+(* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
+let [@inline always] entrail_mutable (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
+  INCR_N_TRAILED;
+  tr_top := TMut(m, t, alt, dat, !tr_top)
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (v : Obj.t) (id : int) =

@@ -53,10 +53,7 @@ module Lib__mutable : sig
 
     if  alt_t0 != alt_t then (* ts0 != ts then *)
       begin (* INCR_N_UPDATE_MUTABLE_TRAILED_AFTER_CHECK; *)
-            let dat0 = m.m_dat in
-            entrail (fun () -> m.m_time     <- ts0;
-                               m.m_dat      <- dat0;
-                               m.m_alt_time <- alt_t0);
+            entrail_mutable (Obj.repr m) ts0 (Obj.repr alt_t0) (Obj.repr m.m_dat);
             m.m_time     <- ts;
             m.m_alt_time <- alt_t;
       end;
