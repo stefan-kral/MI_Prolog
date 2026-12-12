@@ -8198,14 +8198,18 @@ cumulative(Tasks) :- cumulative(Tasks, [limit(1)]).
 cumulative(Tasks, Options) :-
         must_be(list(list), [Tasks,Options]),
         (   Options = [] -> L = 1
-        ;   Options = [limit(L)] -> must_be(integer, L)
+        ;   Options = [limit(L)] ->
+            (   var(L), \+ cumulative_decomposition -> true
+            ;   must_be(integer, L)
+            )
         ;   domain_error(cumulative_options_empty_or_limit, Options)
         ),
         (   Tasks = [] -> true
         ;   \+ cumulative_decomposition
-        ->  fully_elastic_relaxation(Tasks, L),
+        ->  (   integer(L) -> fully_elastic_relaxation(Tasks, L) ; true ),
             maplist(task_init, Tasks),
-            foldl(task_vars, Tasks, Vs, []),
+            foldl(task_vars, Tasks, Vs0, []),
+            (   var(L) -> Vs = [L|Vs0] ; Vs = Vs0 ),
             propagator_init_trigger(Vs, pcumulative(Tasks, L))
         ;
 %            write(c1),nl,
@@ -8232,9 +8236,14 @@ cumulative(Tasks, Options) :-
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    [SK] cumulative/2 is one propagator, pcumulative(Tasks, L), filtering
    with the compulsory parts of the tasks (time-table, cumulative_tt/3 in
-   library(xclpz)).  The former decomposition (a reified Boolean per task
-   and time slot, a sum per time slot) is used instead while the flag
-   cumulative_decomposition/0 holds:  ?- assertz(clpz:cumulative_decomposition).
+   library(xclpz)).  It needs no finite horizon: starts, durations and
+   ends may have unbounded domains (only D #> 0, E #= S + D, C #>= 0 are
+   posted), and the limit L may be a variable (constrained to at least
+   the peak of the compulsory parts and each task's minimal consumption).
+   The former decomposition (a reified Boolean per task and time slot, a
+   sum per time slot; finite domains and an integer limit required) is
+   used instead while the flag cumulative_decomposition/0 holds:
+   ?- assertz(clpz:cumulative_decomposition).
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 :- dynamic(cumulative_decomposition/0).
@@ -8242,8 +8251,7 @@ cumulative(Tasks, Options) :-
 task_init(task(S,D,E,C,_)) :-
         #D #> 0,
         #E #= #S + #D,
-        #C #>= 0,
-        maplist(finite_domain, [E,S,D]).
+        #C #>= 0.
 
 task_vars(task(S,D,E,C,_)) -->
         (  { var(S) } -> [S] ; [] ),
@@ -8253,8 +8261,13 @@ task_vars(task(S,D,E,C,_)) -->
 
 run_propagator(pcumulative(Tasks, L), MState, Q) :-
         maplist(task_bounds, Tasks, Bs),
-        cumulative_tt(Bs, L, Us),
-        (  ground(Tasks) -> kill(MState) ; true ),
+        fd_inf(L, LL), fd_sup(L, LU),
+        cumulative_tt(Bs, LL-LU, Us-NLL),
+        (  ground(Tasks), nonvar(L) -> kill(MState) ; true ),
+        (  fd_get(L, LD, LL1, LU1, LPs)
+        -> update_bounds_q(L, LD, LPs, LL1, LU1, NLL, LU1, Q)
+        ;  NLL =< L
+        ),
         cumulative_update(Tasks, Us, Q).
 
 task_bounds(task(S,D,E,C,_), b(SL,SU,DL,EL,CL,CU)) :-
@@ -8265,7 +8278,7 @@ cumulative_update([], [], _).
 cumulative_update([task(S,_,_,C,_)|Ts], [u(NSL,NSU,NCU)|Us], Q) :-
         (  fd_get(S, SD, SL, SU, SPs)
         -> update_bounds_q(S, SD, SPs, SL, SU, NSL, NSU, Q)
-        ;  NSL =< S, S =< NSU
+        ;  NSL cis_leq S, S cis_leq NSU
         ),
         (  fd_get(C, CD, CL, CU, CPs)
         -> update_bounds_q(C, CD, CPs, CL, CU, CL, NCU, Q)
