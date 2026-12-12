@@ -11678,9 +11678,108 @@ module Lib__xclpz : sig
   let ivs_negate_shift o ivs =                 (* o - x for every x *)
     Stdlib.List.rev_map (fun (l,u) -> (b_add (b_neg u) o, b_add (b_neg l) o)) ivs;;
 
+  (* ---- the hot operations directly on the Prolog list ------------------
+     No intermediate OCaml list: intervals that stay are reused, and an
+     unchanged rest of the list is shared.  The compact `List form (domain
+     literals) is first turned into cons cells. *)
+  let t_nil : plTerm = (plNIL :> plTerm)
+
+  let t_norm (x : plTerm) (xs : plTerm list) : plTerm =
+    pl_Cons x (Stdlib.List.fold_right (fun y r -> pl_Cons y r) xs t_nil);;
+
+  let[@inline] t_bounds ~me (i : plTerm) =
+    match pl_deref i with
+    | `Pair(l,u) -> (match pl_deref l, pl_deref u with
+                     | ((#is_var, _) | (_, #is_var)) -> plThrow__error__instantiation_error ~me
+                     | (l, u) -> (l, u))
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> raise Dom_fail;;
+
+  (* the domain without the elements greater than g; Dom_fail: no change *)
+  let rec t_remove_gt ~me (g : plTerm) (t : plTerm) : plTerm =
+    match pl_deref t with
+    | `Cons(i,tl) ->
+       let (l, u) = t_bounds ~me i in
+       if bcmp l g > 0 then t_nil
+       else if bcmp u g > 0 then pl_Cons (`Pair(l, g)) t_nil
+       else pl_Cons (pl_deref i) (t_remove_gt ~me g tl)
+    | `List(x,xs) -> t_remove_gt ~me g (t_norm x xs)
+    | `Nil () -> raise Dom_fail
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> raise Dom_fail;;
+
+  (* the domain without the elements smaller than v; Dom_fail: no change *)
+  let t_remove_lt ~me (v : plTerm) (t : plTerm) : plTerm =
+    let rec rest t =
+      match pl_deref t with
+      | `Cons(i,tl) as c ->
+         let (l, u) = t_bounds ~me i in
+         if bcmp u v < 0 then rest tl
+         else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
+         else c
+      | `List(x,xs) -> rest (t_norm x xs)
+      | `Nil () -> t_nil
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> raise Dom_fail in
+    match pl_deref t with
+    | `Cons(i,tl) ->
+       let (l, u) = t_bounds ~me i in
+       if bcmp u v < 0 then rest tl
+       else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
+       else raise Dom_fail
+    | `List(x,xs) -> (match t_norm x xs with
+                      | `Cons(i,tl) ->
+                         let (l, u) = t_bounds ~me i in
+                         if bcmp u v < 0 then rest tl
+                         else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
+                         else raise Dom_fail
+                      | _ -> raise Dom_fail)
+    | `Nil () -> raise Dom_fail
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> raise Dom_fail;;
+
+  (* intersection; drops empty overlaps (L > U).  An interval contained in
+     the other side is reused. *)
+  let t_intersection ~me (a : plTerm) (b : plTerm) : plTerm =
+    let rec go a b =
+      match pl_deref a, pl_deref b with
+      | (`Nil (), _) | (_, `Nil ()) -> t_nil
+      | (`List(x,xs), b) -> go (t_norm x xs) b
+      | (a, `List(y,ys)) -> go a (t_norm y ys)
+      | (`Cons(i1,r1), `Cons(i2,r2)) ->
+         let (l1, u1) = t_bounds ~me i1 and (l2, u2) = t_bounds ~me i2 in
+         if bcmp u1 l2 < 0 then go r1 b
+         else if bcmp u2 l1 < 0 then go a r2
+         else begin
+           let l = if bcmp l1 l2 >= 0 then l1 else l2
+           and u = if bcmp u1 u2 <= 0 then u1 else u2 in
+           let rest = if bcmp u1 u2 < 0 then go r1 b else go a r2 in
+           if bcmp l u > 0 then rest
+           else let iv = if l == l1 && u == u1 then pl_deref i1
+                         else if l == l2 && u == u2 then pl_deref i2
+                         else (`Pair(l, u) : plTerm) in
+                pl_Cons iv rest
+         end
+      | ((#is_var, _) | (_, #is_var)) -> plThrow__error__instantiation_error ~me
+      | _ -> raise Dom_fail in
+    go a b;;
+
+  (* the result equal to an input is that input itself (see dom_result2) *)
+  let t_same_as (r : plTerm) (d1 : plTerm) (d2 : plTerm) : plTerm =
+    if plIdenticalTo r d1 then pl_deref d1
+    else if plIdenticalTo r d2 then pl_deref d2
+    else r;;
+
   SemidetPred_2(domain_contains,dom,x)
-    (try let x = int_arg ~me x in
-         Stdlib.List.exists (fun (l,u) -> bcmp l x <= 0 && bcmp x u <= 0) (dom_ivs ~me dom)
+    (try
+       let x = int_arg ~me x in
+       let rec go t =
+         match pl_deref t with
+         | `Cons(i,tl) -> let (l, u) = t_bounds ~me i in
+                          if bcmp u x < 0 then go tl else bcmp l x <= 0
+         | `List(y,ys) -> go (t_norm y ys)
+         | _ -> false in
+       go dom
      with Dom_fail -> false);;
 
   let fn__domain_removeX_3_iio ~me dom x _ctx _alt : plTerm =
@@ -11695,7 +11794,7 @@ module Lib__xclpz : sig
     let r = fn__domain_remove_3_iio ~me dom x ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_greater_thanX_3_iio ~me dom g _ctx _alt : plTerm =
-    dom_try (fun () -> let g = bound_arg ~me g in dom_of_ivs (ivs_remove_gt g (dom_ivs ~me dom)));;
+    dom_try (fun () -> let g = bound_arg ~me g in t_remove_gt ~me g dom);;
   SemidetPred_3(domain_remove_greater_thanX,dom,g,d)
     let r = fn__domain_remove_greater_thanX_3_iio ~me dom g ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
@@ -11706,7 +11805,7 @@ module Lib__xclpz : sig
     let r = fn__domain_remove_greater_than_3_iio ~me dom g ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_smaller_thanX_3_iio ~me dom v _ctx _alt : plTerm =
-    dom_try (fun () -> let v = bound_arg ~me v in dom_of_ivs (ivs_remove_lt v (dom_ivs ~me dom)));;
+    dom_try (fun () -> let v = bound_arg ~me v in t_remove_lt ~me v dom);;
   SemidetPred_3(domain_remove_smaller_thanX,dom,v,d)
     let r = fn__domain_remove_smaller_thanX_3_iio ~me dom v ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
@@ -11717,16 +11816,14 @@ module Lib__xclpz : sig
     let r = fn__domain_remove_smaller_than_3_iio ~me dom v ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection__3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
-                       dom_result2 d1 i1 d2 i2 (ivs_intersection i1 i2));;
+    dom_try (fun () -> t_same_as (t_intersection ~me d1 d2) d1 d2);;
   SemidetPred_3(domains_intersection_,d1,d2,d)
     let r = fn__domains_intersection__3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection_3_iio ~me d1 d2 _ctx _alt : plTerm =
-    dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
-                       match ivs_intersection i1 i2 with
-                       | [] -> plTerm_NULL
-                       | ivs -> dom_result2 d1 i1 d2 i2 ivs);;
+    dom_try (fun () -> match t_intersection ~me d1 d2 with
+                       | `Nil () -> plTerm_NULL
+                       | r -> t_same_as r d1 d2);;
   SemidetPred_3(domains_intersection,d1,d2,d)
     let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
 
@@ -11921,6 +12018,7 @@ module Lib__xclpz : sig
   let ls_xdom (m : plTerm) : plTerm =
     match pl_deref m with
     | `Mut r -> (match pl_deref r.m_dat with
+                 | `CompoundN(_, [| _; x; _; _ |]) -> pl_deref x
                  | #is_compound as c -> let a = args_of_compound c in
                                         if Stdlib.Array.length a = 4 then pl_deref a.(1) else raise Dom_fail
                  | _ -> raise Dom_fail)
@@ -11990,27 +12088,28 @@ module Lib__xclpz : sig
   let ls_dist ~me (c : Z.t) (m : plTerm) (d1 : Z.t) (d2 : Z.t) : plTerm =
     let xdom = ls_xdom m in
     let vd = (match xdom with `Pair(d,_) -> d | _ -> raise Dom_fail) in
-    let ivs = dom_ivs ~me vd in
     let int_of t = (match t with `Int z -> z | _ -> raise Dom_fail) in
     let some_change f = (try Some (f ()) with Dom_fail -> None) in
-    let inf_of ivs = (match ivs with (`Int l, _) :: _ -> l | _ -> raise Dom_fail) in
-    let sup_of ivs = (match Stdlib.List.rev ivs with (_, `Int u) :: _ -> u | _ -> raise Dom_fail) in
-    let xdom2 ivs = (`Pair(dom_of_ivs ivs, (plNIL :> plTerm)) : plTerm) in
-    let xdom2s ivs s = (`Pair(dom_of_ivs ivs, `Int s) : plTerm) in
+    let inf_of d = (match aux__domain_infimum_opt ~me d with
+                    | Some x -> int_of (pl_deref x) | None -> raise Dom_fail) in
+    let sup_of d = (match aux__domain_supremum_opt ~me d with
+                    | Some x -> int_of (pl_deref x) | None -> raise Dom_fail) in
+    let xdom2 d = (`Pair(d, t_nil) : plTerm) in
+    let xdom2s d s = (`Pair(d, `Int s) : plTerm) in
     if Z.sign c < 0 then begin
       let sup = int_of (ls_sup ~me xdom) in
       let l = Z.add sup (Z.div d1 c) in
-      match some_change (fun () -> ivs_remove_lt (`Int l) ivs) with
-      | Some ivs1 ->
-         let inf = inf_of ivs1 in
+      match some_change (fun () -> t_remove_lt ~me (`Int l) vd) with
+      | Some vd1 ->
+         let inf = inf_of vd1 in
          let g = Z.sub inf (Z.div d2 c) in
-         let ivs2 = (try ivs_remove_gt (`Int g) ivs1 with Dom_fail -> ivs1) in
-         xdom2 ivs2
+         let vd2 = (try t_remove_gt ~me (`Int g) vd1 with Dom_fail -> vd1) in
+         xdom2 vd2
       | None ->
          let inf = int_of (ls_inf ~me xdom) in
          let g = Z.sub inf (Z.div d2 c) in
-         (match some_change (fun () -> ivs_remove_gt (`Int g) ivs) with
-          | Some ivs2 -> xdom2 ivs2
+         (match some_change (fun () -> t_remove_gt ~me (`Int g) vd) with
+          | Some vd2 -> xdom2 vd2
           | None -> `Atom "none")
     end else begin
       let inf = int_of (ls_inf ~me xdom) in
@@ -12020,13 +12119,13 @@ module Lib__xclpz : sig
                       | `Int s -> Z.gt s g
                       | `Atom "sup" -> true
                       | _ -> false) in
-      match (if sup_gt_g then some_change (fun () -> ivs_remove_gt (`Int g) ivs) else None) with
-      | Some ivs1 ->
-         let sup = sup_of ivs1 in
+      match (if sup_gt_g then some_change (fun () -> t_remove_gt ~me (`Int g) vd) else None) with
+      | Some vd1 ->
+         let sup = sup_of vd1 in
          let l = Z.sub sup (Z.div d2 c) in
-         (match (if Z.lt inf l then some_change (fun () -> ivs_remove_lt (`Int l) ivs1) else None) with
-          | Some ivs2 -> xdom2s ivs2 sup
-          | None -> xdom2s ivs1 sup)
+         (match (if Z.lt inf l then some_change (fun () -> t_remove_lt ~me (`Int l) vd1) else None) with
+          | Some vd2 -> xdom2s vd2 sup
+          | None -> xdom2s vd1 sup)
       | None ->
          let sup = int_of (ls_sup ~me xdom) in
          let l = Z.sub sup (Z.div d2 c) in
@@ -12035,8 +12134,8 @@ module Lib__xclpz : sig
                          | `Int i -> Z.lt i l
                          | `Atom "inf" -> true
                          | _ -> false) in
-         (match (if inf_lt_l then some_change (fun () -> ivs_remove_lt (`Int l) ivs) else None) with
-          | Some ivs2 -> xdom2s ivs2 sup
+         (match (if inf_lt_l then some_change (fun () -> t_remove_lt ~me (`Int l) vd) else None) with
+          | Some vd2 -> xdom2s vd2 sup
           | None -> `Atom "none")
     end;;
 
