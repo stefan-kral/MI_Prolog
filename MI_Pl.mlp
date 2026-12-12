@@ -11403,7 +11403,8 @@ end = struct
     of_opt (aux__domain_num_elements_opt ~me dom);;
   
   SemidetPred_2(domain_num_elements,dom,n)
-    let r = fn__domain_num_elements_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify n r ctx alt;;
+    let r = fn__domain_num_elements_2_io ~me dom ctx alt in
+    r != plTerm_NULL && pl_unify n r ctx alt;;
 
   (* no domain_equals/2: domains are canonical, so (==)/2 is set equality;
      operations return an unchanged input domain itself (dom_result1/2),
@@ -11623,18 +11624,8 @@ end = struct
     go [] t;;
 
   let dom_of_ivs (ivs : (plTerm * plTerm) list) : plTerm =
-    (* TBD use plList_of_list
-       let [@inline always] plList_of_list x : plTerm = match (x :> plTerm list) with
-
-       ivs
-       |> Stdlib.ListLabels.map ~f:pl_pair
-       |> plList_of_list
-       DELit
-       
-     *)
     plList_of_list (Stdlib.List.map (fun (i,j) -> `Pair(i,j)) ivs);;
-    (*
-    Stdlib.List.fold_right (fun (l,u) r -> pl_Cons (`Pair(l,u)) r) ivs (plNIL :> plTerm);; *)
+    (* WAS: Stdlib.List.fold_right (fun (l,u) r -> pl_Cons (`Pair(l,u)) r) ivs (plNIL :> plTerm);;  DELit? *)
 
   (* bounds: inf < integers < sup *)
   let bcmp (a : plTerm) (b : plTerm) : int =
@@ -11759,8 +11750,9 @@ end = struct
       | [] -> [] in
     coalesce (merge a b);;
 
-  let ivs_negate_shift o ivs =                 (* o - x for every x *)
-    Stdlib.List.rev_map (fun (l,u) -> (b_add (b_neg u) o, b_add (b_neg l) o)) ivs;;
+  let ivs_negate_shift o ivs =                   (* o - x for every x *)
+    ivs |> Stdlib.List.rev_map (fun (l,u) -> (b_add (b_neg u) o,
+                                              b_add (b_neg l) o));;
 
   (* ---- the hot operations directly on the Prolog list ------------------
      No intermediate OCaml list: intervals that stay are reused, and an
