@@ -2538,7 +2538,7 @@ let check_positional () =
         output_string oc "open MI_Pl\n";
         Stdlib.List.iter (fun p -> Printf.fprintf oc "let _ = (%s : %s)\n" p.pos_name p.pos_type) ps;
         close_out oc;
-        let cmd = Printf.sprintf "%s -c -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
+        let cmd = Printf.sprintf "%s -c -nocwd -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
                     (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml)
                     (Filename.quote (Filename.concat dir "positional_check.cmx")) (Filename.quote log) in
@@ -2661,6 +2661,19 @@ let as_without_label_alignment dir =
   end;
   Printf.sprintf "PATH=%s:\"$PATH\" " (Filename.quote bin)
 
+(* ocamlopt runs with -nocwd: else a MI_Pl.cmx in the current directory
+   (another build's, e.g. in a source tree) shadows the one next to the
+   executable, and the batch fails to compile.
+   The optimization flags for ocamlopt on a batch: MI_JIT_OCAMLOPT_FLAGS,
+   else "-inline 200" -- with a flambda ocamlopt "-Oclassic -inline 200":
+   flambda's own optimizations (its default level and up) break the
+   generated code, which binds variables by overwriting blocks the
+   compiler takes as immutable (testing/regr_jit_ite.pl fails, clpz
+   raises errors).  Part of the cache key. *)
+let jit_ocamlopt_flags = lazy (match Sys.getenv_opt "MI_JIT_OCAMLOPT_FLAGS" with
+                               | Some s -> s
+                               | None -> if mi_ocamlopt_flambda then "-Oclassic -inline 200" else "-inline 200")
+
 let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
   let t0 = Unix.gettimeofday () in
   let lap = let last = ref t0 in fun what ->
@@ -2739,6 +2752,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     lap "assemble";
     let align = !plFlag__jit_align_labels in
     let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ (if align then "align|" else "")
+                                            ^ Lazy.force jit_ocamlopt_flags ^ "|"
                                             ^ core ^ installs)) in
     lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
@@ -2756,8 +2770,9 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
       if not (Sys.file_exists cmxs) then begin
         let oc = open_out ml in output_string oc src; close_out oc;
         let path_prefix = if align then "" else as_without_label_alignment dir in
-        let cmd = Printf.sprintf "%s%s -shared -unsafe -inline 200 -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    path_prefix (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
+        let cmd = Printf.sprintf "%s%s -shared -nocwd -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
+                    path_prefix (Filename.quote mi_path_to_ocamlopt) (Lazy.force jit_ocamlopt_flags)
+                    (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote cmxs)
                     (Filename.quote log) in
         if !verbose then Printf.printf "%% jit: %s\n%!" cmd;

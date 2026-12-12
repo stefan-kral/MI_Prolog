@@ -2,6 +2,12 @@ COMPILATION_DATE   := $(shell date "+%Y-%m-%d.%H-%M-%S")
 PATH_TO_OCAMLOPT   := $(shell which ocamlopt)
 PATH_TO_LIB_ZARITH := $(shell ocamlfind query zarith)
 OCAMLOPT_VERSION   := `ocamlopt --version`
+# optimization flags for MI_Pl.ml.  With a flambda compiler: keep -Oclassic --
+# with -O2 the interpreter passes the tests (no faster), but jitted code
+# that inlines from its .cmx goes wrong (see jit_ocamlopt_flags); -O3 runs
+# out of memory (> 7 GB).
+OPTFLAGS          ?= -Oclassic
+OCAMLOPT_FLAMBDA   := $(shell ocamlopt -config-var flambda)
 
 ZARITH := `ocamlfind query zarith`
 
@@ -41,6 +47,7 @@ MI_Pl.ml: bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard Bu
 	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \
+             -D 'OCAMLOPT_FLAMBDA   '$(OCAMLOPT_FLAMBDA)'' \
              -D 'PATH_TO_OCAMLOPT   "'$(PATH_TO_OCAMLOPT)'"'   -n MI_Pl.mlp > MI_Pl.ml
 
 asm:	MI_Pl.ml
@@ -51,7 +58,7 @@ MI_Pl.byte:	MI_Pl.ml
 
 MI_Pl.opt:	MI_Pl.ml caml_lowlevel_aux_funs.o
 # -w  +A-4-27-70-32-39-42-48 
-	ocamlopt.opt  -I +dynlink -I +unix -Oclassic -linkall -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa dynlink.cmxa caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.opt
+	ocamlopt.opt  -I +dynlink -I +unix $(OPTFLAGS) -linkall -nodynlink -I `ocamlfind query zarith` zarith.cmxa unix.cmxa dynlink.cmxa caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.opt
 #	ocamlopt.opt -w +a-4-27-39-42-44-53-69 -I +unix -I `ocamlfind query zarith` -i MI_Pl.ml > MI_Pl.inferred
 #	`./MI_Pl` is a convenience symlink; the engine finds its runtime library
 #	in `library/` next to the executable (see mi_path_to_rts in MI_Pl.mlp).

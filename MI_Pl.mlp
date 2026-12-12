@@ -298,6 +298,7 @@ let mi_compilation_date   = COMPILATION_DATE
 let mi_ocamlopt_version   = OCAMLOPT_VERSION
 let mi_path_to_ocamlopt   = PATH_TO_OCAMLOPT
 let mi_path_to_lib_zarith = PATH_TO_LIB_ZARITH
+let mi_ocamlopt_flambda   = OCAMLOPT_FLAMBDA      (* built with a flambda ocamlopt *)
 (* `mi_path_to_rts`: where runtime-loadable Prolog libraries (currently only
    `library(clpz)`) are looked up, as "<mi_path_to_rts>/library/<name>[.pl]".
    It is the directory holding the running executable, so a checkout's own
