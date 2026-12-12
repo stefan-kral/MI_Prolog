@@ -2709,55 +2709,6 @@ coeffs_variables_const([C|Cs], [V|Vs], Cs1, Vs1, I0, I) :-
     coeffs_variables_const(Cs, Vs, CRest, VRest, I1, I).
 
 
-
-%:- bb_put(sum_finite_domains,0).
-sum_finite_domains([],     [],     Inf ,Sup,  Inf,Sup, Infs ,Infs, Sups ,Sups).
-sum_finite_domains([C|Cs], [V|Vs], Inf0,Sup0, Inf,Sup, Infs0,Infs, Sups0,Sups) :-
-%    bb_inc(sum_finite_domains),
-    fd_get(V, _, Inf1,Sup1, _),
-    (  C < 0
-    -> (  Inf1 = NInf, integer(Inf1)
-       -> Sup2 is Sup0 + C*NInf, Sups0 =      Sups2
-       ;  Sup2 =  Sup0,          Sups0 = [C*V|Sups2]
-       ),
-       (  Sup1 = NSup, integer(Sup1)
-       -> Inf2 is Inf0 + C*NSup, Infs0 =      Infs2
-       ;  Inf2 =  Inf0,          Infs0 = [C*V|Infs2]
-       )
-    ;  (  Inf1 = NInf, integer(Inf1)
-       -> Inf2 is Inf0 + C*NInf, Infs0 =      Infs2
-       ;  Inf2 =  Inf0,          Infs0 = [C*V|Infs2]
-       ),
-       (  Sup1 = NSup, integer(Sup1)
-       -> Sup2 is Sup0 + C*NSup, Sups0 =      Sups2
-       ;  Sup2 =  Sup0,          Sups0 = [C*V|Sups2]
-       )
-    ),
-    sum_finite_domains(Cs, Vs, Inf2,Sup2, Inf,Sup, Infs2,Infs, Sups2,Sups).
-
-
-
-
-
-remove_dist_upper_leq([], _, _).                    % [SK] do _q variant
-remove_dist_upper_leq([C|Cs], [V|Vs], D1) :-
-        (   fd_get(V, VD, VPs) ->
-            (   C < 0 ->
-                domain_supremum(VD, Sup),
-                integer(Sup),
-                L is Sup + D1//C,
-                domain_remove_smaller_than(VD, L, VD1)
-            ;   domain_infimum(VD, Inf),
-                integer(Inf),
-                G is Inf + D1//C,
-                domain_remove_greater_than(VD, G, VD1)
-            ),
-            fd_put(V, VD1, VPs)
-        ;   true
-        ),
-        remove_dist_upper_leq(Cs, Vs, D1).
-
-
 remove_dist_upper([], _).
 remove_dist_upper([C*V|CVs], D) :-
         (   fd_get(V, VD, VPs) ->
@@ -4757,6 +4708,8 @@ prepare_mpropagator(x_leq_y_plus_c(X,Y,C), x_leq_y_plus_c(X-Xm,Y-Ym,C)) :-
     ( nonvar(Y) -> Ym = Y ; fd_getD(Y,Ym) ).
 prepare_mpropagator(scalar_product_eq(Cs,Vs,P), scalar_product_eq(Cs,VMs,P)) :-
     maplist(var_varstate,Vs,VMs).
+prepare_mpropagator(scalar_product_leq(Cs,Vs,P), scalar_product_leq(Cs,VMs,P)) :-
+    maplist(var_varstate,Vs,VMs).
 prepare_mpropagator(pdifferent(Vs,X,Original_Goal), pdifferent(VMs,X,Original_Goal)) :-
 %    write(prep1a),nl,flush_output,
     maplist(var_varstate,Vs,VMs).
@@ -5528,24 +5481,43 @@ run_propagator(scalar_product_neq(Cs0,Vs0,P0), MState, Q) :-
     ;  true
     ).
 
-run_propagator(scalar_product_leq(Cs0,Vs0,P0), MState, _Q) :-
-    coeffs_variables_const(Cs0, Vs0, Cs, Vs, 0, I),
+% a mutable propagator like scalar_product_eq: VMs = [V-M, ...]; the sums
+% and the new domains are computed in library(xclpz)
+run_mpropagator(scalar_product_leq(Cs0,VMs0,P0), MProp, MState, _Q) :-
+    coeffs_variables_const_vm(Cs0, VMs0, Cs-VMs, I),
     P is P0 - I,
-    (   Vs = [] -> kill(MState), P >= 0
-    ;   sum_finite_domains(Cs, Vs, 0, 0, Inf, Sup, Infs, [], Sups, []),
+    (   VMs = [] -> kill(MState), P >= 0
+    ;   sum_finite_domains_vm(Cs, VMs, Inf-Sup, Infs-Sups),
         D1 is P - Inf,
         disable_queue,
         (   Infs == [], Sups == [] ->
             Inf =< P,
             (   Sup =< P -> kill(MState)
-            ;   remove_dist_upper_leq(Cs, Vs, D1)
+            ;   remove_dist_upper_leq_vm(Cs, VMs, D1)
             )
         ;   Infs == [] -> Inf =< P, remove_dist_upper(Sups, D1)
         ;   Infs = [_] -> remove_upper(Infs, D1)
         ;   true
         ),
-        enable_queue
+        enable_queue,
+        (  I =:= 0
+        -> true
+        ;  update_mutable(scalar_product_leq(Cs,VMs,P),MProp)
+        )
     ).
+
+remove_dist_upper_leq_vm([], _, _).
+remove_dist_upper_leq_vm([C|Cs], [V-M|VMs], D1) :-
+    (  var(V)
+    -> xdist_upper_leq(C, M, D1, VD1),
+       (  VD1 == none
+       -> true
+       ;  get_mutable_arg(3, M, VPs),
+          fd_put(V, VD1, VPs)
+       )
+    ;  true
+    ),
+    remove_dist_upper_leq_vm(Cs, VMs, D1).
 /*
 clpz_pplus(X,Y,Z) :-
     x,
@@ -8838,6 +8810,8 @@ refresh_mprop(x_leq_y_plus_c(X-_,Y-_,C), x_leq_y_plus_c(X-Xm,Y-Ym,C)) :-
     vm_state(X, Xm), vm_state(Y, Ym).
 refresh_mprop(scalar_product_eq(Cs,VMs0,P), scalar_product_eq(Cs,VMs,P)) :-
     refresh_vms(VMs0, VMs).
+refresh_mprop(scalar_product_leq(Cs,VMs0,P), scalar_product_leq(Cs,VMs,P)) :-
+    refresh_vms(VMs0, VMs).
 refresh_mprop(pdifferent(VMs0,X,O), pdifferent(VMs,X,O)) :-
     refresh_vms(VMs0, VMs).
 
@@ -9003,7 +8977,8 @@ attribute_goal_(scalar_product_eq(Cs,VMs,C)) -->
     { pairs_keys(VMs,Vs) },
     [Left #= Right],
     { scalar_product_left_right([-1|Cs], [C|Vs], Left, Right) }.
-attribute_goal_(scalar_product_leq(Cs,Vs,C)) -->
+attribute_goal_(scalar_product_leq(Cs,VMs,C)) -->
+        { pairs_keys(VMs,Vs) },
         [Left #=< Right],
         { scalar_product_left_right([-1|Cs], [C|Vs], Left, Right) }.
 attribute_goal_(pdifferent(_,_,O))      --> original_goal(O).

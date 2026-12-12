@@ -12139,6 +12139,28 @@ module Lib__xclpz : sig
           | None -> `Atom "none")
     end;;
 
+  (* xdist_upper_leq(+C, +M, +D1, -R): one step of remove_dist_upper_leq_vm/3
+     (scalar_product_leq with finite bounds, D1 = P - Inf): for C < 0 the
+     elements below Sup + D1//C go, for C > 0 those above Inf + D1//C.  R
+     is the new domain (not XDom), or `none' if nothing changes; fails if a
+     bound is not finite. *)
+  SemidetPred_4(xdist_upper_leq,c,m,d1,r)
+    (try
+       let c = ls_int ~me c and d1 = ls_int ~me d1 in
+       let xdom = ls_xdom m in
+       let vd = (match xdom with `Pair(d,_) -> d | _ -> raise Dom_fail) in
+       let int_of t = (match t with `Int z -> z | _ -> raise Dom_fail) in
+       let none = (`Atom "none" : plTerm) in
+       let res =
+         if Z.sign c < 0 then
+           let sup = int_of (ls_sup ~me xdom) in
+           (try t_remove_lt ~me (`Int (Z.add sup (Z.div d1 c))) vd with Dom_fail -> none)
+         else
+           let inf = int_of (ls_inf ~me xdom) in
+           (try t_remove_gt ~me (`Int (Z.add inf (Z.div d1 c))) vd with Dom_fail -> none) in
+       pl_unify r res ctx alt
+     with Dom_fail -> false);;
+
   SemidetPred_4(xdist_upper_lower,c,m,d12,r)
     (try
        let (d1, d2) = (match pl_deref d12 with `Pair(a,b) -> (ls_int ~me a, ls_int ~me b) | _ -> raise Dom_fail) in
