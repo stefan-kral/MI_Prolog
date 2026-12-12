@@ -11139,13 +11139,13 @@ ignore (Modules.add_library ~source:AdHoc "xclpz");;
 module Lib__xclpz : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__xclpz.preds.mlh"
-
-  end = struct
+end = struct
   DEFINE_MODULE_NAME(xclpz);;
 
-  SemidetPred_1(eq_upto_ground,x)   pl_deref x
-                                    |> function `Atom "upto_ground" -> true
-                                              | ___________________ -> false;;
+  SemidetPred_1(eq_upto_ground,x)
+    match pl_deref x with
+    | `Atom "upto_ground" -> true
+    | ___________________ -> false;;
 
   SemidetPred_1(eq_yes,x)   pl_deref x
                             |> function `Atom "yes" -> true
@@ -11177,52 +11177,69 @@ module Lib__xclpz : sig
     | `Atom "down" -> alt |> plPushAlt (plUnify a x cc) |> plUnify b x cc
     | ____________ -> alt |> plFail;;
 
-  let aux__cis_plus_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                          `Int a     , `Int b      -> Some(`Int(Z.add a b))
-                                        | `Int _     , `Atom "inf" -> Some(`Atom "inf")
-                                        | `Int _     , `Atom "sup" -> Some(`Atom "sup")
-                                        | `Atom "inf", `Int _      -> Some(`Atom "inf")
-                                        | `Atom "sup", `Int _      -> Some(`Atom "sup")
-                                        | `Atom "inf", `Atom "inf" -> Some(`Atom "inf")
-                                        | `Atom "sup", `Atom "sup" -> Some(`Atom "sup")
-                                        | ________________________ -> None;;
+  let aux__cis_plus_opt a b =
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Some(`Int(Z.add a b))
+    | `Int _     , `Atom "inf" -> Some(`Atom "inf")
+    | `Int _     , `Atom "sup" -> Some(`Atom "sup")
+    | `Atom "inf", `Int _      -> Some(`Atom "inf")
+    | `Atom "sup", `Int _      -> Some(`Atom "sup")
+    | `Atom "inf", `Atom "inf" -> Some(`Atom "inf")
+    | `Atom "sup", `Atom "sup" -> Some(`Atom "sup")
+    | ________________________ -> None;;
 
-  let aux__cis_minus_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                           `Int a     , `Int b      -> Some(`Int(Z.sub a b))
-                                         | `Int _     , `Atom "inf" -> Some(`Atom "sup")
-                                         | `Int _     , `Atom "sup" -> Some(`Atom "inf")
-                                         | `Atom "inf", `Int _      -> Some(`Atom "inf")
-                                         | `Atom "sup", `Int _      -> Some(`Atom "sup")
-                                         | `Atom "inf", `Atom "sup" -> Some(`Atom "inf")
-                                         | `Atom "sup", `Atom "inf" -> Some(`Atom "sup")
-                                         | ________________________ -> None;;
+  let aux__cis_minus_opt a b =
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Some(`Int(Z.sub a b))
+    | `Int _     , `Atom "inf" -> Some(`Atom "sup")
+    | `Int _     , `Atom "sup" -> Some(`Atom "inf")
+    | `Atom "inf", `Int _      -> Some(`Atom "inf")
+    | `Atom "sup", `Int _      -> Some(`Atom "sup")
+    | `Atom "inf", `Atom "sup" -> Some(`Atom "inf")
+    | `Atom "sup", `Atom "inf" -> Some(`Atom "sup")
+    | ________________________ -> None;;
 
-  let aux__cis_min_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                         `Int a     , `Int b      -> Some(`Int(Z.min a b))
-                                       | `Atom "inf", _
-                                       | _          , `Atom "inf" -> Some(`Atom "inf")  (* also min(inf,inf) *)
-                                       | `Atom "sup", x           -> Some(x)            (* also min(sup,sup) *)
-                                       | x          , `Atom "sup" -> Some(x)
-                                       | ________________________ -> None;;
-
-  let aux__cis_max_opt a b = match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                         `Int a     , `Int b      -> Some(`Int(Z.max a b))
-                                       | `Atom "sup", _
-                                       | _          , `Atom "sup" -> Some(`Atom "sup")  (* also max(sup,sup) *)
-                                       | `Atom "inf", x           -> Some(x)            (* also max(inf,inf) *)
-                                       | x          , `Atom "inf" -> Some(x)
-                                       | ________________________ -> None;;
+  let aux__cis_min_opt a b =
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Some(`Int(Z.min a b))
+    | `Atom "inf", _
+      | _        , `Atom "inf" -> Some(`Atom "inf")  (* eg. (inf,inf) *)
+    | `Atom "sup", x           -> Some(x)            (* eg. (sup,sup) *)
+    | x          , `Atom "sup" -> Some(x)
+    | ________________________ -> None;;
+  
+  let aux__cis_max_opt a b =
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b      -> Some(`Int(Z.max a b))
+    | `Atom "sup", _
+      | _        , `Atom "sup" -> Some(`Atom "sup")  (* eg. (sup,sup) *)
+    | `Atom "inf", x           -> Some(x)            (* eg. (inf,inf) *)
+    | x          , `Atom "inf" -> Some(x)
+    | ________________________ -> None;;
 
   let [@inline] of_opt = function None -> plTerm_NULL | Some x -> x;;
 
-  let fn__cis_plus_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_plus_opt a b);;
-  SemidetPred_3(cis_plus,a,b,x) let r = fn__cis_plus_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  let fn__cis_minus_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_minus_opt a b);;
-  SemidetPred_3(cis_minus,a,b,x) let r = fn__cis_minus_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  let fn__cis_min_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_min_opt a b);;
-  SemidetPred_3(cis_min,a,b,x) let r = fn__cis_min_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  let fn__cis_max_3_iio ~me:_ a b _ctx _alt : plTerm = of_opt (aux__cis_max_opt a b);;
-  SemidetPred_3(cis_max,a,b,x) let r = fn__cis_max_3_iio ~me a b ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let fn__cis_plus_3_iio ~me:_ a b _ctx _alt : plTerm =
+    of_opt (aux__cis_plus_opt a b);;
+  let fn__cis_minus_3_iio ~me:_ a b _ctx _alt : plTerm =
+    of_opt (aux__cis_minus_opt a b);;
+  SemidetPred_3(cis_plus,a,b,x)
+    let r = fn__cis_plus_3_iio ~me a b ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_3(cis_minus,a,b,x)
+    let r = fn__cis_minus_3_iio ~me a b ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+
+  let fn__cis_min_3_iio ~me:_ a b _ctx _alt : plTerm =
+    of_opt (aux__cis_min_opt a b);;
+  let fn__cis_max_3_iio ~me:_ a b _ctx _alt : plTerm =
+    of_opt (aux__cis_max_opt a b);;
+  SemidetPred_3(cis_min,a,b,x)
+    let r = fn__cis_min_3_iio ~me a b ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_3(cis_max,a,b,x)
+    let r = fn__cis_max_3_iio ~me a b ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
 
   SemidetPred_2(cis_gt,a,b)
     match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
@@ -11232,9 +11249,6 @@ module Lib__xclpz : sig
     | `Atom "sup", `Int _      -> true
     | `Atom "sup", `Atom "inf" -> true
     | ________________________ -> false;;
-
-(*---------------------------------------------------------------------*)
-
 
   SemidetPred_2(cis_geq,a,b)
     match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
@@ -11247,51 +11261,66 @@ module Lib__xclpz : sig
     | `Atom "inf", `Atom "inf" -> true
     | ________________________ -> false;;
 
-  SemidetPred_2(cis_geq_numeric,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                                   `Int a     , `Int b -> Z.geq a b
-                                                 | `Atom "sup", ______ -> true
-                                                 | ___________________ -> false
+  SemidetPred_2(cis_geq_numeric,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b -> Z.geq a b
+    | `Atom "sup", ______ -> true
+    | ___________________ -> false;;
 
-  SemidetPred_2(cis_gt_numeric,a,b)    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                                   `Int a     , `Int b -> Z.gt a b
-                                                 | `Atom "sup", ______ -> true
-                                                 | ___________________ -> false
+  SemidetPred_2(cis_gt_numeric,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b -> Z.gt a b
+    | `Atom "sup", ______ -> true
+    | ___________________ -> false;;
 
-  SemidetPred_2(cis_leq_numeric,a,b)   match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                                   `Int a     , `Int b -> Z.leq a b
-                                                 | `Atom "inf", ______ -> true
-                                                 | ___________________ -> false
+  SemidetPred_2(cis_leq_numeric,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b -> Z.leq a b
+    | `Atom "inf", ______ -> true
+    | ___________________ -> false;;
 
-  SemidetPred_2(cis_lt_numeric,a,b)    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-                                                   `Int a     , `Int b -> Z.lt a b
-                                                 | `Atom "inf", ______ -> true
-                                                 | ___________________ -> false
+  SemidetPred_2(cis_lt_numeric,a,b)
+    match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
+    | `Int a     , `Int b -> Z.lt a b
+    | `Atom "inf", ______ -> true
+    | ___________________ -> false;;
 
-  let aux__cis_abs_opt a = pl_deref a
-                           |> function `Int a      -> Some(`Int(Z.abs a))
-                                     | `Atom "inf" -> Some(`Atom "sup")
-                                     | `Atom "sup" -> Some(`Atom "sup")
-                                     | ___________ -> None;;
-
-  let aux__cis_uminus_opt a = pl_deref a
-                              |> function `Int a      -> Some(`Int(Z.neg a))
-                                        | `Atom "inf" -> Some(`Atom "sup")
-                                        | `Atom "sup" -> Some(`Atom "inf")
-                                        | ___________ -> None;;
-
-  let aux__cis_sign_opt a = pl_deref a
-                            |> function `Int a      -> Some(`Int(Z.of_int (Z.sign a)))
-                                      | `Atom "inf" -> Some(`Int(Z.minus_one))
-                                      | `Atom "sup" -> Some(`Int(Z.one))
+  let aux__cis_abs_opt a =
+    match pl_deref a with
+    | `Int a      -> Some(`Int(Z.abs a))
+    | `Atom "inf" -> Some(`Atom "sup")
+    | `Atom "sup" -> Some(`Atom "sup")
     | ___________ -> None;;
 
-  let fn__cis_abs_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_abs_opt a);;
-  SemidetPred_2(cis_abs,a,x) let r = fn__cis_abs_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  let fn__cis_sign_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_sign_opt a);;
-  SemidetPred_2(cis_sign,a,x) let r = fn__cis_sign_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
-  let fn__cis_uminus_2_io ~me:_ a _ctx _alt : plTerm = of_opt (aux__cis_uminus_opt a);;
-  SemidetPred_2(cis_uminus,a,x) let r = fn__cis_uminus_2_io ~me a ctx alt in r != plTerm_NULL && pl_unify x r ctx alt;;
+  let aux__cis_uminus_opt a =
+    match pl_deref a with
+    | `Int a      -> Some(`Int(Z.neg a))
+    | `Atom "inf" -> Some(`Atom "sup")
+    | `Atom "sup" -> Some(`Atom "inf")
+    | ___________ -> None;;
 
+  let aux__cis_sign_opt a =
+    match pl_deref a with
+    | `Int a      -> Some(`Int(Z.of_int (Z.sign a)))
+    | `Atom "inf" -> Some(`Int(Z.minus_one))
+    | `Atom "sup" -> Some(`Int(Z.one))
+    | ___________ -> None;;
+
+  let fn__cis_abs_2_io ~me:_ a _ctx _alt : plTerm =
+    of_opt (aux__cis_abs_opt a);;
+  let fn__cis_sign_2_io ~me:_ a _ctx _alt : plTerm =
+    of_opt (aux__cis_sign_opt a);;
+  let fn__cis_uminus_2_io ~me:_ a _ctx _alt : plTerm =
+    of_opt (aux__cis_uminus_opt a);;
+  SemidetPred_2(cis_abs,a,x)
+    let r = fn__cis_abs_2_io ~me a ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_2(cis_sign,a,x)
+    let r = fn__cis_sign_2_io ~me a ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
+  SemidetPred_2(cis_uminus,a,x)
+    let r = fn__cis_uminus_2_io ~me a ctx alt in
+    r != plTerm_NULL && pl_unify x r ctx alt;;
 
   (***)
 
@@ -12331,36 +12360,19 @@ end;;
 #include "Lib__types.mlp"
 #include "Lib__unsafe_destabilizer.mlp"
 
+#define X(__name__) \
+  prepackaged_libraries := (STRINGIFY(__name__), CONCAT(Lib__,__name__).register) :: !prepackaged_libraries;;
 
-  prepackaged_libraries := ("answer_sequences", Lib__answer_sequences.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("assoc", Lib__assoc.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("atoms", Lib__atoms.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("atts", Lib__atts.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("between", Lib__between.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("blackboard", Lib__blackboard.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("compat", Lib__compat.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("file_systems", Lib__file_systems.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("floats", Lib__floats.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("gc", Lib__gc.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("ints", Lib__ints.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("lists", Lib__lists.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("mutable", Lib__mutable.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("pairs", Lib__pairs.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("random", Lib__random.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("samsort", Lib__samsort.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("si", Lib__si.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("stars", Lib__stars.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("system", Lib__system.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("termio", Lib__termio.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("terms", Lib__terms.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("time", Lib__time.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("timeout", Lib__timeout.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("types", Lib__types.register) :: !prepackaged_libraries;;
-  prepackaged_libraries := ("unsafe_destabilizer", Lib__unsafe_destabilizer.register) :: !prepackaged_libraries;;
+    X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
+    X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(ints)
+    X(lists) X(mutable) X(pairs) X(random) X(samsort) X(si) X(stars)              
+    X(system) X(termio) X(terms) X(time) X(timeout) X(types)              
+    X(unsafe_destabilizer)
+#undef X
+    
+  (***)
 
-(***)
-
-ignore (Modules.add_library ~source:AdHoc "prolog");;
+  ignore (Modules.add_library ~source:AdHoc "prolog");;
 
 module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
   #include "MI_Pl__preds_as_sig.mlh"
