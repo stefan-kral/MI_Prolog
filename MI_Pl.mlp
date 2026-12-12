@@ -5980,12 +5980,7 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
   | #is_CompoundN, #no_CompoundN -> false
 
   | (`List(x,xs), `List(y,ys)) ->
-     let rec loop xs ys =
-       match (xs,ys) with
-       |     ([],[])     -> true
-       |  (x::xs,y::ys)  -> pl_unify_gen ~occ_chk ctx alt x y && loop xs ys
-       | (_____________) -> false in
-     loop (x::xs) (y::ys)
+     pl_unify_gen ~occ_chk ctx alt x y && pl_unify_gen_list ~occ_chk ctx alt xs ys
 
   | `Compound1(f,_),   `Compound1(g,_)
     | `Compound2(f,_,_), `Compound2(g,_,_)
@@ -6004,11 +5999,21 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
 
   | `CompoundN(_,xs), `CompoundN(_,ys) ->
      let n  = Array.length xs in
-     n = Array.length ys
-     && (let rec loop i = i >= n
-                          || (pl_unify_gen ~occ_chk ctx alt ARRAY_GET(xs,i) ARRAY_GET(ys,i)
-                              && loop (i+1)) in
-         loop 0)
+     n = Array.length ys && pl_unify_gen_arr ~occ_chk ctx alt xs ys 0 n
+
+(* the arguments / elements one by one: top-level functions, so no closure
+   is allocated per call (a local `let rec loop' capturing ctx, alt, ...
+   was: 2 % of the allocation in clpz) *)
+and pl_unify_gen_arr ~occ_chk ctx alt (xs:plTerm array) (ys:plTerm array) i n =
+  i >= n
+  || (pl_unify_gen ~occ_chk ctx alt ARRAY_GET(xs,i) ARRAY_GET(ys,i)
+      && pl_unify_gen_arr ~occ_chk ctx alt xs ys (i+1) n)
+
+and pl_unify_gen_list ~occ_chk ctx alt (xs:plTerm list) (ys:plTerm list) =
+  match xs, ys with
+  | [], [] -> true
+  | x :: xs, y :: ys -> pl_unify_gen ~occ_chk ctx alt x y && pl_unify_gen_list ~occ_chk ctx alt xs ys
+  | _ -> false
 
 (* the common cases inline, the rest out of line *)
 let [@inline always] pl_unify ?(occ_chk = !plFlag__occurs_check) (x:plTerm) (y:plTerm)
