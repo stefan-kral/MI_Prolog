@@ -2657,7 +2657,7 @@ divide(D, N, R) :- R is N // D.
 % multiples/3 constraints posted just before scalar_product_eq); failing here
 % made make_propagator/2 fall back to a non-mutable propagator that has no
 % run_propagator/3 clause, so the constraint failed.  The users
-% (coeffs_variables_const_vm/6, neq_num_vm_q/4) test nonvar(V) first.
+% (coeffs_variables_const_vm/4, neq_num_vm_q/4) test nonvar(V) first.
 var_varstate(V,V-M) :-
     (  var(V)
     -> fd_getD(V,M)
@@ -2708,14 +2708,6 @@ coeffs_variables_const([C|Cs], [V|Vs], Cs1, Vs1, I0, I) :-
     ),
     coeffs_variables_const(Cs, Vs, CRest, VRest, I1, I).
 
-coeffs_variables_const_vm([],     [],     [],  [],  I,  I).
-coeffs_variables_const_vm([C|Cs], [V-M|Vs], Cs1, Vs1, I0, I) :-
-    VM = V-M,
-    (  var(V)
-    -> Cs1 = [C|CRest], Vs1 = [VM|VRest], I1  = I0
-    ;  Cs1 =    CRest , Vs1 =     VRest , I1 is I0 + C*V
-    ),
-    coeffs_variables_const_vm(Cs, Vs, CRest, VRest, I1, I).
 
 
 %:- bb_put(sum_finite_domains,0).
@@ -2743,94 +2735,8 @@ sum_finite_domains([C|Cs], [V|Vs], Inf0,Sup0, Inf,Sup, Infs0,Infs, Sups0,Sups) :
     ),
     sum_finite_domains(Cs, Vs, Inf2,Sup2, Inf,Sup, Infs2,Infs, Sups2,Sups).
 
-sum_finite_domains_vm([],     [],       Inf ,Sup,  Inf,Sup, Infs ,Infs, Sups ,Sups).
-sum_finite_domains_vm([C|Cs], [V-M|Vs], Inf0,Sup0, Inf,Sup, Infs0,Infs, Sups0,Sups) :-
-    get_mutable_arg(2,M,XDom),          % [SK] t(_,XDom,_,_)
-    xdomain_infimum( XDom,Inf1),
-    xdomain_supremum(XDom,Sup1),
-    (  C < 0
-    -> (  Inf1 = NInf, integer(Inf1) -> Sup2 is Sup0 + C*NInf, Sups0 =      Sups2
-       ;                                Sup2 =  Sup0,          Sups0 = [C*V|Sups2]
-       ),
-       (  Sup1 = NSup, integer(Sup1) -> Inf2 is Inf0 + C*NSup, Infs0 =      Infs2
-       ;                                Inf2 =  Inf0,          Infs0 = [C*V|Infs2]
-       )
-    ;  (  Inf1 = NInf, integer(Inf1) -> Inf2 is Inf0 + C*NInf, Infs0 =      Infs2
-       ;                                Inf2 =  Inf0,          Infs0 = [C*V|Infs2]
-       ),
-       (  Sup1 = NSup, integer(Sup1) -> Sup2 is Sup0 + C*NSup, Sups0 =      Sups2
-       ;                                Sup2 =  Sup0,          Sups0 = [C*V|Sups2]
-       )
-    ),
-    sum_finite_domains_vm(Cs, Vs, Inf2,Sup2, Inf,Sup, Infs2,Infs, Sups2,Sups).
 
 
-remove_dist_upper_lower_q([], _Vs, _D1, _D2, _Q).
-remove_dist_upper_lower_q([C|Cs], [V-M|Vs], D1, D2, Q) :-
-    get_mutable(Vats,M),
-    Vats = t(_,XDom,VPs,_),
-    XDom = VD-_,
-    (  C < 0
-    -> %write(<),
-       Sup0 = Sup,
-       xdomain_supremum(XDom, Sup0),
-       integer(Sup0),
-%       domain_supremum(VD, n(Sup)),
-       L is Sup + D1//C,
-       (  domain_remove_smaller_thanX(VD, L, VD1)
-       -> %some change
-          domain_infimum(VD1, Inf0), % n(Inf)),
-          Inf0 = Inf,
-          integer(Inf0),
-          G is Inf - D2//C,
-          domain_remove_greater_than(VD1, G, VD2),
-          put_terminatingD_xdom(V,Vats,M, VD2-[], VPs, Q)
-
-       ;  % no change
-          xdomain_infimum(XDom, Inf0),
-          Inf0 = Inf,
-          integer(Inf0),
-          %domain_infimum(VD1, n(Inf)),
-          G is Inf - D2//C,
-          (  domain_remove_greater_thanX(VD, G, VD2)
-          -> %some change
-             put_terminatingD_xdom(V,Vats,M, VD2-[], VPs, Q)
-
-          ;  true % write(n),true %  no change % NOP!
-          )
-       )
-    ;  % write(>),flush_output,
-
-       xdomain_infimum(XDom, Inf0),
-       Inf0 = Inf,
-       integer(Inf),
-       G is Inf + D1//C,
-       (  ( xdomain_supremum(XDom, XSup0) -> XSup0 cis_gt G ; true ),
-          domain_remove_greater_thanX(VD, G, VD1)
-       -> % some change
-          domain_supremum(VD1, Sup0),
-          Sup0 = Sup,
-          integer(Sup),
-          L is Sup - D2//C,
-          (  Inf0 cis_lt L,
-             domain_remove_smaller_thanX(VD1,L,VD2) -> XDom2 = VD2-Sup0
-          ;                                            XDom2 = VD1-Sup0
-          ),
-          put_terminatingD_xdom(V,Vats,M, XDom2, VPs, Q)
-
-       ;  % no change
-          xdomain_supremum(XDom, Sup0),
-          Sup0 = Sup,
-          integer(Sup),
-          L is Sup - D2//C,
-          (  ( xdomain_infimum(XDom, XInf0) -> XInf0 cis_lt L ; true ),
-             domain_remove_smaller_thanX(VD, L, VD2)
-          -> put_terminatingD_xdom(V,Vats,M, VD2-Sup0, VPs, Q)
-          ;  true
-          )
-       )
-    ),
-    remove_dist_upper_lower_q(Cs, Vs, D1, D2, Q).
 
 
 remove_dist_upper_leq([], _, _).                    % [SK] do _q variant
@@ -5802,8 +5708,22 @@ run_mpropagator(pplus6(X,XatsM,Y,YatsM,Z,ZatsM), MProp, MState, Q) :-    % Z = X
     ).
 
 
+% coeffs_variables_const_vm/4, sum_finite_domains_vm/4 and the domain
+% computation of remove_dist_upper_lower_q/4 (xdist_upper_lower/4) are in
+% library(xclpz).
+remove_dist_upper_lower_q([], _VMs, _D12, _Q).
+remove_dist_upper_lower_q([C|Cs], [V-M|VMs], D12, Q) :-
+    xdist_upper_lower(C, M, D12, XDom2),
+    (  XDom2 == none
+    -> true
+    ;  get_mutable(Vats, M),
+       Vats = t(_,_,VPs,_),
+       put_terminatingD_xdom(V, Vats, M, XDom2, VPs, Q)
+    ),
+    remove_dist_upper_lower_q(Cs, VMs, D12, Q).
+
 run_mpropagator(scalar_product_eq(Cs0,VMs0,P0), MProp, MState, Q) :-
-    coeffs_variables_const_vm(Cs0, VMs0, Cs, VMs, 0, I),
+    coeffs_variables_const_vm(Cs0, VMs0, Cs-VMs, I),      % library(xclpz)
     P is P0 - I,
     (   VMs = [] -> P =:= 0, kill(MState)
     ;   VMs = [V-M], Cs = [C] -> %write(.),
@@ -5827,7 +5747,7 @@ run_mpropagator(scalar_product_eq(Cs0,VMs0,P0), MProp, MState, Q) :-
     ;   P =:= 0, Cs == [ 1, 1,-1] -> kill(MState), VMs = [A-_,B-_,C-_], A + B #= C
     ;   P =:= 0, Cs == [ 1,-1, 1] -> kill(MState), VMs = [A-_,B-_,C-_], A + C #= B
     ;   P =:= 0, Cs == [-1, 1, 1] -> kill(MState), VMs = [A-_,B-_,C-_], B + C #= A
-    ;   sum_finite_domains_vm(Cs, VMs, 0,0, Inf,Sup, Infs,[], Sups,[]),
+    ;   sum_finite_domains_vm(Cs, VMs, Inf-Sup, Infs-Sups),  % library(xclpz)
         D1 is P - Inf,
         D2 is Sup - P,
 %        disable_queue,
@@ -5835,7 +5755,7 @@ run_mpropagator(scalar_product_eq(Cs0,VMs0,P0), MProp, MState, Q) :-
         (  Infs == [], Sups == []
         -> Inf =< P, P =< Sup,
            %            write({Inf-Sup-P}),between(Inf, Sup, P),
-           remove_dist_upper_lower_q(Cs, VMs, D1, D2, Q)
+           remove_dist_upper_lower_q(Cs, VMs, D1-D2, Q)
         ;  Sups = [] -> P =< Sup, remove_dist_lower(Infs, D2)
         ;  Infs = [] -> Inf =< P, remove_dist_upper(Sups, D1)
         ;  ( Sups = [_] -> remove_lower(Sups, D2) ; true ),

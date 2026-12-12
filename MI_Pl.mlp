@@ -11895,6 +11895,157 @@ module Lib__xclpz : sig
      | r when r == plTerm_NULL -> false
      | r -> pl_unify gs r ctx alt);;
 
+  (* ---- linear sums (scalar_product_eq) ----------------------------------
+     The variables of a sum come as V-M, M the mutable of V's clpz
+     attribute: t(LeftRightSpread, XDom, Ps, Q), XDom = Dom-Cache. *)
+
+  let ls_items ~me (t : plTerm) : plTerm list =
+    let rec go acc t = match pl_deref t with
+      | `Nil () -> Stdlib.List.rev acc
+      | `Cons(x,tl) -> go (x :: acc) tl
+      | `List(x,xs) -> Stdlib.List.rev_append acc (x :: xs)
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | _ -> raise Dom_fail in
+    go [] t;;
+
+  let ls_list (xs : plTerm list) : plTerm =
+    Stdlib.List.fold_right (fun x r -> pl_Cons x r) xs (plNIL :> plTerm);;
+
+  let ls_int ~me (t : plTerm) : Z.t =
+    match pl_deref t with
+    | `Int z -> z
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> raise Dom_fail;;
+
+  (* the XDom of mutable M *)
+  let ls_xdom (m : plTerm) : plTerm =
+    match pl_deref m with
+    | `Mut r -> (match pl_deref r.m_dat with
+                 | #is_compound as c -> let a = args_of_compound c in
+                                        if Stdlib.Array.length a = 4 then pl_deref a.(1) else raise Dom_fail
+                 | _ -> raise Dom_fail)
+    | _ -> raise Dom_fail;;
+
+  (* infimum and supremum of XDom (supremum through the cache) *)
+  let ls_inf ~me (xdom : plTerm) : plTerm =
+    match xdom with
+    | `Pair(dom,_) -> (match aux__domain_infimum_opt ~me dom with Some x -> pl_deref x | None -> plTerm_NULL)
+    | _ -> raise Dom_fail;;
+  let ls_sup ~me (xdom : plTerm) : plTerm =
+    match xdom with
+    | `Pair(dom,cache) -> aux__xdom_sup ~me xdom dom cache
+    | _ -> raise Dom_fail;;
+
+  (* coeffs_variables_const_vm(+Cs0, +VMs0, -Cs-VMs, -I): the pairs C, V-M
+     with V unbound, and I = sum of C*V over the bound V.  If all V are
+     unbound, Cs and VMs are Cs0 and VMs0 themselves. *)
+  SemidetPred_4(coeffs_variables_const_vm,cs0,vms0,csvms,i)
+    (try
+       let cs = ls_items ~me cs0 and vms = ls_items ~me vms0 in
+       let rec go cs vms acc_c acc_v sum all_free =
+         match cs, vms with
+         | [], [] -> (Stdlib.List.rev acc_c, Stdlib.List.rev acc_v, sum, all_free)
+         | c :: cs', vm :: vms' ->
+            (match pl_deref vm with
+             | `Pair(v,_) ->
+                (match pl_deref v with
+                 | #is_var -> go cs' vms' (c :: acc_c) (vm :: acc_v) sum all_free
+                 | `Int x -> go cs' vms' acc_c acc_v (Z.add sum (Z.mul (ls_int ~me c) x)) false
+                 | _ -> raise Dom_fail)
+             | _ -> raise Dom_fail)
+         | _ -> raise Dom_fail in
+       let (cs1, vms1, sum, all_free) = go cs vms [] [] Z.zero true in
+       let r = if all_free then `Pair(pl_deref cs0, pl_deref vms0)
+               else `Pair(ls_list cs1, ls_list vms1) in
+       pl_unify csvms r ctx alt && pl_unify i (`Int sum) ctx alt
+     with Dom_fail -> false);;
+
+  (* sum_finite_domains_vm(+Cs, +VMs, -Inf-Sup, -Infs-Sups): Inf (Sup) is the
+     sum of C*inf (C*sup, swapped for C < 0) over the finite bounds;
+     Infs (Sups) are the C*V whose bound for it is infinite. *)
+  SemidetPred_4(sum_finite_domains_vm,cs0,vms0,infsup,infssups)
+    (try
+       let cs = ls_items ~me cs0 and vms = ls_items ~me vms0 in
+       let inf = ref Z.zero and sup = ref Z.zero and infs = ref [] and sups = ref [] in
+       Stdlib.List.iter2 (fun c vm ->
+           let cz = ls_int ~me c in
+           let (v, m) = (match pl_deref vm with `Pair(v,m) -> (v,m) | _ -> raise Dom_fail) in
+           let xdom = ls_xdom m in
+           let i1 = ls_inf ~me xdom and s1 = ls_sup ~me xdom in
+           if i1 == plTerm_NULL || s1 == plTerm_NULL then raise Dom_fail;   (* empty *)
+           let term () : plTerm = `Compound2("*", c, v) in
+           let (lo, hi) = if Z.sign cz < 0 then (s1, i1) else (i1, s1) in
+           (match lo with `Int n -> inf := Z.add !inf (Z.mul cz n) | _ -> infs := term () :: !infs);
+           (match hi with `Int n -> sup := Z.add !sup (Z.mul cz n) | _ -> sups := term () :: !sups))
+         cs vms;
+       pl_unify infsup (`Pair(`Int !inf, `Int !sup)) ctx alt
+       && pl_unify infssups (`Pair(ls_list (Stdlib.List.rev !infs), ls_list (Stdlib.List.rev !sups))) ctx alt
+     with Dom_fail | Invalid_argument _ -> false);;
+
+  (* xdist_upper_lower(+C, +M, +D1-D2, -R): one step of
+     remove_dist_upper_lower_q/5 (scalar_product_eq with finite bounds,
+     D1 = P - Inf, D2 = Sup - P) for the variable with mutable M and
+     coefficient C.  R is the new XDom, or `none' if nothing changes;
+     fails if the domain becomes empty (or a bound is not finite). *)
+  let ls_dist ~me (c : Z.t) (m : plTerm) (d1 : Z.t) (d2 : Z.t) : plTerm =
+    let xdom = ls_xdom m in
+    let vd = (match xdom with `Pair(d,_) -> d | _ -> raise Dom_fail) in
+    let ivs = dom_ivs ~me vd in
+    let int_of t = (match t with `Int z -> z | _ -> raise Dom_fail) in
+    let some_change f = (try Some (f ()) with Dom_fail -> None) in
+    let inf_of ivs = (match ivs with (`Int l, _) :: _ -> l | _ -> raise Dom_fail) in
+    let sup_of ivs = (match Stdlib.List.rev ivs with (_, `Int u) :: _ -> u | _ -> raise Dom_fail) in
+    let xdom2 ivs = (`Pair(dom_of_ivs ivs, (plNIL :> plTerm)) : plTerm) in
+    let xdom2s ivs s = (`Pair(dom_of_ivs ivs, `Int s) : plTerm) in
+    if Z.sign c < 0 then begin
+      let sup = int_of (ls_sup ~me xdom) in
+      let l = Z.add sup (Z.div d1 c) in
+      match some_change (fun () -> ivs_remove_lt (`Int l) ivs) with
+      | Some ivs1 ->
+         let inf = inf_of ivs1 in
+         let g = Z.sub inf (Z.div d2 c) in
+         let ivs2 = (try ivs_remove_gt (`Int g) ivs1 with Dom_fail -> ivs1) in
+         xdom2 ivs2
+      | None ->
+         let inf = int_of (ls_inf ~me xdom) in
+         let g = Z.sub inf (Z.div d2 c) in
+         (match some_change (fun () -> ivs_remove_gt (`Int g) ivs) with
+          | Some ivs2 -> xdom2 ivs2
+          | None -> `Atom "none")
+    end else begin
+      let inf = int_of (ls_inf ~me xdom) in
+      let g = Z.add inf (Z.div d1 c) in
+      let sup_gt_g = (match ls_sup ~me xdom with
+                      | x when x == plTerm_NULL -> true
+                      | `Int s -> Z.gt s g
+                      | `Atom "sup" -> true
+                      | _ -> false) in
+      match (if sup_gt_g then some_change (fun () -> ivs_remove_gt (`Int g) ivs) else None) with
+      | Some ivs1 ->
+         let sup = sup_of ivs1 in
+         let l = Z.sub sup (Z.div d2 c) in
+         (match (if Z.lt inf l then some_change (fun () -> ivs_remove_lt (`Int l) ivs1) else None) with
+          | Some ivs2 -> xdom2s ivs2 sup
+          | None -> xdom2s ivs1 sup)
+      | None ->
+         let sup = int_of (ls_sup ~me xdom) in
+         let l = Z.sub sup (Z.div d2 c) in
+         let inf_lt_l = (match ls_inf ~me xdom with
+                         | x when x == plTerm_NULL -> true
+                         | `Int i -> Z.lt i l
+                         | `Atom "inf" -> true
+                         | _ -> false) in
+         (match (if inf_lt_l then some_change (fun () -> ivs_remove_lt (`Int l) ivs) else None) with
+          | Some ivs2 -> xdom2s ivs2 sup
+          | None -> `Atom "none")
+    end;;
+
+  SemidetPred_4(xdist_upper_lower,c,m,d12,r)
+    (try
+       let (d1, d2) = (match pl_deref d12 with `Pair(a,b) -> (ls_int ~me a, ls_int ~me b) | _ -> raise Dom_fail) in
+       pl_unify r (ls_dist ~me (ls_int ~me c) m d1 d2) ctx alt
+     with Dom_fail -> false);;
+
   let fn__xdomain_fininf_2_io ~me xdom0 ctx alt : plTerm =
     match fn__xdomain_infimum_2_io ~me xdom0 ctx alt with
     | `Int _ as i -> i
