@@ -12308,6 +12308,61 @@ end = struct
 
   let tp_run f = try f (); true with Tp_fallback -> false
 
+  (* queue_next(+Q, -Kind, -X, -P): the next step of do_queue/1 --
+       Kind = goals: X = the pending goals (the goal stack is emptied);
+       else the next propagator P = propagatr(MProp, MState) not dead, from
+       the fast, then the slow stack, its state set to free (as
+       activate_propagator/2):
+       Kind = mprop: X = the propagator stored in mutable MProp;
+       Kind = prop:  X = MProp;
+       Kind = other: X = a popped element activate_propagator/2 is to
+       handle itself (no propagatr/2, a state no mutable, MProp unbound);
+       Kind = fallback: Q is no queue of mutables, do_queue_pl/1 runs.
+     Fails if the queue is empty. *)
+  let qn_goals : plTerm = `Atom "goals" and qn_mprop : plTerm = `Atom "mprop"
+  and qn_prop : plTerm = `Atom "prop" and qn_other : plTerm = `Atom "other"
+  let qn_free : plTerm = `Atom "free" and qn_fallback : plTerm = `Atom "fallback"
+
+  let queue_next ~alt (q : plTerm) : (plTerm * plTerm * plTerm) option =
+    match pl_deref q with
+    | `CompoundN("queue",[|g;f;sl;_|]) ->
+       let mut t = match pl_deref t with `Mut m -> m | _ -> raise Tp_fallback in
+       let gm = mut g in
+       (match pl_deref gm.m_dat with
+        | `Nil () ->
+           let rec pop (st : plTerm plMutable) =
+             match pl_deref st.m_dat with
+             | #is_CONS as c ->
+                let (hd, tl) = args_of_CONS c in
+                tp_update st (pl_deref tl) alt;
+                (match pl_deref hd with
+                 | `Compound2("propagatr", mprop, mstate) as p ->
+                    (match pl_deref mstate with
+                     | `Mut ms ->
+                        (match pl_deref ms.m_dat with
+                         | `Atom "dead" -> pop st
+                         | _ ->
+                            (match pl_deref mprop with
+                             | `Mut m -> tp_update ms qn_free alt; Some (qn_mprop, pl_deref m.m_dat, (p :> plTerm))
+                             | #is_var -> Some (qn_other, (p :> plTerm), (p :> plTerm))
+                             | x -> tp_update ms qn_free alt; Some (qn_prop, x, (p :> plTerm))))
+                     | _ -> Some (qn_other, (p :> plTerm), (p :> plTerm)))
+                 | x -> Some (qn_other, x, x))
+             | _ -> None in
+           (match pop (mut f) with
+            | Some _ as r -> r
+            | None -> pop (mut sl))
+        | goals ->
+           tp_update gm (plNIL :> plTerm) alt;
+           Some (qn_goals, goals, goals))
+    | _ -> raise Tp_fallback
+
+  SemidetPred_4(queue_next,q,k,x,p)
+    match queue_next ~alt q with
+    | Some (kk, xx, pp) -> pl_unify k kk ctx alt && pl_unify x xx ctx alt && pl_unify p pp ctx alt
+    | None -> false
+    | exception Tp_fallback -> pl_unify k qn_fallback ctx alt;;
+
   (* trigger_props_list(+Ps, +Q): trigger_props_/2 *)
   SemidetPred_2(trigger_props_list,ps,q)
     tp_run (fun () -> tp_list (tp_queue q) alt ps);;

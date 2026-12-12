@@ -4902,18 +4902,43 @@ maplist__call([G|Gs]) :-
 % TBD: make queue as compound term that indicates the first non-empty queue part
 % TBD: measure impact on performance
 
+% [SK] queue_next/4 (library(xclpz)) takes the next step: the pending
+% goals, or the next propagator not dead (popped, its state set to free,
+% its stored propagator fetched) -- as do_queue_pl/1 and
+% activate_propagator/2 below.
 do_queue(Q) :-
+    (  queue_next(Q, Kind, X, P)
+    -> do_queue_(Kind, X, P, Q)
+    ;  true
+    ).
+
+do_queue_(goals, Goals, _, Q) :-
+    maplist__call(Goals),
+    do_queue(Q).
+do_queue_(mprop, Prop, propagatr(MProp,MState), Q) :-
+    run_mpropagator(Prop, MProp, MState, Q),
+    do_queue(Q).
+do_queue_(prop, Prop, propagatr(_,MState), Q) :-
+    run_propagator(Prop, MState, Q),
+    do_queue(Q).
+do_queue_(other, Propagator, _, Q) :-
+    activate_propagator(Propagator, Q),
+    do_queue(Q).
+do_queue_(fallback, _, _, Q) :-
+    do_queue_pl(Q).
+
+do_queue_pl(Q) :-
 %    Q = queue(Q_goals,Q_fast,Q_slow,_Q_status),
     (% get_mutable(disabled,Q_status) -> true
        arg(1,Q,Q_goals),
-       get_mutable(Goals,Q_goals), Goals \== [] -> update_mutable([],Q_goals), maplist__call(Goals), do_queue(Q)
-%    ;  queue_get(Goal,Q_goals)        -> ( Goal = (X=Y) -> X=Y ; call(Goal) ), do_queue(Q)
+       get_mutable(Goals,Q_goals), Goals \== [] -> update_mutable([],Q_goals), maplist__call(Goals), do_queue_pl(Q)
+%    ;  queue_get(Goal,Q_goals)        -> ( Goal = (X=Y) -> X=Y ; call(Goal) ), do_queue_pl(Q)
     ;  arg(2,Q,Q_fast),
-       pop_mutable(Fast,Q_fast)                 -> activate_propagator(Fast,Q), do_queue(Q)
+       pop_mutable(Fast,Q_fast)                 -> activate_propagator(Fast,Q), do_queue_pl(Q)
     ;  arg(3,Q,Q_slow),
-       pop_mutable(Slow,Q_slow)                 -> activate_propagator(Slow,Q), do_queue(Q)
-%    ;  queue_get(Fast,Q_fast)         -> activate_propagator(Fast,Q), do_queue(Q)
-%    ;  queue_get(Slow,Q_slow)         -> activate_propagator(Slow,Q), do_queue(Q)
+       pop_mutable(Slow,Q_slow)                 -> activate_propagator(Slow,Q), do_queue_pl(Q)
+%    ;  queue_get(Fast,Q_fast)         -> activate_propagator(Fast,Q), do_queue_pl(Q)
+%    ;  queue_get(Slow,Q_slow)         -> activate_propagator(Slow,Q), do_queue_pl(Q)
     ;  true
     ).
 
