@@ -1016,11 +1016,28 @@ and value_ite ~(seen:int list) x y z : int list option =
 
 (* the goals of a body (generated with ~tail) that compute outputs, see
    fplan; `seen': the variables known before the body (head, guard) *)
+let rec icode_count id = function
+  | I_True | I_False | I_Cut -> 0
+  | I_NotProvable x -> icode_count id x
+  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_count id x + icode_count id y
+  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_count id x + icode_count id y + icode_count id z
+  | I_Call(_,c) -> count_var id 0 (c :> plTerm)
+
+(* The plans of the body and -- recursively -- of the Then and Else branches
+   of its if-then-elses (not of their conditions, nor of the branches of a
+   value_ite): there a variable may be computed directly only if all its
+   occurrences in the clause lie in that branch, so no other path and
+   nothing after the if-then-else refers to it.  (A Then branch sees the
+   variables of the condition, an Else branch those, too -- conservatively.) *)
 let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
+  let whole = icode and plans = ref [] in
+  let rec plan_seq ~seen ~tail ~branch icode =
   let rec spine = function I_And(x,y) -> spine x @ spine y | i -> [i] in
+  let confined ids = branch == whole
+                     || Stdlib.List.for_all (fun v -> icode_count v whole = icode_count v branch) ids in
   let goals = spine icode in
   let last = Stdlib.List.length goals - 1 in
-  let seen = ref seen and plans = ref [] in
+  let seen = ref seen in
   Stdlib.List.iteri (fun i goal ->
       (match goal with
        | I_Call(sm, c) ->
@@ -1060,13 +1077,20 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                    else None in
                  Stdlib.List.find_map fits (Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)))
               | _ -> None in
-          (match plan with Some p -> plans := (Obj.repr c, p) :: !plans | None -> ())
+          (match plan with Some p when confined p.fp_direct -> plans := (Obj.repr c, p) :: !plans | _ -> ())
        | I_IfThenElse(x,y,z) ->
           (match value_ite ~seen:!seen x y z with
-           | Some vs -> plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false }) :: !plans
-           | None -> ())
+           | Some vs when confined vs ->
+              plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false }) :: !plans
+           | _ -> if !plFlag__jit_branch_outputs then begin
+                    let tail = tail && i = last and seen = icode_vars !seen x in
+                    plan_seq ~seen ~tail ~branch:y y;
+                    plan_seq ~seen ~tail ~branch:z z end)
+       | I_IfThen(x,y) when !plFlag__jit_branch_outputs ->
+          plan_seq ~seen:(icode_vars !seen x) ~tail:(tail && i = last) ~branch:y y
        | _ -> ());
-      seen := icode_vars !seen goal) goals;
+      seen := icode_vars !seen goal) goals in
+  plan_seq ~seen ~tail ~branch:whole icode;
   !plans
 
 let direct_vars plans = Stdlib.List.concat_map (fun (_,p) -> p.fp_direct) plans
@@ -1838,9 +1862,11 @@ and call g ~var ~tail sm (c:is_callable) k =
      let unifs = Stdlib.List.filter_map (fun (j,n,u) -> if u then Some (j,n) else None) names in
      let rest = if unifs = [] then k ^ " alt" else
          with_k g k (fun k ->
+             (* the occurs-check exemptions of the goal (see skip_wrap)
+                hold for these unifications, too: the same terms *)
              Printf.sprintf "(if %s then %s else plFail alt)"
-               (Stdlib.String.concat " && " (Stdlib.List.map (fun (j,n) ->
-                    Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(j)) n) unifs))
+               (skip_wrap g ~var c ("(" ^ Stdlib.String.concat " && " (Stdlib.List.map (fun (j,n) ->
+                    Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(j)) n) unifs) ^ ")"))
                (then_flushed k)) in
      let why = Printf.sprintf "outputs: %s"
                  (Stdlib.String.concat ", " (Stdlib.List.map (fun (j,_,u) ->
