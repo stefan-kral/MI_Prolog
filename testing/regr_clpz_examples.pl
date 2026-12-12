@@ -16,6 +16,7 @@
 :- ensure_loaded('testing/clpz_examples/magic_hexagon.pl').
 :- ensure_loaded('testing/clpz_examples/knight_tour.pl').
 :- ensure_loaded('testing/clpz_examples/tasks.pl').
+:- ensure_loaded('testing/clpz_examples/assign.pl').
 
 % n_factorial/2: all directions
 :- n_factorial(47, F), F == 258623241511168180642964355153611979969197632389120000000000.
@@ -76,3 +77,8 @@
    L == [[0,0,4,3]-6, [0,2,0,3]-6, [3,0,4,0]-6].
 :- once((tasks(Ts, Starts, End), labeling([min(End)], Starts))),
    Ts = [task(0,3,3,1,_), task(0,4,4,1,_), task(4,2,6,1,_), task(3,3,6,1,_)].
+
+% assign (element/3, all_different/1, sum/3, labeling with min/1); costs
+% as with SWI clpfd
+:- cost_matrix(6, Rows), once(assign(Rows, Ts, Total)), Total == 111, Ts == [4,6,2,5,3,1].
+:- cost_matrix(8, Rows), once(assign(Rows, _, Total)), Total == 154.

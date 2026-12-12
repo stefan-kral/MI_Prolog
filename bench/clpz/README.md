@@ -6,7 +6,7 @@
 
 | File | Content |
 |---|---|
-| `examples_bench.pl` | Workloads built from the triska/clpz example programs in `testing/clpz_examples/`. Every workload checks its answer. |
+| `examples_bench.pl` | Workloads built from the example programs in `testing/clpz_examples/` (triska/clpz, plus `assign.pl`). Every workload checks its answer. |
 | `clpzb.pl` | Micro benchmark: queens ff N=40..80, all 352 9-queens, SEND+MORE ×200, sudoku ×5. It has its own `queens`/`puzzle`/`sudoku` and so runs in its own process. |
 | `run.sh` | Runs each benchmark once per mode, each in its own process, and prints a table. |
 
@@ -63,6 +63,20 @@ The old `/tmp/cw/clpzb.txt` (2026-12-05) showed much lower times, for example
 214 ms for queens_ff. Those were not reproducible: a build of the 2026-12-05
 code (01a7fcd) gives the same times as the code of 2026-12-11 before these
 changes. So there was no regression.
+
+## assign (element/3)
+
+`assign10` and `assign12` (added 2026-12-12) solve the assignment problem of
+`testing/clpz_examples/assign.pl` (N = 10, 12: `element/3`,
+`all_different/1`, `sum/3`, `labeling([ff, min(Total)])`) and check the
+optimal cost.  The program loads `library(clpz)`, `library(lists)` and
+`library(time)`; SWI gets `library(clpfd)` through the shim, as the other
+examples.  `compare.sh examples`, one run each (ms):
+
+| | mi | mijit | swi | scryer |
+|---|---:|---:|---:|---:|
+| assign10 | 202 | 115 | 203 | 1311 |
+| assign12 | 814 | 386 | 729 | 4959 |
 
 ## Known issue
 
