@@ -12243,6 +12243,121 @@ end = struct
   SemidetPred_1(circuit_scc1,ss)
     (try circuit_scc1 ~me ss with Dom_fail -> false);;
 
+  (* ---- triggering propagators -------------------------------------------
+     trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
+     propagator propagatr(MProp, MState) whose state is `free' becomes
+     `queued' and is pushed on the slow (global constraints) or fast stack
+     of the queue queue(Goals, Fast, Slow, Aux) -- in the same order, with
+     the same (trailed) mutable updates as update_mutable/2, push_mutable/2.
+     Anything unexpected raises Tp_fallback: the Prolog version
+     (trigger_props*_pl) then runs (again: triggering is idempotent). *)
+  exception Tp_fallback
+
+  let tp_queued : plTerm = `Atom "queued"
+
+  (* as Lib__mutable.aux__update_mutable *)
+  let tp_update (m : plTerm plMutable) (v : plTerm) (alt : pl_alt) =
+    if m.m_alt_time != alt then begin
+      entrail_mutable (Obj.repr m) m.m_time (Obj.repr m.m_alt_time) (Obj.repr m.m_dat);
+      m.m_time <- !plOnlyTrailLT;
+      m.m_alt_time <- alt
+    end;
+    m.m_dat <- v
+
+  let tp_global_constraint (p : plTerm) = match p with
+    | `Compound1("pdistinct",_) | `Compound2("pnvalue",_,_)
+    | `Compound2("pgcc_single",_,_) | `CompoundN("pgcc",[|_;_;_|]) -> true
+    | _ -> false
+
+  let tp_queue (q : plTerm) : plTerm plMutable * plTerm plMutable =
+    match pl_deref q with
+    | `CompoundN("queue",[|_;f;s;_|]) ->
+       (match pl_deref f, pl_deref s with
+        | `Mut f, `Mut s -> (f, s)
+        | _ -> raise Tp_fallback)
+    | _ -> raise Tp_fallback
+
+  let tp_one ((fast, slow) : plTerm plMutable * plTerm plMutable) alt (p : plTerm) =
+    match pl_deref p with
+    | `Compound2("propagatr", mprop, mstate) as prop ->
+       (match pl_deref mstate with
+        | `Mut ms ->
+           (match pl_deref ms.m_dat with
+            | `Atom "free" ->
+               tp_update ms tp_queued alt;
+               let pr = match pl_deref mprop with `Mut m -> pl_deref m.m_dat | x -> x in
+               let st = if tp_global_constraint pr then slow else fast in
+               tp_update st (`Cons((prop :> plTerm), st.m_dat)) alt
+            | _ -> ())
+        | _ -> raise Tp_fallback)
+    | _ -> raise Tp_fallback
+
+  let rec tp_list qs alt (l : plTerm) =
+    match pl_deref l with
+    | `Nil () -> ()
+    | `Cons(x, t) -> tp_one qs alt x; tp_list qs alt t
+    | `List(x, xs) -> tp_one qs alt x; Stdlib.List.iter (tp_one qs alt) xs
+    | _ -> raise Tp_fallback
+
+  (* fd_props(Gs, Bs, Os) *)
+  let tp_props (ps : plTerm) = match pl_deref ps with
+    | `CompoundN("fd_props",[|gs;bs;os|]) -> (gs, bs, os)
+    | _ -> raise Tp_fallback
+
+  let tp_is_nil (l : plTerm) = match pl_deref l with `Nil () -> true | _ -> false
+
+  let tp_run f = try f (); true with Tp_fallback -> false
+
+  (* trigger_props_list(+Ps, +Q): trigger_props_/2 *)
+  SemidetPred_2(trigger_props_list,ps,q)
+    tp_run (fun () -> tp_list (tp_queue q) alt ps);;
+
+  (* trigger_props_all(+FdProps, +Q): Os, Bs, Gs *)
+  SemidetPred_2(trigger_props_all,ps,q)
+    tp_run (fun () -> let qs = tp_queue q and (gs, bs, os) = tp_props ps in
+                      tp_list qs alt os; tp_list qs alt bs; tp_list qs alt gs);;
+
+  (* trigger_props_ob(+FdProps, +Q): Os, Bs *)
+  SemidetPred_2(trigger_props_ob,ps,q)
+    tp_run (fun () -> let qs = tp_queue q and (_, bs, os) = tp_props ps in
+                      tp_list qs alt os; tp_list qs alt bs);;
+
+  (* trigger_props_dom(+FdProps, +D0, +D, +Q): Os; Bs if the bounds of the
+     domain changed (trigger_props/5, the variable unbound) *)
+  SemidetPred_4(trigger_props_dom,ps,d0,d,q)
+    tp_run (fun () ->
+        let qs = tp_queue q and (_, bs, os) = tp_props ps in
+        tp_list qs alt os;
+        if not (tp_is_nil bs) then begin
+          let i0 = fn__domain_infimum_2_io ~me d0 ctx alt in
+          let i  = if i0 == plTerm_NULL then plTerm_NULL else fn__domain_infimum_2_io ~me d ctx alt in
+          if i != plTerm_NULL && not (plIdenticalTo i i0) then tp_list qs alt bs
+          else begin
+            let s0 = fn__domain_supremum_2_io ~me d0 ctx alt in
+            let s  = if s0 == plTerm_NULL then plTerm_NULL else fn__domain_supremum_2_io ~me d ctx alt in
+            if not (s != plTerm_NULL && plIdenticalTo s s0) then tp_list qs alt bs
+          end
+        end);;
+
+  (* trigger_props_xdom(+FdProps, +XD0, +XD, +Q): the same on XDoms
+     (trigger_props_xdom/5, the variable unbound) *)
+  SemidetPred_4(trigger_props_xdom_,ps,xd0,xd,q)
+    tp_run (fun () ->
+        let qs = tp_queue q and (_, bs, os) = tp_props ps in
+        tp_list qs alt os;
+        if not (tp_is_nil bs) then begin
+          let i0 = fn__xdomain_infimum_2_io ~me xd0 ctx alt in
+          let i  = fn__xdomain_infimum_2_io ~me xd ctx alt in
+          if i0 == plTerm_NULL || i == plTerm_NULL then raise Tp_fallback;
+          if not (plIdenticalTo i i0) then tp_list qs alt bs
+          else begin
+            let s0 = fn__xdomain_supremum_2_io ~me xd0 ctx alt in
+            let s  = fn__xdomain_supremum_2_io ~me xd ctx alt in
+            if s0 == plTerm_NULL || s == plTerm_NULL then raise Tp_fallback;
+            if not (plIdenticalTo s s0) then tp_list qs alt bs
+          end
+        end);;
+
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
        Bs = [b(SMin,SMax,DMin,EMin,CMin,CMax), ...]: the current bounds of

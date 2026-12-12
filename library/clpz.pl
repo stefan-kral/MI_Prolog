@@ -4726,59 +4726,91 @@ make_propagator(Prop, propagatr(MProp,S)) :-
 
 propagator_state(propagatr(_,S),S).
 
-trigger_props_xdom(fd_props(Gs,Bs,Os), X, XD0, XD, Q) :-
-    trigger_props_(Os, Q),
+% [SK] Triggering runs in OCaml (library(xclpz): trigger_props_list/2,
+% trigger_props_all/2, trigger_props_ob/2, trigger_props_dom/4,
+% trigger_props_xdom_/4): the same pushes in the same order, without
+% Prolog.  They fail on anything unexpected; the Prolog versions
+% (*_pl, kept below) then run -- triggering is idempotent.
+trigger_props_xdom(Ps, X, XD0, XD, Q) :-
     (  nonvar(X)
-    -> trigger_props_(Bs, Q),
-       trigger_props_(Gs, Q)
+    -> (  trigger_props_all(Ps, Q) -> true ; trigger_props_xdom_pl(Ps, X, XD0, XD, Q) )
+    ;  trigger_props_xdom_(Ps, XD0, XD, Q) -> true
+    ;  trigger_props_xdom_pl(Ps, X, XD0, XD, Q)
+    ).
+
+trigger_props(Ps, X, D0, D, Q) :-
+    (  nonvar(X)
+    -> (  trigger_props_all(Ps, Q) -> true ; trigger_props_pl(Ps, X, D0, D, Q) )
+    ;  trigger_props_dom(Ps, D0, D, Q) -> true
+    ;  trigger_props_pl(Ps, X, D0, D, Q)
+    ).
+
+trigger_props(Ps, X, Q) :-
+    (  nonvar(X)
+    -> (  trigger_props_all(Ps, Q) -> true ; trigger_props_pl(Ps, X, Q) )
+    ;  trigger_props_ob(Ps, Q) -> true
+    ;  trigger_props_pl(Ps, X, Q)
+    ).
+
+trigger_props(Ps, Q) :-
+    (  trigger_props_all(Ps, Q) -> true ; trigger_props_pl(Ps, Q) ).
+
+trigger_props_(Ps, Q) :-
+    (  trigger_props_list(Ps, Q) -> true ; trigger_props_pl_(Ps, Q) ).
+
+trigger_props_xdom_pl(fd_props(Gs,Bs,Os), X, XD0, XD, Q) :-
+    trigger_props_pl_(Os, Q),
+    (  nonvar(X)
+    -> trigger_props_pl_(Bs, Q),
+       trigger_props_pl_(Gs, Q)
     ;  Bs == []
     -> true
     ;  xdomain_infimum(XD0, I0),
        xdomain_infimum(XD,  I),
        (  I \== I0
-       -> trigger_props_(Bs, Q)
+       -> trigger_props_pl_(Bs, Q)
        ;  xdomain_supremum(XD0, S0),
           xdomain_supremum(XD,  S),
           (  S \== S0
-          -> trigger_props_(Bs, Q)
+          -> trigger_props_pl_(Bs, Q)
           ;  true
           )
        )
     ).
 
 
-trigger_props(fd_props(Gs,Bs,Os), X, D0, D, Q) :-
-    trigger_props_(Os, Q),
+trigger_props_pl(fd_props(Gs,Bs,Os), X, D0, D, Q) :-
+    trigger_props_pl_(Os, Q),
     (  nonvar(X)
-    -> trigger_props_(Bs, Q),
-       trigger_props_(Gs, Q)
+    -> trigger_props_pl_(Bs, Q),
+       trigger_props_pl_(Gs, Q)
     ;  Bs == []
     -> true
     ;  domain_infimum(D0, I0),
        domain_infimum(D,  I),
        I \== I0
-    -> trigger_props_(Bs, Q)
+    -> trigger_props_pl_(Bs, Q)
     ;  domain_supremum(D0, S),
        domain_supremum(D , S)
     -> true
-    ;  trigger_props_(Bs, Q)
+    ;  trigger_props_pl_(Bs, Q)
     ).
 
-trigger_props(fd_props(Gs,Bs,Os), X, Q) :-
-        trigger_props_(Os,Q),
-        trigger_props_(Bs,Q),
+trigger_props_pl(fd_props(Gs,Bs,Os), X, Q) :-
+        trigger_props_pl_(Os,Q),
+        trigger_props_pl_(Bs,Q),
         (  nonvar(X)
-        -> trigger_props_(Gs,Q)
+        -> trigger_props_pl_(Gs,Q)
         ;  true
         ).
 
-trigger_props(fd_props(Gs,Bs,Os), Q) :-
-        trigger_props_(Os,Q),
-        trigger_props_(Bs,Q),
-        trigger_props_(Gs,Q).
+trigger_props_pl(fd_props(Gs,Bs,Os), Q) :-
+        trigger_props_pl_(Os,Q),
+        trigger_props_pl_(Bs,Q),
+        trigger_props_pl_(Gs,Q).
 
-trigger_props_([],_Q).
-trigger_props_([P|Ps],Q) :- trigger_prop(P,Q), trigger_props_(Ps,Q).
+trigger_props_pl_([],_Q).
+trigger_props_pl_([P|Ps],Q) :- trigger_prop(P,Q), trigger_props_pl_(Ps,Q).
 
 trigger_prop(_P) :- true. % TODO: What to do?
 
