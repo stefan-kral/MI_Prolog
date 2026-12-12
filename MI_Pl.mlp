@@ -214,11 +214,11 @@ let miFlag__fast_start          = 1
 let miFlag__no_info             = 2
 let miFlag__no_logo             = 4
 let miFlag__use_less_OS_signals = 8
-let miFlag__w_UTF8              = 16 
-let miFlag__w_ANSI_escs         = 32 
-let miFlag__out_of_time__active = 64 
+let miFlag__w_UTF8              = 16
+let miFlag__w_ANSI_escs         = 32
+let miFlag__out_of_time__active = 64
 let miFlag__toplevel_print_anon = 128
-let miFlag__single_var_warnings = 256 
+let miFlag__single_var_warnings = 256
 let miFlag__trace_lib_loading   = 512   (* default=off; opt-in trace  *)
 let miFlag__trace_lib_imports   = 1024  (* default=ON                 *)
 let miFlag__no_animation        = 2048  (* default=off; -no-animation *)
@@ -919,7 +919,7 @@ type is_atomic    = [ is_atom | is_number ] (* | is_Chars ] *)
 type is_ListFront = [ is_CONS | is_Nil ]
 type is_nonvar    = [ is_mutable | is_number | is_callable ]
 type is_callable_mutable = [ is_callable | is_mutable ]
-type is_atomic_mutable = [ is_atomic | is_mutable ]
+type is_atomic_mutable   = [ is_atomic   | is_mutable ]
 
 (***)
 type no_atomic_mutable_var =     is_compound
@@ -1016,25 +1016,28 @@ type ternary_choice = Yes | No | Maybe
 
 let plNIL = `Nil ()
 
-let mk_chrs_raw ~str ~ofs ~len = if len < 1 then plNIL else `Chrs(str,ofs,len);;
+let mk_chrs_raw ~str ~ofs ~len = if   len < 1
+                                 then plNIL
+                                 else `Chrs(str,ofs,len);;
 
 let mk_chrs ~str ~ofs ~len =
-  if      len < 1                       then plNIL
-  else if len + len < String.length str then let str = String.sub str ~pos:ofs ~len in
-                                             `Chrs(str,0,len)
-  else `Chrs(str,ofs,len);;
+  if      len < 1                        then plNIL
+  else if len + len >= String.length str then `Chrs(str,ofs,len)
+  else let str = String.sub str ~pos:ofs ~len in
+       `Chrs(str,0,len);;
 
-let chrs_concat (`Chrs(str1,ofs1,len1)) (`Chrs(str2,ofs2,len2)) =
-  let dst = Bytes.create (len1+len2) in
-  Bytes.unsafe_blit_string ~src:str1 ~src_pos:ofs1 ~dst ~dst_pos:0    ~len:len1;
-  Bytes.unsafe_blit_string ~src:str2 ~src_pos:ofs2 ~dst ~dst_pos:len1 ~len:len2;
-  `Chrs(Bytes.unsafe_to_string dst,0,len1+len2);;
+let chrs_concat (`Chrs(s1,o1,l1)) (`Chrs(s2,o2,l2)) =
+  let open Bytes in
+  let d = create (l1+l2) in
+  unsafe_blit_string ~src:s1 ~src_pos:o1 ~dst:d ~dst_pos:0  ~len:l1;
+  unsafe_blit_string ~src:s2 ~src_pos:o2 ~dst:d ~dst_pos:l1 ~len:l2;
+  `Chrs(unsafe_to_string d,0,l1+l2);;
 
-let [@inline always] plAtom = function "[]" -> plNIL | s -> `Atom s
+let [@inline always] plAtom = function "[]" -> plNIL | s -> `Atom s;;
 
-let plAtom__end_of_file = `Atom "end_of_file"
+let plAtom__end_of_file = `Atom "end_of_file";;
 
-let [@inline always] plBoolAtom = function true -> `Atom "true" | false -> `Atom "false"
+let [@inline always] plBoolAtom = function true -> `Atom "true" | false -> `Atom "false";;
 
 let pl_pp__mask_to_atoms (i:int) =
   let xs = [] in
@@ -1052,8 +1055,8 @@ type double_quotes_flag = DQ_Chars | DQ_Codes | DQ_Atom;;
 
 type unknown_flag = UNK_Error | UNK_Fail | UNK_Warning;;
 
-let plFlag__typein_module = ref "user"
-let plFlag__occurs_check  = ref OC_Error
+let plFlag__typein_module = ref "user";;
+let plFlag__occurs_check  = ref OC_Error;;
 
 (* Variables that may be bound WITHOUT an occurs check during the current
    semidet built-in call (see `fresh_linear_args' in aux_compile_body).  Set
@@ -1063,15 +1066,15 @@ let plFlag__occurs_check  = ref OC_Error
    an argument is linear and shares no variable with the term it is unified
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
    while hooks run Prolog code (pl_run_hook_once). *)
-let plOccSkipIds : int array = Array.make 16 0     (* ids of unbound plain variables *)
-let plOccSkipN    : int ref   = ref 0              (* number in use; 0: no exemptions *)
+let plOccSkipIds : int array = Array.make 16 0;;   (* ids of unbound plain variables *)
+let plOccSkipN    : int ref   = ref 0;;            (* number in use; 0: no exemptions *)
 (* add x (dereferenced: an unbound plain variable, else nothing; at most 16) *)
 let occ_skip_add (x:plTerm) =
   match x with
   | `V id -> let n = !plOccSkipN in
              if n < 16 then begin Array.unsafe_set plOccSkipIds n (Obj.magic id : int);
                                   plOccSkipN := n + 1 end
-  | _ -> ()
+  | _ -> ();;
 
 (* Fresh-argument hand-over to the callee (interpreted or jitted): the
    context record of a call (allocated per call) carries in its field
@@ -1086,27 +1089,27 @@ let occ_skip_add (x:plTerm) =
    or passed on (one level) to a predicate that uses it directly.  Callers
    hand over only these bits, so predicates that gain nothing pay nothing. *)
 (* the cell holds the predicate's id (bits 20..) and its use bits (0..19) *)
-let fresh_bits = 0xFFFFF
-let pred_fresh_use : (string * string * int, int ref) Hashtbl.t = Hashtbl.create 256
+let fresh_bits = 0xFFFFF;;
+let pred_fresh_use : (string * string * int, int ref) Hashtbl.t = Hashtbl.create 256;;
 let fresh_use_ref (m:string) (f:string) (a:int) : int ref =
   match Hashtbl.find_opt pred_fresh_use (m,f,a) with
   | Some r -> r
   | None   -> let r = ref ((Hashtbl.length pred_fresh_use + 1) lsl 20) in
-              Hashtbl.add pred_fresh_use (m,f,a) r; r
+              Hashtbl.add pred_fresh_use (m,f,a) r; r;;
 (* the `fresh' field of a call of the predicate with use cell u, mask m *)
 let[@inline] fresh_tag (u:int ref) (m:int) : int =
-  if m = 0 then 0 else (!u land lnot fresh_bits) lor m
+  if m = 0 then 0 else (!u land lnot fresh_bits) lor m;;
 (* the mask handed over to the predicate with use cell u by this call *)
 let[@inline] fresh_of (ctx:pl_context) (u:int ref) : int =
   let f = ctx.fresh in
-  if f <> 0 && f lsr 20 = !u lsr 20 then f land fresh_bits else 0
-let plFlag__double_quotes = ref DQ_Chars
-let plFlag__unknown       = ref UNK_Error
+  if f <> 0 && f lsr 20 = !u lsr 20 then f land fresh_bits else 0;;
+let plFlag__double_quotes = ref DQ_Chars;;
+let plFlag__unknown       = ref UNK_Error;;
 
 (* code generation of the JIT (Lib__jit.mlp): the Prolog flags jit_*.  A
    change applies to the batches compiled after it (the plugin cache is keyed
    by the generated code, so each setting gets its own plugin). *)
-type jit_flag = JF_bool of bool ref | JF_int of int ref
+type jit_flag = JF_bool of bool ref | JF_int of int ref;;
 let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_sync on the whole term *)
 let plFlag__jit_fact_table   = ref 32    (* at least this many ground facts, nothing else: one table (0: never) *)
 let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)
@@ -1133,7 +1136,7 @@ let plFlags_jit =
     "jit_inline_arith", JF_bool plFlag__jit_inline_arith;
     "jit_inline_tests", JF_bool plFlag__jit_inline_tests;
     "jit_sync_ite",     JF_bool plFlag__jit_sync_ite;
-    "jit_positional",   JF_bool plFlag__jit_positional ]
+    "jit_positional",   JF_bool plFlag__jit_positional ];;
 
 (***)
 
@@ -1150,35 +1153,35 @@ let [@inline always] charStr_of_char c = Array.unsafe_get charStrs_LUT256 (int_o
 
 let [@inline always] plList_of_list x : plTerm = match (x :> plTerm list) with
   | []    -> plNIL
-  | x::xs -> `List(x,xs)
+  | x::xs -> `List(x,xs);;
 
-let plList_of_rev_list        xs = xs |> List.rev        |> plList_of_list
-let rev_map_list_to_plList ~f xs = xs |> List.rev_map ~f |> plList_of_list
+let plList_of_rev_list        xs = plList_of_list (List.rev xs);;
+let rev_map_list_to_plList ~f xs = plList_of_list (List.rev_map ~f xs);;
 
-let plList_of_array xs = xs |> Array.to_list |> plList_of_list
+let plList_of_array xs = xs |> Array.to_list |> plList_of_list;;
 
-let map_array_to_plList ~f xs = xs |> Array.map ~f |> plList_of_array
+let map_array_to_plList ~f xs = xs |> Array.map ~f |> plList_of_array;;
 
 
 (* TERM INSPECTION *)
-let [@inline always] functor_of_Atom (`Atom s) = s
+let [@inline always] functor_of_Atom (`Atom s) = s;;
 
 let [@inline always] functor_of_atom : is_atom -> string = function
   | #is_Nil -> "[]"
-  | `Atom s -> s
+  | `Atom s -> s;;
 
 let [@inline always] functor_of_compound : is_compound -> string = function
   | #is_CONS -> "."
   | #is_pair -> "-"
-  | `Compound1(f,_) | `Compound2(f,_,_) | `CompoundN(f,_) -> f
+  | `Compound1(f,_) | `Compound2(f,_,_) | `CompoundN(f,_) -> f;;
 
 let [@inline always] functor_of_callable : is_callable -> string = function
   | #is_atom     as a -> functor_of_atom     a
-  | #is_compound as c -> functor_of_compound c
+  | #is_compound as c -> functor_of_compound c;;
 
 let [@inline always] functor_and_length_of_atom x =
   let s = functor_of_atom x in
-  (s,String.length s)
+  (s,String.length s);;
 
 let functor_of_term = function
   | #is_callable as x -> functor_of_callable x
@@ -1196,18 +1199,18 @@ let [@inline always] args_of_compound : is_compound -> plTerm array = function
   | `Compound2(_,a,b) | `Cons(a,b) | `Pair(a,b) -> [| a;b |]
   | #is_Chars                              as x -> [| head_of_Chars x; tail_of_Chars x |]
   | `List(x,xs)                                 -> [| x; plList_of_list xs |]
-  | `CompoundN(_,args)                          -> args
+  | `CompoundN(_,args)                          -> args;;
 
 let [@inline always] args_of_callable : is_callable -> plTerm array = function
   | #is_atom          -> [| |]
-  | #is_compound as c -> args_of_compound c
+  | #is_compound as c -> args_of_compound c;;
 
 let [@inline always] argList_of_compound : is_compound -> plTerm list = function
   | `Compound1(_,a)                             -> [ a ]
   | `Compound2(_,a,b) | `Cons(a,b) | `Pair(a,b) -> [ a;b ]
   | `List(x,xs)                                 -> [ x; plList_of_list xs ]
   | #is_Chars                              as x -> [ head_of_Chars x; tail_of_Chars x ]
-  | `CompoundN(_,args)                          -> Array.to_list args
+  | `CompoundN(_,args)                          -> Array.to_list args;;
 
 let [@inline always] argList_of_callable : is_callable -> plTerm list = function
   | #is_atom          -> [ ]
@@ -1216,16 +1219,16 @@ let [@inline always] argList_of_callable : is_callable -> plTerm list = function
 let [@inline always] args_of_CONS : is_CONS -> plTerm * plTerm = function
   | `List(x,xs)    -> (x,xs |> plList_of_list)
   | `Cons(x,xs)    -> (x,xs)
-  | #is_Chars as c -> (head_of_Chars c, tail_of_Chars c)
+  | #is_Chars as c -> (head_of_Chars c, tail_of_Chars c);;
 
 let [@inline always] head_of_CONS : is_CONS -> plTerm = function
   | `List(x,_) | `Cons(x,_) -> x
-  | #is_Chars          as c -> head_of_Chars c
+  | #is_Chars          as c -> head_of_Chars c;;
 
 let [@inline always] tail_of_CONS : is_CONS -> plTerm = function
   | `List(_,xs)    -> xs |> plList_of_list
   | `Cons(_,xs)    -> xs
-  | #is_Chars as c -> tail_of_Chars c
+  | #is_Chars as c -> tail_of_Chars c;;
 
 let [@inline always] length_of_LIST : is_LIST -> int = function
   | `List(_,xs)    -> List.length xs + 1
@@ -1235,67 +1238,67 @@ let [@inline always] args_of_compound2 : is_compound2 -> plTerm * plTerm = funct
   | `List(hd,tl)                   -> (hd,plList_of_list tl)
   | `Cons(hd,tl)                   -> (hd,tl)
   | #is_Chars                 as x -> (head_of_Chars x, tail_of_Chars x)
-  | `Compound2(_,x,y) | `Pair(x,y) -> (x,y)
+  | `Compound2(_,x,y) | `Pair(x,y) -> (x,y);;
 
 let [@inline always] arity_of_compound : is_compound -> int = function
   | #is_compound1   -> 1
   | #is_compound2   -> 2
-  | `CompoundN(_,x) -> Array.length x
+  | `CompoundN(_,x) -> Array.length x;;
 
 let [@inline always] arity_of_callable : is_callable -> int = function
   | #is_atom          -> 0
-  | #is_compound as c -> arity_of_compound c
+  | #is_compound as c -> arity_of_compound c;;
 
-let functor_and_args_of_callable  c = (functor_of_callable c, args_of_callable c)  [@@inline]
-let functor_and_arity_of_callable c = (functor_of_callable c,arity_of_callable c)  [@@inline]
+let functor_and_args_of_callable  c = (functor_of_callable c, args_of_callable c)  [@@inline];;
+let functor_and_arity_of_callable c = (functor_of_callable c,arity_of_callable c)  [@@inline];;
 
 let functor_and_args_and_arity_of_callable : is_callable -> string * (plTerm array) * int =
-  fun c -> (functor_of_callable c, args_of_callable c, arity_of_callable c)      [@@inline]
+  fun c -> (functor_of_callable c, args_of_callable c, arity_of_callable c)      [@@inline];;
 
 (***)
 
 let [@inline always] unsafe__plInt      i = i |> Array.unsafe_get plInt_LUT256
 let [@inline always] unsafe__plInt_of_z z = unsafe__plInt (unsafe__int_of_z z)
 
-let unsafe__plIntTerm i = ((unsafe__plInt i):>plTerm)
+let unsafe__plIntTerm i = ((unsafe__plInt i):>plTerm);;
 
 let [@inline always] plInt i = if i land -256 = 0 then unsafe__plInt i else `Int (Z.of_int i)
 
-let plIntTerm x = ((plInt x):>plTerm)
+let plIntTerm x = ((plInt x):>plTerm);;
 
-let plInt__minus_one                  = `Int Z.minus_one
+let plInt__minus_one                  = `Int Z.minus_one;;
 
-let plInt__max_small_int_plus_one     = `Int (Z.succ (Z.of_int max_int))
-let plIntTerm__max_small_int_plus_one = (plInt__max_small_int_plus_one :> plTerm)
+let plInt__max_small_int_plus_one     = `Int (Z.succ (Z.of_int max_int));;
+let plIntTerm__max_small_int_plus_one = (plInt__max_small_int_plus_one :> plTerm);;
 
-let plInt__0   = unsafe__plInt 0
-let plInt__1   = unsafe__plInt 1
-let plInt__2   = unsafe__plInt 2
-let plInt__255 = unsafe__plInt 255
+let plInt__0   = unsafe__plInt 0;;
+let plInt__1   = unsafe__plInt 1;;
+let plInt__2   = unsafe__plInt 2;;
+let plInt__255 = unsafe__plInt 255;;
 
-let plIntTerm__0   = (plInt__0   :> plTerm)
-let plIntTerm__1   = (plInt__1   :> plTerm)
-let plIntTerm__2   = (plInt__2   :> plTerm)
-let plIntTerm__255 = (plInt__255 :> plTerm)
+let plIntTerm__0   = (plInt__0   :> plTerm);;
+let plIntTerm__1   = (plInt__1   :> plTerm);;
+let plIntTerm__2   = (plInt__2   :> plTerm);;
+let plIntTerm__255 = (plInt__255 :> plTerm);;
 
-let plInt_of_z z : is_integer = if z_fits_byte z then unsafe__plInt_of_z z else `Int z [@@inline]
-let plInt_of_f f : is_integer = f |> Z.of_float |> plInt_of_z   [@@inline]
-let plInt_of_i i : is_integer = i |> plInt                      [@@inline]
+let plInt_of_z z : is_integer = if z_fits_byte z then unsafe__plInt_of_z z else `Int z [@@inline];;
+let plInt_of_f f : is_integer = f |> Z.of_float |> plInt_of_z   [@@inline];;
+let plInt_of_i i : is_integer = i |> plInt                      [@@inline];;
 
-let plIntTerm_of_z z = ((plInt_of_z z):>plTerm)
-let plIntTerm_of_f f = ((plInt_of_f f):>plTerm)
-let plIntTerm_of_i i = ((plInt_of_i i):>plTerm)
+let plIntTerm_of_z z = ((plInt_of_z z):>plTerm);;
+let plIntTerm_of_f f = ((plInt_of_f f):>plTerm);;
+let plIntTerm_of_i i = ((plInt_of_i i):>plTerm);;
 
-let plInt_of_char  c : is_integer = unsafe__plInt (int_of_char c)   [@@inline]
-let plCode_of_char c : is_integer = unsafe__plInt (int_of_char c)   [@@inline]
-let plByte_of_char c : is_integer = unsafe__plInt (int_of_char c)   [@@inline]
+let plInt_of_char  c : is_integer = unsafe__plInt (int_of_char c)   [@@inline];;
+let plCode_of_char c : is_integer = unsafe__plInt (int_of_char c)   [@@inline];;
+let plByte_of_char c : is_integer = unsafe__plInt (int_of_char c)   [@@inline];;
 
 (***)
 
 let [@inline always] rec pl_deref : plTerm -> plTerm = function
   | #no_var as x -> x
   | `V link as x -> if obj_is_int link    then x else pl_deref link
-  | `AV   a as x -> if obj_is_int a.a_ptr then x else pl_deref a.a_ptr
+  | `AV   a as x -> if obj_is_int a.a_ptr then x else pl_deref a.a_ptr;;
 
 let [@inline always] get_var_id (x:is_var) : int =
   match x with (* !!! *)
@@ -1366,8 +1369,8 @@ let [@inline always] rec pl_deref_maybe_marked x =
 
 (***)
 
-let plNextVarID    = ref 1
-let plOnlyTrailLT  = ref 0
+let plNextVarID    = ref 1;;
+let plOnlyTrailLT  = ref 0;;
 
 (***)
 
@@ -1384,7 +1387,7 @@ let did_IO_flag = ref false;;
    variable bound or overwritten in place is TVar (4 words; a closure plus
    a cons cell were 8), a mutable update TMut; the rest stays closures
    (TFun).  A trail mark is the list itself (physical equality). *)
-let tr_top : pl_trail ref = ref TNil
+let tr_top : pl_trail ref = ref TNil;;
 
 let last_attvar : is_AttVar option ref = ref None;;
 
@@ -1428,18 +1431,18 @@ let with_limits_suppressed f =
   | exception e     -> decr limits_suppressed; raise e
 
 let plResetGlobalState () =
-  scc_pending    := [];
+  scc_pending       := [];
   limits_suppressed := 0;
-  limits_active  := false;
-  infer_deadline := max_int;
-  depth_frame    := None;
+  limits_active     := false;
+  infer_deadline    := max_int;
+  depth_frame       := None;
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
   plOnlyTrailLT  := 0;
   last_attvar    := None;
   plNextVarID    := 1;
-  tr_top := TNil;;
+  tr_top         := TNil;;
 
 (***)
 
@@ -1461,10 +1464,10 @@ let backtrack_to_slow target =
          Obj.set_field m 3 dat;
          loop r in
   loop !tr_top;
-  tr_top := target
+  tr_top := target;;
 
 let [@inline always] backtrack_to target =
-  if !tr_top != target then backtrack_to_slow target
+  if !tr_top != target then backtrack_to_slow target;;
 
 (* #define COLLECT_RUNTIME_STATISTICS 1 *)
 #undef  COLLECT_RUNTIME_STATISTICS
@@ -1495,23 +1498,23 @@ let [@inline always] backtrack_to target =
 
 let [@inline always] entrail (el : unit -> unit) =
   INCR_N_TRAILED;
-  tr_top := TFun(el, !tr_top)
+  tr_top := TFun(el, !tr_top);;
 
 (* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
 let [@inline always] entrail_mutable (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
   INCR_N_TRAILED;
-  tr_top := TMut(m, t, alt, dat, !tr_top)
+  tr_top := TMut(m, t, alt, dat, !tr_top);;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (v : Obj.t) (id : int) =
   INCR_N_TRAILED;
-  tr_top := TVar(v, id, !tr_top)
+  tr_top := TVar(v, id, !tr_top);;
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
   backtrack_to       alt.top_of_trail;
   if !last_attvar != alt.last_attvar then last_attvar := alt.last_attvar;
-  plOnlyTrailLT   := alt.alt.next_var_id
+  plOnlyTrailLT   := alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
   if !limits_active then !limits_redo_hook ();
@@ -3601,10 +3604,14 @@ let plSubsumesTerm ~tbl ~generic ~specific =
     | #is_compound, #no_compound -> false
     | #is_mutable , _            -> false
 
-    | #is_Nil , y -> (match y with #no_Nil     -> false | #is_Nil  -> true)
-    | `Atom  x, y -> (match y with #no_Atom    -> false | `Atom  y -> String.equal x y)
-    | `Int   x, y -> (match y with #no_integer -> false | `Int   y ->      Z.equal x y)
-    | `Float x, y -> (match y with #no_float   -> false | `Float y ->  Float.equal x y)
+    | #is_Nil , y -> (match y with #no_Nil     -> false
+                                 | #is_Nil     -> true)
+    | `Atom  x, y -> (match y with #no_Atom    -> false
+                                 | `Atom  y    -> String.equal x y)
+    | `Int   x, y -> (match y with #no_integer -> false
+                                 | `Int   y    -> Z.equal x y)
+    | `Float x, y -> (match y with #no_float   -> false
+                                 | `Float y    -> Float.equal x y)
 
     | `List(x,xs), `List(y,ys) -> dfs x y
                                   && 0 = List.compare_lengths xs ys
@@ -3613,8 +3620,8 @@ let plSubsumesTerm ~tbl ~generic ~specific =
     (* "fast" path: handle some small compounds / compounds with implicit functor *)
     | `Compound1(f,x1),    `Compound1(g,y1)    -> f = g && dfs x1 y1
     | `Compound2(f,x1,x2), `Compound2(g,y1,y2) -> f = g && dfs x1 y1 && dfs x2 y2
-    | `Cons       (x1,x2),        `Cons(y1,y2) ->          dfs x1 y1 && dfs x2 y2
-    | `Pair       (x1,x2),        `Pair(y1,y2) ->          dfs x1 y1 && dfs x2 y2
+    | `Cons(x1,x2), `Cons(y1,y2) -> dfs x1 y1 && dfs x2 y2
+    | `Pair(x1,x2), `Pair(y1,y2) -> dfs x1 y1 && dfs x2 y2
 
     (* "slow" path: handle `Cons/`List combinations the right way *)
     | #is_compound as x, (#is_compound as y) ->
@@ -3652,15 +3659,15 @@ let rec plTermCompare p q =
   | #is_var as p, (#is_var as q) ->
      Int.compare (get_var_id p) (get_var_id q)
   | `Float f, `Float g -> Float.compare f g
-  | `Mut x, `Mut y -> Int.compare x.m_id y.m_id
-  | `Int i, `Int j -> Z.compare i j
+  |   `Mut x, `Mut y   -> Int.compare x.m_id y.m_id
+  |   `Int i, `Int j   -> Z.compare i j
 
   | #is_Nil, #is_Nil -> 0                      (* comparing two atoms *)
   | #is_Nil, `Atom t -> String.compare "[]" t
   | `Atom s, #is_Nil -> String.compare s "[]"
   | `Atom s, `Atom t -> String.compare s t
 
-  (* comparing A/2 with B/2, A and B having different internal types *)
+  (* comparing A/2 with B/2, A and B having different internal types  *)
   |          #is_CONS, #is_pair          ->  1
   |          #is_pair, #is_CONS          -> -1          (* (-) @< '.' *)
   | `Compound2(f,_,_), #is_pair          -> String.compare f "-"
@@ -3668,7 +3675,7 @@ let rec plTermCompare p q =
   |          #is_pair, `Compound2(f,_,_) -> String.compare "-" f
   |          #is_CONS, `Compound2(f,_,_) -> String.compare "." f
 
-  (* handle compounds, represented by different internal types  *)
+  (* handle compounds, represented by different internal types *)
   | #is_compound2, #is_compound1     ->  1
   | #is_compoundN, #is_compound1_2   ->  1
   | #is_compound1,   #is_compound2_N -> -1
@@ -3701,7 +3708,7 @@ let rec plTermCompare p q =
   | `Pair(x,y), `Pair(u,v) -> plTermCompare2 (x,y) (u,v)
 
   (* comparisons of two compound2 w/special internal representation *)
-  |   `List(l,[]), `List(r,[])     -> plTermCompare  l r
+  |   `List(l,[]), `List(r,[])     -> plTermCompare l r
   | #is_CONS as l, (#is_CONS as r) ->
      plTermCompare2 (args_of_CONS l) (args_of_CONS r)
 
@@ -3791,7 +3798,7 @@ module PlTermHash =
                                     mark t (xs |> Array.fold_left ~f ~init) in
       eval_and_finally_unmark_plTermList f t marked Fun.id;;
 
-    let hash = hash_simple (* start out simple. if necessary, switch to general hashing *)
+    let hash = hash_simple;; (* start out simple. if necessary, switch to general hashing *)
 
     let equal (i:t) (j:t) = plTermCompare i j = 0
   end;;
@@ -7750,13 +7757,13 @@ let order_of_compare x y =
 
 let aux__compare_3 ~me ord x y ctx alt =
   match pl_deref_atom ~me ord with
-  | #is_var as v -> pl_unify (v :> plTerm) (order_of_compare x y) ctx alt
+  | #is_var as v -> pl_unify v (order_of_compare x y) ctx alt
   | #is_atom as a ->
      (match functor_of_atom a with
       | "<" -> plTermCompare x y < 0
       | "=" -> plTermCompare x y = 0
       | ">" -> plTermCompare x y > 0
-      | _ -> plThrow__error__domain_error__order ~me ord);;
+      | ___ -> plThrow__error__domain_error__order ~me ord);;
 
 SemidetPred_3(compare,ord,x,y) aux__compare_3 ~me ord x y ctx alt;;
 
@@ -7796,11 +7803,11 @@ let aux__functor_of_nonvar ~me (n:is_nonvar) : plTerm * plTerm =
   | #is_CONS          -> (`Atom ".", plIntTerm__2)
   | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
   | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
-  | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm)
+  | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm);;
 
 (* functor(-T,+N,+A): the term *)
 let aux__functor_construct ~me funktor arity : plTerm =
-  let  n = arity |> pl_get_UInt ~me in                       (*3abd*)
+  let  n = arity |> pl_get_UInt ~me in                          (*3abd*)
   if   Z.(gt n (of_int pl_max_arity))
   then plThrow__error__representation_error__max_arity ~me;
   let n = unsafe__int_of_z n in
@@ -7808,9 +7815,9 @@ let aux__functor_construct ~me funktor arity : plTerm =
   | #is_atomic as t when n = 0 -> (t :> plTerm)
   | #is_Nil    -> pl_callable_w_freshVars "[]" n
   | `Atom s    -> pl_callable_w_freshVars   s  n
-  | #is_number -> plThrow__error__type_error__atom ~me funktor (*3e*)
-  | #is_compound                                              (*3c*)
-    | #is_mutable -> plThrow__error__type_error__atomic ~me funktor
+  | #is_number -> plThrow__error__type_error__atom ~me funktor    (*3e*)
+  | #is_compound                                                  (*3c*)
+    | #is_mutable -> plThrow__error__type_error__atomic ~me funktor;;
 
 SemidetPred_3(functor,term,funktor,arity)
   match pl_deref term with
@@ -9091,7 +9098,7 @@ NondetPred_1(retract,x)
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
 DetPred_1(abolish,pred_ind)
-  let  sm           = ctx.source_module in  
+  let  sm           = ctx.source_module in
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
   let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
   match ModulePreds.find_opt sm.preds f_a with
@@ -10701,8 +10708,8 @@ NondetPred_2(statistics,key,value)
                                           |> aux__portray_clause ~me term;;
   DetPred_1(portray_clause,       term)   !plCurrentOutput
                                           |> aux__portray_clause ~me term;;
-  
-  
+
+
 
 
 (* register all builtin predicates in `all_builtins` *)
@@ -11221,7 +11228,7 @@ end = struct
     | `Atom "sup", x           -> Some(x)            (* eg. (sup,sup) *)
     | x          , `Atom "sup" -> Some(x)
     | ________________________ -> None;;
-  
+
   let aux__cis_max_opt a b =
     match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
     | `Int a     , `Int b      -> Some(`Int(Z.max a b))
@@ -11401,7 +11408,7 @@ end = struct
 
   let fn__domain_num_elements_2_io ~me dom _ctx _alt : plTerm =
     of_opt (aux__domain_num_elements_opt ~me dom);;
-  
+
   SemidetPred_2(domain_num_elements,dom,n)
     let r = fn__domain_num_elements_2_io ~me dom ctx alt in
     r != plTerm_NULL && pl_unify n r ctx alt;;
@@ -12674,11 +12681,11 @@ end;;
 
     X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
     X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(ints)
-    X(lists) X(mutable) X(pairs) X(random) X(samsort) X(si) X(stars)              
-    X(system) X(termio) X(terms) X(time) X(timeout) X(types)              
+    X(lists) X(mutable) X(pairs) X(random) X(samsort) X(si) X(stars)
+    X(system) X(termio) X(terms) X(time) X(timeout) X(types)
     X(unsafe_destabilizer)
 #undef X
-    
+
   (***)
 
   ignore (Modules.add_library ~source:AdHoc "prolog");;
