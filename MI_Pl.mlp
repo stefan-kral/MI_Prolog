@@ -210,20 +210,21 @@ allow defining modules that can not be extended
 (e.g., by asserting some facts into them; => this should make a permission_error)
  *)
 
-let miFlag__fast_start          = 0b00000000001
-let miFlag__no_info             = 0b00000000010
-let miFlag__no_logo             = 0b00000000100
-let miFlag__use_less_OS_signals = 0b00000001000
-let miFlag__w_UTF8              = 0b00000010000
-let miFlag__w_ANSI_escs         = 0b00000100000
-let miFlag__out_of_time__active = 0b00001000000
-let miFlag__toplevel_print_anon = 0b00010000000
-let miFlag__single_var_warnings = 0b00100000000
-let miFlag__trace_lib_loading   = 0b01000000000 (* off by default; opt-in trace *)
-let miFlag__trace_lib_imports   = 0b10000000000 (* ON by default                 *)
-let miFlag__no_animation        = 0b100000000000(* off by default; -no-animation *)
+let miFlag__fast_start          = 1
+let miFlag__no_info             = 2
+let miFlag__no_logo             = 4
+let miFlag__use_less_OS_signals = 8
+let miFlag__w_UTF8              = 16 
+let miFlag__w_ANSI_escs         = 32 
+let miFlag__out_of_time__active = 64 
+let miFlag__toplevel_print_anon = 128
+let miFlag__single_var_warnings = 256 
+let miFlag__trace_lib_loading   = 512   (* default=off; opt-in trace  *)
+let miFlag__trace_lib_imports   = 1024  (* default=ON                 *)
+let miFlag__no_animation        = 2048  (* default=off; -no-animation *)
 
-let miFlags = ref (miFlag__single_var_warnings lor miFlag__trace_lib_imports)
+let miFlags = ref (miFlag__single_var_warnings
+                   + miFlag__trace_lib_imports)
 
 let to_unit = fun _ -> ()
 
