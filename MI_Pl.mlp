@@ -771,11 +771,15 @@ and pl_module = { name                    : string;
                   mutable preds           : predicateTbl; }
 and pl_alt = { mutable alt            : pl_alt;
                mutable depth          : int;
-               mutable top_of_trail   : (unit -> unit) list;
+               mutable top_of_trail   : pl_trail;
                mutable last_attvar    : is_AttVar option;
                mutable next_var_id    : int;
                mutable cont           : pl_cont; }
 and pl_cont = pl_alt -> unit
+(* the trail: a list of typed entries, newest first (see backtrack_to) *)
+and pl_trail = TNil
+             | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
+             | TFun of (unit -> unit) * pl_trail    (* anything else: undo = call it *)
 and pl_context = { source_module : pl_module; (* sm cp *)
                    cut_parent    : pl_alt;
                    depth         : int;      (* call depth: for call_with_depth_limit/3.
@@ -1365,7 +1369,10 @@ let did_IO_flag = ref false;;
 
 (***)
 
-let trail_stack = ref []
+(* The trail (type pl_trail): typed entries instead of closures.  A
+   variable bound or overwritten in place is TVar (4 words; a closure plus
+   a cons cell were 8); the rest stays closures (TFun).  A trail mark is the list itself (physical equality). *)
+let tr_top : pl_trail ref = ref TNil
 
 let last_attvar : is_AttVar option ref = ref None;;
 
@@ -1420,21 +1427,27 @@ let plResetGlobalState () =
   plOnlyTrailLT  := 0;
   last_attvar    := None;
   plNextVarID    := 1;
-  trail_stack    := [];;
+  tr_top := TNil;;
 
 (***)
 
+(* undo the entries newer than target, newest first; entries a closure
+   might push while undoing are dropped *)
+let backtrack_to_slow target =
+  let rec loop t =
+    if t != target then
+      match t with
+      | TNil -> ()
+      | TVar(v, id, r) ->
+         block_ununsafe_set v 0 `V;           (* both immediates: no write barrier *)
+         block_ununsafe_set v 1 id;
+         loop r
+      | TFun(f, r) -> f (); loop r in
+  loop !tr_top;
+  tr_top := target
+
 let [@inline always] backtrack_to target =
-  let s = !trail_stack in
-  if s != target then begin
-    let      p  = ref s  in
-    while   !p != target do
-      match !p with
-      | []    -> ()
-      | f::fs -> f (); p := fs
-    done;
-    trail_stack := target   (* XXX caml_modify *)
-  end
+  if !tr_top != target then backtrack_to_slow target
 
 (* #define COLLECT_RUNTIME_STATISTICS 1 *)
 #undef  COLLECT_RUNTIME_STATISTICS
@@ -1463,9 +1476,14 @@ let [@inline always] backtrack_to target =
   #define INCR_N_TRAILED_AFTER_CHECK  ()
 #endif
 
-let [@inline always] entrail el =
+let [@inline always] entrail (el : unit -> unit) =
   INCR_N_TRAILED;
-  trail_stack := el :: !trail_stack
+  tr_top := TFun(el, !tr_top)
+
+(* a variable block v with id `id', about to be bound or overwritten *)
+let [@inline always] entrail_var (v : Obj.t) (id : int) =
+  INCR_N_TRAILED;
+  tr_top := TVar(v, id, !tr_top)
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
@@ -1729,7 +1747,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (* a choicepoint that is never current: the m_alt_time of a mutable made by a
    copy, so its first update_mutable/2 always trails the old value *)
 let mutable_copy_alt : pl_alt =
-  let rec a = { alt = a; depth = -2; top_of_trail = []; last_attvar = None;
+  let rec a = { alt = a; depth = -2; top_of_trail = TNil; last_attvar = None;
                 next_var_id = 0; cont = (fun _ -> ()) } in a
 
 (* a new mutable term with value dat (an independent copy of a mutable) *)
@@ -2809,7 +2827,7 @@ let plOverwriteAlt ~dst ~src =
 
 #define X(x)   let alt = { depth          = alt.depth + 1;  \
                            last_attvar    = !last_attvar;   \
-                           top_of_trail   = !trail_stack;   \
+                           top_of_trail   = !tr_top;   \
                            next_var_id    = !plNextVarID;   \
                            cont           = x;              \
                            alt            = alt; } in
@@ -2820,7 +2838,7 @@ let [@inline always] plPushAlt cc alt =
   plOnlyTrailLT := next_var_id;
   { depth          = alt.depth + 1;
     last_attvar    = !last_attvar;
-    top_of_trail   = !trail_stack;
+    top_of_trail   = !tr_top;
     next_var_id    = next_var_id;
     cont           = cc;
     alt            = alt; };;
@@ -2840,7 +2858,7 @@ let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 
 
 let make_alt000 () = let rec alt000 = { depth        = -1;
-                                        top_of_trail = !trail_stack; (* [];*)
+                                        top_of_trail = !tr_top;
                                         last_attvar  = !last_attvar;
                                         next_var_id  = !plNextVarID;
 		                        cont         = to_unit;
@@ -3290,8 +3308,7 @@ let pl_link_PlainVar (d:is_PlainVar) s =
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_int (d:is_PlainVar) (s:int) =
   let `V id = d in
-  entrail (fun () -> block_ununsafe_set d 0 `V;
-                     block_ununsafe_set d 1 id);
+  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
 
@@ -3302,8 +3319,7 @@ let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (d:is_Plai
   INCR_N_TRAILCHECKS;
   if   id >= !plOnlyTrailLT then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail (fun () -> block_ununsafe_set d 0 `V;
-                                block_ununsafe_set d 1 id);
+             entrail_var (Obj.repr d) id
        end;
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
@@ -3311,16 +3327,14 @@ let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (d:is_Plai
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Atom (d:is_PlainVar) (s:string) =
   let `V id = d in
-  entrail (fun () -> block_ununsafe_set d 0 `V;
-                     block_unsafe_set   d 1 id);
+  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
   block_ununsafe_set d 0 `Atom;
   block_unsafe_set d 1 s;;
 
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (d:is_PlainVar) (s:is_mutable) =
   let `V id = d in
-  entrail (fun () -> block_ununsafe_set d 0 `V;
-                     block_unsafe_set   d 1 id);
+  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
   let (`Mut info) = s in
   block_ununsafe_set d 0 `Mut;
   block_unsafe_set   d 1 info;;
@@ -3367,7 +3381,7 @@ let pl_overwrite_var d s =
  *)
 let [@inline always] entrail_plainvar (v:is_PlainVar) =
   let `V id = v in
-  entrail (fun () -> block_ununsafe_set v 1 id);;
+  entrail_var (Obj.repr v) (unsafe__int_of_obj id);;
 (*
   entrail (fun () ->
       block_ununsafe_set v 0 86;
@@ -3385,7 +3399,7 @@ let [@inline always] pl_maybe_entrail_PlainVar v =   (* must be dereffed! *)
   INCR_N_TRAILCHECKS;
   if   id >= !plOnlyTrailLT then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail (fun () -> block_ununsafe_set v 1 id)
+             entrail_var (Obj.repr v) id
        end;;
 (*             entrail_plainvar v; end;; *)
 
@@ -5838,12 +5852,12 @@ let maybe_do_occurs_check ~occ_chk p q =
    ALL bindings from now on are trailed (also of variables newer than the
    last choicepoint -- those are not trailed otherwise).  Commit only if no
    choicepoint pushed since the mark is still alive. *)
-type pl_trail_mark = { tm_trail       : (unit -> unit) list;
+type pl_trail_mark = { tm_trail       : pl_trail;
                        tm_only_lt     : int;
                        tm_last_attvar : is_AttVar option; }
 
 let [@inline always] pl_trail_mark () =
-  let m = { tm_trail = !trail_stack; tm_only_lt = !plOnlyTrailLT; tm_last_attvar = !last_attvar } in
+  let m = { tm_trail = !tr_top; tm_only_lt = !plOnlyTrailLT; tm_last_attvar = !last_attvar } in
   plOnlyTrailLT := !plNextVarID;
   m
 
@@ -5856,7 +5870,7 @@ let [@inline always] pl_trail_commit m =
   plOnlyTrailLT := m.tm_only_lt
 
 (* the same without the record, for jitted code: the mark is kept in three
-   locals,  let t = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar
+   locals,  let t = !tr_top and lt = !plOnlyTrailLT and la = !last_attvar
    in plOnlyTrailLT := !plNextVarID;  commit: plOnlyTrailLT := lt;  undo: *)
 let [@inline always] pl_undo_to3 t lt la =
   backtrack_to t;
@@ -6349,7 +6363,7 @@ let plUnifiable x y =
   (*  Printf.printf "plUnifiable?(%s,%s)\n%!" (pl_writeq_to_string x) (pl_writeq_to_string y); *)
   let success = ref false in
   let rec alt = { depth          = 0;
-                  top_of_trail   = !trail_stack;
+                  top_of_trail   = !tr_top;
                   last_attvar    = !last_attvar;
     	          next_var_id    = !plNextVarID;
 	          cont           = to_unit;
@@ -7110,7 +7124,7 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 (***)
 
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
-  let old__top_of_trail = !trail_stack in
+  let old__top_of_trail = !tr_top in
 
   let do_GC () = let l = !memory_limit in
                  memory_limit := l * 3; Gc.compact (); memory_limit := l in
@@ -8786,7 +8800,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                only trailed because the mark moves the trail horizon up -- they
                are undone before Else. *)
             (fun env ctx cc alt ->
-              let tr = !trail_stack and lt = !plOnlyTrailLT and la = !last_attvar in
+              let tr = !tr_top and lt = !plOnlyTrailLT and la = !last_attvar in
               plOnlyTrailLT := !plNextVarID;
               if   f_semidet env (ctx_in sm ctx) alt
               then (match !pending_wakeups with

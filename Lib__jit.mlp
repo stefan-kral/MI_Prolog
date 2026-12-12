@@ -1540,7 +1540,7 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
       | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
       | Some (c, true) ->                         (* \+ undoes its bindings *)
          let m = fresh g "tm" in
-         Some (Printf.sprintf "(let %s_t = !trail_stack and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in \
+         Some (Printf.sprintf "(let %s_t = !tr_top and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in \
                                plOnlyTrailLT := !plNextVarID; \
                                let r = %s in pl_undo_to3 %s_t %s_l %s_a; not r)" m m m c m m m, false)
       | None -> None)
@@ -1633,7 +1633,7 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
       else
         let m = fresh g "tm" in
         (* the trail mark in three locals, no record (see pl_undo_to3) *)
-        Printf.sprintf "%s(let %s_t = !trail_stack and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in\n\
+        Printf.sprintf "%s(let %s_t = !tr_top and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in\n\
                         \   plOnlyTrailLT := !plNextVarID;\n\
                         \   if %s then (plOnlyTrailLT := %s_l; %s)\n\
                         \   else (pl_undo_to3 %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
