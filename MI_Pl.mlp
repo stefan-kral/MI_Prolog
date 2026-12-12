@@ -11639,11 +11639,14 @@ end = struct
   (* bounds: inf < integers < sup *)
   let bcmp (a : plTerm) (b : plTerm) : int =
     match a, b with
-    | `Int x, `Int y -> Z.compare x y
-    | `Atom "inf", `Atom "inf" | `Atom "sup", `Atom "sup" -> 0
-    | `Atom "inf", _ | _, `Atom "sup" -> -1
-    | _, `Atom "inf" | `Atom "sup", _ -> 1
-    | _ -> raise Dom_fail;;
+    |      `Int x, `Int y      -> Z.compare x y
+    | `Atom "inf", `Atom "inf" ->  0
+    | `Atom "sup", `Atom "sup" ->  0
+    | `Atom "inf", ___________ -> -1
+    | ___________, `Atom "sup" -> -1
+    | ___________, `Atom "inf" ->  1
+    | `Atom "sup", ___________ ->  1
+    | ________________________ -> raise Dom_fail;;
 
   let [@inline] b_succ (a : plTerm) : plTerm = match a with `Int x -> `Int (Z.succ x) | _ -> a;;
   let [@inline] b_pred (a : plTerm) : plTerm = match a with `Int x -> `Int (Z.pred x) | _ -> a;;
@@ -11655,13 +11658,13 @@ end = struct
     match pl_deref x with
     | `Int _ as i -> i
     | #is_var     -> plThrow__error__instantiation_error ~me
-    | _           -> raise Dom_fail;;
+    | ___________ -> raise Dom_fail;;
 
   let bound_arg ~me (x : plTerm) : plTerm =
     match pl_deref x with
     | (`Int _ | `Atom ("inf" | "sup")) as b -> b
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _       -> raise Dom_fail;;
+    | _______ -> raise Dom_fail;;
 
   (* run f; Dom_fail -> plTerm_NULL (failure) *)
   let [@inline] dom_try f = try f () with Dom_fail -> plTerm_NULL;;
@@ -11671,7 +11674,10 @@ end = struct
      equality (in the put_terminating family).  Bounds are dereferenced, so == is fine
      for the atoms and Z.equal for the integers. *)
   let ivs_equal (a : (plTerm * plTerm) list) (b : (plTerm * plTerm) list) : bool =
-    let beq x y = match x, y with `Int p, `Int q -> Z.equal p q | _ -> bcmp x y = 0 in
+    let beq x y =
+      match x, y with
+      | `Int p, `Int q -> Z.equal p q
+      | ______________ -> bcmp x y = 0 in
     Stdlib.List.length a = Stdlib.List.length b
     && Stdlib.List.for_all2 (fun (l1,u1) (l2,u2) -> beq l1 l2 && beq u1 u2) a b;;
 
@@ -11679,15 +11685,15 @@ end = struct
     if ivs_equal res ivs1 then pl_deref t1 else dom_of_ivs res;;
 
   let dom_result2 t1 ivs1 t2 ivs2 res : plTerm =
-    if ivs_equal res ivs1 then pl_deref t1
+    if      ivs_equal res ivs1 then pl_deref t1
     else if ivs_equal res ivs2 then pl_deref t2
     else dom_of_ivs res;;
 
-  let ivs_remove = (* Dom_fail: x not in the domain *)
+  let ivs_remove =                   (* Dom_fail: x not in the domain *)
     let rec go x = function
       | [] -> raise Dom_fail
       | (l,u) as iv :: r ->
-         if bcmp u x < 0 then iv :: go x r
+         if      bcmp u x < 0 then iv :: go x r
          else if bcmp l x > 0 then raise Dom_fail
          else let post = if bcmp u x = 0 then r else (b_succ x, u) :: r in
               if bcmp l x = 0 then post else (l, b_pred x) :: post in
@@ -11697,26 +11703,26 @@ end = struct
     let rec go g = function
       | [] -> raise Dom_fail
       | (l,u) as iv :: r ->
-         if bcmp l g > 0 then []
+         if      bcmp l g > 0 then []
          else if bcmp u g > 0 then [(l,g)]
          else iv :: go g r in
     fun g ivs -> go g ivs;;
 
-  let ivs_remove_lt v ivs =                    (* Dom_fail: nothing removed *)
+  let ivs_remove_lt v ivs =              (* Dom_fail: nothing removed *)
     let rec rest = function
       | [] -> []
       | (l,u) as iv :: r ->
-         if bcmp u v < 0 then rest r
+         if      bcmp u v < 0 then rest r
          else if bcmp l v < 0 then (v,u) :: r
          else iv :: r in
     match ivs with
     | [] -> raise Dom_fail
     | (l,u) :: r ->
-       if bcmp u v < 0 then rest r
+       if      bcmp u v < 0 then rest r
        else if bcmp l v < 0 then (v,u) :: r
        else raise Dom_fail;;
 
-  let ivs_intersection a b =                   (* drops empty overlaps (L > U) *)
+  let ivs_intersection a b =          (* drops empty overlaps (L > U) *)
     let rec go a b = match a, b with
       | [], _ | _, [] -> []
       | (l1,u1) :: r1, (l2,u2) :: r2 ->
@@ -11735,7 +11741,7 @@ end = struct
       | (l,u) :: r, (sl,su) :: sr ->
          if bcmp su l < 0 then go a sr
          else if bcmp sl u > 0 then (l,u) :: go r sub
-         else let pre = if bcmp sl l > 0 then [(l, b_pred sl)] else [] in
+         else let pre  = if bcmp sl l > 0 then [(l, b_pred sl)] else [] in
               let post = if bcmp su u < 0 then go ((b_succ su, u) :: r) sr
                          else go r sub in
               pre @ post in
@@ -11767,24 +11773,26 @@ end = struct
 
   let[@inline] t_bounds ~me (i : plTerm) =
     match pl_deref i with
-    | `Pair(l,u) -> (match pl_deref l, pl_deref u with
-                     | ((#is_var, _) | (_, #is_var)) -> plThrow__error__instantiation_error ~me
-                     | (l, u) -> (l, u))
+    | `Pair(l,u) ->
+       (match pl_deref l, pl_deref u with
+        | ((#is_var, _) | (_, #is_var)) ->
+           plThrow__error__instantiation_error ~me
+        | (l, u) -> (l, u))
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _ -> raise Dom_fail;;
+    | _______ -> raise Dom_fail;;
 
   (* the domain without the elements greater than g; Dom_fail: no change *)
   let rec t_remove_gt ~me (g : plTerm) (t : plTerm) : plTerm =
     match pl_deref t with
     | `Cons(i,tl) ->
        let (l, u) = t_bounds ~me i in
-       if bcmp l g > 0 then t_nil
+       if      bcmp l g > 0 then t_nil
        else if bcmp u g > 0 then pl_Cons (`Pair(l, g)) t_nil
        else pl_Cons (pl_deref i) (t_remove_gt ~me g tl)
     | `List(x,xs) -> t_remove_gt ~me g (t_norm x xs)
     | `Nil () -> raise Dom_fail
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _ -> raise Dom_fail;;
+    | _______ -> raise Dom_fail;;
 
   (* the domain without the elements smaller than v; Dom_fail: no change *)
   let t_remove_lt ~me (v : plTerm) (t : plTerm) : plTerm =
@@ -11792,29 +11800,29 @@ end = struct
       match pl_deref t with
       | `Cons(i,tl) as c ->
          let (l, u) = t_bounds ~me i in
-         if bcmp u v < 0 then rest tl
+         if      bcmp u v < 0 then rest tl
          else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
          else c
       | `List(x,xs) -> rest (t_norm x xs)
       | `Nil () -> t_nil
       | #is_var -> plThrow__error__instantiation_error ~me
-      | _ -> raise Dom_fail in
+      | _______ -> raise Dom_fail in
     match pl_deref t with
     | `Cons(i,tl) ->
        let (l, u) = t_bounds ~me i in
-       if bcmp u v < 0 then rest tl
+       if      bcmp u v < 0 then rest tl
        else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
        else raise Dom_fail
     | `List(x,xs) -> (match t_norm x xs with
                       | `Cons(i,tl) ->
                          let (l, u) = t_bounds ~me i in
-                         if bcmp u v < 0 then rest tl
+                         if      bcmp u v < 0 then rest tl
                          else if bcmp l v < 0 then pl_Cons (`Pair(v, u)) tl
                          else raise Dom_fail
                       | _ -> raise Dom_fail)
     | `Nil () -> raise Dom_fail
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _ -> raise Dom_fail;;
+    | _______ -> raise Dom_fail;;
 
   (* intersection; drops empty overlaps (L > U).  An interval contained in
      the other side is reused. *)
@@ -11825,26 +11833,29 @@ end = struct
       | (`List(x,xs), b) -> go (t_norm x xs) b
       | (a, `List(y,ys)) -> go a (t_norm y ys)
       | (`Cons(i1,r1), `Cons(i2,r2)) ->
-         let (l1, u1) = t_bounds ~me i1 and (l2, u2) = t_bounds ~me i2 in
-         if bcmp u1 l2 < 0 then go r1 b
+         let (l1, u1) = t_bounds ~me i1
+         and (l2, u2) = t_bounds ~me i2 in
+         if      bcmp u1 l2 < 0 then go r1 b
          else if bcmp u2 l1 < 0 then go a r2
          else begin
            let l = if bcmp l1 l2 >= 0 then l1 else l2
            and u = if bcmp u1 u2 <= 0 then u1 else u2 in
            let rest = if bcmp u1 u2 < 0 then go r1 b else go a r2 in
            if bcmp l u > 0 then rest
-           else let iv = if l == l1 && u == u1 then pl_deref i1
+           else let iv = if      l == l1 && u == u1 then pl_deref i1
                          else if l == l2 && u == u2 then pl_deref i2
                          else (`Pair(l, u) : plTerm) in
                 pl_Cons iv rest
          end
-      | ((#is_var, _) | (_, #is_var)) -> plThrow__error__instantiation_error ~me
-      | _ -> raise Dom_fail in
+      | ((#is_var, _)
+         | (_, #is_var)) ->
+         plThrow__error__instantiation_error ~me
+      | ________________ -> raise Dom_fail in
     go a b;;
 
   (* the result equal to an input is that input itself (see dom_result2) *)
   let t_same_as (r : plTerm) (d1 : plTerm) (d2 : plTerm) : plTerm =
-    if plIdenticalTo r d1 then pl_deref d1
+    if      plIdenticalTo r d1 then pl_deref d1
     else if plIdenticalTo r d2 then pl_deref d2
     else r;;
 
@@ -11853,57 +11864,67 @@ end = struct
        let x = int_arg ~me x in
        let rec go t =
          match pl_deref t with
-         | `Cons(i,tl) -> let (l, u) = t_bounds ~me i in
-                          if bcmp u x < 0 then go tl else bcmp l x <= 0
+         | `Cons(i,tl) ->
+            let (l, u) = t_bounds ~me i in
+            if bcmp u x < 0 then go tl else bcmp l x <= 0
          | `List(y,ys) -> go (t_norm y ys)
          | _ -> false in
        go dom
      with Dom_fail -> false);;
 
   let fn__domain_removeX_3_iio ~me dom x _ctx _alt : plTerm =
-    dom_try (fun () -> let x = int_arg ~me x in dom_of_ivs (ivs_remove x (dom_ivs ~me dom)));;
+    dom_try (fun () -> let x = int_arg ~me x in
+                       dom_of_ivs (ivs_remove x (dom_ivs ~me dom)));;
   SemidetPred_3(domain_removeX,dom,x,d)
-    let r = fn__domain_removeX_3_iio ~me dom x ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_removeX_3_iio ~me dom x ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_3_iio ~me dom x ctx alt : plTerm =
     let r = fn__domain_removeX_3_iio ~me dom x ctx alt in
     if r != plTerm_NULL then r else pl_deref dom;;
   SemidetPred_3(domain_remove,dom,x,d)
-    let r = fn__domain_remove_3_iio ~me dom x ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_remove_3_iio ~me dom x ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_greater_thanX_3_iio ~me dom g _ctx _alt : plTerm =
     dom_try (fun () -> let g = bound_arg ~me g in t_remove_gt ~me g dom);;
   SemidetPred_3(domain_remove_greater_thanX,dom,g,d)
-    let r = fn__domain_remove_greater_thanX_3_iio ~me dom g ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_remove_greater_thanX_3_iio ~me dom g ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_greater_than_3_iio ~me dom g ctx alt : plTerm =
     let r = fn__domain_remove_greater_thanX_3_iio ~me dom g ctx alt in
     if r != plTerm_NULL then r else pl_deref dom;;
   SemidetPred_3(domain_remove_greater_than,dom,g,d)
-    let r = fn__domain_remove_greater_than_3_iio ~me dom g ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_remove_greater_than_3_iio ~me dom g ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_smaller_thanX_3_iio ~me dom v _ctx _alt : plTerm =
     dom_try (fun () -> let v = bound_arg ~me v in t_remove_lt ~me v dom);;
   SemidetPred_3(domain_remove_smaller_thanX,dom,v,d)
-    let r = fn__domain_remove_smaller_thanX_3_iio ~me dom v ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_remove_smaller_thanX_3_iio ~me dom v ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_remove_smaller_than_3_iio ~me dom v ctx alt : plTerm =
     let r = fn__domain_remove_smaller_thanX_3_iio ~me dom v ctx alt in
     if r != plTerm_NULL then r else pl_deref dom;;
   SemidetPred_3(domain_remove_smaller_than,dom,v,d)
-    let r = fn__domain_remove_smaller_than_3_iio ~me dom v ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_remove_smaller_than_3_iio ~me dom v ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection__3_iio ~me d1 d2 _ctx _alt : plTerm =
     dom_try (fun () -> t_same_as (t_intersection ~me d1 d2) d1 d2);;
   SemidetPred_3(domains_intersection_,d1,d2,d)
-    let r = fn__domains_intersection__3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domains_intersection__3_iio ~me d1 d2 ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_intersection_3_iio ~me d1 d2 _ctx _alt : plTerm =
     dom_try (fun () -> match t_intersection ~me d1 d2 with
                        | `Nil () -> plTerm_NULL
                        | r -> t_same_as r d1 d2);;
   SemidetPred_3(domains_intersection,d1,d2,d)
-    let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_subtract_3_iio ~me d1 d2 _ctx _alt : plTerm =
     dom_try (fun () -> let i1 = dom_ivs ~me d1 in
@@ -11915,19 +11936,22 @@ end = struct
     dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
                        dom_result2 d1 i1 d2 i2 (ivs_union i1 i2));;
   SemidetPred_3(domains_union,d1,d2,d)
-    let r = fn__domains_union_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domains_union_3_iio ~me d1 d2 ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_shift_3_iio ~me dom o _ctx _alt : plTerm =
     dom_try (fun () -> match int_arg ~me o with
                        | `Int o -> dom_of_ivs (Stdlib.List.map (fun (l,u) -> (b_add l o, b_add u o)) (dom_ivs ~me dom))
                        | _ -> raise Dom_fail);;
   SemidetPred_3(domain_shift,dom,o,d)
-    let r = fn__domain_shift_3_iio ~me dom o ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_shift_3_iio ~me dom o ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domain_negate_2_io ~me dom _ctx _alt : plTerm =
     dom_try (fun () -> dom_of_ivs (ivs_negate_shift Z.zero (dom_ivs ~me dom)));;
   SemidetPred_2(domain_negate,dom,d)
-    let r = fn__domain_negate_2_io ~me dom ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_negate_2_io ~me dom ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   (* fails for the empty domain, as the split/3 version *)
   let fn__domain_negate_and_shift_3_iio ~me dom o _ctx _alt : plTerm =
@@ -11936,7 +11960,8 @@ end = struct
                        | `Int o, ivs -> dom_of_ivs (ivs_negate_shift o ivs)
                        | _ -> raise Dom_fail);;
   SemidetPred_3(domain_negate_and_shift,dom,o,d)
-    let r = fn__domain_negate_and_shift_3_iio ~me dom o ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_negate_and_shift_3_iio ~me dom o ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   (* findom_fininf_removed(+Dom, ?Inf, ?Dom1): Inf is the (finite) infimum of
      Dom, Dom1 is Dom without it.  findom_finsup_removed/3 likewise. *)
@@ -12232,16 +12257,20 @@ end = struct
        let res =
          if Z.sign c < 0 then
            let sup = int_of (ls_sup ~me xdom) in
-           (try t_remove_lt ~me (`Int (Z.add sup (Z.div d1 c))) vd with Dom_fail -> none)
+           (try  t_remove_lt ~me (`Int (Z.add sup (Z.div d1 c))) vd
+            with Dom_fail -> none)
          else
            let inf = int_of (ls_inf ~me xdom) in
-           (try t_remove_gt ~me (`Int (Z.add inf (Z.div d1 c))) vd with Dom_fail -> none) in
+           (try  t_remove_gt ~me (`Int (Z.add inf (Z.div d1 c))) vd
+            with Dom_fail -> none) in
        pl_unify r res ctx alt
      with Dom_fail -> false);;
 
   SemidetPred_4(xdist_upper_lower,c,m,d12,r)
     (try
-       let (d1, d2) = (match pl_deref d12 with `Pair(a,b) -> (ls_int ~me a, ls_int ~me b) | _ -> raise Dom_fail) in
+       let (d1, d2) = (match pl_deref d12 with
+                       | `Pair(a,b) -> (ls_int ~me a, ls_int ~me b)
+                       | __________ -> raise Dom_fail) in
        pl_unify r (ls_dist ~me (ls_int ~me c) m d1 d2) ctx alt
      with Dom_fail -> false);;
 
