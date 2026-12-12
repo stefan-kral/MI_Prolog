@@ -1326,18 +1326,25 @@ external mi__pairPlTermAnyArray_unmark : (plTerm * is_number) array -> int -> un
 external mi__cause_c_stack_overflow : int -> int = "mi__cause_c_stack_overflow"  [@@noalloc];;
 
 let eval_and_finally_unmark_plTermList f x marked map =
-  try  let result = f x in mi__plTermList_unmark !marked; map result
-  with exn ->              mi__plTermList_unmark !marked; raise exn;;
+  try  let result = f x in
+       mi__plTermList_unmark !marked;
+       map result
+  with exn -> mi__plTermList_unmark !marked;
+              raise exn;;
 
 let eval_and_finally_unmark_plTermArray f x marked map =
-  try  let result = f x in mi__plTermArray_unmark marked (Array.length marked); map result
-  with exn ->              mi__plTermArray_unmark marked (Array.length marked); raise exn;;
+  try  let result = f x in
+       mi__plTermArray_unmark marked (Array.length marked);
+       map result
+  with exn -> mi__plTermArray_unmark marked (Array.length marked);
+              raise exn;;
 
 let eval_and_finally_unmark_pairPlTermAnyArray f x marked map =
-  try  let result = f x in mi__pairPlTermAnyArray_unmark marked (Array.length marked); map result
-  with exn ->              mi__pairPlTermAnyArray_unmark marked (Array.length marked); raise exn;;
-
-
+  try  let result = f x in
+       mi__pairPlTermAnyArray_unmark marked (Array.length marked);
+       map result
+  with exn -> mi__pairPlTermAnyArray_unmark marked (Array.length marked);
+              raise exn;;
 
 (***)
 
@@ -1346,14 +1353,12 @@ let [@inline always] rec pl_deref_maybe_marked x =
   | x when plTerm_is_marked x -> x
   | #no_var                   -> x
   | `AV a                     -> let link = a.a_ptr in
-                                 if obj_is_int link then x else pl_deref_maybe_marked link
-  | `V link                   -> if obj_is_int link then x else pl_deref_maybe_marked link
-
-(***)
-
-let pl_deref2 a b = (pl_deref (a:>plTerm),pl_deref (b:>plTerm))   [@@inline];;
-
-let pl_deref3 a b c = (pl_deref (a:>plTerm),pl_deref (b:>plTerm),pl_deref (c:>plTerm)) [@@inline];;
+                                 if   obj_is_int link
+                                 then x
+                                 else pl_deref_maybe_marked link
+  | `V link                   -> if   obj_is_int link
+                                 then x
+                                 else pl_deref_maybe_marked link;;
 
 (***)
 
@@ -13693,17 +13698,17 @@ let mi_signal_handler__sigprof _ =
 
 
 (*  setup UNIX signal handlers  ***************************************)
-#define X(id)                                               \
-  let f _ = CONCAT(plThrow__error__unix_signal__,id) ~me in \
+#define X(id)                                                          \
+  let f _ = CONCAT(plThrow__error__unix_signal__,id) ~me in            \
   set_signal id (Signal_handle f);
-#define Y(id)                                                   \
-  if not TST_MI_FLAG(use_less_OS_signals) then                  \
-    set_signal id (Signal_handle CONCAT(mi_signal_handler__,id));
+#define Y(id)                                                          \
+  if   not TST_MI_FLAG(use_less_OS_signals)                            \
+  then set_signal id (Signal_handle CONCAT(mi_signal_handler__,id));
 
-let me = k__toplevel_0
-in  Sys.(begin X(sigint) X(sighup) X(sigquit) X(sigterm)
-               Y(sigprof) Y(sigvtalrm)
-         end);;
+    let me = k__toplevel_0
+    in  Sys.(begin X(sigint) X(sighup) X(sigquit) X(sigterm)
+                   Y(sigprof) Y(sigvtalrm)
+             end);;
 #undef X
 #undef Y
 
@@ -13841,25 +13846,14 @@ let main () =
 
     run_with_memory_limit main_loop;;
 
-(**
-at_exit (fun () ->
-    let tbl = List.of_seq (StringHashtbl.to_seq profiling) in
-    let tbl = List.map ~f:(fun (k,vr) -> (!vr,k)) tbl in
-    let tbl = List.sort ~cmp:(fun (v1,_) (v2,_) -> v1-v2) tbl in
-    let  has_profiling_data = List.exists ~f:(fun (v,k) -> v > 5) tbl in
-    if   has_profiling_data
-    then begin Printf.printf "--------- PROFILING DATA: START\n";
-               List.iter ~f:(fun (v,k) -> if v > 5 then Printf.printf "  %20d %s\n" v k) tbl;
-               Printf.printf "--------- PROFILING DATA: END\n"
-         end);;
- *)
+(***)
 
 (* ensure the internal OCaml representation of polymorphic variant tags
    is in-fact compatible with our shenannigans... *)
 begin
-  let tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
-               `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
-  let vals = List.map ~f:(fun v -> (Obj.magic v : int)) tags in
-  if  List.exists ~f:(fun x -> x lsr 30 <> 0) vals
+  let  tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
+                `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
+  let  vals = List.map ~f:(fun v -> (Obj.magic v : int)) tags in
+  if   List.exists ~f:(fun x -> x lsr 30 <> 0) vals
   then failwith "POLY_VAR_TAGS_AS_INTS__TOO_BIG"          (* SCREAM! *)
 end;;
