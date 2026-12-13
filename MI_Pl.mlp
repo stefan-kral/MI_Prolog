@@ -12430,7 +12430,8 @@ end = struct
 
   let tp_global_constraint (p : plTerm) = match p with
     | `Compound1("pdistinct",_) | `Compound2("pnvalue",_,_)
-    | `Compound2("pgcc_single",_,_) | `CompoundN("pgcc",[|_;_;_|]) -> true
+    | `Compound2("pgcc_single",_,_) | `CompoundN("pgcc",[|_;_;_|])
+    | `Compound1("pcircuit",_) -> true                 (* as global_constraint/1 *)
     | _ -> false
 
   let tp_queue (q : plTerm) : plTerm plMutable * plTerm plMutable =

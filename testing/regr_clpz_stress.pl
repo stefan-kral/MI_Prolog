@@ -7,10 +7,11 @@
 %
 %  The reference is MI's output.  It equals SWI-Prolog 9.0.4 clpfd's output
 %  (stress*_swi variants: library(clpfd), chain(List, Rel) argument order)
-%  except for two lines:
-%    q8([ff,bisect])  first solution [1,7,4,6,8,2,5,3]  (SWI: [1,5,8,6,3,7,2,4]):
-%                     ff tie-breaking with bisect differs;
+%  except for one line:
 %    xor-2-(0-1)      SWI writes (xor) because xor is an operator there.
+%  (q8([ff,bisect]) differed too, [1,7,4,6,8,2,5,3]: list_vars/2 returned
+%  the variables reversed, so ff broke ties at the wrong end -- fixed
+%  2026-12-13.)
 
 :- ensure_loaded('testing/clpz_stress/stress1.pl').
 :- ensure_loaded('testing/clpz_stress/stress2.pl').
@@ -49,7 +50,7 @@ expected(1, [
   'q6([ff,down])-4-[5,3,1,6,4,2]',
   'q8([ff,down])-92-[8,4,1,3,6,2,7,5]',
   'q6([ff,bisect])-4-[2,4,6,1,3,5]',
-  'q8([ff,bisect])-92-[1,7,4,6,8,2,5,3]',
+  'q8([ff,bisect])-92-[1,5,8,6,3,7,2,4]',
   'q6([max,down])-4-[3,6,2,5,1,4]',
   'q8([max,down])-92-[8,2,4,1,7,5,3,6]',
   'sum-27-[0,2,5]',

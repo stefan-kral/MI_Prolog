@@ -45,7 +45,11 @@ end = struct
   NondetPred_2(list_vars,xs,vs)
     match aux__list_rev_vars_opt ~me ~acc:[] xs with
     | None -> alt |> plFail
-    | Some list -> alt |> plUnify vs (plList_of_list list) cc;;
+    | Some list -> alt |> plUnify vs (plList_of_list (Stdlib.List.rev list)) cc;;
+  (* [SK] the variables in their order, as the Prolog definition (see
+     library(clpz)): the accumulator is reversed.  Without the List.rev,
+     labeling([ff], ...) took every other step the list backwards and
+     broke ties of the smallest domain at the wrong end. *)
 
   let rec aux__delete_eq xs x =
     match pl_deref xs with
