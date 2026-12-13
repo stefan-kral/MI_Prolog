@@ -25,7 +25,9 @@ SYSTEMS="${SYSTEMS:-mi mijit swi scryer px pxn}"
 prepare() {
   case $1 in examples) base=examples_bench ;; *) base=$1 ;; esac
   src="$HERE/$base.pl"; dst="$TMP/$1_$2.pl"
-  sed "s#ensure_loaded('testing/#ensure_loaded('$ROOT/testing/#" "$src" > "$dst"
+  # relative paths are the repository's: PrologEx resolves them against the
+  # loading file (in $TMP), not the current directory
+  sed "s#ensure_loaded('\([^/]\)#ensure_loaded('$ROOT/\1#" "$src" > "$dst"
   case $2 in
     px|pxn) # no library(compat); findnsols/4 fails there (calls findnsols/5)
             sed -i "s#use_module(library(compat))#use_module('$HERE/shims/scryer/compat')#" "$dst" ;;
