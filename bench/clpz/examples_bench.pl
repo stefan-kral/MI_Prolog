@@ -23,6 +23,7 @@
 :- ensure_loaded('testing/clpz_examples/tasks.pl').
 :- ensure_loaded('testing/clpz_examples/assign.pl').
 :- ensure_loaded('testing/clpz_examples/tab_queens.pl').
+:- ensure_loaded('bench/gcc/gcc_bench.pl').
 :- use_module(library(lists)).
 :- use_module(library(between)).
 :- use_module(library(compat)).
@@ -48,10 +49,19 @@ w(assign10)      :- cost_matrix(10, Rows), once(assign(Rows, _, Total)), Total =
 w(assign12)      :- cost_matrix(12, Rows), once(assign(Rows, _, Total)), Total == 133.
 w(tab_queens8)   :- all(queens_tab, 8, C), C == 92.
 w(tab_queens9)   :- all(queens_tab, 9, C), C == 352.
+w(gcc_perm14)    :- gcc_w(perm(14,2), gcc).
+w(gcc_magic40)   :- gcc_w(magic(40), gcc).
+w(gcc_matrix20)  :- gcc_w(matrix(20,4), gcc).
+w(gccv_magic40)  :- gcc_w(magic(40), gcc_value).
+w(gccd_perm14)   :- gcc_w(perm(14,2), decomp).
+
+% bench/gcc/gcc_bench.pl: solve and check (its own harness: bench/gcc/run_*.pl)
+gcc_w(P, V) :- solve(P, V, R), check(P, R).
 
 workloads([factorial, sendmory, queens_ff, queens8_all, sudoku, magic_square3,
            magic_square4, magic_hexagon, knight6_ff, knight8, tasks, assign10, assign12,
-           tab_queens8, tab_queens9]).
+           tab_queens8, tab_queens9,
+           gcc_perm14, gcc_magic40, gcc_matrix20, gccv_magic40, gccd_perm14]).
 
 time(G, T) :- statistics(runtime, [T0,_]), call(G), statistics(runtime, [T1,_]), T is T1 - T0.
 

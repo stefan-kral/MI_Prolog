@@ -101,6 +101,15 @@ one run each, after the change (ms):
 | tab_queens8 | 96 | 59 | 139 | 551 |
 | tab_queens9 | 418 | 229 | 615 | 2278 |
 
+## global_cardinality (bench/gcc)
+
+`bench/gcc/` is a benchmark of its own for global_cardinality/2,3
+(contributed by Stefan Kral, 2026-12-13): three formulations (`gcc`,
+`gcc_value`, `decomp`) on four problems, with loaders for SWI, Scryer,
+SICStus and MI; results in `bench/gcc/README.md`.  `examples_bench.pl`
+takes five workloads from it (`gcc_perm14`, `gcc_magic40`,
+`gcc_matrix20`, `gccv_magic40`, `gccd_perm14`).
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI
