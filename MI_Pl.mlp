@@ -9133,22 +9133,17 @@ DetPred_1(retractall,head)
 (*  findall/3  _____________________________________________  8.10.1  *)
 (* TBD implement findall/4e more efficiently than findall/3+append/3 (behaving the same) *)
 
-let aux__copy_term_pair_3 ~me ~ctx a b alt =
-  let a_b = pl_Pair a b in
-  let (a_b,residue) = alt |> aux__copy_term_3 ~me ~ctx a_b in
-  let `Pair (a,b) = pl_get_pair ~me a_b in
-  (a,b,residue);;
-
-
 NondetPred_3(findall,template,goal,insts)
   pl_ensure__is_list_or_partial_list ~me insts;
 
-  let (template,goal,residue) = alt |> aux__copy_term_pair_3 ~me ~ctx template goal in
-  (* `pl_maybe_Comma` (not `pl_Comma`): when the residue is empty (`true`), run
-     `goal` as-is rather than `(true,goal)`. Otherwise an error about a bad goal
-     reports the wrapped conjunction -- e.g. findall(_,4,_) would raise
-     type_error(callable,(true,4)) instead of the ISO-required type_error(callable,4). *)
-  let p_0 = prepare_for_execution ~me ~ctx (pl_maybe_Comma residue goal) in
+  (* The goal runs on the caller's own variables (8.10.1: findall/3 undoes
+     its bindings on backtracking, it copies only the template, per
+     solution).  [SK 2026-12-13] It used to run a copy of template and goal
+     made like copy_term/3, the residual goals run first: a constraint whose
+     residual goals are incomplete was lost inside findall/3 -- e.g.
+     global_cardinality/3 with consistency(value), whose propagators have no
+     residual goals of their own. *)
+  let p_0 = prepare_for_execution ~me ~ctx goal in
 
   match pl_deref template with
   | g when pl_is_ground g ->
@@ -9213,9 +9208,7 @@ NondetPred_4(findnsols,n,template,goal,instances)
   let  n = pl_get_UInt63 ~me n in
   if   n = 0
   then alt |> pl_unify_Nil instances cc
-  else let (template,goal,residue) = alt |> aux__copy_term_pair_3 ~me ~ctx template goal in
-
-       let p_0 = prepare_for_execution ~me ~ctx (pl_maybe_Comma residue goal) in
+  else let p_0 = prepare_for_execution ~me ~ctx goal in   (* on the caller's variables, as findall/3 *)
        let (acc,n_rem) = (ref [], ref n) in
 
        (* `deliver` order matters: first preserve the collected values, then clear
