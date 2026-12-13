@@ -7840,7 +7840,46 @@ gcc_pairs([Key-Num0|KNs], Vs, [Key-Num|Rest]) :-
     Constraint", AAAI-96 Portland, OR, USA, pp 209--215, 1996
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+% [SK] The network, the flows and the strongly connected components are
+% gcc_prune/3 (library(xclpz)): it returns the pairs V-Key to remove.  The
+% former construction with attributed auxiliary variables (below) is used
+% while the flag gcc_global_prolog/0 holds.
+:- dynamic(gcc_global_prolog/0).
+
 gcc_global(Vs, KNs) :-
+        (   gcc_global_prolog -> gcc_global_pl(Vs, KNs)
+        ;   gcc_check(KNs),
+            do_queue,
+            gcc_infos(KNs, Infos),
+            gcc_prune(Vs, Infos, Rs),
+            disable_queue,
+            gcc_remove(Rs),
+            enable_queue
+        ).
+
+% per key still open: k(Key, L, U, KVs), as gcc_arcs/3 computes them
+gcc_infos([], []).
+gcc_infos([Key-Num0|KNs], Infos) :-
+    (  var(Num0),
+       get_atts(Num0, clpz_gcc_vs(KVs))
+    -> get_atts(Num0, clpz_gcc_num(Num)),
+       get_atts(Num0, clpz_gcc_occurred(Occ)),
+       (  nonvar(Num)
+       -> U is Num - Occ, U = L
+       ;  fd_get(Num, _, L0, U0, _),
+          integer(L0),
+          integer(U0),
+          L is L0 - Occ, U is U0 - Occ
+       ),
+       Infos = [k(Key,L,U,KVs)|Rest]
+    ;  Infos = Rest
+    ),
+    gcc_infos(KNs, Rest).
+
+gcc_remove([]).
+gcc_remove([V-Key|Rs]) :- neq_num(V, Key), gcc_remove(Rs).
+
+gcc_global_pl(Vs, KNs) :-
         gcc_check(KNs),
         % reach fix-point: all elements of clpz_gcc_vs must be variables
         do_queue,

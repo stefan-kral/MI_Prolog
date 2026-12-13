@@ -1,6 +1,7 @@
-% Differential test: global_cardinality/2,3 with the native scan of
-% gcc_check (gcc_vs_scan/4 in library(xclpz)) versus the Prolog one (flag
-% clpz:gcc_check_prolog/0).  Random instances: variables (some repeated)
+% Differential test: global_cardinality/2,3 native -- the scan of gcc_check
+% (gcc_vs_scan/4) and the flow-based filtering (gcc_prune/3), both in
+% library(xclpz) -- versus the Prolog versions (flags
+% clpz:gcc_check_prolog/0, clpz:gcc_global_prolog/0).  Random instances: variables (some repeated)
 % with random domains, keys, counts as integers or variables with random
 % domains, consistency(value) or not, sometimes a side constraint.
 % Compared: the domains after posting (variables and counts) -- identical
@@ -43,14 +44,14 @@ post_pair(K-c(N), K-N, N).
 post_pair(K-v(D), K-C, C) :- C in D.
 
 run(Mode, Inst, Doms, Sols) :-
-    retractall(clpz:gcc_check_prolog),
-    ( Mode == prolog -> assertz(clpz:gcc_check_prolog) ; true ),
+    retractall(clpz:gcc_check_prolog), retractall(clpz:gcc_global_prolog),
+    ( Mode == prolog -> assertz(clpz:gcc_check_prolog), assertz(clpz:gcc_global_prolog) ; true ),
     (  post(Inst, Vs, Cs)
     -> append(Vs, Cs, All), maplist(fd_dom, All, Doms),
        all_solutions(All, Sols)
     ;  Doms = failed, Sols = []
     ),
-    retractall(clpz:gcc_check_prolog).
+    retractall(clpz:gcc_check_prolog), retractall(clpz:gcc_global_prolog).
 
 % (not findall/3: MI's findall/3 runs a copy of the goal, made like
 % copy_term/3, and the residual goals of global_cardinality/3 with

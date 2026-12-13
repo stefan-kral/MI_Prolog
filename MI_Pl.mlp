@@ -12439,6 +12439,164 @@ end = struct
      | (n, o) -> pl_unify min (`Int (Z.of_int n)) ctx alt && pl_unify os o ctx alt
      | exception Dom_fail -> false);;
 
+  (* ---- global_cardinality/2,3: gcc_global (Regin) -------------------------
+     gcc_prune(+Vs, +Infos, -Rs): the flow-based filtering of gcc_global/2.
+     Vs: the constraint's variables (integers and repetitions allowed);
+     Infos: k(Key, L, U, KVs) per key still open -- Key must occur L..U
+     more times among KVs, its remaining variables.  The network as in
+     library(clpz): S -> Key (L..U), Key -> V (capacity: V's number of
+     occurrences in KVs), V -> T (V's number of occurrences in Vs).  A
+     feasible flow (lower bounds first), then a maximum one; fails unless
+     it saturates every V -> T.  Rs: the pairs V-Key whose arc carries no
+     flow and joins two strongly connected components of the residual
+     graph (a backward arc wherever the flow is positive, as in clpz). *)
+  let gcc_prune ~me (vs : plTerm) (infos : plTerm) : plTerm =
+    (* the distinct variables, in order, with their number of occurrences *)
+    let vars = ref [] in
+    let index_of (v : plTerm) =
+      let rec go i = function
+        | [] -> -1
+        | (w, _) :: r -> if w == v then i else go (i - 1) r in
+      go (Stdlib.List.length !vars - 1) !vars in
+    let count_into (tbl : (plTerm * int ref) list ref) (v : plTerm) =
+      match Stdlib.List.find_opt (fun (w, _) -> w == v) !tbl with
+      | Some (_, c) -> incr c
+      | None -> tbl := (v, ref 1) :: !tbl in
+    Stdlib.List.iter (fun v -> match pl_deref v with
+                               | #is_var as v -> count_into vars (v :> plTerm)
+                               | _ -> ()) (ls_items ~me vs);
+    let vars_a = Stdlib.Array.of_list (Stdlib.List.rev !vars) in
+    let nv = Stdlib.Array.length vars_a in
+    let keys = Stdlib.List.map (fun info ->
+        match pl_deref info with
+        | `CompoundN("k", [| key; l; u; kvs |]) ->
+           let kv = ref [] in
+           Stdlib.List.iter (fun v -> match pl_deref v with
+                                      | #is_var as v -> count_into kv (v :> plTerm)
+                                      | _ -> ()) (ls_items ~me kvs);
+           (pl_deref key, Z.to_int (ls_int ~me l), Z.to_int (ls_int ~me u), Stdlib.List.rev !kv)
+        | _ -> raise Dom_fail) (ls_items ~me infos) in
+    let nk = Stdlib.List.length keys in
+    if nk = 0 then (plNIL :> plTerm) else begin
+    (* nodes: 0 = S, 1 = T, 2 .. 2+nk-1 the keys, then the variables *)
+    let n = 2 + nk + nv in
+    let vnode i = 2 + nk + i in
+    (* arcs: from, to, capacity, flow; adjacency: arc indices per node *)
+    let afrom = ref [] and ato = ref [] and acap = ref [] in
+    let na = ref 0 in
+    let add f t c = afrom := f :: !afrom; ato := t :: !ato; acap := c :: !acap; incr na; !na - 1 in
+    let s_arcs = Stdlib.List.mapi (fun k (_, l, u, _) -> (add 0 (2 + k) u, l)) keys in
+    let kv_arcs = Stdlib.List.concat (Stdlib.List.mapi (fun k (key, _, _, kv) ->
+        Stdlib.List.map (fun (v, c) ->
+            let i = index_of v in
+            if i < 0 then raise Dom_fail;
+            (add (2 + k) (vnode i) !c, key, v, 2 + k, vnode i)) kv) keys) in
+    let vt_arcs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i (_, c) -> add (vnode i) 1 !c) vars_a) in
+    let m = !na in
+    let afrom = Stdlib.Array.of_list (Stdlib.List.rev !afrom)
+    and ato = Stdlib.Array.of_list (Stdlib.List.rev !ato)
+    and acap = Stdlib.Array.of_list (Stdlib.List.rev !acap) in
+    let flow = Stdlib.Array.make m 0 in
+    let adj = Stdlib.Array.make n [] in
+    for e = m - 1 downto 0 do
+      adj.(afrom.(e)) <- e :: adj.(afrom.(e));
+      adj.(ato.(e)) <- e :: adj.(ato.(e))
+    done;
+    (* residual step from node x over arc e: the other end and the slack *)
+    let step x e =
+      if afrom.(e) = x then (if flow.(e) < acap.(e) then Some (ato.(e), acap.(e) - flow.(e), 1) else None)
+      else (if flow.(e) > 0 then Some (afrom.(e), flow.(e), -1) else None) in
+    (* BFS from `src' (S marked visited) to T; augment by at most `limit' *)
+    let par_arc = Stdlib.Array.make n (-1) and par_dir = Stdlib.Array.make n 0
+    and par_node = Stdlib.Array.make n (-1) and seen = Stdlib.Array.make n false in
+    let bfs src =
+      Stdlib.Array.fill seen 0 n false;
+      seen.(0) <- true; seen.(src) <- true;
+      let q = Stdlib.Queue.create () in
+      Stdlib.Queue.add src q;
+      let found = ref false in
+      while not !found && not (Stdlib.Queue.is_empty q) do
+        let x = Stdlib.Queue.pop q in
+        Stdlib.List.iter (fun e ->
+            if not !found then
+              match step x e with
+              | Some (y, _, d) when not seen.(y) ->
+                 seen.(y) <- true; par_arc.(y) <- e; par_dir.(y) <- d; par_node.(y) <- x;
+                 if y = 1 then found := true else Stdlib.Queue.add y q
+              | _ -> ()) adj.(x)
+      done;
+      !found in
+    let augment src limit =
+      (* the path's minimum slack, then push it *)
+      let rec slack y acc =
+        if y = src then acc
+        else let e = par_arc.(y) in
+             let sl = if par_dir.(y) = 1 then acap.(e) - flow.(e) else flow.(e) in
+             slack par_node.(y) (min acc sl) in
+      let d = slack 1 limit in
+      let rec push y =
+        if y <> src then begin
+          let e = par_arc.(y) in
+          flow.(e) <- flow.(e) + par_dir.(y) * d;
+          push par_node.(y)
+        end in
+      push 1; d in
+    (* feasible flow: each S -> key arc up to its lower bound *)
+    Stdlib.List.iter (fun (e, l) ->
+        while flow.(e) < l do
+          let k = ato.(e) in
+          if not (bfs k) then raise Dom_fail;
+          let d = augment k (l - flow.(e)) in
+          flow.(e) <- flow.(e) + d
+        done) s_arcs;
+    (* maximum flow from S *)
+    let bfs_s () =
+      Stdlib.Array.fill seen 0 n false; seen.(0) <- true;
+      let q = Stdlib.Queue.create () in Stdlib.Queue.add 0 q;
+      let found = ref false in
+      while not !found && not (Stdlib.Queue.is_empty q) do
+        let x = Stdlib.Queue.pop q in
+        Stdlib.List.iter (fun e ->
+            if not !found then
+              match step x e with
+              | Some (y, _, d) when not seen.(y) ->
+                 seen.(y) <- true; par_arc.(y) <- e; par_dir.(y) <- d; par_node.(y) <- x;
+                 if y = 1 then found := true else Stdlib.Queue.add y q
+              | _ -> ()) adj.(x)
+      done; !found in
+    while bfs_s () do ignore (augment 0 max_int) done;
+    (* every variable assigned *)
+    if not (Stdlib.List.for_all (fun e -> flow.(e) = acap.(e)) vt_arcs) then raise Dom_fail;
+    (* strongly connected components of the residual graph (Tarjan) *)
+    let idx = Stdlib.Array.make n (-1) and low = Stdlib.Array.make n 0
+    and on_st = Stdlib.Array.make n false and comp = Stdlib.Array.make n (-1) in
+    let st = ref [] and counter = ref 0 and ncomp = ref 0 in
+    let rec strong x =
+      idx.(x) <- !counter; low.(x) <- !counter; incr counter;
+      st := x :: !st; on_st.(x) <- true;
+      Stdlib.List.iter (fun e ->
+          match step x e with
+          | Some (y, _, _) ->
+             if idx.(y) < 0 then (strong y; low.(x) <- min low.(x) low.(y))
+             else if on_st.(y) then low.(x) <- min low.(x) idx.(y)
+          | None -> ()) adj.(x);
+      if low.(x) = idx.(x) then begin
+        let rec pop () = match !st with
+          | y :: r -> st := r; on_st.(y) <- false; comp.(y) <- !ncomp; if y <> x then pop ()
+          | [] -> () in
+        pop (); incr ncomp
+      end in
+    for x = 0 to n - 1 do if idx.(x) < 0 then strong x done;
+    let rs = Stdlib.List.filter_map (fun (e, key, v, kn, vn) ->
+        if flow.(e) = 0 && comp.(kn) <> comp.(vn) then Some (`Pair(v, key) : plTerm) else None) kv_arcs in
+    ls_list rs
+    end;;
+
+  SemidetPred_3(gcc_prune,vs,infos,rs)
+    (match gcc_prune ~me vs infos with
+     | r -> pl_unify rs r ctx alt
+     | exception Dom_fail -> false);;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes
