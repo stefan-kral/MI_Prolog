@@ -8089,16 +8089,27 @@ gcc_done(Num) :-
         put_atts(Num, -clpz_gcc_num(_)),
         put_atts(Num, -clpz_gcc_occurred(_)).
 
+:- dynamic(gcc_check_prolog/0).
+
 gcc_check_([]).
 gcc_check_([Key-Num0|KNs]) :-
     (  var(Num0),
        get_atts(Num0, clpz_gcc_vs(Vs))
     -> get_atts(Num0, clpz_gcc_num(Num)),
        get_atts(Num0, clpz_gcc_occurred(Occ0)),
-       vs_key_min_others(Vs, Key, 0, Min, Os),
-       put_atts(Num0, clpz_gcc_vs(Os)),
-       put_atts(Num0, clpz_gcc_occurred(Occ1)),
-       Occ1 is Occ0 + Min,
+       % [SK] gcc_vs_scan/4 (library(xclpz)): vs_key_min_others/5 in
+       % one pass; Os == Vs if nothing changed (the attributes stay).
+       % The Prolog version while the flag gcc_check_prolog/0 holds.
+       (  gcc_check_prolog
+       -> vs_key_min_others(Vs, Key, 0, Min, Os)
+       ;  gcc_vs_scan(Vs, Key, Min, Os)
+       ),
+       (  Os == Vs
+       -> Occ1 = Occ0
+       ;  put_atts(Num0, clpz_gcc_vs(Os)),
+          put_atts(Num0, clpz_gcc_occurred(Occ1)),
+          Occ1 is Occ0 + Min
+       ),
        geq(Num, Occ1),
        % The queue is disabled for efficiency here in any case.
        % If it were enabled, make sure to retain the invariant

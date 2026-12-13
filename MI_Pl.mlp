@@ -12407,6 +12407,45 @@ end = struct
     let x = fn__tuples_prune_4_iiio ~me ds rows always ctx alt in
     x != plTerm_NULL && pl_unify r x ctx alt;;
 
+  (* ---- global_cardinality/2,3: gcc_check -----------------------------------
+     gcc_vs_scan(+Vs, +Key, -Min, -Os): vs_key_min_others/5 of
+     library(clpz) in one pass: Min the number of elements of Vs equal to
+     Key, Os those variables whose domain contains Key (in order).  Os is
+     Vs itself when that is all of Vs (Min = 0, no variable dropped), so the
+     caller can see that nothing changed.  A variable without clpz
+     attribute has the default domain, which contains Key. *)
+  let clpz_attr_index = lazy (Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz",1))
+
+  (* the domain of a variable, or plTerm_NULL for "no clpz attribute" *)
+  let clpz_var_dom (v : plTerm) : plTerm =
+    match pl_deref v, Lazy.force clpz_attr_index with
+    | `AV a, Some ix ->
+       let rec find = function
+         | [] -> plTerm_NULL
+         | (i, m) :: _ when i = ix -> (match ls_xdom m with `Pair(dom, _) -> pl_deref dom | _ -> raise Dom_fail)
+         | _ :: r -> find r in
+       find a.a_atts
+    | _ -> plTerm_NULL
+
+  let gcc_vs_scan ~me (vs : plTerm) (key : plTerm) : int * plTerm =
+    let k = pl_deref key in
+    let min = ref 0 and dropped = ref false in
+    let contains d =
+      Stdlib.List.exists (fun (l,u) -> bcmp l k <= 0 && bcmp k u <= 0) (dom_ivs ~me d) in
+    let os = Stdlib.List.filter (fun v ->
+        match pl_deref v with
+        | `Int _ as x -> (if plIdenticalTo x k then incr min); dropped := true; false
+        | #is_var as x ->
+           let d = clpz_var_dom x in
+           if d == plTerm_NULL || contains d then true else (dropped := true; false)
+        | _ -> raise Dom_fail) (ls_items ~me vs) in
+    (!min, if !dropped then ls_list os else pl_deref vs);;
+
+  SemidetPred_4(gcc_vs_scan,vs,key,min,os)
+    (match gcc_vs_scan ~me vs key with
+     | (n, o) -> pl_unify min (`Int (Z.of_int n)) ctx alt && pl_unify os o ctx alt
+     | exception Dom_fail -> false);;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes
