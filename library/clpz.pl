@@ -7468,13 +7468,21 @@ propagate_nvalue(N, Vars0) :-
         length(Ints, Distinct),
         vars_num_infinite(Vars, NumInfinite),
         N #>= Distinct,
-        with_local_attributes(Vars,
-           (   difference_arcs(Vars, FreeLeft, FreeRight0),
-               maplist__put_free(FreeRight0),
-               maximal_matching(FreeLeft, MatchedLeft),
-               length(MatchedLeft, MaxFurther) ),
-            MaxFurther),
+        % [SK] the maximum matching: nvalue_matching/2 (library(xclpz));
+        % the former one on attributed auxiliary variables while the flag
+        % nvalue_prolog/0 holds
+        (   nvalue_prolog ->
+            with_local_attributes(Vars,
+               (   difference_arcs(Vars, FreeLeft, FreeRight0),
+                   maplist__put_free(FreeRight0),
+                   maximal_matching(FreeLeft, MatchedLeft),
+                   length(MatchedLeft, MaxFurther) ),
+                MaxFurther)
+        ;   nvalue_matching(Vars, MaxFurther)
+        ),
         N #=< NumInfinite + Distinct + MaxFurther.
+
+:- dynamic(nvalue_prolog/0).
 
 vars_num_infinite(Vars, Num) :-
     scanlist(num_infinite, Vars, 0, Num).

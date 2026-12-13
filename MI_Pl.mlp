@@ -12597,6 +12597,59 @@ end = struct
      | r -> pl_unify rs r ctx alt
      | exception Dom_fail -> false);;
 
+  (* ---- nvalue/2 -------------------------------------------------------------
+     nvalue_matching(+Vars, -M): the size of a maximum matching between the
+     variables of Vars with finite domain and their values -- what
+     propagate_nvalue/2 computed with difference_arcs/3 and
+     maximal_matching/2 on attributed auxiliary variables.  Integers and
+     variables with an infinite (or no clpz) domain take no part.  A
+     variable with at least as many values as there are such variables is
+     always matched: it counts without search (and without listing its
+     domain); Kuhn's augmenting paths match the others. *)
+  module ZTbl = Stdlib.Hashtbl.Make (struct type t = Z.t let equal = Z.equal let hash = Z.hash end)
+
+  let nvalue_matching ~me (vars : plTerm) : int =
+    let doms = Stdlib.List.filter_map (fun v ->
+        match pl_deref v with
+        | #is_var as x ->
+           let d = clpz_var_dom (x :> plTerm) in
+           if d == plTerm_NULL then None
+           else let ivs = dom_ivs ~me d in
+                if Stdlib.List.for_all (fun (l, u) -> (match l, u with `Int _, `Int _ -> true | _ -> false)) ivs
+                then Some (Stdlib.List.map (fun (l, u) -> match l, u with
+                                                         | `Int a, `Int b -> (a, b)
+                                                         | _ -> assert false) ivs)
+                else None
+        | _ -> None) (ls_items ~me vars) in
+    let n = Stdlib.List.length doms in
+    let size ivs = Stdlib.List.fold_left (fun acc (a, b) -> Z.add acc (Z.succ (Z.sub b a))) Z.zero ivs in
+    let nz = Z.of_int n in
+    let big, small = Stdlib.List.partition (fun ivs -> Z.geq (size ivs) nz) doms in
+    let small = Stdlib.Array.of_list (Stdlib.List.map (fun ivs ->
+        Stdlib.List.concat_map (fun (a, b) ->
+            let rec go z acc = if Z.lt z a then acc else go (Z.pred z) (z :: acc) in
+            go b []) ivs) small) in
+    let owner : int ZTbl.t = ZTbl.create 64 in
+    let m = ref 0 in
+    Stdlib.Array.iteri (fun i _ ->
+        let visited : unit ZTbl.t = ZTbl.create 16 in
+        let rec try_var j =
+          Stdlib.List.exists (fun z ->
+              if ZTbl.mem visited z then false
+              else begin
+                ZTbl.replace visited z ();
+                match ZTbl.find_opt owner z with
+                | None -> ZTbl.replace owner z j; true
+                | Some k -> if try_var k then (ZTbl.replace owner z j; true) else false
+              end) small.(j) in
+        if try_var i then incr m) small;
+    Stdlib.List.length big + !m;;
+
+  SemidetPred_2(nvalue_matching,vars,m)
+    (match nvalue_matching ~me vars with
+     | k -> pl_unify m (`Int (Z.of_int k)) ctx alt
+     | exception Dom_fail -> false);;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes
