@@ -12599,16 +12599,25 @@ end = struct
 
   (* ---- nvalue/2 -------------------------------------------------------------
      nvalue_matching(+Vars, -M): the size of a maximum matching between the
-     variables of Vars with finite domain and their values -- what
-     propagate_nvalue/2 computed with difference_arcs/3 and
-     maximal_matching/2 on attributed auxiliary variables.  Integers and
-     variables with an infinite (or no clpz) domain take no part.  A
-     variable with at least as many values as there are such variables is
-     always matched: it counts without search (and without listing its
-     domain); Kuhn's augmenting paths match the others. *)
+     variables of Vars with finite domain and their values other than the
+     integers among Vars -- those are counted already (Distinct), so the
+     bound Distinct + M + NumInfinite of propagate_nvalue/2 does not count
+     them twice.  (clpz's difference_arcs/3 + maximal_matching/2 let the
+     variables take them: a bound of 13 values with 12 possible, so that
+     branch and bound for max(K) could never prove an optimum.  Found with
+     a workshop-assignment benchmark, nvalue(K, Xs) + labeling([max(K)],
+     ...); the fix as there: drop the fixed values before matching.)
+     Variables with an infinite (or no clpz) domain take no part.  A
+     variable with at least as many (remaining) values as there are such
+     variables is always matched: it counts without search; Kuhn's
+     augmenting paths match the others. *)
   module ZTbl = Stdlib.Hashtbl.Make (struct type t = Z.t let equal = Z.equal let hash = Z.hash end)
 
   let nvalue_matching ~me (vars : plTerm) : int =
+    let fixed : unit ZTbl.t = ZTbl.create 16 in
+    Stdlib.List.iter (fun v -> match pl_deref v with
+                               | `Int z -> ZTbl.replace fixed z ()
+                               | _ -> ()) (ls_items ~me vars);
     let doms = Stdlib.List.filter_map (fun v ->
         match pl_deref v with
         | #is_var as x ->
@@ -12622,12 +12631,17 @@ end = struct
                 else None
         | _ -> None) (ls_items ~me vars) in
     let n = Stdlib.List.length doms in
-    let size ivs = Stdlib.List.fold_left (fun acc (a, b) -> Z.add acc (Z.succ (Z.sub b a))) Z.zero ivs in
+    let size ivs =                     (* without the fixed values *)
+      let all = Stdlib.List.fold_left (fun acc (a, b) -> Z.add acc (Z.succ (Z.sub b a))) Z.zero ivs in
+      ZTbl.fold (fun z () acc ->
+          if Stdlib.List.exists (fun (a, b) -> Z.leq a z && Z.leq z b) ivs then Z.pred acc else acc)
+        fixed all in
     let nz = Z.of_int n in
     let big, small = Stdlib.List.partition (fun ivs -> Z.geq (size ivs) nz) doms in
     let small = Stdlib.Array.of_list (Stdlib.List.map (fun ivs ->
         Stdlib.List.concat_map (fun (a, b) ->
-            let rec go z acc = if Z.lt z a then acc else go (Z.pred z) (z :: acc) in
+            let rec go z acc = if Z.lt z a then acc
+                               else go (Z.pred z) (if ZTbl.mem fixed z then acc else z :: acc) in
             go b []) ivs) small) in
     let owner : int ZTbl.t = ZTbl.create 64 in
     let m = ref 0 in

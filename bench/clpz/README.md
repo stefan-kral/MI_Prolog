@@ -110,6 +110,28 @@ SICStus and MI; results in `bench/gcc/README.md`.  `examples_bench.pl`
 takes five workloads from it (`gcc_perm14`, `gcc_magic40`,
 `gcc_matrix20`, `gccv_magic40`, `gccd_perm14`).
 
+## workshops (nvalue/2)
+
+`ws_dec30`, `ws_nv40`, `ws_nv60` (added 2026-12-13):
+`testing/clpz_examples/workshops.pl`, N participants with 3 wishes each
+among M workshops (LCG, seed), friends together, maximize the number of
+workshops that take place: nvalue(K, Xs) + labeling([max(K)], Xs), or a
+reified decomposition.  clpz's nvalue/2 counted the values already fixed
+twice in its upper bound (13 workshops possible out of 12), so branch and
+bound could not prove the optimum: Scryer's and MI's former nvalue/2 time
+out (> 60 s) from 30/18 on.  MI's nvalue_matching/2 leaves the fixed values
+out of the matching (the fix came from Stefan Kral's other session).  One
+run each (ms), jitted MI:
+
+| | nvalue MI | decomp MI | decomp SWI | decomp Scryer | nvalue Scryer |
+|---|---:|---:|---:|---:|---:|
+| 20/12, seed 1 (K = 12) | 2 | 12 | 12 | 68 | 12882 |
+| 30/18, seed 1 (K = 18) | 8 | 36 | 29 | 191 | > 60 s |
+| 40/24, seed 1 (K = 24) | 12 | 822 | 1083 | 11757 | |
+| 60/36, seed 2 (K = 32) | 23 | 6122 | 15612 | | > 60 s |
+
+SWI's clpfd has no nvalue/2 (`--` in compare.sh).
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI

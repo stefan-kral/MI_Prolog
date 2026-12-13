@@ -18,6 +18,7 @@
 :- ensure_loaded('testing/clpz_examples/tasks.pl').
 :- ensure_loaded('testing/clpz_examples/assign.pl').
 :- ensure_loaded('testing/clpz_examples/tab_queens.pl').
+:- ensure_loaded('testing/clpz_examples/workshops.pl').
 
 % n_factorial/2: all directions
 :- n_factorial(47, F), F == 258623241511168180642964355153611979969197632389120000000000.
@@ -88,3 +89,11 @@
 :- all(queens_tab, 6, C), C == 4.
 :- all(queens_tab, 8, C), C == 92.
 :- all(queens_arith, 8, C), C == 92.
+
+% workshops (nvalue/2 with labeling([max(K)], ...); the reified
+% decomposition agrees)
+:- workshops(nvalue, 20, 12, 1, K), K == 12.
+:- workshops(decomp, 20, 12, 1, K), K == 12.
+:- workshops(nvalue, 60, 36, 2, K), K == 32.
+% nvalue/2's upper bound does not count the fixed values twice
+:- A in 1..2, B in 1..2, nvalue(N, [A,B,1,2]), N == 2.

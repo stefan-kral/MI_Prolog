@@ -3,8 +3,10 @@
 % attributed variables (flag clpz:nvalue_prolog/0).  Random instances:
 % variables (some repeated, some integers) with random domains, N an
 % integer or a variable with a random domain, sometimes a side
-% constraint.  Compared: the domains after posting -- identical -- and all
-% solutions, also against brute force.
+% constraint.  Compared: all solutions (identical, and equal to brute
+% force) and the domains after posting: the native ones are subsets (the
+% native matching does not count the fixed values twice, see
+% nvalue_matching/2, so its bound on N can be smaller).
 %
 %   ?- ['testing/clpz_nvalue_diff'], nvalue_diff(N).
 
@@ -62,6 +64,11 @@ brute(i(VDs, Xs, ND, Side), Sols) :-
 
 dom_member(D, X) :- Y in D, label([Y]), X = Y.
 
+subset_doms(failed, _) :- !.
+subset_doms(_, failed) :- !, fail.
+subset_doms(Ds1, Ds2) :- maplist(dsub, Ds1, Ds2).
+dsub(D1, D2) :- \+ \+ ( X in D1, fd_dom(X, A), X in D2, fd_dom(X, B), A == B ).
+
 :- dynamic(cnt/2).
 bump(K) :- ( retract(cnt(K, N)) -> N1 is N + 1 ; N1 = 1 ), assertz(cnt(K, N1)).
 
@@ -71,7 +78,7 @@ one :-
     run(prolog, Inst, D2, S2),
     brute(Inst, S0),
     ( S0 == [] -> bump(nosol) ; bump(sols) ),
-    (  D1 == D2, S1 == S2, S1 == S0 -> true
+    (  S1 == S2, S1 == S0, subset_doms(D1, D2) -> ( D1 == D2 -> true ; bump(stronger) )
     ;  bump(diff),
        format("DIFF ~w~n  native ~w ~w~n  prolog ~w ~w~n  brute  ~w~n", [Inst, D1, S1, D2, S2, S0])
     ).
