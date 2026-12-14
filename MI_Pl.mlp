@@ -12664,6 +12664,56 @@ end = struct
      | k -> pl_unify m (`Int (Z.of_int k)) ctx alt
      | exception Dom_fail -> false);;
 
+  (* ---- maximum/2, minimum/2 (SICStus) -------------------------------------
+     extremum_prune(+Kind, +Ds, +VDom, -NDs-NVDom): the propagator of
+     maximum(V, Xs) (Kind = max) or minimum(V, Xs) (Kind = min, mirrored).
+     Ds: per element of Xs an integer or its domain.  For max:
+       V within [max of the infima, max of the suprema], and in the union
+         of the domains (V is one of the Xs);
+       every X at most V's supremum;
+       if only one X can still meet V's domain, that X within V's domain.
+     NDs: per element the integer, or its new domain; fails if a domain
+     becomes empty.  A domain equal to its input is the input term. *)
+  let ivs_neg ivs = Stdlib.List.rev_map (fun (l, u) -> (b_neg u, b_neg l)) ivs
+
+  let extremum_prune ~me (kind : plTerm) (ds : plTerm) (vdom : plTerm) : plTerm =
+    let mirror = (match pl_deref kind with `Atom "min" -> true | `Atom "max" -> false | _ -> raise Dom_fail) in
+    let m ivs = if mirror then ivs_neg ivs else ivs in
+    let items = ls_items ~me ds in
+    let xs0 = Stdlib.List.map (fun d -> match pl_deref d with
+                                       | `Int _ as i -> [(i, i)]
+                                       | d -> dom_ivs ~me d) items in
+    let xs = Stdlib.List.map m xs0 in
+    let v0 = dom_ivs ~me vdom in
+    let v = m v0 in
+    if xs = [] then raise Dom_fail;
+    let inf ivs = match ivs with (l, _) :: _ -> l | [] -> raise Dom_fail in
+    let rec sup ivs = match ivs with [(_, u)] -> u | _ :: r -> sup r | [] -> raise Dom_fail in
+    let bmax a b = if bcmp a b >= 0 then a else b in
+    let lb = Stdlib.List.fold_left (fun acc x -> bmax acc (inf x)) (`Atom "inf") xs
+    and ub = Stdlib.List.fold_left (fun acc x -> bmax acc (sup x)) (`Atom "inf") xs in
+    let union = Stdlib.List.fold_left ivs_union [] xs in
+    let v1 = ivs_intersection (ivs_intersection v [(lb, ub)]) union in
+    if v1 = [] then raise Dom_fail;
+    let vmax = sup v1 in
+    let xs1 = Stdlib.List.map (fun x ->
+                  let x1 = ivs_intersection x [(`Atom "inf", vmax)] in
+                  if x1 = [] then raise Dom_fail; x1) xs in
+    let cands = Stdlib.List.filter (fun x -> ivs_intersection x v1 <> []) xs1 in
+    let xs2 = match cands with
+      | [] -> raise Dom_fail
+      | [c] -> Stdlib.List.map (fun x -> if x == c then ivs_intersection x v1 else x) xs1
+      | _ -> xs1 in
+    let nds = Stdlib.List.map2 (fun (d, x0) x2 ->
+                  match pl_deref d with
+                  | `Int _ as i -> i
+                  | d -> dom_result1 d x0 (m x2)) (Stdlib.List.combine items xs0) xs2 in
+    `Pair(ls_list nds, dom_result1 vdom v0 (m v1));;
+
+  SemidetPred_4(extremum_prune,kind,ds,vdom,r)
+    let x = dom_try (fun () -> extremum_prune ~me kind ds vdom) in
+    x != plTerm_NULL && pl_unify r x ctx alt;;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes

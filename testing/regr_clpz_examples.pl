@@ -19,6 +19,7 @@
 :- ensure_loaded('testing/clpz_examples/assign.pl').
 :- ensure_loaded('testing/clpz_examples/tab_queens.pl').
 :- ensure_loaded('testing/clpz_examples/workshops.pl').
+:- ensure_loaded('testing/clpz_examples/loadbalance.pl').
 
 % n_factorial/2: all directions
 :- n_factorial(47, F), F == 258623241511168180642964355153611979969197632389120000000000.
@@ -97,3 +98,20 @@
 :- workshops(nvalue, 60, 36, 2, K), K == 32.
 % nvalue/2's upper bound does not count the fixed values twice
 :- A in 1..2, B in 1..2, nvalue(N, [A,B,1,2]), N == 2.
+
+% maximum/2, minimum/2 (SICStus-style)
+conj_member(G, (A, B)) :- !, ( conj_member(G, A) ; conj_member(G, B) ).
+conj_member(G, G0) :- G == G0.
+:- maximum(M, [3,7,2]), M == 7.
+:- minimum(M, [3,7,2]), M == 2.
+:- \+ maximum(_, []).
+:- X in 1..5, Y in 3..8, Z in 0..2, maximum(M, [X,Y,Z]), fd_dom(M, D), D == 3..8,
+   M #=< 4, fd_dom(X, DX), DX == 1..4, fd_dom(Y, DY), DY == 3..4.
+:- X in 1..3, Y in 5..6, maximum(M, [X,Y]), fd_dom(M, D), D == 5..6,
+   copy_term([M,X,Y], [M1,X1,Y1], Gs), conj_member(clpz:maximum(M1,[X1,Y1]), Gs).
+:- X in 0..9, Y in 0..9, maximum(5, [X,Y]), X #\= 5, Y == 5.
+:- X in 1..5, Y in 3..8, minimum(M, [X,Y]), M #>= 4, fd_dom(X, DX), DX == 4..5.
+:- X in 0..9, maximum(X, [X, 4]), fd_dom(X, D), D == 4..9.
+% loadbalance: maximum/2 and the decomposition agree
+:- balance(maximum, 10, 3, M), M == 47.
+:- balance(decomp, 10, 3, M), M == 47.

@@ -25,6 +25,7 @@
 :- ensure_loaded('testing/clpz_examples/tab_queens.pl').
 :- ensure_loaded('bench/gcc/gcc_bench.pl').
 :- ensure_loaded('testing/clpz_examples/workshops.pl').
+:- ensure_loaded('testing/clpz_examples/loadbalance.pl').
 :- use_module(library(lists)).
 :- use_module(library(between)).
 :- use_module(library(compat)).
@@ -61,6 +62,9 @@ w(ws_nv40)       :- workshops(nvalue, 40, 24, 1, K), K == 24.
 w(ws_nv60)       :- workshops(nvalue, 60, 36, 2, K), K == 32.
 w(ws_dec30)      :- workshops(decomp, 30, 18, 1, K), K == 18.
 
+w(lb_dec14)      :- balance(decomp, 14, 4, M), M == 41.
+w(lb_max14)      :- balance(maximum, 14, 4, M), M == 41.   % SWI, Scryer: no maximum/2
+
 % bench/gcc/gcc_bench.pl: solve and check (its own harness: bench/gcc/run_*.pl)
 gcc_w(P, V) :- solve(P, V, R), check(P, R).
 
@@ -68,7 +72,7 @@ workloads([factorial, sendmory, queens_ff, queens8_all, sudoku, magic_square3,
            magic_square4, magic_hexagon, knight6_ff, knight8, tasks, assign10, assign12,
            tab_queens8, tab_queens9,
            gcc_perm14, gcc_magic40, gcc_matrix20, gccv_magic40, gccd_perm14,
-           ws_dec30, ws_nv40, ws_nv60]).
+           ws_dec30, ws_nv40, ws_nv60, lb_dec14, lb_max14]).
 
 time(G, T) :- statistics(runtime, [T0,_]), call(G), statistics(runtime, [T1,_]), T is T1 - T0.
 

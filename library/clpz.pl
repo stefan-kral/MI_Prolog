@@ -110,6 +110,8 @@ safe_queens([Q|Qs], Q0, D0) :-
                  cumulative/2,
                  disjoint2/1,
                  element/3,
+                 maximum/2,
+                 minimum/2,
                  automaton/3,
                  automaton/8,
 %                 transpose/2,
@@ -5290,6 +5292,25 @@ run_propagator(check_distinct(Left,Right,X), _MState, _Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+run_propagator(pextremum(Kind,V,Xs), MState, Q) :-
+    (  ground(Xs)
+    -> kill(MState),
+       Xs = [X|Rest],
+       extremum_list(Rest, Kind, X, M),
+       V = M
+    ;  maplist(tuple_position_domain, Xs, Ds),
+       tuple_position_domain(V, VDom0),
+       (  integer(VDom0) -> VDom = [VDom0-VDom0] ; VDom = VDom0 ),
+       extremum_prune(Kind, Ds, VDom, NDs-NVDom),
+       tuple_put_domains(Xs, NDs, Q),
+       tuple_put_domains([V], [NVDom], Q)
+    ).
+
+extremum_list([], _, M, M).
+extremum_list([X|Xs], Kind, M0, M) :-
+    (  Kind == max -> M1 is max(M0, X) ; M1 is min(M0, X) ),
+    extremum_list(Xs, Kind, M1, M).
+
 run_propagator(pelement(N,Is,V), MState, Q) :-
     (  fd_get(N, NDom, NPs)
     -> (  element_decomposition
@@ -7713,6 +7734,21 @@ serialize_upper_bound_q(I, D_I, J, D_J, MState, Q) :-
 %     The N-th element of the list of finite domain variables Vs is V.
 %     Analogous to nth1/3.
 
+% [SK] maximum(V, Xs), minimum(V, Xs) (as in SICStus): V is the largest
+% (smallest) element of the non-empty list Xs.  One propagator,
+% pextremum(Kind, V, Xs), triggered by V and the Xs; the pruning is
+% extremum_prune/4 (library(xclpz)): V within the bounds the Xs allow and
+% among their values, every X at most (at least) V, and the one X that can
+% still meet V's domain within it.
+maximum(V, Xs) :- extremum(max, V, Xs, maximum(V, Xs)).
+minimum(V, Xs) :- extremum(min, V, Xs, minimum(V, Xs)).
+
+extremum(Kind, V, Xs, Goal) :-
+        must_be(list, Goal-2, Xs),
+        Xs = [_|_],
+        maplist(fd_variable, [V|Xs]),
+        propagator_init_trigger([V|Xs], pextremum(Kind, V, Xs)).
+
 % [SK] element/3: one propagator, pelement/3, prunes both N and V (see
 % run_propagator/3: element_prune/4 in library(xclpz)).  The former
 % decomposition -- pelement/3 for V only, plus #I #\= #V #==> #N #\= K for
@@ -9265,6 +9301,8 @@ attribute_goal_(pdistinct(Vs))          --> [all_distinct(Vs)].
 attribute_goal_(pnvalue(N, Vs))         --> [nvalue(N, Vs)].
 attribute_goal_(pexclude(_,_,_))        --> [].
 attribute_goal_(pelement(N,Is,V))       --> [element(N, Is, V)].
+attribute_goal_(pextremum(max,V,Xs))    --> [maximum(V, Xs)].
+attribute_goal_(pextremum(min,V,Xs))    --> [minimum(V, Xs)].
 attribute_goal_(pgcc(Vs, Pairs, _))     --> [global_cardinality(Vs, Pairs)].
 attribute_goal_(pgcc_single(_,_))       --> [].
 attribute_goal_(pgcc_check_single(_))   --> [].

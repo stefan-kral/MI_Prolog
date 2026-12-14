@@ -132,6 +132,15 @@ run each (ms), jitted MI:
 
 SWI's clpfd has no nvalue/2 (`--` in compare.sh).
 
+## loadbalance (maximum/2)
+
+`lb_dec14`, `lb_max14` (added 2026-12-14): `testing/clpz_examples/
+loadbalance.pl`, 14 jobs on 4 machines, minimize the makespan with
+maximum/2 (SICStus-style, MI only) or a chain of `max/2` expressions.
+Jitted MI ~500 / ~540 ms; the decomposition in SWI ~1700 ms.  Here the
+global constraint gains little: the loads have interval domains, where the
+binary max/2 chain already prunes the bounds.
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI
