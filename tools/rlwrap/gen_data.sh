@@ -20,7 +20,7 @@ MI="$DIR/../../MI_Pl"
 # Run a goal and strip two kinds of noise from the binary's stdout:
 #   - the at-exit "PROFILING DATA" block (dumped whenever a counter exceeds 5
 #     -- see MI_Pl.mlp at_exit handler), and
-#   - any `%' comment line.  `trace_lib_imports' is ON by default and the
+#   - any `%' comment line.  `trace_lib_imports' is brief by default and the
 #     bootstrap (bagof_setof.pl) imports library(lists)/library(samsort) at
 #     startup, so every run prints a `% loaded module ...' trace.  The goals
 #     here only ever write/writeq bare values, never a leading `%', so dropping
@@ -52,7 +52,7 @@ run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
         w["occurs_check"]        = "error fail skip";   # skip is experimental
         w["single_var_warnings"] = "on off";
         w["toplevel_print_anon"] = "true false";
-        w["trace_lib_imports"]   = "on off";
+        w["trace_lib_imports"]   = "full brief off";
         w["unknown"]             = "error fail warning";
         w["jit_big_head"]        = "40 0";             # an integer >= 0
         w["jit_fact_table"]      = "32 0";             # an integer >= 0 (0: never)

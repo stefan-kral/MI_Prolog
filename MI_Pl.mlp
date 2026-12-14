@@ -220,11 +220,16 @@ let miFlag__out_of_time__active = 64
 let miFlag__toplevel_print_anon = 128
 let miFlag__single_var_warnings = 256
 let miFlag__trace_lib_loading   = 512   (* default=off; opt-in trace  *)
-let miFlag__trace_lib_imports   = 1024  (* default=ON                 *)
 let miFlag__no_animation        = 2048  (* default=off; -no-animation *)
 
-let miFlags = ref (miFlag__single_var_warnings
-                   + miFlag__trace_lib_imports)
+let miFlags = ref miFlag__single_var_warnings
+
+(* Prolog flag `trace_lib_imports': what use_module/1,2 reports --
+   full  : `loaded module `M', N imported into `U': p/1, q/2, ...'
+   brief : `loaded module `M', N imported into `U'' (the default)
+   off   : nothing *)
+type trace_imports = TI_Full | TI_Brief | TI_Off
+let plFlag__trace_lib_imports = ref TI_Brief
 
 let to_unit = fun _ -> ()
 
@@ -6535,13 +6540,16 @@ module Loader : sig
   val ensure_and_import : me:plTerm -> into:pl_module -> plTerm -> unit
 end = struct
 
-  (* `trace_lib_imports' (opt-in): one or more `%' comment lines giving which
-     module was loaded, HOW MANY predicates went into which module, and their
-     names -- sorted, `, '-separated, starting on the header line and wrapping
-     at the terminal width (default 72 when stdout is not a tty); continuation
-     lines indented two spaces. *)
+  (* `trace_lib_imports': brief -- one `%' comment line giving which module
+     was loaded and HOW MANY predicates went into which module; full -- also
+     their names, sorted, `, '-separated, starting on the header line and
+     wrapping at the terminal width (default 72 when stdout is not a tty);
+     continuation lines indented two spaces; off -- nothing. *)
   let report_imports ~loaded ~into preds =
-    if TST_MI_FLAG(trace_lib_imports) then begin
+    if !plFlag__trace_lib_imports = TI_Brief then
+      print_remark "%s" (Printf.sprintf "loaded module `%s', %d imported into `%s'"
+                           loaded (List.length preds) into)
+    else if !plFlag__trace_lib_imports = TI_Full then begin
       let items =
         List.sort ~cmp:compare preds
         |> List.map ~f:(fun (f,a) -> Printf.sprintf "%s/%d" f a) in
@@ -10135,8 +10143,8 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
      `Atom(if TST_MI_FLAG(toplevel_print_anon) then "true"
            else                                     "false")
   | "trace_lib_imports" ->
-     `Atom(if TST_MI_FLAG(trace_lib_imports) then "on"
-           else                                   "off")
+     `Atom(match !plFlag__trace_lib_imports with
+           | TI_Full -> "full" | TI_Brief -> "brief" | TI_Off -> "off")
   | "argv" -> pl_argv
   | "double_quotes" -> get_current_double_quotes_flag_plTerm ()
   | "max_arity" -> `Int (Z.of_int pl_max_arity)
@@ -10232,8 +10240,9 @@ DetPred_2(set_prolog_flag,flag,value)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)
          | "toplevel_print_anon", `Atom "true"    -> SET_MI_FLAG(toplevel_print_anon)
          | "toplevel_print_anon", `Atom "false"   -> CLR_MI_FLAG(toplevel_print_anon)
-         | "trace_lib_imports"  , `Atom "on"      -> SET_MI_FLAG(trace_lib_imports)
-         | "trace_lib_imports"  , `Atom "off"     -> CLR_MI_FLAG(trace_lib_imports)
+         | "trace_lib_imports"  , `Atom "full"    -> plFlag__trace_lib_imports := TI_Full
+         | "trace_lib_imports"  , `Atom "brief"   -> plFlag__trace_lib_imports := TI_Brief
+         | "trace_lib_imports"  , `Atom "off"     -> plFlag__trace_lib_imports := TI_Off
          | "typein_module"      , `Atom m         -> Modules.ensure m;
                                                      plFlag__typein_module := m
          | "unknown"            , `Atom "error"   -> plFlag__unknown := UNK_Error
@@ -10285,7 +10294,9 @@ let mi_usage =
    \   -noinfo         do not show informational messages.\n\
    \   -nologo         do not show logo upon startup.\n\
    \   -Xrs            do not use OS signals whenever avoidable.\n\
-   \   -no-animation   do not animate the \"thinking\" indicator (nicer under rlwrap).\n\n\
+   \   -no-animation   do not animate the \"thinking\" indicator (nicer under rlwrap).\n\
+   \   -imports <l>    what use_module/1,2 reports: full, brief (default) or off\n\
+   \                   (Prolog flag trace_lib_imports).\n\n\
    \   -D<k>=<v>       set system property <k> to value <v>.\n\n\
    \   -l <file>       ensure <file> is loaded upon startup.\n\
    \   --goal <goal>   call <goal> after loading any files.\n\n\
@@ -10323,6 +10334,9 @@ let process_cmd_line_args () =
     | "-nologo"     :: xs -> SET_MI_FLAG(no_logo);             loop xs
     | "-Xrs"        :: xs -> SET_MI_FLAG(use_less_OS_signals); loop xs
     | "-no-animation":: xs -> SET_MI_FLAG(no_animation);       loop xs
+    | "-imports" :: "full"  :: xs -> plFlag__trace_lib_imports := TI_Full;  loop xs
+    | "-imports" :: "brief" :: xs -> plFlag__trace_lib_imports := TI_Brief; loop xs
+    | "-imports" :: "off"   :: xs -> plFlag__trace_lib_imports := TI_Off;   loop xs
     | "-l"     :: f :: xs -> files := f :: !files;             loop xs
     | "--goal" :: g :: xs -> goals := g :: !goals;             loop xs
     | ________ as x :: xs -> if define_env_key_val_pair x then loop xs else handle_bad_arg x in
@@ -14544,11 +14558,11 @@ let main () =
      from a channel, so each unit is materialized to a
      short-lived temp file, consulted, then removed.
      The units import library(lists)/library(samsort); that internal
-     plumbing must NOT show up under `trace_lib_imports' (on by default)
+     plumbing must NOT show up under `trace_lib_imports' (brief by default)
      -- only user-initiated use_module/1,2 is traced -- so silence the
      flag across the bootstrap and restore it afterwards. *)
-  let saved_trace_lib_imports = TST_MI_FLAG(trace_lib_imports) in
-  CLR_MI_FLAG(trace_lib_imports);
+  let saved_trace_lib_imports = !plFlag__trace_lib_imports in
+  plFlag__trace_lib_imports := TI_Off;
   List.iter ~f:(fun (unit_name, src) ->
       let tmp = Filename.temp_file "mipl_boot_" ".pl" in
       (try
@@ -14560,7 +14574,7 @@ let main () =
                    (Printexc.to_string e));
       (try Sys.remove tmp with _ -> ()))
     bootstrap_prolog_units;
-  SET_MI_FLAG_TO(trace_lib_imports, saved_trace_lib_imports);
+  plFlag__trace_lib_imports := saved_trace_lib_imports;
 
   List.iter ~f:(fun s ->
       let open Printf in
