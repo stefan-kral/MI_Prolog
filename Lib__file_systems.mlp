@@ -115,7 +115,7 @@ end = struct
   let is_dir p  = match stat_opt p with Some st -> st.Unix.st_kind = Unix.S_DIR | None -> false
   let is_file p = match stat_opt p with Some st -> st.Unix.st_kind <> Unix.S_DIR | None -> false
 
-  let can p perm = try Unix.access p [perm]; true with Unix.Unix_error _ -> false
+  let can p perm = try Unix.access p ~perm:[perm]; true with Unix.Unix_error _ -> false
 
   (* the access modes, as a list *)
   let modes_of ~me (m : plTerm) : string list =
@@ -149,12 +149,12 @@ end = struct
   DetPred_2(rename_file,old_name,new_name)
     let src = name_arg ~me old_name and dst = name_arg ~me new_name in
     if not (is_file src) then err_exist ~me "file" src;
-    unix_call ~me ~action:"rename" ~kind:"file" src (fun () -> Unix.rename src dst);;
+    unix_call ~me ~action:"rename" ~kind:"file" src (fun () -> Unix.rename ~src ~dst);;
 
   DetPred_2(rename_directory,old_name,new_name)
     let src = name_arg ~me old_name and dst = name_arg ~me new_name in
     if not (is_dir src) then err_exist ~me "directory" src;
-    unix_call ~me ~action:"rename" ~kind:"directory" src (fun () -> Unix.rename src dst);;
+    unix_call ~me ~action:"rename" ~kind:"directory" src (fun () -> Unix.rename ~src ~dst);;
 
   DetPred_1(delete_file,x)
     let p = name_arg ~me x in
@@ -199,7 +199,7 @@ end = struct
 
   DetPred_1(make_directory,x)
     let d = name_arg ~me x in
-    unix_call ~me ~action:"create" ~kind:"directory" d (fun () -> Unix.mkdir d 0o777);;
+    unix_call ~me ~action:"create" ~kind:"directory" d (fun () -> Unix.mkdir d ~perm:0o777);;
 
   (* ---- existence ------------------------------------------------------ *)
 
