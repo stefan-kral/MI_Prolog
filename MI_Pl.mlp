@@ -10157,15 +10157,21 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
          | Some (JF_int r)  -> `Int (Z.of_int !r)
          | None -> plThrow__error__domain_error__prolog_flag ~me flag;;
 
+(* all flag names, comma-separated, in alphabetical order: so that
+   current_prolog_flag(F, V) enumerates them that way (the jit_* flags
+   among the others, not after them) *)
 let plFlags_all =
-  "argv,bounded,char_conversion,debug,dialect,discontiguous_warnings,\
-   double_quotes,fileerrors,integer_rounding_function,\
-   legacy_char_classification,max_arity,max_integer,max_tagged_integer,\
-   min_integer,min_tagged_integer,occurs_check,os_argv,\
-   print_write_options,quoted_charset,redefine_warnings,\
-   single_var_warnings,syntax_errors,toplevel_print_anon,\
-   toplevel_print_options,trace_lib_imports,typein_module,unknown,"
-  ^ Stdlib.String.concat "," (Stdlib.List.map fst plFlags_jit);;
+  Stdlib.String.concat ","
+    (Stdlib.List.sort_uniq Stdlib.String.compare
+       (Stdlib.String.split_on_char ','
+          "argv,bounded,char_conversion,debug,dialect,discontiguous_warnings,\
+           double_quotes,fileerrors,integer_rounding_function,\
+           legacy_char_classification,max_arity,max_integer,max_tagged_integer,\
+           min_integer,min_tagged_integer,occurs_check,os_argv,\
+           print_write_options,quoted_charset,redefine_warnings,\
+           single_var_warnings,syntax_errors,toplevel_print_anon,\
+           toplevel_print_options,trace_lib_imports,typein_module,unknown"
+        @ Stdlib.List.map fst plFlags_jit));;
 
 if   String.contains plFlags_all ' '
 then failwith "`plFlags_all` contains space character(s)!";;
@@ -10190,8 +10196,11 @@ let aux__set_write_options ~me dest ~flag ~value =
   try  dest := fst (process__write_options  ~me ~allow_var_names:false ~options:value)
   with | PlEXN _ -> plThrow__error__domain_error__flag_value ~me ~flag ~value;;
 
-let pl__validate_prolog_flag_name x =
-  0 <= String.(caml_memmem plFlags_all (length plFlags_all) 0 x (length x));;
+(* a flag name exactly (a substring search took e.g. `bug' (in `debug')
+   for a flag: set_prolog_flag(bug, on) gave domain_error(flag_value, ...)
+   instead of domain_error(prolog_flag, bug)) *)
+let plFlags_all_list = Stdlib.String.split_on_char ',' plFlags_all;;
+let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
 
 DetPred_2(set_prolog_flag,flag,value)
   match pl_get_atom ~me flag with
