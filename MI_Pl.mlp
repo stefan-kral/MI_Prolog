@@ -14166,18 +14166,16 @@ let rec main_loop () =
     let assc = ref r.variable_names in
     (*    print_endline "h1"; *)
 
-    (* HACK! *)
-    let max_len = ref 1 in
-    !assc |> List.iter ~f:(fun (k,v) -> max_len := max !max_len (String.length v));
-    decr max_len;  (*    Printf.printf "max_len = %d\n" !max_len; *)
-
+    (* bindings of named query variables are known under those names, too.
+       anonymous query variables ("_") get no name here: the writer names
+       them like any other fresh variable (_A, _B, ...), avoiding names
+       already used by the query. *)
     r.variables (* queryVars *)
-    |> List.iteri ~f:(fun i v -> let x = pl_deref v in
-                                 if not (List.mem_assq x ~map:!assc) then
-                                   assc := (x,match List.assoc_opt v !assc with
-                                              | Some z -> z
-                                              | None   -> Printf.sprintf "_%s%d" (String.make !max_len 'x') i)::!assc);
-    (* THIS SHOULD NOT USE "_", when "_" occurs more than once! *)
+    |> List.iter ~f:(fun v -> let x = pl_deref v in
+                              if not (List.mem_assq x ~map:!assc) then
+                                match List.assoc_opt v !assc with
+                                | Some z -> assc := (x,z) :: !assc
+                                | None   -> ());
 
     let r_variable_names = !assc in
 
