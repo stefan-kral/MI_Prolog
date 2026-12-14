@@ -4,130 +4,432 @@ open MI_Pl;;
 #include "MI_Pl__library.mlh"
 #include "MI_Pl.mlh"
  *)
+
+(* library(file_systems), after SICStus 4 (section "File and Directory
+   Handling"):
+     rename_file/2, rename_directory/2, delete_file/1, delete_directory/1,2,
+     make_directory/1, file_exists/1,2, file_must_exist/1,2,
+     directory_exists/1,2, directory_must_exist/1,2, close_all_streams/0,
+     directory_member_of_directory/2,3,4, directory_members_of_directory/1,2,3,
+     file_member_of_directory/2,3,4, file_members_of_directory/1,2,3,
+     directory_property/2,3, file_property/2,3, current_directory/1,2.
+
+   - Files and directories are told apart strictly: a "file" is anything
+     that is not a directory; symbolic links are followed, a broken link
+     does not exist.
+   - Names are atoms, expanded as absolute_file_name/3 would: a leading
+     `~' or `~user' and `$VAR' are expanded, a relative name is taken
+     relative to the current directory, `.' and `..' are resolved
+     lexically.  (Path aliases such as library(...) are not supported.)
+   - Errors raise exceptions; failure means "the question was valid, the
+     answer is no".  Errors used:
+       existence_error(file, F), existence_error(directory, D),
+       permission_error(Action, file|directory, Name) (Action: access,
+         delete, rename, create, search),
+       domain_error(file_property|directory_property, P),
+       domain_error(access_mode, M), domain_error(if_nonempty, V),
+       instantiation_error, type_error(atom, X), type_error(list, X),
+       system_error(system_error_info(Message, Goal)) otherwise.
+   - Access modes (file_exists/2 etc.): exist, read, write, append (as
+     write), execute (files), search (directories), none; a mode or a list
+     of modes.
+   - Patterns (the /4 and /3 member predicates): glob syntax on base
+     names -- `*' any sequence, `?' any character, `[...]' a character
+     class (ranges `a-z', negated by a leading `!' or `^'), `\' quotes the
+     next character.
+   - Members are enumerated, and sets returned, ordered by base name; `.'
+     and `..' are never members.
+   - Timestamps are integer seconds since the Epoch; *_localtime values are
+     datime(Year, Month, Day, Hour, Minute, Second) (local time);
+     create_* is the inode change time (st_ctime) -- Unix keeps no creation
+     time. *)
+
 module Lib__file_systems : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__file_systems.preds.mlh"
-
-  (* which does Ocaml 4.12.0 new bring in module Sys ?
-
-some dir ops
- *)
-
-  (*
-?  how to map exns like this one :
-?   ! uncaught exception: error(system_error,camlEXN('Unix.Unix_error(Unix.EACCES, "rmdir", "/tmp")'))
-?
-?  to reasonable / usables ones (e.g., permission_error(access,source_sink,XXX)
- *)
   val register : unit -> unit
 end = struct
   DEFINE_MODULE_NAME(file_systems);;
 
-  let plCallUNIX ~me ~f x =
-    Unix.(try  f x
-          with | Unix_error(e,_,_) ->
-                  let msg = plAtom (error_message e) in
-                  let me  = `Compound2("system_error_info",msg,me) in
-                  plThrow__error__system_error ~me);;
+  (* ---- terms ---------------------------------------------------------- *)
 
-  (*  file_property/3  _____________________________________________  *)
-  NondetPred_3(file_property,filename,property,value)
-    let filnam = filename |> pl_get_atom ~me
-    and value  = value    |> pl_get_var  ~me in
+  let atom_arg ~me (x : plTerm) : string =
+    match pl_deref x with
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | `Atom s -> s
+    | `Nil () -> "[]"
+    | x -> plThrow__error__type_error__atom ~me (x :> plTerm)
 
-    if not (dir_or_file_exists ~is_dir:false filnam) then
-      plThrow__error__existence_error__file ~me filename;
+  let rec items_of ~me (t : plTerm) : plTerm list =
+    match pl_deref t with
+    | `Nil () -> []
+    | `Cons(x, tl) -> x :: items_of ~me tl
+    | `List(x, xs) -> x :: xs
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | t -> plThrow__error__type_error__list ~me (t :> plTerm)
 
-    let open Unix in
-    let st = stat filnam in (* TBD handle other errors *)
+  let err_exist ~me kind name =
+    plThrow__error__existence_error ~me (`Atom kind) (plAtom name)
+  let err_perm ~me action kind name =
+    plThrow__error__permission_error ~me (`Atom action) (`Atom kind) (plAtom name)
+  let err_system ~me msg =
+    plThrow__error__system_error ~me:(`Compound2("system_error_info", plAtom msg, me))
 
-    let who_can ~r ~w ~x =
-      let mask = (if r then 4 else 0) + (if w then 2 else 0) + (if x then 1 else 0) in
-      let xs = if st.st_perm land  mask        == 0 then [] else [`Atom "other"]     in
-      let xs = if st.st_perm land (mask lsl 3) == 0 then xs else (`Atom "group")::xs in
-      let xs = if st.st_perm land (mask lsl 6) == 0 then xs else (`Atom  "user")::xs in
-      plList_of_list xs in
+  (* ---- names ---------------------------------------------------------- *)
 
-    let get_value_of_file_property = function
-      | "readable"         -> plBoolAtom (st.st_perm land 0o400 != 0)
-      | "writable"         -> plBoolAtom (st.st_perm land 0o200 != 0)
-      | "executable"       -> plBoolAtom (st.st_perm land 0o100 != 0)
-      | "size_in_bytes"    -> plIntTerm   st.st_size
-      | "access_timestamp" -> `Float(st.st_atime |> finiteFloat_of_IEEEfp ~me)
-      | "modify_timestamp" -> `Float(st.st_mtime |> finiteFloat_of_IEEEfp ~me)
-      | "who_can_read"     -> who_can ~r:true  ~w:false ~x:false
-      | "who_can_write"    -> who_can ~r:false ~w:true  ~x:false
-      | "who_can_execute"  -> who_can ~r:false ~w:false ~x:true
-      | "owner_user_id"    -> plIntTerm st.st_uid
-      | "owner_group_id"   -> plIntTerm st.st_gid
-      | "owner_user_name"  -> plAtom ((getpwuid st.st_uid).pw_name)
-      | "owner_group_name" -> plAtom ((getgrgid st.st_gid).gr_name)
-      | __________________ -> plThrow__error__domain_error__file_property ~me property in
+  let home_of user =
+    if user = "" then (try Sys.getenv "HOME" with Not_found -> (Unix.getpwuid (Unix.getuid ())).Unix.pw_dir)
+    else (try (Unix.getpwnam user).Unix.pw_dir with Not_found -> "~" ^ user)
 
-    match pl_deref_atom ~me property with
-    | #is_atom as a -> let v = get_value_of_file_property (functor_of_atom a) in
-                       alt |> plUnify_no_occ_chk value v cc
-    | #is_var -> let ks = ["readable"; "writable"; "executable"; "size_in_bytes";
-                           "access_timestamp"; "modify_timestamp"; "create_timestamp";
-                           "who_can_read"; "who_can_write"; "who_can_execute"; "owner_user_id";
-                           "owner_user_name"; "owner_group_id"; "owner_group_name"] in
-                 alt |> list_nondet_member ks (fun k alt ->
-                            let v = get_value_of_file_property k in
-                            alt |> pl_unify_atom k property (fun alt ->
-                                       alt |> plUnify_no_occ_chk value v cc))
+  (* `~', `~user', `$VAR' at the start *)
+  let expand_head (s : string) : string =
+    let len = Stdlib.String.length s in
+    let upto_slash i = match Stdlib.String.index_from_opt s i '/' with Some j -> j | None -> len in
+    if len > 0 && s.[0] = '~' then
+      let j = upto_slash 1 in
+      home_of (Stdlib.String.sub s 1 (j - 1)) ^ Stdlib.String.sub s j (len - j)
+    else if len > 1 && s.[0] = '$' then
+      let j = upto_slash 1 in
+      (match Sys.getenv_opt (Stdlib.String.sub s 1 (j - 1)) with
+       | Some v -> v ^ Stdlib.String.sub s j (len - j)
+       | None -> s)
+    else s
 
-  (*  current_directory/1  _________________________________________  *)
-  NondetPred_1(current_directory,x)
-    alt |> plUnify x (plAtom (plCallUNIX ~me ~f:Unix.getcwd ())) cc;;
+  (* absolute, with `.' and `..' resolved lexically *)
+  let absolute (s : string) : string =
+    let s = expand_head s in
+    let s = if Filename.is_relative s then Filename.concat (Sys.getcwd ()) s else s in
+    let parts = Stdlib.String.split_on_char '/' s in
+    let rev = Stdlib.List.fold_left (fun acc p ->
+                  match p with
+                  | "" | "." -> acc
+                  | ".." -> (match acc with _ :: r -> r | [] -> [])
+                  | p -> p :: acc) [] parts in
+    "/" ^ Stdlib.String.concat "/" (Stdlib.List.rev rev)
 
-  (*  current_directory/2  _________________________________________  *)
-  NondetPred_2(current_directory,old_dir,new_dir)
-    let old_dir = old_dir |> pl_deref_atom ~me in
-    let new_dir = pl_get_atom ~me new_dir in
-    let x = Unix.(let src = plCallUNIX ~me ~f:getcwd () in
-                  plCallUNIX ~me ~f:chdir new_dir; plAtom src) in
-    alt |> plUnify old_dir x cc;;
+  let name_arg ~me x = absolute (atom_arg ~me x)
 
-  (*  make_directory/2  ____________________________________________  *)
-  DetPred_1(make_directory,x)
-    pl_get_atom ~me x
-    |> plCallUNIX ~me ~f:(fun x -> Unix.mkdir x ~perm:0o755);;
+  (* ---- the file system ------------------------------------------------ *)
 
-  (*  delete_directory/1  __________________________________________  *)
-  DetPred_1(delete_directory,x)
-    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.rmdir;;
+  let stat_opt p = try Some (Unix.stat p) with Unix.Unix_error _ -> None
+  let is_dir p  = match stat_opt p with Some st -> st.Unix.st_kind = Unix.S_DIR | None -> false
+  let is_file p = match stat_opt p with Some st -> st.Unix.st_kind <> Unix.S_DIR | None -> false
 
-  (*  delete_file/1  _______________________________________________  *)
-  DetPred_1(delete_file,x)
-    x |> pl_get_atom ~me |> plCallUNIX ~me ~f:Unix.unlink;;
+  let can p perm = try Unix.access p [perm]; true with Unix.Unix_error _ -> false
 
-  (*  directory_exists/1  __________________________________________  *)
-  SemidetPred_1(directory_exists,x)
-    x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:true;;
+  (* the access modes, as a list *)
+  let modes_of ~me (m : plTerm) : string list =
+    let one x = match pl_deref x with
+      | `Atom ("exist" | "read" | "write" | "append" | "execute" | "search" | "none" as a) -> a
+      | #is_var -> plThrow__error__instantiation_error ~me
+      | x -> plThrow__error__domain_error ~me (`Atom "access_mode") (x :> plTerm) in
+    match pl_deref m with
+    | `Atom _ -> [one m]
+    | _ -> Stdlib.List.map one (items_of ~me m)
 
-  (*  file_exists/1  _______________________________________________  *)
-  SemidetPred_1(file_exists,x)
-    x |> pl_get_atom ~me |> dir_or_file_exists ~is_dir:false;;
+  (* does path p (of the right kind) allow the modes? *)
+  let modes_ok p modes =
+    Stdlib.List.for_all (function
+        | "read" -> can p Unix.R_OK
+        | "write" | "append" -> can p Unix.W_OK
+        | "execute" | "search" -> can p Unix.X_OK
+        | _ -> true) modes
 
-  (*  rename_directory/2, rename_file/2   __________________________  *)
-  let rename_dir_or_file ~me old_name new_name =
-    (pl_get_atom ~me old_name, pl_get_atom ~me new_name)
-    |> plCallUNIX ~me ~f:(fun (src,dst) -> Unix.rename ~src ~dst)
+  (* map a Unix error of an operation on `name' (of kind `kind') *)
+  let unix_call ~me ~action ~kind name f =
+    try f () with
+    | Unix.Unix_error ((Unix.ENOENT | Unix.ENOTDIR), _, _) -> err_exist ~me kind name
+    | Unix.Unix_error ((Unix.EACCES | Unix.EPERM | Unix.EROFS | Unix.EBUSY
+                       | Unix.ENOTEMPTY | Unix.EEXIST | Unix.EXDEV), _, _) ->
+       err_perm ~me action kind name
+    | Unix.Unix_error (e, _, _) -> err_system ~me (Unix.error_message e)
+
+  (* ---- renaming, deleting, creating ----------------------------------- *)
+
+  DetPred_2(rename_file,old_name,new_name)
+    let src = name_arg ~me old_name and dst = name_arg ~me new_name in
+    if not (is_file src) then err_exist ~me "file" src;
+    unix_call ~me ~action:"rename" ~kind:"file" src (fun () -> Unix.rename src dst);;
 
   DetPred_2(rename_directory,old_name,new_name)
-    rename_dir_or_file old_name new_name ~me;;
-  DetPred_2(rename_file,old_name,new_name)
-    rename_dir_or_file old_name new_name ~me;;
+    let src = name_arg ~me old_name and dst = name_arg ~me new_name in
+    if not (is_dir src) then err_exist ~me "directory" src;
+    unix_call ~me ~action:"rename" ~kind:"directory" src (fun () -> Unix.rename src dst);;
+
+  DetPred_1(delete_file,x)
+    let p = name_arg ~me x in
+    if not (is_file p) then err_exist ~me "file" p;
+    unix_call ~me ~action:"delete" ~kind:"file" p (fun () -> Unix.unlink p);;
+
+  (* everything below directory d, then d (symbolic links are not followed:
+     a link is removed, not what it points to) *)
+  let rec delete_tree ~me d =
+    Stdlib.Array.iter (fun n ->
+        let p = Filename.concat d n in
+        match (try Some (Unix.lstat p) with Unix.Unix_error _ -> None) with
+        | Some st when st.Unix.st_kind = Unix.S_DIR -> delete_tree ~me p
+        | _ -> unix_call ~me ~action:"delete" ~kind:"file" p (fun () -> Unix.unlink p))
+      (unix_call ~me ~action:"search" ~kind:"directory" d (fun () -> Sys.readdir d));
+    unix_call ~me ~action:"delete" ~kind:"directory" d (fun () -> Unix.rmdir d)
+
+  (* if_nonempty: ignore, fail, error (the default), delete *)
+  let delete_directory ~me x options : bool =
+    let d = name_arg ~me x in
+    let mode = Stdlib.List.fold_left (fun _ o ->
+                   match pl_deref o with
+                   | `Compound1("if_nonempty", v) ->
+                      (match pl_deref v with
+                       | `Atom ("ignore" | "fail" | "error" | "delete" as m) -> m
+                       | #is_var -> plThrow__error__instantiation_error ~me
+                       | v -> plThrow__error__domain_error ~me (`Atom "if_nonempty") (v :> plTerm))
+                   | #is_var -> plThrow__error__instantiation_error ~me
+                   | o -> plThrow__error__domain_error ~me (`Atom "delete_directory_option") (o :> plTerm))
+                 "error" (items_of ~me options) in
+    if not (is_dir d) then err_exist ~me "directory" d;
+    let empty = (unix_call ~me ~action:"search" ~kind:"directory" d (fun () -> Sys.readdir d)) = [||] in
+    if empty then (unix_call ~me ~action:"delete" ~kind:"directory" d (fun () -> Unix.rmdir d); true)
+    else match mode with
+      | "ignore" -> true
+      | "fail" -> false
+      | "delete" -> delete_tree ~me d; true
+      | _ -> err_perm ~me "delete" "directory" d
+
+  SemidetPred_1(delete_directory,x)   delete_directory ~me x plNIL;;
+  SemidetPred_2(delete_directory,x,o) delete_directory ~me x o;;
+
+  DetPred_1(make_directory,x)
+    let d = name_arg ~me x in
+    unix_call ~me ~action:"create" ~kind:"directory" d (fun () -> Unix.mkdir d 0o777);;
+
+  (* ---- existence ------------------------------------------------------ *)
+
+  let exists ~me ~dir x modes : bool =
+    let p = name_arg ~me x in
+    (if dir then is_dir p else is_file p) && modes_ok p (modes_of ~me modes)
+
+  let must_exist ~me ~dir x modes =
+    let p = name_arg ~me x in
+    let kind = if dir then "directory" else "file" in
+    if not (if dir then is_dir p else is_file p) then err_exist ~me kind p;
+    if not (modes_ok p (modes_of ~me modes)) then err_perm ~me "access" kind p
+
+  SemidetPred_1(file_exists,x)          exists ~me ~dir:false x (`Atom "exist");;
+  SemidetPred_2(file_exists,x,m)        exists ~me ~dir:false x m;;
+  DetPred_1(file_must_exist,x)          must_exist ~me ~dir:false x (`Atom "exist");;
+  DetPred_2(file_must_exist,x,m)        must_exist ~me ~dir:false x m;;
+  SemidetPred_1(directory_exists,x)     exists ~me ~dir:true x (`Atom "exist");;
+  SemidetPred_2(directory_exists,x,m)   exists ~me ~dir:true x m;;
+  DetPred_1(directory_must_exist,x)     must_exist ~me ~dir:true x (`Atom "exist");;
+  DetPred_2(directory_must_exist,x,m)   must_exist ~me ~dir:true x m;;
+
+  (* ---- streams -------------------------------------------------------- *)
+
+  DetPred_0(close_all_streams)
+    Stdlib.Array.iter (fun fd ->
+        if fd != pl_FD_invalid
+           && not (Stdlib.List.exists (fun s -> plIdenticalTo fd.stream_term s) [pl_stdin; pl_stdout; pl_stderr])
+        then (try aux__close ~me ~s_or_a:fd.stream_term ~options:plNIL with _ -> ()))
+      (Stdlib.Array.copy pl_FDs);;
+
+  (* ---- enumerating ---------------------------------------------------- *)
+
+  (* glob matching of a base name *)
+  let glob_match (pat : string) (s : string) : bool =
+    let pn = Stdlib.String.length pat and sn = Stdlib.String.length s in
+    (* a class at pat.[i] (just after `['): Some (matches c, index after `]') *)
+    let cls i c =
+      let neg, i = if i < pn && (pat.[i] = '!' || pat.[i] = '^') then true, i + 1 else false, i in
+      let rec go i first hit =
+        if i >= pn then None
+        else if pat.[i] = ']' && not first then Some ((hit <> neg), i + 1)
+        else
+          let lo, i = if pat.[i] = '\\' && i + 1 < pn then pat.[i+1], i + 2 else pat.[i], i + 1 in
+          if i + 1 < pn && pat.[i] = '-' && pat.[i+1] <> ']' then
+            let hi, i = if pat.[i+1] = '\\' && i + 2 < pn then pat.[i+2], i + 3 else pat.[i+1], i + 2 in
+            go i false (hit || (lo <= c && c <= hi))
+          else go i false (hit || lo = c) in
+      go i true false in
+    let rec m i j =
+      if i >= pn then j >= sn
+      else match pat.[i] with
+        | '*' -> m (i + 1) j || (j < sn && m i (j + 1))
+        | '?' -> j < sn && m (i + 1) (j + 1)
+        | '[' -> j < sn && (match cls (i + 1) s.[j] with
+                            | Some (true, i') -> m i' (j + 1)
+                            | Some (false, _) -> false
+                            | None -> pat.[i] = s.[j] && m (i + 1) (j + 1))   (* no `]': a plain `[' *)
+        | '\\' when i + 1 < pn -> j < sn && pat.[i+1] = s.[j] && m (i + 2) (j + 1)
+        | c -> j < sn && c = s.[j] && m (i + 1) (j + 1) in
+    m 0 0
+
+  (* BaseName-FullName of the members of directory `dir' (an atom, or the
+     current directory) of the kind wanted, whose base names match
+     `pattern', ordered by base name *)
+  let members ~me ~dirs ?dir ?pattern () : (string * string) list =
+    let d = match dir with None -> absolute "." | Some x -> name_arg ~me x in
+    if not (is_dir d) then err_exist ~me "directory" d;
+    if not (can d Unix.X_OK) then err_perm ~me "search" "directory" d;
+    let pat = match pattern with None -> "*" | Some p -> atom_arg ~me p in
+    let names = unix_call ~me ~action:"search" ~kind:"directory" d (fun () -> Sys.readdir d) in
+    Stdlib.Array.sort Stdlib.String.compare names;
+    Stdlib.Array.to_list names
+    |> Stdlib.List.filter_map (fun n ->
+           let full = if d = "/" then "/" ^ n else d ^ "/" ^ n in
+           if glob_match pat n && (if dirs then is_dir full else is_file full)
+           then Some (n, full) else None)
+
+  let member_of ~me ~dirs ?dir ?pattern base full cc alt =
+    alt |> list_nondet_member (members ~me ~dirs ?dir ?pattern ()) (fun (n, f) alt ->
+               alt |> plUnify base (plAtom n) (fun alt -> alt |> plUnify full (plAtom f) cc))
+
+  let members_set ~me ~dirs ?dir ?pattern () : plTerm =
+    plList_of_list (Stdlib.List.map (fun (n, f) -> (`Pair(plAtom n, plAtom f) : plTerm))
+                      (members ~me ~dirs ?dir ?pattern ()))
+
+  NondetPred_2(directory_member_of_directory,b,f)
+    alt |> member_of ~me ~dirs:true b f cc;;
+  NondetPred_3(directory_member_of_directory,d,b,f)
+    alt |> member_of ~me ~dirs:true ~dir:d b f cc;;
+  NondetPred_4(directory_member_of_directory,d,p,b,f)
+    alt |> member_of ~me ~dirs:true ~dir:d ~pattern:p b f cc;;
+  NondetPred_2(file_member_of_directory,b,f)
+    alt |> member_of ~me ~dirs:false b f cc;;
+  NondetPred_3(file_member_of_directory,d,b,f)
+    alt |> member_of ~me ~dirs:false ~dir:d b f cc;;
+  NondetPred_4(file_member_of_directory,d,p,b,f)
+    alt |> member_of ~me ~dirs:false ~dir:d ~pattern:p b f cc;;
+
+  NondetPred_1(directory_members_of_directory,s)
+    alt |> plUnify s (members_set ~me ~dirs:true ()) cc;;
+  NondetPred_2(directory_members_of_directory,d,s)
+    alt |> plUnify s (members_set ~me ~dirs:true ~dir:d ()) cc;;
+  NondetPred_3(directory_members_of_directory,d,p,s)
+    alt |> plUnify s (members_set ~me ~dirs:true ~dir:d ~pattern:p ()) cc;;
+  NondetPred_1(file_members_of_directory,s)
+    alt |> plUnify s (members_set ~me ~dirs:false ()) cc;;
+  NondetPred_2(file_members_of_directory,d,s)
+    alt |> plUnify s (members_set ~me ~dirs:false ~dir:d ()) cc;;
+  NondetPred_3(file_members_of_directory,d,p,s)
+    alt |> plUnify s (members_set ~me ~dirs:false ~dir:d ~pattern:p ()) cc;;
+
+  (* ---- properties ----------------------------------------------------- *)
+
+  let file_booleans = ["readable"; "writable"; "executable"]
+  let dir_booleans  = ["readable"; "writable"; "searchable"]
+  let file_valued =
+    file_booleans @
+    ["size_in_bytes";
+     "create_timestamp"; "modify_timestamp"; "access_timestamp";
+     "create_localtime"; "modify_localtime"; "access_localtime";
+     "set_user_id"; "set_group_id"; "save_text";
+     "who_can_read"; "who_can_write"; "who_can_execute";
+     "owner_user_id"; "owner_group_id"; "owner_user_name"; "owner_group_name"]
+  let dir_valued =
+    dir_booleans @
+    ["create_timestamp"; "modify_timestamp"; "access_timestamp";
+     "create_localtime"; "modify_localtime"; "access_localtime";
+     "set_user_id"; "set_group_id"; "save_text";
+     "who_can_read"; "who_can_write"; "who_can_search";
+     "owner_user_id"; "owner_group_id"; "owner_user_name"; "owner_group_name"]
+
+  let datime (t : float) : plTerm =
+    let tm = Unix.localtime t in
+    pl_callable "datime" [| plIntTerm (tm.Unix.tm_year + 1900); plIntTerm (tm.Unix.tm_mon + 1);
+                            plIntTerm tm.Unix.tm_mday; plIntTerm tm.Unix.tm_hour;
+                            plIntTerm tm.Unix.tm_min; plIntTerm tm.Unix.tm_sec |]
+
+  (* the value of property k of path p (stat st) *)
+  let value_of p (st : Unix.stats) (k : string) : plTerm =
+    let perm = st.Unix.st_perm in
+    let who bit =        (* bit: 4 read, 2 write, 1 execute/search *)
+      plList_of_list (Stdlib.List.filter_map (fun (shift, w) ->
+                          if perm land (bit lsl shift) <> 0 then Some (`Atom w : plTerm) else None)
+                        [6, "user"; 3, "group"; 0, "other"]) in
+    let secs f = plIntTerm (int_of_float f) in
+    match k with
+    | "readable" -> plBoolAtom (can p Unix.R_OK)
+    | "writable" -> plBoolAtom (can p Unix.W_OK)
+    | "executable" | "searchable" -> plBoolAtom (can p Unix.X_OK)
+    | "size_in_bytes" -> plIntTerm st.Unix.st_size
+    | "create_timestamp" -> secs st.Unix.st_ctime
+    | "modify_timestamp" -> secs st.Unix.st_mtime
+    | "access_timestamp" -> secs st.Unix.st_atime
+    | "create_localtime" -> datime st.Unix.st_ctime
+    | "modify_localtime" -> datime st.Unix.st_mtime
+    | "access_localtime" -> datime st.Unix.st_atime
+    | "set_user_id"  -> plBoolAtom (perm land 0o4000 <> 0)
+    | "set_group_id" -> plBoolAtom (perm land 0o2000 <> 0)
+    | "save_text"    -> plBoolAtom (perm land 0o1000 <> 0)
+    | "who_can_read" -> who 4
+    | "who_can_write" -> who 2
+    | "who_can_execute" | "who_can_search" -> who 1
+    | "owner_user_id" -> plIntTerm st.Unix.st_uid
+    | "owner_group_id" -> plIntTerm st.Unix.st_gid
+    | "owner_user_name" ->
+       (try plAtom (Unix.getpwuid st.Unix.st_uid).Unix.pw_name with Not_found -> plIntTerm st.Unix.st_uid)
+    | "owner_group_name" ->
+       (try plAtom (Unix.getgrgid st.Unix.st_gid).Unix.gr_name with Not_found -> plIntTerm st.Unix.st_gid)
+    | _ -> assert false
+
+  (* the path and its stat; it must exist and be of the kind *)
+  let subject ~me ~dir x =
+    let p = name_arg ~me x in
+    match stat_opt p with
+    | Some st when (st.Unix.st_kind = Unix.S_DIR) = dir -> (p, st)
+    | _ -> err_exist ~me (if dir then "directory" else "file") p
+
+  (* Property/2: a boolean property that holds *)
+  let property2 ~me ~dir x prop cc alt =
+    let (p, st) = subject ~me ~dir x in
+    let booleans = if dir then dir_booleans else file_booleans in
+    let kind = if dir then "directory_property" else "file_property" in
+    match pl_deref prop with
+    | `Atom k when Stdlib.List.mem k booleans ->
+       if value_of p st k == plBoolAtom true || plIdenticalTo (value_of p st k) (`Atom "true")
+       then alt |> cc else alt |> plFail
+    | #is_var ->
+       alt |> list_nondet_member
+                (Stdlib.List.filter (fun k -> plIdenticalTo (value_of p st k) (`Atom "true")) booleans)
+                (fun k alt -> alt |> plUnify prop (plAtom k) cc)
+    | k -> plThrow__error__domain_error ~me (`Atom kind) (k :> plTerm)
+
+  (* Property/3: the value of a property *)
+  let property3 ~me ~dir x prop value cc alt =
+    let (p, st) = subject ~me ~dir x in
+    let valued = if dir then dir_valued else file_valued in
+    let kind = if dir then "directory_property" else "file_property" in
+    match pl_deref prop with
+    | `Atom k when Stdlib.List.mem k valued -> alt |> plUnify value (value_of p st k) cc
+    | #is_var ->
+       alt |> list_nondet_member valued (fun k alt ->
+                  alt |> plUnify prop (plAtom k) (fun alt -> alt |> plUnify value (value_of p st k) cc))
+    | k -> plThrow__error__domain_error ~me (`Atom kind) (k :> plTerm)
+
+  NondetPred_2(file_property,f,p)          alt |> property2 ~me ~dir:false f p cc;;
+  NondetPred_3(file_property,f,p,v)        alt |> property3 ~me ~dir:false f p v cc;;
+  NondetPred_2(directory_property,d,p)     alt |> property2 ~me ~dir:true d p cc;;
+  NondetPred_3(directory_property,d,p,v)   alt |> property3 ~me ~dir:true d p v cc;;
+
+  (* ---- the working directory ------------------------------------------ *)
+
+  let cwd ~me () = try Sys.getcwd () with Sys_error m -> err_system ~me m
+
+  NondetPred_1(current_directory,x)
+    alt |> plUnify x (plAtom (cwd ~me ())) cc;;
+
+  NondetPred_2(current_directory,old_dir,new_dir)
+    let d = name_arg ~me new_dir in
+    let old = cwd ~me () in
+    if not (is_dir d) then err_exist ~me "directory" d;
+    unix_call ~me ~action:"search" ~kind:"directory" d (fun () -> Unix.chdir d);
+    alt |> plUnify old_dir (plAtom old) cc;;
 
   (***)
 
   let register () =
     add_new_library_module_NU ~source:AdHoc "file_systems";
-
     REGISTER_ALL;;
-  (*  let register () = !registering_actions |> List.iter ~f:(fun f -> f ()); *)
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__file_systems.preds.mlh"
 end;;
-
