@@ -20,6 +20,7 @@
 :- ensure_loaded('testing/clpz_examples/tab_queens.pl').
 :- ensure_loaded('testing/clpz_examples/workshops.pl').
 :- ensure_loaded('testing/clpz_examples/loadbalance.pl').
+:- ensure_loaded('testing/clpz_examples/jobshop.pl').
 
 % n_factorial/2: all directions
 :- n_factorial(47, F), F == 258623241511168180642964355153611979969197632389120000000000.
@@ -115,3 +116,12 @@ conj_member(G, G0) :- G == G0.
 % loadbalance: maximum/2 and the decomposition agree
 :- balance(maximum, 10, 3, M), M == 47.
 :- balance(decomp, 10, 3, M), M == 47.
+
+% serialized/2 (one native propagator; the clpz docs' example)
+:- length(Vs, 3), Vs ins 0..3, serialized(Vs, [1,2,3]),
+   findall(Vs, label(Vs), L), L == [[0,1,3],[2,0,3]].
+:- X in 3..9, serialized([X,X], [1,4]), X #\= 6, \+ label([X]).
+:- A in 0..10, B in 0..10, serialized([A,B], [5,5]), A #< 3, fd_dom(B, D), D == 5..10.
+% jobshop
+:- jobshop(4, 4, E), E == 24.
+:- jobshop(6, 6, E), E == 49.

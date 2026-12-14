@@ -5422,6 +5422,16 @@ run_propagator(rel_tuple(R,Tuple), MState, Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+run_propagator(pserial(Ss,Ds,_), MState, Q) :-
+    maplist(tuple_position_domain, Ss, Doms),
+    serial_prune(Doms, Ds, NDoms),
+    % killed only once all starts were fixed on entry (serial_prune/3 has
+    % then checked them): putting the domains may bind a start, and the run
+    % that this triggers must still check it
+    (  ground(Ss) -> kill(MState)
+    ;  tuple_put_domains(Ss, NDoms, Q)
+    ).
+
 run_propagator(pserialized(S_I,D_I,S_J,D_J,_), MState, Q) :-
     (  nonvar(S_I), nonvar(S_J)
     -> ( S_I + D_I =< S_J -> true ; S_J + D_J =< S_I ),
@@ -7650,11 +7660,24 @@ num_subsets([S|Ss], Dom, Num0, Num, NonSubs) :-
 %  @see Dorndorf et al. 2000, "Constraint Propagation Techniques for the
 %       Disjunctive Scheduling Problem"
 
+% [SK] One propagator, pserial/3, for all tasks: serial_prune/3
+% (library(xclpz)) computes the fixpoint of the pairwise rules of
+% pserialized/5 below -- the same pruning, without O(n^2) propagators.
+% The pairwise decomposition is used while the flag
+% serialized_decomposition/0 holds.
+:- dynamic(serialized_decomposition/0).
+
 serialized(Starts, Durations) :-
         must_be(list(integer), Durations),
         pairs_keys_values(SDs, Starts, Durations),
         Orig = original_goal(_, serialized(Starts, Durations)),
-        serialize(SDs, Orig).
+        (   serialized_decomposition -> serialize(SDs, Orig)
+        ;   maplist(non_negative, Durations),
+            maplist(fd_variable, Starts),
+            propagator_init_trigger(Starts, pserial(Starts, Durations, Orig))
+        ).
+
+non_negative(D) :- D >= 0.
 
 serialize([], _).
 serialize([S-D|SDs], Orig) :-
@@ -9310,6 +9333,7 @@ attribute_goal_(pgcc_check(_))          --> [].
 attribute_goal_(pcircuit(Vs))           --> [circuit(Vs)].
 attribute_goal_(pcumulative(Ts,L))      --> [cumulative(Ts,[limit(L)])].
 attribute_goal_(pserialized(_,_,_,_,O)) --> original_goal(O).
+attribute_goal_(pserial(_,_,O))         --> original_goal(O).
 attribute_goal_(rel_tuple(R, Tuple)) -->
         { var(R), get_atts(R,clpz_relation(Rel)) },
         [tuples_in([Tuple], Rel)].

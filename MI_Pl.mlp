@@ -12714,6 +12714,70 @@ end = struct
     let x = dom_try (fun () -> extremum_prune ~me kind ds vdom) in
     x != plTerm_NULL && pl_unify r x ctx alt;;
 
+  (* ---- serialized/2 ----------------------------------------------------------
+     serial_prune(+Ss, +Ds, -NSs): the fixpoint of the pairwise rules of
+     library(clpz)'s pserialized/5 (2-b-consistency) over all pairs of
+     tasks, in one pass: Ss per task an integer or the domain of its start,
+     Ds the durations.  For tasks I, J (I's start a variable):
+       EST_I + D_I > LST_J  ->  I starts at EST_J + D_J or later;
+       EST_J + D_J > LST_I  ->  I starts at LST_J - D_I or earlier
+     (a rule needs the bounds it reads to be integers).  Repeated until
+     nothing changes; NSs: the integer, or the new domain; fails if a
+     domain becomes empty or two fixed tasks overlap. *)
+  let serial_prune ~me (ss : plTerm) (ds : plTerm) : plTerm =
+    let items = Stdlib.Array.of_list (ls_items ~me ss) in
+    let n = Stdlib.Array.length items in
+    let dur = Stdlib.Array.of_list (Stdlib.List.map (fun d -> ls_int ~me d) (ls_items ~me ds)) in
+    if Stdlib.Array.length dur <> n then raise Dom_fail;
+    let fixed = Stdlib.Array.map (fun t -> match pl_deref t with `Int _ -> true | _ -> false) items in
+    let dom0 = Stdlib.Array.map (fun t -> match pl_deref t with
+                                          | `Int _ as i -> [(i, i)]
+                                          | d -> dom_ivs ~me d) items in
+    let dom = Stdlib.Array.copy dom0 in
+    let est i = match dom.(i) with (`Int z, _) :: _ -> Some z | _ -> None in
+    let lst i = let rec go = function [(_, `Int z)] -> Some z | [_] -> None | _ :: r -> go r | [] -> None in go dom.(i) in
+    (* two fixed tasks must not overlap *)
+    for i = 0 to n - 1 do for j = i + 1 to n - 1 do
+      if fixed.(i) && fixed.(j) then
+        match est i, est j with
+        | Some si, Some sj ->
+           if not (Z.leq (Z.add si dur.(i)) sj || Z.leq (Z.add sj dur.(j)) si) then raise Dom_fail
+        | _ -> ()
+    done done;
+    let changed = ref true in
+    while !changed do
+      changed := false;
+      for i = 0 to n - 1 do
+        if not fixed.(i) then
+          for j = 0 to n - 1 do
+            if j <> i then begin
+              (* lower bound of I *)
+              (match est i, lst j, est j with
+               | Some ei, Some lj, Some ej when Z.gt (Z.add ei dur.(i)) lj ->
+                  let d = ivs_intersection dom.(i) [(`Int (Z.add ej dur.(j)), `Atom "sup")] in
+                  if d = [] then raise Dom_fail;
+                  if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
+               | _ -> ());
+              (* upper bound of I *)
+              (match lst i, est j, lst j with
+               | Some li, Some ej, Some lj when Z.gt (Z.add ej dur.(j)) li ->
+                  let d = ivs_intersection dom.(i) [(`Atom "inf", `Int (Z.sub lj dur.(i)))] in
+                  if d = [] then raise Dom_fail;
+                  if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
+               | _ -> ())
+            end
+          done
+      done
+    done;
+    ls_list (Stdlib.Array.to_list (Stdlib.Array.mapi (fun i t ->
+        match pl_deref t with
+        | `Int _ as v -> v
+        | d -> dom_result1 d dom0.(i) dom.(i)) items));;
+
+  SemidetPred_3(serial_prune,ss,ds,r)
+    let x = dom_try (fun () -> serial_prune ~me ss ds) in
+    x != plTerm_NULL && pl_unify r x ctx alt;;
+
   (* ---- triggering propagators -------------------------------------------
      trigger_prop/2 of library(clpz) on whole lists, without Prolog: a
      propagator propagatr(MProp, MState) whose state is `free' becomes

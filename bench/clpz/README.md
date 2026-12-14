@@ -141,6 +141,16 @@ Jitted MI ~500 / ~540 ms; the decomposition in SWI ~1700 ms.  Here the
 global constraint gains little: the loads have interval domains, where the
 binary max/2 chain already prunes the bounds.
 
+## jobshop (serialized/2)
+
+`jobshop6`, `jobshop8` (added 2026-12-14): `testing/clpz_examples/
+jobshop.pl`, J jobs x 6 machines (LCG), serialized/2 per machine,
+labeling([ff, min(E)]).  serialized/2 is one native propagator
+(serial_prune/3: the fixpoint of clpz's pairwise rules, the same pruning
+without O(n^2) propagators; the decomposition with
+`assertz(clpz:serialized_decomposition)`).  8 x 6, E = 53: jitted MI
+~380 ms, with the decomposition ~5.6 s; SWI ~1.3 s, Scryer ~5.5 s.
+
 ## Known issue
 
 `n_tour(8, Ts), append(Ts, Vs), labeling([ff], Vs)` does not finish in MI
