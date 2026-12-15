@@ -3832,6 +3832,10 @@ type token = T_layout of string
            | T_EOF
            | T_bad_token of exn;;
 
+(* a lexical error, with the syntax_error/1 description: the reader turns it
+   into error(syntax_error(Description), Context) *)
+exception Lex_error of plTerm;;
+
 let string_of_token = function
   | T_bad_token x -> Printf.sprintf "T_bad_token(%s)" (Printexc.to_string x)
   | T_EOF -> "T_EOF"
@@ -3907,7 +3911,7 @@ let read_quoted ~me ~quote ~pos ~len (s:string) : string =
                 		    let pfx = if ch = 'x' then "0x" else "0o" in
 		                    let in_char = try char_of_int (int_of_string (pfx ^ s))
                                                   with _ -> plThrow__error__representation_error__character ~me in
-		                    putc_and_loop in_char (i+j+1)
+		                    putc_and_loop in_char (j+1)
  	        | _ -> failwith "read_quoted" in
        begin loop pos;
              Buffer.contents buf
@@ -4040,7 +4044,9 @@ module MakeInputStreamWithUngetType =
                                              with End_of_file -> me.pending_EOF <- true; false
 
     let [@inline always] expect me cond name =
-      if not (peek_does me cond) then failwithf "expect: %s" name
+      if not (peek_does me cond) then
+        raise (Lex_error (if name = "read_quoted" then plAtom "bad_escape_sequence"
+                          else pl_compound1 "expected" (plAtom name)))
 
     let add_2chars_if_2nd_does me buf cond =
       let ch = get me in
@@ -4112,8 +4118,10 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                    | 'a' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' -> loop ()      (* escape codes *)
                    | '0'..'7'                          -> eat_digit_slash_and_loop is_oct_digit
                    | 'x' when peek_does s is_hex_digit -> eat_digit_slash_and_loop is_hex_digit
-                   | c -> unget s c; failwithf "read_quoted A(%c)" c)
-        | c            -> unget s c; failwithf "read_quoted B(%c)" c in
+                   | c -> unget s c;
+                          raise (Lex_error (`Compound1("undefined_char_escape", plAtom (String.make 1 c)))))
+        | '\n'         -> unget s '\n'; raise (Lex_error (plAtom "newline_in_quoted"))
+        | c            -> unget s c; raise (Lex_error (plAtom "illegal_character_in_quoted")) in
       loop ()
 
     let is_graphic_token_char = function
@@ -4262,7 +4270,7 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
 
                               | '\'' | '"' -> read_quoted_token ~me c s buf
 
-                              | c -> failwithf "read_token: bad single char token (%c)" c
+                              | _ -> raise (Lex_error (plAtom "illegal_character"))
 
     let read_tokens ~me src =
       let (names, vars, rev_tokens) = (ref [], ref [], ref []) in
@@ -4698,8 +4706,9 @@ let var2name_tbl = Hashtbl.create 11
 let shift_token ~me next_tokens tok stack =
   match tok with
   | T_EOF -> parse_error stack
+  | T_bad_token (Lex_error d) -> plThrow__error__syntax_error ~me d
   | T_bad_token e -> (* parse_error stack *)
-     plThrow__error__syntax_error ~me:k__toplevel_0 (`Atom (Printexc.to_string e))
+     plThrow__error__syntax_error ~me (`Atom (Printexc.to_string e))
 
 (*| T_bad_char _ | T_bad_comment -> parse_error stack DEL *)
 
@@ -4812,6 +4821,10 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
 	                               Hashtbl.replace var2name_tbl v n
                                      end);
 
+  (* a lexical error is reported as such, before any parse error *)
+  (match List.find_opt ~f:(function T_bad_token _ -> true | _ -> false) (List.rev rev_tokens) with
+   | Some (T_bad_token (Lex_error d)) -> plThrow__error__syntax_error ~me d
+   | _ -> ());
   match rev_tokens with
   | [] -> failwith "read_term_with_lexer: impossible"
   | T_EOF :: but_last when List.for_all ~f:token_is__T_layout but_last ->
@@ -4832,11 +4845,21 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
 	          incr n_shifted;
 	          loop stack xs in
      let input_term =
-       let stack = loop [] all in
-       let stack = reduce 1400 stack in
-       let () = if List.length stack <> 1 then parse_error stack in
-       let (_,term,_,_) = List.hd stack in
-       term in
+       (* the parser's syntax errors carry toplevel/0: give them our context *)
+       try
+         let stack = loop [] all in
+         let stack = reduce 1400 stack in
+         let () = if List.length stack <> 1 then parse_error stack in
+         let (_,term,_,_) = List.hd stack in
+         term
+       with PlEXN e when (match pl_deref e with
+                          | `Compound2("error", d, c) ->
+                             plIdenticalTo c k__toplevel_0 &&
+                             (match pl_deref d with `Compound1("syntax_error",_) -> true | _ -> false)
+                          | _ -> false) ->
+         (match pl_deref e with
+          | `Compound2("error", d, _) -> plThrow__error ~me d
+          | _ -> raise (PlEXN e)) in
      let (l_r_vars,counts) = plCountVariables input_term in
      let v_n_assoc =
        l_r_vars
@@ -9248,8 +9271,7 @@ let aux__e_n_repeated ~me elem n xs cc alt =
   | n -> let x =
            match pl_deref elem with
            | `Atom a when String.length a = 1 -> plChars_of_string (String.make n a.[0])
-           | g when pl_is_ground g -> plList_of_list (List.init ~f:(fun _ -> elem) ~len:n)
-           | ____________________________ -> failwith "aux__e_n_repeated: expected ground d" in
+           | _ -> plList_of_list (List.init ~f:(fun _ -> elem) ~len:n) in  (* the same term N times *)
          alt |> plUnify_no_occ_chk x xs cc;;
 
 NondetPred_3(e_n_repeated,elem,n,xs)
@@ -9355,6 +9377,18 @@ let map_i_o_channel ~i ~o = function
 let dir_or_file_exists ~is_dir s =
   Sys.(file_exists s && is_dir = is_directory s);;
 
+(* opening file_name, f (): an OCaml Sys_error becomes the ISO error --
+   existence_error(source_sink, S) when the file (reading) or its directory
+   (writing) does not exist, otherwise permission_error(open, source_sink, S) *)
+let aux__sys_open ~me ~mode source_sink file_name f =
+  try f () with Sys_error _ ->
+    let missing = match mode with
+      | `Read -> not (Sys.file_exists file_name)
+      | `Write -> let d = Filename.dirname file_name in
+                  not (Sys.file_exists d && Sys.is_directory d) in
+    if missing then plThrow__error__existence_error__source_sink ~me source_sink
+    else plThrow__error__permission_error__open__source_sink ~me source_sink;;
+
 let aux__open ~me ?(options = plNIL) source_sink io_mode =
   MARK_DID_IO;
   let (aliases,eof_action,is_text,reposition) =
@@ -9378,15 +9412,16 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
           then source_sink
                |> plThrow__error__existence_error__source_sink ~me;
 
-          let fd = file_name |> if   is_text
-                                then open_in
-                                else open_in_bin in
+          let fd = aux__sys_open ~me ~mode:`Read source_sink file_name (fun () ->
+                     file_name |> if is_text then open_in else open_in_bin) in
           let s  = InputStreamFromChannel.create fd         in
           let s  = InputStreamWithUngetFromChannel.create s in
 
           if  is_text then ReadTxt(s,fd) else ReadBin(s,fd)
-       | `Write  -> Write  (open_out [Open_wronly;Open_trunc])
-       | `Append -> Append (open_out [Open_append;          ]) in
+       | `Write  -> Write  (aux__sys_open ~me ~mode:`Write source_sink file_name (fun () ->
+                              open_out [Open_wronly;Open_trunc]))
+       | `Append -> Append (aux__sys_open ~me ~mode:`Write source_sink file_name (fun () ->
+                              open_out [Open_append;          ])) in
 
      (* disable reposition if source_sink is not a regular file *)
      (*     let reposition = reposition && Sys.is_regular_file s in
@@ -9436,7 +9471,9 @@ let aux__close ~me ~s_or_a ~options =
       ARRAY_SET(pl_FDs,sd.index,pl_FD_invalid);
 
       (try  map_i_o_channel ~i:close_in ~o:close_out sd.stream
-       with | Sys_error _ -> if not o_force then failwith "close: handling Sys_error NYI");
+       with | Sys_error msg ->      (* e.g. flushing output failed: disk full *)
+                if not o_force then
+                  plThrow__error ~me (`Compound1("system_error", plAtom msg)));
 
       (* XXX is it possible to set the same stream as both current input AND current output ??? *)
       if plIdenticalTo sd.stream_term (let (x,_,_) = !plCurrentInput in x) then
@@ -10403,18 +10440,36 @@ let make_x_ref_pair x = (x, ref x);;
 NondetPred_1(compile,file_name)
   !plRef__compile_1 file_name ctx cc alt;;
 
-NondetPred_1(consult,file_name_or_names)
-  match pl_get_nonvar ~me file_name_or_names with
-  | #is_atom as a -> !plRef__compile_1 (a:>plTerm) ctx cc alt
-  | _____________ -> failwith "consult/1: NYI";;
+(* consult one file spec: a file name (atom), or library(Name) and other
+   compound specs (as ensure_loaded/1 resolves them) *)
+let aux__consult_one ~me x ctx cc alt =
+  match pl_get_nonvar ~me x with
+  | #is_atom as a      -> !plRef__compile_1 (a:>plTerm) ctx cc alt
+  | #is_Compound1 as c -> Loader.ensure_and_import ~me ~into:ctx.source_module (c:>plTerm);
+                          alt |> cc
+  | other              -> plThrow__error__type_error__source_sink ~me (other:>plTerm);;
 
-PlainNondetPred_2(Consult,".",x,xs)
+let aux__consult_list ~me xs ctx cc alt =
   let xs = getList_of_plList ~me xs in
   let rec loop xs alt =
     match xs with
     | []    -> alt |> cc
-    | x::xs -> alt |> !plRef__compile_1 x ctx (loop xs) in
-  alt |> loop (x::xs);;
+    | x::xs -> alt |> aux__consult_one ~me x ctx (loop xs) in
+  alt |> loop xs;;
+
+(* consult(+Files): a file spec or a list of them *)
+NondetPred_1(consult,file_name_or_names)
+  match pl_get_nonvar ~me file_name_or_names with
+  | #is_Nil                     -> alt |> cc
+  | (`List _ | `Cons _) as list -> alt |> aux__consult_list ~me (list:>plTerm) ctx cc
+  | _                           -> alt |> aux__consult_one ~me file_name_or_names ctx cc;;
+
+PlainNondetPred_2(Consult,".",x,xs)
+  let rec loop ys alt =
+    match ys with
+    | []    -> alt |> cc
+    | y::ys -> alt |> aux__consult_one ~me y ctx (loop ys) in
+  alt |> loop (x :: getList_of_plList ~me xs);;
 
 
 SemidetPred_1(eq_int0, x)
@@ -13277,8 +13332,9 @@ style? tab=3
                alt |> plUnify_no_occ_chk p property cc);;
 
   let aux__read_raw_file ~me name =
+    let name_t = name in
     let name = pl_get_atom name ~me in
-    let  src = open_in_bin name in
+    let  src = aux__sys_open ~me ~mode:`Read name_t name (fun () -> open_in_bin name) in
     let data = src |> in_channel_length |> really_input_string src in
     close_in src; (* TBD how to handle error here? *)
     data;;
@@ -13290,14 +13346,16 @@ style? tab=3
     alt |> pl_unify_string ~chars:true (aux__read_raw_file ~me name) dst cc;;
 
   DetPred_2(write_file_from_atom, name, src)
+    let name_t = name in
     let (name,src) = (pl_get_atom ~me name, pl_get_atom ~me src) in
-    let dst = open_out_bin name in
+    let dst = aux__sys_open ~me ~mode:`Write name_t name (fun () -> open_out_bin name) in
     output_string dst src;
     close_out dst;;
 
   DetPred_1(run,file_name)
+    let file_name_t = file_name in
     let file_name  = pl_get_atom ~me file_name in
-    let in_channel = open_in file_name in
+    let in_channel = aux__sys_open ~me ~mode:`Read file_name_t file_name (fun () -> open_in file_name) in
 
     let src = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create in_channel) in
 
@@ -13628,10 +13686,11 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
       let file_name =
         let extensions = [ ".pl"; ".pro"; "" ] in
         match List.find_opt ~f:(fun xt -> Sys.file_exists (file_name ^ xt)) extensions with
-        | None    -> failwith (Printf.sprintf "file not found: '%s' (tried .pl, .pro)" file_name)
+        | None    -> plThrow__error__existence_error__source_sink ~me (plAtom file_name)
         | Some xt -> file_name ^ xt in
 
-      let in_channel = open_in file_name in
+      let in_channel = aux__sys_open ~me ~mode:`Read (plAtom file_name) file_name
+                         (fun () -> open_in file_name) in
       let src = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create in_channel) in
       (src,fun () -> ()) in
 

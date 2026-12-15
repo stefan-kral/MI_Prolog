@@ -107,7 +107,9 @@ module Lib__random : sig
     | x::xs when i > 0 -> aux__random_select (x::pre) (i-1) xs
     | x::xs            -> (x,plList_of_list (List.rev_append pre xs));;
 
-  NondetPred_3(random_select,list,x,xs)
+  (* random_select(?X, +List, ?Rest): X a random element of List, Rest the
+     others (SICStus, SWI) *)
+  NondetPred_3(random_select,x,list,xs)
     match getList_of_plList ~me list with
     | []   -> alt |> plFail
     | [e]  -> alt |> plUnify e x (pl_unify_Nil xs cc)

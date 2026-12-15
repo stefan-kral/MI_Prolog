@@ -5,33 +5,40 @@ module Lib__pairs : sig
 
   DEFINE_MODULE_NAMEx(pairs);;
 
+  (* group_values_to_pairs(:Goal, +Values, -Pairs): K-Vs for each key K
+     that call(Goal, V, K) gives, Vs the values with that key (in order).
+     Goal runs once per value (first solution); if it fails for a value,
+     group_values_to_pairs/3 fails. *)
   NondetPred_3(group_values_to_pairs,goal,values,pairs)
     let pairs = pl_get_var ~me pairs in
-    let run_det p_2 v alt =
+    let run_once v alt =
       let k = plFreshVar () in
-      alt |> p_2 v k (fun alt1 -> if alt1 != alt then failwith "bad nondeterminism!");
-      pl_deref k in
-    let map_single_item x alt =
-      let v = pl_deref x in
-      let k = alt |> run_det (prepare_2 ~me ~sm:ctx.source_module goal) x in
-      alt |> pl_bind_var_to_varfree pairs (`List(pl_Pair k (`List(v,[])),[])) cc in
-    match pl_deref values with
-    | #is_Nil                       -> alt |> pl_bind_var_to_varfree pairs plNIL cc
-    | `List(x,[])                   -> alt |> map_single_item x
-    | `Cons(x,xs) when pl_is_Nil xs -> alt |> map_single_item x
-    | values -> let tbl  = PlTermHashtbl.create 17 in
-                let keys = ref [] in
-                let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
-                let add_1 v = let k = run_det p_2 v alt in
-                              match PlTermHashtbl.find_opt tbl k with
-                              | None    -> keys := k :: !keys;
-                                           PlTermHashtbl.replace tbl k (ref [v])
-                              | Some rv -> rv := v :: !rv in
-                values |> plList_iter ~may_be_partial:false ~me ~f:add_1;
-                let f acc k = let vs = plList_of_rev_list !(PlTermHashtbl.find tbl k) in
-                              `Pair(k,vs) :: acc in
-                let grouped = !keys |> List.fold_left ~f ~init:[] |> plList_of_list in
-                alt |> pl_bind_var_to_varfree pairs grouped cc;;
+      match pl_run_goal (pl_callable "call" [|goal; v; k|]) ctx alt with
+      | `Success1 | `SuccessN -> Some (pl_deref k)
+      | `Failure              -> None
+      | `EXN e                -> raise (PlEXN e) in
+    let exception No_key in
+    let key v alt = match run_once v alt with Some k -> k | None -> raise No_key in
+    let grouped =
+      try
+        match pl_deref values with
+        | #is_Nil -> Some plNIL
+        | values  -> let tbl  = PlTermHashtbl.create 17 in
+                     let keys = ref [] in
+                     let add_1 v = let v = pl_deref v in
+                                   let k = key v alt in
+                                   match PlTermHashtbl.find_opt tbl k with
+                                   | None    -> keys := k :: !keys;
+                                                PlTermHashtbl.replace tbl k (ref [v])
+                                   | Some rv -> rv := v :: !rv in
+                     values |> plList_iter ~may_be_partial:false ~me ~f:add_1;
+                     let f acc k = let vs = plList_of_rev_list !(PlTermHashtbl.find tbl k) in
+                                   `Pair(k,vs) :: acc in
+                     Some (!keys |> List.fold_left ~f ~init:[] |> plList_of_list)
+      with No_key -> None in
+    match grouped with
+    | Some g -> alt |> pl_bind_var_to_varfree pairs g cc
+    | None   -> alt |> plFail;;
 
   (***)
 
