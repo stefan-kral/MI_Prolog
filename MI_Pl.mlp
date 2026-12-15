@@ -8093,6 +8093,18 @@ NondetPred_2(copy_term,s,d)
     else let p_r = prepare_for_execution ~me ~ctx r in
          alt |> plUnify d c (fun alt -> alt |> p_r ctx cc);;
 
+(*  strip_module/3  ___________________________________________________  *)
+(* strip_module(+Term, ?Module, ?Plain): Plain is Term without its M:
+   prefixes, Module the innermost module given (SICStus, SWI); without a
+   (bound) prefix, Module is the context module.  Never an error. *)
+NondetPred_3(strip_module,t,m,p)
+  let rec loop m t =
+    match pl_deref t with
+    | `Compound2(":",m',t') when (match pl_deref m' with `Atom _ -> true | _ -> false) -> loop m' t'
+    | t' -> (m, t') in
+  let (m0, p0) = loop (plAtom ctx.source_module.name) t in
+  alt |> plUnify m m0 (plUnify p p0 cc);;
+
 (*  term_variables/2  ______________________________  [Cor.2]  8.5.5  *)
 NondetPred_2(term_variables,term,list)
   pl_ensure__is_list_or_partial_list ~me list;

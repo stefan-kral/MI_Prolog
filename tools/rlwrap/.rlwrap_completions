@@ -121,6 +121,7 @@ setup_call_cleanup
 sort
 statistics
 stream_property
+strip_module
 sub_atom
 subsumes_term
 term_variables

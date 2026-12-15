@@ -50,15 +50,9 @@ rightmost_power(Term, FinalTerm, Xs) :-
     ;  Xs = [], FinalTerm = Term
     ).
 
-strip_module(Goal0,M,Goal) :-
-    strip_module_(Goal0,user,M,Goal).
+% strip_module/3: a builtin (the goal is always module-qualified here:
+% bagofX/3 and setofX/3 are meta predicates)
 
-strip_module_(M0:Goal0, _, M, Goal) :-
-    !,
-    strip_module_(Goal0, M0, M, Goal).
-strip_module_(Goal, M, M, Goal).
-
-    
 findall_with_existential(Template, Goal, PairedSolutions, Witnesses0, Witnesses) :-
     (  nonvar(Goal),
        strip_module(Goal, M, Goal1),
