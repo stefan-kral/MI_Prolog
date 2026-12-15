@@ -55,3 +55,19 @@ t_reject_eq  :- \+ ( differ(A, B), A = q, B = q ).
 :- t_reject_num.
 :- t_atoms.
 :- t_reject_eq.
+
+% errors when lowering get_atts/put_atts (2026-12-15; before: OCaml failwith):
+% an undeclared attribute (any F/A but a declared F/1) is an existence_error,
+% a variable spec an instantiation_error, a non-callable a type_error.
+ra_assert_err(Cl, E) :- catch((assertz(Cl), E = none), error(E, _), true).
+:- ra_assert_err((ra_e1(X) :- get_atts(X, ra_undeclared(_))), E),
+   E == existence_error(attribute, user:ra_undeclared/1).
+:- ra_assert_err((ra_e2(X) :- put_atts(X, -ra_undeclared(_))), E),
+   E == existence_error(attribute, user:ra_undeclared/1).
+:- ra_assert_err((ra_e3(X) :- get_atts(X, k1(_,_))), E),
+   E == existence_error(attribute, user:k1/2).
+:- ra_assert_err((ra_e4(X) :- get_atts(X, k1)), E),
+   E == existence_error(attribute, user:k1/0).
+:- ra_assert_err((ra_e5(X,S) :- get_atts(X, S)), E), E == instantiation_error.
+:- ra_assert_err((ra_e6(X) :- put_atts(X, [k1(1), 42])), E), E == type_error(callable, 42).
+:- ra_assert_err((ra_e7(X) :- get_atts(X, k1(_))), E), E == none.

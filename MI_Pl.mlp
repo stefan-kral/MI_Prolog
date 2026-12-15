@@ -2139,7 +2139,7 @@ X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
 #undef E
 
 #define E(kind)   X(existence_error,kind,x,x)                      (* (ISO)   existence_error/2 *)
-  E(file) E(procedure) E(source_sink) E(stream) E(lambda_parameter)
+  E(attribute) E(file) E(procedure) E(source_sink) E(stream) E(lambda_parameter)
 #undef E
 
 #define P(kind)   X(permission_error,kind,x y,x y)                (* (ISO)   permission_error/3 *)
@@ -8224,16 +8224,21 @@ NondetPred_2(clause,head,body)
 
    a list lowers to a LEFT-TO-RIGHT conjunction (so, for a repeated attribute,
    the last spec wins). the attribute functor's index is resolved HERE, at
-   compile time, via `all_attribute_indices`. an undeclared attribute, a
-   variable (non-static) spec, or a non arity-1 attribute is a clear error:
-   an attribute must be declared (`:- attribute f/1`) before it is used. *)
-let aux__lower_atts_spec ~me ~(m:string) ~op v spec =
+   compile time, via `all_attribute_indices`.  errors: a variable
+   (non-static) spec: instantiation_error; an undeclared attribute (also any
+   F/A with A <> 1): existence_error(attribute, M:F/A); a non-callable:
+   type_error(callable, X).  an attribute must be declared
+   (`:- attribute f/1`) before it is used. *)
+let aux__lower_atts_spec ~me:_ ~(m:string) ~op v spec =
+  let me = pl_compound2 "/" (plAtom (match op with `Get -> "get_atts" | `Put -> "put_atts")) (plIntTerm 2) in
+  (* an attribute that is not declared: existence_error(attribute, M:F/A) *)
+  let undeclared f a =
+    plThrow__error__existence_error__attribute ~me
+      (pl_compound2 ":" (plAtom m) (pl_compound2 "/" (plAtom f) (plIntTerm a))) in
   let lookup_index f a =
     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
     | Some ix -> ix
-    | None    -> failwithf
-        "get_atts/put_atts: attribute %s:%s/%d is not declared (declare it with `:- attribute %s/1` before use)"
-        m f a f in
+    | None    -> undeclared f a in
   let leaf ~add t =
     match pl_deref t with
     | `Compound1(f, value) ->
@@ -8243,18 +8248,17 @@ let aux__lower_atts_spec ~me ~(m:string) ~op v spec =
         | `Get, false -> pl_compound2 "absent_att" v ix
         | `Put, true  -> pl_compound3 "put_att1"   v ix value
         | `Put, false -> pl_compound2 "del_att"    v ix)
-    | #is_var ->
-       failwithf "get_atts/put_atts: attribute spec must be statically known (got a variable)"
-    | other ->
-       failwithf "get_atts/put_atts: unsupported attribute spec %s (expected a declared arity-1 attribute, optionally under +/-)"
-         (!plRef_writeq_to_string other) in
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | #is_callable as c ->               (* attributes are F/1: never declared *)
+       let (f,a) = functor_and_arity_of_callable c in undeclared f a
+    | other -> plThrow__error__type_error__callable ~me other in
   let rec conj_list = function
     | []      -> `Atom "true"
     | [g]     -> g
     | g :: gs -> pl_Comma g (conj_list gs) in
   let rec lower spec =
     match pl_deref spec with
-    | #is_var                        -> failwithf "get_atts/put_atts: attribute spec must be statically known (got a variable)"
+    | #is_var                        -> plThrow__error__instantiation_error ~me
     | #is_Nil                        -> `Atom "true"
     | (`List(_,_) | `Cons(_,_)) as l -> conj_list (List.map ~f:lower (getList_of_plList ~me l))
     | `Compound1("+", inner)         -> leaf ~add:true  inner
