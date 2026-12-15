@@ -1,3 +1,9 @@
+db_countries(small-2, [austria,czech_republic,germany,hungary,italy,liechtenstein,slovakia,slovenia,switzerland]).
+db_countries(medium-3, [austria,belgium,croatia,czech_republic,denmark,france,germany,hungary,italy,liechtenstein,luxembourg,netherlands,poland,romania,san_marino,serbia,slovakia,slovenia,switzerland,ukraine,vatican_city]).
+db_countries(big-4, [andorra,austria,belarus,belgium,bosnia_and_herzegovina,bulgaria,croatia,czech_republic,denmark,france,germany,hungary,italy,kosovo,liechtenstein,lithuania,luxembourg,moldova,monaco,montenegro,netherlands,north_macedonia,poland,romania,russia,san_marino,serbia,slovakia,slovenia,spain,sweden,switzerland,ukraine,united_kingdom,vatican_city]).
+
+%%%
+
 border_with(albania,greece).
 border_with(albania,kosovo).
 border_with(albania,montenegro).
