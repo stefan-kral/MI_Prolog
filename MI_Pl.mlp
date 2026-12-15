@@ -5494,7 +5494,18 @@ let dump_term x =
   let ctx = { source_module = sm; cut_parent = Obj.magic 0; depth = 0; fresh = 0 } in \
   let f_nd = (match ModulePreds.find_opt sm.preds (f,arity) with\
                     | None -> (* delay exn until 1st use *) fun _ ctx cc alt -> alt |> pl__UnknownPredicate ~me f arity ctx cc \
-                   | Some(f_nd,_,_,_) -> !f_nd) in \
+                   | Some(f_nd,_,_,(Built_in props | General(props,_))) -> \
+                      (* meta_predicate: qualify the meta arguments with the \
+                         caller's module, like a compiled call does (I_Call) *) \
+                      (match List.find_map props.pp_list \
+                               ~f:(function PP_Meta_predicate(_,bools) -> Some bools | _ -> None) with \
+                       | Some bools when props.pp_bits land pl_pp__meta_predicate <> 0 -> \
+                          let modul = plAtom sm.name in \
+                          let f_nd = !f_nd in \
+                          fun args ctx cc alt -> \
+                            f_nd (Array.mapi args ~f:(fun i g -> if i < Array.length bools && bools.(i) \
+                                                                 then pl_MaybeColon modul g else g)) ctx cc alt \
+                       | _ -> !f_nd)) in \
      match args with\
      | [| |] -> fun xargs cc alt -> UPDATE_CTX; f_nd [| xargsa |] ctx cc alt\
      | [| a |] -> fun xargs cc alt -> UPDATE_CTX; f_nd [| a; xargsa |] ctx cc alt\
