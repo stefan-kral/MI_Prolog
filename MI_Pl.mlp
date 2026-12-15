@@ -13810,7 +13810,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                       implementation), so there is no per-binding cost afterwards;
                       verify_attributes/3 may still be defined after this
                       `:- attribute`. If it is never defined, the hook accepts
-                      (no goals) and the end-of-consult check below reports it. *)
+                      (no goals) and the end-of-consult check below warns about it. *)
                    let verify_ref = ref (fun _ _ _ _ -> ()) in
                    verify_ref := (fun args ctx cc alt ->
                        match ModulePreds.find_opt modu.preds ("verify_attributes",3) with
@@ -13820,7 +13820,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                    all_modules_with_attributes := (modu,verify_ref) :: !all_modules_with_attributes;
                    add_to_pending (fun () ->
                        match ModulePreds.find_opt modu.preds ("verify_attributes",3) with
-                       | None   -> failwith "fatal error: verify attribute not declared!"
+                       | None   -> Printf.printf "! warning: module %s declares attributes but defines no verify_attributes/3 (bindings of its attributed variables are accepted unchecked)\n%!" nm
                        | Some _ -> ())
              end;
 
