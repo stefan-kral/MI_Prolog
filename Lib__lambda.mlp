@@ -1,0 +1,102 @@
+(* library(lambda): lambda expressions after Ulrich Neumerkel's
+   library(lambda), natively.
+
+     \X1^..^Xn^Body       lambda with local (renamed) parameters X1..Xn:
+                          the \-term is copied (without attributes) on
+                          every call, then X1..Xn are unified with the
+                          actual arguments, and Body is called with any
+                          arguments left over.
+     Free+\X1^..^Body     as \, but the variables of Free are global:
+                          shared with the context, not renamed.
+     X1^..^Body           parameter passing without copying (^/3..^/8).
+
+   Calling a lambda with fewer arguments than it has parameters raises
+   existence_error(lambda_parameter, Body).  Body is called like call/N:
+   in the caller's module, opaque to cut.  Operator: op(201, xfx, +\).  *)
+
+module Lib__lambda : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__lambda.preds.mlh"
+
+  DEFINE_MODULE_NAMEx(lambda);;
+
+  (* the module prefixes of t, innermost last; (modules, plain term) *)
+  let rec aux__strip ms t =
+    match pl_deref t with
+    | `Compound2(":", m, t') -> (match pl_deref m with
+                                 | #is_atom as m -> aux__strip ((m :> plTerm) :: ms) t'
+                                 | _ -> (ms, pl_deref t))
+    | t' -> (ms, t');;
+
+  let aux__requalify ms g =
+    List.fold_left ms ~init:g ~f:(fun g m -> pl_compound2 ":" m g);;
+
+  (* the control constructs: cannot be looked up as predicates *)
+  let aux__is_control = function
+    | `Atom "!"                                    -> true
+    | `Compound2(("," | ";" | "->" | "*->"), _, _) -> true
+    | _ -> false;;
+
+  (* apply Body to args.(i..): bind ^-parameters, then call the rest *)
+  let rec aux__apply ~me body (args : plTerm array) i ctx cc alt =
+    let n = Array.length args in
+    match aux__strip [] body with
+    | (ms, `Compound2("^", v, g)) ->
+       if i < n
+       then alt |> plUnify v args.(i) (fun alt ->
+                       alt |> aux__apply ~me (aux__requalify ms g) args (i+1) ctx cc)
+       else plThrow__error__existence_error__lambda_parameter ~me
+              (pl_MaybeColon (plAtom ctx.source_module.name) body)
+    | (ms, b) ->
+       if i = n && (pl_is_var b || aux__is_control b)
+       then alt |> pl__call_1x ~me body ctx cc
+       else
+         let c = pl0_get_callable ~me b in
+         let goal = if i = n then (c :> plTerm)
+                    else pl_callable (functor_of_callable c)
+                           (Array.append (args_of_callable c) (Array.sub args ~pos:i ~len:(n-i))) in
+         let f = prepare_0 ~me ~sm:ctx.source_module (aux__requalify ms goal) in
+         alt |> f cc;;
+
+  (* ^(V1, Goal, A1, ..., An) *)
+  let aux__hat ~me v g args ctx cc alt =
+    alt |> plUnify v args.(0) (fun alt -> alt |> aux__apply ~me g args 1 ctx cc);;
+  PlainNondetPred_3(Hat,"^",v,g,a1)                 aux__hat ~me v g [|a1|] ctx cc alt;;
+  PlainNondetPred_4(Hat,"^",v,g,a1,a2)              aux__hat ~me v g [|a1;a2|] ctx cc alt;;
+  PlainNondetPred_N(Hat,"^",5,v g a1 a2 a3)         aux__hat ~me v g [|a1;a2;a3|] ctx cc alt;;
+  PlainNondetPred_N(Hat,"^",6,v g a1 a2 a3 a4)      aux__hat ~me v g [|a1;a2;a3;a4|] ctx cc alt;;
+  PlainNondetPred_N(Hat,"^",7,v g a1 a2 a3 a4 a5)   aux__hat ~me v g [|a1;a2;a3;a4;a5|] ctx cc alt;;
+  PlainNondetPred_N(Hat,"^",8,v g a1 a2 a3 a4 a5 a6) aux__hat ~me v g [|a1;a2;a3;a4;a5;a6|] ctx cc alt;;
+
+  (* \(FC, A1, ..., An): copy FC, apply it *)
+  let aux__lam ~me fc args ctx cc alt =
+    alt |> aux__apply ~me (plCopyTerm fc) args 0 ctx cc;;
+  PlainNondetPred_1(Lam,"\\",fc)                    aux__lam ~me fc [||] ctx cc alt;;
+  PlainNondetPred_2(Lam,"\\",fc,a1)                 aux__lam ~me fc [|a1|] ctx cc alt;;
+  PlainNondetPred_3(Lam,"\\",fc,a1,a2)              aux__lam ~me fc [|a1;a2|] ctx cc alt;;
+  PlainNondetPred_4(Lam,"\\",fc,a1,a2,a3)           aux__lam ~me fc [|a1;a2;a3|] ctx cc alt;;
+  PlainNondetPred_N(Lam,"\\",5,fc a1 a2 a3 a4)      aux__lam ~me fc [|a1;a2;a3;a4|] ctx cc alt;;
+  PlainNondetPred_N(Lam,"\\",6,fc a1 a2 a3 a4 a5)   aux__lam ~me fc [|a1;a2;a3;a4;a5|] ctx cc alt;;
+  PlainNondetPred_N(Lam,"\\",7,fc a1 a2 a3 a4 a5 a6) aux__lam ~me fc [|a1;a2;a3;a4;a5;a6|] ctx cc alt;;
+
+  (* +\(GV, FC, A1, ..., An): copy GV+FC, keeping the variables of GV *)
+  let aux__plus_lam ~me gv fc args ctx cc alt =
+    match pl_deref (plCopyTerm (pl_compound2 "+" gv fc)) with
+    | `Compound2("+", gv', fc') ->
+       alt |> plUnify gv' gv (fun alt -> alt |> aux__apply ~me fc' args 0 ctx cc)
+    | _ -> assert false;;
+  PlainNondetPred_2(PlusLam,"+\\",gv,fc)                       aux__plus_lam ~me gv fc [||] ctx cc alt;;
+  PlainNondetPred_3(PlusLam,"+\\",gv,fc,a1)                    aux__plus_lam ~me gv fc [|a1|] ctx cc alt;;
+  PlainNondetPred_4(PlusLam,"+\\",gv,fc,a1,a2)                 aux__plus_lam ~me gv fc [|a1;a2|] ctx cc alt;;
+  PlainNondetPred_N(PlusLam,"+\\",5,gv fc a1 a2 a3)            aux__plus_lam ~me gv fc [|a1;a2;a3|] ctx cc alt;;
+  PlainNondetPred_N(PlusLam,"+\\",6,gv fc a1 a2 a3 a4)         aux__plus_lam ~me gv fc [|a1;a2;a3;a4|] ctx cc alt;;
+  PlainNondetPred_N(PlusLam,"+\\",7,gv fc a1 a2 a3 a4 a5)      aux__plus_lam ~me gv fc [|a1;a2;a3;a4;a5|] ctx cc alt;;
+  PlainNondetPred_N(PlusLam,"+\\",8,gv fc a1 a2 a3 a4 a5 a6)   aux__plus_lam ~me gv fc [|a1;a2;a3;a4;a5;a6|] ctx cc alt;;
+
+  let () = registering_actions :=
+             (fun () -> PlOperators.pl_unsafe__ops ~pre:201 ~fix:PlOpSpec.XFX ["+\\"])
+             :: !registering_actions;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__lambda.preds.mlh"
+end;;

@@ -9,6 +9,7 @@ file_systems
 floats
 gc
 ints
+lambda
 lists
 mutable
 pairs
