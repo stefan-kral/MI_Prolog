@@ -59,6 +59,7 @@ compile 1
 compound 1
 consult 1
 copy_term 2 3
+copy_term_nat 2
 current_char_conversion 2
 current_input 1
 current_module 1

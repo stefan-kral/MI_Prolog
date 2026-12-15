@@ -48,6 +48,7 @@ compare
 compound
 consult
 copy_term
+copy_term_nat
 current_char_conversion
 current_module
 current_op

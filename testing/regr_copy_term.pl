@@ -96,10 +96,13 @@ t_att_resid_mut  :- X #< Y, copy_term(f(X,Y), f(Cx,Cy), Gs), call(Gs),
                     \+ ( Cx = 5, Cy = 3 ), Cx = 1, Cy = 2.
 % the copy is independent of the original: constrain+bind the original, copy free
 t_att_indep      :- X in 1..3, copy_term(X, Y, _), X = 2, var(Y).
-% copy_term/2 (no residual slot) DROPS the attribute (SICStus-style): the copy is
-% an ordinary fresh var, so it accepts a value outside the original's domain.
-t_att_ct2_strip  :- X in 1..3, copy_term(X, Y), Y = 5, Y == 5.
-% ... but sharing is still preserved by copy_term/2 even with attributes stripped
+% copy_term/2 copies the attributes (as SWI does; since 2026-12-15): the copy
+% rejects a value outside the original's domain, independently of X
+t_att_ct2_copy   :- X in 1..3, copy_term(X, Y), \+ Y = 5, fd_dom(Y, D), D == 1..3,
+                    Y = 2, var(X).
+% copy_term_nat/2 DROPS the attribute: the copy is an ordinary fresh var
+t_att_ct2_strip  :- X in 1..3, copy_term_nat(X, Y), Y = 5, Y == 5.
+% sharing is preserved by copy_term/2
 t_att_ct2_share  :- X in 1..3, copy_term(g(X,X), g(A,B)), A == B.
 % attribute captured as a residual, carried across a backtrack via throw, then
 % re-imposed on the copy after the trail has been unwound (the suite's theme).
@@ -159,6 +162,7 @@ t_cp_cycle_bound :- with_oc_skip((
 :- t_att_resid_sum.
 :- t_att_resid_mut.
 :- t_att_indep.
+:- t_att_ct2_copy.
 :- t_att_ct2_strip.
 :- t_att_ct2_share.
 :- t_att_carried_bt.

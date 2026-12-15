@@ -7986,8 +7986,11 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
                                              plUnify x e (fun alt -> PL_STEP(plNx__DCG_seq_3 es xs0 xs ctx cc,alt)))))
                        |> pl0_unify_Nil list (plUnify xs0 xs cc);;
 
-(*  copy_term/2  ____________________________________________  8.5.4  *)
-NondetPred_2(copy_term,s,d)
+(*  copy_term_nat/2  ________________________________________________  *)
+(* a copy without attributes: attributed variables become plain fresh
+   variables (SWI).  Internally (findall/3 without constraints, assert,
+   ...) MI copies like this as well (plCopyTerm). *)
+NondetPred_2(copy_term_nat,s,d)
   alt |> plUnify d (plCopyTerm s) cc;;
 
 (*  copy_term/3  ___________________________________________________  *)
@@ -8072,6 +8075,23 @@ let aux__copy_term_3 ~me ~ctx x alt =
 NondetPred_3(copy_term,x,y,residue)
   let (y_copy,y_residue) = alt |> aux__copy_term_3 ~me ~ctx x in
   alt |> plUnify y y_copy (plUnify residue y_residue cc);;
+
+(*  copy_term/2  ____________________________________________  8.5.4  *)
+(* as in SWI, attributed variables are copied with their
+   attributes: the copy is made like copy_term/3, and its residual goals
+   are then run on the copy (like findall/3 does).  Without attributed
+   variables (the common case) it is a plain structure copy. *)
+NondetPred_2(copy_term,s,d)
+  let has_attvars t =
+    !last_attvar <> None &&
+    List.exists ~f:(function `AV _ -> true | _ -> false)
+      ((pl_term_variables_rev t) :> plTerm list) in
+  if not (has_attvars s) then alt |> plUnify d (plCopyTerm s) cc
+  else
+    let (c, r) = alt |> aux__copy_term_3 ~me ~ctx s in
+    if plIdenticalTo r (`Atom "true") then alt |> plUnify d c cc
+    else let p_r = prepare_for_execution ~me ~ctx r in
+         alt |> plUnify d c (fun alt -> alt |> p_r ctx cc);;
 
 (*  term_variables/2  ______________________________  [Cor.2]  8.5.5  *)
 NondetPred_2(term_variables,term,list)

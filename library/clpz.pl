@@ -2881,7 +2881,7 @@ parse_condition(?(E), _, ?(E))       --> [!].
 parse_condition(#E, _, #E)           --> [!].
 parse_condition(m(Match), _, Match0) -->
         [!],
-        { copy_term(Match, Match0),
+        { copy_term_nat(Match, Match0),
           term_variables(Match0, Vs0),
           term_variables(Match, Vs)
         },
@@ -3898,7 +3898,7 @@ reified_condition(?(E), _, ?(E), []) --> [!].
 reified_condition(#E, _, #E, [])     --> [!].
 reified_condition(m(Match), _, Match0, Ds) -->
         [!],
-        { copy_term(Match, Match0),
+        { copy_term_nat(Match, Match0),
           term_variables(Match0, Vs0),
           term_variables(Match, Vs)
         },
@@ -8819,7 +8819,7 @@ exprs_next([Es|Ess], [I|Is], [C|Cs]) -->
 exprs_values([], []) --> [].
 exprs_values([E0|Es], [V|Vs]) -->
         { term_variables(E0, EVs0),
-          copy_term(E0, E),
+          copy_term_nat(E0, E),
           term_variables(E, EVs),
           #V #= E },
         match_variables(EVs0, EVs),
