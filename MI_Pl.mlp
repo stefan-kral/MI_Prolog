@@ -13319,6 +13319,7 @@ end;;
 #include "Lib__ints.mlp"
 #include "Lib__lambda.mlp"
 #include "Lib__lists.mlp"
+#include "Lib__ordsets.mlp"
 #include "Lib__mutable.mlp"
 #include "Lib__pairs.mlp"
 #include "Lib__random.mlp"
@@ -13338,7 +13339,7 @@ end;;
 
     X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
     X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(ints)
-    X(lambda) X(lists) X(mutable) X(pairs) X(random) X(samsort) X(si) X(stars)
+    X(lambda) X(lists) X(mutable) X(ordsets) X(pairs) X(random) X(samsort) X(si) X(stars)
     X(system) X(termio) X(terms) X(time) X(timeout) X(types)
     X(unsafe_destabilizer)
 #undef X

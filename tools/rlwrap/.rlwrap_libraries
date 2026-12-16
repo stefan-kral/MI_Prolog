@@ -12,6 +12,7 @@ ints
 lambda
 lists
 mutable
+ordsets
 pairs
 random
 samsort

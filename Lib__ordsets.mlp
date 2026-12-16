@@ -1,0 +1,244 @@
+(* library(ordsets), natively: ordered sets are proper lists, sorted by the
+   standard order of terms, without duplicates.  The predicates of SWI's and
+   Scryer's library(ordsets) (bench/ordsets/ordsets_pl.pl, the Prolog
+   reference), with their results for ordered sets as input.  The inputs
+   are walked as far as the answer needs (ord_memberchk/2, ord_subset/2,
+   ... stop early), and an output shares the tail of an input where it can
+   (ord_add_element/3 copies only the elements before the new one).  A
+   partial list met on the way is an instantiation_error, another non-list
+   a type_error(list, X) -- the Prolog version is undefined there.  All
+   predicates are semidet. *)
+
+module Lib__ordsets : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__ordsets.preds.mlh"
+
+  DEFINE_MODULE_NAMEx(ordsets);;
+
+  let [@inline always] cmp x y = plTermCompare x y;;
+
+  (* a cursor into an input list: a term, or the rest of a `List's elements.
+     Inputs are walked, not converted: an operation stops as soon as it
+     knows its answer, and an output shares the input's tail where it can. *)
+  type cur = T of plTerm | L of plTerm list
+
+  let rec uncons ~me = function
+    | L []      -> None
+    | L (x::xs) -> Some (pl_deref x, L xs)
+    | T t ->
+       match pl_deref t with
+       | #is_Nil          -> None
+       | `Cons(h,tl)      -> Some (pl_deref h, T tl)
+       | `List(h,rest)    -> Some (pl_deref h, L rest)
+       | t                -> uncons ~me (L (getList_of_plList ~me t));;   (* chars; errors *)
+
+  let tail_of = function T t -> t | L xs -> plList_of_list xs;;
+  (* acc (reversed) in front of tail *)
+  let [@inline always] build acc tail = List.fold_left acc ~init:tail ~f:(fun t x -> `Cons(x,t));;
+  let [@inline always] cur t = T t;;
+  let rest_list ~me c =   (* all elements of c, dereferenced *)
+    let rec go acc c = match uncons ~me c with None -> List.rev acc | Some (x,c) -> go (x::acc) c in
+    go [] c;;
+
+  let union ~me cx cy =
+    let rec go acc cx cy =
+      match uncons ~me cx with
+      | None -> build acc (tail_of cy)
+      | Some (x,cx') ->
+         match uncons ~me cy with
+         | None -> build acc (tail_of cx)
+         | Some (y,cy') -> let c = cmp x y in
+                           if c < 0 then go (x::acc) cx' cy
+                           else if c > 0 then go (y::acc) cx cy'
+                           else go (x::acc) cx' cy' in
+    go [] cx cy;;
+
+  (* the union and the elements of cy not in cx *)
+  let union_new ~me cx cy =
+    let rec go acc nw cx cy =
+      match uncons ~me cx with
+      | None -> let t = tail_of cy in (build acc t, build nw t)
+      | Some (x,cx') ->
+         match uncons ~me cy with
+         | None -> (build acc (tail_of cx), build nw plNIL)
+         | Some (y,cy') -> let c = cmp x y in
+                           if c < 0 then go (x::acc) nw cx' cy
+                           else if c > 0 then go (y::acc) (y::nw) cx cy'
+                           else go (x::acc) nw cx' cy' in
+    go [] [] cx cy;;
+
+  let subtract ~me cx cy =
+    let rec go acc cx cy =
+      match uncons ~me cx with
+      | None -> build acc plNIL
+      | Some (x,cx') ->
+         match uncons ~me cy with
+         | None -> build acc (tail_of cx)
+         | Some (y,cy') -> let c = cmp x y in
+                           if c < 0 then go (x::acc) cx' cy
+                           else if c > 0 then go acc cx cy'
+                           else go acc cx' cy' in
+    go [] cx cy;;
+
+  let intersection ~me cx cy =
+    let rec go acc cx cy =
+      match uncons ~me cx with
+      | None -> build acc plNIL
+      | Some (x,cx') ->
+         match uncons ~me cy with
+         | None -> build acc plNIL
+         | Some (y,cy') -> let c = cmp x y in
+                           if c < 0 then go acc cx' cy
+                           else if c > 0 then go acc cx cy'
+                           else go (x::acc) cx' cy' in
+    go [] cx cy;;
+
+  let rec intersect ~me cx cy =
+    match uncons ~me cx with
+    | None -> false
+    | Some (x,cx') ->
+       match uncons ~me cy with
+       | None -> false
+       | Some (y,cy') -> let c = cmp x y in
+                         if c < 0 then intersect ~me cx' cy
+                         else if c > 0 then intersect ~me cx cy'
+                         else true;;
+
+  let rec subset ~me cx cy =
+    match uncons ~me cx with
+    | None -> true
+    | Some (x,cx') ->
+       match uncons ~me cy with
+       | None -> false
+       | Some (y,cy') -> let c = cmp x y in
+                         if c < 0 then false
+                         else if c > 0 then subset ~me cx cy'
+                         else subset ~me cx' cy';;
+
+  let symdiff ~me cx cy =
+    let rec go acc cx cy =
+      match uncons ~me cx with
+      | None -> build acc (tail_of cy)
+      | Some (x,cx') ->
+         match uncons ~me cy with
+         | None -> build acc (tail_of cx)
+         | Some (y,cy') -> let c = cmp x y in
+                           if c < 0 then go (x::acc) cx' cy
+                           else if c > 0 then go (y::acc) cx cy'
+                           else go acc cx' cy' in
+    go [] cx cy;;
+
+  (* union of many sets: pairwise, as a balanced tree *)
+  let rec union_all ~me = function
+    | []  -> plNIL
+    | [s] -> s
+    | ss  -> let rec pairs acc = function
+               | a::b::r -> pairs (union ~me (cur a) (cur b) :: acc) r
+               | [a]     -> List.rev (a::acc)
+               | []      -> List.rev acc in
+             union_all ~me (pairs [] ss);;
+
+  (* is_ordset(@Term): a proper list, strictly ascending; never an error *)
+  SemidetPred_1(is_ordset,t)
+    match getList_of_plList ~me t with
+    | exception PlEXN _ -> false
+    | xs -> let rec asc = function
+              | x::(y::_ as r) -> cmp x y < 0 && asc r
+              | _ -> true in
+            asc (List.map ~f:pl_deref xs);;
+
+  SemidetPred_1(ord_empty,x)        pl_unify_NilNU x ctx alt;;
+  SemidetPred_2(ord_seteq,s1,s2)    plIdenticalTo s1 s2;;
+
+  SemidetPred_2(list_to_ord_set,l,s)
+    pl_unify s (pl__aux_sort_2 ~me ~uniq:true l) ctx alt;;
+
+  SemidetPred_3(ord_union,s1,s2,u)
+    pl_unify u (union ~me (cur s1) (cur s2)) ctx alt;;
+
+  SemidetPred_N(ord_union,4,s1 s2 u n)
+    let (un, nw) = union_new ~me (cur s1) (cur s2) in
+    pl_unify u un ctx alt && pl_unify n nw ctx alt;;
+
+  (* ord_union(+SetOfSets, -Set) *)
+  SemidetPred_2(ord_union,ss,u)
+    pl_unify u (union_all ~me (getList_of_plList ~me ss)) ctx alt;;
+
+  SemidetPred_3(ord_subtract,s1,s2,d)
+    pl_unify d (subtract ~me (cur s1) (cur s2)) ctx alt;;
+
+  SemidetPred_3(ord_intersection,s1,s2,i)
+    pl_unify i (intersection ~me (cur s1) (cur s2)) ctx alt;;
+  SemidetPred_3(ord_intersect,s1,s2,i)
+    pl_unify i (intersection ~me (cur s1) (cur s2)) ctx alt;;
+
+  (* ord_intersection(+S1, +S2, ?Intersection, ?Difference): Difference is
+     S2 without S1 *)
+  SemidetPred_N(ord_intersection,4,s1 s2 i d)
+    pl_unify i (intersection ~me (cur s1) (cur s2)) ctx alt
+    && pl_unify d (subtract ~me (cur s2) (cur s1)) ctx alt;;
+
+  (* ord_intersection(+PowerSet, -Intersection): fails for [] *)
+  SemidetPred_2(ord_intersection,ps,i)
+    match List.map ~f:(fun s -> let xs = rest_list ~me (cur s) in (List.length xs, s))
+            (getList_of_plList ~me ps) with
+    | [] -> false
+    | ss -> let ss = List.stable_sort ~cmp:(fun (a,_) (b,_) -> compare a b) ss |> List.map ~f:snd in
+            let r = List.fold_left ~f:(fun acc s -> intersection ~me (cur acc) (cur s))
+                      ~init:(List.hd ss) (List.tl ss) in
+            pl_unify i r ctx alt;;
+
+  SemidetPred_2(ord_intersect,s1,s2)  intersect ~me (cur s1) (cur s2);;
+  SemidetPred_2(ord_disjoint,s1,s2)   not (intersect ~me (cur s1) (cur s2));;
+  SemidetPred_2(ord_subset,s1,s2)     subset ~me (cur s1) (cur s2);;
+
+  (* ord_memberchk/2 and ord_add_element/3 are called per element: their
+     walks over Cons cells allocate nothing (no cursor) *)
+  SemidetPred_2(ord_memberchk,x,s)
+    let x = pl_deref x in
+    let rec go_list = function
+      | []    -> false
+      | y::ys -> let k = cmp x (pl_deref y) in if k > 0 then go_list ys else k = 0 in
+    let rec go t =
+      match pl_deref t with
+      | #is_Nil        -> false
+      | `Cons(h,tl)    -> let k = cmp x (pl_deref h) in if k > 0 then go tl else k = 0
+      | `List(h,rest)  -> go_list (h::rest)
+      | t              -> go_list (getList_of_plList ~me t) in
+    go s;;
+
+  SemidetPred_3(ord_add_element,s1,e,s2)
+    let e = pl_deref e in
+    let rec go acc t =
+      match pl_deref t with
+      | #is_Nil              -> build (e::acc) plNIL
+      | `Cons(h,tl) as c     -> let h = pl_deref h in
+                                let k = cmp e h in
+                                if k > 0 then go (h::acc) tl
+                                else if k = 0 then build acc c
+                                else build (e::acc) c
+      | t                    -> build acc (union ~me (T t) (L [e])) in
+    pl_unify s2 (go [] s1) ctx alt;;
+
+  SemidetPred_3(ord_del_element,s1,e,s2)
+    pl_unify s2 (subtract ~me (cur s1) (L [e])) ctx alt;;
+
+  (* ord_selectchk(+Item, +Set1, ?Set2): Item in Set1, Set2 the rest *)
+  SemidetPred_3(ord_selectchk,e,s1,s2)
+    let e = pl_deref e in
+    let rec go acc c = match uncons ~me c with
+      | None        -> None
+      | Some (y,c') -> let k = cmp e y in
+                       if k = 0 then Some (build acc (tail_of c'))
+                       else if k < 0 then None
+                       else go (y::acc) c' in
+    match go [] (cur s1) with
+    | Some r -> pl_unify s2 r ctx alt
+    | None   -> false;;
+
+  SemidetPred_3(ord_symdiff,s1,s2,d)
+    pl_unify d (symdiff ~me (cur s1) (cur s2)) ctx alt;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__ordsets.preds.mlh"
+end;;
