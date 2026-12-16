@@ -632,6 +632,46 @@ let [@inline] z_floormod a b =                                        (* mod *)
     (Obj.magic (if r <> 0 && (r < 0) <> (y < 0) then r + y else r) : Z.t)
   end else Z.(sub a (mul (fdiv a b) b))
 
+(* From here on, Z is Zarith with the small case inline for the common
+   comparisons and additions (as z_lt, z_add, ... above): Zarith's own
+   Z.compare, Z.equal, Z.leq, ... are C calls even for two immediates, and
+   Z.add, Z.sub, Z.succ, Z.pred are calls.  The domain code (bcmp, the
+   interval lists, the clpz natives) uses these all the time. *)
+let [@inline always] z_cmp a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
+    if x < y then -1 else if x > y then 1 else 0
+  else Z.compare a b
+let [@inline] z_succ a =
+  if z_fits_int a && unsafe__int_of_z a <> max_int then (Obj.magic (unsafe__int_of_z a + 1) : Z.t)
+  else Z.succ a
+let [@inline] z_pred a =
+  if z_fits_int a && unsafe__int_of_z a <> min_int then (Obj.magic (unsafe__int_of_z a - 1) : Z.t)
+  else Z.pred a
+let [@inline] z_sign a =
+  if z_fits_int a then (let x = unsafe__int_of_z a in if x < 0 then -1 else if x > 0 then 1 else 0)
+  else Z.sign a
+let [@inline] z_min a b = if z_le a b then a else b
+let [@inline] z_max a b = if z_ge a b then a else b
+
+module Z = struct
+  include Z
+  let [@inline always] compare a b = z_cmp a b
+  let [@inline always] equal a b = z_eq a b
+  let [@inline always] lt  a b = z_lt a b
+  let [@inline always] leq a b = z_le a b
+  let [@inline always] gt  a b = z_gt a b
+  let [@inline always] geq a b = z_ge a b
+  let [@inline] add a b = z_add a b
+  let [@inline] sub a b = z_sub a b
+  let [@inline] neg a = z_neg a
+  let [@inline] succ a = z_succ a
+  let [@inline] pred a = z_pred a
+  let [@inline] min a b = z_min a b
+  let [@inline] max a b = z_max a b
+  let [@inline] sign a = z_sign a
+end
+
 (* `z_fits_byte` saves a few instructions by exploiting that 0x00-0xff can't be pointers *)
 let [@inline always] z_fits_byte z = unsafe__int_of_z z land -256 = 0
 
