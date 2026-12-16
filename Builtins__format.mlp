@@ -262,25 +262,43 @@ NondetPred_3(format,sink,f,args)
   end;;
 
 (* term_to_atom(?Term, ?Atom) *)
-NondetPred_2(term_to_atom,t,a)
+SemidetPred_2(term_to_atom,t,a)
   match pl_deref a with
   | #is_var ->
      (match pl_deref t with
       | #is_var -> plThrow__error__instantiation_error ~me
-      | _       -> alt |> plUnify a (plAtom (write_term_to_string ~flags:PlWriteTermFlags.writeq t)) cc)
+      | _       -> pl_unify a (plAtom (write_term_to_string ~flags:PlWriteTermFlags.writeq t)) ctx alt)
   | _ ->
      let s = bx_text ~me a in
      let r = read_term_from_string ~me (s ^ " .") in
-     alt |> plUnify t r.read_term cc;;
+     pl_unify t r.read_term ctx alt;;
+
+(* term_to_atom(+,-), term_to_atom(-,+) *)
+let fn__term_to_atom_2_io ~me t (_:pl_context) (_:pl_alt) : plTerm =
+  match pl_deref t with
+  | #is_var -> plThrow__error__instantiation_error ~me
+  | _       -> plAtom (write_term_to_string ~flags:PlWriteTermFlags.writeq t);;
+let fn__term_to_atom_2_oi ~me a (_:pl_context) (_:pl_alt) : plTerm =
+  match pl_deref a with
+  | #is_var -> plThrow__error__instantiation_error ~me
+  | _       -> (read_term_from_string ~me (bx_text ~me a ^ " .")).read_term;;
 
 (* atom_to_term(+Atom, -Term, -Bindings) *)
-NondetPred_3(atom_to_term,a,t,bs)
+let aux__atom_to_term ~me a : plTerm * plTerm =
   let s = bx_text ~me a in
   let r = read_term_from_string ~me (s ^ " .") in
   let bindings = Stdlib.List.fold_left (fun acc (v, name) ->
                      (`Cons (`Compound2("=", `Atom name, v), acc) : plTerm))
                    plNIL (Stdlib.List.rev r.variable_names) in
-  alt |> plUnify t r.read_term (fun alt -> alt |> plUnify bs bindings cc);;
+  (r.read_term, bindings);;
+
+SemidetPred_3(atom_to_term,a,t,bs)
+  let (term, bindings) = aux__atom_to_term ~me a in
+  pl_unify t term ctx alt && pl_unify bs bindings ctx alt;;
+
+(* atom_to_term(+,-,-) *)
+let fn__atom_to_term_3_ioo ~me a (_:pl_context) (_:pl_alt) : plTerm * plTerm =
+  aux__atom_to_term ~me a;;
 
 (* ---- helpers of with_output_to/2 (bootstrap builtins_extra.pl) ---- *)
 DetPred_1(bx_check_sink,sink)

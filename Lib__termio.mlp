@@ -9,7 +9,7 @@ module Lib__termio : sig
   (*  read_from_codes/2, read_term_from_codes/3  ____________________ *)
   let aux__read_term_from_string ~me s ~term ~options cc alt =
     let read () = read_term_from_string ~me s in
-    alt |> aux__read_term ~me ~read ~options term cc;;
+    plCPS_of_NU (aux__read_termNU ~me ~read ~options term unify_ctx0 alt) cc alt;;
 
   #define X(x)                                                         \
       NondetPred_3(CONCAT(read_term_from_,x),x,term,options)           \

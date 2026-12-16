@@ -8028,8 +8028,11 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
 (* a copy without attributes: attributed variables become plain fresh
    variables (SWI).  Internally (findall/3 without constraints, assert,
    ...) MI copies like this as well (plCopyTerm). *)
-NondetPred_2(copy_term_nat,s,d)
-  alt |> plUnify d (plCopyTerm s) cc;;
+SemidetPred_2(copy_term_nat,s,d)
+  pl_unify d (plCopyTerm s) ctx alt;;
+
+(* copy_term_nat(+,-) *)
+let fn__copy_term_nat_2_io ~me:(_:plTerm) s (_:pl_context) (_:pl_alt) : plTerm = plCopyTerm s;;
 
 (*  copy_term/3  ___________________________________________________  *)
 let aux__attribute_goal_2 ~me v conj ctx cc alt =
@@ -8110,44 +8113,58 @@ let aux__copy_term_3 ~me ~ctx x alt =
                   |> plCommaList_of_list ~empty:(`Atom "true") in
   plCopyTerm2 x x_residue;;
 
-NondetPred_3(copy_term,x,y,residue)
+SemidetPred_3(copy_term,x,y,residue)
   let (y_copy,y_residue) = alt |> aux__copy_term_3 ~me ~ctx x in
-  alt |> plUnify y y_copy (plUnify residue y_residue cc);;
+  pl_unify y y_copy ctx alt && pl_unify residue y_residue ctx alt;;
 
 (*  copy_term/2  ____________________________________________  8.5.4  *)
 (* as in SWI, attributed variables are copied with their
    attributes: the copy is made like copy_term/3, and its residual goals
-   are then run on the copy (like findall/3 does).  Without attributed
-   variables (the common case) it is a plain structure copy. *)
-NondetPred_2(copy_term,s,d)
+   are then run on the copy (like findall/3 does), once.  Without
+   attributed variables (the common case) it is a plain structure copy. *)
+SemidetPred_2(copy_term,s,d)
   let has_attvars t =
     !last_attvar <> None &&
     List.exists ~f:(function `AV _ -> true | _ -> false)
       ((pl_term_variables_rev t) :> plTerm list) in
-  if not (has_attvars s) then alt |> plUnify d (plCopyTerm s) cc
+  if not (has_attvars s) then pl_unify d (plCopyTerm s) ctx alt
   else
     let (c, r) = alt |> aux__copy_term_3 ~me ~ctx s in
-    if plIdenticalTo r (`Atom "true") then alt |> plUnify d c cc
-    else let p_r = prepare_for_execution ~me ~ctx r in
-         alt |> plUnify d c (fun alt -> alt |> p_r ctx cc);;
+    pl_unify d c ctx alt &&
+    (plIdenticalTo r (`Atom "true") ||
+     match pl_run_goal r ctx alt with
+     | `Success1 | `SuccessN -> true
+     | `Failure              -> false
+     | `EXN e                -> raise (PlEXN e));;
 
 (*  strip_module/3  ___________________________________________________  *)
 (* strip_module(+Term, ?Module, ?Plain): Plain is Term without its M:
    prefixes, Module the innermost module given (SICStus, SWI); without a
    (bound) prefix, Module is the context module.  Never an error. *)
-NondetPred_3(strip_module,t,m,p)
+let aux__strip_module ctx t =
   let rec loop m t =
     match pl_deref t with
     | `Compound2(":",m',t') when (match pl_deref m' with `Atom _ -> true | _ -> false) -> loop m' t'
     | t' -> (m, t') in
-  let (m0, p0) = loop (plAtom ctx.source_module.name) t in
-  alt |> plUnify m m0 (plUnify p p0 cc);;
+  loop (plAtom ctx.source_module.name) t;;
+
+SemidetPred_3(strip_module,t,m,p)
+  let (m0, p0) = aux__strip_module ctx t in
+  pl_unify m m0 ctx alt && pl_unify p p0 ctx alt;;
+
+(* strip_module(+,-,-) *)
+let fn__strip_module_3_ioo ~me:(_:plTerm) t ctx (_:pl_alt) : plTerm * plTerm =
+  aux__strip_module ctx t;;
 
 (*  term_variables/2  ______________________________  [Cor.2]  8.5.5  *)
-NondetPred_2(term_variables,term,list)
+SemidetPred_2(term_variables,term,list)
   pl_ensure__is_list_or_partial_list ~me list;
   let vs = ((pl_term_variables term) :> plTerm list) in
-  alt |> plUnify list (plList_of_list vs) cc;;
+  pl_unify list (plList_of_list vs) ctx alt;;
+
+(* term_variables(+,-) *)
+let fn__term_variables_2_io ~me:(_:plTerm) term (_:pl_context) (_:pl_alt) : plTerm =
+  plList_of_list ((pl_term_variables term) :> plTerm list);;
 
 
 (*  ARITHMETIC EVALUATION  ====================================  8.6  *)
@@ -9365,15 +9382,21 @@ let aux__append_3 xs ys zs cc alt =
 (*  STREAM SELECTION AND CONTROL  =============================  8.11 *)
 
 (*  current_input/1, current_output/1  ______________  8.11.1, 8.11.2 *)
-NondetPred_1(current_input,x)
+SemidetPred_1(current_input,x)
   MARK_DID_IO;
   let (c_in,_,_) = !plCurrentInput in
-  alt |> plUnify_no_occ_chk (pl_deref_Stream ~me x) c_in cc;;
+  pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_in :> plTerm) ctx alt;;
 
-NondetPred_1(current_output,x)
+SemidetPred_1(current_output,x)
   MARK_DID_IO;
   let (c_out,_,_) = !plCurrentOutput in
-  alt |> plUnify_no_occ_chk (pl_deref_Stream ~me x) c_out cc;;
+  pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_out :> plTerm) ctx alt;;
+
+(* current_input(-), current_output(-) *)
+let fn__current_input_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
+  MARK_DID_IO; let (c_in,_,_) = !plCurrentInput in (c_in :> plTerm);;
+let fn__current_output_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
+  MARK_DID_IO; let (c_out,_,_) = !plCurrentOutput in (c_out :> plTerm);;
 
 (*  set_input/1, set_output/1  _____________________  8.11.3, 8.11.4  *)
 DetPred_1(set_input ,s_or_a)
@@ -9723,48 +9746,64 @@ let [@inline always] pl_get_StdInTxtChannel ~me =
 
 (*  get_char/1, peek_char/1  _______________________  8.12.1, 8.12.2  *)
 #define X(__what__)                                                    \
-    NondetPred_1(CONCAT(__what__,_char),x)                             \
+    SemidetPred_1(CONCAT(__what__,_char),x)                            \
       MARK_DID_IO;                                                     \
       let x = pl_deref_in_character ~me x in                           \
       let value = pl_get_StdInTxtChannel ~me                           \
                   |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) in     \
-      alt |> pl0_unify_Atom (functor_of_Atom value) x cc;;
+      pl0_unify_AtomNU (functor_of_Atom value) x ctx alt;;             \
+    let CONCAT3(fn__,__what__,_char_1_o) ~me (_:pl_context) (_:pl_alt) : plTerm = \
+      MARK_DID_IO;                                                     \
+      pl_get_StdInTxtChannel ~me                                       \
+      |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
 
 (*  get_code/1, peek_code/1  ________________________  8.12.1, 8.12.2 *)
 #define X(__what__)                                                    \
-    NondetPred_1(CONCAT(__what__,_code),x)                             \
+    SemidetPred_1(CONCAT(__what__,_code),x)                            \
       MARK_DID_IO;                                                     \
       let x = pl_deref_in_character_code ~me x in                      \
       let value = pl_get_StdInTxtChannel ~me                           \
                   |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) in     \
-      alt |> pl0_unify_integer_term value x cc;;
+      pl0_unify_integer_termNU value x ctx alt;;                       \
+    let CONCAT3(fn__,__what__,_code_1_o) ~me (_:pl_context) (_:pl_alt) : plTerm = \
+      MARK_DID_IO;                                                     \
+      pl_get_StdInTxtChannel ~me                                       \
+      |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
 
 (*  get_char/2, peek_char/2  _______________________  8.12.1, 8.12.2  *)
 #define X(__what__)                                                    \
-    NondetPred_2(CONCAT(__what__,_char),s_or_a,x)                      \
+    SemidetPred_2(CONCAT(__what__,_char),s_or_a,x)                     \
       MARK_DID_IO;                                                     \
       let x = pl_deref_in_character ~me x in                           \
       let v = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a              \
               |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) in         \
-      alt |> pl0_unify_Atom (functor_of_Atom v) x cc;;
+      pl0_unify_AtomNU (functor_of_Atom v) x ctx alt;;                 \
+    let CONCAT3(fn__,__what__,_char_2_io) ~me s_or_a (_:pl_context) (_:pl_alt) : plTerm = \
+      MARK_DID_IO;                                                     \
+      pl_get_InTxtChannel ~alias:Maybe ~me s_or_a                      \
+      |> aux__GetPeek_Char ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
 
 (*  get_code/2, peek_code/2  _______________________  8.12.1, 8.12.2  *)
 #define X(__what__)                                                    \
-    NondetPred_2(CONCAT(__what__,_code),s_or_a,x)                      \
+    SemidetPred_2(CONCAT(__what__,_code),s_or_a,x)                     \
       MARK_DID_IO;                                                     \
       let x = x |> pl_deref_in_character_code ~me in                   \
       let v = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a              \
               |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) in         \
-      alt |> pl0_unify_integer_term v x cc;;
+      pl0_unify_integer_termNU v x ctx alt;;                           \
+    let CONCAT3(fn__,__what__,_code_2_io) ~me s_or_a (_:pl_context) (_:pl_alt) : plTerm = \
+      MARK_DID_IO;                                                     \
+      pl_get_InTxtChannel ~alias:Maybe ~me s_or_a                      \
+      |> aux__GetPeek_Code ~me CONCAT(GP_,__what__) |> fun v -> (v :> plTerm);;
 
   X(get) X(peek)
 #undef X
@@ -9870,7 +9909,7 @@ let get_ks_vs_of_kvs =
 let pl_unify_list l rs cc alt =
   alt |> plUnify l (plList_of_list rs) cc;;
 
-let aux__read_term ~me ~read (t:plTerm) ~options cc alt =
+let aux__read_termNU ~me ~read (t:plTerm) ~options ctx alt =
   let (sngletons,var_names,vars) = process__read_options_list ~me options in
   let r = read () in
 
@@ -9882,9 +9921,9 @@ let aux__read_term ~me ~read (t:plTerm) ~options cc alt =
   let x = match var_names with None -> x | Some e -> (e,     map_pairs r.variable_names  )::x in
   let x = match sngletons with None -> x | Some e -> (e,     map_pairs r.named_singletons)::x in
   let (ks,vs) = get_ks_vs_of_kvs x in
-  alt |> pl_unify_list (plList_of_list ks) vs cc;;
+  pl_unify (plList_of_list ks) (plList_of_list vs) ctx alt;;
 
-let aux__read_term_from_S_or_A ~me ~s_or_a term options cc alt =
+let aux__read_term_from_S_or_ANU ~me ~s_or_a term options ctx alt =
   MARK_DID_IO;
   let (_,fd,info) = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a in
   let read () =
@@ -9893,22 +9932,22 @@ let aux__read_term_from_S_or_A ~me ~s_or_a term options cc alt =
      | `Atom "end_of_file" when info.eof_action = ResetOnEOF -> aux__Reset_InStream info
      | _____________________________________________________ -> ());
     r in
-  alt |> aux__read_term ~me ~read ~options term cc;;
+  aux__read_termNU ~me ~read ~options term ctx alt;;
 
-NondetPred_2(read,s_or_a,x)
-  aux__read_term_from_S_or_A ~me ~s_or_a x plNIL cc alt;;
+SemidetPred_2(read,s_or_a,x)
+  aux__read_term_from_S_or_ANU ~me ~s_or_a x plNIL ctx alt;;
 NondetPred_3(read_term,s_or_a,x,opts)
-  aux__read_term_from_S_or_A ~me ~s_or_a x opts  cc alt;;
+  plCPS_of_NU (aux__read_term_from_S_or_ANU ~me ~s_or_a x opts ctx alt) cc alt;;
 
 (*  read/1, read_term/2  ___________________________________  8.14.1  *)
-let aux__read_term_from_current_input ~me term options cc alt =
+let aux__read_term_from_current_inputNU ~me term options ctx alt =
   let (s_or_a,_,_) = !plCurrentInput in
-  alt |> aux__read_term_from_S_or_A ~me ~s_or_a term options cc;;
+  aux__read_term_from_S_or_ANU ~me ~s_or_a term options ctx alt;;
 
-NondetPred_1(read,x)
-  aux__read_term_from_current_input ~me x plNIL cc alt;;
+SemidetPred_1(read,x)
+  aux__read_term_from_current_inputNU ~me x plNIL ctx alt;;
 NondetPred_2(read_term,x,opts)
-  aux__read_term_from_current_input ~me x opts  cc alt;;
+  plCPS_of_NU (aux__read_term_from_current_inputNU ~me x opts ctx alt) cc alt;;
 
 (*  write/1, writeq/1  _____________________________________  8.14.2  *)
 DetPred_1(write,x)
@@ -10135,22 +10174,47 @@ NondetPred_5(sub_atom,a123,pre,len,post,a2)
                                       alt |> pl_unify_atom s2 a2 cc))
 
 (*  atom_chars/2, atom_codes/2  ____________________  8.16.4, 8.16.5  *)
-let aux__atom_Chars_or_Codes_2 ~me ~chars ~atom ~xs cc alt =
+let pl_string_as_list ~chars str = if chars then plChars_of_string str else plCodes_of_string str;;
+
+let aux__atom_Chars_or_Codes_2 ~me ~chars ~atom ~xs ctx alt =
   let atom = pl_deref_atom ~me atom in
   match try_Get_Chars_or_Codes ~me ~chars xs with
-  | Ground(s)              -> alt |> pl_unify_atom s atom cc
+  | Ground(s)              -> pl0_unify_atomNU s atom ctx alt
   | NonGround_w_len(p_1,l) -> let s   = pl0_get_atom ~me (atom :> plTerm) in
                               let len = String.length s in
-                              alt |> if p_1 len l then pl_unify_string ~chars s xs cc else plFail
+                              p_1 len l &&
+                              pl_unify ~occ_chk:OC_Skip xs (pl_string_as_list ~chars s) ctx alt
 
-NondetPred_2(atom_chars,atom,xs)   aux__atom_Chars_or_Codes_2 ~me ~chars:true  ~atom ~xs cc alt
-NondetPred_2(atom_codes,atom,xs)   aux__atom_Chars_or_Codes_2 ~me ~chars:false ~atom ~xs cc alt
+SemidetPred_2(atom_chars,atom,xs)  aux__atom_Chars_or_Codes_2 ~me ~chars:true  ~atom ~xs ctx alt
+SemidetPred_2(atom_codes,atom,xs)  aux__atom_Chars_or_Codes_2 ~me ~chars:false ~atom ~xs ctx alt
+
+(* atom_chars(+,-), atom_codes(+,-), atom_chars(-,+), atom_codes(-,+) *)
+let fn__atom_chars_2_io ~me atom (_:pl_context) (_:pl_alt) : plTerm =
+  plChars_of_string (pl0_get_atom ~me (pl_deref_atom ~me atom :> plTerm));;
+let fn__atom_codes_2_io ~me atom (_:pl_context) (_:pl_alt) : plTerm =
+  plCodes_of_string (pl0_get_atom ~me (pl_deref_atom ~me atom :> plTerm));;
+let aux__atom_of_Chars_or_Codes ~me ~chars xs : plTerm =
+  match try_Get_Chars_or_Codes ~me ~chars xs with
+  | Ground s          -> plAtom s
+  | NonGround_w_len _ -> plThrow__error__instantiation_error ~me;;
+let fn__atom_chars_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
+  aux__atom_of_Chars_or_Codes ~me ~chars:true xs;;
+let fn__atom_codes_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
+  aux__atom_of_Chars_or_Codes ~me ~chars:false xs;;
 
 (*  char_code/2  ___________________________________________  8.16.6  *)
-NondetPred_2(char_code,char,code)
+SemidetPred_2(char_code,char,code)
   match pl_deref_character ~me char with
-  | #is_var  as char -> alt |> plUnify char (plChar_of_char (pl_get_character_code ~me code)) cc
-  | #is_Atom as char -> alt |> pl_unify_int63  (int_of_char (pl_get_character char ~me)) code cc
+  | #is_var  as char -> pl_unify (char :> plTerm) (plChar_of_char (pl_get_character_code ~me code) :> plTerm) ctx alt
+  | #is_Atom as char -> pl_unify_int63NU (int_of_char (pl_get_character char ~me)) code ctx alt;;
+
+(* char_code(+,-), char_code(-,+) *)
+let fn__char_code_2_io ~me char (_:pl_context) (_:pl_alt) : plTerm =
+  match pl_deref_character ~me char with
+  | #is_var          -> plThrow__error__instantiation_error ~me
+  | #is_Atom as char -> plIntTerm (int_of_char (pl_get_character char ~me));;
+let fn__char_code_2_oi ~me code (_:pl_context) (_:pl_alt) : plTerm =
+  (plChar_of_char (pl_get_character_code ~me code) :> plTerm);;
 
 (*  number_chars/2, number_codes/2  ________________  8.16.7, 8.16.8  *)
 let pl_get_number_of_string ~me s =
@@ -10169,14 +10233,29 @@ let pl_get_number_of_string ~me s =
                                                   if sign = [] then f else -. f))
             | exception _ | _ -> plThrow__error__syntax_error ~me (`Atom "bad_number_format");;
 
-let aux__NUMBER_CharsOrCodes_2 ~me ~chars ~n ~xs cc alt =
+let aux__NUMBER_CharsOrCodes_2 ~me ~chars ~n ~xs ctx alt =
   match try_Get_Chars_or_Codes ~me ~chars xs with
   | Ground s          -> let num = pl_get_number_of_string ~me s in
-                         alt |> pl_unify_number num (pl_deref_number ~me n) cc
-  | NonGround_w_len _ -> alt |> pl_unify_string ~chars (pl_get_string_of_number ~me n) xs cc;;
+                         pl0_unify_numberNU num (pl_deref_number ~me n) ctx alt
+  | NonGround_w_len _ -> pl_unify ~occ_chk:OC_Skip xs
+                           (pl_string_as_list ~chars (pl_get_string_of_number ~me n)) ctx alt;;
 
-NondetPred_2(number_chars,n,xs)   aux__NUMBER_CharsOrCodes_2 ~me ~chars:true  ~n ~xs cc alt
-NondetPred_2(number_codes,n,xs)   aux__NUMBER_CharsOrCodes_2 ~me ~chars:false ~n ~xs cc alt
+SemidetPred_2(number_chars,n,xs)  aux__NUMBER_CharsOrCodes_2 ~me ~chars:true  ~n ~xs ctx alt
+SemidetPred_2(number_codes,n,xs)  aux__NUMBER_CharsOrCodes_2 ~me ~chars:false ~n ~xs ctx alt
+
+(* number_chars(+,-), number_codes(+,-), number_chars(-,+), number_codes(-,+) *)
+let fn__number_chars_2_io ~me n (_:pl_context) (_:pl_alt) : plTerm =
+  plChars_of_string (pl_get_string_of_number ~me n);;
+let fn__number_codes_2_io ~me n (_:pl_context) (_:pl_alt) : plTerm =
+  plCodes_of_string (pl_get_string_of_number ~me n);;
+let aux__number_of_Chars_or_Codes ~me ~chars xs : plTerm =
+  match try_Get_Chars_or_Codes ~me ~chars xs with
+  | Ground s          -> (pl_get_number_of_string ~me s :> plTerm)
+  | NonGround_w_len _ -> plThrow__error__instantiation_error ~me;;
+let fn__number_chars_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
+  aux__number_of_Chars_or_Codes ~me ~chars:true xs;;
+let fn__number_codes_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
+  aux__number_of_Chars_or_Codes ~me ~chars:false xs;;
 
 
 (*  IMPLEMENTATION DEFINED HOOKS  ============================  8.17  *)
