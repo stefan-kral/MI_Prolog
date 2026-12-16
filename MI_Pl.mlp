@@ -19,9 +19,8 @@ let animation_timing_interval = 0.15 (* WAS: 0.125 *)
 2DO
       DONE integrate setof impl into MI_Pl.mlp
  *)
-
 (*
-//////////////////////////////////////////////////////////////////////////////////////////////////
+------------------------------------------------------------------------
 TBD
 
 on load: support more directives (if,else,endif,elif)
@@ -1932,35 +1931,43 @@ let pl_term_variables (x:plTerm) : is_var list =
 let string_concat_w_sep_char ~sep s1 s2 =
   let l1 = String.length s1 in
   let l2 = String.length s2 in
-  let d = Bytes.create (l1+l2+1) in
-  Bytes.unsafe_blit_string ~src:s1 ~src_pos:0 ~dst:d ~dst_pos:0 ~len:l1;
-  Bytes.unsafe_set d l1 sep;
-  Bytes.unsafe_blit_string ~src:s2 ~src_pos:0 ~dst:d ~dst_pos:(l1+1) ~len:l2;
-  Bytes.unsafe_to_string d;;
+  let open Bytes in
+  let dst = create (l1+l2+1) in
+  unsafe_blit_string ~src:s1 ~src_pos:0 ~dst ~dst_pos:0 ~len:l1;
+  unsafe_set dst l1 sep;
+  unsafe_blit_string ~src:s2 ~src_pos:0 ~dst ~dst_pos:(l1+1) ~len:l2;
+  unsafe_to_string dst;;
 
 let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
   let marked = ref [] in
   let mark x = marked := x :: !marked; plTerm_mark x 1 in
 
-  let (f_tbl,s_tbl,z_tbl) = (FloatHashtbl.create 9, StringHashtbl.create 9, ZHashtbl.create 9) in
+  let f_tbl =  FloatHashtbl.create 9 and
+      s_tbl = StringHashtbl.create 9 and
+      z_tbl =      ZHashtbl.create 9  in
 
   let acc     = ref [] in
   let add f a = acc := (map_el f a) :: !acc in
 
-  let add_s s n = let k = string_concat_w_sep_char  ~sep:'/' s (string_of_int n) in
-                  if StringHashtbl.maybe_add s_tbl k () then n |> add (plAtom s)
-  and add_f f   = if  FloatHashtbl.maybe_add f_tbl f () then 0 |> add (`Float f)
-  and add_z z   = if      ZHashtbl.maybe_add z_tbl z () then 0 |> add (`Int   z) in
+  let add_s s n =
+    let n_str = string_of_int n in
+    let k = string_concat_w_sep_char  ~sep:'/' s n_str in
+    if StringHashtbl.maybe_add s_tbl k () then add (plAtom s) n
+  and add_f f =
+    if FloatHashtbl.maybe_add  f_tbl f () then add (`Float f) 0
+  and add_z z =
+    if ZHashtbl.maybe_add      z_tbl z () then add (`Int   z) 0 in
 
-  let rec f t = match pl_deref_maybe_marked t with
-                | t when plTerm_is_marked t -> ()
-                | #is_mutable_var   -> ()
-                | `Int z            -> add_z z
-                | `Float f          -> add_f f
-                | #is_callable as t -> functor_and_args_and_arity_of_callable t
-                                       |> fun (s,args,n) -> add_s s n;
-                                                            t |> mark;
-                                                            Array.iter ~f args in
+  let rec f t =
+    match pl_deref_maybe_marked t with
+    | t when plTerm_is_marked t -> ()
+    | #is_mutable_var   -> ()
+    | `Int z            -> add_z z
+    | `Float f          -> add_f f
+    | #is_callable as t -> functor_and_args_and_arity_of_callable t
+                           |> fun (s,args,n) -> add_s s n;
+                                                t |> mark;
+                                                Array.iter ~f args in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
@@ -6234,7 +6241,7 @@ let pl_unify_CONS01 (t:plTerm) cc alt =
                        alt |> CONCAT(pl0_unify_,name) args (pl_deref (t:>plTerm)) cc;;
   (*0*) X(,CONS) X(,Nil) X(,int0) X(,pair) X(,Compound1__n) X(,CompoundN__split_3)
   (*1*) X(x,Atom) X(x,char) X(x,atom) X(x,byte) X(x,Compound1) X(x,Compound2)
-        X(x,float) X(x,int63) X(x,integer) X(x,integer_term) X(x,number)
+        X(x,float) X(x,int63) X(x,integer) (* X(x,integer_term) *) X(x,number)
   (*2*) X(x y,CompoundN) X(x y,callable)
 #undef X
 
@@ -14323,7 +14330,8 @@ let rec main_loop () =
 
 	   | Some name ->
               let s = pl_term_size v in
-
+              
+              Printf.bprintf outbuf "(size=%s)" (Z.to_string s);
               if  s > Z.of_int 5000 then begin
                  output_comma_unless_first ();
                  let ground = if pl_is_ground v then "ground" else "non_ground" in
