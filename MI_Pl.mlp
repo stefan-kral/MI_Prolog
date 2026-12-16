@@ -754,7 +754,11 @@ and plAttVar = { mutable a_ptr      : plTerm;
                  mutable a_prev     : is_AttVar option;
                  mutable a_blocked  : pl_BlockedGoal list;
                  mutable a_time     : int;
-                 mutable a_alt_time : pl_alt; }
+                 mutable a_alt_time : pl_alt;
+                 (* the modules with an attribute on this variable: bit
+                    att_index_bit.(i) for every (i,_) in a_atts (see
+                    mods_of_atts); kept in step with a_atts *)
+                 mutable a_mods     : int; }
 and 'a plMutable = { m_id               : int;
                      mutable m_time     : int;
                      mutable m_alt_time : pl_alt;
@@ -868,6 +872,36 @@ type is_Compound2 = [ `Compound2 of string * plTerm * plTerm ]
 
 let all_module_names_with_attributes : string list ref = ref []
 let all_modules_with_attributes : (pl_module * (plNondetPred_N ref)) list ref = ref []
+
+(* every module with an attribute declaration has a bit (0..61; modules
+   beyond share bit 62, which then stands for all of them); an attribute
+   index (all_attribute_indices) maps to the bit of its module *)
+let max_module_bit = 62
+let module_bit_of_name : (string, int) Hashtbl.t = Hashtbl.create 11
+let att_index_bit : int array ref = ref [||]
+
+let module_bit (name:string) : int =
+  match Hashtbl.find_opt module_bit_of_name name with
+  | Some b -> b
+  | None   -> let b = min (Hashtbl.length module_bit_of_name) max_module_bit in
+              Hashtbl.replace module_bit_of_name name b;
+              b
+
+let set_att_index_bit (ix:int) (b:int) =
+  let a = !att_index_bit in
+  if ix >= Array.length a then begin
+    let a' = Array.make (max (ix+1) (2 * Array.length a)) 0 in
+    Array.blit ~src:a ~src_pos:0 ~dst:a' ~dst_pos:0 ~len:(Array.length a);
+    att_index_bit := a'
+  end;
+  (!att_index_bit).(ix) <- b
+
+let mods_of_atts (atts : (int * 'a) list) : int =
+  let a = !att_index_bit in
+  let rec loop acc = function
+    | []            -> acc
+    | (ix,_) :: r   -> loop (if ix < Array.length a then acc lor (1 lsl a.(ix)) else acc) r in
+  loop 0 atts
 
 let out_of_time__active = ref false
 exception OutOfTime
@@ -1560,7 +1594,8 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
                 a_prev     = !last_attvar;
                 a_blocked  = blocked;
                 a_alt_time = alt;
-                a_time     = time } in
+                a_time     = time;
+                a_mods     = mods_of_atts atts } in
   last_attvar := Some a;
   a
 
@@ -3514,46 +3549,97 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
   if !ok then scc_prune alt;
   !ok
 
-(* x (an attributed variable) is about to be bound to y: run every module's
-   verify_attributes/3 hook once (it may fail the unification), bind x, and
-   DEFER the goals the hooks returned and the blocked (freeze) goals to the
-   next wakeup point.  Semidet: true iff the unification may go on.  ctx is
-   the caller's context (depth for the limits); hooks run in their module. *)
+(* run the verify_attributes/3 hook of module m once, for x about to be
+   bound to y: None = it failed, Some goals = the goals it returned.  The
+   hook runs with wakeups suppressed: we are still mid-unification
+   (restored right after the hook; trailed for backtracking/exceptions). *)
+let verify_hook_once ~me ((m:pl_module), (verify_atts:plNondetPred_N ref)) x (y:plTerm) (ctx:pl_context) (alt:pl_alt) =
+  let nu  = plFreshVar () in
+  let saved = !wakeup_suppressed in
+  wakeup_suppressed := saved + 1;
+  entrail (fun () -> wakeup_suppressed := saved);
+  let ok =
+    try pl_run_hook_once (fun cc cp ->
+            cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
+    with e -> wakeup_suppressed := saved; raise e in
+  wakeup_suppressed := saved;
+  if ok then Some (getList_of_plList ~me nu) else None
+
+(* the chain of verify_attributes/3 hooks for a module mask (a_mods): the
+   hooks of the modules with an attribute on the variable, in the order of
+   all_modules_with_attributes, composed once per mask and cached
+   (verify_chains, reset when a module declares attributes).  A chain maps
+   the goals collected so far to None (a hook failed) or Some goals. *)
+type verify_chain = plTerm -> plTerm -> pl_context -> pl_alt ->
+                    (pl_module * plTerm list) list -> (pl_module * plTerm list) list option
+
+let verify_chains : (int, verify_chain) Hashtbl.t = Hashtbl.create 7
+
+let build_verify_chain (mask:int) : verify_chain =
+  let me = k__Unify_2 in
+  let hooks = List.filter !all_modules_with_attributes ~f:(fun ((m:pl_module),_) ->
+                  match Hashtbl.find_opt module_bit_of_name m.name with
+                  | Some b -> mask land (1 lsl b) <> 0
+                  | None   -> false) in
+  List.fold_right hooks ~init:(fun _ _ _ _ acc -> Some acc)
+    ~f:(fun ((m,_) as hook) (k:verify_chain) : verify_chain ->
+          fun x y ctx alt acc ->
+            match verify_hook_once ~me hook x y ctx alt with
+            | None    -> None
+            | Some [] -> k x y ctx alt acc
+            | Some gs -> k x y ctx alt ((m,gs)::acc))
+
+(* the last mask and its chain: usually all attributed variables carry the
+   same modules (often just one), so this skips the hash table *)
+let last_verify_mask  = ref (-1)
+let last_verify_chain : verify_chain ref = ref (fun _ _ _ _ acc -> Some acc)
+
+let reset_verify_chains () =
+  Hashtbl.reset verify_chains;
+  last_verify_mask := -1
+
+let verify_chain_of_mask (mask:int) : verify_chain =
+  if mask = !last_verify_mask then !last_verify_chain
+  else begin
+    let c = match Hashtbl.find_opt verify_chains mask with
+            | Some c -> c
+            | None   -> let c = build_verify_chain mask in
+                        Hashtbl.replace verify_chains mask c;
+                        c in
+    last_verify_mask := mask;
+    last_verify_chain := c;
+    c
+  end
+
+(* x (an attributed variable) is about to be bound to y: run the
+   verify_attributes/3 hook of every module with an attribute on x once (it
+   may fail the unification), bind x, and DEFER the goals the hooks returned
+   and the blocked (freeze) goals to the next wakeup point.  Semidet: true
+   iff the unification may go on.  ctx is the caller's context (depth for
+   the limits); hooks run in their module. *)
 let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt) : bool =
   let me = k__Unify_2 in
-  let rec loop acc list =
-    match list with
-    | [] -> (* bind the attvar now; DEFER the woken goals to the next wakeup point *)
-       let old_ptr     = v.a_ptr     in
-       let old_blocked = v.a_blocked in
-       entrail (fun () -> v.a_blocked <- old_blocked;
-                          v.a_ptr     <- old_ptr);
-       v.a_ptr     <- y;
-       v.a_blocked <- [];
-       (* goals returned by the verify_attributes hooks, then the blocked
-          (freeze) goals -- enqueued in that order, run after this unification. *)
-       if acc        <> [] then
-         enqueue_wakeup (fun cc alt ->
-             alt |> pl__call_goals_in_list' ~me acc { ctx with fresh = 0; cut_parent = alt } cc);
-       if old_blocked <> [] then
-         enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
-       true
-    | (m,verify_atts)::ms ->
-       let nu  = plFreshVar () in
-       (* suppress flushing for the hook's extent: we are still mid-unification
-          (restored right after the hook; trailed for backtracking/exceptions) *)
-       let saved = !wakeup_suppressed in
-       wakeup_suppressed := saved + 1;
-       entrail (fun () -> wakeup_suppressed := saved);
-       let ok =
-         try pl_run_hook_once (fun cc cp ->
-                 cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
-         with e -> wakeup_suppressed := saved; raise e in
-       wakeup_suppressed := saved;
-       ok && loop (let  nu = getList_of_plList ~me nu in
-                   if   nu = [] then acc
-                   else (m,nu)::acc) ms in
-  loop [] !all_modules_with_attributes
+  let goals =
+    if v.a_mods = 0 then Some []
+    else (verify_chain_of_mask v.a_mods) (x :> plTerm) y ctx alt [] in
+  match goals with
+  | None     -> false
+  | Some acc ->
+     (* bind the attvar now; DEFER the woken goals to the next wakeup point *)
+     let old_ptr     = v.a_ptr     in
+     let old_blocked = v.a_blocked in
+     entrail (fun () -> v.a_blocked <- old_blocked;
+                        v.a_ptr     <- old_ptr);
+     v.a_ptr     <- y;
+     v.a_blocked <- [];
+     (* goals returned by the verify_attributes hooks, then the blocked
+        (freeze) goals -- enqueued in that order, run after this unification. *)
+     if acc        <> [] then
+       enqueue_wakeup (fun cc alt ->
+           alt |> pl__call_goals_in_list' ~me acc { ctx with fresh = 0; cut_parent = alt } cc);
+     if old_blocked <> [] then
+       enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
+     true
 
 (* context for unifications that have none (plUnify): depth 0 *)
 let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0; fresh = 0 }
@@ -13387,10 +13473,12 @@ end = struct
              let ts = !plOnlyTrailLT and ts0 = a.a_time in
              if ts0 != ts then begin
                let old_atts = a.a_atts in
-               entrail (fun () -> a.a_atts <- old_atts; a.a_time <- ts0);
+               let old_mods = a.a_mods in
+               entrail (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);
                a.a_time <- ts
              end;
-             a.a_atts <- Stdlib.List.filter (fun (i, _) -> i <> ix) a.a_atts
+             a.a_atts <- Stdlib.List.filter (fun (i, _) -> i <> ix) a.a_atts;
+             a.a_mods <- mods_of_atts a.a_atts
            end;
            if not (pl_unify (xv :> plTerm) f ctx alt) then `Fail
            else (try let qs = tp_queue q and (gs, bs, os) = tp_props ps in
@@ -14543,7 +14631,8 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
                     | Some _ -> Printf.printf "! warning: duplicate declaration of attribute %s:%s/%d\n" m f a
                     | None   -> let n = Hashtbl.length all_attribute_indices in
-                                Hashtbl.replace all_attribute_indices (m,f,a) n
+                                Hashtbl.replace all_attribute_indices (m,f,a) n;
+                                set_att_index_bit n (module_bit m)
                               (*
                                 Printf.printf "! adding declaration of attribute %s:%s/%d  ==>  %d\n" m f a n *));
 
@@ -14576,6 +14665,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
                                                   alt |> !fr_nondet args ctx cc
                        | None                  -> alt |> plUnify args.(2) plNIL cc);
                    all_modules_with_attributes := (modu,verify_ref) :: !all_modules_with_attributes;
+                   reset_verify_chains ();
                    add_to_pending (fun () ->
                        match ModulePreds.find_opt modu.preds ("verify_attributes",3) with
                        | None   -> Printf.printf "! warning: module %s declares attributes but defines no verify_attributes/3 (bindings of its attributed variables are accepted unchecked)\n%!" nm

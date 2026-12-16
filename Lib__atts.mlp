@@ -89,8 +89,9 @@ maintain a mask of all modules being used for attvars (int63)
     let ts  = !plOnlyTrailLT
     and ts0 = a.a_time    in
 
-    if  ts0 != ts then begin let old_atts = a.a_atts in
+    if  ts0 != ts then begin let old_atts = a.a_atts and old_mods = a.a_mods in
                              entrail (fun () -> a.a_atts <- old_atts;
+                                                a.a_mods <- old_mods;
                                                 a.a_time <- ts0);
                              a.a_time <- ts
                        end;;
@@ -108,7 +109,8 @@ maintain a mask of all modules being used for attvars (int63)
                match remove_one_att_with_index ~index [] a.a_atts with
                | None    -> ()
                | Some xs -> maybe_trail_attributes a; (* DO only if found! *)
-                            a.a_atts <- xs;;
+                            a.a_atts <- xs;
+                            a.a_mods <- mods_of_atts xs;;
 
   DetPred_3(put_att1,v,index,x)
     let index = pl_get_Int63 ~me index in
@@ -116,8 +118,9 @@ maintain a mask of all modules being used for attvars (int63)
     | `V id as v -> (*print_endline "{putatt1 V}"; DELit *)
                     pl_maybe_entrail_PlainVar(v);             (* backup variable, if necessary *)
                     let `AV a as av = plFreshAttVar ~id [] ~atts:[] ~time:(-1) alt in
-                    entrail (fun () -> a.a_atts <- []); (* unnoetig, wenn toplevel besser ist! *)
+                    entrail (fun () -> a.a_atts <- []; a.a_mods <- 0); (* unnoetig, wenn toplevel besser ist! *)
                     a.a_atts <- [(index,x)];
+                    a.a_mods <- mods_of_atts a.a_atts;
 
                     pl_link_PlainVar v av
 
@@ -128,7 +131,8 @@ maintain a mask of all modules being used for attvars (int63)
                              | atts -> remove_att_index index atts in
                let nu_atts = (index,x) :: others in
                maybe_trail_attributes a;
-               a.a_atts <- nu_atts;;
+               a.a_atts <- nu_atts;
+               a.a_mods <- a.a_mods lor mods_of_atts [(index,x)];;
 
   (* Runtime get_atts/2 and put_atts/2. Normally these calls are rewritten away
      by goal-expansion (aux__lower_atts_spec at compile time). This fallback is
