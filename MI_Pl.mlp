@@ -10026,9 +10026,9 @@ NondetPred_3(current_op,pre,fix,op)
 (*  char_conversion/2  _____________________________________  8.14.5  *)
 DetPred_2(char_conversion,x,y)
   match (pl_get_nonvar ~me x, pl_get_nonvar ~me y) with
-  | (`Atom a, `Atom b) when String.(length a = 1 && length b = 1) ->
-     if a <> b then
-       plThrow__error__system_error ~me:(`Compound1("not_supported",me))
+  | (`Atom a, `Atom b)
+       when String.(length a = 1 && length b = 1) && a <> b ->
+     plThrow__error__system_error ~me:(`Compound1("not_supported",me))
   | _ -> plThrow__error__representation_error__character ~me;;
 
 (*  current_char_conversion/2  _____________________________  8.14.6  *)
