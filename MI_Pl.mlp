@@ -2215,14 +2215,17 @@ let pl__UnknownPredicate ~me (f:string) (a:int) (ctx:pl_context) (_:pl_cont) (al
 
 (* SEC PL_IS STARTS *)
 
-#define T(x) let CONCAT(pl0_is_,x) t = (match (t :> plTerm) with              \
-                                        | #CONCAT(is_,x) -> true              \
-                                        | #CONCAT(no_,x) -> false) [@@inline] \
-             let CONCAT(pl_is_,x) t = pl_deref (t:>plTerm) |> CONCAT(pl0_is_,x)  [@@inline]
-  T(AttVar) T(CONS) T(Compound1) T(Compound1_var) T(Nil) T(Nil_var) T(CONS_var) T(PlainVar)
-  T(atom) T(atomic) T(callable) T(compound) T(float) T(float_var) T(integer) T(integer_var)
-  T(mutable) T(nonvar) T(number) T(pair) T(pair_var) T(var) T(Atom_var) T(Atom)
-  T(Compound2) T(Compound2_var) T(CompoundN) T(CompoundN_var)
+#define T(x) let CONCAT(pl0_is_,x) t =                                 \
+               match (t :> plTerm) with                                \
+               | #CONCAT(is_,x) -> true                                \
+               | #CONCAT(no_,x) -> false [@@inline];;                  \
+             let CONCAT(pl_is_,x) t = pl_deref (t:>plTerm)             \
+                                      |> CONCAT(pl0_is_,x)  [@@inline];;
+  T(AttVar) T(CONS) T(Compound1) T(Compound1_var) T(Nil) T(Nil_var)
+  T(CONS_var) T(PlainVar) T(atom) T(atomic) T(callable) T(compound)
+  T(float) T(float_var) T(integer) T(integer_var) T(mutable) T(nonvar)
+  T(number) T(pair) T(pair_var) T(var) T(Atom_var) T(Atom) T(Compound2)
+  T(Compound2_var) T(CompoundN) T(CompoundN_var)
 #undef T
 
 let pl0_is_bigint = function #no_integer -> false | `Int z -> not (z_fits_int z)   [@@inline]
