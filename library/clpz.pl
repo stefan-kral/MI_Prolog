@@ -4244,7 +4244,16 @@ fd_getDom(X, Dom) :-
     arg(1,XDom,Dom).
 
 
+% [SK] fd_get/3 and put_terminating/4 run natively (library(xclpz):
+% fd_get_/3, put_terminating_/5); the Prolog versions (*_pl) take what the
+% native ones leave: a variable without clpz attribute, anything unusual.
+% ?- clpz:fd_native(_, false).  runs the Prolog versions only.
 fd_get(X, Dom, Ps) :-
+    (  fd_get_(X, Dom, Ps) -> true
+    ;  fd_get_pl(X, Dom, Ps)
+    ).
+
+fd_get_pl(X, Dom, Ps) :-
     var(X),
     (  get_atts(X, clpz(Attr))
     -> get_mutable_arg(2,Attr,XDom),    % [SK] t(_,XDom,Ps,_): no binding of the
@@ -4533,6 +4542,16 @@ put_terminatingD__dom_neq(X, Xats,XatsM, Dom, Ps, Queue) :-
 
 
 put_terminating(X, Dom, Ps, Queue) :-
+    put_terminating_(X, Dom, Ps, Queue, R),
+    put_terminating_r(R, X, Dom, Ps, Queue).
+
+put_terminating_r(ok, _, _, _, _).
+put_terminating_r(assign(F), X, _, Ps, Queue) :- unsafe_assign_value_q(X, F, Ps, Queue).
+put_terminating_r(trig_xdom(XD0,XD), X, _, Ps, Queue) :- trigger_props_xdom(Ps, X, XD0, XD, Queue).
+put_terminating_r(trig_dom(D0,D), X, _, Ps, Queue) :- trigger_props(Ps, X, D0, D, Queue).
+put_terminating_r(fallback, X, Dom, Ps, Queue) :- put_terminating_pl(X, Dom, Ps, Queue).
+
+put_terminating_pl(X, Dom, Ps, Queue) :-
     Dom \== [],
     (  domain_singleton(Dom, F)  % Dom = n(F)-n(F)
     -> %queue_goal((bb_inc(unify2),F = X), Queue)

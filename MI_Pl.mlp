@@ -13007,6 +13007,15 @@ end = struct
      (trigger_props*_pl) then runs (again: triggering is idempotent). *)
   exception Tp_fallback
 
+  (* unifying an output argument: an unbound one (the usual case) without
+     the occurs check -- it cannot occur in the attribute's terms, and Ps
+     is large *)
+  let [@inline] fd_out (v : plTerm) (t : plTerm) ctx alt =
+    match pl_deref v with
+    | #is_var -> pl_unify ~occ_chk:OC_Skip v t ctx alt
+    | _       -> pl_unify v t ctx alt
+
+
   let tp_queued : plTerm = `Atom "queued"
 
   (* as Lib__mutable.aux__update_mutable *)
@@ -13114,9 +13123,9 @@ end = struct
 
   SemidetPred_4(queue_next,q,k,x,p)
     match queue_next ~alt q with
-    | Some (kk, xx, pp) -> pl_unify k kk ctx alt && pl_unify x xx ctx alt && pl_unify p pp ctx alt
+    | Some (kk, xx, pp) -> fd_out k kk ctx alt && fd_out x xx ctx alt && fd_out p pp ctx alt
     | None -> false
-    | exception Tp_fallback -> pl_unify k qn_fallback ctx alt;;
+    | exception Tp_fallback -> fd_out k qn_fallback ctx alt;;
 
   (* trigger_props_list(+Ps, +Q): trigger_props_/2 *)
   SemidetPred_2(trigger_props_list,ps,q)
@@ -13167,6 +13176,164 @@ end = struct
             if not (plIdenticalTo s s0) then tp_list qs alt bs
           end
         end);;
+
+  (* ---- fd_get/3, put_terminating/4 of library(clpz), natively -----------
+     A variable's clpz attribute is a mutable holding t(LRS, Dom-Sup, Ps, Q):
+     LRS is `.' (bounded) or Left-Right-Spread, Sup the cached supremum (a
+     variable or [] when not known yet), Ps the propagators fd_props(Gs,
+     Bs, Os), Q the variable's queue.  The native versions do what the
+     Prolog ones do (fd_get_pl/3, put_terminating_pl/4); anything unusual is
+     left to those.  fd_native(-Old, +New) switches them off (New = false):
+     the Prolog versions then run always. *)
+  let fd_native = ref true
+  SemidetPred_2(fd_native,old,nw)
+    pl_unify old (`Atom (if !fd_native then "true" else "false")) ctx alt &&
+    (match pl_deref nw with
+     | `Atom "true"  -> fd_native := true; true
+     | `Atom "false" -> fd_native := false; true
+     | #is_var       -> pl_unify nw old ctx alt
+     | t             -> plThrow__error ~me (pl_compound2 "type_error" (`Atom "boolean") t));;
+
+  (* the clpz mutable of variable x, if any *)
+  let fd_mutable (x : plTerm) : plTerm plMutable option =
+    match x, Lazy.force clpz_attr_index with
+    | `AV a, Some ix ->
+       let rec find = function
+         | [] -> None
+         | (i, m) :: _ when i = ix -> (match pl_deref m with `Mut r -> Some r | _ -> None)
+         | _ :: r -> find r in
+       find a.a_atts
+    | _ -> None
+
+  (* fd_get_(+X, ?Dom, ?Ps): X has a clpz attribute; fails otherwise (or if
+     Dom, Ps do not unify): fd_get/3 then runs its Prolog version *)
+  SemidetPred_3(fd_get_,x,dom,ps)
+    !fd_native &&
+    (match fd_mutable (pl_deref x) with
+     | Some r ->
+        (match pl_deref r.m_dat with
+         | `CompoundN("t", [| _; xdom; ps0; _ |]) ->
+            (match pl_deref xdom with
+             | `Pair(d, _) -> fd_out dom d ctx alt && fd_out ps ps0 ctx alt
+             | _ -> false)
+         | _ -> false)
+     | None -> false);;
+
+  let pt_ok : plTerm = `Atom "ok" and pt_fallback : plTerm = `Atom "fallback"
+  let pt_dot : plTerm = `Atom "." and pt_yes : plTerm = `Atom "yes" and pt_no : plTerm = `Atom "no"
+
+  (* trigger_props_xdom_/4 and trigger_props_dom/4 above, as functions *)
+  let pt_trig_xdom ~me ctx alt ps xd0 xd q =
+    let qs = tp_queue q and (_, bs, os) = tp_props ps in
+    tp_list qs alt os;
+    if not (tp_is_nil bs) then begin
+      let i0 = fn__xdomain_infimum_2_io ~me xd0 ctx alt in
+      let i  = fn__xdomain_infimum_2_io ~me xd ctx alt in
+      if i0 == plTerm_NULL || i == plTerm_NULL then raise Tp_fallback;
+      if not (plIdenticalTo i i0) then tp_list qs alt bs
+      else begin
+        let s0 = fn__xdomain_supremum_2_io ~me xd0 ctx alt in
+        let s  = fn__xdomain_supremum_2_io ~me xd ctx alt in
+        if s0 == plTerm_NULL || s == plTerm_NULL then raise Tp_fallback;
+        if not (plIdenticalTo s s0) then tp_list qs alt bs
+      end
+    end
+  let pt_trig_dom ~me ctx alt ps d0 d q =
+    let qs = tp_queue q and (_, bs, os) = tp_props ps in
+    tp_list qs alt os;
+    if not (tp_is_nil bs) then begin
+      let i0 = fn__domain_infimum_2_io ~me d0 ctx alt in
+      let i  = if i0 == plTerm_NULL then plTerm_NULL else fn__domain_infimum_2_io ~me d ctx alt in
+      if i != plTerm_NULL && not (plIdenticalTo i i0) then tp_list qs alt bs
+      else begin
+        let s0 = fn__domain_supremum_2_io ~me d0 ctx alt in
+        let s  = if s0 == plTerm_NULL then plTerm_NULL else fn__domain_supremum_2_io ~me d ctx alt in
+        if not (s != plTerm_NULL && plIdenticalTo s s0) then tp_list qs alt bs
+      end
+    end
+
+  (* domain_spread/2: largest finite bound - smallest finite bound *)
+  let pt_spread ~me ctx alt (dom : plTerm) : plTerm =
+    match dom_ivs ~me dom with
+    | [] -> raise Dom_fail
+    | ((f, t) :: _) as ivs ->
+       let s = (match f with `Int _ -> f | _ -> t) in
+       let (lf, lt) = Stdlib.List.nth ivs (Stdlib.List.length ivs - 1) in
+       let l = (match lt with `Int _ -> lt | _ -> lf) in
+       let r = fn__cis_minus_3_iio ~me l s ctx alt in
+       if r == plTerm_NULL then raise Dom_fail else pl_deref r
+
+  (* put_terminating_(+X, +Dom, +Ps, +Q, -R): put_terminating/4.  Fails
+     where it fails (Dom = []).  R: ok (done); assign(F) (Dom is [F-F]: the
+     caller runs unsafe_assign_value_q/4); trig_xdom(XD0, XD) or
+     trig_dom(D0, D) (the attribute is updated, the caller runs the
+     triggering, trigger_props_xdom/5 or trigger_props/5); fallback (the
+     caller runs put_terminating_pl/4: nothing was done). *)
+  let put_terminating ~me ctx alt (x : plTerm) (dom : plTerm) (ps : plTerm) (queue : plTerm)
+      : plTerm option =
+    let dom = pl_deref dom in
+    match dom with
+    | `Nil () -> None
+    | _ ->
+    let f = fn__domain_singleton_2_io ~me dom ctx alt in
+    if f != plTerm_NULL then Some (pl_compound1 "assign" f)
+    else match pl_deref x with
+    | #is_var as xv ->
+       (match fd_mutable (xv :> plTerm) with
+        | None -> Some pt_fallback
+        | Some r ->
+           match pl_deref r.m_dat with
+           | `CompoundN("t", [| lrs; olddom0; _; q |]) ->
+              (match pl_deref olddom0 with
+               | `Pair(olddom, _) ->
+                  let lrs = pl_deref lrs and olddom = pl_deref olddom in
+                  let t lrs xd = (`CompoundN("t", [| lrs; xd; ps; q |]) : plTerm) in
+                  if plIdenticalTo olddom dom then (tp_update r (t lrs olddom0) alt; Some pt_ok)
+                  else begin
+                    let dot = (match lrs with `Atom "." -> true | _ -> false) in
+                    let (inf, sup) =
+                      if dot then (plTerm_NULL, plTerm_NULL)
+                      else (fn__domain_infimum_2_io ~me dom ctx alt, fn__domain_supremum_2_io ~me dom ctx alt) in
+                    if (not dot) && (inf == plTerm_NULL || sup == plTerm_NULL) then raise Dom_fail;
+                    let bounded = dot || (match inf, sup with `Int _, `Int _ -> true | _ -> false) in
+                    if bounded then begin
+                      let xd = (`Pair(dom, (if dot then (plNIL :> plTerm) else sup)) : plTerm) in
+                      tp_update r (t pt_dot xd) alt;
+                      (try pt_trig_xdom ~me ctx alt ps olddom0 xd queue; Some pt_ok
+                       with Tp_fallback -> Some (pl_compound2 "trig_xdom" olddom0 xd))
+                    end else begin
+                      let (left, right, spread) = (match lrs with
+                        | `Pair(lr, sp) -> (match pl_deref lr with
+                                             | `Pair(l, rr) -> (pl_deref l, pl_deref rr, pl_deref sp)
+                                             | _ -> raise Dom_fail)
+                        | _ -> raise Dom_fail) in
+                      let oldinf = fn__domain_infimum_2_io ~me olddom ctx alt in
+                      let oldsup = fn__xdomain_supremum_2_io ~me olddom0 ctx alt in
+                      if oldinf == plTerm_NULL || oldsup == plTerm_NULL then raise Dom_fail;
+                      let leftp  = if plIdenticalTo inf oldinf then left  else pt_yes in
+                      let rightp = if plIdenticalTo sup oldsup then right else pt_yes in
+                      let olds = pt_spread ~me ctx alt olddom and news = pt_spread ~me ctx alt dom in
+                      let spreadp = if plIdenticalTo news olds then spread
+                                    else if bcmp news olds < 0 then pt_no else pt_yes in
+                      let lrsp = (`Pair((`Pair(leftp, rightp) : plTerm), spreadp) : plTerm) in
+                      tp_update r (t lrsp (`Pair(dom, sup) : plTerm)) alt;
+                      let is_yes v = (match v with `Atom "yes" -> true | _ -> false) in
+                      if (is_yes rightp && is_yes right) || (is_yes leftp && is_yes left)
+                         || (is_yes spreadp && is_yes spread) then Some pt_ok
+                      else (try pt_trig_dom ~me ctx alt ps olddom dom queue; Some pt_ok
+                            with Tp_fallback -> Some (pl_compound2 "trig_dom" olddom dom))
+                    end
+                  end
+               | _ -> Some pt_fallback)
+           | _ -> Some pt_fallback)
+    | _ -> Some pt_ok                               (* X bound: nothing to do *)
+
+  SemidetPred_N(put_terminating_,5,x dom ps q res)
+    if not !fd_native then fd_out res pt_fallback ctx alt
+    else match put_terminating ~me ctx alt x dom ps q with
+      | Some r -> fd_out res r ctx alt
+      | None -> false
+      | exception Dom_fail -> fd_out res pt_fallback ctx alt;;
 
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
