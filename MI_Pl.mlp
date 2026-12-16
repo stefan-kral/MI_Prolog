@@ -13338,6 +13338,183 @@ end = struct
       | None -> false
       | exception Dom_fail -> fd_out res pt_fallback ctx alt;;
 
+  (* ---- propagators around the native filters: pserial, pelement --------
+     A propagator's Prolog wrapper read the domains (fd_get/3), called the
+     native filter, and put the results back (fd_put_q/4 = put_terminating/4,
+     or tuple_put_domains/3).  Here all of it natively, as far as it goes:
+     the first put that the native put_terminating leaves to Prolog (a
+     variable bound, an unusual attribute) and all after it are handed back
+     to the Prolog wrapper, in order, with a triggering left to do (Pre).
+     Results: done | rest(Pre, ...) | fallback (nothing done: the Prolog
+     version runs).  Fails where the propagator fails. *)
+  exception Pp_fallback
+
+  (* the domain and props of a variable with clpz attribute; an integer:
+     itself; else Pp_fallback (fd_get/3 would create the attribute) *)
+  let pp_dom_ps (t : plTerm) : plTerm * plTerm =
+    match pl_deref t with
+    | #is_var as v ->
+       (match fd_mutable (v :> plTerm) with
+        | Some r -> (match pl_deref r.m_dat with
+                     | `CompoundN("t", [| _; xdom; ps; _ |]) ->
+                        (match pl_deref xdom with `Pair(d, _) -> (pl_deref d, ps) | _ -> raise Pp_fallback)
+                     | _ -> raise Pp_fallback)
+        | None -> raise Pp_fallback)
+    | `Int _ as i -> (i, plTerm_NULL)
+    | _ -> raise Pp_fallback
+
+  let pp_none : plTerm = `Atom "none" and pp_done : plTerm = `Atom "done"
+  let pp_kill (mstate : plTerm) alt =
+    match pl_deref mstate with
+    | `Mut ms -> tp_update ms (`Atom "dead") alt
+    | _ -> raise Pp_fallback
+
+  (* put Dom on X (fd_put_q/4): `Ok; `Stop (nothing done: Prolog does this
+     put); `Pre p (done, but the triggering p is left); `Fail *)
+  let pp_put ~me ctx alt x dom ps q =
+    match put_terminating ~me ctx alt x dom ps q with
+    | None -> `Fail
+    | Some (`Atom "ok") -> `Ok
+    | Some (`Compound2("trig_xdom", xd0, xd)) -> `Pre (pl_callable "trig_xdom" [| x; ps; xd0; xd |])
+    | Some (`Compound2("trig_dom", d0, d)) -> `Pre (pl_callable "trig_dom" [| x; ps; d0; d |])
+    | Some _ -> `Stop
+    | exception Dom_fail -> `Stop
+
+  (* tuple_put_domains(Ts, Ds, Q) natively: Some rest(Pre, Ts', Ds') to be
+     finished by Prolog, or `Done; None: failure *)
+  let pp_tuple_put ~me ctx alt (ts : plTerm list) (ds : plTerm list) q =
+    let rest pre ts ds = `Rest (pl_callable "rest" [| pre; ls_list ts; ls_list ds |]) in
+    let rec go ts ds =
+      match ts, ds with
+      | [], _ | _, [] -> `Done
+      | t :: ts', d :: ds' ->
+         match pl_deref t with
+         | #is_var as v ->
+            (match fd_mutable (v :> plTerm) with
+             | None -> rest pp_none ts ds
+             | Some _ ->
+                let (tdom, tps) = (try pp_dom_ps t with Pp_fallback -> (plTerm_NULL, plTerm_NULL)) in
+                if tdom == plTerm_NULL then rest pp_none ts ds else
+                let tdom1 = fn__domains_intersection_3_iio ~me tdom d ctx alt in
+                if tdom1 == plTerm_NULL then `Fail
+                else if plIdenticalTo tdom1 tdom then go ts' ds'
+                else (match pp_put ~me ctx alt (v :> plTerm) tdom1 tps q with
+                      | `Fail -> `Fail
+                      | `Ok -> go ts' ds'
+                      | `Pre p -> rest p ts' ds'
+                      | `Stop -> rest pp_none ts ds))
+         | `Int z ->
+            (match pl_deref d with
+             | `Int w -> if Z.equal z w then go ts' ds' else `Fail
+             | dd -> (match dom_ivs ~me dd with
+                      | ivs -> if Stdlib.List.exists (fun (l,u) -> bcmp l (`Int z) <= 0 && bcmp (`Int z) u <= 0) ivs
+                               then go ts' ds' else `Fail
+                      | exception Dom_fail -> rest pp_none ts ds))
+         | _ -> rest pp_none ts ds in
+    go ts ds
+
+  (* pserial_(+Ss, +Ds, +MState, +Q, -R): run_propagator(pserial(Ss,Ds,_)) *)
+  SemidetPred_N(pserial_,5,ss ds mstate q res)
+    if not !fd_native then fd_out res pt_fallback ctx alt else
+    match
+      (let items = ls_items ~me ss in
+       let doms = Stdlib.List.map (fun t -> fst (pp_dom_ps t)) items in
+       let nds = serial_prune ~me (ls_list doms) ds in
+       if pl_is_ground ss then (pp_kill mstate alt; `Done)
+       else pp_tuple_put ~me ctx alt items (ls_items ~me nds) q)
+    with
+    | `Done -> fd_out res pp_done ctx alt
+    | `Rest r -> fd_out res r ctx alt
+    | `Fail -> false
+    | exception Dom_fail -> false
+    | exception Pp_fallback -> fd_out res pt_fallback ctx alt;;
+
+  (* pelement_(+N, +Is, +V, +Q, -R): run_propagator(pelement(N,Is,V)) for N
+     a variable (without element_decomposition): R = done | puts(Pre, Puts)
+     (Puts: p(X, Dom, Ps) still to fd_put_q/4) | fallback *)
+  SemidetPred_N(pelement_,5,n is v q res)
+    if not !fd_native then fd_out res pt_fallback ctx alt else
+    match
+      (match pl_deref n with
+       | #is_var as nv ->
+          let (ndom, nps) = pp_dom_ps (nv :> plTerm) in
+          let ds = if pl_is_ground is then is
+                   else ls_list (Stdlib.List.map (fun i ->
+                            match pl_deref i with
+                            | #is_var -> fst (pp_dom_ps i)
+                            | x -> ls_list [(`Pair(x, x) : plTerm)]) (ls_items ~me is)) in
+          let vd = pl_deref v in
+          let (vdom, vps) = (match vd with
+                             | #is_var -> pp_dom_ps vd
+                             | x -> (ls_list [(`Pair(x, x) : plTerm)], plTerm_NULL)) in
+          (match pl_deref (element_prune ~me ndom ds vdom) with
+           | `Pair(ndom1, vdom1) ->
+              let puts = (if plIdenticalTo ndom1 ndom then [] else [((nv :> plTerm), pl_deref ndom1, nps)])
+                         @ (match vd with
+                            | #is_var when not (plIdenticalTo vdom1 vdom) -> [(vd, pl_deref vdom1, vps)]
+                            | _ -> []) in
+              let rest pre l = `Rest (pl_callable "puts" [| pre; ls_list (Stdlib.List.map (fun (x,d,p) ->
+                                                                pl_callable "p" [| x; d; p |]) l) |]) in
+              let rec go = function
+                | [] -> `Done
+                | ((x, d, p) :: r) as l ->
+                   (match pp_put ~me ctx alt x d p q with
+                    | `Fail -> `Fail
+                    | `Ok -> go r
+                    | `Pre pre -> rest pre r
+                    | `Stop -> rest pp_none l) in
+              go puts
+           | _ -> raise Pp_fallback)
+       | _ -> raise Pp_fallback)
+    with
+    | `Done -> fd_out res pp_done ctx alt
+    | `Rest r -> fd_out res r ctx alt
+    | `Fail -> false
+    | exception Dom_fail -> false
+    | exception Pp_fallback -> fd_out res pt_fallback ctx alt;;
+
+  (* rel_tuple_(+R, +Tuple, +MState, +Q, -Res): run_propagator(rel_tuple(R,
+     Tuple)) with tuples_prune: Res = done | single(Row) (the caller kills
+     the propagator and unifies Row with Tuple) | rel(Us, Pre, Ts, Ds) (the
+     caller puts clpz_relation(Us) on R and finishes the puts, see
+     pserial_/5) | fallback *)
+  let clpz_rel_index = lazy (Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz_relation",1))
+  SemidetPred_N(rel_tuple_,5,r tuple mstate q res)
+    if not !fd_native then fd_out res pt_fallback ctx alt else
+    match
+      (let relation = (match pl_deref r, Lazy.force clpz_rel_index with
+                       | `AV a, Some ix ->
+                          (match Stdlib.List.assoc_opt ix a.a_atts with
+                           | Some v -> v | None -> raise Pp_fallback)
+                       | _ -> raise Pp_fallback) in
+       if pl_is_ground tuple then raise Pp_fallback;
+       let items = ls_items ~me tuple in
+       let ds = Stdlib.List.map (fun t -> fst (pp_dom_ps t)) items in
+       let res = pl_deref (tuples_prune ~me (ls_list ds) relation false) in
+       (match items with
+        | [a; b] when pl_is_ground a || pl_is_ground b -> pp_kill mstate alt
+        | _ -> ());
+       match res with
+       | `Atom "same" -> `Done
+       | `Compound2("rows", us, nds) ->
+          (match ls_items ~me us with
+           | [single] -> `Res (pl_compound1 "single" single)
+           | _ ->
+              (match pp_tuple_put ~me ctx alt items (ls_items ~me nds) q with
+               | `Fail -> `Fail
+               | `Done -> `Res (pl_callable "rel" [| us; pp_none; plNIL; plNIL |])
+               | `Rest rest ->
+                  (match rest with
+                   | `CompoundN("rest", [| pre; ts; ds |]) -> `Res (pl_callable "rel" [| us; pre; ts; ds |])
+                   | _ -> raise Pp_fallback)))
+       | _ -> raise Pp_fallback)
+    with
+    | `Done -> fd_out res pp_done ctx alt
+    | `Res t -> fd_out res t ctx alt
+    | `Fail -> false
+    | exception Dom_fail -> false
+    | exception Pp_fallback -> fd_out res pt_fallback ctx alt;;
+
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
        Bs = [b(SMin,SMax,DMin,EMin,CMin,CMax), ...]: the current bounds of

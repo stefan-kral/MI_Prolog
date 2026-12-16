@@ -5331,6 +5331,14 @@ extremum_list([X|Xs], Kind, M0, M) :-
     extremum_list(Xs, Kind, M1, M).
 
 run_propagator(pelement(N,Is,V), MState, Q) :-
+    (  \+ element_decomposition, pelement_(N, Is, V, Q, R), R \== fallback
+    -> (  R == done -> true
+       ;  R = puts(Pre, Puts), pp_pre(Pre, Q), pp_puts(Puts, Q)
+       )
+    ;  pelement_pl(N, Is, V, MState, Q)
+    ).
+
+pelement_pl(N, Is, V, MState, Q) :-
     (  fd_get(N, NDom, NPs)
     -> (  element_decomposition
        -> (  fd_get(V, VDom, VPs)
@@ -5403,7 +5411,21 @@ run_propagator(pgeq(A,B), MState, Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% [SK] natively (library(xclpz) rel_tuple_/5, see pserial below);
+% rel_tuple_pl/4 for the rest
 run_propagator(rel_tuple(R,Tuple), MState, Q) :-
+    (  \+ tuples_in_prolog, rel_tuple_(R, Tuple, MState, Q, Res), Res \== fallback
+    -> (  Res == done -> true
+       ;  Res = single(Single) -> kill(MState), Single = Tuple
+       ;  Res = rel(Us, Pre, Ts, NDs),
+          put_atts(R, clpz_relation(Us)),
+          pp_pre(Pre, Q),
+          tuple_put_domains(Ts, NDs, Q)
+       )
+    ;  rel_tuple_pl(R, Tuple, MState, Q)
+    ).
+
+rel_tuple_pl(R, Tuple, MState, Q) :-
     var(R),
     get_atts(R, clpz_relation(Relation)),
     (  ground(Tuple)
@@ -5441,7 +5463,26 @@ run_propagator(rel_tuple(R,Tuple), MState, Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% [SK] pserial and pelement run natively (library(xclpz) pserial_/5,
+% pelement_/5): reading the domains, the filter, putting the results.  A
+% put that the native code leaves (and all after it) is finished here, in
+% order: rest(Pre, Ts, Ds) (tuple_put_domains/3), puts(Pre, [p(X,Dom,Ps)|..])
+% (fd_put_q/4), Pre a triggering still to do; fallback: the Prolog version.
 run_propagator(pserial(Ss,Ds,_), MState, Q) :-
+    pserial_(Ss, Ds, MState, Q, R),
+    (  R == done -> true
+    ;  R = rest(Pre, Ts, NDs) -> pp_pre(Pre, Q), tuple_put_domains(Ts, NDs, Q)
+    ;  pserial_pl(Ss, Ds, MState, Q)
+    ).
+
+pp_pre(none, _).
+pp_pre(trig_xdom(X,Ps,XD0,XD), Q) :- trigger_props_xdom(Ps, X, XD0, XD, Q).
+pp_pre(trig_dom(X,Ps,D0,D), Q) :- trigger_props(Ps, X, D0, D, Q).
+
+pp_puts([], _).
+pp_puts([p(X,Dom,Ps)|Puts], Q) :- fd_put_q(X, Dom, Ps, Q), pp_puts(Puts, Q).
+
+pserial_pl(Ss, Ds, MState, Q) :-
     maplist(tuple_position_domain, Ss, Doms),
     serial_prune(Doms, Ds, NDoms),
     % killed only once all starts were fixed on entry (serial_prune/3 has
