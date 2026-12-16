@@ -5,35 +5,7 @@ forall(Cond,Action) :- \+ ( Cond, \+ Action).
 
 
 %%%
-oset_diff([], _Not, []).
-oset_diff([H1|T1], L2, Diff) :-
-    diff21(L2, H1, T1, Diff).
-
-diff21([], H1, T1, [H1|T1]).
-diff21([H2|T2], H1, T1, Diff) :-
-    compare(Order, H1, H2),
-    diff3(Order, H1, T1, H2, T2, Diff).
-
-diff12([], _H2, _T2, []).
-diff12([H1|T1], H2, T2, Diff) :-
-    compare(Order, H1, H2),
-    diff3(Order, H1, T1, H2, T2, Diff).
-
-diff3(<,  H1, T1,  H2, T2, [H1|Diff]) :-
-    diff12(T1, H2, T2, Diff).
-diff3(=, _H1, T1, _H2, T2, Diff) :-
-    oset_diff(T1, T2, Diff).
-diff3(>,  H1, T1, _H2, T2, Diff) :-
-    diff21(T2, H1, T1, Diff).
-
-
-
-ord_subtract(InOSet, NotInOSet, Diff) :-
-    oset_diff(InOSet, NotInOSet, Diff).
-
-
-
-
+:- use_module(library(ordsets), [ord_subtract/3]).
 
 :- use_module(library(lists),[maplist/2]).
 :- meta_predicate foreach(:,:).
