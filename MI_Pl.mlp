@@ -8146,8 +8146,8 @@ NondetPred_2(term_variables,term,list)
 (*  ARITHMETIC EVALUATION  ====================================  8.6  *)
 
 (*  (is)/2 - evaluate expression  ___________________________  8.6.1  *)
-NondetPred_2(is,lhs,rhs)
-  alt |> pl_unify_number (BasicArithmetic.eval_expr ~me rhs) lhs cc;;
+SemidetPred_2(is,lhs,rhs)
+  pl_unify_numberNU (BasicArithmetic.eval_expr ~me rhs) lhs ctx alt;;
 
 
 (*  ARITHMETIC COMPARISON  ====================================  8.7  *)
@@ -9450,16 +9450,16 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
      info.stream_term;;
 
 (*  open/3  ________________________________________________  8.11.5  *)
-NondetPred_3(open,what,how,s)
+SemidetPred_3(open,what,how,s)
   let s = pl_get_var ~me s in
   let stream = aux__open what how ~me in
-  alt |> pl_bind_var_to_varfree s stream cc;;
+  pl_bind_var_to_varfreeNU s stream ctx alt;;
 
 (*  open/4  ________________________________________________  8.11.5  *)
-NondetPred_4(open,what,how,s,options)
+SemidetPred_4(open,what,how,s,options)
   let s = pl_get_var ~me s in
   let stream = aux__open what how ~me ~options in
-  alt |> pl_bind_var_to_varfree s stream cc;;
+  pl_bind_var_to_varfreeNU s stream ctx alt;;
 
 (*  close/1, close/2  ______________________________________  8.11.6  *)
 let aux__close ~me ~s_or_a ~options =
@@ -10867,8 +10867,8 @@ let register_builtin_Nx f_nondet s_nondet f a =
              pp_list          = [pl_pp_determinism_nondet] } in
   PredIndHashtbl.replace all_builtins (f,a) (ref f_nondet,[],Nondet(f_nondet,s_nondet),Built_in(pp));;
 
-NondetPred_1(get_depth,v)
-  alt |> pl_unify_int63 alt.depth v cc;;
+SemidetPred_1(get_depth,v)
+  pl_unify_int63NU alt.depth v ctx alt;;
 
 #include "Lib__jit.mlp"
 
@@ -13275,9 +13275,9 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
   (* cyclic_term/1 is defined with the type-testing predicates (see T(...) above)
      and registered via Y(cyclic_term,1), parallel to acyclic_term/1. *)
 
-  NondetPred_2(var_id,v,id)
+  SemidetPred_2(var_id,v,id)
     let v = pl_get_var ~me v in
-    alt |> pl_unify_int63 (get_var_id v) id cc;;
+    pl_unify_int63NU (get_var_id v) id ctx alt;;
   SemidetPred_1(attvar  ,x)   x |> pl_is_AttVar;;
 
   SemidetPred_1(plainvar,x)   x |> pl_is_PlainVar;;
@@ -13347,8 +13347,8 @@ style? tab=3
     close_in src; (* TBD how to handle error here? *)
     data;;
 
-  NondetPred_2(read_file_to_atom,name,dst)
-    alt |> pl_unify_atom (aux__read_raw_file ~me name) dst cc;;
+  SemidetPred_2(read_file_to_atom,name,dst)
+    pl_unify_atomNU (aux__read_raw_file ~me name) dst ctx alt;;
 
   NondetPred_2(read_file_to_chars,name,dst)
     alt |> pl_unify_string ~chars:true (aux__read_raw_file ~me name) dst cc;;

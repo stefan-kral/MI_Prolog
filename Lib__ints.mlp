@@ -104,7 +104,7 @@ STH FASTER THAN IN01XS??
                                   then let i = unsafe__int_of_z z in i land (i-1) = 0
                                   else Z.popcount z = 1;;
 
-  NondetPred_2(n0_bits,z,bits)
+  SemidetPred_2(n0_bits,z,bits)
     let ps,z = (ref [], z |> pl_get_UInt ~me) in
     begin if z_fits_int z then let i = z |> unsafe__int_of_z |> ref in
                                Int.(while !i != 0 do
@@ -118,7 +118,7 @@ STH FASTER THAN IN01XS??
                                      z  := logxor !z (one lsl p)
                                    done)
     end;
-    alt |> pl_bind_var_to_varfree (pl_get_var ~me bits) (plList_of_list !ps) cc;;
+    pl_bind_var_to_varfreeNU (pl_get_var ~me bits) (plList_of_list !ps) ctx alt;;
 
   NondetPred_2(n0_bit,z,bit)
     let bit = bit |> pl_get_var  ~me in
@@ -179,8 +179,8 @@ STH FASTER THAN IN01XS??
     then plE1__succ_2 ~me (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 ~me x ctx alt
 
-  NondetPred_2(z_succ,z0,z)   alt |> pl_unify_integer (Z.succ (pl_get_Z ~me z0)) z cc;;
-  NondetPred_2(z_pred,z1,z)   alt |> pl_unify_integer (Z.pred (pl_get_Z ~me z1)) z cc;;
+  SemidetPred_2(z_succ,z0,z)   pl_unify_integerNU (Z.succ (pl_get_Z ~me z0)) z ctx alt;;
+  SemidetPred_2(z_pred,z1,z)   pl_unify_integerNU (Z.pred (pl_get_Z ~me z1)) z ctx alt;;
 
   NondetPred_1(byte,x) (* also is_byte/1 *)
     match pl_deref_integer x ~me with
@@ -195,8 +195,8 @@ STH FASTER THAN IN01XS??
   NondetPred_2(n0_weight,n,x)
     alt |> aux__ints_N_z ~me ~start:0 n x cc ~f:Z.popcount;;
 
-  NondetPred_2(n0_sqrt,n,x)
-    alt |> pl_unify_integer (Z.sqrt (pl_get_UInt ~me n)) x cc;;
+  SemidetPred_2(n0_sqrt,n,x)
+    pl_unify_integerNU (Z.sqrt (pl_get_UInt ~me n)) x ctx alt;;
 
   NondetPred_2(n_msb,n,msb)
     match pl_deref_integer ~me n with
@@ -253,12 +253,12 @@ STH FASTER THAN IN01XS??
   SemidetPred_1(perfectpower,x)   Z.perfect_power (pl_get_Z x ~me);;
 
   (* binary integer functions = ternary predicates *)
-  NondetPred_3(z_z_gcd,a,b,x)
-    alt |> pl_unify_integer (Z.gcd (pl_get_Z ~me a) (pl_get_Z ~me b)) x cc;;
-  NondetPred_3(z_z_sum,a,b,x)
-    alt |> pl_unify_integer (Z.add (pl_get_Z ~me a) (pl_get_Z ~me b)) x cc;;
-  NondetPred_3(z_z_lcm,a,b,x)
-    alt |> pl_unify_integer (Z.lcm (pl_get_Z ~me a) (pl_get_Z ~me b)) x cc;;
+  SemidetPred_3(z_z_gcd,a,b,x)
+    pl_unify_integerNU (Z.gcd (pl_get_Z ~me a) (pl_get_Z ~me b)) x ctx alt;;
+  SemidetPred_3(z_z_sum,a,b,x)
+    pl_unify_integerNU (Z.add (pl_get_Z ~me a) (pl_get_Z ~me b)) x ctx alt;;
+  SemidetPred_3(z_z_lcm,a,b,x)
+    pl_unify_integerNU (Z.lcm (pl_get_Z ~me a) (pl_get_Z ~me b)) x ctx alt;;
 
   NondetPred_3(n0_n0_binomial,n,k,b)
     alt |> aux__gen_nat ~me n ~start:0 (fun alt ->
@@ -270,8 +270,8 @@ STH FASTER THAN IN01XS??
   SemidetPred_1(is_minus_one,z)
     z |> pl_get_Z ~me |> z_eq_mone;;
 
-  NondetPred_2(z_to_hex,z,x)  let s = Z.format "%#x" (pl_get_Z ~me z) in
-                              alt |> pl_bind_var_to_varfree (pl_get_var ~me x) (plAtom s) cc;;
+  SemidetPred_2(z_to_hex,z,x)  let s = Z.format "%#x" (pl_get_Z ~me z) in
+                              pl_bind_var_to_varfreeNU (pl_get_var ~me x) (plAtom s) ctx alt;;
 
   (***)
 

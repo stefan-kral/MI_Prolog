@@ -14,16 +14,16 @@ module Lib__floats : sig
   #undef K
 
   (*  f_log2/2  ____________________________________________________  *)
-  NondetPred_2(f_log2 ,x,y)
+  SemidetPred_2(f_log2,x,y)
     let k =  1.44269504088896339 in        (* = 1.0 /. Float.log  2.0 *)
     let f = `Float (Float.log (pl_get_f ~me x) *. k) in
-    alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
+    pl_bind_var_to_varfreeNU (pl_get_var ~me y) f ctx alt;;
 
   (*  f_log10/2  ___________________________________________________  *)
-  NondetPred_2(f_log10,x,y)
+  SemidetPred_2(f_log10,x,y)
     let k = 0.43429448190325176 in         (* = 1.0 /. Float.log 10.0 *)
     let f = `Float (Float.log (pl_get_f ~me x) *. k) in
-    alt |> pl_bind_var_to_varfree (pl_get_var ~me y) f cc;;
+    pl_bind_var_to_varfreeNU (pl_get_var ~me y) f ctx alt;;
 
   (***)
 

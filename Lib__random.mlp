@@ -45,7 +45,7 @@ module Lib__random : sig
     alt |> plUnify_no_occ_chk selection (plList_of_list !acc) cc;;
 
   (*  getrand/1  ___________________________________________________  *)
-  NondetPred_1(getrand,d) alt |> pl_unify_int63 !xorshiftstate_63 d cc;;
+  SemidetPred_1(getrand,d) pl_unify_int63NU !xorshiftstate_63 d ctx alt;;
 
   (*  setrand/1  ___________________________________________________  *)
   DetPred_1(setrand,s)   xorshiftstate_63 := pl_get_UInt63 ~me s;;
@@ -81,17 +81,17 @@ module Lib__random : sig
                  else aux__random_maybe ~me f;;
 
   (*  random/1  ____________________________________________________  *)
-  NondetPred_1(random,f)  alt |> pl_unify_float (random_float ()) f cc;;
+  SemidetPred_1(random,f)  pl_unify_floatNU (random_float ()) f ctx alt;;
 
   (*  random/3  ____________________________________________________  *)
-  NondetPred_3(random,lo,hi,x)        (* this isn't a HQ generator... *)
+  SemidetPred_3(random,lo,hi,x)        (* this isn't a HQ generator... *)
     let  (lo,hi) = (pl_get_Z ~me lo,pl_get_Z ~me hi) in
     let  diff = Z.sub hi lo in
     if   Z.sign diff <= 0
-    then alt |> plFail
+    then false
     else let f_diff = Z.to_float diff in
          let z = Z.(add lo (of_float (f_diff *. random_float ()))) in
-         alt |> pl_unify_integer z x cc;;
+         pl_unify_integerNU z x ctx alt;;
 
   (*  random_member/2  _____________________________________________  *)
   NondetPred_2(random_member,x,list)

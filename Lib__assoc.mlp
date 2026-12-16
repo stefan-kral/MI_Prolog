@@ -105,15 +105,15 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
 
   (*  assoc_height/2  _______________________________________________ *)
   (*  now O(1): the height is stored in the root node  *)
-  NondetPred_2(assoc_height,assoc,height)
+  SemidetPred_2(assoc_height,assoc,height)
     match a_height assoc with
-    | h             -> alt |> pl_unify_int63 h height cc
+    | h             -> pl_unify_int63NU h height ctx alt
     | exception exn -> handle_assoc_error ~me exn;;
 
   (*  assoc_size/2  _________________________________________________ *)
-  NondetPred_2(assoc_size,assoc,size)
+  SemidetPred_2(assoc_size,assoc,size)
     match a_size 0 assoc with
-    | n             -> alt |> pl_unify_int63 n size cc
+    | n             -> pl_unify_int63NU n size ctx alt
     | exception exn -> handle_assoc_error ~me exn;;
 
   (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  __________ *)
@@ -133,7 +133,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     alt |> aux__assoc_to_X ~me ~map:(fun _ v -> v) a xs cc;;
 
   (*  empty_assoc/1  ________________________________________________ *)
-  NondetPred_1(empty_assoc,x)   alt |> pl_unify_Nil x cc;;
+  SemidetPred_1(empty_assoc,x)   pl_unify_NilNU x ctx alt;;
 
   (*  gen_assoc/3, rev_gen_assoc/3  _________________________________ *)
   let aux__gen_assoc_3 ~me ~rev key assoc value cc alt =

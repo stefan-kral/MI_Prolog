@@ -75,9 +75,9 @@ end = struct
 
   (***)
 
-  NondetPred_0(entrail_test) (* for testing count/2 *)
+  SemidetPred_0(entrail_test) (* for testing count/2 *)
     entrail (fun () -> print_endline "untrailed!");
-    alt |> cc;;
+    true;;
 
   (***)
 
