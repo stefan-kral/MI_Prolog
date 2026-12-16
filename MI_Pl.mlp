@@ -13860,6 +13860,90 @@ end = struct
           end
         end);;
 
+  (* do_queue/1 natively: the loop of do_queue_q/1 (queue_next/4, then the
+     step) in OCaml.  The steps are the Prolog predicates of library(clpz)
+     (resolved once; the refs follow the JIT), called as the jitted
+     do_queue_/4 calls them: a new frame (cut barrier), wakeups flushed
+     before each step.  Q no queue of mutables: do_queue_pl/1; natives off
+     (fd_native/2): do_queue_q/1. *)
+  let dq_pred name ar = lazy (
+    match Modules.find "clpz" with
+    | Some m -> (match ModulePreds.find_opt m.preds (name, ar) with
+                 | Some (f, _, _, _) -> (m, f)
+                 | None -> failwith ("do_queue_n: clpz:" ^ name ^ " missing"))
+    | None -> failwith "do_queue_n: module clpz missing")
+  let dq_run_m  = dq_pred "run_mpropagator" 4
+  let dq_run    = dq_pred "run_propagator" 3
+  let dq_act    = dq_pred "activate_propagator" 2
+  let dq_goals  = dq_pred "maplist__call" 1
+  let dq_pl     = dq_pred "do_queue_pl" 1
+  let dq_q      = dq_pred "do_queue_q" 1
+  let dq_steps  = dq_pred "pp_steps" 2
+  let dq_spe    = dq_pred "spe_finish" 2
+  let dq_pneq_pl  = dq_pred "pneq_pl" 4
+  let dq_absd_pl  = dq_pred "absdiff_neq_pl" 5
+  let dq_xlyc_pl  = dq_pred "x_leq_y_plus_c_pl" 6
+  let dq_spe_pl   = dq_pred "scalar_product_eq_pl" 6
+
+  (* the propagators with a native implementation (above) run without the
+     detour over run_(m)propagator and their Prolog wrapper:
+     `Done, `Fail, `Steps r (finished by pp_steps/2), `Spe r (dsteps:
+     spe_finish/2), `Pl (pred, args) (fallback: the Prolog version, nothing
+     done), `Prolog (no native one: run_(m)propagator) *)
+  let dq_native ~m ctx alt (x : plTerm) (mprop : plTerm) (mstate : plTerm) q =
+    let r = plFreshVar () in
+    let ok = match x with
+      | `Compound2 ("pneq", a, b) when not m ->
+         Some (plSx__pneq__5 a b mstate q r ctx alt, dq_pneq_pl, [| a; b; mstate; q |])
+      | `CompoundN ("absdiff_neq", [| x; y; c |]) when not m ->
+         Some (plSx__absdiff_neq__6 x y c mstate q r ctx alt, dq_absd_pl, [| x; y; c; mstate; q |])
+      | `CompoundN ("x_leq_y_plus_c", [| xxm; yym; c |]) when m ->
+         Some (plSx__xlyc__6 xxm yym c mstate q r ctx alt, dq_xlyc_pl, [| xxm; yym; c; mprop; mstate; q |])
+      | `CompoundN ("scalar_product_eq", [| cs; vms; p |]) when m ->
+         Some (plSx__spe__7 cs vms p mprop mstate q r ctx alt, dq_spe_pl, [| cs; vms; p; mprop; mstate; q |])
+      | _ -> None in
+    match ok with
+    | None -> `Prolog
+    | Some (false, _, _) -> `Fail
+    | Some (true, pl, args) ->
+       match pl_deref r with
+       | `Atom "done" -> `Done
+       | `Atom "fallback" -> `Pl (pl, args)
+       | `CompoundN ("dsteps", _) as d -> `Spe (d :> plTerm)
+       | t -> `Steps t
+
+  NondetPred_1(do_queue_n,q)
+    let call pr args k alt =
+      let (m, f) = Lazy.force pr in
+      if not !limits_active || limits_check (ctx.depth + 1) then
+        alt |> !f args { source_module = m; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } k
+      else plFail alt in
+    if not !fd_native then call dq_q [| q |] cc alt
+    else begin
+      let rec loop alt =
+        if !pending_wakeups != [] && !wakeup_suppressed = 0 then flush_wakeups loop alt
+        else match queue_next ~alt q with
+          | None -> cc alt
+          | exception Tp_fallback -> call dq_pl [| q |] cc alt
+          | Some (k, x, p) ->
+             if k == qn_mprop || k == qn_prop then
+               (match p with
+                | `Compound2 (_, mprop, mstate) ->
+                   (match dq_native ~m:(k == qn_mprop) ctx alt x mprop mstate q with
+                    | `Done -> loop alt
+                    | `Fail -> plFail alt
+                    | `Steps r -> call dq_steps [| r; q |] loop alt
+                    | `Spe r -> call dq_spe [| r; q |] loop alt
+                    | `Pl (pl, args) -> call pl args loop alt
+                    | `Prolog ->
+                       if k == qn_mprop then call dq_run_m [| x; mprop; mstate; q |] loop alt
+                       else call dq_run [| x; mstate; q |] loop alt)
+                | _ -> call dq_act [| p; q |] loop alt)
+             else if k == qn_goals then call dq_goals [| x |] loop alt
+             else call dq_act [| x; q |] loop alt in
+      loop alt
+    end;;
+
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
        Bs = [b(SMin,SMax,DMin,EMin,CMin,CMax), ...]: the current bounds of

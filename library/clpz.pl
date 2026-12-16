@@ -4932,7 +4932,11 @@ maplist__call([G|Gs]) :-
 % goals, or the next propagator not dead (popped, its state set to free,
 % its stored propagator fetched) -- as do_queue_pl/1 and
 % activate_propagator/2 below.
-do_queue(Q) :-
+% [SK] do_queue/1 runs natively: library(xclpz) do_queue_n/1 is the loop
+% of do_queue_q/1 in OCaml, calling the same steps.
+do_queue(Q) :- do_queue_n(Q).
+
+do_queue_q(Q) :-
     (  queue_next(Q, Kind, X, P)
     -> do_queue_(Kind, X, P, Q)
     ;  true
@@ -4940,16 +4944,16 @@ do_queue(Q) :-
 
 do_queue_(goals, Goals, _, Q) :-
     maplist__call(Goals),
-    do_queue(Q).
+    do_queue_q(Q).
 do_queue_(mprop, Prop, propagatr(MProp,MState), Q) :-
     run_mpropagator(Prop, MProp, MState, Q),
-    do_queue(Q).
+    do_queue_q(Q).
 do_queue_(prop, Prop, propagatr(_,MState), Q) :-
     run_propagator(Prop, MState, Q),
-    do_queue(Q).
+    do_queue_q(Q).
 do_queue_(other, Propagator, _, Q) :-
     activate_propagator(Propagator, Q),
-    do_queue(Q).
+    do_queue_q(Q).
 do_queue_(fallback, _, _, Q) :-
     do_queue_pl(Q).
 
@@ -5947,6 +5951,10 @@ run_mpropagator(scalar_product_eq(Cs0,VMs0,P0), MProp, MState, Q) :-
     -> pp_pre(Pre, Q), spe_ds(Ds, Cs, VMs), remove_dist_upper_lower_q(Cs, VMs, D12, Q)
     ;  scalar_product_eq_pl(Cs0, VMs0, P0, MProp, MState, Q)
     ).
+
+% the dsteps result of spe_/7 (scalar_product_eq), for do_queue_n/1
+spe_finish(dsteps(Pre, Ds, D12), Q) :-
+    pp_pre(Pre, Q), spe_ds(Ds, Cs, VMs), remove_dist_upper_lower_q(Cs, VMs, D12, Q).
 
 spe_ds([], [], []).
 spe_ds([d(C,VM)|Ds], [C|Cs], [VM|VMs]) :- spe_ds(Ds, Cs, VMs).
