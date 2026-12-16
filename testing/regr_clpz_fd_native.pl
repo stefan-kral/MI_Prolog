@@ -28,3 +28,25 @@ rfn_all(R) :-
 
 :- rfn_all(R1), clpz:fd_native(Old, false), rfn_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [A|_], length(A, 4).
+
+% arithmetic propagators native (neq_num_q_/4, pneq_/5, absdiff_neq_/6,
+% xlyc_/6, spe_/7): same residual domains as in Prolog, also for
+% infinite bounds (X #\= Y on two unconstrained variables failed once).
+rfn_ar(G, Vs, R) :-
+    (   call(G) -> maplist(fd_dom, Vs, R) ; R = fail ).
+rfn_ar_cases([
+    t((X #\= Y), [X,Y]),
+    t((A #= abs(X), X #\= A), [A,X]),
+    t((X #\= A, A #>= 0), [X,A]),
+    t((X #\= A, X in 0..3, A in 0..3), [X,A]),
+    t((X #\= Y + 0), [X,Y]),
+    t((X + Y #= 5, X #\= Y), [X,Y]),
+    t((X in 0..9, Y in 0..9, abs(X-Y) #\= 3, X #= 4), [X,Y]),
+    t((X in 0..20, Y in 3..8, X #=< Y + 2), [X,Y]),
+    t((X #=< Y + 2, Y #< 5), [X,Y]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, 3*X + 2*Y - Z #= 11, X #>= 3), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, 2*X + 4*Y #= 7), [X,Y])
+]).
+rfn_ar_all(Rs) :- rfn_ar_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
+:- rfn_ar_all(R1), clpz:fd_native(Old, false), rfn_ar_all(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [[_,_]|_].

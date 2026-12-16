@@ -3571,7 +3571,12 @@ neq_num(X, N) :-
 %    ;  X =\= N
 %    ).
 
+% [SK] natively: neq_num_q_/4 (library(xclpz)); neq_num_q_pl/3 for the rest
 neq_num_q(X, N, Q) :-
+    neq_num_q_(X, N, Q, R),
+    (  R == fallback -> neq_num_q_pl(X, N, Q) ; pp_steps(R, Q) ).
+
+neq_num_q_pl(X, N, Q) :-
 %    (  fd_get(X,XD,XPs)
 %    -> domain_remove(XD, N, XD1),
 %       fd_put(X, XD1, XPs, Q)
@@ -5476,11 +5481,20 @@ run_propagator(pserial(Ss,Ds,_), MState, Q) :-
     ).
 
 pp_pre(none, _).
+pp_pre(trig_all(Ps), Q) :- trigger_props(Ps, Q).
 pp_pre(trig_xdom(X,Ps,XD0,XD), Q) :- trigger_props_xdom(Ps, X, XD0, XD, Q).
 pp_pre(trig_dom(X,Ps,D0,D), Q) :- trigger_props(Ps, X, D0, D, Q).
 
 pp_puts([], _).
-pp_puts([p(X,Dom,Ps)|Puts], Q) :- fd_put_q(X, Dom, Ps, Q), pp_puts(Puts, Q).
+pp_puts([P|Puts], Q) :- pp_put(P, Q), pp_puts(Puts, Q).
+
+pp_put(p(X,Dom,Ps), Q) :- fd_put_q(X, Dom, Ps, Q).
+pp_put(n(X,N), Q) :- neq_num_q(X, N, Q).
+
+% the result of a native propagator run (library(xclpz)): done, or
+% steps(Pre, Puts) still to do here
+pp_steps(done, _).
+pp_steps(steps(Pre, Puts), Q) :- pp_pre(Pre, Q), pp_puts(Puts, Q).
 
 pserial_pl(Ss, Ds, MState, Q) :-
     maplist(tuple_position_domain, Ss, Doms),
@@ -5502,7 +5516,14 @@ run_propagator(pserialized(S_I,D_I,S_J,D_J,_), MState, Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % X #\= Y
+% [SK] pneq, absdiff_neq, x_leq_y_plus_c and scalar_product_eq (general
+% case) run natively: library(xclpz) pneq_/5, absdiff_neq_/6, xlyc_/6,
+% spe_/7; the Prolog versions (*_pl) for the rest
 run_propagator(pneq(A,B), MState, Q) :-
+    pneq_(A, B, MState, Q, R),
+    (  R == fallback -> pneq_pl(A, B, MState, Q) ; pp_steps(R, Q) ).
+
+pneq_pl(A, B, MState, Q) :-
     (  nonvar(A)
     -> (  nonvar(B)
        -> A =\= B
@@ -5556,6 +5577,10 @@ run_propagator(pabs(X,Y), MState, Q) :-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % abs(X-Y) #\= C
 run_propagator(absdiff_neq(X,Y,C), MState, Q) :-
+    absdiff_neq_(X, Y, C, MState, Q, R),
+    (  R == fallback -> absdiff_neq_pl(X, Y, C, MState, Q) ; pp_steps(R, Q) ).
+
+absdiff_neq_pl(X, Y, C, MState, Q) :-
     (  C < 0
     -> kill(MState)
     ;  nonvar(X)
@@ -5611,7 +5636,11 @@ run_propagator(x_neq_y_plus_z(X,Y,Z), MState, Q) :-
     ).
 
 % X #=< Y + C
-run_mpropagator(x_leq_y_plus_c(X-Xm,Y-Ym,C), _MProp, MState, Q) :-
+run_mpropagator(x_leq_y_plus_c(XXm,YYm,C), MProp, MState, Q) :-
+    xlyc_(XXm, YYm, C, MState, Q, R),
+    (  R == fallback -> x_leq_y_plus_c_pl(XXm, YYm, C, MProp, MState, Q) ; pp_steps(R, Q) ).
+
+x_leq_y_plus_c_pl(X-Xm, Y-Ym, C, _MProp, MState, Q) :-
 %    write(run_mpropagator(x_leq_y_plus_c(X,Y,C))),nl,
     (  X == Y
     -> %write(0),
@@ -5912,6 +5941,17 @@ remove_dist_upper_lower_q([C|Cs], [V-M|VMs], D12, Q) :-
     remove_dist_upper_lower_q(Cs, VMs, D12, Q).
 
 run_mpropagator(scalar_product_eq(Cs0,VMs0,P0), MProp, MState, Q) :-
+    spe_(Cs0, VMs0, P0, MProp, MState, Q, R),
+    (  R == done -> true
+    ;  R = dsteps(Pre, Ds, D12)
+    -> pp_pre(Pre, Q), spe_ds(Ds, Cs, VMs), remove_dist_upper_lower_q(Cs, VMs, D12, Q)
+    ;  scalar_product_eq_pl(Cs0, VMs0, P0, MProp, MState, Q)
+    ).
+
+spe_ds([], [], []).
+spe_ds([d(C,VM)|Ds], [C|Cs], [VM|VMs]) :- spe_ds(Ds, Cs, VMs).
+
+scalar_product_eq_pl(Cs0, VMs0, P0, MProp, MState, Q) :-
     coeffs_variables_const_vm(Cs0, VMs0, Cs-VMs, I),      % library(xclpz)
     P is P0 - I,
     (   VMs = [] -> P =:= 0, kill(MState)

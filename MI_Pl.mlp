@@ -13180,6 +13180,10 @@ end = struct
           end
         end);;
 
+  (* the results of the domain functions, dereferenced (a bound may be a
+     bound variable) -- plTerm_NULL stays *)
+  let [@inline] pd (t : plTerm) : plTerm = if t == plTerm_NULL then t else pl_deref t
+
   (* ---- fd_get/3, put_terminating/4 of library(clpz), natively -----------
      A variable's clpz attribute is a mutable holding t(LRS, Dom-Sup, Ps, Q):
      LRS is `.' (bounded) or Left-Right-Spread, Sup the cached supremum (a
@@ -13230,13 +13234,13 @@ end = struct
     let qs = tp_queue q and (_, bs, os) = tp_props ps in
     tp_list qs alt os;
     if not (tp_is_nil bs) then begin
-      let i0 = fn__xdomain_infimum_2_io ~me xd0 ctx alt in
-      let i  = fn__xdomain_infimum_2_io ~me xd ctx alt in
+      let i0 = (pd (fn__xdomain_infimum_2_io ~me xd0 ctx alt)) in
+      let i  = (pd (fn__xdomain_infimum_2_io ~me xd ctx alt)) in
       if i0 == plTerm_NULL || i == plTerm_NULL then raise Tp_fallback;
       if not (plIdenticalTo i i0) then tp_list qs alt bs
       else begin
-        let s0 = fn__xdomain_supremum_2_io ~me xd0 ctx alt in
-        let s  = fn__xdomain_supremum_2_io ~me xd ctx alt in
+        let s0 = (pd (fn__xdomain_supremum_2_io ~me xd0 ctx alt)) in
+        let s  = (pd (fn__xdomain_supremum_2_io ~me xd ctx alt)) in
         if s0 == plTerm_NULL || s == plTerm_NULL then raise Tp_fallback;
         if not (plIdenticalTo s s0) then tp_list qs alt bs
       end
@@ -13245,12 +13249,12 @@ end = struct
     let qs = tp_queue q and (_, bs, os) = tp_props ps in
     tp_list qs alt os;
     if not (tp_is_nil bs) then begin
-      let i0 = fn__domain_infimum_2_io ~me d0 ctx alt in
-      let i  = if i0 == plTerm_NULL then plTerm_NULL else fn__domain_infimum_2_io ~me d ctx alt in
+      let i0 = (pd (fn__domain_infimum_2_io ~me d0 ctx alt)) in
+      let i  = if i0 == plTerm_NULL then plTerm_NULL else (pd (fn__domain_infimum_2_io ~me d ctx alt)) in
       if i != plTerm_NULL && not (plIdenticalTo i i0) then tp_list qs alt bs
       else begin
-        let s0 = fn__domain_supremum_2_io ~me d0 ctx alt in
-        let s  = if s0 == plTerm_NULL then plTerm_NULL else fn__domain_supremum_2_io ~me d ctx alt in
+        let s0 = (pd (fn__domain_supremum_2_io ~me d0 ctx alt)) in
+        let s  = if s0 == plTerm_NULL then plTerm_NULL else (pd (fn__domain_supremum_2_io ~me d ctx alt)) in
         if not (s != plTerm_NULL && plIdenticalTo s s0) then tp_list qs alt bs
       end
     end
@@ -13278,7 +13282,7 @@ end = struct
     match dom with
     | `Nil () -> None
     | _ ->
-    let f = fn__domain_singleton_2_io ~me dom ctx alt in
+    let f = (pd (fn__domain_singleton_2_io ~me dom ctx alt)) in
     if f != plTerm_NULL then Some (pl_compound1 "assign" f)
     else match pl_deref x with
     | #is_var as xv ->
@@ -13296,7 +13300,7 @@ end = struct
                     let dot = (match lrs with `Atom "." -> true | _ -> false) in
                     let (inf, sup) =
                       if dot then (plTerm_NULL, plTerm_NULL)
-                      else (fn__domain_infimum_2_io ~me dom ctx alt, fn__domain_supremum_2_io ~me dom ctx alt) in
+                      else ((pd (fn__domain_infimum_2_io ~me dom ctx alt)), (pd (fn__domain_supremum_2_io ~me dom ctx alt))) in
                     if (not dot) && (inf == plTerm_NULL || sup == plTerm_NULL) then raise Dom_fail;
                     let bounded = dot || (match inf, sup with `Int _, `Int _ -> true | _ -> false) in
                     if bounded then begin
@@ -13310,8 +13314,8 @@ end = struct
                                              | `Pair(l, rr) -> (pl_deref l, pl_deref rr, pl_deref sp)
                                              | _ -> raise Dom_fail)
                         | _ -> raise Dom_fail) in
-                      let oldinf = fn__domain_infimum_2_io ~me olddom ctx alt in
-                      let oldsup = fn__xdomain_supremum_2_io ~me olddom0 ctx alt in
+                      let oldinf = (pd (fn__domain_infimum_2_io ~me olddom ctx alt)) in
+                      let oldsup = (pd (fn__xdomain_supremum_2_io ~me olddom0 ctx alt)) in
                       if oldinf == plTerm_NULL || oldsup == plTerm_NULL then raise Dom_fail;
                       let leftp  = if plIdenticalTo inf oldinf then left  else pt_yes in
                       let rightp = if plIdenticalTo sup oldsup then right else pt_yes in
@@ -13371,14 +13375,59 @@ end = struct
 
   (* put Dom on X (fd_put_q/4): `Ok; `Stop (nothing done: Prolog does this
      put); `Pre p (done, but the triggering p is left); `Fail *)
+  (* unsafe_assign_value_q(X, F, Ps, Q): X loses its clpz attribute, is
+     bound to F, then all its propagators are triggered *)
+  let pt_assign ~me ctx alt (x : plTerm) (f : plTerm) ps q =
+    match pl_deref x with
+    | `AV a as xv ->
+       (match Lazy.force clpz_attr_index with
+        | None -> `Stop
+        | Some ix ->
+           if Stdlib.List.mem_assoc ix a.a_atts then begin
+             let ts = !plOnlyTrailLT and ts0 = a.a_time in
+             if ts0 != ts then begin
+               let old_atts = a.a_atts in
+               entrail (fun () -> a.a_atts <- old_atts; a.a_time <- ts0);
+               a.a_time <- ts
+             end;
+             a.a_atts <- Stdlib.List.filter (fun (i, _) -> i <> ix) a.a_atts
+           end;
+           if not (pl_unify (xv :> plTerm) f ctx alt) then `Fail
+           else (try let qs = tp_queue q and (gs, bs, os) = tp_props ps in
+                     tp_list qs alt os; tp_list qs alt bs; tp_list qs alt gs; `Ok
+                 with Tp_fallback -> `Pre (pl_compound1 "trig_all" ps)))
+    | #is_var -> `Stop
+    | `Int z -> (match pl_deref f with `Int w when Z.equal z w -> `Ok | `Int _ -> `Fail | _ -> `Stop)
+    | _ -> `Stop
+
   let pp_put ~me ctx alt x dom ps q =
     match put_terminating ~me ctx alt x dom ps q with
     | None -> `Fail
     | Some (`Atom "ok") -> `Ok
     | Some (`Compound2("trig_xdom", xd0, xd)) -> `Pre (pl_callable "trig_xdom" [| x; ps; xd0; xd |])
     | Some (`Compound2("trig_dom", d0, d)) -> `Pre (pl_callable "trig_dom" [| x; ps; d0; d |])
+    | Some (`Compound1("assign", f)) -> pt_assign ~me ctx alt x f ps q
     | Some _ -> `Stop
     | exception Dom_fail -> `Stop
+
+  (* the effects of a native propagator run that the Prolog wrapper still
+     has to do: a triggering (Pre) of the last put done, then the puts not
+     done (fd_put_q/4), in order.  After the first put not done natively, or
+     with a triggering left over, the rest goes to Prolog: the order of the
+     effects stays that of the Prolog version. *)
+  type eff = { mutable e_pre : plTerm; mutable e_puts : plTerm list; mutable e_stop : bool }
+  let eff_new () = { e_pre = pp_none; e_puts = []; e_stop = false }
+  let eff_put ~me ctx alt e x dom ps q : bool =
+    let later () = e.e_puts <- pl_callable "p" [| x; dom; ps |] :: e.e_puts in
+    if e.e_stop then (later (); true)
+    else match pp_put ~me ctx alt x dom ps q with
+      | `Fail -> false
+      | `Ok -> true
+      | `Pre p -> e.e_pre <- p; e.e_stop <- true; true
+      | `Stop -> e.e_stop <- true; later (); true
+  let eff_result e : plTerm =
+    if not e.e_stop then pp_done
+    else pl_compound2 "steps" e.e_pre (ls_list (Stdlib.List.rev e.e_puts))
 
   (* tuple_put_domains(Ts, Ds, Q) natively: Some rest(Pre, Ts', Ds') to be
      finished by Prolog, or `Done; None: failure *)
@@ -13514,6 +13563,214 @@ end = struct
     | `Fail -> false
     | exception Dom_fail -> false
     | exception Pp_fallback -> fd_out res pt_fallback ctx alt;;
+
+  (* ---- arithmetic propagators natively ---------------------------------
+     Wrappers in clpz.pl: R = done | steps(Pre, Puts) (see eff above) |
+     fallback (nothing done: the Prolog version runs).  Fail where the
+     propagator fails. *)
+  let ar_int (t : plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Pp_fallback
+  let ar_result ctx alt res (r : [`Done of plTerm | `Fail]) =
+    match r with `Done t -> fd_out res t ctx alt | `Fail -> false
+  let ar_run ~me ctx alt res f =
+    if not !fd_native then fd_out res pt_fallback ctx alt else
+    match f () with
+    | r -> ar_result ctx alt res r
+    | exception Pp_fallback -> fd_out res pt_fallback ctx alt
+    | exception Dom_fail -> false
+
+  (* neq_num_q(X, N, Q): N removed from X's domain *)
+  let ar_neq_num ~me ctx alt e (x : plTerm) (n : plTerm) q : bool =
+    if e.e_stop then (e.e_puts <- pl_compound2 "n" x n :: e.e_puts; true) else
+    match pl_deref x with
+    | #is_var as xv ->
+       let (xd, xps) = pp_dom_ps (xv :> plTerm) in
+       let xd1 = fn__domain_removeX_3_iio ~me xd n ctx alt in
+       xd1 == plTerm_NULL || eff_put ~me ctx alt e (xv :> plTerm) xd1 xps q
+    | `Int z -> not (Z.equal z (ar_int n))
+    | _ -> raise Pp_fallback
+
+  SemidetPred_4(neq_num_q_,x,n,q,res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        if ar_neq_num ~me ctx alt e x n q then `Done (eff_result e) else `Fail);;
+
+  (* pneq(A, B) *)
+  SemidetPred_N(pneq_,5,a b mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        match pl_deref a, pl_deref b with
+        | `Int x, `Int y -> pp_kill mstate alt; if Z.equal x y then `Fail else `Done pp_done
+        | (`Int _ as n), (#is_var as v) | (#is_var as v), (`Int _ as n) ->
+           (* Prolog: the put (if the domain changes), then kill *)
+           let (vd, vps) = pp_dom_ps (v :> plTerm) in
+           let vd1 = fn__domain_removeX_3_iio ~me vd n ctx alt in
+           if vd1 != plTerm_NULL && not (eff_put ~me ctx alt e (v :> plTerm) vd1 vps q) then `Fail
+           else (pp_kill mstate alt; `Done (eff_result e))
+        | (#is_var as va), (#is_var as vb) ->
+           if va == vb then raise Pp_fallback;
+           let (ad, _) = pp_dom_ps (va :> plTerm) and (bd, _) = pp_dom_ps (vb :> plTerm) in
+           let ai = (pd (fn__domain_infimum_2_io ~me ad ctx alt)) and as_ = (pd (fn__domain_supremum_2_io ~me ad ctx alt)) in
+           let bi = (pd (fn__domain_infimum_2_io ~me bd ctx alt)) and bs = (pd (fn__domain_supremum_2_io ~me bd ctx alt)) in
+           if ai == plTerm_NULL || as_ == plTerm_NULL || bi == plTerm_NULL || bs == plTerm_NULL then raise Pp_fallback;
+           if bcmp as_ bi < 0 || bcmp ai bs > 0 then pp_kill mstate alt;
+           `Done pp_done
+        | _ -> raise Pp_fallback);;
+
+  (* absdiff_neq(X, Y, C): abs(X - Y) =\= C *)
+  SemidetPred_N(absdiff_neq_,6,x y c mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let c = ar_int c in
+        if Z.sign c < 0 then (pp_kill mstate alt; `Done pp_done)
+        else match pl_deref x, pl_deref y with
+          | `Int a, `Int b -> pp_kill mstate alt;
+                              if Z.equal (Z.abs (Z.sub a b)) c then `Fail else `Done pp_done
+          | `Int a, (#is_var as v) | (#is_var as v), `Int a ->
+             (* X bound: Y =\= X - C, Y =\= C + X; Y bound: X =\= C + Y, X =\= Y - C *)
+             let xbound = (match pl_deref x with `Int _ -> true | _ -> false) in
+             let (n1, n2) = if xbound then (Z.sub a c, Z.add c a) else (Z.add c a, Z.sub a c) in
+             pp_kill mstate alt;
+             if ar_neq_num ~me ctx alt e (v :> plTerm) (`Int n1) q
+                && ar_neq_num ~me ctx alt e (v :> plTerm) (`Int n2) q
+             then `Done (eff_result e) else `Fail
+          | #is_var, #is_var -> `Done pp_done
+          | _ -> raise Pp_fallback);;
+
+  (* x_leq_y_plus_c(X-Xm, Y-Ym, C): X =< Y + C *)
+  SemidetPred_N(xlyc_,6,xxm yym c mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let (x, y) = (match pl_deref xxm, pl_deref yym with
+                      | `Pair(x, _), `Pair(y, _) -> (pl_deref x, pl_deref y)
+                      | _ -> raise Pp_fallback) in
+        let c = ar_int c in
+        match x, y with
+        | _ when x == y -> if Z.sign c >= 0 then (pp_kill mstate alt; `Done pp_done) else `Fail
+        | `Int a, `Int b -> pp_kill mstate alt; if Z.leq a (Z.add b c) then `Done pp_done else `Fail
+        | `Int a, (#is_var as yv) ->
+           pp_kill mstate alt;
+           let (yd, yps) = pp_dom_ps (yv :> plTerm) in
+           let yd1 = fn__domain_remove_smaller_than_3_iio ~me yd (`Int (Z.sub a c)) ctx alt in
+           if yd1 == plTerm_NULL then raise Pp_fallback;
+           if eff_put ~me ctx alt e (yv :> plTerm) yd1 yps q then `Done (eff_result e) else `Fail
+        | (#is_var as xv), `Int b ->
+           pp_kill mstate alt;
+           let (xd, xps) = pp_dom_ps (xv :> plTerm) in
+           let xd1 = fn__domain_remove_greater_than_3_iio ~me xd (`Int (Z.add b c)) ctx alt in
+           if xd1 == plTerm_NULL then raise Pp_fallback;
+           if eff_put ~me ctx alt e (xv :> plTerm) xd1 xps q then `Done (eff_result e) else `Fail
+        | (#is_var as xv), (#is_var as yv) ->
+           (* the attributes as read on entry (Xats, Yats of the Prolog version) *)
+           let ats v = (match fd_mutable (v :> plTerm) with
+                        | Some r -> (match pl_deref r.m_dat with
+                                     | `CompoundN("t", [| _; xdom; ps; _ |]) ->
+                                        (match pl_deref xdom with
+                                         | `Pair(d, _) as xd -> (xd, pl_deref d, ps)
+                                         | _ -> raise Pp_fallback)
+                                     | _ -> raise Pp_fallback)
+                        | None -> raise Pp_fallback) in
+           let (yxdom, yd, yps) = ats yv and (xxdom, xd, xps) = ats xv in
+           let changed = ref false in
+           let ysup = (pd (fn__xdomain_supremum_2_io ~me yxdom ctx alt)) in
+           let xd1 = (match ysup with
+                      | `Int ys ->
+                         let r = fn__domain_remove_greater_thanX_3_iio ~me xd (`Int (Z.add ys c)) ctx alt in
+                         if r == plTerm_NULL then xd
+                         else if eff_put ~me ctx alt e (xv :> plTerm) r xps q then (changed := true; r)
+                         else raise Dom_fail
+                      | _ -> xd) in
+           let xinf = (pd (fn__xdomain_infimum_2_io ~me xxdom ctx alt)) in
+           (match xinf with
+            | `Int xi ->
+               let yd2 = (let r = fn__domain_remove_smaller_thanX_3_iio ~me yd (`Int (Z.sub xi c)) ctx alt in
+                          if r == plTerm_NULL then yd
+                          else if eff_put ~me ctx alt e (yv :> plTerm) r yps q then (changed := true; r)
+                          else raise Dom_fail) in
+               if !changed then begin
+                 match (pd (fn__domain_infimum_2_io ~me yd2 ctx alt)), (pd (fn__domain_supremum_2_io ~me xd1 ctx alt)) with
+                 | `Int yi, `Int xs when Z.leq xs (Z.add yi c) -> pp_kill mstate alt
+                 | _ -> ()
+               end
+            | _ -> ());
+           `Done (eff_result e)
+        | _ -> raise Pp_fallback);;
+
+  (* scalar_product_eq(Cs, VMs, P), the general case (at least two
+     variables, no special +-1 pattern, all bounds finite) *)
+  SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let cs = ls_items ~me cs0 and vms = ls_items ~me vms0 in
+        (* coeffs_variables_const_vm *)
+        let rec cvc cs vms acc_c acc_v sum all_free =
+          match cs, vms with
+          | [], [] -> (Stdlib.List.rev acc_c, Stdlib.List.rev acc_v, sum, all_free)
+          | c :: cs', vm :: vms' ->
+             (match pl_deref vm with
+              | `Pair(v, _) ->
+                 (match pl_deref v with
+                  | #is_var -> cvc cs' vms' (c :: acc_c) (vm :: acc_v) sum all_free
+                  | `Int x -> cvc cs' vms' acc_c acc_v (Z.add sum (Z.mul (ar_int c) x)) false
+                  | _ -> raise Pp_fallback)
+              | _ -> raise Pp_fallback)
+          | _ -> raise Pp_fallback in
+        let (cs1, vms1, i, all_free) = cvc cs vms [] [] Z.zero true in
+        let p = Z.sub (ar_int p0) i in
+        let czs = Stdlib.List.map ar_int cs1 in
+        let pm1 z = Z.equal (Z.abs z) Z.one in
+        (match czs with
+         | [] | [_] -> raise Pp_fallback
+         | [a; b] when pm1 a && pm1 b -> raise Pp_fallback
+         | [a; b; cc] when Z.sign p = 0 && pm1 a && pm1 b && pm1 cc
+                           && Stdlib.List.length (Stdlib.List.filter (fun z -> Z.sign z < 0) czs) = 1
+                           && not (Z.sign a > 0 && Z.sign b > 0 && Z.sign cc > 0) -> raise Pp_fallback
+         | _ -> ());
+        (* sum_finite_domains_vm *)
+        let inf = ref Z.zero and sup = ref Z.zero in
+        Stdlib.List.iter2 (fun cz vm ->
+            let m = (match pl_deref vm with `Pair(_, m) -> m | _ -> raise Pp_fallback) in
+            let xdom = ls_xdom m in
+            let i1 = ls_inf ~me xdom and s1 = ls_sup ~me xdom in
+            if i1 == plTerm_NULL || s1 == plTerm_NULL then raise Pp_fallback;
+            let (lo, hi) = if Z.sign cz < 0 then (s1, i1) else (i1, s1) in
+            (match lo with `Int n -> inf := Z.add !inf (Z.mul cz n) | _ -> raise Pp_fallback);
+            (match hi with `Int n -> sup := Z.add !sup (Z.mul cz n) | _ -> raise Pp_fallback))
+          czs vms1;
+        if Z.gt !inf p || Z.lt !sup p then `Fail else begin
+          let d1 = Z.sub p !inf and d2 = Z.sub !sup p in
+          (* remove_dist_upper_lower_q *)
+          let ok = Stdlib.List.for_all2 (fun cz vm ->
+              let (v, m) = (match pl_deref vm with `Pair(v, m) -> (v, m) | _ -> raise Pp_fallback) in
+              if e.e_stop then begin
+                e.e_puts <- pl_callable "d" [| `Int cz; vm |] :: e.e_puts; true
+              end else
+              match ls_dist ~me cz m d1 d2 with
+              | `Atom "none" -> true
+              | `Pair(dom2, _) ->
+                 let vps = (match pl_deref m with
+                            | `Mut r -> (match pl_deref r.m_dat with
+                                         | `CompoundN("t", [| _; _; ps; _ |]) -> ps
+                                         | _ -> raise Pp_fallback)
+                            | _ -> raise Pp_fallback) in
+                 (match pp_put ~me ctx alt v (pl_deref dom2) vps q with
+                  | `Fail -> false
+                  | `Ok -> true
+                  | `Pre pr -> e.e_pre <- pr; e.e_stop <- true; true
+                  | `Stop -> e.e_stop <- true;
+                             e.e_puts <- pl_callable "d" [| `Int cz; vm |] :: e.e_puts; true)
+              | _ -> raise Pp_fallback) czs vms1 in
+          if not ok then `Fail else begin
+            if not (Z.equal i Z.zero) then
+              (match pl_deref mprop with
+               | `Mut mp -> tp_update mp (pl_callable "scalar_product_eq"
+                                            [| ls_list cs1; ls_list vms1; `Int p |]) alt
+               | _ -> raise Pp_fallback);
+            ignore all_free;
+            `Done (if e.e_stop
+                   then pl_callable "dsteps" [| e.e_pre; ls_list (Stdlib.List.rev e.e_puts); `Pair(`Int d1, `Int d2) |]
+                   else pp_done)
+          end
+        end);;
 
   (* ---- cumulative/2: time-table filtering ---------------------------------
      cumulative_tt(+Bs, +LMin-LMax, -Us-NLMin):
