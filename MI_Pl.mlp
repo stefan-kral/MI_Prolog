@@ -3563,21 +3563,23 @@ let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
 (* pl_bind_var and plUnify_PlainVar_with_atomic_or_AttVar / plUnify_AttVar_with_atomic__only_blocked
    are VERY similar! *)
 (* no occurs check is done here. *)
-let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:pl_alt) =
-  let other = (other :> plTerm) in
-  match var_term with
-  | `V _ as v -> pl_maybe_entrail_PlainVar v;
-                 pl_overwrite_var v other;
-                 alt |> cc
-  | `AV _ as x -> if pl_verify_attributes_sd x other unify_ctx0 alt then cc alt else plFail alt;;
-
-let [@inline] pl_bind_var_to_varfreeNU (var_term:is_var) other ctx (alt:pl_alt) =
+(* The NU ("no continuation") form is THE implementation: it returns
+   whether it bound.  Bindings are trailed, so after `false` the caller's
+   plFail undoes them.  The CPS form is a wrapper over it.  ctx is unused:
+   binding an attributed variable verifies with unify_ctx0. *)
+let [@inline] pl_bind_var_to_varfreeNU (var_term:is_var) other (_:pl_context) (alt:pl_alt) =
   let other = (other :> plTerm) in
   match var_term with
   | `V _ as v -> pl_maybe_entrail_PlainVar v;
                  pl_overwrite_var v other;
                  true
   | `AV _ as x -> pl_verify_attributes_sd x other unify_ctx0 alt;;
+
+(* the CPS form of a NU result *)
+let [@inline always] plCPS_of_NU b (cc:pl_cont) (alt:pl_alt) = if b then cc alt else plFail alt;;
+
+let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:pl_alt) =
+  plCPS_of_NU (pl_bind_var_to_varfreeNU var_term other unify_ctx0 alt) cc alt;;
 
 (***)
 
@@ -5782,17 +5784,15 @@ let pl_varterm_not_occurs_in =
 
 (***)
 
-let [@inline always] pl0_unify_byte (i:int) t cc alt =
+(* unifying a dereferenced term t with an atomic value: pl0_unify_xxxNU is
+   the implementation (returns a bool, see pl_bind_var_to_varfreeNU),
+   pl0_unify_xxx its CPS wrapper.  pl_unify_xxx(NU): the same, t not yet
+   dereferenced (below). *)
+let [@inline always] pl0_unify_byteNU (i:int) t ctx alt =
   match (t :> plTerm) with
-  | #is_var    as v -> alt |> pl_bind_var_to_varfree v (unsafe__plInt i) cc
-  | `Int z          -> alt |> plSucceedIf (z == Z.of_int i) cc
-  | #no_integer_var -> alt |> plFail;;
-
-let [@inline always] pl0_unify_int63 (i:int) t cc alt =
-  match (t :> plTerm) with
-  | `Int z          -> alt |> plSucceedIf (z == Z.of_int i)      cc
-  | #is_var    as v -> alt |> pl_bind_var_to_varfree v (plInt i) cc
-  | #no_integer_var -> alt |> plFail;;
+  | #is_var    as v -> pl_bind_var_to_varfreeNU v (unsafe__plInt i) ctx alt
+  | `Int z          -> z == Z.of_int i
+  | #no_integer_var -> false;;
 
 let [@inline always] pl0_unify_int63NU (i:int) t ctx alt =
   match (t :> plTerm) with
@@ -5800,25 +5800,13 @@ let [@inline always] pl0_unify_int63NU (i:int) t ctx alt =
   | #is_var    as v -> pl_bind_var_to_varfreeNU v (plInt i) ctx alt
   | #no_integer_var -> false;;
 
-
-let pl0_unify_floatNU (f:float) t ctx alt =
+let [@inline always] pl0_unify_floatNU (f:float) t ctx alt =
   match (t :> plTerm) with
   | #no_float_var -> false
   | `Float g      -> Float.equal f g
   | #is_var  as v -> pl_bind_var_to_varfreeNU v (`Float f) ctx alt;;
 
-
-
-let [@inline always] pl0_unify_int0 t cc alt = alt |> pl0_unify_byte 0 t cc;;
-
-let [@inline always] pl0_unify_integer z t cc alt =
-  let  t = (t :> plTerm) in
-  if   z |> z_fits_int
-  then alt |> pl0_unify_int63 (unsafe__int_of_z z) t cc
-  else match (t :> plTerm) with
-       | #no_integer_var -> alt |> plFail
-       | `Int i          -> alt |> plSucceedIf (z |> Z.equal i) cc
-       | #is_var    as v -> alt |> pl_bind_var_to_varfree v (z |> plInt_of_z) cc;;
+let [@inline always] pl0_unify_int0NU t ctx alt = pl0_unify_byteNU 0 t ctx alt;;
 
 let [@inline always] pl0_unify_integerNU z t ctx alt =
   let  t = (t :> plTerm) in
@@ -5829,9 +5817,21 @@ let [@inline always] pl0_unify_integerNU z t ctx alt =
        | `Int i          -> Z.equal i z
        | #is_var    as v -> pl_bind_var_to_varfreeNU v (plInt_of_z z) ctx alt;;
 
+let [@inline always] pl0_unify_integer_termNU (s:is_integer) t ctx alt =
+  pl0_unify_integerNU (let `Int z = s in z) t ctx alt;;
 
+let [@inline always] pl0_unify_byte (i:int) t cc alt =
+  plCPS_of_NU (pl0_unify_byteNU i t unify_ctx0 alt) cc alt;;
+let [@inline always] pl0_unify_int63 (i:int) t cc alt =
+  plCPS_of_NU (pl0_unify_int63NU i t unify_ctx0 alt) cc alt;;
+let [@inline always] pl0_unify_float (f:float) t cc alt =
+  plCPS_of_NU (pl0_unify_floatNU f t unify_ctx0 alt) cc alt;;
+let [@inline always] pl0_unify_int0 t cc alt =
+  plCPS_of_NU (pl0_unify_int0NU t unify_ctx0 alt) cc alt;;
+let [@inline always] pl0_unify_integer z t cc alt =
+  plCPS_of_NU (pl0_unify_integerNU z t unify_ctx0 alt) cc alt;;
 let [@inline always] pl0_unify_integer_term (s:is_integer) t cc alt =
-  alt |> pl0_unify_integer (let `Int z = s in z) t cc;;
+  plCPS_of_NU (pl0_unify_integer_termNU s t unify_ctx0 alt) cc alt;;
 
 let [@inline always] plUnify_PlainVar_with_atomic_or_AttVar p q cc alt =
   pl_maybe_entrail_PlainVar(p);
@@ -6103,37 +6103,41 @@ let plUnifyN_generic ~occ_chk xys cc alt =
 
 let plUnifyN pairs cc alt = plUnifyN_generic ~occ_chk:OC_Error pairs cc alt    [@@inline];;
 
-let pl0_unify_number (n:is_number) x cc alt =
+(* see pl0_unify_byteNU above: NU implementation, CPS wrapper *)
+let [@inline always] pl0_unify_numberNU (n:is_number) x ctx alt =
   match (x:>plTerm), n with
-  |    #is_integer , #is_float   -> alt |> plFail
-  |      #is_float , #is_integer -> alt |> plFail
-  | #no_number_var , ___________ -> alt |> plFail
-  |         `Int x , `Int y      -> alt |> plSucceedIf (    Z.equal x y) cc
-  |       `Float x , `Float y    -> alt |> plSucceedIf (Float.equal x y) cc
-  |   #is_var as v , num         -> alt |> pl_bind_var_to_varfree v num cc;;
+  |    #is_integer , #is_float   -> false
+  |      #is_float , #is_integer -> false
+  | #no_number_var , ___________ -> false
+  |         `Int x , `Int y      ->     Z.equal x y
+  |       `Float x , `Float y    -> Float.equal x y
+  |   #is_var as v , num         -> pl_bind_var_to_varfreeNU v num ctx alt;;
 
-let pl0_unify_float (f:float) t cc alt =
-  match (t :> plTerm) with
-  | #no_float_var -> alt |> plFail
-  | `Float g      -> alt |> plSucceedIf (Float.equal f g)  cc
-  | #is_var  as v -> alt |> pl_bind_var_to_varfree v (`Float f) cc;;
-
-let pl0_unify_atom (s:string) t cc alt =
+let [@inline always] pl0_unify_atomNU (s:string) t ctx alt =
   ADD_TO_PROFILING(Printf.sprintf "pl0_unify_atom(%s)" s);
   match (t :> plTerm) with
-  | #no_atom_var  -> alt |> plFail
-  | #is_var  as v -> alt |> pl_bind_var_to_varfree v (s |> plAtom) cc
-  | #is_atom as a -> alt |> plSucceedIf (s = functor_of_atom a) cc;;
+  | #no_atom_var  -> false
+  | #is_var  as v -> pl_bind_var_to_varfreeNU v (s |> plAtom) ctx alt
+  | #is_atom as a -> s = functor_of_atom a;;
 
-let [@inline always] pl0_unify_Atom (s:string) t cc alt =
+let [@inline always] pl0_unify_AtomNU (s:string) t ctx alt =
   ADD_TO_PROFILING(Printf.sprintf "pl0_unify_Atom(%s)" s);
   match (t :> plTerm) with
-  | #no_Atom_var  -> alt |> plFail
-  | #is_var  as v -> alt |> pl_bind_var_to_varfree v (s |> plAtom) cc
-  | `Atom a       -> alt |> plSucceedIf (String.equal a s) cc;;
+  | #no_Atom_var  -> false
+  | #is_var  as v -> pl_bind_var_to_varfreeNU v (s |> plAtom) ctx alt
+  | `Atom a       -> String.equal a s;;
 
+let [@inline always] pl0_unify_charNU (c:char) t ctx alt =
+  pl0_unify_AtomNU (Array.unsafe_get charStrs_LUT256 (int_of_char c)) t ctx alt;;
+
+let pl0_unify_number (n:is_number) x cc alt =
+  plCPS_of_NU (pl0_unify_numberNU n x unify_ctx0 alt) cc alt;;
+let pl0_unify_atom (s:string) t cc alt =
+  plCPS_of_NU (pl0_unify_atomNU s t unify_ctx0 alt) cc alt;;
+let [@inline always] pl0_unify_Atom (s:string) t cc alt =
+  plCPS_of_NU (pl0_unify_AtomNU s t unify_ctx0 alt) cc alt;;
 let pl0_unify_char (c:char) t cc alt =
-  alt |> pl0_unify_Atom (Array.unsafe_get charStrs_LUT256 (int_of_char c)) t cc;;
+  plCPS_of_NU (pl0_unify_charNU c t unify_ctx0 alt) cc alt;;
 
 let [@inline always] pl0_unify_CONS (x:plTerm) cc alt =
   match x with
@@ -6211,11 +6215,14 @@ let pl_unify_string ~chars str list cc alt =
   let s = if chars then plChars_of_string str else plCodes_of_string str in
   alt |> plUnify_no_occ_chk list s cc    [@@inline];;
 
-let pl0_unify_Nil t cc alt =
+let pl0_unify_NilNU t ctx alt =
   match (t :> plTerm) with
-  | #is_Nil      -> alt |> cc
-  | #is_var as v -> alt |> pl_bind_var_to_varfree v plNIL cc
-  | #no_Nil_var  -> alt |> plFail          [@@inline];;
+  | #is_Nil      -> true
+  | #is_var as v -> pl_bind_var_to_varfreeNU v plNIL ctx alt
+  | #no_Nil_var  -> false          [@@inline];;
+
+let pl0_unify_Nil t cc alt =
+  plCPS_of_NU (pl0_unify_NilNU t unify_ctx0 alt) cc alt          [@@inline];;
 
 let pl_unify_CONS01 (t:plTerm) cc alt =
   match pl_deref t with
@@ -6233,11 +6240,12 @@ let pl_unify_CONS01 (t:plTerm) cc alt =
 
 #define X(args,name) let [@inline always] CONCAT(pl_unify_,CONCAT(name,NU)) args t ctx alt = \
                        CONCAT(pl0_unify_,CONCAT(name,NU)) args (pl_deref (t:>plTerm)) ctx alt;;
-(*  (*0*) X(,CONS) X(,Nil) X(,int0) X(,pair) X(,Compound1__n) X(,CompoundN__split_3) *)
-    (*1*) X(x,int63) X(x,integer) X(x,float)
-     (*  X(x,Atom) X(x,char) X(x,atom) X(x,byte) X(x,Compound1) X(x,Compound2)
-         X(x,integer_term) X(x,number) *)
-      (*2*) (* X(x y,CompoundN) X(x y,callable) *)
+  (*0*) X(,Nil) X(,int0)
+  (*1*) X(x,Atom) X(x,char) X(x,atom) X(x,byte) X(x,float) X(x,int63) X(x,integer)
+        X(x,integer_term) X(x,number)
+  (* the structural ones (CONS, pair, Compound1, Compound1__n, Compound2,
+     CompoundN, CompoundN__split_3, callable) hand their arguments to the
+     continuation: no NU form *)
 #undef X
 
 
