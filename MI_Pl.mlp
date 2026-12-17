@@ -3875,7 +3875,7 @@ and plTermCompare_N__unsafe xs ys i n =
 let rec plIdenticalTo p q =
   match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
   | (p,q) when p == q -> true                   (* identical pointers *)
-  | #is_var, #is_var -> false
+  | #is_var, _ | _, #is_var -> false
 
   (* comparisons of two values having the same internal type *)
   | `Float x, `Float y -> Float.equal x y
@@ -3895,7 +3895,6 @@ let rec plIdenticalTo p q =
   | #is_compound2,     #is_compoundN -> false
 
   |  #is_mutable, #no_mutable  -> false
-  |      #is_var, #no_var      -> false
   |    #is_float, #no_float    -> false
   |  #is_integer, #no_integer  -> false
   |      #is_Nil, #no_Nil      -> false
