@@ -1897,7 +1897,7 @@ let pl_term_dagsize (x:plTerm) : int =
   let rec f x =
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> ()
-    | t -> incr n_nodes;
+    | t -> incr n_nodes; (* this includes mutables and variables, too *)
            match t with
            | #is_atomic        -> ()
            | #is_Chars         -> ()
@@ -15187,13 +15187,11 @@ let rec main_loop () =
 	   | Some "_" -> ()                                                               (* ??? *)
 
 	   | Some name ->
-              let s = pl_term_size v in
-              
-              Printf.bprintf outbuf "(size=%s)" (Z.to_string s);
-              if  s > Z.of_int 5000 then begin
+              let s = pl_term_dagsize v in
+              if  s > 5000 then begin
                  output_comma_unless_first ();
                  let ground = if pl_is_ground v then "ground" else "non_ground" in
-                 Printf.bprintf outbuf "%s = BIG(size=%s,%s)" name (Z.to_string s) ground;
+                 Printf.bprintf outbuf "%s = BIG(size=%d,%s)" name s ground;
 	         last_char := Some ')'
               end else begin
                   let buf = Buffer.create 7 in
