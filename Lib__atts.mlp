@@ -85,12 +85,12 @@ maintain a mask of all modules being used for attvars (int63)
     | `AV x -> let index = pl_get_Int63 ~me index in
                find_att_with_index index x.a_atts == plTerm_NULL;;
 
-  let maybe_trail_attributes a =
-    let ts  = the_engine.e_only_trail_lt
+  let maybe_trail_attributes (eng:pl_engine) a =
+    let ts  = eng.e_only_trail_lt
     and ts0 = a.a_time    in
 
     if  ts0 != ts then begin let old_atts = a.a_atts and old_mods = a.a_mods in
-                             entrail the_engine (fun () -> a.a_atts <- old_atts;
+                             entrail eng (fun () -> a.a_atts <- old_atts;
                                                 a.a_mods <- old_mods;
                                                 a.a_time <- ts0);
                              a.a_time <- ts
@@ -108,7 +108,7 @@ maintain a mask of all modules being used for attvars (int63)
                let index = pl0_get_Int63 ~me index in
                match remove_one_att_with_index ~index [] a.a_atts with
                | None    -> ()
-               | Some xs -> maybe_trail_attributes a; (* DO only if found! *)
+               | Some xs -> maybe_trail_attributes alt.eng a; (* DO only if found! *)
                             a.a_atts <- xs;
                             a.a_mods <- mods_of_atts xs;;
 
@@ -116,7 +116,7 @@ maintain a mask of all modules being used for attvars (int63)
     let index = pl_get_Int63 ~me index in
     match pl_get_var ~me v with
     | `V id as v -> (*print_endline "{putatt1 V}"; DELit *)
-                    pl_maybe_entrail_PlainVar the_engine(v);             (* backup variable, if necessary *)
+                    pl_maybe_entrail_PlainVar alt.eng v;             (* backup variable, if necessary *)
                     let `AV a as av = plFreshAttVar ~id [] ~atts:[] ~time:(-1) alt in
                     entrail alt.eng (fun () -> a.a_atts <- []; a.a_mods <- 0); (* unnoetig, wenn toplevel besser ist! *)
                     a.a_atts <- [(index,x)];
@@ -130,7 +130,7 @@ maintain a mask of all modules being used for attvars (int63)
                              | (ix,_) :: rest when ix = index -> rest     (* the usual case *)
                              | atts -> remove_att_index index atts in
                let nu_atts = (index,x) :: others in
-               maybe_trail_attributes a;
+               maybe_trail_attributes alt.eng a;
                a.a_atts <- nu_atts;
                a.a_mods <- a.a_mods lor mods_of_atts [(index,x)];;
 

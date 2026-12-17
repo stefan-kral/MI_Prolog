@@ -33,7 +33,7 @@ module Lib__blackboard : sig
 
   DetPred_2(bb_put,k,v)
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
-    let v = plCopyTerm v in
+    let v = plCopyTerm (THE_ENGINE) v in
     match StringHashtbl.find_opt dict k with
     | None       -> StringHashtbl.replace dict k (ref v)
     | Some v_ref -> v_ref := v;;

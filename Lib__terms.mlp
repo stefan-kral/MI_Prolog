@@ -64,7 +64,7 @@ module Lib__terms : sig
     | (#is_callable as c), (#is_var as v)
       | (#is_var as v), (#is_callable as c) ->
        let (f,a) = functor_and_arity_of_callable c in
-       pl_bind_var_to_varfreeNU v (pl_callable_w_freshVars f a) ctx alt
+       pl_bind_var_to_varfreeNU v (pl_callable_w_freshVars alt.eng f a) ctx alt
     | #is_callable as x, (#is_callable as y) ->
        let p = functor_and_arity_of_callable x in
        same_predind p (functor_and_arity_of_callable y);;

@@ -1,0 +1,3 @@
+(* library(engines): its predicates, the one place they are declared.
+   Expanded into Lib__engines's signature and its registration. *)
+SEMIDET(engine_run,2)

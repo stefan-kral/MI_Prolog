@@ -63,7 +63,7 @@ STH FASTER THAN IN01XS??
     let dereffed = List.map ~f:pl_deref list in
     let uniq = List.map ~f:(fun `V _ as v -> v | _ -> failwith "aux__in01Ys__prep") dereffed in
     (* 2DO ensure all vars are unique plain-vars *)
-    let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int the_engine v 0;
+    let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int (THE_ENGINE) v 0;
 
     match pl_get_nonvar ~me x with
     | #is_Nil       -> []

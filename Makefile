@@ -44,7 +44,7 @@ bootstrap_prolog.inc.ml: $(BOOTSTRAP_PL)
 	printf '];;\n' >> $@
 
 MI_Pl.ml: bootstrap_prolog.inc.ml MI_Pl.mlp $(wildcard Lib__*.mlp) $(wildcard Builtins__*.mlp) $(wildcard *.mlh)
-	cppo -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
+	cppo $(CPPOFLAGS) -D 'COMPILATION_DATE   "'$(COMPILATION_DATE)'"'   \
              -D 'OCAMLOPT_VERSION   "'$(OCAMLOPT_VERSION)'"'   \
              -D 'PATH_TO_LIB_ZARITH "'$(PATH_TO_LIB_ZARITH)'"' \
              -D 'OCAMLOPT_FLAMBDA   '$(OCAMLOPT_FLAMBDA)'' \

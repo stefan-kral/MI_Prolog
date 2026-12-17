@@ -70,7 +70,7 @@ module Lib__lambda : sig
 
   (* \(FC, A1, ..., An): copy FC, apply it *)
   let aux__lam ~me fc args ctx cc alt =
-    alt |> aux__apply ~me (plCopyTerm fc) args 0 ctx cc;;
+    alt |> aux__apply ~me (plCopyTerm alt.eng fc) args 0 ctx cc;;
   PlainNondetPred_1(Lam,"\\",fc)                    aux__lam ~me fc [||] ctx cc alt;;
   PlainNondetPred_2(Lam,"\\",fc,a1)                 aux__lam ~me fc [|a1|] ctx cc alt;;
   PlainNondetPred_3(Lam,"\\",fc,a1,a2)              aux__lam ~me fc [|a1;a2|] ctx cc alt;;
@@ -81,7 +81,7 @@ module Lib__lambda : sig
 
   (* +\(GV, FC, A1, ..., An): copy GV+FC, keeping the variables of GV *)
   let aux__plus_lam ~me gv fc args ctx cc alt =
-    match pl_deref (plCopyTerm (pl_compound2 "+" gv fc)) with
+    match pl_deref (plCopyTerm alt.eng (pl_compound2 "+" gv fc)) with
     | `Compound2("+", gv', fc') ->
        alt |> plUnify gv' gv (fun alt -> alt |> aux__apply ~me fc' args 0 ctx cc)
     | _ -> assert false;;

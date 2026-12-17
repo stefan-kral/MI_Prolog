@@ -828,7 +828,7 @@ and pl_alt = { mutable alt            : pl_alt;
 and pl_cont = pl_alt -> unit
 (* The state of one Prolog engine that the hot paths read (formerly global
    refs).  Reached as alt.eng where a choicepoint is at hand, else through
-   the_engine (one engine for now).  Multicore step 1, see the project doc
+   (THE_ENGINE) (one engine for now).  Multicore step 1, see the project doc
    Multicore_Bestandsaufnahme. *)
 and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list;
                   mutable e_wakeup_suppressed : int;
@@ -1178,13 +1178,47 @@ let plFlag__occurs_check  = ref OC_Error;;
    an argument is linear and shares no variable with the term it is unified
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
    while hooks run Prolog code (pl_run_hook_once). *)
-let the_engine : pl_engine =
+(* a new engine: its own trail, variable ids, wakeup queue, limits, ... *)
+let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
     e_last_attvar = None; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0 }
+
+(* the engine of the main domain, and the engine of the running domain.
+   Hot paths reach their engine through the choicepoint (alt.eng) or take it
+   as a parameter; code without either -- the cold paths: reader, assert,
+   throw, DCG translation, start-up, ... -- uses THE_ENGINE, the engine of
+   the current domain (Domain.DLS: about 60 instructions, fine off the hot
+   paths).  engine_run/2 (library(engines)) sets it for a new domain.
+   Built with CPPOFLAGS="-D ENGINE_CHECK", every place that uses THE_ENGINE
+   in another domain than the main one is reported once (to find hot paths
+   that should not use it). *)
+let main_engine : pl_engine = new_engine ()
+let engine_key : pl_engine Domain.DLS.key = Domain.DLS.new_key (fun () -> main_engine)
+let [@inline never] current_engine () : pl_engine = Domain.DLS.get engine_key
+#ifdef ENGINE_CHECK
+let engine_check_seen : (string, int ref) Hashtbl.t = Hashtbl.create 16
+let engine_check_lock = Mutex.create ()
+let engine_check (loc : string) : pl_engine =
+  if not (Domain.is_main_domain ()) then begin
+    Mutex.lock engine_check_lock;
+    (match Hashtbl.find_opt engine_check_seen loc with
+     | Some n -> incr n
+     | None -> Hashtbl.replace engine_check_seen loc (ref 1));
+    Mutex.unlock engine_check_lock
+  end;
+  current_engine ()
+let () = at_exit (fun () ->
+  Hashtbl.fold (fun loc n acc -> (!n, loc) :: acc) engine_check_seen []
+  |> List.sort ~cmp:(fun (a,_) (b,_) -> compare b a)
+  |> List.iter ~f:(fun (n, loc) -> Printf.eprintf "%% engine check: %8d x THE_ENGINE in another domain at %s\n%!" n loc))
+#define THE_ENGINE (engine_check __LOC__)
+#else
+#define THE_ENGINE (current_engine ())
+#endif
 
 (* add x (dereferenced: an unbound plain variable, else nothing; at most 16) *)
 let occ_skip_add (eng:pl_engine) (x:plTerm) =
@@ -1491,8 +1525,8 @@ let [@inline always] rec pl_deref_maybe_marked x =
 (***)
 
 
-#define GET_DID_IO_FLAG      the_engine.e_did_io
-#define SET_DID_IO_FLAG(x)   the_engine.e_did_io <- x
+#define GET_DID_IO_FLAG      (THE_ENGINE).e_did_io
+#define SET_DID_IO_FLAG(x)   (THE_ENGINE).e_did_io <- x
 
 #define MARK_DID_IO          SET_DID_IO_FLAG(true)
 
@@ -1513,34 +1547,34 @@ let [@inline always] rec pl_deref_maybe_marked x =
 let jit_invalidate_hook : (string -> string -> int -> unit) ref = ref (fun _ _ _ -> ())
 
 (* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
-   every call port (see call_port).  limits_active is false unless some limit
+   every call port (see call_port (THE_ENGINE)).  limits_active is false unless some limit
    frame is active, so the common path is one load and one branch.            *)
 (* backtracking into a choicepoint (a redo) is an inference too, so loops
    driven by a built-in generator (repeat, between/3, length/2, ...) are
-   caught.  Set once PlEXN exists (see limits_check). *)
-let limits_redo_hook : (unit -> unit) ref = ref (fun () -> ())
+   caught.  Set once PlEXN exists (see limits_check (THE_ENGINE)). *)
+let limits_redo_hook : (pl_engine -> unit) ref = ref (fun _ -> ())
 (* > 0 while an internal helper uses a throw-away choicepoint only to undo a
    trial unification (plUnifiable, dif/2's trial, compile-time hooks): those
    plFail's are not Prolog redos, and must not raise mid-helper. *)
-let with_limits_suppressed f =
-  the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed + 1;
+let with_limits_suppressed (eng:pl_engine) f =
+  eng.e_limits_suppressed <- eng.e_limits_suppressed + 1;
   match f () with
-  | v               -> the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed - 1; v
-  | exception e     -> the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed - 1; raise e
+  | v               -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1; v
+  | exception e     -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1; raise e
 
 let plResetGlobalState () =
-  the_engine.e_scc_pending       <- [];
-  the_engine.e_limits_suppressed <- 0;
-  the_engine.e_limits_active     <- false;
-  the_engine.e_infer_deadline    <- max_int;
-  the_engine.e_depth_frame       <- None;
+  (THE_ENGINE).e_scc_pending       <- [];
+  (THE_ENGINE).e_limits_suppressed <- 0;
+  (THE_ENGINE).e_limits_active     <- false;
+  (THE_ENGINE).e_infer_deadline    <- max_int;
+  (THE_ENGINE).e_depth_frame       <- None;
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
-  the_engine.e_only_trail_lt  <- 0;
-  the_engine.e_last_attvar    <- None;
-  the_engine.e_next_var_id    <- 1;
-  the_engine.e_tr_top         <- TNil;;
+  (THE_ENGINE).e_only_trail_lt  <- 0;
+  (THE_ENGINE).e_last_attvar    <- None;
+  (THE_ENGINE).e_next_var_id    <- 1;
+  (THE_ENGINE).e_tr_top         <- TNil;;
 
 (***)
 
@@ -1639,7 +1673,7 @@ let [@inline always] plFail0 alt =
   alt.eng.e_only_trail_lt   <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
-  if alt.eng.e_limits_active then !limits_redo_hook ();
+  if alt.eng.e_limits_active then !limits_redo_hook alt.eng;
   plFail0 alt;
   alt.cont alt.alt;;
 
@@ -1675,7 +1709,7 @@ let plFreshVar  (eng:pl_engine) = plFreeVarWithID ((let i = eng.e_next_var_id in
 let plFreshAttVar ~id blocked ~time ~atts alt =
   let a = `AV { a_ptr      = Obj.magic id;
                 a_atts     = atts;
-                a_prev     = the_engine.e_last_attvar;
+                a_prev     = alt.eng.e_last_attvar;
                 a_blocked  = blocked;
                 a_alt_time = alt;
                 a_time     = time;
@@ -1759,25 +1793,25 @@ let pl_callable2 f x1 x2    = pl_compound2 f x1 x2
 let pl_callable3 f x1 x2 x3 = pl_compound3 f x1 x2 x3
 let pl_callableN f xs       = pl_compoundN f xs
 
-let plFreshCons () = `Cons(plFreshVar the_engine,plFreshVar the_engine)   [@@inline]
+let plFreshCons (eng:pl_engine) = `Cons(plFreshVar eng,plFreshVar eng)   [@@inline]
 
-let plNUcons () = plFreshCons ()   [@@inline]
+let plNUcons (eng:pl_engine) = plFreshCons eng   [@@inline]
 
 let pl_callable f = function [|       |] -> pl_callable0 f
                            | [| x1    |] -> pl_callable1 f x1
                            | [| x1;x2 |] -> pl_callable2 f x1 x2
                            | xs          -> pl_callableN f xs
 
-let pl_Cons_w_freshVars () = `Cons(plFreshVar the_engine, plFreshVar the_engine)   [@@inline]
+let pl_Cons_w_freshVars (eng:pl_engine) = `Cons(plFreshVar eng, plFreshVar eng)   [@@inline]
 
-let pl_compound1_w_freshVars   f = pl_compound1 f (plFreshVar the_engine)                    [@@inline]
-let pl_compound2_w_freshVars   f = pl_compound2 f (plFreshVar the_engine) (plFreshVar the_engine)    [@@inline]
-let pl_compoundN_w_freshVars n f = pl_compoundN f (Array.init ~f:(fun _ -> plFreshVar the_engine) n)       [@@inline]
+let pl_compound1_w_freshVars (eng:pl_engine)   f = pl_compound1 f (plFreshVar eng)                    [@@inline]
+let pl_compound2_w_freshVars (eng:pl_engine)   f = pl_compound2 f (plFreshVar eng) (plFreshVar eng)    [@@inline]
+let pl_compoundN_w_freshVars (eng:pl_engine) n f = pl_compoundN f (Array.init ~f:(fun _ -> plFreshVar eng) n)       [@@inline]
 
-let pl_callable_w_freshVars f = function 0 -> f |> plAtom
-                                       | 1 -> f |> pl_compound1_w_freshVars
-                                       | 2 -> f |> pl_compound2_w_freshVars
-                                       | n -> f |> pl_compoundN_w_freshVars n   [@@inline]
+let pl_callable_w_freshVars (eng:pl_engine) f = function 0 -> f |> plAtom
+                                       | 1 -> f |> pl_compound1_w_freshVars eng
+                                       | 2 -> f |> pl_compound2_w_freshVars eng
+                                       | n -> f |> pl_compoundN_w_freshVars eng n   [@@inline]
 
 let plPredicateIndicator           f a  = pl_Slash                       f  (plInt a)  [@@inline]
 let plPredicateIndicator_of_string f a  = plPredicateIndicator   (plAtom f)        a   [@@inline]
@@ -1898,7 +1932,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (* a choicepoint that is never current: the m_alt_time of a mutable made by a
    copy, so its first update_mutable/2 always trails the old value *)
 let mutable_copy_alt : pl_alt =
-  let rec a = { alt = a; eng = the_engine; depth = -2; top_of_trail = TNil;
+  let rec a = { alt = a; eng = (THE_ENGINE); depth = -2; top_of_trail = TNil;
                 next_var_id = 0; cont = (fun _ -> ()) } in a
 
 (* a new mutable term with value dat (an independent copy of a mutable) *)
@@ -1941,7 +1975,7 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
     | `Mut m as t when share_mutables -> t
     | `Mut m       -> (match List.assq_opt m !muts with
                        | Some c -> c
-                       | None   -> let c = pl_new_mutable_copy the_engine plNIL in
+                       | None   -> let c = pl_new_mutable_copy (THE_ENGINE) plNIL in
                                    muts := (m, c) :: !muts;
                                    (match c with `Mut r -> r.m_dat <- f m.m_dat | _ -> ());
                                    c)
@@ -2181,39 +2215,39 @@ let pl_copy_term_var_mapper ~nu_var v =
   | Some x -> x
   | None   -> let d = nu_var v in IntHashtbl.replace plCopyTerm__tbl id d; d;;
 
-let pl_copy_term_default_var_mapper = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar the_engine);;
+let pl_copy_term_default_var_mapper (eng:pl_engine) = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng);;
 
-let plCopyTerm x = match (x :> plTerm) with
+let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
   | `Atom a      -> `Atom a
   | `Int x       -> `Int x                                   (* perform actual copy here *)
   | `Float f     -> `Float f
   | `Nil ()      -> `Nil ()
-  | term         -> let copy = term |> pl_copy_term ~map:pl_copy_term_default_var_mapper in
+  | term         -> let copy = term |> pl_copy_term ~map:(pl_copy_term_default_var_mapper eng) in
                     IntHashtbl.reset plCopyTerm__tbl;
                     copy;;
 
-let plCopyTerm2 ?(nu_var = fun _ -> plFreshVar the_engine) l r =
+let plCopyTerm2 (eng:pl_engine) ?(nu_var = fun _ -> plFreshVar eng) l r =
   let x = l |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   let y = r |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   IntHashtbl.reset plCopyTerm__tbl;
   (x,y)
 
-let plCopyTerm2_w_zero_based_varIDs l r =
-  plCopyTerm2 ~nu_var:(let i = ref 0 in fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r
+let plCopyTerm2_w_zero_based_varIDs (eng:pl_engine) l r =
+  plCopyTerm2 eng ~nu_var:(let i = ref 0 in fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r
 
-let plCopyTerm2_w_zero_based_varIDs' l r =
+let plCopyTerm2_w_zero_based_varIDs' (eng:pl_engine) l r =
   let i = ref 0 in
-  let x_y = plCopyTerm2 ~nu_var:(fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r in
+  let x_y = plCopyTerm2 eng ~nu_var:(fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r in
   (!i,`WithZeroBasedVars x_y)
 
 
 (* A structure copy that KEEPS variables as they are -- unlike copy_term/2
-   (plCopyTerm), which renames them.  Used to snapshot a term (e.g. a
+   (plCopyTerm eng), which renames them.  Used to snapshot a term (e.g. a
    goal_expansion result) out of a throw-away barrier while staying connected to
    the surrounding (clause) variables.  This is pl_copy_term with the identity
    variable map; pl_copy_term's own marking preserves sharing and tolerates
    cyclic terms.  (It must NOT use pl_copy_term_var_mapper -- that writes the
-   shared plCopyTerm__tbl, which only plCopyTerm/plCopyTerm2 reset.) *)
+   shared plCopyTerm__tbl, which only plCopyTerm eng/plCopyTerm2 eng reset.) *)
 let pl_deep_copy term = pl_copy_term ~share_mutables:true ~map:(fun v -> (v :> plTerm)) term
 
 (***)
@@ -2225,7 +2259,7 @@ exception PlEXN of plTerm
 
 LET plTerm__error_2 ~me x = pl_compound2 "error" x me
 
-LET plThrow            x = raise (PlEXN (plCopyTerm x))
+LET plThrow            x = raise (PlEXN (plCopyTerm (THE_ENGINE) x))
 LET plThrow__error ~me x = plThrow (plTerm__error_2 ~me x)
 
 let         plTerm__instantiation_error_0   = `Atom "instantiation_error"
@@ -3017,10 +3051,10 @@ let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 #undef X
 
 
-let make_alt000 () = let rec alt000 = { eng          = the_engine;
+let make_alt000 () = let rec alt000 = { eng          = (THE_ENGINE);
                                         depth        = -1;
-                                        top_of_trail = the_engine.e_tr_top;
-                                        next_var_id  = the_engine.e_next_var_id;
+                                        top_of_trail = (THE_ENGINE).e_tr_top;
+                                        next_var_id  = (THE_ENGINE).e_next_var_id;
 		                        cont         = to_unit;
 	                                alt          = alt000; } in
                      alt000;;
@@ -3218,9 +3252,9 @@ let scc_prune (alt:pl_alt) =
    has been given already, so Cleanup's bindings are dropped and its
    exceptions are returned for the toplevel to report (SWI prints them). *)
 let scc_prune_all () : exn list =
-  match the_engine.e_scc_pending with
+  match (THE_ENGINE).e_scc_pending with
   | []     -> []
-  | frames -> the_engine.e_scc_pending <- [];
+  | frames -> (THE_ENGINE).e_scc_pending <- [];
               frames |> List.filter_map ~f:(fun f ->
                             if f.f_done then None
                             else begin f.f_done <- true; f.f_run false end)
@@ -3234,25 +3268,25 @@ let scc_prune_all () : exn list =
    Goal with a matching catcher sees it.  Its recovery then gets a grace of
    1000 inferences (SWI lifts the limit altogether, so catch(loop,_,loop)
    runs forever there); the frame restores the real deadline on exit.     *)
-let limits_overrun () =
-  the_engine.e_infer_deadline <- the_engine.e_infer_count + 1000;
+let limits_overrun (eng:pl_engine) =
+  eng.e_infer_deadline <- eng.e_infer_count + 1000;
   raise (PlEXN (`Atom "inference_limit_exceeded"))
 
-let limits_check depth =
-  the_engine.e_infer_count <- the_engine.e_infer_count + 1;
-  if the_engine.e_infer_count > the_engine.e_infer_deadline then limits_overrun ();
-  match the_engine.e_depth_frame with
+let limits_check (eng:pl_engine) depth =
+  eng.e_infer_count <- eng.e_infer_count + 1;
+  if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng;
+  match eng.e_depth_frame with
   | None   -> true
   | Some f -> let d = depth - f.df_base in
               if d > f.df_max then f.df_max <- d;
               if d > f.df_limit then begin f.df_exceeded <- true; false end else true
 
-let [@inline always] call_port depth = not the_engine.e_limits_active || limits_check depth
+let [@inline always] call_port (eng:pl_engine) depth = not eng.e_limits_active || limits_check eng depth
 
-let () = limits_redo_hook := (fun () ->
-    if the_engine.e_limits_suppressed = 0 then begin
-        the_engine.e_infer_count <- the_engine.e_infer_count + 1;
-        if the_engine.e_infer_count > the_engine.e_infer_deadline then limits_overrun ()
+let () = limits_redo_hook := (fun eng ->
+    if eng.e_limits_suppressed = 0 then begin
+        eng.e_infer_count <- eng.e_infer_count + 1;
+        if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng
       end)
 
 (* ---- functional forms of built-ins (used by the JIT) -------------------
@@ -3317,16 +3351,16 @@ let is_inline_builtin (sm:pl_module) (f,a) =
 
 (* the Goal of a limit frame: depth 1, but not an extra inference (its first
    predicate call is counted at its own call port)                          *)
-let depth_port depth =
-  match the_engine.e_depth_frame with
+let depth_port (eng:pl_engine) depth =
+  match eng.e_depth_frame with
   | None   -> true
   | Some f -> let d = depth - f.df_base in
               if d > f.df_max then f.df_max <- d;
               if d > f.df_limit then begin f.df_exceeded <- true; false end else true
 
-let update_limits_active () =
-  the_engine.e_limits_active <- (the_engine.e_infer_deadline <> max_int
-                    || (match the_engine.e_depth_frame with None -> false | Some _ -> true))
+let update_limits_active (eng:pl_engine) =
+  eng.e_limits_active <- (eng.e_infer_deadline <> max_int
+                    || (match eng.e_depth_frame with None -> false | Some _ -> true))
 
 let prepare_icode_for_execution =
   let rec loop ~me = function
@@ -3404,7 +3438,7 @@ let prepare_icode_for_execution =
        (* wakeup point: once this goal succeeds, run the attributed-variable goals
           its (head-)unifications deferred, before proceeding -- SICStus $wakeup,
           checked at the proceed so a terminal =/2 inside \+ / -> wakes in time. *)
-       fun ctx cc alt -> if   not counted || call_port ((ctx:pl_context).depth + 1)
+       fun ctx cc alt -> if   not counted || call_port alt.eng ((ctx:pl_context).depth + 1)
                          then base ctx (fun alt -> alt |> flush_wakeups cc) alt
                          else plFail alt in
   loop;;
@@ -3620,8 +3654,8 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
   let cp = alt |> plPushAlt to_unit in
   (* the hook is arbitrary Prolog code: no occurs-check exemptions inside *)
   let saved_n = alt.eng.e_occ_skip_n in
-  let saved = if saved_n = 0 then [||] else Array.sub the_engine.e_occ_skip_ids ~pos:0 ~len:saved_n in
-  let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:the_engine.e_occ_skip_ids ~dst_pos:0 ~len:saved_n;
+  let saved = if saved_n = 0 then [||] else Array.sub alt.eng.e_occ_skip_ids ~pos:0 ~len:saved_n in
+  let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:alt.eng.e_occ_skip_ids ~dst_pos:0 ~len:saved_n;
                    alt.eng.e_occ_skip_n <- saved_n in
   alt.eng.e_occ_skip_n <- 0;
   (try run_handling_cut (g (fun _ -> ok := true)) cp
@@ -4089,8 +4123,8 @@ let plDumpGlobalState () =
   Printf.printf "---\nGLOBAL STATE\n---\n";
   (*  Printf.printf "|plPredicateProperties_builtins| = %d\n" (Hashtbl.length plPredicateProperties_builtins); *)
 (*  Printf.fprintf stderr "n_trail_stack_els  = %d\n"   !n_trail_stack_els; *)
-  Printf.printf "plOnlyTrailLT      = %d\n"   the_engine.e_only_trail_lt;
-  Printf.printf "plNextVarID        = %d\n"   the_engine.e_next_var_id;;
+  Printf.printf "plOnlyTrailLT      = %d\n"   (THE_ENGINE).e_only_trail_lt;
+  Printf.printf "plNextVarID        = %d\n"   (THE_ENGINE).e_next_var_id;;
 
 (***)
 
@@ -5035,7 +5069,7 @@ let shift_token ~me next_tokens tok stack =
       end
 
   | T_var name -> shift (Hashtbl.find name2var_tbl name) tok stack
-  | T_anon_var -> shift (plFreshVar the_engine) tok stack
+  | T_anon_var -> shift (plFreshVar THE_ENGINE) tok stack
 
   | T_int s ->
       let i = int_of_stringX ~me s in
@@ -5090,7 +5124,7 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
   (*  print_endline "a8 read_rev_tokens_with_lexer"; *)
 
   vars |> List.iter ~f:(fun n -> if not (Hashtbl.mem name2var_tbl n) then
-                                   let v = plFreshVar the_engine in begin
+                                   let v = plFreshVar (THE_ENGINE) in begin
                                        Hashtbl.replace name2var_tbl n v;
 	                               Hashtbl.replace var2name_tbl v n
                                      end);
@@ -6156,14 +6190,14 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
 
 
 (* is id among alt.eng.e_occ_skip_ids.(0..i)?  (top level: no closure per call) *)
-let rec occ_skip_mem (id:int) (i:int) : bool =
-  i >= 0 && (Array.unsafe_get the_engine.e_occ_skip_ids i = id || occ_skip_mem id (i-1))
+let rec occ_skip_mem (eng:pl_engine) (id:int) (i:int) : bool =
+  i >= 0 && (Array.unsafe_get eng.e_occ_skip_ids i = id || occ_skip_mem eng id (i-1))
 
 let maybe_do_occurs_check (eng:pl_engine) ~occ_chk p q =
   occ_chk = OC_Skip
   || (eng.e_occ_skip_n > 0
       && (match (Obj.magic p : plTerm) with
-          | `V id -> occ_skip_mem (Obj.magic id : int) (eng.e_occ_skip_n - 1)
+          | `V id -> occ_skip_mem eng (Obj.magic id : int) (eng.e_occ_skip_n - 1)
           | _ -> false))
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
@@ -6503,7 +6537,7 @@ let pl_unify_CONS01 (t:plTerm) cc alt =
   match pl_deref t with
   | #no_CONS_var -> alt |> plFail
   | #is_CONS     -> alt |> cc
-  | #is_var as v -> alt |> pl_bind_var_to_varfree v (pl_Cons_w_freshVars ()) cc;;
+  | #is_var as v -> alt |> pl_bind_var_to_varfree v (pl_Cons_w_freshVars alt.eng) cc;;
 
 #define X(args,name) let [@inline always] CONCAT(pl_unify_,name) args t cc alt = \
                        alt |> CONCAT(pl0_unify_,name) args (pl_deref (t:>plTerm)) cc;;
@@ -6591,7 +6625,7 @@ let aux__gen_int ~me x cc alt0 =
         pl_unify_integer i n cc (plPushAlt (loop i1) alt) in
       alt0 |> loop Z.zero
   | `V _ as v -> (* fast path *)
-     pl_entrail_and_overwrite_PlainVar_with_int the_engine v 0;(*always entrail *)
+     pl_entrail_and_overwrite_PlainVar_with_int (THE_ENGINE) v 0;(*always entrail *)
 
      let [@inline always] error_if cond =
        if cond then plThrow__error__resource_error__big_answer_counter ~me in
@@ -6715,18 +6749,18 @@ let aux__ints_N_z ~start ~(f:Z.t -> int) ~me x y cc alt =
 
 (**********************************************************************************************)
 
-let plUnifiable x y =
+let plUnifiable (eng:pl_engine) x y =
   (*  Printf.printf "plUnifiable?(%s,%s)\n%!" (pl_writeq_to_string x) (pl_writeq_to_string y); *)
   let success = ref false in
-  let rec alt = { eng            = the_engine;
+  let rec alt = { eng            = eng;
                   depth          = 0;
-                  top_of_trail   = the_engine.e_tr_top;
-    	          next_var_id    = the_engine.e_next_var_id;
+                  top_of_trail   = eng.e_tr_top;
+    	          next_var_id    = eng.e_next_var_id;
 	          cont           = to_unit;
  		  alt            = alt; } in
   let alt = alt |> plPushAlt to_unit in
   (try
-    with_limits_suppressed (fun () ->
+    with_limits_suppressed alt.eng (fun () ->
     plUnify_generic ~occ_chk:OC_Fail (x:>plTerm) (y:>plTerm) (fun alt -> success := true; plFail alt) alt)
   with e -> Printf.printf "unifiable: %s\n" (Printexc.to_string e); raise e);
   !success;;
@@ -6972,7 +7006,7 @@ end = struct
   let ensure_and_import ~me ~into spec =
     match pl_get_nonvar ~me spec with
     | (#is_atom | #is_Compound1) as spec ->
-       let spec     = plCopyTerm spec in
+       let spec     = plCopyTerm (THE_ENGINE) spec in
        let exporter = ensure_loaded ~me ~into spec in
        (* a plain file was consulted straight into `into' -> nothing to add *)
        if exporter != into then import_exports ~me ~exporter ~into:into.name
@@ -7503,7 +7537,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     let t = pl_copy_term_and_intern_strings t in
     backtrack_to alt.eng old__top_of_trail;
 
-    if not (plUnifiable t catcher) then raise (PlEXN t);
+    if not (plUnifiable alt.eng t catcher) then raise (PlEXN t);
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
 
   let active = ref true in      (* start out 'active', guarding the forward-execution of `goal` *)
@@ -7681,14 +7715,14 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
      \+, once/1), else undo them (failure / exception of Goal).  Its choice-
      points are dropped either way; its exception is returned, not raised. *)
   let run_cleanup_sync keep =
-    let saved_only_trail_lt = the_engine.e_only_trail_lt in
+    let saved_only_trail_lt = (THE_ENGINE).e_only_trail_lt in
     (* outside any inference/depth limit: when Goal was aborted by an
        inference overrun, Cleanup must still be able to run (as SWI) *)
-    let saved_deadline = the_engine.e_infer_deadline and saved_frame = the_engine.e_depth_frame in
-    the_engine.e_infer_deadline <- max_int; the_engine.e_depth_frame <- None; update_limits_active ();
-    let restore_limits () = the_engine.e_infer_deadline <- saved_deadline;
-                            the_engine.e_depth_frame    <- saved_frame;
-                            update_limits_active () in
+    let saved_deadline = (THE_ENGINE).e_infer_deadline and saved_frame = (THE_ENGINE).e_depth_frame in
+    (THE_ENGINE).e_infer_deadline <- max_int; (THE_ENGINE).e_depth_frame <- None; update_limits_active alt.eng;
+    let restore_limits () = (THE_ENGINE).e_infer_deadline <- saved_deadline;
+                            (THE_ENGINE).e_depth_frame    <- saved_frame;
+                            update_limits_active alt.eng in
     let cp = alt |> plPushAlt (fun _ -> ()) in
     let exn =
       try run_handling_cut
@@ -7769,15 +7803,15 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let exception Il_det in
   let exception Il_fail in
   let alt0 = alt in
-  let outer_deadline = the_engine.e_infer_deadline and outer_frame = the_engine.e_depth_frame in
+  let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
   entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
                      alt.eng.e_depth_frame    <- outer_frame;           (* the whole frame   *)
-                     update_limits_active ());
+                     update_limits_active alt.eng);
   let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
-  let arm () = d0 := the_engine.e_infer_deadline;
-               the_engine.e_infer_deadline <- min the_engine.e_infer_deadline (the_engine.e_infer_count + lim);
-               update_limits_active () in
-  let disarm () = the_engine.e_infer_deadline <- !d0; update_limits_active () in
+  let arm () = d0 := (THE_ENGINE).e_infer_deadline;
+               (THE_ENGINE).e_infer_deadline <- min (THE_ENGINE).e_infer_deadline (THE_ENGINE.e_infer_count + lim);
+               update_limits_active alt.eng in
+  let disarm () = (THE_ENGINE).e_infer_deadline <- !d0; update_limits_active alt.eng in
   arm ();
   let active = ref true in                     (* Goal is running (not exited) *)
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
@@ -7802,7 +7836,7 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
     | CutTo(lvl,ccn,altn) as e ->
        if lvl < alt1.depth then raise e else innerloop ccn altn in
   (* Goal itself is at depth 1, even if it is just `true' *)
-  innerloop (fun alt -> if   depth_port ((ctx:pl_context).depth + 1)
+  innerloop (fun alt -> if   depth_port alt.eng ((ctx:pl_context).depth + 1)
                         then pl__call_1 ~me [|goal|] ctx cc1 alt
                         else plFail alt) alt1;;
 
@@ -7823,14 +7857,14 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
   let exception Dl_det in
   let exception Dl_fail in
   let alt0 = alt in
-  let outer_deadline = the_engine.e_infer_deadline and outer_frame = the_engine.e_depth_frame in
+  let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
   entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;
                      alt.eng.e_depth_frame    <- outer_frame;
-                     update_limits_active ());
+                     update_limits_active alt.eng);
   let f = { df_base = (ctx:pl_context).depth; df_limit = lim; df_max = 0; df_exceeded = false } in
   let d0 = ref outer_frame in
-  let arm () = d0 := the_engine.e_depth_frame; the_engine.e_depth_frame <- Some f; update_limits_active () in
-  let disarm () = the_engine.e_depth_frame <- !d0; update_limits_active () in
+  let arm () = d0 := (THE_ENGINE).e_depth_frame; (THE_ENGINE).e_depth_frame <- Some f; update_limits_active alt.eng in
+  let disarm () = (THE_ENGINE).e_depth_frame <- !d0; update_limits_active alt.eng in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Dl_fail) in
   let cc1 alt2 =
@@ -7851,7 +7885,7 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
     | CutTo(lvl,ccn,altn) as e ->
        if lvl < alt1.depth then raise e else innerloop ccn altn in
   (* Goal itself is at depth 1, even if it is just `true' *)
-  innerloop (fun alt -> if   depth_port ((ctx:pl_context).depth + 1)
+  innerloop (fun alt -> if   depth_port alt.eng ((ctx:pl_context).depth + 1)
                         then pl__call_1 ~me [|goal|] ctx cc1 alt
                         else plFail alt) alt1;;
 
@@ -7900,7 +7934,7 @@ let dif_unifier_vars x y alt : plTerm list option =
   let occ_chk = if !plFlag__occurs_check = OC_Skip then OC_Skip else OC_Fail in
   let result = ref None in
   let cp = alt |> plPushAlt (fun _ -> ()) in       (* unify fails -> just return *)
-  with_limits_suppressed @@ fun () ->
+  with_limits_suppressed alt.eng @@ fun () ->
   cp |> plUnify_generic ~occ_chk x y (fun _ ->
       let add v acc = if List.memq v ~set:acc then acc else v :: acc in
       (* NB: binding a PlainVar to a constant may overwrite it IN PLACE, so
@@ -8132,15 +8166,15 @@ let aux__functor_of_nonvar ~me (n:is_nonvar) : plTerm * plTerm =
   | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm);;
 
 (* functor(-T,+N,+A): the term *)
-let aux__functor_construct ~me funktor arity : plTerm =
+let aux__functor_construct (eng:pl_engine) ~me funktor arity : plTerm =
   let  n = arity |> pl_get_UInt ~me in                          (*3abd*)
   if   Z.(gt n (of_int pl_max_arity))
   then plThrow__error__representation_error__max_arity ~me;
   let n = unsafe__int_of_z n in
   match pl_get_nonvar funktor ~me with
   | #is_atomic as t when n = 0 -> (t :> plTerm)
-  | #is_Nil    -> pl_callable_w_freshVars "[]" n
-  | `Atom s    -> pl_callable_w_freshVars   s  n
+  | #is_Nil    -> pl_callable_w_freshVars eng "[]" n
+  | `Atom s    -> pl_callable_w_freshVars eng   s  n
   | #is_number -> plThrow__error__type_error__atom ~me funktor    (*3e*)
   | #is_compound                                                  (*3c*)
     | #is_mutable -> plThrow__error__type_error__atomic ~me funktor;;
@@ -8151,17 +8185,17 @@ SemidetPred_3(functor,term,funktor,arity)
      let (f,a) = aux__functor_of_nonvar ~me n in
      pl_unify funktor f ctx alt && pl_unify arity a ctx alt
   | #is_var as v ->
-     pl_unify (aux__functor_construct ~me funktor arity) v ctx alt;;
+     pl_unify (aux__functor_construct alt.eng ~me funktor arity) v ctx alt;;
 
 (* functor(+,-,-); a variable: the built-in's error (the outputs are fresh) *)
 let fn__functor_3_ioo ~me t (_:pl_context) (alt:pl_alt) : plTerm * plTerm =
   match pl_deref t with
   | #is_nonvar as n -> aux__functor_of_nonvar ~me n
-  | _ -> ignore (aux__functor_construct ~me (plFreshVar alt.eng) (plFreshVar alt.eng)); pl_null2
+  | _ -> ignore (aux__functor_construct alt.eng ~me (plFreshVar alt.eng) (plFreshVar alt.eng)); pl_null2
 
 (* functor(-,+,+): construct; never fails (wrong N/A: errors) *)
-let fn__functor_3_oii ~me name arity (_:pl_context) (_:pl_alt) : plTerm =
-  aux__functor_construct ~me name arity
+let fn__functor_3_oii ~me name arity (_:pl_context) (alt:pl_alt) : plTerm =
+  aux__functor_construct alt.eng ~me name arity
 
 (*  arg/3  __________________________________________________  8.5.2  *)
 let aux__arg_3 ~me index cmpnd : plTerm =
@@ -8296,12 +8330,12 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
 (*  copy_term_nat/2  ________________________________________________  *)
 (* a copy without attributes: attributed variables become plain fresh
    variables (SWI).  Internally (findall/3 without constraints, assert,
-   ...) MI copies like this as well (plCopyTerm). *)
+   ...) MI copies like this as well (plCopyTerm eng). *)
 SemidetPred_2(copy_term_nat,s,d)
-  pl_unify d (plCopyTerm s) ctx alt;;
+  pl_unify d (plCopyTerm alt.eng s) ctx alt;;
 
 (* copy_term_nat(+,-) *)
-let fn__copy_term_nat_2_io ~me:(_:plTerm) s (_:pl_context) (_:pl_alt) : plTerm = plCopyTerm s;;
+let fn__copy_term_nat_2_io ~me:(_:plTerm) s (_:pl_context) (_:pl_alt) : plTerm = plCopyTerm (THE_ENGINE) s;;
 
 (*  copy_term/3  ___________________________________________________  *)
 let aux__attribute_goal_2 ~me v conj ctx cc alt =
@@ -8380,7 +8414,7 @@ let aux__copy_term_3 ~me ~ctx x alt =
                   |> List.filter ~f:(fun x -> not (plIdenticalTo x (`Atom "true")))
                   |> pl__aux_sort_raw_2 ~me ~uniq:true
                   |> plCommaList_of_list ~empty:(`Atom "true") in
-  plCopyTerm2 x x_residue;;
+  plCopyTerm2 alt.eng x x_residue;;
 
 SemidetPred_3(copy_term,x,y,residue)
   let (y_copy,y_residue) = alt |> aux__copy_term_3 ~me ~ctx x in
@@ -8393,10 +8427,10 @@ SemidetPred_3(copy_term,x,y,residue)
    attributed variables (the common case) it is a plain structure copy. *)
 SemidetPred_2(copy_term,s,d)
   let has_attvars t =
-    the_engine.e_last_attvar <> None &&
+    alt.eng.e_last_attvar <> None &&
     List.exists ~f:(function `AV _ -> true | _ -> false)
       ((pl_term_variables_rev t) :> plTerm list) in
-  if not (has_attvars s) then pl_unify d (plCopyTerm s) ctx alt
+  if not (has_attvars s) then pl_unify d (plCopyTerm alt.eng s) ctx alt
   else
     let (c, r) = alt |> aux__copy_term_3 ~me ~ctx s in
     pl_unify d c ctx alt &&
@@ -8531,7 +8565,7 @@ NondetPred_2(clause,head,body)
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
      set_dyn_clause_direction pd A_to_Z;
      let cc clause alt =
-       let (h,b) = plCopyTerm2 clause.pc_head clause.pc_body in
+       let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b cc) in
      alt |> list_nondet_member pd.pd_clauses cc
   | Some _ | None -> alt |> plFail;;
@@ -8618,7 +8652,7 @@ let call_hook_capturing ?(accept = fun () -> true) ~me ~sm f_arity args ~result 
   let rc   = ref `Failed in
   let alt0 = make_alt000 () in
   let alt1 = alt0 |> plPushAlt (fun _ -> ()) in       (* hook fails => rc stays `Failed *)
-  with_limits_suppressed @@ fun () ->
+  with_limits_suppressed (THE_ENGINE) @@ fun () ->
   run_handling_cut
     (pl__call_if_exists_else_fail ~me f_arity args
        { source_module = sm; cut_parent = alt1; depth = 0; fresh = 0 }
@@ -8635,15 +8669,15 @@ let expansion_location : (string * int * int) option ref = ref None
    expansion, or None (no clause matched; or the first solution bound
    variables of c -- then undone, ignored, warned about). *)
 let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_callable) : plTerm option =
-  let nu = plFreshVar the_engine in
+  let nu = plFreshVar (THE_ENGINE) in
   let goal_vars = pl_term_variables (c :> plTerm) in
   let unbound () = List.for_all goal_vars ~f:(fun v -> pl_deref (v :> plTerm) == (v :> plTerm)) in
   (* the barrier is never backtracked into: bindings of the first solution
      stay unless undone here *)
-  let mark = pl_trail_mark the_engine in
+  let mark = pl_trail_mark (THE_ENGINE) in
   let r = call_hook_capturing ~accept:unbound ~me:k__toplevel_0 ~sm:hook_module ("goal_expansion",5)
             [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |] ~result:nu in
-  (match r with `Rejected -> pl_undo_to the_engine mark | _ -> pl_trail_commit the_engine mark);
+  (match r with `Rejected -> pl_undo_to (THE_ENGINE) mark | _ -> pl_trail_commit (THE_ENGINE) mark);
   match r with
   | `Result expanded -> Some expanded
   | `Failed -> None
@@ -8793,7 +8827,7 @@ let compile_copyterm =
     | `Mut m                -> (* a mutable in a stored clause: an independent
                                   copy for every execution (as SICStus) *)
                                let mk = loop m.m_dat in
-                               fun env -> pl_new_mutable_copy the_engine (mk env)
+                               fun env -> pl_new_mutable_copy (THE_ENGINE) (mk env)
     | #is_Chars | #is_atomic | #is_AttVar -> INVALID_ARG in
   loop;;
 
@@ -9270,7 +9304,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                     let modul = plAtom sm.name in
                     fun env ctx cc alt ->
                       let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
-                      if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                      if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                       let args = make_body_args env in
                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
                                                            else g) bools args in
@@ -9288,7 +9322,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                       let ctx = { cut_parent    = alt;
                                   source_module = sm;
                                   depth         = (ctx:pl_context).depth + 1; fresh = 0 } in
-                      if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                      if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                       alt |> plSucceedIf (f_sd env ctx alt) cc
                  | [] -> (* let args_str = call_args_to_string args in
                             let prof_str = Printf.sprintf "CALL(%s:%s/%d)" sm.name f a in
@@ -9303,7 +9337,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                            let ctx = { cut_parent    = alt;
                                        source_module = sm;
                                        depth         = (ctx:pl_context).depth + 1; fresh = 0 } in (* execute body in the right module *)
-                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                           if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc
                           | Some (use, mask_of) ->
                          fun env ctx cc alt ->
@@ -9312,7 +9346,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                                        source_module = sm;
                                        depth         = (ctx:pl_context).depth + 1;
                                        fresh         = fresh_tag use (mask_of env) } in
-                           if counted && not (call_port (ctx:pl_context).depth) then plFail alt else
+                           if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc))
              | _ ->
                 missing := (plModPfxPredIndicator_of_string (plAtom sm.name) f a) :: !missing;
@@ -9364,7 +9398,7 @@ let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
                                                                  | `Mut r' -> r' == r
                                                                  | _ -> false) !eqs with
                              | Some (v,_) -> v           (* the same mutable: the same variable *)
-                             | None -> let v = (plFreshVar the_engine :> plTerm) in eqs := (v, m) :: !eqs; v)
+                             | None -> let v = (plFreshVar (THE_ENGINE) :> plTerm) in eqs := (v, m) :: !eqs; v)
     | #is_CONS as c      -> `Cons(f (head_of_CONS c), f (tail_of_CONS c))
     | #is_compound as c  -> let (fn,args) = functor_and_args_of_callable (c :> is_callable) in
                             (pl_callable fn (Array.map ~f args) :> plTerm)
@@ -9381,7 +9415,7 @@ let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
 let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let term = pl_copy_term_and_intern_strings term in
 
-  let (head,body) = plCopyTerm term
+  let (head,body) = plCopyTerm (THE_ENGINE) term
                     |> function `Compound2(":-",head,body) -> (head,body) (* pl_deref_callable ~me body) *)
                               | head                       -> (head,`Atom "true") in
   let (sm,head) = head |> ModulePreds.resolve_source ~me ~sm:ctx.source_module in
@@ -9391,11 +9425,11 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let (head_lifted,body_lifted) = lift_head_mutables head body in
   (* the clause as asserted, for clause/2 etc., if the compiled one differs *)
   let asserted = if head_lifted == head then None
-                 else let (_,`WithZeroBasedVars(h,b)) = plCopyTerm2_w_zero_based_varIDs' head body in
+                 else let (_,`WithZeroBasedVars(h,b)) = plCopyTerm2_w_zero_based_varIDs' (THE_ENGINE) head body in
                       Some (pl_get_callable ~me h, b) in
   let (head,body) = (head_lifted,body_lifted) in
 
-  let (n_vars,`WithZeroBasedVars(head,body)) = plCopyTerm2_w_zero_based_varIDs' head body in
+  let (n_vars,`WithZeroBasedVars(head,body)) = plCopyTerm2_w_zero_based_varIDs' (THE_ENGINE) head body in
   let (head0,body0) = match asserted with
     | Some hb -> hb
     | None    -> (pl_get_callable ~me head,body) in
@@ -9470,7 +9504,7 @@ NondetPred_1(retract,x)
      set_dyn_clause_direction pd A_to_Z;
      let cc clause alt =
        let (h,b) = (clause.pc_head,clause.pc_body) in
-       let (h,b) = plCopyTerm2 h b in
+       let (h,b) = plCopyTerm2 alt.eng h b in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b (delete_clause clause)) in
      alt |> list_nondet_member pd.pd_clauses cc
   | Some _ | None -> alt |> plFail;;
@@ -9501,7 +9535,7 @@ DetPred_1(retractall,head)
   | Some(_,_,_,p) when pl_predicate_is_static p ->
      plThrow__error__permission_error__modify__static_procedure ~me head
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     let f c = not (plUnifiable c.pc_head head) in
+     let f c = not (plUnifiable alt.eng c.pc_head head) in
      pd.pd_clauses <- List.filter ~f pd.pd_clauses
   | None | Some _ -> ()
 ;;
@@ -9541,7 +9575,7 @@ NondetPred_3(findall,template,goal,insts)
                 (* A solution with attributed variables (constraints, freeze/2,
                    dif/2) is copied like copy_term/3: copy plus residual goals,
                    which are run on the copies when the list is delivered (as
-                   SWI and Scryer do; plCopyTerm alone dropped them). *)
+                   SWI and Scryer do; plCopyTerm alt.eng alone dropped them). *)
                 let residues = ref [] in
                 let has_attvars t =     (* none exists in this branch: skip the scan *)
                   alt.eng.e_last_attvar <> None &&
@@ -9562,7 +9596,7 @@ NondetPred_3(findall,template,goal,insts)
                                    acc := c :: !acc;
                                    if not (plIdenticalTo r (`Atom "true"))
                                    then residues := r :: !residues)
-                             else acc := plCopyTerm template :: !acc);
+                             else acc := plCopyTerm alt.eng template :: !acc);
                             plFail alt);;
 
 
@@ -9607,7 +9641,7 @@ NondetPred_4(findnsols,n,template,goal,instances)
        let alt1 = alt |> plPushAlt final in              (* `alt1`: barrier below the goal      *)
 
        let ctx = { ctx with fresh = 0; cut_parent = alt1 } in       (* never cut thru `alt1` (findnsols/4) *)
-       alt1 |> p_0 ctx (fun alt -> acc := plCopyTerm template :: !acc;   (* copy and add answer *)
+       alt1 |> p_0 ctx (fun alt -> acc := plCopyTerm alt.eng template :: !acc;   (* copy and add answer *)
                                    if   decr_and_get_int n_rem <= 0      (* chunk size reached? *)
                                    then deliver alt   (* full batch; keep goal's choicepoints live *)
                                    else alt |> plFail);;
@@ -9620,7 +9654,7 @@ let [@inline always] aux__nil_or_cons_1 x cc alt =
   | #no_ListFront_var -> alt |> plFail
   | #is_ListFront     -> alt |> cc
   | #is_var      as v -> alt
-                         |> plPushAlt (pl_bind_var_to_varfree v (plNUcons ()) cc)
+                         |> plPushAlt (pl_bind_var_to_varfree v (plNUcons alt.eng) cc)
                          |> pl_bind_var_to_varfree v plNIL cc;;
 
 let aux__append_3 xs ys zs cc alt =
@@ -10885,7 +10919,7 @@ let rec dcg_body ~me x s0 s =
   | #no_var as x when dcg_constr x -> dcg_cbody             x s0 s ~me
   | _________________________ as x -> dcg_non_terminal      x s0 s ~me
 and dcg_cbody ~me x s0 s : plTerm =
-  let s1 = plFreshVar the_engine in
+  let s1 = plFreshVar (THE_ENGINE) in
   match pl_get_nonvar ~me x with
   | `Compound2(":",  m, x)   -> let (m,x) = ModulePreds.strip_module' m x in
                                 pl_Colon m (dcg_cbody x s0 s ~me)
@@ -10906,7 +10940,7 @@ and dcg_cbody ~me x s0 s : plTerm =
   | ________________________ -> invalid_arg "dcg_cbody";;
 
 let dcg_rule ~me l r =
-  let (s0,s1,s) = (plFreshVar the_engine,plFreshVar the_engine,plFreshVar the_engine) in
+  let (s0,s1,s) = (plFreshVar (THE_ENGINE),plFreshVar (THE_ENGINE),plFreshVar THE_ENGINE) in
   let l = pl_deref l in
   let head = dcg_non_terminal ~me (match l with `Compound2(",",nt,_) -> nt
                                               | ______________ as nt -> nt) s0 s in
@@ -11558,10 +11592,10 @@ let aux__nil_or_cons_2 x y cc alt =
      match pl_deref y with
      | #no_ListFront_var -> alt |> plFail
      | #is_Nil           -> alt |> pl_bind_var_to_varfree x plNIL cc
-     | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons ()) cc
+     | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons alt.eng) cc
      | #is_var as y ->
         alt
-        |> plPushAlt (pl_bind_var_to_varfree x (plNUcons ()) (pl_unify_CONS01 y cc))
+        |> plPushAlt (pl_bind_var_to_varfree x (plNUcons alt.eng) (pl_unify_CONS01 y cc))
         |> pl_bind_var_to_varfree x plNIL                    (pl_unify_Nil    y cc);;
 
 (* nil_or_cons([],[],[]).
@@ -11575,15 +11609,15 @@ let aux__nil_or_cons_3 x y z cc alt =
      match pl_deref y with
      | #no_ListFront_var -> alt |> plFail
      | #is_Nil           -> alt |> pl_bind_var_to_varfree x plNIL         (pl_unify_Nil    z cc)
-     | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons ()) (pl_unify_CONS01 z cc)
+     | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons alt.eng) (pl_unify_CONS01 z cc)
      | #is_var as y ->
         match pl_deref z with
         | #no_ListFront_var -> alt |> plFail
         | #is_Nil           -> alt |> pl_bind_var_to_varfree x plNIL         (pl_unify_Nil    y cc)
-        | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons ()) (pl_unify_CONS01 y cc)
+        | #is_CONS          -> alt |> pl_bind_var_to_varfree x (plNUcons alt.eng) (pl_unify_CONS01 y cc)
         | #is_var as z ->
            alt
-           |> plPushAlt (pl_bind_var_to_varfree x (plNUcons ()) (pl_unify_CONS01 y (pl_unify_CONS01 z cc)))
+           |> plPushAlt (pl_bind_var_to_varfree x (plNUcons alt.eng) (pl_unify_CONS01 y (pl_unify_CONS01 z cc)))
            |> pl_bind_var_to_varfree x plNIL (pl_unify_Nil y (pl_unify_Nil z cc));;
 
 let aux__list_length_2 ~me ~list ~len cc alt =
@@ -11625,7 +11659,7 @@ let aux__same_length_2 ~me xs ys cc alt =
                                                alt |> aux__list_length_2 ~me ~list cc
                                                         ~len:(plIntTerm (length_of_LIST es - 1))
     | (    #is_var as v), `Cons(_,xs)
-      |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons () in
+      |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons alt.eng in
                                                alt |> pl_bind_var_to_varfree v t (fun alt -> PL_STEP(loop xs tl,alt))
     | (    #is_var as v), (#is_LIST as es)
       | (#is_LIST as es), (#is_var as v)    -> let t = gen_n_freshVars alt.eng (length_of_LIST es)
@@ -14208,7 +14242,7 @@ end = struct
   NondetPred_1(do_queue_n,q)
     let call pr args k alt =
       let (m, f) = Lazy.force pr in
-      if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then
+      if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then
         alt |> !f args { source_module = m; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } k
       else plFail alt in
     if not !fd_native then call dq_q [| q |] cc alt
@@ -14383,6 +14417,7 @@ end;;
 #include "Lib__blackboard.mlp"
 #include "Lib__compat.mlp"
 #include "Lib__file_systems.mlp"
+#include "Lib__engines.mlp"
 #include "Lib__floats.mlp"
 #include "Lib__gensym.mlp"
 #include "Lib__gc.mlp"
@@ -14408,7 +14443,7 @@ end;;
   prepackaged_libraries := (STRINGIFY(__name__), CONCAT(Lib__,__name__).register) :: !prepackaged_libraries;;
 
     X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
-    X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(gensym) X(ints)
+    X(blackboard) X(compat) X(engines) X(file_systems) X(floats) X(gc) X(gensym) X(ints)
     X(lambda) X(lists) X(mutable) X(ordsets) X(pairs) X(random) X(samsort) X(si) X(stars)
     X(system) X(termio) X(terms) X(time) X(timeout) X(types)
     X(unsafe_destabilizer)
@@ -14905,7 +14940,7 @@ NondetPred_1(do_compile,file_name) (* shoule be DET *)
     err_line := start_line_number;
     let result = !src |> read_term ~me in
     let end_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
-    let term = result.read_term |> pl_expand_term ~me |> plCopyTerm in
+    let term = result.read_term |> pl_expand_term ~me |> plCopyTerm alt.eng in
     (match term with
      | `Atom "end_of_file" ->
         !maybe_reset ();

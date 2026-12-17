@@ -406,7 +406,7 @@ end = struct
       | (x, `List(e,es))    -> alt |> loop_H (get_unify_for x) e es cc
       | (x,(#is_CONS as c)) -> let (e,es) = args_of_CONS c in
                                alt |> loop_I (get_unify_for x) e es cc
-      | (x,(#is_var as v))  -> let `Cons(hd,tl) as cons = plFreshCons () in
+      | (x,(#is_var as v))  -> let `Cons(hd,tl) as cons = plFreshCons alt.eng in
                                alt |> pl_bind_var_to_varfree v cons (fun alt ->
                                           alt |> loop_I (get_unify_for x) hd tl cc)
       | (_,#no_CONS_var)    -> alt |> plFail;;
@@ -645,7 +645,7 @@ end = struct
                  | `List(x,xs)   -> alt |> loop_H x xs       (* enter homogeneous list traversal *)
                  | #is_CONS as c -> alt |> loop_I (head_of_CONS c) (tail_of_CONS c)
                  | #no_CONS_var  -> alt |> plFail
-                 | #is_var  as v -> let `Cons(hd,tl) as t = plFreshCons () in
+                 | #is_var  as v -> let `Cons(hd,tl) as t = plFreshCons alt.eng in
                                    alt |> pl_bind_var_to_varfree v t (loop_I hd tl);;
   NondetPred_2(some   ,goal,es)    alt |> aux__some_2 ~me goal es ctx cc;;
   NondetPred_2(somechk,goal,es)    alt |> aux__some_2 ~me goal es ctx (fun _ -> cc alt);;

@@ -5,20 +5,20 @@ module Lib__random : sig
   DEFINE_MODULE_NAMEx(random);;
   open BasicArithmetic
 
-    let xorshift_63   () = let t = the_engine.e_rnd_state in
+    let xorshift_63   () = let t = (THE_ENGINE).e_rnd_state in
                          let t = t lxor (t lsl 13) in
                          let t = t lxor (t lsr  7) in
                          let t = t lxor (t lsl 17) in
-                         the_engine.e_rnd_state <- t;
+                         (THE_ENGINE).e_rnd_state <- t;
                          t;;
 
     
   let [@inline always] random_bool () =
-    if the_engine.e_rnd_bits_n = 0 then (the_engine.e_rnd_bits <- xorshift_63 ();
-                                   the_engine.e_rnd_bits_n <- 63);
-    let v = the_engine.e_rnd_bits in
-    the_engine.e_rnd_bits <- v lsr 1;
-    the_engine.e_rnd_bits_n <- the_engine.e_rnd_bits_n - 1;
+    if (THE_ENGINE).e_rnd_bits_n = 0 then (THE_ENGINE.e_rnd_bits <- xorshift_63 ();
+                                   (THE_ENGINE).e_rnd_bits_n <- 63);
+    let v = (THE_ENGINE).e_rnd_bits in
+    (THE_ENGINE).e_rnd_bits <- v lsr 1;
+    (THE_ENGINE).e_rnd_bits_n <- (THE_ENGINE).e_rnd_bits_n - 1;
     bool_of_bit0 v;;
 
   let random_int n = ((xorshift_63 ()) land max_int) mod n;;

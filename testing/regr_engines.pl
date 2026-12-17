@@ -1,0 +1,34 @@
+% -*- prolog -*-
+% library(engines), engine_run/2 (2026-12-17): a copy of the goal runs in a
+% new engine in a new domain; the result comes back as a copy:
+% the(GoalInstance), fail or exception(E).  The new engine has its own
+% trail, variable ids and wakeup queue (pl_engine, reached as alt.eng).
+
+:- use_module(library(engines)).
+:- use_module(library(lists)).
+:- use_module(library(between)).
+
+re_app([], L, L).
+re_app([X|Xs], L, [X|Ys]) :- re_app(Xs, L, Ys).
+
+re_nrev([], []).
+re_nrev([X|Xs], R) :- re_nrev(Xs, R0), re_app(R0, [X], R).
+
+:- engine_run(re_app(X, Y, [1,2]), R), R = the(re_app([], [1,2], [1,2])), var(X), var(Y).
+:- engine_run(fail, R), R == fail.
+:- engine_run(throw(oops), R), R == exception(oops).
+:- engine_run(catch(atom_length(1, _), error(E, _), true), R),
+   R = the(catch(_, error(E1, _), true)), E1 == type_error(atom, 1), var(E).
+:- findall(I, between(1, 40, I), L), engine_run(re_nrev(L, Rev), R), R = the(re_nrev(_, Rev1)),
+   reverse(L, Rev1), var(Rev).
+:- engine_run(findall(X, re_app(X, _, [a,b]), Xs), R), R = the(findall(_, _, [[], [a], [a,b]])).
+:- engine_run((freeze(V, W = woken), V = 1), R), R = the((freeze(1, woken = woken), 1 = 1)), var(W).
+:- engine_run((between(1, 5, X), X > 3), R), R == the((between(1, 5, 4), 4 > 3)).
+% bindings undone on backtracking inside the engine, a later solution kept
+:- engine_run((member(X-Y, [1-a, 2-b, 3-c]), X >= 2, Y \== b), R), R == the((member(3-c, [1-a, 2-b, 3-c]), 3 >= 2, c \== b)).
+% variables shared within the goal stay shared in the result
+:- engine_run(copy_term(f(A, B, A), C), R), R = the(copy_term(f(P, Q, P1), f(S, T, S1))),
+   P == P1, S == S1, P \== Q, S \== T.
+% two engines one after the other, each with fresh variable ids
+:- engine_run(length(_, 3), R1), engine_run(length(_, 2), R2),
+   R1 = the(length(X1, 3)), R2 = the(length(X2, 2)), length(X1, 3), length(X2, 2).

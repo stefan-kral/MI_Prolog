@@ -82,8 +82,8 @@ let[@inline] binds_compound (t:plTerm) : bool =
 let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
 
 (* v: dereferenced, unbound -- the type says it is a plain variable *)
-let[@inline] bind_plain (v:is_PlainVar) (t:plTerm) =
-  pl_maybe_entrail_PlainVar the_engine v; pl_link_PlainVar v t
+let[@inline] bind_plain (alt:pl_alt) (v:is_PlainVar) (t:plTerm) =
+  pl_maybe_entrail_PlainVar alt.eng v; pl_link_PlainVar v t
 
 (* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic) *)
 exception Occurs
@@ -101,9 +101,9 @@ let occurs_quick (v:plTerm) (t:plTerm) : int =
 
 (* bind an unbound plain var to a term that may contain variables;
    if it might occur in it (and the occurs_check flag cares) -> slow path *)
-let bind_checked (v:is_PlainVar) (t:plTerm) : Status.t =
+let bind_checked (alt:pl_alt) (v:is_PlainVar) (t:plTerm) : Status.t =
   if   !plFlag__occurs_check = OC_Skip || occurs_quick (v :> plTerm) t = 0
-  then (bind_plain v t; Ok)
+  then (bind_plain alt v t; Ok)
   else Slow
 
 let[@inline] var_id (`V id : is_PlainVar) = unsafe__int_of_obj id
@@ -126,7 +126,7 @@ let compound_mismatch (t:plTerm) (f:string) (n:int) : Status.t =
 (* synchronous unification.  Binds plain variables only (trailed); partial
    bindings before Fail/Slow are undone by backtracking (Fail) or redone
    idempotently by the slow path (Slow). *)
-let unify_sync (a:plTerm) (b:plTerm) : Status.t =
+let unify_sync (alt:pl_alt) (a:plTerm) (b:plTerm) : Status.t =
   let budget = ref 10_000 in                    (* cyclic terms -> slow path *)
   let rec u a b =
     decr budget;
@@ -134,11 +134,11 @@ let unify_sync (a:plTerm) (b:plTerm) : Status.t =
     let a = pl_deref a and b = pl_deref b in
     if a == b then Ok else
     match a, b with
-    | (`V _ as x), (`V _ as y) -> if var_id x > var_id y then bind_plain x b else bind_plain y a; Ok
-    | (`V _ as x), #is_atomic  -> bind_plain x b; Ok
-    | #is_atomic, (`V _ as y)  -> bind_plain y a; Ok
-    | (`V _ as x), _           -> bind_checked x b
-    | _, (`V _ as y)           -> bind_checked y a
+    | (`V _ as x), (`V _ as y) -> if var_id x > var_id y then bind_plain alt x b else bind_plain alt y a; Ok
+    | (`V _ as x), #is_atomic  -> bind_plain alt x b; Ok
+    | #is_atomic, (`V _ as y)  -> bind_plain alt y a; Ok
+    | (`V _ as x), _           -> bind_checked alt x b
+    | _, (`V _ as y)           -> bind_checked alt y a
     | (`AV _ | `Mut _), _
     | _, (`AV _ | `Mut _) -> Slow
     | (#is_CONS as x), (#is_CONS as y) ->
@@ -173,37 +173,37 @@ let unify_sync (a:plTerm) (b:plTerm) : Status.t =
 
 (* head argument against a constant: an atomic one (identity), or a ground
    compound one (unification) *)
-let[@inline] match_atomic (e:plTerm) (c:plTerm) : Status.t =
+let[@inline] match_atomic (alt:pl_alt) (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
-  | `V _ as v -> bind_plain v c; Ok
+  | `V _ as v -> bind_plain alt v c; Ok
   | t         -> atomic_status t c
 (* the same for the common constants, without plIdenticalTo (a full
    plTermCompare): [] has one representation (an empty `Chrs is never
    built: mk_chrs_raw), an atom compares by its name, an integer that fits
    an int by identity (Zarith keeps such values as that immediate, so a big
    one never equals it).  c is the constant as a term, for binding. *)
-let[@inline] match_nil (e:plTerm) : Status.t =
+let[@inline] match_nil (alt:pl_alt) (e:plTerm) : Status.t =
   match pl_deref e with
   | `Nil _           -> Ok
-  | `V _ as v        -> bind_plain v plNIL; Ok
+  | `V _ as v        -> bind_plain alt v plNIL; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
-let[@inline] match_atom (e:plTerm) (c:plTerm) (s:string) : Status.t =
+let[@inline] match_atom (alt:pl_alt) (e:plTerm) (c:plTerm) (s:string) : Status.t =
   match pl_deref e with
   | `Atom a          -> if a == s || Stdlib.String.equal a s then Ok else Fail
-  | `V _ as v        -> bind_plain v c; Ok
+  | `V _ as v        -> bind_plain alt v c; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
-let[@inline] match_small_int (e:plTerm) (c:plTerm) (z:Z.t) : Status.t =
+let[@inline] match_small_int (alt:pl_alt) (e:plTerm) (c:plTerm) (z:Z.t) : Status.t =
   match pl_deref e with
   | `Int y           -> if y == z then Ok else Fail
-  | `V _ as v        -> bind_plain v c; Ok
+  | `V _ as v        -> bind_plain alt v c; Ok
   | `AV _ | `Mut _   -> Slow
   | _                -> Fail
-let[@inline] match_ground (e:plTerm) (c:plTerm) : Status.t =
+let[@inline] match_ground (alt:pl_alt) (e:plTerm) (c:plTerm) : Status.t =
   match pl_deref e with
-  | `V _ as v -> bind_plain v c; Ok
-  | t         -> unify_sync t c
+  | `V _ as v -> bind_plain alt v c; Ok
+  | t         -> unify_sync alt t c
 
 (* build [X|Xs] as the engine's body compiler does (compile_copyterm):
    compact `List when the tail is [] or itself a compact list -- the list
@@ -401,11 +401,11 @@ let fact_unify_row (args:plTerm array) (row:plTerm array) cc alt =
   if go 0 then flush_wakeups cc alt else plFail alt
 
 (* the arguments not decided by fact_row_may_match *)
-let fact_sync_row (dargs:plTerm array) (decided:int) (row:plTerm array) : Status.t =
+let fact_sync_row (alt:pl_alt) (dargs:plTerm array) (decided:int) (row:plTerm array) : Status.t =
   let st = ref Ok and j = ref 0 and n = Stdlib.Array.length dargs in
   while !st == Ok && !j < n do
     (if (decided lsr !j) land 1 = 0 then
-       st := match_ground (Stdlib.Array.unsafe_get dargs !j) (Stdlib.Array.unsafe_get row !j));
+       st := match_ground alt (Stdlib.Array.unsafe_get dargs !j) (Stdlib.Array.unsafe_get row !j));
     incr j
   done;
   !st
@@ -429,7 +429,7 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
     let alt = if q < 0 then alt else plPushAlt (fun alt -> try_row q alt) alt in
     let row = Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p) in
     if generic then fact_unify_row dargs row cc alt
-    else match fact_sync_row dargs decided row with
+    else match fact_sync_row alt dargs decided row with
       | Ok   -> cc alt
       | Fail -> plFail alt
       | Slow -> fact_unify_row dargs row cc alt in       (* redone idempotently *)
@@ -1231,7 +1231,7 @@ let term_size_exceeds (limit:int) (t:plTerm) : bool =
 let direct_test (e:string) (pat:string) (c:string) (test:string) ~ok ~slow =
   Printf.sprintf "(match pl_deref %s with\n\
                  \   | %s -> %s\n\
-                 \   | `V _ as v -> Jit.bind_plain v %s; %s\n\
+                 \   | `V _ as v -> Jit.bind_plain alt v %s; %s\n\
                  \   | `AV _ | `Mut _ -> %s\n\
                  \   | _ -> plFail alt)"
     e pat (if test = "" then ok else Printf.sprintf "if %s then %s else plFail alt" test ok) c ok slow
@@ -1240,24 +1240,24 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
     let i = vid p in
-    if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync %s %s" (vname i) e, [])
+    if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync alt %s %s" (vname i) e, [])
     else (Stdlib.Hashtbl.replace bound i (); Alias i)
   end else match p with
   | `Nil _ ->
-     Direct (Printf.sprintf "Jit.match_nil %s" e,
+     Direct (Printf.sprintf "Jit.match_nil alt %s" e,
              direct_test e "`Nil _" "plNIL" "" )
   | `Atom s ->
      let c = build g (fun _ -> assert false) p in
-     Direct (Printf.sprintf "Jit.match_atom %s %s %S" e c s,
+     Direct (Printf.sprintf "Jit.match_atom alt %s %s %S" e c s,
              direct_test e "`Atom a" c (Printf.sprintf "a == %S || Stdlib.String.equal a %S" s s))
   | `Int z when Z.fits_int z && Z.to_int z <> min_int ->
      let c = build g (fun _ -> assert false) p and zc = z_const g z in
-     Direct (Printf.sprintf "Jit.match_small_int %s %s %s" e c zc,
+     Direct (Printf.sprintf "Jit.match_small_int alt %s %s %s" e c zc,
              direct_test e "`Int y" c (Printf.sprintf "y == %s" zc))
   | `Int _ | `Float _ ->                    (* big integers, floats *)
-     Step (Printf.sprintf "Jit.match_atomic %s %s" e (build g (fun _ -> assert false) p), [])
+     Step (Printf.sprintf "Jit.match_atomic alt %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
-     Step (Printf.sprintf "Jit.match_ground %s %s" e (build g (fun _ -> assert false) p), [])
+     Step (Printf.sprintf "Jit.match_ground alt %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when term_size_exceeds (big_head_term ()) p ->
      (* a big structure (e.g. clpz's matches/1 table): matching it node by
         node would nest one match per node -- quadratic generation, huge
@@ -1269,7 +1269,7 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let c = decide g p (kind0 "unify_sync")
                (Printf.sprintf "head subterm of more than %d nodes (jit_big_head)" (big_head_term ())) in
      Step (Printf.sprintf "(%s%s%s)" c fresh_vs
-             (ret (Printf.sprintf "Jit.unify_sync %s %s" e (build g vname p)) news), news)
+             (ret (Printf.sprintf "Jit.unify_sync alt %s %s" e (build g vname p)) news), news)
   | #is_CONS | #is_compound ->
      let before = Stdlib.Hashtbl.copy bound in
      let ind' = ind ^ "      " in
@@ -1312,8 +1312,8 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let fresh_vs = fresh_vars news in
      let term = build g vname p in
      let construct =
-       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked v %s" term) news)
-       else Printf.sprintf "%sJit.bind_plain v %s; %s" fresh_vs term (ret "Ok" news) in
+       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked alt v %s" term) news)
+       else Printf.sprintf "%sJit.bind_plain alt v %s; %s" fresh_vs term (ret "Ok" news) in
      let other = match fn with
        | None -> Printf.sprintf "| `AV _ | `Mut _ -> %s\n%s  | _ -> %s" (ret_nils "Slow" k) ind (ret_nils "Fail" k)
        | Some (f, n) -> Printf.sprintf "| t -> %s" (ret_nils (Printf.sprintf "Jit.compound_mismatch t %S %d" f n) k) in
@@ -1475,7 +1475,7 @@ let use_var g (m:string) (f:string) (a:int) =
 
 (* e: an OCaml bool expression that runs the unifying built-in goal c; with
    the variables of c that may be bound without an occurs check in
-   the_engine.e_occ_skip_ids for its extent (as call_semidet in aux_compile_body) *)
+   (THE_ENGINE).e_occ_skip_ids for its extent (as call_semidet in aux_compile_body) *)
 let skip_wrap g ~(var : int -> string) (c:is_callable) (e:string) : string =
   match Stdlib.List.assq_opt (Obj.repr c) g.skip with
   | None -> e
@@ -1723,7 +1723,7 @@ and call g ~var ~tail sm (c:is_callable) k =
                     ctx_arg kk
       | None   -> Printf.sprintf "!%s [| %s |] %s %s alt" (ref_var g sm f a) args_s ctx_arg kk in
     if counted
-    then Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then %s else plFail alt)" n invoke
+    then Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then %s else plFail alt)" n invoke
     else n ^ invoke in
   (* continue with k after a semidet test that may have bound attributed
      variables (=/2): run the goals it woke first.  k must be a name. *)
@@ -1763,7 +1763,7 @@ and call g ~var ~tail sm (c:is_callable) k =
            (Stdlib.String.concat " " (Stdlib.Array.to_list (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built)))) ctx_s
       | _ -> Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a)
                (Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built))) ctx_s in
-    Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then \
+    Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then \
                     (if %s then %s alt else plFail alt) else plFail alt)"
       (note (kind0 "semidet_tail") "unifying built-in, occurs-check exemptions") (skip_wrap g ~var c e) k in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
@@ -2086,11 +2086,11 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
      variant _k -- the code to put before that call (Cons: binds ah, at) *)
   let vbind = match known with
     | `None -> None
-    | `Atomic -> Some (Printf.sprintf "Jit.bind_plain v %s; " (build g vname (pl_deref head.(0))))
+    | `Atomic -> Some (Printf.sprintf "Jit.bind_plain alt v %s; " (build g vname (pl_deref head.(0))))
     | `Cons c ->
        let news = Stdlib.List.rev (term_vars [] (pl_deref head.(0))) in
        let fv = fresh_vars news in
-       Some (Printf.sprintf "%s%slet ah = %s and at = %s in Jit.bind_plain v (`Cons (ah, at) : plTerm); "
+       Some (Printf.sprintf "%s%slet ah = %s and at = %s in Jit.bind_plain alt v (`Cons (ah, at) : plTerm); "
                fv (if fv = "" then "" else " ")
                (build g vname (head_of_CONS c)) (build g vname (tail_of_CONS c))) in
   (* slow path: generic CPS head unification against freshly built patterns *)

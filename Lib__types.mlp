@@ -64,7 +64,7 @@ module Lib__types : sig
     | `Compound1("var_or", t) -> if not is_var then aux__must_be ~me ~culprit t
     | `Compound1("oneof", lst) ->
        if is_var then inst ()
-       else if not (List.exists ~f:(fun i -> plUnifiable (cul:>plTerm) i) (getList_of_plList ~me lst))
+       else if not (List.exists ~f:(fun i -> plUnifiable (THE_ENGINE) (cul:>plTerm) i) (getList_of_plList ~me lst))
             then dom a_type
     | `Compound1(("integer"|"number"|"float" as base), range) ->
        aux__must_be ~me ~culprit (`Atom base);
