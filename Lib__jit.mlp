@@ -958,15 +958,16 @@ let rec icode_vars acc = function
    clause the JIT puts the test inline (as the interpreter, no call port):
    no call, no wakeup check, and the continuation once, inline, instead of
    a closure.  The expressions are the built-ins' own (pl_is_<t>,
-   plTermCompare), so the semantics are the same. *)
+   plIdenticalTo, plTermCompare), so the semantics are the same. *)
 let pure_test f (args : string array) =
   match f, Stdlib.Array.length args with
   | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
     | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
      Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
-  | ("==" | "\\==" | "@<" | "@>" | "@=<" | "@>="), 2 ->
-     let rel = match f with "==" -> "=" | "\\==" -> "<>" | "@<" -> "<" | "@>" -> ">"
-                          | "@=<" -> "<=" | _ -> ">=" in
+  | "==", 2 -> Some (Printf.sprintf "(plIdenticalTo (%s) (%s))" args.(0) args.(1))
+  | "\\==", 2 -> Some (Printf.sprintf "(not (plIdenticalTo (%s) (%s)))" args.(0) args.(1))
+  | ("@<" | "@>" | "@=<" | "@>="), 2 ->
+     let rel = match f with "@<" -> "<" | "@>" -> ">" | "@=<" -> "<=" | _ -> ">=" in
      Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
   | _ -> None
 

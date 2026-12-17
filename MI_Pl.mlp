@@ -8015,7 +8015,8 @@ SemidetPred_2(subsumes_term,generic,specific)
 
   (*  (==)/2 - term identical  ______________________________  8.4.1  *)
   (*  (\==)/2 - term not identical  _________________________  8.4.1  *)
-  P(EQ,=,"==") P(NEQ,<>,"\\==")
+  PlainSemidetPred_2(Term_EQ,"==",a,b) plIdenticalTo a b;;
+  PlainSemidetPred_2(Term_NEQ,"\\==",a,b) not (plIdenticalTo a b);;
 
   (*  (@<)/2 - term less than  ______________________________  8.4.1  *)
   (*  (@>)/2 - term greater than  ___________________________  8.4.1  *)
