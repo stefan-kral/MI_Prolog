@@ -50,7 +50,7 @@ module Lib__time : sig
     alt |> aux__call_runtime_totalruntime_walltime ~me g rt t w ctx cc;;
 
   (*  time/1  ______________________________________________________  *)
-  NondetPred_1(time,goal)  (* `goal` may succeed nondeterministically *)
+  NondetPred_1(time,goal) SIDE_EFFECT(io)  (* `goal` may succeed nondeterministically *)
     let now  () = get_UNIX_r_tr_w () in
     let t_stamp = ref (now ()) in
 

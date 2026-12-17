@@ -4,7 +4,7 @@ module Lib__timeout : sig
 
   DEFINE_MODULE_NAMEx(timeout);;                                     (* SICStus 4 style timeouts *)
 
-  NondetPred_3(time_out,goal,time_ms,result)
+  NondetPred_3(time_out,goal,time_ms,result) SIDE_EFFECT(timer)
     (* interval timer management (pt.1): ensure that calls to `time_out/3` are not nested. ******)
     if TST_MI_FLAG(out_of_time__active) then plThrow__error__resource_error__interval_timers ~me;
 

@@ -1,11 +1,15 @@
-(* library(engines): Prolog engines in other domains (multicore, step 2).
+(* library(engines): Prolog engines in other domains (multicore).
 
    engine_run(Goal, Result): runs a copy of Goal in a new engine in a new
    domain, waits for it, and unifies Result with the(GoalInstance) (first
-   solution, a copy), fail, or exception(E).  The calling engine is blocked
-   meanwhile, so nothing runs in parallel yet: this is the test bed for
-   the engine record (build with CPPOFLAGS="-D ENGINE_CHECK" to see where
-   the new domain uses THE_ENGINE, see MI_Pl.mlp). *)
+   solution, a copy), fail, or exception(E).
+   engines_run(Goals, Results): all goals at the same time, one engine and
+   domain each; Results in the same order.
+   Goals run without side effects (as in call_without_side_effects/1): I/O,
+   assert/retract, flags, operators, loading, ... raise
+   permission_error(side_effect, Kind, PI).  Build with
+   CPPOFLAGS="-D ENGINE_CHECK" to see where an engine uses THE_ENGINE (see
+   MI_Pl.mlp). *)
 module Lib__engines : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__engines.preds.mlh"
@@ -42,6 +46,7 @@ module Lib__engines : sig
   let run_prepared (sm : pl_module) ~mh (eng, g) () =
     if (Gc.get ()).minor_heap_size <> mh then Gc.set { (Gc.get ()) with minor_heap_size = mh };
     Domain.DLS.set engine_key eng;
+    eng.e_no_side_effects <- 1;      (* as in call_without_side_effects/1 *)
     let alt0 = alt_for eng in
     let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
     match pl_run_goal g ctx0 alt0 with

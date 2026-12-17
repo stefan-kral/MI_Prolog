@@ -146,17 +146,17 @@ end = struct
 
   (* ---- renaming, deleting, creating ----------------------------------- *)
 
-  DetPred_2(rename_file,old_name,new_name)
+  DetPred_2(rename_file,old_name,new_name) SIDE_EFFECT(file_system)
     let src = name_arg ~me old_name and dst = name_arg ~me new_name in
     if not (is_file src) then err_exist ~me "file" src;
     unix_call ~me ~action:"rename" ~kind:"file" src (fun () -> Unix.rename ~src ~dst);;
 
-  DetPred_2(rename_directory,old_name,new_name)
+  DetPred_2(rename_directory,old_name,new_name) SIDE_EFFECT(file_system)
     let src = name_arg ~me old_name and dst = name_arg ~me new_name in
     if not (is_dir src) then err_exist ~me "directory" src;
     unix_call ~me ~action:"rename" ~kind:"directory" src (fun () -> Unix.rename ~src ~dst);;
 
-  DetPred_1(delete_file,x)
+  DetPred_1(delete_file,x) SIDE_EFFECT(file_system)
     let p = name_arg ~me x in
     if not (is_file p) then err_exist ~me "file" p;
     unix_call ~me ~action:"delete" ~kind:"file" p (fun () -> Unix.unlink p);;
@@ -194,10 +194,10 @@ end = struct
       | "delete" -> delete_tree ~me d; true
       | _ -> err_perm ~me "delete" "directory" d
 
-  SemidetPred_1(delete_directory,x)   delete_directory ~me x plNIL;;
-  SemidetPred_2(delete_directory,x,o) delete_directory ~me x o;;
+  SemidetPred_1(delete_directory,x) SIDE_EFFECT(file_system)   delete_directory ~me x plNIL;;
+  SemidetPred_2(delete_directory,x,o) SIDE_EFFECT(file_system) delete_directory ~me x o;;
 
-  DetPred_1(make_directory,x)
+  DetPred_1(make_directory,x) SIDE_EFFECT(file_system)
     let d = name_arg ~me x in
     unix_call ~me ~action:"create" ~kind:"directory" d (fun () -> Unix.mkdir d ~perm:0o777);;
 
@@ -224,7 +224,7 @@ end = struct
 
   (* ---- streams -------------------------------------------------------- *)
 
-  DetPred_0(close_all_streams)
+  DetPred_0(close_all_streams) SIDE_EFFECT(io)
     Stdlib.Array.iter (fun fd ->
         if fd != pl_FD_invalid
            && not (Stdlib.List.exists (fun s -> plIdenticalTo fd.stream_term s) [pl_stdin; pl_stdout; pl_stderr])

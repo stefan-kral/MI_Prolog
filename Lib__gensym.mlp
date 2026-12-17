@@ -19,7 +19,7 @@ module Lib__gensym : sig
     | _             -> None
 
   (*  gensym/2  ____________________________________________________  *)
-  SemidetPred_2(gensym,base,unique)
+  SemidetPred_2(gensym,base,unique) SIDE_EFFECT(global_variable)
     let u = pl_get_var ~me unique in
     match base_name ~me base with
     | None   -> false
@@ -29,7 +29,7 @@ module Lib__gensym : sig
        pl_unify (u :> plTerm) (plAtom (b ^ string_of_int n)) ctx alt;;
 
   (*  reset_gensym/1  ______________________________________________  *)
-  SemidetPred_1(reset_gensym,base)
+  SemidetPred_1(reset_gensym,base) SIDE_EFFECT(global_variable)
     match base_name ~me base with
     | None   -> false
     | Some b -> StringHashtbl.replace counters b 0; true;;

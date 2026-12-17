@@ -56,3 +56,39 @@ re_terms(S) :-
    S1 = r(NV, G, _, Cy, Cy2, H, V, Oc), S2 = r(NV, G, _, Cy, Cy2, H, V, Oc).
 :- length(Gs, 4), maplist(=((findall(I, between(1, 300, I), L), re_nrev(L, R), length(R, N))), Gs),
    engines_run(Gs, Rs), maplist(=(the((_, _, length(_, 300)))), Rs).
+
+% call_without_side_effects/1 (2026-12-17): side effects raise
+% permission_error(side_effect, Kind, PI); goals of library(engines) always
+% run this way.  The lock is trailed: off after exit, on again on
+% backtracking into the goal, restored after failure and exceptions.
+:- use_module(library(gensym)).
+:- dynamic(re_db/1).
+re_se(G, K) :- catch(call_without_side_effects(G), error(permission_error(side_effect, K, _), _), true).
+:- re_se(write(x), K), K == io.
+:- re_se(nl, K), K == io.
+:- re_se(format("~w", [x]), K), K == io.
+:- re_se(with_output_to(atom(_), write(x)), K), K == io.
+:- re_se(assertz(re_db(1)), K), K == database, \+ re_db(_).
+:- re_se(retract(re_db(_)), K), K == database.
+:- re_se(set_prolog_flag(double_quotes, codes), K), K == flag.
+:- re_se(op(700, xfx, ===>), K), K == operator.
+:- re_se(gensym(a, _), K), K == global_variable.
+:- re_se(consult(nonexistent_file), K), K == loading.
+:- re_se(halt, K), K == halt.
+:- call_without_side_effects((format(atom(A), "~w-~q", [x, 'Y']), current_output(_),
+                              findall(X, member(X, [1,2]), Xs), copy_term(f(_), _))),
+   A == 'x-\'Y\'', Xs == [1,2].
+:- call_without_side_effects(member(X, [a,b])), X == b, !.
+:- findall(R, ( call_without_side_effects(member(_, [a,b])),
+                catch((with_output_to(atom(_), write(x)), R = ok), error(_, _), R = err) ), Rs),
+   Rs == [ok, ok].
+:- findall(R, call_without_side_effects(( member(_, [a,b]),
+                catch((with_output_to(atom(_), write(x)), R = ok), error(_, _), R = err) )), Rs),
+   Rs == [err, err].
+:- catch(call_without_side_effects(throw(x)), x, true), with_output_to(atom(A), write(y)), A == y.
+:- \+ call_without_side_effects(fail), with_output_to(atom(A), write(y)), A == y.
+:- engine_run(assertz(re_db(2)), R),
+   R = exception(error(permission_error(side_effect, database, assertz/1), _)), \+ re_db(_).
+:- engines_run([write(x), (atom_chars(A, [a,b]), term_to_atom(f(X, A), T))], Rs),
+   Rs = [exception(error(permission_error(side_effect, io, _), _)), the((_, term_to_atom(_, T1)))],
+   atom(T1).

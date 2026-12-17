@@ -31,7 +31,7 @@ module Lib__blackboard : sig
     let (sm,k) = ModulePreds.resolve_source ~me ~sm k in
     (pl_get_atom ~me k, maybe_init_dict sm)   [@@inline always];;
 
-  DetPred_2(bb_put,k,v)
+  DetPred_2(bb_put,k,v) SIDE_EFFECT(global_variable)
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
     let v = plCopyTerm (THE_ENGINE) v in
     match StringHashtbl.find_opt dict k with
@@ -46,13 +46,13 @@ module Lib__blackboard : sig
     | Some v_ref -> if delete then StringHashtbl.remove dict k;
                     pl_unify v !v_ref ctx alt;;
 
-  SemidetPred_2(bb_delete,k,v)
+  SemidetPred_2(bb_delete,k,v) SIDE_EFFECT(global_variable)
     aux__bb_access ~me ~delete:true  ~k ~v ~ctx alt;;
   SemidetPred_2(bb_get,k,v)
     aux__bb_access ~me ~delete:false ~k ~v ~ctx alt;;
 
   (*  bb_inc/1  ____________________________________________________  *)
-  DetPred_1(bb_inc,k)
+  DetPred_1(bb_inc,k) SIDE_EFFECT(global_variable)
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
     match StringHashtbl.find_opt dict k with
     | Some v_ref -> v_ref := !v_ref |> pl0_get_Z ~me |> Z.succ |> plIntTerm_of_z

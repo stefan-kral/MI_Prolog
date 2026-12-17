@@ -849,7 +849,10 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   e_occ_skip_ids              : int array;
                   mutable e_rnd_state         : int;
                   mutable e_rnd_bits_n        : int;
-                  mutable e_rnd_bits          : int; }
+                  mutable e_rnd_bits          : int;
+                  (* > 0: side effects raise (call_without_side_effects/1,
+                     engines); trailed, so backtracking restores it *)
+                  mutable e_no_side_effects   : int; }
 and scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
                    mutable f_done : bool;            (* Cleanup has run (or runs) *)
                    f_run          : bool -> exn option; }
@@ -1192,7 +1195,8 @@ let new_engine () : pl_engine =
     e_last_attvar = None; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
-    e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0 }
+    e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
+    e_no_side_effects = 0 }
 
 (* the engine of the main domain, and the engine of the running domain.
    Hot paths reach their engine through the choicepoint (alt.eng) or take it
@@ -1540,7 +1544,13 @@ let [@inline always] rec pl_deref_maybe_marked x =
 #define GET_DID_IO_FLAG      (THE_ENGINE).e_did_io
 #define SET_DID_IO_FLAG(x)   (THE_ENGINE).e_did_io <- x
 
-#define MARK_DID_IO          SET_DID_IO_FLAG(true)
+(* every I/O builtin starts with MARK_DID_IO (needs ~me): no I/O without
+   side effects (see side_effect_error, defined with the error helpers) *)
+#define MARK_DID_IO          (let e__ = (THE_ENGINE) in \
+                              if e__.e_no_side_effects > 0 then side_effect_error ~me "io"; \
+                              e__.e_did_io <- true)
+(* other side effects: at the start of the builtin's body (needs alt, ~me) *)
+#define SIDE_EFFECT(kind)    (if alt.eng.e_no_side_effects > 0 then side_effect_error ~me STRINGIFY(kind));
 
 (***)
 
@@ -1577,6 +1587,7 @@ let with_limits_suppressed (eng:pl_engine) f =
 let plResetGlobalState () =
   (THE_ENGINE).e_scc_pending       <- [];
   (THE_ENGINE).e_limits_suppressed <- 0;
+  (THE_ENGINE).e_no_side_effects   <- 0;
   (THE_ENGINE).e_limits_active     <- false;
   (THE_ENGINE).e_infer_deadline    <- max_int;
   (THE_ENGINE).e_depth_frame       <- None;
@@ -1911,8 +1922,10 @@ let k__Unify_2    = PRED_IND_W_STR("=",2);;
 
 #define INVALID_ARG   (invalid_arg __FUNCTION__)
 
+let pl_copy_term_and_intern_strings__key = Domain.DLS.new_key (fun () -> StringHashtbl.create 11)
 let pl_copy_term_and_intern_strings : plTerm -> plTerm =
-  let interned = StringHashtbl.create 11 in
+  fun term ->
+  let interned = Domain.DLS.get pl_copy_term_and_intern_strings__key in   (* per domain *)
   let m s = StringHashtbl.find_opt interned s
             |> function Some x -> x
 	              | None   -> let v = ((`Atom s),s) in
@@ -1934,7 +1947,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
     | `List(x,xs)       -> `List(f x,xs |> List.rev_map ~f |> List.rev)
     | `Cons(x,xs)       -> `Cons(f x,f xs)
     | `Pair(x,y)        -> `Pair(f x,f y) in
-  fun term -> f term
+  f term
 
 (* SEC copy_term ENDS *)
 
@@ -2310,6 +2323,13 @@ LET plThrow__error__system_error ~me = plTerm__error__system_error ~me |> plThro
 #define X(e,c,lhs,rhs) LET CONCAT4(plThrow__error__,e,__,c) ~me lhs = \
                          CONCAT(plThrow__error__,e) ~me (`Atom STRINGIFY(c)) rhs
 
+
+(* a side effect while side effects are off (call_without_side_effects/1,
+   goals of library(engines)): permission_error(side_effect, Kind, PI) with
+   Kind io, database, flag, operator, loading, global_variable, file_system,
+   timer, jit or halt *)
+let side_effect_error ~me kind =
+  plThrow__error__permission_error ~me (`Atom "side_effect") (`Atom kind) me
 
 LET plThrow__error__context_error__query__declaration ~me =      (* (non-ISO)   context_error/2 *)
   plThrow__error__context_error ~me (`Atom "query") (`Atom "declaration")
@@ -5054,8 +5074,11 @@ let plTerm_of_double_quoted_list (s:string) =
 
 (***)
 
-let name2var_tbl = Hashtbl.create 10
-let var2name_tbl = Hashtbl.create 11
+(* per domain: engines read in parallel *)
+let name2var_tbl_key = Domain.DLS.new_key (fun () -> Hashtbl.create 10)
+let var2name_tbl_key = Domain.DLS.new_key (fun () -> Hashtbl.create 11)
+let name2var_tbl () = Domain.DLS.get name2var_tbl_key
+let var2name_tbl () = Domain.DLS.get var2name_tbl_key
 
 let shift_token ~me next_tokens tok stack =
   match tok with
@@ -5114,7 +5137,7 @@ let shift_token ~me next_tokens tok stack =
 		   end
       end
 
-  | T_var name -> shift (Hashtbl.find name2var_tbl name) tok stack
+  | T_var name -> shift (Hashtbl.find (name2var_tbl ()) name) tok stack
   | T_anon_var -> shift (plFreshVar THE_ENGINE) tok stack
 
   | T_int s ->
@@ -5158,8 +5181,8 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
   (* create hashtable for mapping variable tokens to actual variable terms UPFRONT,
      so we don't have to worry about destructive update in the parser. *)
 
-  Hashtbl.reset name2var_tbl;
-  Hashtbl.reset var2name_tbl;
+  Hashtbl.reset (name2var_tbl ());
+  Hashtbl.reset (var2name_tbl ());
   (*  let buffered_src = new fw1pb_channel_w_shadow(src) in *)
   (*  print_endline "b4 read_rev_tokens_with_lexer"; *)
   (*  let (_,rev_tokens,vars) = read_rev_tokens_with_fw1pb src in *)
@@ -5169,10 +5192,10 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
   (*  Printf.printf "read_term_with_fw1pb: {{%s}}\n" buffered_src#get_contents; *)
   (*  print_endline "a8 read_rev_tokens_with_lexer"; *)
 
-  vars |> List.iter ~f:(fun n -> if not (Hashtbl.mem name2var_tbl n) then
+  vars |> List.iter ~f:(fun n -> if not (Hashtbl.mem (name2var_tbl ()) n) then
                                    let v = plFreshVar (THE_ENGINE) in begin
-                                       Hashtbl.replace name2var_tbl n v;
-	                               Hashtbl.replace var2name_tbl v n
+                                       Hashtbl.replace (name2var_tbl ()) n v;
+	                               Hashtbl.replace (var2name_tbl ()) v n
                                      end);
 
   (* a lexical error is reported as such, before any parse error *)
@@ -5218,11 +5241,11 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
      let v_n_assoc =
        l_r_vars
        |> List.filter_map ~f:(fun v ->
-              match Hashtbl.find_opt var2name_tbl v with
+              match Hashtbl.find_opt (var2name_tbl ()) v with
               | Some s -> Some(v,s)
               | None   -> None (* WAS: Some(v,"_") *)) in
 (* WAS
-     let v_n_assoc = List.map ~f:(fun v -> (v,match Hashtbl.find_opt var2name_tbl v with Some s -> s | None -> "_")) l_r_vars in
+     let v_n_assoc = List.map ~f:(fun v -> (v,match Hashtbl.find_opt (var2name_tbl ()) v with Some s -> s | None -> "_")) l_r_vars in
  *)
      let s_n_assoc = List.filter ~f:(fun (v,_) -> snd (IntHashtbl.find counts (match v with `V x -> (Obj.magic x : int) | _ -> failwith "get_var_ID")) = 1) v_n_assoc in
 
@@ -5375,10 +5398,13 @@ let alphanum_of_id ~prefix (i:int) =
   Buffer.add_char buf (char_of_int (int_of_char 'A' + (i mod base)));
   Buffer.contents buf;;
 
-let var_to_name = Hashtbl.create 7;;
-let var_names   = Hashtbl.create 7;; (* inverted table: which names are actually being used? *)
+(* per domain: engines write in parallel *)
+let var_to_name_key = Domain.DLS.new_key (fun () -> Hashtbl.create 7)
+let var_names_key   = Domain.DLS.new_key (fun () -> Hashtbl.create 7) (* inverted table: which names are actually being used? *)
 
 let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+  let var_to_name = Domain.DLS.get var_to_name_key
+  and var_names   = Domain.DLS.get var_names_key in
   if do_reset then begin
     Hashtbl.reset var_to_name;
     Hashtbl.reset var_names
@@ -7488,7 +7514,7 @@ NondetPred_2(prolog_load_context,key,value)
                                           (fun s -> plUnify key (plAtom s) (lookup s))
               | #is_atom as a -> alt |> lookup (functor_of_atom a);;
 
-DetPred_1(ensure_loaded,file_or_files)
+DetPred_1(ensure_loaded,file_or_files) SIDE_EFFECT(loading)
   let sm = ctx.source_module in
   match pl_get_nonvar ~me file_or_files with
   | (#is_atom | #is_Compound1) as x -> Loader.ensure_and_import ~me ~into:sm x
@@ -7667,6 +7693,24 @@ PlainNondetPred_2(IfThen,"->",_,_)   failwith "impossible (->)/2";;
 (*  catch/3  ________________________________________________  7.8.9  *)
 NondetPred_3(catch,goal,catcher,recovery)
   alt |> pl__catch_3 ~me goal catcher recovery ctx cc
+
+(*  call_without_side_effects/1  ____________________________________  *)
+(* Goal runs with side effects off: I/O, assert/retract, flags, operators,
+   loading, blackboard, gensym, file system, ... raise
+   permission_error(side_effect, Kind, PI).  The lock is trailed: it is off
+   again when Goal exits and on again when Goal is re-entered on
+   backtracking; failure and exceptions restore the state before the call.
+   Goals of library(engines) always run this way. *)
+NondetPred_1(call_without_side_effects,goal)
+  let eng = alt.eng in
+  let n0  = eng.e_no_side_effects in
+  entrail eng (fun () -> eng.e_no_side_effects <- n0);
+  eng.e_no_side_effects <- n0 + 1;
+  alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
+           let n1 = eng.e_no_side_effects in
+           entrail eng (fun () -> eng.e_no_side_effects <- n1);
+           eng.e_no_side_effects <- n0;
+           alt |> cc)
 
 (*  throw/1  _______________________________________________  7.8.10  *)
 DetPred_1(throw,exn)   exn |> pl_get_nonvar ~me |> plThrow;;
@@ -9526,11 +9570,11 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
      pd.pd_clauses <- new_clause :: pd.pd_clauses
   | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
 
-DetPred_1(asserta,x)   plAssertAZ ~me ~az:A_to_Z ~make_dynamic:true x ctx
-DetPred_1(assertz,x)   plAssertAZ ~me ~az:Z_to_A ~make_dynamic:true x ctx
+DetPred_1(asserta,x) SIDE_EFFECT(database)   plAssertAZ ~me ~az:A_to_Z ~make_dynamic:true x ctx
+DetPred_1(assertz,x) SIDE_EFFECT(database)   plAssertAZ ~me ~az:Z_to_A ~make_dynamic:true x ctx
 
 (*  retract/1  ______________________________________________  8.9.3  *)
-NondetPred_1(retract,x)
+NondetPred_1(retract,x) SIDE_EFFECT(database)
   let (head,body) = pl_get_nonvar ~me x
                     |> function `Compound2(":-",head,body) -> ( head         ,       body )
                               | head                       -> ((head:>plTerm),`Atom "true") in
@@ -9558,7 +9602,7 @@ NondetPred_1(retract,x)
   | Some _ | None -> alt |> plFail;;
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
-DetPred_1(abolish,pred_ind)
+DetPred_1(abolish,pred_ind) SIDE_EFFECT(database)
   let  sm           = ctx.source_module in
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
   let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
@@ -9572,7 +9616,7 @@ DetPred_1(abolish,pred_ind)
   | None -> ();;
 
 (*  retractall/1  __________________________________  [Cor.2]  8.9.5  *)
-DetPred_1(retractall,head)
+DetPred_1(retractall,head) SIDE_EFFECT(database)
   let  sm       = ctx.source_module in
   let (sm,head) = ModulePreds.resolve_source ~me ~sm head in
 
@@ -9734,20 +9778,20 @@ let aux__append_3 xs ys zs cc alt =
 
 (*  current_input/1, current_output/1  ______________  8.11.1, 8.11.2 *)
 SemidetPred_1(current_input,x)
-  MARK_DID_IO;
+  SET_DID_IO_FLAG(true);
   let (c_in,_,_) = !plCurrentInput in
   pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_in :> plTerm) ctx alt;;
 
 SemidetPred_1(current_output,x)
-  MARK_DID_IO;
+  SET_DID_IO_FLAG(true);
   let (c_out,_,_) = !plCurrentOutput in
   pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_out :> plTerm) ctx alt;;
 
 (* current_input(-), current_output(-) *)
 let fn__current_input_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
-  MARK_DID_IO; let (c_in,_,_) = !plCurrentInput in (c_in :> plTerm);;
+  SET_DID_IO_FLAG(true); let (c_in,_,_) = !plCurrentInput in (c_in :> plTerm);;
 let fn__current_output_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
-  MARK_DID_IO; let (c_out,_,_) = !plCurrentOutput in (c_out :> plTerm);;
+  SET_DID_IO_FLAG(true); let (c_out,_,_) = !plCurrentOutput in (c_out :> plTerm);;
 
 (*  set_input/1, set_output/1  _____________________  8.11.3, 8.11.4  *)
 DetPred_1(set_input ,s_or_a)
@@ -9950,7 +9994,7 @@ let propertyTerms_of_plFD (x : pl_FD) =
   #undef A
 
 NondetPred_2(stream_property,stream,property)
-  MARK_DID_IO;
+  SET_DID_IO_FLAG(true);
   let handle_stream stream alt =
     let fd = stream |> pl_get_Stream ~alias:No ~me in
      match pl_deref property with
@@ -10022,7 +10066,7 @@ let flush_channel_buffer x =
   | ReadBin(b,_) | ReadTxt(b,_) ->
      InputStreamWithUngetFromChannel.flush_buffer b;;
 
-DetPred_2(set_stream_position,s_or_a,pos)
+DetPred_2(set_stream_position,s_or_a,pos) SIDE_EFFECT(io)
   MARK_DID_IO;
   let x = pl_get_Stream ~alias:Maybe ~me s_or_a in
   if   not x.reposition
@@ -10328,7 +10372,7 @@ DetPred_3(write_term,s_or_a,x,options)
 
 
 (*  op/3  __________________________________________________  8.14.3  *)
-DetPred_3(op,pre,fix,op_or_ops)
+DetPred_3(op,pre,fix,op_or_ops) SIDE_EFFECT(operator)
   let bad_create = plThrow__error__permission_error__create__operator ~me
   and bad_modify = plThrow__error__permission_error__modify__operator ~me
   and (pre,fix) = (pl_get_op_prio ~me pre, pl_get_op_spec ~me fix)    in
@@ -10372,7 +10416,7 @@ NondetPred_3(current_op,pre,fix,op)
                                  (pl_unify_atom op_str op cc)));;
 
 (*  char_conversion/2  _____________________________________  8.14.5  *)
-DetPred_2(char_conversion,x,y)
+DetPred_2(char_conversion,x,y) SIDE_EFFECT(operator)
   match (pl_get_nonvar ~me x, pl_get_nonvar ~me y) with
   | (`Atom a, `Atom b)
        when String.(length a = 1 && length b = 1) && a <> b ->
@@ -10739,7 +10783,7 @@ let aux__set_write_options ~me dest ~flag ~value =
 let plFlags_all_list = Stdlib.String.split_on_char ',' plFlags_all;;
 let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
 
-DetPred_2(set_prolog_flag,flag,value)
+DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
   match pl_get_atom ~me flag with
   | "argv" | "bounded" | "char_conversion" | "debug" | "dialect" | "discontiguous_warnings"
     | "fileerrors" | "integer_rounding_function" | "legacy_char_classification" | "max_arity"
@@ -10792,8 +10836,8 @@ DetPred_2(set_prolog_flag,flag,value)
 
 
 (*  halt/0, halt/1  ________________________________  8.17.3, 8.17.4  *)
-DetPred_0(halt)     exit 0
-DetPred_1(halt,x)   exit (pl_get_Int63 ~me x)
+DetPred_0(halt) SIDE_EFFECT(halt)     exit 0
+DetPred_1(halt,x) SIDE_EFFECT(halt)   exit (pl_get_Int63 ~me x)
 
 
 (* end of implementation of ISO 13211-1 builtin predicates *)
@@ -10882,7 +10926,7 @@ process_cmd_line_args ();;
 
 let make_x_ref_pair x = (x, ref x);;
 
-NondetPred_1(compile,file_name)
+NondetPred_1(compile,file_name) SIDE_EFFECT(loading)
   !plRef__compile_1 file_name ctx cc alt;;
 
 (* consult one file spec: a file name (atom), or library(Name) and other
@@ -10903,13 +10947,13 @@ let aux__consult_list ~me xs ctx cc alt =
   alt |> loop xs;;
 
 (* consult(+Files): a file spec or a list of them *)
-NondetPred_1(consult,file_name_or_names)
+NondetPred_1(consult,file_name_or_names) SIDE_EFFECT(loading)
   match pl_get_nonvar ~me file_name_or_names with
   | #is_Nil                     -> alt |> cc
   | (`List _ | `Cons _) as list -> alt |> aux__consult_list ~me (list:>plTerm) ctx cc
   | _                           -> alt |> aux__consult_one ~me file_name_or_names ctx cc;;
 
-PlainNondetPred_2(Consult,".",x,xs)
+PlainNondetPred_2(Consult,".",x,xs) SIDE_EFFECT(loading)
   let rec loop ys alt =
     match ys with
     | []    -> alt |> cc
@@ -11037,12 +11081,12 @@ NondetPred_3(expand_goal,goal,m,x)
 (* get_export_list_of_module and report_lib_import now live inside `Loader'
    (as exported_indicators / report_imports). *)
 
-DetPred_1(use_module, file)
+DetPred_1(use_module, file) SIDE_EFFECT(loading)
     let sm = ctx.source_module in
     let  m = Loader.ensure_loaded ~me ~into:sm file in
     Loader.import_exports ~me ~exporter:m ~into:sm.name;;
 
-DetPred_2(use_module, file, pred_inds)
+DetPred_2(use_module, file, pred_inds) SIDE_EFFECT(loading)
     (* TBD make sure file is an atom? *)
     let sm = ctx.source_module in
     let  m = Loader.ensure_loaded ~me ~into:sm file in
@@ -11316,7 +11360,7 @@ let jit_report rejected =
   rejected |> Stdlib.List.iter (fun (pi, why) ->
                   Printf.printf "%% jit: not compiled: %s (%s)\n%!" pi why)
 
-DetPred_1(jit,spec)
+DetPred_1(jit,spec) SIDE_EFFECT(jit)
   let rec items sm t acc =
     match pl_deref t with
     | `Nil _                    -> acc
@@ -11331,7 +11375,7 @@ DetPred_1(jit,spec)
 
 (* jit_all: compile every consulted, non-dynamic predicate of the current
    module as one batch *)
-DetPred_0(jit_all)
+DetPred_0(jit_all) SIDE_EFFECT(jit)
   let sm = ctx.source_module in
   let want = PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
                  match info with
@@ -11345,22 +11389,22 @@ DetPred_0(jit_all)
        (Stdlib.List.length want - Stdlib.List.length rejected) (Stdlib.List.length want)
    with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
 
-DetPred_1(jit_verbose,flag)
+DetPred_1(jit_verbose,flag) SIDE_EFFECT(jit)
   Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;
 
-DetPred_1(jit_source_file,file)
+DetPred_1(jit_source_file,file) SIDE_EFFECT(jit)
   Jit.source_file := Some (pl_get_atom ~me file);;
 
 (* jit_auto(+N): compile predicates automatically once one of them has been
    called N times (0 = off); jit_auto(true/false) = 1000 / off *)
-DetPred_1(jit_auto,n)
+DetPred_1(jit_auto,n) SIDE_EFFECT(jit)
   Jit.set_auto (match pl_deref n with
                 | `Atom "true"  -> 1000
                 | `Atom "false" -> 0
                 | _             -> pl_get_Int63 ~me n);;
 
 (* jit_reset: drop all jitted code and counters; predicates run as before *)
-DetPred_0(jit_reset)
+DetPred_0(jit_reset) SIDE_EFFECT(jit)
   Jit.set_auto 0; Jit.reset_all (); Stdlib.Hashtbl.reset Jit.rejections;;
 
 (* jit_positional_bad(L): the OCaml names in Semidet/Det entries (of all
@@ -11405,7 +11449,7 @@ NondetPred_1(pred_registry,l)
 
 (* jit_status: how many predicates are jitted, in how many batches; how often
    each kind of decision was taken in them; how many were rejected *)
-DetPred_0(jit_status)
+DetPred_0(jit_status) SIDE_EFFECT(jit)
   Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
     (Stdlib.Hashtbl.length Jit.installed) (Stdlib.Hashtbl.length Jit.batches)
     (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
@@ -11482,12 +11526,12 @@ let jit_explain_print ((m,f,a) as key) =
             | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why
             | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a
 
-DetPred_1(jit_explain,pi)
+DetPred_1(jit_explain,pi) SIDE_EFFECT(jit)
   jit_explain_print (jit_explain_key ~me ctx pi);;
 
 (* jit_explain: jit_explain/1 for every jitted predicate (by module, name,
    arity), then every rejected one *)
-DetPred_0(jit_explain)
+DetPred_0(jit_explain) SIDE_EFFECT(jit)
   let keys tbl = Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys tbl)) in
   Stdlib.List.iter jit_explain_print (keys Jit.explanations);
   Stdlib.List.iter jit_explain_print (keys Jit.rejections);;
@@ -11543,6 +11587,7 @@ let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
   X("call","7???????")
   X("call_residue_vars","0?")
   X("catch","0?0")
+  X("call_without_side_effects","0")
   X("setup_call_cleanup","000")
   X("call_cleanup","00")
   X("call_with_inference_limit","0??")
@@ -14593,14 +14638,14 @@ style? tab=3
   NondetPred_2(read_file_to_chars,name,dst)
     alt |> pl_unify_string ~chars:true (aux__read_raw_file ~me name) dst cc;;
 
-  DetPred_2(write_file_from_atom, name, src)
+  DetPred_2(write_file_from_atom, name, src) SIDE_EFFECT(io)
     let name_t = name in
     let (name,src) = (pl_get_atom ~me name, pl_get_atom ~me src) in
     let dst = aux__sys_open ~me ~mode:`Write name_t name (fun () -> open_out_bin name) in
     output_string dst src;
     close_out dst;;
 
-  DetPred_1(run,file_name)
+  DetPred_1(run,file_name) SIDE_EFFECT(loading)
     let file_name_t = file_name in
     let file_name  = pl_get_atom ~me file_name in
     let in_channel = aux__sys_open ~me ~mode:`Read file_name_t file_name (fun () -> open_in file_name) in
@@ -14750,14 +14795,14 @@ let replace_identical_by ~old_term ~new_term term =
   DetPred_1(print,x)          plWriteTermToCurrentOutput  ~flags:!PlWriteTermFlags.print ~me x
   DetPred_2(print,s_or_a,x)   plWriteTermToStream ~s_or_a ~flags:!PlWriteTermFlags.print ~me x
 
-  SemidetPred_2(export_to, m_pred_ind, dst)
+  SemidetPred_2(export_to, m_pred_ind, dst) SIDE_EFFECT(database)
     let sm = ctx.source_module in
     None <> (ModulePreds.export_to ~me ~sm ~predicate:m_pred_ind (pl_get_atom ~me dst));;
 
   (* transform_to_builtin_as(+Module:Name/Arity, +NewName): promote the source
      predicate to a builtin under NewName/Arity (used by the bootstrap to turn
      $bagof_setof:setofX/3 into setof/3). *)
-  SemidetPred_2(transform_to_builtin_as, m_pred_ind, new_name)
+  SemidetPred_2(transform_to_builtin_as, m_pred_ind, new_name) SIDE_EFFECT(database)
     let sm = ctx.source_module in
         None <> (aux__transform_to_builtin_as ~me ~sm ~predicate:m_pred_ind
                    ~dst_f:(pl_get_atom ~me new_name));;
@@ -14915,7 +14960,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
          fr_nondet := f_nondet1
   done;;
 
-NondetPred_1(do_compile,file_name) (* shoule be DET *)
+NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 (*print_endline "do_compile ENTER"; *)
   let file_name = pl_get_atom ~me file_name in
 
@@ -15462,8 +15507,8 @@ let rec main_loop () =
     let allVars = List.sort_uniq ~cmp:plTermCompare allVars in
     (*    Printf.printf "allVars = %s\n%!" (pl_writeq_to_string (plList_of_list allVars)); *)
 
-    if true then begin Hashtbl.reset var_to_name; (* false may also be useful sometimes! *)
-                       Hashtbl.reset var_names;
+    if true then begin Hashtbl.reset (Domain.DLS.get var_to_name_key); (* false may also be useful sometimes! *)
+                       Hashtbl.reset (Domain.DLS.get var_names_key);
                        end;
     let r = get_option ~me:"main_loop (3)" !rt in
     (*try*)
