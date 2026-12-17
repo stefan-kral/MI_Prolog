@@ -1,0 +1,39 @@
+(* library(gensym), as in Scryer Prolog: gensym(Base, Unique) gives Base
+   followed by the next number of Base's counter (foo1, foo2, ...);
+   reset_gensym(Base) sets that counter back to 0.  The counters are global
+   and not undone on backtracking (Scryer keeps them on its blackboard).
+   Errors as in Scryer: Unique not a variable: uninstantiation_error; Base a
+   variable: instantiation_error; Base not an atom: failure (atom_si/1), also of reset_gensym/1. *)
+module Lib__gensym : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__gensym.preds.mlh"
+
+  DEFINE_MODULE_NAMEx(gensym);;
+
+  let counters : int StringHashtbl.t = StringHashtbl.create 11
+
+  (* Some name of Base (an atom), None: Base is no atom *)
+  let base_name ~me (base : plTerm) : string option =
+    match pl_get_nonvar ~me base with
+    | #is_atom as a -> Some (functor_of_atom a)
+    | _             -> None
+
+  (*  gensym/2  ____________________________________________________  *)
+  SemidetPred_2(gensym,base,unique)
+    let u = pl_get_var ~me unique in
+    match base_name ~me base with
+    | None   -> false
+    | Some b ->
+       let n = 1 + Option.value (StringHashtbl.find_opt counters b) ~default:0 in
+       StringHashtbl.replace counters b n;
+       pl_unify (u :> plTerm) (plAtom (b ^ string_of_int n)) ctx alt;;
+
+  (*  reset_gensym/1  ______________________________________________  *)
+  SemidetPred_1(reset_gensym,base)
+    match base_name ~me base with
+    | None   -> false
+    | Some b -> StringHashtbl.replace counters b 0; true;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__gensym.preds.mlh"
+end;;

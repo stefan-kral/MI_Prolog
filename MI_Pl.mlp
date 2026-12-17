@@ -14241,6 +14241,7 @@ end;;
 #include "Lib__compat.mlp"
 #include "Lib__file_systems.mlp"
 #include "Lib__floats.mlp"
+#include "Lib__gensym.mlp"
 #include "Lib__gc.mlp"
 #include "Lib__ints.mlp"
 #include "Lib__lambda.mlp"
@@ -14264,7 +14265,7 @@ end;;
   prepackaged_libraries := (STRINGIFY(__name__), CONCAT(Lib__,__name__).register) :: !prepackaged_libraries;;
 
     X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
-    X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(ints)
+    X(blackboard) X(compat) X(file_systems) X(floats) X(gc) X(gensym) X(ints)
     X(lambda) X(lists) X(mutable) X(ordsets) X(pairs) X(random) X(samsort) X(si) X(stars)
     X(system) X(termio) X(terms) X(time) X(timeout) X(types)
     X(unsafe_destabilizer)

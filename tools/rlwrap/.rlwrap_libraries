@@ -8,6 +8,7 @@ clpz
 file_systems
 floats
 gc
+gensym
 ints
 lambda
 lists
