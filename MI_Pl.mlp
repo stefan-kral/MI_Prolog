@@ -3870,7 +3870,64 @@ and plTermCompare_N__unsafe xs ys i n =
   | 0 -> plTermCompare_N__unsafe xs ys (i+1) n
   | t -> t;;
 
-let plIdenticalTo p q = plTermCompare p q = 0;;
+(***)
+
+let rec plIdenticalTo p q =
+  match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
+  | (p,q) when p == q -> true                   (* identical pointers *)
+
+  (* comparisons of two values having the same internal type *)
+  | #is_var as p, (#is_var as q) -> get_var_id p = get_var_id q
+  | `Float f, `Float g -> Float.equal f g
+  |   `Mut x, `Mut y   -> Int.equal x.m_id y.m_id
+  |   `Int i, `Int j   -> Z.equal i j
+  |  `Nil (), `Nil ()  -> true
+  |  `Atom s, `Atom t  -> String.equal s t
+
+  (* comparing A/2 with B/2, A and B having different internal types  *)
+  |      #is_CONS, (#is_Compound1 | #is_pair | #is_Compound2) -> false
+  |      #is_pair, (#is_Compound1 | #is_CONS | #is_Compound2) -> false
+  | #is_Compound2, (#is_Compound1 | #is_pair | #is_CONS)      -> false
+
+  (* handle compounds, represented by different internal types *)
+  | #is_compoundN, #is_compound1_2   -> false
+  | #is_compound1,   #is_compound2_N -> false
+  | #is_compound2,     #is_compoundN -> false
+
+  |  #is_mutable, #no_mutable  -> false
+  |      #is_var, #no_var      -> false
+  |    #is_float, #no_float    -> false
+  |  #is_integer, #no_integer  -> false
+  |      #is_Nil, #no_Nil      -> false
+  |     #is_Atom, #no_Atom     -> false
+  | #is_compound, #no_compound -> false
+
+  (* comparisons of two compound1 or two compound2 terms *)
+  | `Compound1(f,x), `Compound1(g,u) ->
+     String.equal f g && plIdenticalTo x u
+
+  | `Compound2(f,x,y), `Compound2(g,u,v) ->
+     String.equal f g && plIdenticalTo x u && plIdenticalTo y v
+
+  | `Pair(x,y), `Pair(u,v) -> plIdenticalTo x u && plIdenticalTo y v
+
+  (* comparisons of two compound2 w/special internal representation *)
+  | `List(l,[]), `List(r,[]) -> plIdenticalTo l r
+  | #is_CONS as l, (#is_CONS as r) ->
+     plIdenticalTo (head_of_CONS l) (head_of_CONS r)
+     && plIdenticalTo (tail_of_CONS l) (tail_of_CONS r)
+
+  (* comparison of two compound terms of some arity N > 2 *)
+  | `CompoundN(f,xs), `CompoundN(g,ys) ->
+     let (n,m) = Array.(length xs,length ys) in
+     Int.equal n m
+     && String.equal f g
+     && plIdenticalTo_N__unsafe xs ys 0 n
+and plIdenticalTo_N__unsafe xs ys i n =
+  plIdenticalTo ARRAY_GET(xs,i) ARRAY_GET(ys,i)
+  && (i+1 >= n
+      || plIdenticalTo_N__unsafe xs ys (i+1) n);;
+
 
 (* TBD check out how to hash a tree! *)
 module PlTermHash =
@@ -12268,9 +12325,11 @@ end = struct
 
   let fn__domain_subtract_3_iio ~me d1 d2 _ctx _alt : plTerm =
     dom_try (fun () -> let i1 = dom_ivs ~me d1 in
-                       dom_result1 d1 i1 (ivs_subtract i1 (dom_ivs ~me d2)));;
+                       dom_result1 d1 i1
+                         (ivs_subtract i1 (dom_ivs ~me d2)));;
   SemidetPred_3(domain_subtract,d1,d2,d)
-    let r = fn__domain_subtract_3_iio ~me d1 d2 ctx alt in r != plTerm_NULL && pl_unify d r ctx alt;;
+    let r = fn__domain_subtract_3_iio ~me d1 d2 ctx alt in
+    r != plTerm_NULL && pl_unify d r ctx alt;;
 
   let fn__domains_union_3_iio ~me d1 d2 _ctx _alt : plTerm =
     dom_try (fun () -> let i1 = dom_ivs ~me d1 and i2 = dom_ivs ~me d2 in
