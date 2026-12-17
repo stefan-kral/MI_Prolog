@@ -31,7 +31,16 @@ module Lib__engines : sig
 
   (* run the prepared goal in its engine, in this domain: `The instance,
      `Fail or `Exn ball (terms of that engine) *)
-  let run_prepared (sm : pl_module) (eng, g) () =
+  (* a new domain starts with OCaml's default minor heap (256k words).
+     A minor collection stops all domains, so engines get at least 1M
+     words (8 MB) each, or the main domain's size if larger
+     (MI_MINOR_HEAP_WORDS).  2 engines on 2 cores, jitted nrev: 256k 1.1x
+     faster than one after the other, 1M 1.6x, 4M 1.9x; clpz queens
+     (all solutions, N=12): 1.3x / 1.8x / 1.7x *)
+  let minor_heap_words () = max (Gc.get ()).minor_heap_size 1_048_576
+
+  let run_prepared (sm : pl_module) ~mh (eng, g) () =
+    if (Gc.get ()).minor_heap_size <> mh then Gc.set { (Gc.get ()) with minor_heap_size = mh };
     Domain.DLS.set engine_key eng;
     let alt0 = alt_for eng in
     let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
@@ -53,7 +62,7 @@ module Lib__engines : sig
 
   SemidetPred_2(engine_run,goal,result)
     let goal = pl_deref goal in
-    let r = join (Domain.spawn (run_prepared ctx.source_module (prepare goal))) in
+    let r = join (Domain.spawn (run_prepared ctx.source_module ~mh:(minor_heap_words ()) (prepare goal))) in
     pl_unify result (result_term alt.eng r) ctx alt;;
 
   (* engines_run(Goals, Results): each goal of the list Goals in its own
@@ -63,10 +72,10 @@ module Lib__engines : sig
      (marks_allowed). *)
   SemidetPred_2(engines_run,goals,results)
     let gs = List.map ~f:(fun g -> prepare (pl_deref g)) (getList_of_plList ~me goals) in
-    let sm = ctx.source_module in
+    let sm = ctx.source_module and mh = minor_heap_words () in
     Atomic.incr engines_running;
     let rs = Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
-               let ds = List.map ~f:(fun g -> Domain.spawn (run_prepared sm g)) gs in
+               let ds = List.map ~f:(fun g -> Domain.spawn (run_prepared sm ~mh g)) gs in
                List.map ~f:join ds) in
     (* the results are copied once all engines are done *)
     let eng = alt.eng in
