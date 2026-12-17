@@ -57,7 +57,7 @@ let verbose_ref = ref false
 
 (* n fresh variable ids at once: the counter is read and written once (n
    separate plFreshVar () each load, increment and store it) *)
-let[@inline] fresh_ids n = let id = !plNextVarID in plNextVarID := id + n; id
+let[@inline] fresh_ids n = let id = the_engine.e_next_var_id in the_engine.e_next_var_id <- id + n; id
 
 (* X = f(A1,...,An) taken apart (plan fp_destr); t is dereferenced *)
 let[@inline] has_fa (t:plTerm) (f:string) (n:int) : bool =
@@ -287,7 +287,7 @@ let[@inline] z_floormod a b = if z_eq_0 b then raise Not_int else z_floormod a b
 let[@inline never] run_wakeups_once alt =
   pl_run_hook_once (fun cc alt -> flush_wakeups cc alt) alt
 let[@inline] wakeups_ok alt =
-  match !pending_wakeups with [] -> true | _ -> run_wakeups_once alt
+  match alt.eng.e_pending_wakeups with [] -> true | _ -> run_wakeups_once alt
 
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run
@@ -415,7 +415,7 @@ let fact_sync_row (dargs:plTerm array) (decided:int) (row:plTerm array) : Status
 let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
   (* goals woken before the call run after head unification (as in the
      interpreter): then every row is unified generically *)
-  let generic = match !pending_wakeups with [] -> false | _ -> true in
+  let generic = match alt.eng.e_pending_wakeups with [] -> false | _ -> true in
   let decided = fact_decided dargs in
   let cands = fact_candidates t dargs in
   let m = Stdlib.Array.length cands in
@@ -1335,10 +1335,10 @@ let inline_k_max = 1200
 let rec with_flushed g (k:string) (f : string -> string) =
   match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
   | Some (_, b) when Stdlib.String.length b <= inline_k_max ->
-     f (Printf.sprintf "(if !pending_wakeups == [] then (%s)\n      \
+     f (Printf.sprintf "(if alt.eng.e_pending_wakeups == [] then (%s)\n      \
                         else flush_wakeups (fun alt -> %s) alt)" b b)
   | _ -> with_k g k (fun k ->
-             f (Printf.sprintf "(match !pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k))
+             f (Printf.sprintf "(match alt.eng.e_pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k))
 
 and with_k g (k:string) (f : string -> string) =
   if Stdlib.String.length k <= 12 && Stdlib.String.for_all (fun c -> c = '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) k
@@ -1491,8 +1491,8 @@ let skip_wrap g ~(var : int -> string) (c:is_callable) (e:string) : string =
                             else if g.needs_mask then Some (Printf.sprintf "(if fm land %d = %d then (%s))" r r adds)
                             else None) entries in
      if parts = [] then e
-     else Printf.sprintf "(plOccSkipN := 0; %s; match %s with r -> plOccSkipN := 0; r \
-                          | exception ex -> plOccSkipN := 0; raise ex)"
+     else Printf.sprintf "(alt.eng.e_occ_skip_n <- 0; %s; match %s with r -> alt.eng.e_occ_skip_n <- 0; r \
+                          | exception ex -> alt.eng.e_occ_skip_n <- 0; raise ex)"
             (Stdlib.String.concat "; " parts) e
 
 (* the hand-over for call goal c: Some (use var of the callee, mask expr) *)
@@ -1566,8 +1566,8 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
       | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
       | Some (c, true) ->                         (* \+ undoes its bindings *)
          let m = fresh g "tm" in
-         Some (Printf.sprintf "(let %s_t = !tr_top and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in \
-                               plOnlyTrailLT := !plNextVarID; \
+         Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in \
+                               alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; \
                                let r = %s in pl_undo_to3 %s_t %s_l %s_a; not r)" m m m c m m m, false)
       | None -> None)
   | I_Call(sm,c) -> sync_goal g ~var sm c
@@ -1659,9 +1659,9 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
       else
         let m = fresh g "tm" in
         (* the trail mark in three locals, no record (see pl_undo_to3) *)
-        Printf.sprintf "%s(let %s_t = !tr_top and %s_l = !plOnlyTrailLT and %s_a = !last_attvar in\n\
-                        \   plOnlyTrailLT := !plNextVarID;\n\
-                        \   if %s then (plOnlyTrailLT := %s_l; %s)\n\
+        Printf.sprintf "%s(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in\n\
+                        \   alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;\n\
+                        \   if %s then (alt.eng.e_only_trail_lt <- %s_l; %s)\n\
                         \   else (pl_undo_to3 %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
@@ -1695,7 +1695,7 @@ and call g ~var ~tail sm (c:is_callable) k =
                | Some (_, b) ->
                   let kw = fresh g "kw" in
                   Printf.sprintf "(let rec %s = (fun alt ->\n      \
-                                  if !pending_wakeups == [] || !wakeup_suppressed > 0 then (%s)\n      \
+                                  if alt.eng.e_pending_wakeups == [] || alt.eng.e_wakeup_suppressed > 0 then (%s)\n      \
                                   else flush_wakeups %s alt) in %s)" kw b kw kw
                | None -> Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
@@ -1723,12 +1723,12 @@ and call g ~var ~tail sm (c:is_callable) k =
                     ctx_arg kk
       | None   -> Printf.sprintf "!%s [| %s |] %s %s alt" (ref_var g sm f a) args_s ctx_arg kk in
     if counted
-    then Printf.sprintf "%s(if not !limits_active || limits_check (ctx.depth + 1) then %s else plFail alt)" n invoke
+    then Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then %s else plFail alt)" n invoke
     else n ^ invoke in
   (* continue with k after a semidet test that may have bound attributed
      variables (=/2): run the goals it woke first.  k must be a name. *)
   let then_flushed k =
-    Printf.sprintf "(match !pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k in
+    Printf.sprintf "(match alt.eng.e_pending_wakeups with [] -> %s alt | _ -> flush_wakeups %s alt)" k k in
   (* a semidet built-in (var/1, ==/2, @</2, ...) in a non-tail position is
      called as a test: no continuation closure, no wakeup flush (it binds
      nothing), no call port -- exactly as the interpreter's I_And/I_IfThen/
@@ -1763,7 +1763,7 @@ and call g ~var ~tail sm (c:is_callable) k =
            (Stdlib.String.concat " " (Stdlib.Array.to_list (Stdlib.Array.map (fun s -> "(" ^ s ^ ")") (Lazy.force built)))) ctx_s
       | _ -> Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a)
                (Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built))) ctx_s in
-    Printf.sprintf "%s(if not !limits_active || limits_check (ctx.depth + 1) then \
+    Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then \
                     (if %s then %s alt else plFail alt) else plFail alt)"
       (note (kind0 "semidet_tail") "unifying built-in, occurs-check exemptions") (skip_wrap g ~var c e) k in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
@@ -1787,7 +1787,7 @@ and call g ~var ~tail sm (c:is_callable) k =
                      \  let[@local] %s %s alt = %s alt in\n\
                      \  if Jit.has_fa %s %S %d then %s %s alt\n\
                      \  else if Jit.is_unbound %s then (%sif pl_unify %s %s ctx alt\n\
-                     \    then (match !pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups (fun alt -> %s %s alt) alt)\n\
+                     \    then (match alt.eng.e_pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups (fun alt -> %s %s alt) alt)\n\
                      \    else plFail alt)\n\
                      \  else plFail alt)"
        n xd (build g var x) go vs k xd pf pn go args_of
@@ -2425,7 +2425,7 @@ let gen_pred g (p:pred) =
     else go clauses in
   let entry = Printf.sprintf "%s(* entry: first-argument indexing, then the candidate clauses in order *)\n\
                               and %s %s (ctx:pl_context) cc alt =\n  \
-                              match !pending_wakeups with _ :: _ -> %s | [] ->\n  %s%s\n"
+                              match alt.eng.e_pending_wakeups with _ :: _ -> %s | [] ->\n  %s%s\n"
                 header p.p_fn params slow_all entry_note dispatch in
   let loops_code = match !loops with
     | [] -> ""

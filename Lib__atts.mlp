@@ -86,7 +86,7 @@ maintain a mask of all modules being used for attvars (int63)
                find_att_with_index index x.a_atts == plTerm_NULL;;
 
   let maybe_trail_attributes a =
-    let ts  = !plOnlyTrailLT
+    let ts  = the_engine.e_only_trail_lt
     and ts0 = a.a_time    in
 
     if  ts0 != ts then begin let old_atts = a.a_atts and old_mods = a.a_mods in

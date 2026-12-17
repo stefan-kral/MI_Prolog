@@ -10,9 +10,9 @@ module Lib__mutable : sig
 
   (*  create_mutable/2  ____________________________________________  *)
   let fn__create_mutable_2_io ~me s (* [v] *) ctx alt =  (* mode(+,-) *)
-    `Mut { m_id       = get_int_and_incr plNextVarID;
+    `Mut { m_id       = (let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i);
            m_dat      = pl_deref s;
-           m_time     = !plOnlyTrailLT;
+           m_time     = the_engine.e_only_trail_lt;
            m_alt_time = alt; };;
 
   SemidetPred_2(create_mutable,s,v)
@@ -46,7 +46,7 @@ module Lib__mutable : sig
 
   (*  update_mutable/2  ____________________________________________  *)
   let aux__update_mutable ~me v ~m ~alt =
-    let ts     = !plOnlyTrailLT
+    let ts     = the_engine.e_only_trail_lt
     and ts0    = m.m_time
     and alt_t  = alt
     and alt_t0 = m.m_alt_time in

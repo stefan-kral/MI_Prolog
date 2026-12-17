@@ -820,16 +820,29 @@ and pl_module = { name                    : string;
                   mutable blackboard      : plTerm ref StringHashtbl.t;
                   mutable preds           : predicateTbl; }
 and pl_alt = { mutable alt            : pl_alt;
+               eng                    : pl_engine;   (* the engine this choicepoint belongs to *)
                mutable depth          : int;
                mutable top_of_trail   : pl_trail;
-               mutable last_attvar    : is_AttVar option;
                mutable next_var_id    : int;
                mutable cont           : pl_cont; }
 and pl_cont = pl_alt -> unit
+(* The state of one Prolog engine that the hot paths read (formerly global
+   refs).  Reached as alt.eng where a choicepoint is at hand, else through
+   the_engine (one engine for now).  Multicore step 1, see the project doc
+   Multicore_Bestandsaufnahme. *)
+and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list;
+                  mutable e_wakeup_suppressed : int;
+                  mutable e_limits_active     : bool;
+                  mutable e_occ_skip_n        : int;
+                  mutable e_only_trail_lt     : int;
+                  mutable e_next_var_id       : int;
+                  mutable e_tr_top            : pl_trail;
+                  mutable e_last_attvar       : is_AttVar option; }
 (* the trail: a list of typed entries, newest first (see backtrack_to) *)
 and pl_trail = TNil
              | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
              | TFun of (unit -> unit) * pl_trail    (* anything else: undo = call it *)
+             | TAtt of is_AttVar option * pl_trail  (* last_attvar before an attvar was made *)
              | TMut of Obj.t * int * Obj.t * Obj.t * pl_trail
                      (* a mutable, its old m_time, m_alt_time, m_dat *)
 and pl_context = { source_module : pl_module; (* sm cp *)
@@ -1144,14 +1157,18 @@ let plFlag__occurs_check  = ref OC_Error;;
    an argument is linear and shares no variable with the term it is unified
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
    while hooks run Prolog code (pl_run_hook_once). *)
+let the_engine : pl_engine =
+  { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
+    e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
+    e_last_attvar = None }
+
 let plOccSkipIds : int array = Array.make 16 0;;   (* ids of unbound plain variables *)
-let plOccSkipN    : int ref   = ref 0;;            (* number in use; 0: no exemptions *)
 (* add x (dereferenced: an unbound plain variable, else nothing; at most 16) *)
 let occ_skip_add (x:plTerm) =
   match x with
-  | `V id -> let n = !plOccSkipN in
+  | `V id -> let n = the_engine.e_occ_skip_n in
              if n < 16 then begin Array.unsafe_set plOccSkipIds n (Obj.magic id : int);
-                                  plOccSkipN := n + 1 end
+                                  the_engine.e_occ_skip_n <- n + 1 end
   | _ -> ();;
 
 (* Fresh-argument hand-over to the callee (interpreted or jitted): the
@@ -1447,8 +1464,6 @@ let [@inline always] rec pl_deref_maybe_marked x =
 
 (***)
 
-let plNextVarID    = ref 1;;
-let plOnlyTrailLT  = ref 0;;
 
 (***)
 
@@ -1465,9 +1480,7 @@ let did_IO_flag = ref false;;
    variable bound or overwritten in place is TVar (4 words; a closure plus
    a cons cell were 8), a mutable update TMut; the rest stays closures
    (TFun).  A trail mark is the list itself (physical equality). *)
-let tr_top : pl_trail ref = ref TNil;;
 
-let last_attvar : is_AttVar option ref = ref None;;
 
 (* setup_call_cleanup/3 frames whose Goal exited NONdeterministically and whose
    Cleanup has not run yet (newest first).  See scc_prune / setup_call_cleanup. *)
@@ -1490,7 +1503,6 @@ type depth_frame = { df_base             : int;    (* (ctx:pl_context).depth of 
                      df_limit            : int;
                      mutable df_max      : int;    (* deepest relative depth seen *)
                      mutable df_exceeded : bool; }
-let limits_active  = ref false
 let infer_count    = ref 0                        (* counted while limits_active *)
 let infer_deadline = ref max_int                  (* exceeded when count > deadline *)
 let depth_frame : depth_frame option ref = ref None  (* innermost active depth frame *)
@@ -1511,16 +1523,16 @@ let with_limits_suppressed f =
 let plResetGlobalState () =
   scc_pending       := [];
   limits_suppressed := 0;
-  limits_active     := false;
+  the_engine.e_limits_active     <- false;
   infer_deadline    := max_int;
   depth_frame       := None;
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
-  plOnlyTrailLT  := 0;
-  last_attvar    := None;
-  plNextVarID    := 1;
-  tr_top         := TNil;;
+  the_engine.e_only_trail_lt  <- 0;
+  the_engine.e_last_attvar    <- None;
+  the_engine.e_next_var_id    <- 1;
+  the_engine.e_tr_top         <- TNil;;
 
 (***)
 
@@ -1560,16 +1572,17 @@ let backtrack_to_slow target =
       | TNil -> ()
       | TVar(v, id, r) -> var_reset v id; loop r
       | TFun(f, r) -> f (); loop r
+      | TAtt(a, r) -> the_engine.e_last_attvar <- a; loop r
       | TMut(m, t0, alt, dat, r) ->           (* plMutable: m_id, m_time, m_alt_time, m_dat *)
          Obj.set_field m 1 (Obj.repr t0);
          Obj.set_field m 2 alt;
          Obj.set_field m 3 dat;
          loop r in
-  loop !tr_top;
-  tr_top := target;;
+  loop the_engine.e_tr_top;
+  the_engine.e_tr_top <- target;;
 
 let [@inline always] backtrack_to target =
-  if !tr_top != target then backtrack_to_slow target;;
+  if the_engine.e_tr_top != target then backtrack_to_slow target;;
 
 (* #define COLLECT_RUNTIME_STATISTICS 1 *)
 #undef  COLLECT_RUNTIME_STATISTICS
@@ -1600,26 +1613,25 @@ let [@inline always] backtrack_to target =
 
 let [@inline always] entrail (el : unit -> unit) =
   INCR_N_TRAILED;
-  tr_top := TFun(el, !tr_top);;
+  the_engine.e_tr_top <- TFun(el, the_engine.e_tr_top);;
 
 (* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
 let [@inline always] entrail_mutable (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
   INCR_N_TRAILED;
-  tr_top := TMut(m, t, alt, dat, !tr_top);;
+  the_engine.e_tr_top <- TMut(m, t, alt, dat, the_engine.e_tr_top);;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (v : Obj.t) (id : int) =
   INCR_N_TRAILED;
-  tr_top := TVar(v, id, !tr_top);;
+  the_engine.e_tr_top <- TVar(v, id, the_engine.e_tr_top);;
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
   backtrack_to       alt.top_of_trail;
-  if !last_attvar != alt.last_attvar then last_attvar := alt.last_attvar;
-  plOnlyTrailLT   := alt.alt.next_var_id;;
+  the_engine.e_only_trail_lt   <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
-  if !limits_active then !limits_redo_hook ();
+  if the_engine.e_limits_active then !limits_redo_hook ();
   plFail0 alt;
   alt.cont alt.alt;;
 
@@ -1650,17 +1662,20 @@ let my_string_of_float (f:float) =
 (* ALLOC VARIABLES STARTS *)
 let plFreeVarWithID id : plTerm = `V (Obj.magic id : plTerm)
 
-let plFreshVar  _ = plFreeVarWithID (get_int_and_incr plNextVarID) [@@inline]
+let plFreshVar  _ = plFreeVarWithID ((let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i)) [@@inline]
 
 let plFreshAttVar ~id blocked ~time ~atts alt =
   let a = `AV { a_ptr      = Obj.magic id;
                 a_atts     = atts;
-                a_prev     = !last_attvar;
+                a_prev     = the_engine.e_last_attvar;
                 a_blocked  = blocked;
                 a_alt_time = alt;
                 a_time     = time;
                 a_mods     = mods_of_atts atts } in
-  last_attvar := Some a;
+  (* restored on backtracking through the trail (choicepoints do not save
+     it: attributed variables are made far less often than choicepoints) *)
+  the_engine.e_tr_top <- TAtt(the_engine.e_last_attvar, the_engine.e_tr_top);
+  the_engine.e_last_attvar <- Some a;
   a
 
 
@@ -1875,12 +1890,12 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (* a choicepoint that is never current: the m_alt_time of a mutable made by a
    copy, so its first update_mutable/2 always trails the old value *)
 let mutable_copy_alt : pl_alt =
-  let rec a = { alt = a; depth = -2; top_of_trail = TNil; last_attvar = None;
+  let rec a = { alt = a; eng = the_engine; depth = -2; top_of_trail = TNil;
                 next_var_id = 0; cont = (fun _ -> ()) } in a
 
 (* a new mutable term with value dat (an independent copy of a mutable) *)
 let pl_new_mutable_copy (dat:plTerm) : plTerm =
-  `Mut { m_id = get_int_and_incr plNextVarID; m_time = !plOnlyTrailLT;
+  `Mut { m_id = (let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i); m_time = the_engine.e_only_trail_lt;
          m_alt_time = mutable_copy_alt; m_dat = dat }
 
 (* Mutable terms: as in SICStus, a copy (copy_term/2, findall/3, assert, ...)
@@ -2959,36 +2974,34 @@ let plSetRecAlt : pl_alt -> pl_alt = fun alt -> alt.alt <- alt; alt;;
 let plOverwriteAlt ~dst ~src =
   dst.depth          <- src.depth;
   dst.top_of_trail   <- src.top_of_trail;
-  dst.last_attvar    <- src.last_attvar;   (* XXX correct? *)
   dst.next_var_id    <- src.next_var_id;
   dst.cont           <- src.cont;
   dst.alt            <- src.alt;;
 
-#define X(x)   let alt = { depth          = alt.depth + 1;  \
-                           last_attvar    = !last_attvar;   \
-                           top_of_trail   = !tr_top;   \
-                           next_var_id    = !plNextVarID;   \
+#define X(x)   let alt = { eng = alt.eng; depth = alt.depth + 1;  \
+                           top_of_trail   = alt.eng.e_tr_top;   \
+                           next_var_id    = alt.eng.e_next_var_id;   \
                            cont           = x;              \
                            alt            = alt; } in
 
 let [@inline always] plPushAlt cc alt =
   INCR_N_CHOICEPOINTS;
-  let next_var_id = !plNextVarID in
-  plOnlyTrailLT := next_var_id;
-  { depth          = alt.depth + 1;
-    last_attvar    = !last_attvar;
-    top_of_trail   = !tr_top;
+  let next_var_id = alt.eng.e_next_var_id in
+  alt.eng.e_only_trail_lt <- next_var_id;
+  { eng            = alt.eng;
+    depth          = alt.depth + 1;
+    top_of_trail   = alt.eng.e_tr_top;
     next_var_id    = next_var_id;
     cont           = cc;
     alt            = alt; };;
 
 
 let [@inline always] plPushAlt2 cc1 cc2 alt = INCR_N_CHOICEPOINTS;
-                                              plOnlyTrailLT := !plNextVarID; X(cc1) X(cc2) alt;;
+                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2) alt;;
 let [@inline always] plPushAlt3 cc1 cc2 cc3 alt = INCR_N_CHOICEPOINTS;
-                                              plOnlyTrailLT := !plNextVarID; X(cc1) X(cc2) X(cc3) alt;;
+                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2) X(cc3) alt;;
 let [@inline always] plPushAlt4 cc1 cc2 cc3 cc4 alt = INCR_N_CHOICEPOINTS;
-                                                      plOnlyTrailLT := !plNextVarID;
+                                                      alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;
                                                       X(cc1) X(cc2) X(cc3) X(cc4) alt;;
 
 let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
@@ -2996,10 +3009,10 @@ let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 #undef X
 
 
-let make_alt000 () = let rec alt000 = { depth        = -1;
-                                        top_of_trail = !tr_top;
-                                        last_attvar  = !last_attvar;
-                                        next_var_id  = !plNextVarID;
+let make_alt000 () = let rec alt000 = { eng          = the_engine;
+                                        depth        = -1;
+                                        top_of_trail = the_engine.e_tr_top;
+                                        next_var_id  = the_engine.e_next_var_id;
 		                        cont         = to_unit;
 	                                alt          = alt000; } in
                      alt000;;
@@ -3115,30 +3128,28 @@ let pl_MaybeColon a b =
    goal is pushed onto a backtrackable FIFO queue and run at the next wakeup
    point: before every body goal (I_Call) and at the toplevel, i.e. only once
    the current unification has completed.                                        *)
-let pending_wakeups : (pl_cont -> pl_alt -> unit) list ref = ref []
 
 (* While an attribute hook (verify_attributes/3) runs we are still MID-unification:
    its clause body is made of flush-wrapped I_Calls, which would otherwise drain
    the queue early -- waking X's goal while a later arg (Y) is not yet bound.  So
    flushing is suppressed (nestably) for the extent of the hook calls.            *)
-let wakeup_suppressed : int ref = ref 0
 
 let enqueue_wakeup (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
-  let old = !pending_wakeups in
-  pending_wakeups := old @ [run];
-  entrail (fun () -> pending_wakeups := old)
+  let old = the_engine.e_pending_wakeups in
+  the_engine.e_pending_wakeups <- old @ [run];
+  entrail (fun () -> the_engine.e_pending_wakeups <- old)
 
 let rec flush_wakeups cc alt =
-  if !wakeup_suppressed > 0 then cc alt else
-  match !pending_wakeups with
+  if alt.eng.e_wakeup_suppressed > 0 then cc alt else
+  match alt.eng.e_pending_wakeups with
   | []  -> cc alt
-  | ws  -> pending_wakeups := [];                        (* drain; re-check after, as
+  | ws  -> alt.eng.e_pending_wakeups <- [];                        (* drain; re-check after, as
                                                             woken goals may enqueue more *)
            (* trailed, as enqueue_wakeup: a choicepoint pushed while these were
               pending (a built-in such as append/3 binds, then pushes its
               alternatives) gets them back on backtracking -- the bindings that
               woke them are still there, so they must run again *)
-           entrail (fun () -> pending_wakeups := ws);
+           entrail (fun () -> alt.eng.e_pending_wakeups <- ws);
            alt |> run_items ws (fun alt -> alt |> flush_wakeups cc)
 and run_items items cc alt =
   match items with
@@ -3153,7 +3164,7 @@ and run_items items cc alt =
    and with an infinite search space no termination (freeze(T,fail),
    L=[a|T], length(L,N)).  Not after every unification: f(X,Y) = f(1,2) must be
    complete before X's goal runs.  Continuations that lead to `cc` need none.  *)
-#define PL_STEP(k,alt) (match !pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
+#define PL_STEP(k,alt) (match (alt).eng.e_pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
 (* a macro, not a function: `k' is a partial application (loop xs ys zs); as a
    function argument it would be allocated as a closure on every step, also when
    the queue is empty (append/length on bound lists: +5.5 % instructions) *)
@@ -3228,7 +3239,7 @@ let limits_check depth =
               if d > f.df_max then f.df_max <- d;
               if d > f.df_limit then begin f.df_exceeded <- true; false end else true
 
-let [@inline always] call_port depth = not !limits_active || limits_check depth
+let [@inline always] call_port depth = not the_engine.e_limits_active || limits_check depth
 
 let () = limits_redo_hook := (fun () ->
     if !limits_suppressed = 0 then begin
@@ -3306,7 +3317,7 @@ let depth_port depth =
               if d > f.df_limit then begin f.df_exceeded <- true; false end else true
 
 let update_limits_active () =
-  limits_active := (!infer_deadline <> max_int
+  the_engine.e_limits_active <- (!infer_deadline <> max_int
                     || (match !depth_frame with None -> false | Some _ -> true))
 
 let prepare_icode_for_execution =
@@ -3456,7 +3467,7 @@ let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (d:is_Plai
   let `V id = d in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= !plOnlyTrailLT then ()
+  if   id >= the_engine.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
              entrail_var (Obj.repr d) id
        end;
@@ -3491,7 +3502,7 @@ let pl_maybe_full_entrail_PlainVar (v:is_PlainVar) =  (* only works when var is 
   let `V x = v in
   let id = unsafe__int_of_obj x in
   INCR_N_TRAILCHECKS;
-  if   id >= !plOnlyTrailLT then ()
+  if   id >= the_engine.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK; pl_full_entrail_PlainVar v; end;;
 
 let [@inline always] pl_full_overwrite_PlainVar (d:is_PlainVar) (s:plTerm) =
@@ -3535,7 +3546,7 @@ let [@inline always] pl_maybe_entrail_PlainVar v =   (* must be dereffed! *)
   let `V id = v in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= !plOnlyTrailLT then ()
+  if   id >= the_engine.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
              entrail_var (Obj.repr v) id
        end;;
@@ -3546,7 +3557,7 @@ let [@inline always] pl_maybe_entrail_PlainVar v =   (* must be dereffed! *)
 (*  let `AV i = a in
   (*  let v = i.a_ptr in *)
   INCR_N_TRAILCHECKS;
-  if i.a_id < !plOnlyTrailLT then
+  if i.a_id < the_engine.e_only_trail_lt then
     begin INCR_N_TRAILED_AFTER_CHECK;
           entrail (fun () -> block_ununsafe_set a 0 (Obj.magic `AV : int);
                              block_unsafe_set   a 1 i);
@@ -3596,19 +3607,19 @@ let pl__call_goals_in_list' ~me goals ctx cc alt = (* no flatten needed! *)
    Exceptions propagate.  The trail horizon (plOnlyTrailLT) never goes down,
    so a caller's trail mark (pl_trail_mark) stays valid. *)
 let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
-  let saved_lt = !plOnlyTrailLT in
+  let saved_lt = the_engine.e_only_trail_lt in
   let ok = ref false in
   let cp = alt |> plPushAlt to_unit in
   (* the hook is arbitrary Prolog code: no occurs-check exemptions inside *)
-  let saved_n = !plOccSkipN in
+  let saved_n = the_engine.e_occ_skip_n in
   let saved = if saved_n = 0 then [||] else Array.sub plOccSkipIds ~pos:0 ~len:saved_n in
   let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:plOccSkipIds ~dst_pos:0 ~len:saved_n;
-                   plOccSkipN := saved_n in
-  plOccSkipN := 0;
+                   the_engine.e_occ_skip_n <- saved_n in
+  the_engine.e_occ_skip_n <- 0;
   (try run_handling_cut (g (fun _ -> ok := true)) cp
    with e -> restore (); raise e);
   restore ();
-  if !plOnlyTrailLT < saved_lt then plOnlyTrailLT := saved_lt;
+  if the_engine.e_only_trail_lt < saved_lt then the_engine.e_only_trail_lt <- saved_lt;
   if !ok then scc_prune alt;
   !ok
 
@@ -3618,14 +3629,14 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
    (restored right after the hook; trailed for backtracking/exceptions). *)
 let verify_hook_once ~me ((m:pl_module), (verify_atts:plNondetPred_N ref)) x (y:plTerm) (ctx:pl_context) (alt:pl_alt) =
   let nu  = plFreshVar () in
-  let saved = !wakeup_suppressed in
-  wakeup_suppressed := saved + 1;
-  entrail (fun () -> wakeup_suppressed := saved);
+  let saved = the_engine.e_wakeup_suppressed in
+  the_engine.e_wakeup_suppressed <- saved + 1;
+  entrail (fun () -> the_engine.e_wakeup_suppressed <- saved);
   let ok =
     try pl_run_hook_once (fun cc cp ->
             cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
-    with e -> wakeup_suppressed := saved; raise e in
-  wakeup_suppressed := saved;
+    with e -> the_engine.e_wakeup_suppressed <- saved; raise e in
+  the_engine.e_wakeup_suppressed <- saved;
   if ok then Some (getList_of_plList ~me nu) else None
 
 (* the chain of verify_attributes/3 hooks for a module mask (a_mods): the
@@ -4070,8 +4081,8 @@ let plDumpGlobalState () =
   Printf.printf "---\nGLOBAL STATE\n---\n";
   (*  Printf.printf "|plPredicateProperties_builtins| = %d\n" (Hashtbl.length plPredicateProperties_builtins); *)
 (*  Printf.fprintf stderr "n_trail_stack_els  = %d\n"   !n_trail_stack_els; *)
-  Printf.printf "plOnlyTrailLT      = %d\n"   !plOnlyTrailLT;
-  Printf.printf "plNextVarID        = %d\n"   !plNextVarID;;
+  Printf.printf "plOnlyTrailLT      = %d\n"   the_engine.e_only_trail_lt;
+  Printf.printf "plNextVarID        = %d\n"   the_engine.e_next_var_id;;
 
 (***)
 
@@ -5820,7 +5831,7 @@ let mask_of_predicateInfo = function
 (***)
 
 let pl__call_residue_vars ~me goal ctx cc alt =
-  let last_attvar0 = !last_attvar in
+  let last_attvar0 = the_engine.e_last_attvar in
   let eq_last_attvar0 x =
     match (last_attvar0, x) with
     | None  , None   -> true
@@ -5829,9 +5840,9 @@ let pl__call_residue_vars ~me goal ctx cc alt =
     | Some x, Some y -> x == y in
   alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
              let all_attvars =
-               if eq_last_attvar0 !last_attvar then []
+               if eq_last_attvar0 the_engine.e_last_attvar then []
                else
-                 match !last_attvar with
+                 match the_engine.e_last_attvar with
                  | None   -> []
                  | Some v -> let rec loop acc (((`AV v) as a):is_AttVar) =
                                if   eq_last_attvar0 v.a_prev
@@ -5868,9 +5879,9 @@ let pl_run_goal goal ctx alt = (* => exn *)
 let gen_n_freshVars = let rec loop n i xs = if   n < 1
                                             then xs
                                             else loop (n-1) (i-1) (plFreeVarWithID i :: xs) in
-                      fun n -> let i1 = !plNextVarID + n in
+                      fun n -> let i1 = the_engine.e_next_var_id + n in
                                let xs = loop n (i1 - 1) [] in
-                               plNextVarID := i1;
+                               the_engine.e_next_var_id <- i1;
                                xs;;
 (*                                      plList_of_list xs;; *)
 
@@ -6100,7 +6111,7 @@ let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) 
   let `V id = p in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= !plOnlyTrailLT then ()
+  if   id >= the_engine.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
              entrail (fun () -> var_reset p id);
        end;
@@ -6142,9 +6153,9 @@ let rec occ_skip_mem (id:int) (i:int) : bool =
 
 let maybe_do_occurs_check ~occ_chk p q =
   occ_chk = OC_Skip
-  || (!plOccSkipN > 0
+  || (the_engine.e_occ_skip_n > 0
       && (match (Obj.magic p : plTerm) with
-          | `V id -> occ_skip_mem (Obj.magic id : int) (!plOccSkipN - 1)
+          | `V id -> occ_skip_mem (Obj.magic id : int) (the_engine.e_occ_skip_n - 1)
           | _ -> false))
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
@@ -6182,31 +6193,31 @@ type pl_trail_mark = { tm_trail       : pl_trail;
                        tm_last_attvar : is_AttVar option; }
 
 let [@inline always] pl_trail_mark () =
-  let m = { tm_trail = !tr_top; tm_only_lt = !plOnlyTrailLT; tm_last_attvar = !last_attvar } in
-  plOnlyTrailLT := !plNextVarID;
+  let m = { tm_trail = the_engine.e_tr_top; tm_only_lt = the_engine.e_only_trail_lt; tm_last_attvar = the_engine.e_last_attvar } in
+  the_engine.e_only_trail_lt <- the_engine.e_next_var_id;
   m
 
 let [@inline always] pl_undo_to m =
   backtrack_to m.tm_trail;
-  if !last_attvar != m.tm_last_attvar then last_attvar := m.tm_last_attvar;
-  plOnlyTrailLT := m.tm_only_lt
+  if the_engine.e_last_attvar != m.tm_last_attvar then the_engine.e_last_attvar <- m.tm_last_attvar;
+  the_engine.e_only_trail_lt <- m.tm_only_lt
 
 let [@inline always] pl_trail_commit m =
-  plOnlyTrailLT := m.tm_only_lt
+  the_engine.e_only_trail_lt <- m.tm_only_lt
 
 (* the same without the record, for jitted code: the mark is kept in three
-   locals,  let t = !tr_top and lt = !plOnlyTrailLT and la = !last_attvar
-   in plOnlyTrailLT := !plNextVarID;  commit: plOnlyTrailLT := lt;  undo: *)
+   locals,  let t = the_engine.e_tr_top and lt = the_engine.e_only_trail_lt and la = the_engine.e_last_attvar
+   in the_engine.e_only_trail_lt <- the_engine.e_next_var_id;  commit: the_engine.e_only_trail_lt <- lt;  undo: *)
 let [@inline always] pl_undo_to3 t lt la =
   backtrack_to t;
-  if !last_attvar != la then last_attvar := la;
-  plOnlyTrailLT := lt
+  if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
+  the_engine.e_only_trail_lt <- lt
 
 let [@inline always] pl_bind_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) =
   let `V id = p in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= !plOnlyTrailLT then ()
+  if   id >= the_engine.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
              entrail (fun () -> var_reset p id);
        end;
@@ -6699,10 +6710,10 @@ let aux__ints_N_z ~start ~(f:Z.t -> int) ~me x y cc alt =
 let plUnifiable x y =
   (*  Printf.printf "plUnifiable?(%s,%s)\n%!" (pl_writeq_to_string x) (pl_writeq_to_string y); *)
   let success = ref false in
-  let rec alt = { depth          = 0;
-                  top_of_trail   = !tr_top;
-                  last_attvar    = !last_attvar;
-    	          next_var_id    = !plNextVarID;
+  let rec alt = { eng            = the_engine;
+                  depth          = 0;
+                  top_of_trail   = the_engine.e_tr_top;
+    	          next_var_id    = the_engine.e_next_var_id;
 	          cont           = to_unit;
  		  alt            = alt; } in
   let alt = alt |> plPushAlt to_unit in
@@ -7464,7 +7475,7 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 (***)
 
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
-  let old__top_of_trail = !tr_top in
+  let old__top_of_trail = the_engine.e_tr_top in
 
   let do_GC () = let l = !memory_limit in
                  memory_limit := l * 3; Gc.compact (); memory_limit := l in
@@ -7662,7 +7673,7 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
      \+, once/1), else undo them (failure / exception of Goal).  Its choice-
      points are dropped either way; its exception is returned, not raised. *)
   let run_cleanup_sync keep =
-    let saved_only_trail_lt = !plOnlyTrailLT in
+    let saved_only_trail_lt = the_engine.e_only_trail_lt in
     (* outside any inference/depth limit: when Goal was aborted by an
        inference overrun, Cleanup must still be able to run (as SWI) *)
     let saved_deadline = !infer_deadline and saved_frame = !depth_frame in
@@ -7677,10 +7688,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                (fun _ -> if not keep then plFail cp))   (* keep: just return *)
             cp;
           None
-      with OutOfTime -> plFail0 cp; plOnlyTrailLT := saved_only_trail_lt;
+      with OutOfTime -> plFail0 cp; the_engine.e_only_trail_lt <- saved_only_trail_lt;
                         restore_limits (); raise OutOfTime
          | e         -> plFail0 cp; Some e in
-    plOnlyTrailLT := saved_only_trail_lt;
+    the_engine.e_only_trail_lt <- saved_only_trail_lt;
     restore_limits ();
     exn in
 
@@ -8374,7 +8385,7 @@ SemidetPred_3(copy_term,x,y,residue)
    attributed variables (the common case) it is a plain structure copy. *)
 SemidetPred_2(copy_term,s,d)
   let has_attvars t =
-    !last_attvar <> None &&
+    the_engine.e_last_attvar <> None &&
     List.exists ~f:(function `AV _ -> true | _ -> false)
       ((pl_term_variables_rev t) :> plTerm list) in
   if not (has_attvars s) then pl_unify d (plCopyTerm s) ctx alt
@@ -9047,13 +9058,13 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
        (fun env ctx alt ->
          let args = make_args env in
          let m = entry_mask env in
-         plOccSkipN := 0;
+         the_engine.e_occ_skip_n <- 0;
          List.iter ~f:(fun (idxs,r) ->
              if r land m = r then Array.iter ~f:(fun i -> occ_skip_add (pl_deref ARRAY_GET(env,i))) idxs)
            entries;
          match f_semidet args ctx alt with
-         | r -> plOccSkipN := 0; r
-         | exception e -> plOccSkipN := 0; raise e) in
+         | r -> the_engine.e_occ_skip_n <- 0; r
+         | exception e -> the_engine.e_occ_skip_n <- 0; raise e) in
   (* the mask to hand over for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
   let call_mask c : (int ref * (plTerm array -> int)) option =
@@ -9131,12 +9142,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
             (fun env ctx cc alt ->
               let rest alt =
                 if   f2_semidet env (ctx_in sm2 ctx) alt
-                then (match !pending_wakeups with
+                then (match the_engine.e_pending_wakeups with
                       | [] -> alt |> y env ctx cc
                       | _  -> alt |> flush_wakeups (fun alt -> y env ctx cc alt))
                 else alt |> plFail in
               if   f1_semidet env (ctx_in sm1 ctx) alt
-              then (match !pending_wakeups with
+              then (match the_engine.e_pending_wakeups with
                     | [] -> rest alt
                     | _  -> alt |> flush_wakeups rest)
               else alt |> plFail)
@@ -9153,7 +9164,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
             let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
             (fun env ctx cc alt ->
               if   f_semidet env (ctx_in sm ctx) alt
-              then (match !pending_wakeups with
+              then (match the_engine.e_pending_wakeups with
                     | [] -> alt |> y env ctx cc
                     | _  -> (* woken goals: part of the condition of ( C -> T ) *)
                             if   if_then
@@ -9194,23 +9205,23 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                only trailed because the mark moves the trail horizon up -- they
                are undone before Else. *)
             (fun env ctx cc alt ->
-              let tr = !tr_top and lt = !plOnlyTrailLT and la = !last_attvar in
-              plOnlyTrailLT := !plNextVarID;
+              let tr = the_engine.e_tr_top and lt = the_engine.e_only_trail_lt and la = the_engine.e_last_attvar in
+              the_engine.e_only_trail_lt <- the_engine.e_next_var_id;
               if   f_semidet env (ctx_in sm ctx) alt
-              then (match !pending_wakeups with
-                    | [] -> plOnlyTrailLT := lt;              (* commit *)
+              then (match the_engine.e_pending_wakeups with
+                    | [] -> the_engine.e_only_trail_lt <- lt;              (* commit *)
                             alt |> y env ctx cc
                     | _  -> (* woken goals are part of the condition: if they
                                fail, Else runs (with the bindings undone) *)
                             let cp = alt |> plPushAlt (fun alt ->
                                                 backtrack_to tr;
-                                                if !last_attvar != la then last_attvar := la;
-                                                plOnlyTrailLT := lt;
+                                                if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
+                                                the_engine.e_only_trail_lt <- lt;
                                                 alt |> z env ctx cc) in
                             cp |> flush_wakeups (fun _ -> scc_prune alt; y env ctx cc alt))
               else begin backtrack_to tr;
-                         if !last_attvar != la then last_attvar := la;
-                         plOnlyTrailLT := lt;
+                         if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
+                         the_engine.e_only_trail_lt <- lt;
                          alt |> z env ctx cc
                    end)
 
@@ -9326,7 +9337,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
           first body goal / a leading cut.  Folded into the head continuation that
           is allocated anyway, so the common (empty-queue) path adds no allocation. *)
        alt |> unify_head_args args env
-                (fun alt -> match !pending_wakeups with
+                (fun alt -> match the_engine.e_pending_wakeups with
                             | [] -> body_compiled env ctx cc alt
                             | _  -> alt |> flush_wakeups (fun alt -> body_compiled env ctx cc alt))) in
   (clause, !missing)
@@ -9525,7 +9536,7 @@ NondetPred_3(findall,template,goal,insts)
                    SWI and Scryer do; plCopyTerm alone dropped them). *)
                 let residues = ref [] in
                 let has_attvars t =     (* none exists in this branch: skip the scan *)
-                  !last_attvar <> None &&
+                  the_engine.e_last_attvar <> None &&
                   List.exists ~f:(function `AV _ -> true | _ -> false)
                     ((pl_term_variables_rev t) :> plTerm list) in
                 let deliver alt =
@@ -13274,7 +13285,7 @@ end = struct
   let tp_update (m : plTerm plMutable) (v : plTerm) (alt : pl_alt) =
     if m.m_alt_time != alt then begin
       entrail_mutable (Obj.repr m) m.m_time (Obj.repr m.m_alt_time) (Obj.repr m.m_dat);
-      m.m_time <- !plOnlyTrailLT;
+      m.m_time <- the_engine.e_only_trail_lt;
       m.m_alt_time <- alt
     end;
     m.m_dat <- v
@@ -13634,7 +13645,7 @@ end = struct
         | None -> `Stop
         | Some ix ->
            if Stdlib.List.mem_assoc ix a.a_atts then begin
-             let ts = !plOnlyTrailLT and ts0 = a.a_time in
+             let ts = the_engine.e_only_trail_lt and ts0 = a.a_time in
              if ts0 != ts then begin
                let old_atts = a.a_atts in
                let old_mods = a.a_mods in
@@ -14189,13 +14200,13 @@ end = struct
   NondetPred_1(do_queue_n,q)
     let call pr args k alt =
       let (m, f) = Lazy.force pr in
-      if not !limits_active || limits_check (ctx.depth + 1) then
+      if not the_engine.e_limits_active || limits_check (ctx.depth + 1) then
         alt |> !f args { source_module = m; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } k
       else plFail alt in
     if not !fd_native then call dq_q [| q |] cc alt
     else begin
       let rec loop alt =
-        if !pending_wakeups != [] && !wakeup_suppressed = 0 then flush_wakeups loop alt
+        if the_engine.e_pending_wakeups != [] && the_engine.e_wakeup_suppressed = 0 then flush_wakeups loop alt
         else match queue_next ~alt q with
           | None -> cc alt
           | exception Tp_fallback -> call dq_pl [| q |] cc alt

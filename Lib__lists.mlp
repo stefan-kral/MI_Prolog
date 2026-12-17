@@ -459,7 +459,7 @@ end = struct
          | M_end -> alt
          | _     -> alt |> plPushAlt (fun alt -> alt |> member_from x after ctx cc) in
        if   pl_unify x e ctx alt
-       then (match !pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
+       then (match the_engine.e_pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
        else alt |> plFail
 
   (* memberchk: the first element that unifies, under a trail mark (no
@@ -472,7 +472,7 @@ end = struct
     | M_cand(e,_) | M_cand_ml(e,_) ->
        let m = pl_trail_mark () in
        if   pl_unify x e ctx alt
-       then (match !pending_wakeups with
+       then (match the_engine.e_pending_wakeups with
              | [] -> pl_trail_commit m; alt |> cc
              | _  -> pl_undo_to m;
                      let alt1 = alt |> plPushAlt (fun alt1 -> alt1 |> memberchk_from x (cand_after x cand) ctx cc) in
