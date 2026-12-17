@@ -2457,7 +2457,7 @@ let eligible (sm:pl_module) (f,a) : pred =
 let exe_dir () = Filename.dirname Sys.executable_name
 
 (* None if the JIT can work here, else why not (checked once) *)
-let unavailable = lazy (
+let unavailable = memo (fun () ->
   let need f = Sys.file_exists (Filename.concat (exe_dir ()) f) in
   if not (Sys.file_exists mi_path_to_ocamlopt) then
     Some (Printf.sprintf "the OCaml compiler this binary was built with (%s) is missing"
@@ -2466,7 +2466,7 @@ let unavailable = lazy (
     Some (Printf.sprintf "MI_Pl.cmi/MI_Pl.cmx are missing next to the executable (%s)" (exe_dir ()))
   else None)
 
-let build_id = lazy (
+let build_id = memo (fun () ->
   Stdlib.String.sub (Digest.to_hex (Digest.file (Filename.concat (exe_dir ()) "MI_Pl.cmx"))) 0 12)
 
 (* $TMPDIR/mi_prolog_jit_<uid>/<build>/; plugins of other builds are useless
@@ -2480,12 +2480,12 @@ let rec remove_tree d =
    with Sys_error _ -> ());
   (try Unix.rmdir d with Unix.Unix_error _ -> ())
 
-let cache_dir = lazy (
+let cache_dir = memo (fun () ->
   let base = Filename.concat (Filename.get_temp_dir_name ())
                (Printf.sprintf "mi_prolog_jit_%d" (Unix.getuid ())) in
   let mk d = if not (Sys.file_exists d) then Unix.(try mkdir d ~perm:0o700 with Unix_error _ -> ()) in
   mk base;
-  let id = Lazy.force build_id in
+  let id = build_id () in
   (try Stdlib.Array.iter (fun e ->
            let d = Filename.concat base e in
            if e <> id && Stdlib.String.length e = 12 && Sys.is_directory d then remove_tree d)
@@ -2503,7 +2503,7 @@ let verbose = verbose_ref
    dropped for the next round).  The verdicts are cached per build.  Bad
    names are registration slips: jit_positional_bad/1 lists them, a test
    expects none. *)
-let positional_cache () = Filename.concat (Lazy.force cache_dir) "positional_names"
+let positional_cache () = Filename.concat (cache_dir ()) "positional_names"
 let positional_loaded = ref false
 
 let all_positionals () =
@@ -2531,7 +2531,7 @@ let check_positional () =
   end;
   let todo = Stdlib.List.filter (fun p -> not (Stdlib.Hashtbl.mem positional_ok p.pos_name)) (all_positionals ()) in
   if todo <> [] then begin
-    let dir = Lazy.force cache_dir in
+    let dir = cache_dir () in
     let ml = Filename.concat dir "positional_check.ml" and log = Filename.concat dir "positional_check.log" in
     let rec round ps n =
       if ps = [] || n = 0 then ps else begin
@@ -2672,7 +2672,7 @@ let as_without_label_alignment dir =
    generated code, which binds variables by overwriting blocks the
    compiler takes as immutable (testing/regr_jit_ite.pl fails, clpz
    raises errors).  Part of the cache key. *)
-let jit_ocamlopt_flags = lazy (match Sys.getenv_opt "MI_JIT_OCAMLOPT_FLAGS" with
+let jit_ocamlopt_flags = memo (fun () -> match Sys.getenv_opt "MI_JIT_OCAMLOPT_FLAGS" with
                                | Some s -> s
                                | None -> if mi_ocamlopt_flambda then "-Oclassic -inline 200" else "-inline 200")
 
@@ -2740,7 +2740,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     (preds, g, r) in
   let (preds, g, code) = attempt preds in
   lap "generate";
-  (match Lazy.force unavailable with
+  (match unavailable () with
    | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
    | _ -> ());
   if preds <> [] then begin
@@ -2753,8 +2753,8 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         (Stdlib.Buffer.contents g.consts) code in
     lap "assemble";
     let align = !plFlag__jit_align_labels in
-    let key = Digest.to_hex (Digest.string (Lazy.force build_id ^ (if align then "align|" else "")
-                                            ^ Lazy.force jit_ocamlopt_flags ^ "|"
+    let key = Digest.to_hex (Digest.string (build_id () ^ (if align then "align|" else "")
+                                            ^ jit_ocamlopt_flags () ^ "|"
                                             ^ core ^ installs)) in
     lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
@@ -2765,7 +2765,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
                  let oc = open_out f in output_string oc src; close_out oc
      | None   -> ());
     if not (Stdlib.Hashtbl.mem installers key) then begin
-      let dir = Lazy.force cache_dir in
+      let dir = cache_dir () in
       let ml = Filename.concat dir (unit_name ^ ".ml")
       and cmxs = Filename.concat dir (unit_name ^ ".cmxs")
       and log = Filename.concat dir (unit_name ^ ".log") in
@@ -2773,7 +2773,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         let oc = open_out ml in output_string oc src; close_out oc;
         let path_prefix = if align then "" else as_without_label_alignment dir in
         let cmd = Printf.sprintf "cd %s && %s%s -shared -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    (Filename.quote dir) path_prefix (Filename.quote mi_path_to_ocamlopt) (Lazy.force jit_ocamlopt_flags)
+                    (Filename.quote dir) path_prefix (Filename.quote mi_path_to_ocamlopt) (jit_ocamlopt_flags ())
                     (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote cmxs)
                     (Filename.quote log) in
@@ -2855,7 +2855,7 @@ let wrap (sm:pl_module) ((f,a) as fa) =
        let orig = !r and n = ref 0 in
        let counting args ctx cc alt =
          incr n;
-         if !n = !auto_threshold then begin
+         if !n = !auto_threshold && Domain.is_main_domain () then begin
            trigger sm;
            !r args ctx cc alt                 (* the jitted code, if compiled *)
          end else orig args ctx cc alt in
@@ -2882,7 +2882,7 @@ let set_auto n =
   if n <= 0 then (auto_threshold := 0; unwrap_all ())
   else begin
     auto_threshold := n;
-    match Lazy.force unavailable with
+    match unavailable () with
     | Some why -> auto_off why
     | None     -> wrap_all ()
   end

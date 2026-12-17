@@ -22,30 +22,55 @@ module Lib__engines : sig
   (* a copy of t whose variables are new variables of engine eng *)
   let copy_into (eng : pl_engine) (t : plTerm) : plTerm =
     let c = pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng)) t in
-    IntHashtbl.reset plCopyTerm__tbl;
+    IntHashtbl.reset (plCopyTerm__tbl ());
     c
+
+  (* a new engine with a copy of goal in it (made by the calling domain, so
+     that no two domains copy at the same time) *)
+  let prepare (goal : plTerm) = let eng = new_engine () in (eng, copy_into eng goal)
+
+  (* run the prepared goal in its engine, in this domain: `The instance,
+     `Fail or `Exn ball (terms of that engine) *)
+  let run_prepared (sm : pl_module) (eng, g) () =
+    Domain.DLS.set engine_key eng;
+    let alt0 = alt_for eng in
+    let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
+    match pl_run_goal g ctx0 alt0 with
+    | `Success1 | `SuccessN -> `The g
+    | `Failure -> `Fail
+    | `EXN e -> `Exn e
+
+  (* the result term in the calling engine *)
+  let result_term (eng : pl_engine) r =
+    match r with
+    | `The g -> pl_compound1 "the" (copy_into eng g)
+    | `Fail -> `Atom "fail"
+    | `Exn e -> pl_compound1 "exception" (copy_into eng e)
+
+  let join d =
+    try Domain.join d
+    with ex -> `Exn (pl_compound1 "engine_error" (`Atom (Printexc.to_string ex)))
 
   SemidetPred_2(engine_run,goal,result)
     let goal = pl_deref goal in
+    let r = join (Domain.spawn (run_prepared ctx.source_module (prepare goal))) in
+    pl_unify result (result_term alt.eng r) ctx alt;;
+
+  (* engines_run(Goals, Results): each goal of the list Goals in its own
+     engine and domain, all at the same time; Results as for engine_run/2.
+     The goals are copied before any engine starts, the results after all
+     have ended; while they run, term traversals use no in-place marks
+     (marks_allowed). *)
+  SemidetPred_2(engines_run,goals,results)
+    let gs = List.map ~f:(fun g -> prepare (pl_deref g)) (getList_of_plList ~me goals) in
     let sm = ctx.source_module in
-    let run () =
-      let eng = new_engine () in
-      Domain.DLS.set engine_key eng;
-      let alt0 = alt_for eng in
-      let g = copy_into eng goal in
-      let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
-      match pl_run_goal g ctx0 alt0 with
-      | `Success1 | `SuccessN -> `The g
-      | `Failure -> `Fail
-      | `EXN e -> `Exn e in
-    let r = try Domain.join (Domain.spawn run)
-            with ex -> `Exn (pl_compound1 "engine_error" (`Atom (Printexc.to_string ex))) in
+    Atomic.incr engines_running;
+    let rs = Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
+               let ds = List.map ~f:(fun g -> Domain.spawn (run_prepared sm g)) gs in
+               List.map ~f:join ds) in
+    (* the results are copied once all engines are done *)
     let eng = alt.eng in
-    let t = match r with
-      | `The g -> pl_compound1 "the" (copy_into eng g)
-      | `Fail -> `Atom "fail"
-      | `Exn e -> pl_compound1 "exception" (copy_into eng e) in
-    pl_unify result t ctx alt;;
+    pl_unify results (plList_of_list (List.map ~f:(result_term eng) rs)) ctx alt;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__engines.preds.mlh"

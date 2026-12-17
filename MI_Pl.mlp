@@ -1179,6 +1179,13 @@ let plFlag__occurs_check  = ref OC_Error;;
    with, so no occurs check can fail (NSTO, Apt & Pellegrini 1994).  Cleared
    while hooks run Prolog code (pl_run_hook_once). *)
 (* a new engine: its own trail, variable ids, wakeup queue, limits, ... *)
+(* a value computed once, on first use; safe in several domains (unlike
+   lazy: Lazy.force from two domains at once raises): at worst two domains
+   compute it, the result is the same *)
+let memo (f : unit -> 'a) : unit -> 'a =
+  let r = ref None in
+  fun () -> match !r with Some v -> v | None -> let v = f () in r := Some v; v
+
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
@@ -1197,6 +1204,11 @@ let new_engine () : pl_engine =
    in another domain than the main one is reported once (to find hot paths
    that should not use it). *)
 let main_engine : pl_engine = new_engine ()
+(* the number of engines running in other domains (engines_run/2): while
+   > 0, term traversals must not mark terms in place (a term can share
+   constants of the code with another engine) *)
+let engines_running : int Atomic.t = Atomic.make 0
+let [@inline] marks_allowed () = Atomic.get engines_running = 0
 let engine_key : pl_engine Domain.DLS.key = Domain.DLS.new_key (fun () -> main_engine)
 let [@inline never] current_engine () : pl_engine = Domain.DLS.get engine_key
 #ifdef ENGINE_CHECK
@@ -1950,7 +1962,8 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
      which needs OCaml >= 5.2) *)
   let terms  = ref [||] and n_terms = ref 0 in
   let marked = ref [] in
-  let mark original copy = marked := original :: !marked;
+  let ok = marks_allowed () in
+  let mark original copy = if not ok then copy else let () = marked := original :: !marked in
                            if !n_terms = Array.length !terms then begin
                              let a = Array.make (max 8 (2 * !n_terms)) plNIL in
                              Array.blit ~src:!terms ~src_pos:0 ~dst:a ~dst_pos:0 ~len:!n_terms;
@@ -1995,7 +2008,8 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
 
 let pl_is_ground (x:plTerm) : bool =
   let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+  let ok = marks_allowed () in
+  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let rec f x =
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> true
@@ -2013,7 +2027,8 @@ let pl_is_ground (x:plTerm) : bool =
 (* A.K.A. term_nodecount *)
 let pl_term_dagsize (x:plTerm) : int =
   let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+  let ok = marks_allowed () in
+  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let n_nodes = ref 0 in
   let rec f x =
     match pl_deref_maybe_marked x with
@@ -2033,7 +2048,8 @@ let pl_term_dagsize (x:plTerm) : int =
 
 let pl_term_refcount (x:plTerm) : int =
   let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+  let ok = marks_allowed () in
+  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let n_refs = ref 0 in
   let rec f = function
     | t when plTerm_is_marked t       -> ()
@@ -2050,14 +2066,16 @@ let pl_term_refcount (x:plTerm) : int =
 
 let aux__term_variables_rev (x:plTerm) : is_var list =
   let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+  let ok = marks_allowed () in
+  let mark_var x = marked := x :: !marked; plTerm_mark x 1 in
+  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let acc = ref [] in
   let rec f x =
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> ()
     | #is_atomic_mutable        -> ()
     | #is_Chars                 -> ()
-    | #is_var              as t -> mark t; acc := t :: !acc
+    | #is_var              as t -> mark_var t; acc := t :: !acc
     | `Compound1(_,x)      as t -> mark t; f x
     | `Pair(x,y)           as t -> mark t; f x; f y
     | `Cons(x,y)           as t -> mark t; f x; f y
@@ -2096,7 +2114,8 @@ let string_concat_w_sep_char ~sep s1 s2 =
 
 let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
   let marked = ref [] in
-  let mark x = marked := x :: !marked; plTerm_mark x 1 in
+  let ok = marks_allowed () in
+  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
 
   let f_tbl =  FloatHashtbl.create 9 and
       s_tbl = StringHashtbl.create 9 and
@@ -2130,7 +2149,8 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
 
 let pl_term_depth (x:plTerm) : int =
   let marked   = ref [] in
-  let mark x v = marked := x :: !marked; plTerm_mark x v; v in
+  let ok = marks_allowed () in
+  let mark x v = if ok then begin marked := x :: !marked; plTerm_mark x v end; v in
 
   let rec f t = match pl_deref_maybe_marked t with
                 | t when plTerm_is_marked t -> plTerm_get_mark t
@@ -2147,7 +2167,9 @@ let pl_term_size (x:plTerm) : Z.t =
   let (sizes,n_sizes) = (ref [| Z.zero |], ref 0) in
 
   let marked   = ref [] in
-  let mark x z = marked := x :: !marked;
+  let ok = marks_allowed () in
+  let mark x z = if not ok then z else
+                 let () = marked := x :: !marked in
                  let v = incr_and_get_int n_sizes in
                  Array.(if v >= length !sizes then sizes := append !sizes !sizes);
                  array_set !sizes v z;
@@ -2180,7 +2202,8 @@ let add_to_i32ref_or_Exit r addend =
 
 let pl_term_size32_opt (x:plTerm) : int option =
   let marked   = ref [] in
-  let mark x z = marked := x :: !marked; plTerm_mark x z; z in
+  let ok = marks_allowed () in
+  let mark x z = if ok then begin marked := x :: !marked; plTerm_mark x z end; z in
 
   let rec f t = let  t = pl_deref_maybe_marked t in
                 if   t |> plTerm_is_marked
@@ -2207,13 +2230,16 @@ let pl_term_size32_opt (x:plTerm) : int option =
 
 (***)
 
-let plCopyTerm__tbl = IntHashtbl.create 11
+(* the scratch table of the copy (original variable id -> copy), one per
+   domain: engines in other domains copy at the same time *)
+let plCopyTerm__tbl_key = Domain.DLS.new_key (fun () -> IntHashtbl.create 11)
+let [@inline] plCopyTerm__tbl () = Domain.DLS.get plCopyTerm__tbl_key
 
 let pl_copy_term_var_mapper ~nu_var v =
   let id = get_var_id v in
-  match IntHashtbl.find_opt plCopyTerm__tbl id with
+  match IntHashtbl.find_opt (plCopyTerm__tbl ()) id with
   | Some x -> x
-  | None   -> let d = nu_var v in IntHashtbl.replace plCopyTerm__tbl id d; d;;
+  | None   -> let d = nu_var v in IntHashtbl.replace (plCopyTerm__tbl ()) id d; d;;
 
 let pl_copy_term_default_var_mapper (eng:pl_engine) = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng);;
 
@@ -2223,13 +2249,13 @@ let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
   | `Float f     -> `Float f
   | `Nil ()      -> `Nil ()
   | term         -> let copy = term |> pl_copy_term ~map:(pl_copy_term_default_var_mapper eng) in
-                    IntHashtbl.reset plCopyTerm__tbl;
+                    IntHashtbl.reset (plCopyTerm__tbl ());
                     copy;;
 
 let plCopyTerm2 (eng:pl_engine) ?(nu_var = fun _ -> plFreshVar eng) l r =
   let x = l |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   let y = r |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
-  IntHashtbl.reset plCopyTerm__tbl;
+  IntHashtbl.reset (plCopyTerm__tbl ());
   (x,y)
 
 let plCopyTerm2_w_zero_based_varIDs (eng:pl_engine) l r =
@@ -2398,7 +2424,22 @@ let pl0_is_bigint = function #no_integer -> false | `Int z -> not (z_fits_int z)
    created, so this always returns false (acyclic_term always true). It only does
    anything once occurs_check is set to `skip' (experimental -- see
    set_prolog_flag, where that flag is documented as such). *)
+(* without in-place marks (marks_allowed () = false: engines running in
+   other domains): a cycle is a compound that is its own ancestor *)
+let pl_is_cyclic_term_nomark (x:plTerm) : bool =
+  let exception Found_cycle in
+  let rec f anc t =
+    match pl_deref t with
+    | #is_atomic_mutable | #is_Chars | #is_var -> ()
+    | t when List.memq t anc -> raise Found_cycle
+    | `Compound1(_,a)     as t -> f (t::anc) a
+    | (`Pair(a,b) | `Cons(a,b) | `Compound2(_,a,b)) as t -> let anc = t::anc in f anc a; f anc b
+    | `List(a,xs)         as t -> let anc = t::anc in List.iter ~f:(f anc) (a::xs)
+    | `CompoundN(_,xs)    as t -> let anc = t::anc in Array.iter ~f:(f anc) xs in
+  try f [] (x:>plTerm); false with Found_cycle -> true
+
 let pl_is_cyclic_term (x:plTerm) : bool =
+  if not (marks_allowed ()) then pl_is_cyclic_term_nomark x else
   let exception Found_cycle in
   let marked  = ref [] in
   let grey  x = marked := x :: !marked; plTerm_mark x 1 in
@@ -3707,23 +3748,26 @@ let build_verify_chain (mask:int) : verify_chain =
 
 (* the last mask and its chain: usually all attributed variables carry the
    same modules (often just one), so this skips the hash table *)
-let last_verify_mask  = ref (-1)
-let last_verify_chain : verify_chain ref = ref (fun _ _ _ _ acc -> Some acc)
+type verify_last = { mutable vl_mask : int; mutable vl_chain : verify_chain }
+let verify_last_key = Domain.DLS.new_key (fun () -> { vl_mask = -1; vl_chain = (fun _ _ _ _ acc -> Some acc) })
+let verify_chains_lock = Mutex.create ()
 
 let reset_verify_chains () =
-  Hashtbl.reset verify_chains;
-  last_verify_mask := -1
+  Mutex.protect verify_chains_lock (fun () -> Hashtbl.reset verify_chains);
+  (Domain.DLS.get verify_last_key).vl_mask <- -1
 
 let verify_chain_of_mask (mask:int) : verify_chain =
-  if mask = !last_verify_mask then !last_verify_chain
+  let last = Domain.DLS.get verify_last_key in
+  if mask = last.vl_mask then last.vl_chain
   else begin
-    let c = match Hashtbl.find_opt verify_chains mask with
-            | Some c -> c
-            | None   -> let c = build_verify_chain mask in
-                        Hashtbl.replace verify_chains mask c;
-                        c in
-    last_verify_mask := mask;
-    last_verify_chain := c;
+    let c = Mutex.protect verify_chains_lock (fun () ->
+              match Hashtbl.find_opt verify_chains mask with
+              | Some c -> c
+              | None   -> let c = build_verify_chain mask in
+                          Hashtbl.replace verify_chains mask c;
+                          c) in
+    last.vl_mask <- mask;
+    last.vl_chain <- c;
     c
   end
 
@@ -4082,7 +4126,9 @@ module PlTermHash =
       let (hashes,n_hashes) = (ref [| 0 |], ref 0) in
 
       let marked = ref [] in
-      let mark x z = marked := x :: !marked;
+      let ok = marks_allowed () in
+      let mark x z = if not ok then z else
+                     let () = marked := x :: !marked in
                      let v = incr_and_get_int n_hashes in
                      Array.(if v >= length !hashes then hashes := append !hashes !hashes);
                      array_set !hashes v z;
@@ -6068,7 +6114,8 @@ and occ_walk_arr e xs i b =
 let pl_varterm_not_occurs_in =
   let check_deeper (e:plTerm) (x:plTerm) : bool =
     let marked = ref [] in
-    let mark x = marked := x :: !marked; plTerm_mark x 1 in
+    let ok = marks_allowed () in
+    let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
 
     let rec f t = let t = pl_deref_maybe_marked t in
                   plTerm_is_marked t
@@ -7251,8 +7298,9 @@ end = struct
                        [| x; x; x; x |] in
     let   cache_size = Array.length cache in
     let n_cached     = ref 0 in
+    let ok           = marks_allowed () in
 
-    let store_in_cache t v = let ix = if   !n_cached >= cache_size
+    let store_in_cache t v = if not ok then v else let ix = if   !n_cached >= cache_size
                                       then let (t,_) = Array.unsafe_get cache (cache_size - 1) in
                                            (plTerm_unmark t; cache_size - 1)
                                       else (incr n_cached;   cache_size - !n_cached) in
@@ -11319,7 +11367,7 @@ DetPred_0(jit_reset)
    modules so far) that do not resolve -- registration slips; the JIT calls
    those predicates through their array form.  [] if the JIT is unavailable. *)
 NondetPred_1(jit_positional_bad,l)
-  let names = match Lazy.force Jit.unavailable with
+  let names = match Jit.unavailable () with
     | Some _ -> []
     | None   -> Jit.positional_bad () in
   alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
@@ -12931,11 +12979,11 @@ end = struct
      Vs itself when that is all of Vs (Min = 0, no variable dropped), so the
      caller can see that nothing changed.  A variable without clpz
      attribute has the default domain, which contains Key. *)
-  let clpz_attr_index = lazy (Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz",1))
+  let clpz_attr_index = memo (fun () -> Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz",1))
 
   (* the domain of a variable, or plTerm_NULL for "no clpz attribute" *)
   let clpz_var_dom (v : plTerm) : plTerm =
-    match pl_deref v, Lazy.force clpz_attr_index with
+    match pl_deref v, clpz_attr_index () with
     | `AV a, Some ix ->
        let rec find = function
          | [] -> plTerm_NULL
@@ -13505,7 +13553,7 @@ end = struct
 
   (* the clpz mutable of variable x, if any *)
   let fd_mutable (x : plTerm) : plTerm plMutable option =
-    match x, Lazy.force clpz_attr_index with
+    match x, clpz_attr_index () with
     | `AV a, Some ix ->
        let rec find = function
          | [] -> None
@@ -13683,7 +13731,7 @@ end = struct
   let pt_assign ~me ctx alt (x : plTerm) (f : plTerm) ps q =
     match pl_deref x with
     | `AV a as xv ->
-       (match Lazy.force clpz_attr_index with
+       (match clpz_attr_index () with
         | None -> `Stop
         | Some ix ->
            if Stdlib.List.mem_assoc ix a.a_atts then begin
@@ -13832,11 +13880,11 @@ end = struct
      the propagator and unifies Row with Tuple) | rel(Us, Pre, Ts, Ds) (the
      caller puts clpz_relation(Us) on R and finishes the puts, see
      pserial_/5) | fallback *)
-  let clpz_rel_index = lazy (Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz_relation",1))
+  let clpz_rel_index = memo (fun () -> Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz_relation",1))
   SemidetPred_N(rel_tuple_,5,r tuple mstate q res)
     if not !fd_native then fd_out res pt_fallback ctx alt else
     match
-      (let relation = (match pl_deref r, Lazy.force clpz_rel_index with
+      (let relation = (match pl_deref r, clpz_rel_index () with
                        | `AV a, Some ix ->
                           (match Stdlib.List.assoc_opt ix a.a_atts with
                            | Some v -> v | None -> raise Pp_fallback)
@@ -14184,7 +14232,7 @@ end = struct
      do_queue_/4 calls them: a new frame (cut barrier), wakeups flushed
      before each step.  Q no queue of mutables: do_queue_pl/1; natives off
      (fd_native/2): do_queue_q/1. *)
-  let dq_pred name ar = lazy (
+  let dq_pred name ar = memo (fun () ->
     match Modules.find "clpz" with
     | Some m -> (match ModulePreds.find_opt m.preds (name, ar) with
                  | Some (f, _, _, _) -> (m, f)
@@ -14241,7 +14289,7 @@ end = struct
 
   NondetPred_1(do_queue_n,q)
     let call pr args k alt =
-      let (m, f) = Lazy.force pr in
+      let (m, f) = pr () in
       if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then
         alt |> !f args { source_module = m; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } k
       else plFail alt in

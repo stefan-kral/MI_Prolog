@@ -7,6 +7,7 @@
 :- use_module(library(engines)).
 :- use_module(library(lists)).
 :- use_module(library(between)).
+:- use_module(library(terms)).
 
 re_app([], L, L).
 re_app([X|Xs], L, [X|Ys]) :- re_app(Xs, L, Ys).
@@ -32,3 +33,26 @@ re_nrev([X|Xs], R) :- re_nrev(Xs, R0), re_app(R0, [X], R).
 % two engines one after the other, each with fresh variable ids
 :- engine_run(length(_, 3), R1), engine_run(length(_, 2), R2),
    R1 = the(length(X1, 3)), R2 = the(length(X2, 2)), length(X1, 3), length(X2, 2).
+
+% engines_run/2 (stage 3): all goals run in parallel, one domain each; the
+% results come back in order.  While engines run, traversals do not mark
+% term blocks in place (shared code constants), so they walk trees.
+:- engines_run([re_app(X, Y, [1]), fail, throw(t), length(L, 2)], Rs),
+   Rs = [the(re_app([], [1], [1])), fail, exception(t), the(length([_, _], 2))],
+   var(X), var(Y), var(L).
+re_terms(S) :-
+    T = f(A, g(B, A), [x, y, B]), S0 = h(T, T),
+    term_variables(S0, Vs), length(Vs, NV),
+    ( ground(S0) -> G = yes ; G = no ),
+    copy_term(S0, C), C = h(C1, C2), ( C1 == C2 -> Sh = shared ; Sh = equal ),
+    ( cyclic_term(f(A, A)) -> Cy = cyclic ; Cy = acyclic ),
+    ( cyclic_term(S0) -> Cy2 = cyclic ; Cy2 = acyclic ),
+    term_hash(f(a, [1, 2], "s"), H),
+    V is (1+2)*(1+2) + (1+2),
+    ( unify_with_occurs_check(Z, g(Z)) -> Oc = unified ; Oc = refused ),
+    S = r(NV, G, Sh, Cy, Cy2, H, V, Oc).
+:- re_terms(S), engines_run([re_terms(S1), re_terms(S2)], [the(re_terms(S1)), the(re_terms(S2))]),
+   S = r(NV, G, _, Cy, Cy2, H, V, Oc),
+   S1 = r(NV, G, _, Cy, Cy2, H, V, Oc), S2 = r(NV, G, _, Cy, Cy2, H, V, Oc).
+:- length(Gs, 4), maplist(=((findall(I, between(1, 300, I), L), re_nrev(L, R), length(R, N))), Gs),
+   engines_run(Gs, Rs), maplist(=(the((_, _, length(_, 300)))), Rs).
