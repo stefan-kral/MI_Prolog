@@ -19,7 +19,7 @@ end = struct
   (*  call_nth/2  ____________________________________________________________________________  *)
   let aux__call_nth_2 ~me ~n p_0 ctx cc alt =
     match pl_deref_UInt63 ~me n with                                         (* ensure `n >= 0` *)
-    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_int v 0;
+    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_int alt.eng v 0;
                    alt |> p_0 ctx (fun alt -> let  i = Int.succ (block_unsafe_get v 1) in
                                               if   i > 0                          (* check sign *)
                                               then begin block_ununsafe_set v 1 i; cc alt end
@@ -76,7 +76,7 @@ end = struct
   (***)
 
   SemidetPred_0(entrail_test) (* for testing count/2 *)
-    entrail (fun () -> print_endline "untrailed!");
+    entrail alt.eng (fun () -> print_endline "untrailed!");
     true;;
 
   (***)

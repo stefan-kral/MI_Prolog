@@ -109,7 +109,7 @@ module Lib__terms : sig
   NondetPred_2(length_bound,list,bound)
     let  b = bound |> pl_get_UInt ~me in
     if   b |> z_fits_int |> not
-    then alt |> aux__list_length_2 cc ~me ~list ~len:(plFreshVar ())
+    then alt |> aux__list_length_2 cc ~me ~list ~len:(plFreshVar alt.eng)
     else let b = unsafe__int_of_z b in
          let (n,t) = pl_limited_skip_list_n list ~lim:b in
          match t with

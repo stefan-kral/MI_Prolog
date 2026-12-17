@@ -5,7 +5,7 @@
 
 let bx_error ~me (kind:plTerm) : 'a =
   ignore me;
-  plThrow (`Compound2("error", kind, plFreshVar ()))
+  plThrow (`Compound2("error", kind, plFreshVar the_engine))
 
 let bx_format_error ~me (msg:string) : 'a =
   bx_error ~me (`Compound1("format", `Atom msg))

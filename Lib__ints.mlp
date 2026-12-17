@@ -18,7 +18,7 @@ end = struct
     match pl_deref_integer ~me x with
     | `Int z     -> plSucceedIf (z_fits_int z && 0 = unsafe__int_of_z z land -2) cc alt
     | `AV _ as v -> alt |> plPushAlt (pl_bind_var_to_varfree v plInt__1 cc) |> pl_bind_var_to_varfree v plInt__0 cc
-    | `V  _ as v -> pl_maybe_entrail_PlainVar(v);
+    | `V  _ as v -> pl_maybe_entrail_PlainVar alt.eng(v);
                     pl_overwrite_var v (`Int Z.zero);
                     alt |> plPushAlt (fun alt -> pl_overwrite_var v (`Int Z.one); cc alt) |> cc;;
 
@@ -41,7 +41,7 @@ end = struct
     match pl_deref_integer ~me x with
     | `Int z     -> alt |> plSucceedIf (z_in_01 z) cc
     | `AV _ as v -> alt |> plPushAlt (pl_bind_var_to_varfree v plInt__1 cc) |> pl_bind_var_to_varfree v plInt__0 cc
-    | `V  _ as v -> pl_entrail_and_overwrite_PlainVar_with_int v 0;
+    | `V  _ as v -> pl_entrail_and_overwrite_PlainVar_with_int alt.eng v 0;
                     alt |> plPushAlt (fun alt -> hack_unsafe_incr v; cc alt) |> cc;;
 
   let rec aux__in01Xs ~me x cc alt =
@@ -63,7 +63,7 @@ STH FASTER THAN IN01XS??
     let dereffed = List.map ~f:pl_deref list in
     let uniq = List.map ~f:(fun `V _ as v -> v | _ -> failwith "aux__in01Ys__prep") dereffed in
     (* 2DO ensure all vars are unique plain-vars *)
-    let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int v 0;
+    let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int the_engine v 0;
 
     match pl_get_nonvar ~me x with
     | #is_Nil       -> []
@@ -164,7 +164,7 @@ STH FASTER THAN IN01XS??
     match (x,s) with
     | ((`V x) as d),(`Int s) when obj_is_int x && z_fits_uint s ->
        let  s0 = pred (unsafe__int_of_z s) in
-       s0 >= 0 && (pl_maybe_entrail_and_overwrite_PlainVar_with_int d s0; true)
+       s0 >= 0 && (pl_maybe_entrail_and_overwrite_PlainVar_with_int alt.eng d s0; true)
     | _ -> let  x = x |> pl_deref_UInt ~me in
            if   pl0_is_var x
            then let s' = plE1__succ_2 ~me s ctx alt in
@@ -176,7 +176,7 @@ STH FASTER THAN IN01XS??
   let fn__succ_2_io ~me x ctx alt : plTerm =
     let x = x |> pl_deref_UInt ~me in
     if   pl0_is_var x
-    then plE1__succ_2 ~me (plFreshVar ()) ctx alt     (* the built-in's instantiation error *)
+    then plE1__succ_2 ~me (plFreshVar alt.eng) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 ~me x ctx alt
 
   SemidetPred_2(z_succ,z0,z)   pl_unify_integerNU (Z.succ (pl_get_Z ~me z0)) z ctx alt;;

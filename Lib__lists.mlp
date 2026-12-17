@@ -21,7 +21,7 @@ end = struct
           up front, left v linked to the last atomic element on backtracking,
           so a following compound element failed to unify with it. *)
        (fun t cc alt -> match pl_deref t with
-                        | #is_atomic as t -> pl_maybe_entrail_PlainVar v;
+                        | #is_atomic as t -> pl_maybe_entrail_PlainVar alt.eng v;
                                              pl_link_PlainVar v t;
                                              alt |> cc
                         | term -> alt |> plUnify v term cc)
@@ -109,7 +109,7 @@ end = struct
          | #no_ListFront_var -> alt |> plFail
          | #is_CONS as xxs ->
             let (x,xs) = args_of_CONS xxs
-            and r = plFreshVar () in
+            and r = plFreshVar alt.eng in
             alt |> p_2 x r (fun alt ->
                        match pl_get_nonvar ~me r with
                        | `Atom "<" -> alt |> pl_unify_CONS_hd lt x (fun ys -> loop xs ys eq gt)
@@ -153,7 +153,7 @@ end = struct
             let rec loop xs ys alt =
               match xs with
               | []    -> alt |> pl_unify_Nil ys cc
-              | x::xs -> let y = plFreshVar () in
+              | x::xs -> let y = plFreshVar alt.eng in
                          alt
                          |> plPushAlt (fun _ -> alt |> loop xs ys)
                          |> p_2 x y   (fun _ -> alt |> pl_unify_CONS_hd ys y (loop xs)) in
@@ -171,7 +171,7 @@ end = struct
          | x::xs -> let rec loop_y ys0 zs alt =
                       match ys0 with
                       | []     -> alt |> loop_x xs ys zs
-                      | y::ys0 -> let z = plFreshVar () in
+                      | y::ys0 -> let z = plFreshVar alt.eng in
                                   alt |> p_3 x y z (pl_unify_CONS_hd zs z (loop_y ys0)) in
                     alt |> loop_y ys zs in
        alt |> loop_x xs ys zs;;
@@ -309,7 +309,7 @@ end = struct
            let rec loop xs v0 alt =
              match list_front xs with
              | `Nil         -> alt |> plUnify v0 v cc
-             | `Front(x,xs) -> let v1 = plFreshVar () in
+             | `Front(x,xs) -> let v1 = plFreshVar alt.eng in
                                PL_STEP(p_3 x v0 v1 (loop xs v1),alt)
              | `Var         -> alt |> aux__nil_or_cons_1 xs (loop xs v0)
              | `Other       -> alt |> plFail in
@@ -323,7 +323,7 @@ end = struct
              match list_front xs with
              | `Nil         -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
              | `Front(x,xs) -> alt |> pl_unify_CONS ys (fun y ys alt ->
-                                   let v1 = plFreshVar () in
+                                   let v1 = plFreshVar alt.eng in
                                    PL_STEP(p_4 x y v0 v1 (loop xs ys v1),alt))
              | `Var         -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys v0)
              | `Other       -> alt |> plFail in
@@ -337,7 +337,7 @@ end = struct
              match list_front xs with
              | `Nil         -> alt |> pl_unify_Nil ys (pl_unify_Nil zs (plUnify v0 v cc))
              | `Front(x,xs) -> alt |> pl_unify_2CONS ys zs (fun y ys z zs alt ->
-                                   let v1 = plFreshVar () in
+                                   let v1 = plFreshVar alt.eng in
                                    PL_STEP(p_5 x y z v0 v1 (loop xs ys zs v1),alt))
              | `Var         -> alt |> aux__nil_or_cons_3 xs ys zs (loop xs ys zs v0)
              | `Other       -> alt |> plFail in
@@ -392,7 +392,7 @@ end = struct
       match pl_deref (x:>plTerm), pl_deref (es:>plTerm) with
 (*      | (#is_PlainVar as v),(`Chrs(str,ofs,len)) ->
          DELit
-         pl_entrail_and_overwrite_PlainVar_with_Atom v (charStr_of_char (String.unsafe_get str ofs));
+         pl_entrail_and_overwrite_PlainVar_with_Atom alt.eng v (charStr_of_char (String.unsafe_get str ofs));
          if len <= 1 then cc alt
          else let ofs = ref ofs in
               let len = ref len in
@@ -459,7 +459,7 @@ end = struct
          | M_end -> alt
          | _     -> alt |> plPushAlt (fun alt -> alt |> member_from x after ctx cc) in
        if   pl_unify x e ctx alt
-       then (match the_engine.e_pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
+       then (match alt.eng.e_pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
        else alt |> plFail
 
   (* memberchk: the first element that unifies, under a trail mark (no
@@ -470,16 +470,16 @@ end = struct
     | M_end    -> alt |> plFail
     | M_open t -> alt |> aux__member_2 x t (fun _ -> cc alt)
     | M_cand(e,_) | M_cand_ml(e,_) ->
-       let m = pl_trail_mark () in
+       let m = pl_trail_mark alt.eng in
        if   pl_unify x e ctx alt
-       then (match the_engine.e_pending_wakeups with
-             | [] -> pl_trail_commit m; alt |> cc
-             | _  -> pl_undo_to m;
+       then (match alt.eng.e_pending_wakeups with
+             | [] -> pl_trail_commit alt.eng m; alt |> cc
+             | _  -> pl_undo_to alt.eng m;
                      let alt1 = alt |> plPushAlt (fun alt1 -> alt1 |> memberchk_from x (cand_after x cand) ctx cc) in
                      if   pl_unify x e ctx alt1
                      then alt1 |> flush_wakeups (fun _ -> alt |> cc)
                      else alt1 |> plFail)
-       else begin pl_undo_to m; alt |> memberchk_from x (cand_after x cand) ctx cc end
+       else begin pl_undo_to alt.eng m; alt |> memberchk_from x (cand_after x cand) ctx cc end
 
   NondetPred_2(member   ,x,xs)   let x = pl_deref x in alt |> member_from    x (next_cand x xs) ctx cc;;
   NondetPred_2(memberchk,x,xs)   let x = pl_deref x in alt |> memberchk_from x (next_cand x xs) ctx cc;;
@@ -527,13 +527,13 @@ end = struct
   NondetPred_2(head,c,hd)
     pl_deref c |> function #no_CONS_var  -> alt |> plFail
                          | #is_CONS as c -> alt |> plUnify hd (head_of_CONS c) cc
-                         | #is_var  as v -> alt |> plUnify v (`Cons(hd,plFreshVar())) cc;;
+                         | #is_var  as v -> alt |> plUnify v (`Cons(hd,plFreshVar alt.eng)) cc;;
 
   (*  tail/2  ________________________________________________________________________________  *)
   NondetPred_2(tail,c,tl)
     pl_deref c |> function #no_CONS_var  -> alt |> plFail
                          | #is_CONS as c -> alt |> plUnify tl (tail_of_CONS c) cc
-                         | #is_var  as v -> alt |> plUnify v (`Cons(plFreshVar(),tl)) cc;;
+                         | #is_var  as v -> alt |> plUnify v (`Cons(plFreshVar alt.eng,tl)) cc;;
 
   (*  select/3  ______________________________________________________________________________  *)
   let aux__select_3 =
@@ -707,7 +707,7 @@ end = struct
       | []      -> alt |> pl_unify_Nil        zs cc
       | [xs]    -> alt |> plUnify       xs    zs cc
       | [xs;ys] -> alt |> aux__append_3 xs ys zs cc
-      | xs::xss -> let mid = plFreshVar () in
+      | xs::xss -> let mid = plFreshVar alt.eng in
                    alt |> aux__append_3 xs mid zs (loop xss mid cc) in
     alt |> loop (getList_of_plList ~me xss) zs cc;;
 
@@ -719,15 +719,15 @@ end = struct
             let rec loop_H xs v0 v alt =
               match xs with
               | []    -> alt |> plUnify v0 v cc
-              | x::xs -> let v1 = plFreshVar () in
+              | x::xs -> let v1 = plFreshVar alt.eng in
                          alt |> p_3 x v0 v1 (loop_H xs v1 v) in
             let rec loop_I xs v0 v alt =
               match pl_deref xs with
               | #no_ListFront_var -> alt |> plFail
               | #is_Nil           -> alt |> plUnify v0 v cc
-              | `List(x,xs)       -> let v1 = plFreshVar () in alt |> p_3 x v0 v1 (loop_H xs v1 v)
+              | `List(x,xs)       -> let v1 = plFreshVar alt.eng in alt |> p_3 x v0 v1 (loop_H xs v1 v)
               | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
-                                     let v1 = plFreshVar () in PL_STEP(p_3 x v0 v1 (loop_I xs v1 v),alt)
+                                     let v1 = plFreshVar alt.eng in PL_STEP(p_3 x v0 v1 (loop_I xs v1 v),alt)
               | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I x v0 v) in
             alt |> loop_I xs v0 v;;
 
@@ -739,7 +739,7 @@ end = struct
               match xs with
               | []    -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
               | x::xs -> alt |> pl_unify_CONS ys (fun y ys alt ->
-                                    let v1 = plFreshVar () in
+                                    let v1 = plFreshVar alt.eng in
   	  	                    alt |> p_4 x y v0 v1 (loop_H xs ys v1 v))
             and loop_I xs ys v0 v alt =
               match pl_deref xs with
@@ -749,7 +749,7 @@ end = struct
               | `List(x,xs)       -> alt |> loop_H (x::xs) ys v0 v
               | #is_CONS     as c -> let (x,xs) = args_of_CONS c in
                                      alt |> pl_unify_CONS ys (fun y ys alt ->
-                                                let v1 = plFreshVar () in
+                                                let v1 = plFreshVar alt.eng in
   	  	                                PL_STEP(p_4 x y v0 v1 (loop_I xs ys v1 v),alt)) in
             alt |> loop_I xs ys v0 v;;
 
@@ -806,7 +806,7 @@ end = struct
     | #no_ListFront_var -> alt |> plFail
     | #is_Nil           -> alt |> pl_unify_Nil  ys cc
     | #is_CONS_var as l -> alt |> pl_unify_CONS ys (fun p p1 alt ->
-                                      let l1 = plFreshVar () in
+                                      let l1 = plFreshVar alt.eng in
                                       alt |> aux__select_3 p l l1 (fun alt ->
                                                  PL_STEP(aux__permutation_2 l1 p1 cc,alt)))
   let aux__perm_2 ~me xs ys cc alt =

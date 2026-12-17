@@ -10,16 +10,16 @@ module Lib__mutable : sig
 
   (*  create_mutable/2  ____________________________________________  *)
   let fn__create_mutable_2_io ~me s (* [v] *) ctx alt =  (* mode(+,-) *)
-    `Mut { m_id       = (let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i);
+    `Mut { m_id       = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
            m_dat      = pl_deref s;
-           m_time     = the_engine.e_only_trail_lt;
+           m_time     = alt.eng.e_only_trail_lt;
            m_alt_time = alt; };;
 
   SemidetPred_2(create_mutable,s,v)
     let v = pl_get_var ~me v in
     let m = fn__create_mutable_2_io ~me s ctx alt in
     match v with
-    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_Mutable v m;
+    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_Mutable alt.eng v m;
                    true
     | _ -> pl_unify (v :> plTerm) m ctx alt;;
 
@@ -46,14 +46,14 @@ module Lib__mutable : sig
 
   (*  update_mutable/2  ____________________________________________  *)
   let aux__update_mutable ~me v ~m ~alt =
-    let ts     = the_engine.e_only_trail_lt
+    let ts     = alt.eng.e_only_trail_lt
     and ts0    = m.m_time
     and alt_t  = alt
     and alt_t0 = m.m_alt_time in
 
     if  alt_t0 != alt_t then (* ts0 != ts then *)
       begin (* INCR_N_UPDATE_MUTABLE_TRAILED_AFTER_CHECK; *)
-            entrail_mutable (Obj.repr m) ts0 (Obj.repr alt_t0) (Obj.repr m.m_dat);
+            entrail_mutable alt.eng (Obj.repr m) ts0 (Obj.repr alt_t0) (Obj.repr m.m_dat);
             m.m_time     <- ts;
             m.m_alt_time <- alt_t;
       end;

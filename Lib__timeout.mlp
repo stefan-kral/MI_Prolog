@@ -19,7 +19,7 @@ module Lib__timeout : sig
     else let alt1 = alt |> plPushAlt (fun _ -> raise Failure) in    (* avoid runtime stack leak *)
          let cc1 alt2 = if alt2 == alt1 then raise DetSuccess;       (* deterministic success ? *)
                         set_timer 0.0;
-                        entrail (fun () -> set_timer t);    (* on re-execution update timestamp *)
+                        entrail alt.eng (fun () -> set_timer t);    (* on re-execution update timestamp *)
                         alt |> pl_unify_atom "success" result cc in
          try  set_timer t;
               alt1 |> pl__call_1 ~me [|goal|] ctx cc1

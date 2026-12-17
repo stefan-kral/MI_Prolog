@@ -5,23 +5,20 @@ module Lib__random : sig
   DEFINE_MODULE_NAMEx(random);;
   open BasicArithmetic
 
-  let xorshiftstate_63 = ref 88172645463325252;;
-  let xorshift_63   () = let t = !xorshiftstate_63 in
+    let xorshift_63   () = let t = the_engine.e_rnd_state in
                          let t = t lxor (t lsl 13) in
                          let t = t lxor (t lsr  7) in
                          let t = t lxor (t lsl 17) in
-                         xorshiftstate_63 := t;
+                         the_engine.e_rnd_state <- t;
                          t;;
 
-  let n_ready_rnd_bits = ref 0;;
-  let   ready_rnd_bits = ref 0;;
-
+    
   let [@inline always] random_bool () =
-    if !n_ready_rnd_bits = 0 then (ready_rnd_bits := xorshift_63 ();
-                                   n_ready_rnd_bits := 63);
-    let v = !ready_rnd_bits in
-    ready_rnd_bits := v lsr 1;
-    decr n_ready_rnd_bits;
+    if the_engine.e_rnd_bits_n = 0 then (the_engine.e_rnd_bits <- xorshift_63 ();
+                                   the_engine.e_rnd_bits_n <- 63);
+    let v = the_engine.e_rnd_bits in
+    the_engine.e_rnd_bits <- v lsr 1;
+    the_engine.e_rnd_bits_n <- the_engine.e_rnd_bits_n - 1;
     bool_of_bit0 v;;
 
   let random_int n = ((xorshift_63 ()) land max_int) mod n;;
@@ -45,10 +42,10 @@ module Lib__random : sig
     alt |> plUnify_no_occ_chk selection (plList_of_list !acc) cc;;
 
   (*  getrand/1  ___________________________________________________  *)
-  SemidetPred_1(getrand,d) pl_unify_int63NU !xorshiftstate_63 d ctx alt;;
+  SemidetPred_1(getrand,d) pl_unify_int63NU alt.eng.e_rnd_state d ctx alt;;
 
   (*  setrand/1  ___________________________________________________  *)
-  DetPred_1(setrand,s)   xorshiftstate_63 := pl_get_UInt63 ~me s;;
+  DetPred_1(setrand,s)   alt.eng.e_rnd_state <- pl_get_UInt63 ~me s;;
 
   (*  maybe/0  _____________________________________________________  *)
   SemidetPred_0(maybe)   random_bool ();;

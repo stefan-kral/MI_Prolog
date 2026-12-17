@@ -57,7 +57,7 @@ let verbose_ref = ref false
 
 (* n fresh variable ids at once: the counter is read and written once (n
    separate plFreshVar () each load, increment and store it) *)
-let[@inline] fresh_ids n = let id = the_engine.e_next_var_id in the_engine.e_next_var_id <- id + n; id
+let[@inline] fresh_ids (eng:pl_engine) n = let id = eng.e_next_var_id in eng.e_next_var_id <- id + n; id
 
 (* X = f(A1,...,An) taken apart (plan fp_destr); t is dereferenced *)
 let[@inline] has_fa (t:plTerm) (f:string) (n:int) : bool =
@@ -83,7 +83,7 @@ let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
 
 (* v: dereferenced, unbound -- the type says it is a plain variable *)
 let[@inline] bind_plain (v:is_PlainVar) (t:plTerm) =
-  pl_maybe_entrail_PlainVar v; pl_link_PlainVar v t
+  pl_maybe_entrail_PlainVar the_engine v; pl_link_PlainVar v t
 
 (* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic) *)
 exception Occurs
@@ -1165,9 +1165,9 @@ type hstep = Alias of int                  (* first occurrence of variable N *)
 let fresh_vars (ids:int list) : string =
   match ids with
   | []  -> ""
-  | [i] -> Printf.sprintf "let v%d = plFreshVar () in " i
+  | [i] -> Printf.sprintf "let v%d = plFreshVar alt.eng in " i
   | _   ->
-     Printf.sprintf "let id = Jit.fresh_ids %d in let %s in " (Stdlib.List.length ids)
+     Printf.sprintf "let id = Jit.fresh_ids alt.eng %d in let %s in " (Stdlib.List.length ids)
        (Stdlib.String.concat " and "
           (Stdlib.List.mapi (fun k i ->
                if k = 0 then Printf.sprintf "v%d = plFreeVarWithID id" i
@@ -1475,14 +1475,14 @@ let use_var g (m:string) (f:string) (a:int) =
 
 (* e: an OCaml bool expression that runs the unifying built-in goal c; with
    the variables of c that may be bound without an occurs check in
-   plOccSkipIds for its extent (as call_semidet in aux_compile_body) *)
+   the_engine.e_occ_skip_ids for its extent (as call_semidet in aux_compile_body) *)
 let skip_wrap g ~(var : int -> string) (c:is_callable) (e:string) : string =
   match Stdlib.List.assq_opt (Obj.repr c) g.skip with
   | None -> e
   | Some entries ->
      let items idxs = Stdlib.List.filter_map (fun i ->
                           if Stdlib.List.mem i g.dvars then None
-                          else Some (Printf.sprintf "occ_skip_add (pl_deref %s)" (var i))) (Stdlib.Array.to_list idxs) in
+                          else Some (Printf.sprintf "occ_skip_add alt.eng (pl_deref %s)" (var i))) (Stdlib.Array.to_list idxs) in
      let parts = Stdlib.List.filter_map (fun (idxs, r) ->
                      match items idxs with
                      | [] -> None
@@ -1568,7 +1568,7 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
          let m = fresh g "tm" in
          Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in \
                                alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; \
-                               let r = %s in pl_undo_to3 %s_t %s_l %s_a; not r)" m m m c m m m, false)
+                               let r = %s in pl_undo_to3 alt.eng %s_t %s_l %s_a; not r)" m m m c m m m, false)
       | None -> None)
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
@@ -1662,7 +1662,7 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
         Printf.sprintf "%s(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in\n\
                         \   alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;\n\
                         \   if %s then (alt.eng.e_only_trail_lt <- %s_l; %s)\n\
-                        \   else (pl_undo_to3 %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
+                        \   else (pl_undo_to3 alt.eng %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in

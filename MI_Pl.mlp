@@ -837,7 +837,28 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   mutable e_only_trail_lt     : int;
                   mutable e_next_var_id       : int;
                   mutable e_tr_top            : pl_trail;
-                  mutable e_last_attvar       : is_AttVar option; }
+                  mutable e_last_attvar       : is_AttVar option;
+                  (* colder: call_cleanup frames, limits, I/O flag, occurs-check
+                     exemptions, random numbers (library(random)) *)
+                  mutable e_scc_pending       : scc_frame list;
+                  mutable e_depth_frame       : depth_frame option;
+                  mutable e_infer_count       : int;
+                  mutable e_infer_deadline    : int;
+                  mutable e_limits_suppressed : int;
+                  mutable e_did_io            : bool;
+                  e_occ_skip_ids              : int array;
+                  mutable e_rnd_state         : int;
+                  mutable e_rnd_bits_n        : int;
+                  mutable e_rnd_bits          : int; }
+and scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
+                   mutable f_done : bool;            (* Cleanup has run (or runs) *)
+                   f_run          : bool -> exn option; }
+                   (* run Cleanup synchronously: ~keep its bindings?
+                      returns the exception Cleanup raised, if any *)
+and depth_frame = { df_base             : int;    (* (ctx:pl_context).depth of the frame's call *)
+                     df_limit            : int;
+                     mutable df_max      : int;    (* deepest relative depth seen *)
+                     mutable df_exceeded : bool; }
 (* the trail: a list of typed entries, newest first (see backtrack_to) *)
 and pl_trail = TNil
              | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
@@ -1160,15 +1181,17 @@ let plFlag__occurs_check  = ref OC_Error;;
 let the_engine : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None }
+    e_last_attvar = None; e_scc_pending = []; e_depth_frame = None;
+    e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
+    e_did_io = false; e_occ_skip_ids = Array.make 16 0;
+    e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0 }
 
-let plOccSkipIds : int array = Array.make 16 0;;   (* ids of unbound plain variables *)
 (* add x (dereferenced: an unbound plain variable, else nothing; at most 16) *)
-let occ_skip_add (x:plTerm) =
+let occ_skip_add (eng:pl_engine) (x:plTerm) =
   match x with
-  | `V id -> let n = the_engine.e_occ_skip_n in
-             if n < 16 then begin Array.unsafe_set plOccSkipIds n (Obj.magic id : int);
-                                  the_engine.e_occ_skip_n <- n + 1 end
+  | `V id -> let n = eng.e_occ_skip_n in
+             if n < 16 then begin Array.unsafe_set eng.e_occ_skip_ids n (Obj.magic id : int);
+                                  eng.e_occ_skip_n <- n + 1 end
   | _ -> ();;
 
 (* Fresh-argument hand-over to the callee (interpreted or jitted): the
@@ -1467,10 +1490,9 @@ let [@inline always] rec pl_deref_maybe_marked x =
 
 (***)
 
-let did_IO_flag = ref false;;
 
-#define GET_DID_IO_FLAG      !did_IO_flag
-#define SET_DID_IO_FLAG(x)   did_IO_flag := x
+#define GET_DID_IO_FLAG      the_engine.e_did_io
+#define SET_DID_IO_FLAG(x)   the_engine.e_did_io <- x
 
 #define MARK_DID_IO          SET_DID_IO_FLAG(true)
 
@@ -1484,12 +1506,6 @@ let did_IO_flag = ref false;;
 
 (* setup_call_cleanup/3 frames whose Goal exited NONdeterministically and whose
    Cleanup has not run yet (newest first).  See scc_prune / setup_call_cleanup. *)
-type scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
-                   mutable f_done : bool;            (* Cleanup has run (or runs) *)
-                   f_run          : bool -> exn option; }
-                   (* run Cleanup synchronously: ~keep its bindings?
-                      returns the exception Cleanup raised, if any *)
-let scc_pending : scc_frame list ref = ref []
 
 (* JIT (Lib__jit.mlp) invalidation hook: called with module name, functor and
    arity right before a predicate's clauses or properties change (assert to an
@@ -1499,13 +1515,6 @@ let jit_invalidate_hook : (string -> string -> int -> unit) ref = ref (fun _ _ _
 (* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
    every call port (see call_port).  limits_active is false unless some limit
    frame is active, so the common path is one load and one branch.            *)
-type depth_frame = { df_base             : int;    (* (ctx:pl_context).depth of the frame's call *)
-                     df_limit            : int;
-                     mutable df_max      : int;    (* deepest relative depth seen *)
-                     mutable df_exceeded : bool; }
-let infer_count    = ref 0                        (* counted while limits_active *)
-let infer_deadline = ref max_int                  (* exceeded when count > deadline *)
-let depth_frame : depth_frame option ref = ref None  (* innermost active depth frame *)
 (* backtracking into a choicepoint (a redo) is an inference too, so loops
    driven by a built-in generator (repeat, between/3, length/2, ...) are
    caught.  Set once PlEXN exists (see limits_check). *)
@@ -1513,19 +1522,18 @@ let limits_redo_hook : (unit -> unit) ref = ref (fun () -> ())
 (* > 0 while an internal helper uses a throw-away choicepoint only to undo a
    trial unification (plUnifiable, dif/2's trial, compile-time hooks): those
    plFail's are not Prolog redos, and must not raise mid-helper. *)
-let limits_suppressed = ref 0
 let with_limits_suppressed f =
-  incr limits_suppressed;
+  the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed + 1;
   match f () with
-  | v               -> decr limits_suppressed; v
-  | exception e     -> decr limits_suppressed; raise e
+  | v               -> the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed - 1; v
+  | exception e     -> the_engine.e_limits_suppressed <- the_engine.e_limits_suppressed - 1; raise e
 
 let plResetGlobalState () =
-  scc_pending       := [];
-  limits_suppressed := 0;
+  the_engine.e_scc_pending       <- [];
+  the_engine.e_limits_suppressed <- 0;
   the_engine.e_limits_active     <- false;
-  infer_deadline    := max_int;
-  depth_frame       := None;
+  the_engine.e_infer_deadline    <- max_int;
+  the_engine.e_depth_frame       <- None;
   SET_DID_IO_FLAG(false);
   (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
@@ -1565,24 +1573,24 @@ let [@inline always] var_reset (v : 'a) (id : int) =
 
 (* undo the entries newer than target, newest first; entries a closure
    might push while undoing are dropped *)
-let backtrack_to_slow target =
+let backtrack_to_slow (eng:pl_engine) target =
   let rec loop t =
     if t != target then
       match t with
       | TNil -> ()
       | TVar(v, id, r) -> var_reset v id; loop r
       | TFun(f, r) -> f (); loop r
-      | TAtt(a, r) -> the_engine.e_last_attvar <- a; loop r
+      | TAtt(a, r) -> eng.e_last_attvar <- a; loop r
       | TMut(m, t0, alt, dat, r) ->           (* plMutable: m_id, m_time, m_alt_time, m_dat *)
          Obj.set_field m 1 (Obj.repr t0);
          Obj.set_field m 2 alt;
          Obj.set_field m 3 dat;
          loop r in
-  loop the_engine.e_tr_top;
-  the_engine.e_tr_top <- target;;
+  loop eng.e_tr_top;
+  eng.e_tr_top <- target;;
 
-let [@inline always] backtrack_to target =
-  if the_engine.e_tr_top != target then backtrack_to_slow target;;
+let [@inline always] backtrack_to (eng:pl_engine) target =
+  if eng.e_tr_top != target then backtrack_to_slow eng target;;
 
 (* #define COLLECT_RUNTIME_STATISTICS 1 *)
 #undef  COLLECT_RUNTIME_STATISTICS
@@ -1611,27 +1619,27 @@ let [@inline always] backtrack_to target =
   #define INCR_N_TRAILED_AFTER_CHECK  ()
 #endif
 
-let [@inline always] entrail (el : unit -> unit) =
+let [@inline always] entrail (eng:pl_engine) (el : unit -> unit) =
   INCR_N_TRAILED;
-  the_engine.e_tr_top <- TFun(el, the_engine.e_tr_top);;
+  eng.e_tr_top <- TFun(el, eng.e_tr_top);;
 
 (* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
-let [@inline always] entrail_mutable (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
+let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
   INCR_N_TRAILED;
-  the_engine.e_tr_top <- TMut(m, t, alt, dat, the_engine.e_tr_top);;
+  eng.e_tr_top <- TMut(m, t, alt, dat, eng.e_tr_top);;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
-let [@inline always] entrail_var (v : Obj.t) (id : int) =
+let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
   INCR_N_TRAILED;
-  the_engine.e_tr_top <- TVar(v, id, the_engine.e_tr_top);;
+  eng.e_tr_top <- TVar(v, id, eng.e_tr_top);;
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
-  backtrack_to       alt.top_of_trail;
-  the_engine.e_only_trail_lt   <- alt.alt.next_var_id;;
+  backtrack_to alt.eng       alt.top_of_trail;
+  alt.eng.e_only_trail_lt   <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
-  if the_engine.e_limits_active then !limits_redo_hook ();
+  if alt.eng.e_limits_active then !limits_redo_hook ();
   plFail0 alt;
   alt.cont alt.alt;;
 
@@ -1662,7 +1670,7 @@ let my_string_of_float (f:float) =
 (* ALLOC VARIABLES STARTS *)
 let plFreeVarWithID id : plTerm = `V (Obj.magic id : plTerm)
 
-let plFreshVar  _ = plFreeVarWithID ((let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i)) [@@inline]
+let plFreshVar  (eng:pl_engine) = plFreeVarWithID ((let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i)) [@@inline]
 
 let plFreshAttVar ~id blocked ~time ~atts alt =
   let a = `AV { a_ptr      = Obj.magic id;
@@ -1674,8 +1682,8 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
                 a_mods     = mods_of_atts atts } in
   (* restored on backtracking through the trail (choicepoints do not save
      it: attributed variables are made far less often than choicepoints) *)
-  the_engine.e_tr_top <- TAtt(the_engine.e_last_attvar, the_engine.e_tr_top);
-  the_engine.e_last_attvar <- Some a;
+  alt.eng.e_tr_top <- TAtt(alt.eng.e_last_attvar, alt.eng.e_tr_top);
+  alt.eng.e_last_attvar <- Some a;
   a
 
 
@@ -1698,27 +1706,27 @@ let profiling : int ref StringHashtbl.t = StringHashtbl.create 11
 (* Gen__make_fresh_environment_2 *)
 let make_fresh_environment ~n_head_vars ~n_body_vars =
   match (n_head_vars,n_body_vars) with
-  | (0,0) -> fun () -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar ();) |]
-  | (0,1) -> fun () -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar ();) |]
-  | (0,2) -> fun () -> [| REPEAT_0(plTerm_NULL;) REPEAT_2(plFreshVar ();) |]
-  | (0,3) -> fun () -> [| REPEAT_0(plTerm_NULL;) REPEAT_3(plFreshVar ();) |]
-  | (1,0) -> fun () -> [| REPEAT_1(plTerm_NULL;) REPEAT_0(plFreshVar ();) |]
-  | (1,1) -> fun () -> [| REPEAT_1(plTerm_NULL;) REPEAT_1(plFreshVar ();) |]
-  | (1,2) -> fun () -> [| REPEAT_1(plTerm_NULL;) REPEAT_2(plFreshVar ();) |]
-  | (1,3) -> fun () -> [| REPEAT_1(plTerm_NULL;) REPEAT_3(plFreshVar ();) |]
-  | (2,0) -> fun () -> [| REPEAT_2(plTerm_NULL;) REPEAT_0(plFreshVar ();) |]
-  | (2,1) -> fun () -> [| REPEAT_2(plTerm_NULL;) REPEAT_1(plFreshVar ();) |]
-  | (2,2) -> fun () -> [| REPEAT_2(plTerm_NULL;) REPEAT_2(plFreshVar ();) |]
-  | (2,3) -> fun () -> [| REPEAT_2(plTerm_NULL;) REPEAT_3(plFreshVar ();) |]
-  | (3,0) -> fun () -> [| REPEAT_3(plTerm_NULL;) REPEAT_0(plFreshVar ();) |]
-  | (3,1) -> fun () -> [| REPEAT_3(plTerm_NULL;) REPEAT_1(plFreshVar ();) |]
-  | (3,2) -> fun () -> [| REPEAT_3(plTerm_NULL;) REPEAT_2(plFreshVar ();) |]
-  | (3,3) -> fun () -> [| REPEAT_3(plTerm_NULL;) REPEAT_3(plFreshVar ();) |]
-  | (4,0) -> fun () -> [| REPEAT_4(plTerm_NULL;) REPEAT_0(plFreshVar ();) |]
-  | (4,1) -> fun () -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar ();) |]
-  | (4,2) -> fun () -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar ();) |]
-  | (4,3) -> fun () -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar ();) |]
-  | _ -> fun () -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar () in
+  | (0,0) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (0,1) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (0,2) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (0,3) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (1,0) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (1,1) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (1,2) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (1,3) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (2,0) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (2,1) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (2,2) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (2,3) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (3,0) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (3,1) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (3,2) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (3,3) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (4,0) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (4,1) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (4,2) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (4,3) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | _ -> fun (eng:pl_engine) -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar eng in
                    Array.init (n_head_vars+n_body_vars) ~f;;
 
 (* ALLOCATE VARIABLES ENDS *)
@@ -1751,7 +1759,7 @@ let pl_callable2 f x1 x2    = pl_compound2 f x1 x2
 let pl_callable3 f x1 x2 x3 = pl_compound3 f x1 x2 x3
 let pl_callableN f xs       = pl_compoundN f xs
 
-let plFreshCons () = `Cons(plFreshVar(),plFreshVar())   [@@inline]
+let plFreshCons () = `Cons(plFreshVar the_engine,plFreshVar the_engine)   [@@inline]
 
 let plNUcons () = plFreshCons ()   [@@inline]
 
@@ -1760,11 +1768,11 @@ let pl_callable f = function [|       |] -> pl_callable0 f
                            | [| x1;x2 |] -> pl_callable2 f x1 x2
                            | xs          -> pl_callableN f xs
 
-let pl_Cons_w_freshVars () = `Cons(plFreshVar (), plFreshVar ())   [@@inline]
+let pl_Cons_w_freshVars () = `Cons(plFreshVar the_engine, plFreshVar the_engine)   [@@inline]
 
-let pl_compound1_w_freshVars   f = pl_compound1 f (plFreshVar ())                    [@@inline]
-let pl_compound2_w_freshVars   f = pl_compound2 f (plFreshVar ()) (plFreshVar ())    [@@inline]
-let pl_compoundN_w_freshVars n f = pl_compoundN f (Array.init ~f:plFreshVar n)       [@@inline]
+let pl_compound1_w_freshVars   f = pl_compound1 f (plFreshVar the_engine)                    [@@inline]
+let pl_compound2_w_freshVars   f = pl_compound2 f (plFreshVar the_engine) (plFreshVar the_engine)    [@@inline]
+let pl_compoundN_w_freshVars n f = pl_compoundN f (Array.init ~f:(fun _ -> plFreshVar the_engine) n)       [@@inline]
 
 let pl_callable_w_freshVars f = function 0 -> f |> plAtom
                                        | 1 -> f |> pl_compound1_w_freshVars
@@ -1894,8 +1902,8 @@ let mutable_copy_alt : pl_alt =
                 next_var_id = 0; cont = (fun _ -> ()) } in a
 
 (* a new mutable term with value dat (an independent copy of a mutable) *)
-let pl_new_mutable_copy (dat:plTerm) : plTerm =
-  `Mut { m_id = (let i = the_engine.e_next_var_id in the_engine.e_next_var_id <- i + 1; i); m_time = the_engine.e_only_trail_lt;
+let pl_new_mutable_copy (eng:pl_engine) (dat:plTerm) : plTerm =
+  `Mut { m_id = (let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i); m_time = eng.e_only_trail_lt;
          m_alt_time = mutable_copy_alt; m_dat = dat }
 
 (* Mutable terms: as in SICStus, a copy (copy_term/2, findall/3, assert, ...)
@@ -1933,7 +1941,7 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
     | `Mut m as t when share_mutables -> t
     | `Mut m       -> (match List.assq_opt m !muts with
                        | Some c -> c
-                       | None   -> let c = pl_new_mutable_copy plNIL in
+                       | None   -> let c = pl_new_mutable_copy the_engine plNIL in
                                    muts := (m, c) :: !muts;
                                    (match c with `Mut r -> r.m_dat <- f m.m_dat | _ -> ());
                                    c)
@@ -2173,7 +2181,7 @@ let pl_copy_term_var_mapper ~nu_var v =
   | Some x -> x
   | None   -> let d = nu_var v in IntHashtbl.replace plCopyTerm__tbl id d; d;;
 
-let pl_copy_term_default_var_mapper = pl_copy_term_var_mapper ~nu_var:plFreshVar;;
+let pl_copy_term_default_var_mapper = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar the_engine);;
 
 let plCopyTerm x = match (x :> plTerm) with
   | `Atom a      -> `Atom a
@@ -2184,7 +2192,7 @@ let plCopyTerm x = match (x :> plTerm) with
                     IntHashtbl.reset plCopyTerm__tbl;
                     copy;;
 
-let plCopyTerm2 ?(nu_var = plFreshVar) l r =
+let plCopyTerm2 ?(nu_var = fun _ -> plFreshVar the_engine) l r =
   let x = l |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   let y = r |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   IntHashtbl.reset plCopyTerm__tbl;
@@ -3134,10 +3142,10 @@ let pl_MaybeColon a b =
    the queue early -- waking X's goal while a later arg (Y) is not yet bound.  So
    flushing is suppressed (nestably) for the extent of the hook calls.            *)
 
-let enqueue_wakeup (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
-  let old = the_engine.e_pending_wakeups in
-  the_engine.e_pending_wakeups <- old @ [run];
-  entrail (fun () -> the_engine.e_pending_wakeups <- old)
+let enqueue_wakeup (eng:pl_engine) (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
+  let old = eng.e_pending_wakeups in
+  eng.e_pending_wakeups <- old @ [run];
+  entrail eng (fun () -> eng.e_pending_wakeups <- old)
 
 let rec flush_wakeups cc alt =
   if alt.eng.e_wakeup_suppressed > 0 then cc alt else
@@ -3145,11 +3153,11 @@ let rec flush_wakeups cc alt =
   | []  -> cc alt
   | ws  -> alt.eng.e_pending_wakeups <- [];                        (* drain; re-check after, as
                                                             woken goals may enqueue more *)
-           (* trailed, as enqueue_wakeup: a choicepoint pushed while these were
+           (* trailed, as enqueue_wakeup alt.eng: a choicepoint pushed while these were
               pending (a built-in such as append/3 binds, then pushes its
               alternatives) gets them back on backtracking -- the bindings that
               woke them are still there, so they must run again *)
-           entrail (fun () -> alt.eng.e_pending_wakeups <- ws);
+           entrail alt.eng (fun () -> alt.eng.e_pending_wakeups <- ws);
            alt |> run_items ws (fun alt -> alt |> flush_wakeups cc)
 and run_items items cc alt =
   match items with
@@ -3184,15 +3192,15 @@ let scc_sentinel_alive (sentinel:pl_alt) (alt:pl_alt) =
   walk alt
 
 let scc_prune (alt:pl_alt) =
-  match !scc_pending with
+  match alt.eng.e_scc_pending with
   | []     -> ()
   | frames ->
      let dead = List.filter frames ~f:(fun f ->
                     not f.f_done && not (scc_sentinel_alive f.f_sentinel alt)) in
      if dead <> [] then begin
-         let old = !scc_pending in
-         entrail (fun () -> scc_pending := old);
-         scc_pending := List.filter old ~f:(fun f -> not (List.memq f ~set:dead));
+         let old = alt.eng.e_scc_pending in
+         entrail alt.eng (fun () -> alt.eng.e_scc_pending <- old);
+         alt.eng.e_scc_pending <- List.filter old ~f:(fun f -> not (List.memq f ~set:dead));
          (* every dead frame gets its Cleanup; then the first exception (if
             any) is raised here, as if from the pruning construct (as SWI) *)
          let first_exn = ref None in
@@ -3210,9 +3218,9 @@ let scc_prune (alt:pl_alt) =
    has been given already, so Cleanup's bindings are dropped and its
    exceptions are returned for the toplevel to report (SWI prints them). *)
 let scc_prune_all () : exn list =
-  match !scc_pending with
+  match the_engine.e_scc_pending with
   | []     -> []
-  | frames -> scc_pending := [];
+  | frames -> the_engine.e_scc_pending <- [];
               frames |> List.filter_map ~f:(fun f ->
                             if f.f_done then None
                             else begin f.f_done <- true; f.f_run false end)
@@ -3227,13 +3235,13 @@ let scc_prune_all () : exn list =
    1000 inferences (SWI lifts the limit altogether, so catch(loop,_,loop)
    runs forever there); the frame restores the real deadline on exit.     *)
 let limits_overrun () =
-  infer_deadline := !infer_count + 1000;
+  the_engine.e_infer_deadline <- the_engine.e_infer_count + 1000;
   raise (PlEXN (`Atom "inference_limit_exceeded"))
 
 let limits_check depth =
-  incr infer_count;
-  if !infer_count > !infer_deadline then limits_overrun ();
-  match !depth_frame with
+  the_engine.e_infer_count <- the_engine.e_infer_count + 1;
+  if the_engine.e_infer_count > the_engine.e_infer_deadline then limits_overrun ();
+  match the_engine.e_depth_frame with
   | None   -> true
   | Some f -> let d = depth - f.df_base in
               if d > f.df_max then f.df_max <- d;
@@ -3242,9 +3250,9 @@ let limits_check depth =
 let [@inline always] call_port depth = not the_engine.e_limits_active || limits_check depth
 
 let () = limits_redo_hook := (fun () ->
-    if !limits_suppressed = 0 then begin
-        incr infer_count;
-        if !infer_count > !infer_deadline then limits_overrun ()
+    if the_engine.e_limits_suppressed = 0 then begin
+        the_engine.e_infer_count <- the_engine.e_infer_count + 1;
+        if the_engine.e_infer_count > the_engine.e_infer_deadline then limits_overrun ()
       end)
 
 (* ---- functional forms of built-ins (used by the JIT) -------------------
@@ -3310,15 +3318,15 @@ let is_inline_builtin (sm:pl_module) (f,a) =
 (* the Goal of a limit frame: depth 1, but not an extra inference (its first
    predicate call is counted at its own call port)                          *)
 let depth_port depth =
-  match !depth_frame with
+  match the_engine.e_depth_frame with
   | None   -> true
   | Some f -> let d = depth - f.df_base in
               if d > f.df_max then f.df_max <- d;
               if d > f.df_limit then begin f.df_exceeded <- true; false end else true
 
 let update_limits_active () =
-  the_engine.e_limits_active <- (!infer_deadline <> max_int
-                    || (match !depth_frame with None -> false | Some _ -> true))
+  the_engine.e_limits_active <- (the_engine.e_infer_deadline <> max_int
+                    || (match the_engine.e_depth_frame with None -> false | Some _ -> true))
 
 let prepare_icode_for_execution =
   let rec loop ~me = function
@@ -3456,35 +3464,35 @@ let pl_overwrite_var d s = let d = (d :> is_var) in
 let pl_link_PlainVar (d:is_PlainVar) s =
   block_unsafe_set d 1 s (* (Obj.magic d : plTerm array) 1 (s:>plTerm) *)    [@@inline];;   (* write barrier *)
 
-let [@inline always] pl_entrail_and_overwrite_PlainVar_with_int (d:is_PlainVar) (s:int) =
+let [@inline always] pl_entrail_and_overwrite_PlainVar_with_int (eng:pl_engine) (d:is_PlainVar) (s:int) =
   let `V id = d in
-  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
+  entrail_var eng (Obj.repr d) (unsafe__int_of_obj id);
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
 
 
-let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (d:is_PlainVar) (s:int) =
+let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (eng:pl_engine) (d:is_PlainVar) (s:int) =
   let `V id = d in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= the_engine.e_only_trail_lt then ()
+  if   id >= eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail_var (Obj.repr d) id
+             entrail_var eng (Obj.repr d) id
        end;
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
 
 
-let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Atom (d:is_PlainVar) (s:string) =
+let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Atom (eng:pl_engine) (d:is_PlainVar) (s:string) =
   let `V id = d in
-  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
+  entrail_var eng (Obj.repr d) (unsafe__int_of_obj id);
   block_ununsafe_set d 0 `Atom;
   block_unsafe_set d 1 s;;
 
 
-let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (d:is_PlainVar) (s:is_mutable) =
+let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (eng:pl_engine) (d:is_PlainVar) (s:is_mutable) =
   let `V id = d in
-  entrail_var (Obj.repr d) (unsafe__int_of_obj id);
+  entrail_var eng (Obj.repr d) (unsafe__int_of_obj id);
   let (`Mut info) = s in
   block_ununsafe_set d 0 `Mut;
   block_unsafe_set   d 1 info;;
@@ -3493,17 +3501,17 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (d:is_PlainV
 
 (**
 XXX
-let pl_full_entrail_PlainVar (v:is_PlainVar) =
+let pl_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =
   let `V id = v in
-  entrail (fun () -> var_reset v id);;
+  entrail eng (fun () -> var_reset v id);;
 
 
-let pl_maybe_full_entrail_PlainVar (v:is_PlainVar) =  (* only works when var is dereffed! *)
+let pl_maybe_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =  (* only works when var is dereffed! *)
   let `V x = v in
   let id = unsafe__int_of_obj x in
   INCR_N_TRAILCHECKS;
-  if   id >= the_engine.e_only_trail_lt then ()
-  else begin INCR_N_TRAILED_AFTER_CHECK; pl_full_entrail_PlainVar v; end;;
+  if   id >= eng.e_only_trail_lt then ()
+  else begin INCR_N_TRAILED_AFTER_CHECK; pl_full_entrail_PlainVar eng v; end;;
 
 let [@inline always] pl_full_overwrite_PlainVar (d:is_PlainVar) (s:plTerm) =
   block_ununsafe_set d 0 (block_unsafe_get s 0);
@@ -3528,38 +3536,38 @@ let pl_overwrite_var d s =
                            block_ununsafe_set d 0 x;
                            block_unsafe_set   d 1 y       [@@inline];;   (* write barrier *)
  *)
-let [@inline always] entrail_plainvar (v:is_PlainVar) =
+let [@inline always] entrail_plainvar (eng:pl_engine) (v:is_PlainVar) =
   let `V id = v in
-  entrail_var (Obj.repr v) (unsafe__int_of_obj id);;
+  entrail_var eng (Obj.repr v) (unsafe__int_of_obj id);;
 (*
-  entrail (fun () ->
+  entrail eng (fun () ->
       block_ununsafe_set v 0 86;
       block_unsafe_set v 1 id);; *)
-(*  entrail (fun () -> block_ununsafe_set v 1 id);; *)
+(*  entrail eng (fun () -> block_ununsafe_set v 1 id);; *)
 
-(*let [@inline always] entrail_plainvar (v:is_PlainVar) =
+(*let [@inline always] entrail_plainvar eng (v:is_PlainVar) =
   let `V id = v in
-  entrail (fun () -> block_ununsafe_set v 0 (Obj.magic `V : int); (* restore polym. variant tag *)
+  entrail eng (fun () -> block_ununsafe_set v 0 (Obj.magic `V : int); (* restore polym. variant tag *)
                     block_ununsafe_set v 1 id)
  *)
-let [@inline always] pl_maybe_entrail_PlainVar v =   (* must be dereffed! *)
+let [@inline always] pl_maybe_entrail_PlainVar (eng:pl_engine) v =   (* must be dereffed! *)
   let `V id = v in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= the_engine.e_only_trail_lt then ()
+  if   id >= eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail_var (Obj.repr v) id
+             entrail_var eng (Obj.repr v) id
        end;;
-(*             entrail_plainvar v; end;; *)
+(*             entrail_plainvar eng v; end;; *)
 
 (*let [@inline always] pl_maybe_entrail_AttVar (a:is_AttVar) =
   failwith "pl_maybe_entrail_AttVar";; *)
 (*  let `AV i = a in
   (*  let v = i.a_ptr in *)
   INCR_N_TRAILCHECKS;
-  if i.a_id < the_engine.e_only_trail_lt then
+  if i.a_id < eng.e_only_trail_lt then
     begin INCR_N_TRAILED_AFTER_CHECK;
-          entrail (fun () -> block_ununsafe_set a 0 (Obj.magic `AV : int);
+          entrail eng (fun () -> block_ununsafe_set a 0 (Obj.magic `AV : int);
                              block_unsafe_set   a 1 i);
     end;;
  *)
@@ -3607,19 +3615,19 @@ let pl__call_goals_in_list' ~me goals ctx cc alt = (* no flatten needed! *)
    Exceptions propagate.  The trail horizon (plOnlyTrailLT) never goes down,
    so a caller's trail mark (pl_trail_mark) stays valid. *)
 let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
-  let saved_lt = the_engine.e_only_trail_lt in
+  let saved_lt = alt.eng.e_only_trail_lt in
   let ok = ref false in
   let cp = alt |> plPushAlt to_unit in
   (* the hook is arbitrary Prolog code: no occurs-check exemptions inside *)
-  let saved_n = the_engine.e_occ_skip_n in
-  let saved = if saved_n = 0 then [||] else Array.sub plOccSkipIds ~pos:0 ~len:saved_n in
-  let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:plOccSkipIds ~dst_pos:0 ~len:saved_n;
-                   the_engine.e_occ_skip_n <- saved_n in
-  the_engine.e_occ_skip_n <- 0;
+  let saved_n = alt.eng.e_occ_skip_n in
+  let saved = if saved_n = 0 then [||] else Array.sub the_engine.e_occ_skip_ids ~pos:0 ~len:saved_n in
+  let restore () = Array.blit ~src:saved ~src_pos:0 ~dst:the_engine.e_occ_skip_ids ~dst_pos:0 ~len:saved_n;
+                   alt.eng.e_occ_skip_n <- saved_n in
+  alt.eng.e_occ_skip_n <- 0;
   (try run_handling_cut (g (fun _ -> ok := true)) cp
    with e -> restore (); raise e);
   restore ();
-  if the_engine.e_only_trail_lt < saved_lt then the_engine.e_only_trail_lt <- saved_lt;
+  if alt.eng.e_only_trail_lt < saved_lt then alt.eng.e_only_trail_lt <- saved_lt;
   if !ok then scc_prune alt;
   !ok
 
@@ -3628,15 +3636,15 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
    hook runs with wakeups suppressed: we are still mid-unification
    (restored right after the hook; trailed for backtracking/exceptions). *)
 let verify_hook_once ~me ((m:pl_module), (verify_atts:plNondetPred_N ref)) x (y:plTerm) (ctx:pl_context) (alt:pl_alt) =
-  let nu  = plFreshVar () in
-  let saved = the_engine.e_wakeup_suppressed in
-  the_engine.e_wakeup_suppressed <- saved + 1;
-  entrail (fun () -> the_engine.e_wakeup_suppressed <- saved);
+  let nu  = plFreshVar alt.eng in
+  let saved = alt.eng.e_wakeup_suppressed in
+  alt.eng.e_wakeup_suppressed <- saved + 1;
+  entrail alt.eng (fun () -> alt.eng.e_wakeup_suppressed <- saved);
   let ok =
     try pl_run_hook_once (fun cc cp ->
             cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
-    with e -> the_engine.e_wakeup_suppressed <- saved; raise e in
-  the_engine.e_wakeup_suppressed <- saved;
+    with e -> alt.eng.e_wakeup_suppressed <- saved; raise e in
+  alt.eng.e_wakeup_suppressed <- saved;
   if ok then Some (getList_of_plList ~me nu) else None
 
 (* the chain of verify_attributes/3 hooks for a module mask (a_mods): the
@@ -3702,17 +3710,17 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
      (* bind the attvar now; DEFER the woken goals to the next wakeup point *)
      let old_ptr     = v.a_ptr     in
      let old_blocked = v.a_blocked in
-     entrail (fun () -> v.a_blocked <- old_blocked;
+     entrail alt.eng (fun () -> v.a_blocked <- old_blocked;
                         v.a_ptr     <- old_ptr);
      v.a_ptr     <- y;
      v.a_blocked <- [];
      (* goals returned by the verify_attributes hooks, then the blocked
         (freeze) goals -- enqueued in that order, run after this unification. *)
      if acc        <> [] then
-       enqueue_wakeup (fun cc alt ->
+       enqueue_wakeup alt.eng (fun cc alt ->
            alt |> pl__call_goals_in_list' ~me acc { ctx with fresh = 0; cut_parent = alt } cc);
      if old_blocked <> [] then
-       enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
+       enqueue_wakeup alt.eng (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
      true
 
 (* context for unifications that have none (plUnify): depth 0 *)
@@ -3740,7 +3748,7 @@ let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
 let [@inline] pl_bind_var_to_varfreeNU (var_term:is_var) other (_:pl_context) (alt:pl_alt) =
   let other = (other :> plTerm) in
   match var_term with
-  | `V _ as v -> pl_maybe_entrail_PlainVar v;
+  | `V _ as v -> pl_maybe_entrail_PlainVar alt.eng v;
                  pl_overwrite_var v other;
                  true
   | `AV _ as x -> pl_verify_attributes_sd x other unify_ctx0 alt;;
@@ -5027,7 +5035,7 @@ let shift_token ~me next_tokens tok stack =
       end
 
   | T_var name -> shift (Hashtbl.find name2var_tbl name) tok stack
-  | T_anon_var -> shift (plFreshVar ()) tok stack
+  | T_anon_var -> shift (plFreshVar the_engine) tok stack
 
   | T_int s ->
       let i = int_of_stringX ~me s in
@@ -5082,7 +5090,7 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
   (*  print_endline "a8 read_rev_tokens_with_lexer"; *)
 
   vars |> List.iter ~f:(fun n -> if not (Hashtbl.mem name2var_tbl n) then
-                                   let v = plFreshVar () in begin
+                                   let v = plFreshVar the_engine in begin
                                        Hashtbl.replace name2var_tbl n v;
 	                               Hashtbl.replace var2name_tbl v n
                                      end);
@@ -5831,7 +5839,7 @@ let mask_of_predicateInfo = function
 (***)
 
 let pl__call_residue_vars ~me goal ctx cc alt =
-  let last_attvar0 = the_engine.e_last_attvar in
+  let last_attvar0 = alt.eng.e_last_attvar in
   let eq_last_attvar0 x =
     match (last_attvar0, x) with
     | None  , None   -> true
@@ -5840,9 +5848,9 @@ let pl__call_residue_vars ~me goal ctx cc alt =
     | Some x, Some y -> x == y in
   alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
              let all_attvars =
-               if eq_last_attvar0 the_engine.e_last_attvar then []
+               if eq_last_attvar0 alt.eng.e_last_attvar then []
                else
-                 match the_engine.e_last_attvar with
+                 match alt.eng.e_last_attvar with
                  | None   -> []
                  | Some v -> let rec loop acc (((`AV v) as a):is_AttVar) =
                                if   eq_last_attvar0 v.a_prev
@@ -5879,9 +5887,9 @@ let pl_run_goal goal ctx alt = (* => exn *)
 let gen_n_freshVars = let rec loop n i xs = if   n < 1
                                             then xs
                                             else loop (n-1) (i-1) (plFreeVarWithID i :: xs) in
-                      fun n -> let i1 = the_engine.e_next_var_id + n in
+                      fun (eng:pl_engine) n -> let i1 = eng.e_next_var_id + n in
                                let xs = loop n (i1 - 1) [] in
-                               the_engine.e_next_var_id <- i1;
+                               eng.e_next_var_id <- i1;
                                xs;;
 (*                                      plList_of_list xs;; *)
 
@@ -6103,7 +6111,7 @@ let [@inline always] pl0_unify_integer_term (s:is_integer) t cc alt =
   plCPS_of_NU (pl0_unify_integer_termNU s t unify_ctx0 alt) cc alt;;
 
 let [@inline always] plUnify_PlainVar_with_atomic_or_AttVar p q cc alt =
-  pl_maybe_entrail_PlainVar(p);
+  pl_maybe_entrail_PlainVar alt.eng(p);
   pl_overwrite_var p q;
   alt |> cc;;
 
@@ -6111,9 +6119,9 @@ let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) 
   let `V id = p in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= the_engine.e_only_trail_lt then ()
+  if   id >= alt.eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail (fun () -> var_reset p id);
+             entrail alt.eng (fun () -> var_reset p id);
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1);
@@ -6125,7 +6133,7 @@ let [@inline always] plUnify_AttVar_with_atomic__no_blocked (`AV v as a) n cc al
   let blocked = v.a_blocked in
   let old_ptr = v.a_ptr in
   pl_overwrite_var (a:>is_var) n;
-  entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+  entrail alt.eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
   v.a_blocked <- [];
   v.a_ptr     <- n;
   pl_wakeup_delayed blocked cc alt;;
@@ -6134,28 +6142,28 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             entrail (fun () -> v.a_ptr <- old_ptr);
+             entrail alt.eng (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n;
              cc alt
        end
   else begin let old_ptr = v.a_ptr in
-             entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+             entrail alt.eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
-             enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed blocked cc);  (* DEFER *)
+             enqueue_wakeup alt.eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc);  (* DEFER *)
              cc alt
        end;;
 
 
-(* is id among plOccSkipIds.(0..i)?  (top level: no closure per call) *)
+(* is id among alt.eng.e_occ_skip_ids.(0..i)?  (top level: no closure per call) *)
 let rec occ_skip_mem (id:int) (i:int) : bool =
-  i >= 0 && (Array.unsafe_get plOccSkipIds i = id || occ_skip_mem id (i-1))
+  i >= 0 && (Array.unsafe_get the_engine.e_occ_skip_ids i = id || occ_skip_mem id (i-1))
 
-let maybe_do_occurs_check ~occ_chk p q =
+let maybe_do_occurs_check (eng:pl_engine) ~occ_chk p q =
   occ_chk = OC_Skip
-  || (the_engine.e_occ_skip_n > 0
+  || (eng.e_occ_skip_n > 0
       && (match (Obj.magic p : plTerm) with
-          | `V id -> occ_skip_mem (Obj.magic id : int) (the_engine.e_occ_skip_n - 1)
+          | `V id -> occ_skip_mem (Obj.magic id : int) (eng.e_occ_skip_n - 1)
           | _ -> false))
   || pl_varterm_not_occurs_in p q
   || occ_chk = OC_Error && plThrow__error__occurs_check ~me:k__Unify_2 p q;;
@@ -6183,8 +6191,8 @@ let maybe_do_occurs_check ~occ_chk p q =
    ?occ_chk defaults to the occurs_check flag.
    ===================================================================== *)
 
-(* a trail mark: undo every binding made after it (pl_undo_to), or keep
-   them (pl_trail_commit).  Taking it moves the trail horizon up, so that
+(* a trail mark: undo every binding made after it (pl_undo_to eng), or keep
+   them (pl_trail_commit eng).  Taking it moves the trail horizon up, so that
    ALL bindings from now on are trailed (also of variables newer than the
    last choicepoint -- those are not trailed otherwise).  Commit only if no
    choicepoint pushed since the mark is still alive. *)
@@ -6192,51 +6200,51 @@ type pl_trail_mark = { tm_trail       : pl_trail;
                        tm_only_lt     : int;
                        tm_last_attvar : is_AttVar option; }
 
-let [@inline always] pl_trail_mark () =
-  let m = { tm_trail = the_engine.e_tr_top; tm_only_lt = the_engine.e_only_trail_lt; tm_last_attvar = the_engine.e_last_attvar } in
-  the_engine.e_only_trail_lt <- the_engine.e_next_var_id;
+let [@inline always] pl_trail_mark (eng:pl_engine) =
+  let m = { tm_trail = eng.e_tr_top; tm_only_lt = eng.e_only_trail_lt; tm_last_attvar = eng.e_last_attvar } in
+  eng.e_only_trail_lt <- eng.e_next_var_id;
   m
 
-let [@inline always] pl_undo_to m =
-  backtrack_to m.tm_trail;
-  if the_engine.e_last_attvar != m.tm_last_attvar then the_engine.e_last_attvar <- m.tm_last_attvar;
-  the_engine.e_only_trail_lt <- m.tm_only_lt
+let [@inline always] pl_undo_to (eng:pl_engine) m =
+  backtrack_to eng m.tm_trail;
+  if eng.e_last_attvar != m.tm_last_attvar then eng.e_last_attvar <- m.tm_last_attvar;
+  eng.e_only_trail_lt <- m.tm_only_lt
 
-let [@inline always] pl_trail_commit m =
-  the_engine.e_only_trail_lt <- m.tm_only_lt
+let [@inline always] pl_trail_commit (eng:pl_engine) m =
+  eng.e_only_trail_lt <- m.tm_only_lt
 
 (* the same without the record, for jitted code: the mark is kept in three
-   locals,  let t = the_engine.e_tr_top and lt = the_engine.e_only_trail_lt and la = the_engine.e_last_attvar
-   in the_engine.e_only_trail_lt <- the_engine.e_next_var_id;  commit: the_engine.e_only_trail_lt <- lt;  undo: *)
-let [@inline always] pl_undo_to3 t lt la =
-  backtrack_to t;
-  if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
-  the_engine.e_only_trail_lt <- lt
+   locals,  let t = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+   in eng.e_only_trail_lt <- eng.e_next_var_id;  commit: eng.e_only_trail_lt <- lt;  undo: *)
+let [@inline always] pl_undo_to3 (eng:pl_engine) t lt la =
+  backtrack_to eng t;
+  if eng.e_last_attvar != la then eng.e_last_attvar <- la;
+  eng.e_only_trail_lt <- lt
 
-let [@inline always] pl_bind_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) =
+let [@inline always] pl_bind_PlainVar_with_atomic (eng:pl_engine) (p:is_PlainVar) (q:is_atomic) =
   let `V id = p in
   let id = unsafe__int_of_obj id in
   INCR_N_TRAILCHECKS;
-  if   id >= the_engine.e_only_trail_lt then ()
+  if   id >= eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail (fun () -> var_reset p id);
+             entrail eng (fun () -> var_reset p id);
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1)
 
 (* an attributed variable without attributes: bind it, defer its blocked goals *)
-let [@inline always] pl_bind_AttVar_only_blocked (`AV v) n =
+let [@inline always] pl_bind_AttVar_only_blocked (eng:pl_engine) (`AV v) n =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             entrail (fun () -> v.a_ptr <- old_ptr);
+             entrail eng (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n
        end
   else begin let old_ptr = v.a_ptr in
-             entrail (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+             entrail eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
-             enqueue_wakeup (fun cc alt -> alt |> pl_wakeup_delayed blocked cc)  (* DEFER *)
+             enqueue_wakeup eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc)  (* DEFER *)
        end
 
 let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
@@ -6246,7 +6254,7 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
                               and j : int = Obj.magic j in
                               if   i <> j
                               then begin let (p,q) = if i < j then (q,p) else (p,q) in
-                                         pl_maybe_entrail_PlainVar(p);
+                                         pl_maybe_entrail_PlainVar alt.eng(p);
                                          (* We do NOT overwrite here.
                                             A link must be created! *)
                                          pl_link_PlainVar p q
@@ -6255,23 +6263,23 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
 
   | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_Chars | #is_AttVar) as q))
     | (((#is_Chars | #is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
-     pl_maybe_entrail_PlainVar(p);
+     pl_maybe_entrail_PlainVar alt.eng(p);
      pl_overwrite_var p q;
      true
 
   | (#is_PlainVar as p), q | q, (#is_PlainVar as p) ->
-     maybe_do_occurs_check ~occ_chk p q
-     && begin pl_maybe_entrail_PlainVar p;
+     maybe_do_occurs_check alt.eng ~occ_chk p q
+     && begin pl_maybe_entrail_PlainVar alt.eng p;
               pl_overwrite_var p (q :> plTerm);
               true
         end
 
   | ((`AV v) as a), (#is_nonvar as n) | (#is_nonvar as n, ((`AV v) as a)) when v.a_atts = [] ->
-     maybe_do_occurs_check ~occ_chk a n
-     && (pl_bind_AttVar_only_blocked a n; true)
+     maybe_do_occurs_check alt.eng ~occ_chk a n
+     && (pl_bind_AttVar_only_blocked alt.eng a n; true)
 
   | ((`AV _ as x), (#is_AttVar | #is_nonvar as y)) | ((#is_nonvar as y), (`AV _ as x)) ->
-     maybe_do_occurs_check ~occ_chk x y
+     maybe_do_occurs_check alt.eng ~occ_chk x y
      && pl_verify_attributes_sd x (y :> plTerm) ctx alt
 
   | #is_mutable, #is_mutable -> plThrow__error__permission_error__access ~me:k__Unify_2
@@ -6335,16 +6343,16 @@ let [@inline always] pl_unify ?(occ_chk = !plFlag__occurs_check) (x:plTerm) (y:p
                               (ctx:pl_context) (alt:pl_alt) : bool =
   match (x, y) with
   | ((`V id as v,(`Int y)) | (`Int y,((`V id) as v))) when z_fits_int y && obj_is_int id ->
-     pl_maybe_entrail_and_overwrite_PlainVar_with_int v (unsafe__int_of_z y);
+     pl_maybe_entrail_and_overwrite_PlainVar_with_int alt.eng v (unsafe__int_of_z y);
      true
 
   | ((`V id as v,(#is_atomic as y)) | (#is_atomic as y,((`V id) as v)))
        when obj_is_int id ->
-     pl_bind_PlainVar_with_atomic v y;
+     pl_bind_PlainVar_with_atomic alt.eng v y;
      true
 
   | (((`AV v) as x,(#is_atomic as a)) | (#is_atomic as a,((`AV v) as x)))
-       when v.a_atts = [] -> pl_bind_AttVar_only_blocked x a; true
+       when v.a_atts = [] -> pl_bind_AttVar_only_blocked alt.eng x a; true
 
   | (x,y) -> pl_unify_gen ~occ_chk ctx alt x y
 
@@ -6412,14 +6420,14 @@ let [@inline always] pl0_unify_CONS (x:plTerm) cc alt =
   | `List(hd,tl)   -> alt |> cc hd (tl |> plList_of_list)
   | `Cons(hd,tl)   -> alt |> cc hd  tl
   | #is_Chars as c -> alt |> cc (c |> head_of_Chars) (c |> tail_of_Chars)
-  | #is_var   as v -> let (hd,tl) = (plFreshVar (), plFreshVar ()) in
+  | #is_var   as v -> let (hd,tl) = (plFreshVar alt.eng, plFreshVar alt.eng) in
                       alt |> pl_bind_var_to_varfree v (`Cons(hd,tl)) (fun alt -> alt |> cc hd tl);;
 
 let pl0_unify_pair (x:plTerm) cc alt =
   match x with
   | #no_pair_var -> alt |> plFail
   | `Pair(l,r)   -> alt |> cc l r
-  | #is_var as v -> let (l,r) = (plFreshVar (), plFreshVar ()) in
+  | #is_var as v -> let (l,r) = (plFreshVar alt.eng, plFreshVar alt.eng) in
                     alt |> pl_bind_var_to_varfree v (pl_Pair l r) (fun alt -> alt |> cc l r)  [@@inline];;
 
 let pl0_unify_Compound1 (f:string) (t:plTerm) cc alt =
@@ -6427,7 +6435,7 @@ let pl0_unify_Compound1 (f:string) (t:plTerm) cc alt =
   match t with
   | `Compound1(g,u)   -> alt |> (if f = g then cc u else plFail)
   | #no_Compound1_var -> alt |> plFail
-  | #is_var      as v -> let x = plFreshVar () in
+  | #is_var      as v -> let x = plFreshVar alt.eng in
                          let t = pl_compound1 f x in
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x) [@@inline];;
 
@@ -6437,7 +6445,7 @@ let pl0_unify_Compound1__n (t:plTerm) cc alt =
   | `Compound1("n",u) -> alt |> cc u
   | `Compound1(___,_) -> alt |> plFail
   | #no_Compound1_var -> alt |> plFail
-  | #is_var      as v -> let x = plFreshVar () in
+  | #is_var      as v -> let x = plFreshVar alt.eng in
                          let t = `Compound1("n",x) in
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x) [@@inline];;
 
@@ -6447,7 +6455,7 @@ let pl0_unify_Compound2 (f:string) (t:plTerm) cc alt =
   match t with
   | `Compound2(g,u,v) -> alt |> (if f = g then cc u v else plFail)
   | #no_Compound2_var -> alt |> plFail
-  | #is_var      as v -> let (x,y) = (plFreshVar (),plFreshVar ()) in
+  | #is_var      as v -> let (x,y) = (plFreshVar alt.eng,plFreshVar alt.eng) in
                          let t = `Compound2(f,x,y) in
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x y) [@@inline];;
 
@@ -6456,7 +6464,7 @@ let pl0_unify_CompoundN (f:string) (n:int) (t:plTerm) cc alt =
   match t with
   | `CompoundN(g,args) -> alt |> (if n = Array.length args && f = g then cc args else plFail)
   | #no_CompoundN_var  -> alt |> plFail
-  | #is_var       as v -> let args = n |> Array.init ~f:plFreshVar in
+  | #is_var       as v -> let args = n |> Array.init ~f:(fun _ -> plFreshVar alt.eng) in
                           let term = `CompoundN(f,args) in
                           alt |> pl_bind_var_to_varfree v term (fun alt -> alt |> cc args) [@@inline];;
 
@@ -6474,7 +6482,7 @@ let pl0_unify_callable (f:string) (n:int) (t:plTerm) cc alt =
   | #is_callable as c -> let (g,xs) = functor_and_args_of_callable c in
                          alt |> (if n = Array.length xs && f = g then cc xs else plFail)
   | #no_callable_var  -> alt |> plFail
-  | #is_var      as v -> let x = n |> Array.init ~f:plFreshVar in
+  | #is_var      as v -> let x = n |> Array.init ~f:(fun _ -> plFreshVar alt.eng) in
                          let t = x |> pl_callable f in
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x) [@@inline];;
 
@@ -6583,7 +6591,7 @@ let aux__gen_int ~me x cc alt0 =
         pl_unify_integer i n cc (plPushAlt (loop i1) alt) in
       alt0 |> loop Z.zero
   | `V _ as v -> (* fast path *)
-     pl_entrail_and_overwrite_PlainVar_with_int v 0;(*always entrail *)
+     pl_entrail_and_overwrite_PlainVar_with_int the_engine v 0;(*always entrail *)
 
      let [@inline always] error_if cond =
        if cond then plThrow__error__resource_error__big_answer_counter ~me in
@@ -6628,7 +6636,7 @@ let aux__repeat_1 ~me ~n cc alt = (* this is way better on Intel, but not on App
                        | _ -> alt);;
 
 let aux__i_between ~me ~lb ~ub (v:is_PlainVar) cc alt =
-  pl_entrail_and_overwrite_PlainVar_with_int v lb;
+  pl_entrail_and_overwrite_PlainVar_with_int alt.eng v lb;
   if lb = ub then cc alt
   else let n = ub - lb + 1 in
        let ez alt1 = hack_unsafe_incr v; cc alt1 in
@@ -6656,7 +6664,7 @@ let aux__between ~me ~lb ~ub x cc alt =
   | ____________________ when Z.gt lb ub -> alt |> plFail
   | #is_AttVar as v ->
      if   both_z_fit_int lb ub
-     then let t = plFreshVar () in
+     then let t = plFreshVar alt.eng in
           alt |> aux__i_between ~me (Obj.magic t)
                    ~lb:(unsafe__int_of_z lb)
                    ~ub:(unsafe__int_of_z ub)
@@ -6669,7 +6677,7 @@ let aux__between ~me ~lb ~ub x cc alt =
   | #is_PlainVar as v ->
      if   both_z_fit_int lb ub
      then alt |> aux__i_between ~me ~lb:(unsafe__int_of_z lb) ~ub:(unsafe__int_of_z ub) v cc
-     else begin pl_maybe_entrail_PlainVar(v);
+     else begin pl_maybe_entrail_PlainVar alt.eng(v);
                 let rec loop lb alt = pl_link_PlainVar v (plInt_of_z lb);
                                       if   Z.equal lb ub
                                       then alt |> cc
@@ -7475,7 +7483,7 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 (***)
 
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
-  let old__top_of_trail = the_engine.e_tr_top in
+  let old__top_of_trail = alt.eng.e_tr_top in
 
   let do_GC () = let l = !memory_limit in
                  memory_limit := l * 3; Gc.compact (); memory_limit := l in
@@ -7488,12 +7496,12 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
       | x -> plTerm__error__system_error ~me:(`Compound1("camlEXN", plAtom (Printexc.to_string x))) in
 
     (* Copy the ball BEFORE unwinding the trail: ISO 7.8.10 requires the thrown
-       term to survive as a renamed copy. Without this, backtrack_to undoes the
+       term to survive as a renamed copy. Without this, backtrack_to alt.eng undoes the
        bindings the ball still shares with the goal, so the catcher would receive
        unbound variables where values were thrown (breaks e.g. clpz's
        with_local_attributes, which throws a result term). *)
     let t = pl_copy_term_and_intern_strings t in
-    backtrack_to old__top_of_trail;
+    backtrack_to alt.eng old__top_of_trail;
 
     if not (plUnifiable t catcher) then raise (PlEXN t);
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
@@ -7513,7 +7521,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     if   alt2 == alt1
     then raise DetSuccess
     else (active := false;
-          entrail (fun () -> active := true);
+          entrail alt.eng (fun () -> active := true);
           alt2 |> cc) in
 
   let rec innerloop ccI altI =
@@ -7624,12 +7632,12 @@ let rec aux__freeze_3 ?(oldest = false) ~me v goal att_goal0 ctx cc alt =
                      g_closure       = wake; } in
      match v with
      | `AV a -> let old_blocked = a.a_blocked in
-                entrail (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
+                entrail alt.eng (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
                 (* re-frozen after X = Y: X's goals were there first *)
                 a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
                 alt |> cc
      | `V id as v -> let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
-                     pl_maybe_entrail_PlainVar v;
+                     pl_maybe_entrail_PlainVar alt.eng v;
                      pl_link_PlainVar v a_var;
                      (*                    pl_overwrite_var v a_var; (* WAS: pl_Write_PlainVar v a_var; *) *)
                      alt |> cc;;
@@ -7676,10 +7684,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     let saved_only_trail_lt = the_engine.e_only_trail_lt in
     (* outside any inference/depth limit: when Goal was aborted by an
        inference overrun, Cleanup must still be able to run (as SWI) *)
-    let saved_deadline = !infer_deadline and saved_frame = !depth_frame in
-    infer_deadline := max_int; depth_frame := None; update_limits_active ();
-    let restore_limits () = infer_deadline := saved_deadline;
-                            depth_frame    := saved_frame;
+    let saved_deadline = the_engine.e_infer_deadline and saved_frame = the_engine.e_depth_frame in
+    the_engine.e_infer_deadline <- max_int; the_engine.e_depth_frame <- None; update_limits_active ();
+    let restore_limits () = the_engine.e_infer_deadline <- saved_deadline;
+                            the_engine.e_depth_frame    <- saved_frame;
                             update_limits_active () in
     let cp = alt |> plPushAlt (fun _ -> ()) in
     let exn =
@@ -7688,10 +7696,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                (fun _ -> if not keep then plFail cp))   (* keep: just return *)
             cp;
           None
-      with OutOfTime -> plFail0 cp; the_engine.e_only_trail_lt <- saved_only_trail_lt;
+      with OutOfTime -> plFail0 cp; alt.eng.e_only_trail_lt <- saved_only_trail_lt;
                         restore_limits (); raise OutOfTime
          | e         -> plFail0 cp; Some e in
-    the_engine.e_only_trail_lt <- saved_only_trail_lt;
+    alt.eng.e_only_trail_lt <- saved_only_trail_lt;
     restore_limits ();
     exn in
 
@@ -7706,9 +7714,9 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     let cc1 alt2 =
       if   alt2 == alt1
       then raise Scc_det
-      else begin let old = !scc_pending in             (* trailed: backtracking into *)
-                 entrail (fun () -> scc_pending := old); (* Goal un-registers it      *)
-                 scc_pending := frame :: old;
+      else begin let old = alt.eng.e_scc_pending in             (* trailed: backtracking into *)
+                 entrail alt.eng (fun () -> alt.eng.e_scc_pending <- old); (* Goal un-registers it      *)
+                 alt.eng.e_scc_pending <- frame :: old;
                  alt2 |> cc
            end in
 
@@ -7761,15 +7769,15 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let exception Il_det in
   let exception Il_fail in
   let alt0 = alt in
-  let outer_deadline = !infer_deadline and outer_frame = !depth_frame in
-  entrail (fun () -> infer_deadline := outer_deadline;        (* backtracking past *)
-                     depth_frame    := outer_frame;           (* the whole frame   *)
+  let outer_deadline = the_engine.e_infer_deadline and outer_frame = the_engine.e_depth_frame in
+  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
+                     alt.eng.e_depth_frame    <- outer_frame;           (* the whole frame   *)
                      update_limits_active ());
   let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
-  let arm () = d0 := !infer_deadline;
-               infer_deadline := min !infer_deadline (!infer_count + lim);
+  let arm () = d0 := the_engine.e_infer_deadline;
+               the_engine.e_infer_deadline <- min the_engine.e_infer_deadline (the_engine.e_infer_count + lim);
                update_limits_active () in
-  let disarm () = infer_deadline := !d0; update_limits_active () in
+  let disarm () = the_engine.e_infer_deadline <- !d0; update_limits_active () in
   arm ();
   let active = ref true in                     (* Goal is running (not exited) *)
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
@@ -7778,7 +7786,7 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
     then raise Il_det
     else begin disarm ();
                active := false;
-               entrail (fun () -> active := true; arm ());    (* redo: fresh budget *)
+               entrail alt.eng (fun () -> active := true; arm ());    (* redo: fresh budget *)
                alt2 |> plUnify result (`Atom "true") cc
          end in
   let rec innerloop ccI altI =
@@ -7815,21 +7823,21 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
   let exception Dl_det in
   let exception Dl_fail in
   let alt0 = alt in
-  let outer_deadline = !infer_deadline and outer_frame = !depth_frame in
-  entrail (fun () -> infer_deadline := outer_deadline;
-                     depth_frame    := outer_frame;
+  let outer_deadline = the_engine.e_infer_deadline and outer_frame = the_engine.e_depth_frame in
+  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;
+                     alt.eng.e_depth_frame    <- outer_frame;
                      update_limits_active ());
   let f = { df_base = (ctx:pl_context).depth; df_limit = lim; df_max = 0; df_exceeded = false } in
   let d0 = ref outer_frame in
-  let arm () = d0 := !depth_frame; depth_frame := Some f; update_limits_active () in
-  let disarm () = depth_frame := !d0; update_limits_active () in
+  let arm () = d0 := the_engine.e_depth_frame; the_engine.e_depth_frame <- Some f; update_limits_active () in
+  let disarm () = the_engine.e_depth_frame <- !d0; update_limits_active () in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Dl_fail) in
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Dl_det
     else begin disarm ();
-               entrail (fun () -> arm ());                      (* redo *)
+               entrail alt.eng (fun () -> arm ());                      (* redo *)
                alt2 |> plUnify result (plIntTerm f.df_max) cc
          end in
   let rec innerloop ccI altI =
@@ -7911,34 +7919,34 @@ let susp_attach st blocked (v:plTerm) alt =
   | `AV a as av ->
      if not (List.memq blocked ~set:a.a_blocked) then begin
          let old_blocked = a.a_blocked and old_attached = st.d_attached in
-         entrail (fun () -> a.a_blocked <- old_blocked;
+         entrail alt.eng (fun () -> a.a_blocked <- old_blocked;
                             st.d_attached <- old_attached);
          a.a_blocked   <- blocked :: old_blocked;
          st.d_attached <- av :: old_attached
        end
   | `V id as v ->
      let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
-     pl_maybe_entrail_PlainVar v;
+     pl_maybe_entrail_PlainVar alt.eng v;
      pl_link_PlainVar v a_var;
      let old_attached = st.d_attached in
-     entrail (fun () -> st.d_attached <- old_attached);
+     entrail alt.eng (fun () -> st.d_attached <- old_attached);
      st.d_attached <- a_var :: old_attached
   | _ -> ();;
 
-let susp_resolve st blocked =
-  entrail (fun () -> st.d_resolved <- false);
+let susp_resolve (eng:pl_engine) st blocked =
+  entrail eng (fun () -> st.d_resolved <- false);
   st.d_resolved <- true;
   st.d_attached |> List.iter ~f:(function
       | `AV a when List.memq blocked ~set:a.a_blocked ->
          let old_blocked = a.a_blocked in
-         entrail (fun () -> a.a_blocked <- old_blocked);
+         entrail eng (fun () -> a.a_blocked <- old_blocked);
          a.a_blocked <- List.filter old_blocked ~f:(fun e -> e != blocked)
       | _ -> ());;
 
 let dif_step st blocked x y cc alt =
   if st.d_resolved then alt |> cc else
   match dif_unifier_vars x y alt with
-  | None    -> susp_resolve st blocked; alt |> cc
+  | None    -> susp_resolve alt.eng st blocked; alt |> cc
   | Some [] -> alt |> plFail
   | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
                alt |> cc;;
@@ -7997,7 +8005,7 @@ let rec when_eval c alt : plTerm list option =
 let when_step st blocked cond goal ctx cc alt =
   if st.d_resolved then alt |> cc else
   match when_eval cond alt with
-  | None    -> susp_resolve st blocked;
+  | None    -> susp_resolve alt.eng st blocked;
                alt |> goal ctx cc
   | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
                alt |> cc;;
@@ -8146,10 +8154,10 @@ SemidetPred_3(functor,term,funktor,arity)
      pl_unify (aux__functor_construct ~me funktor arity) v ctx alt;;
 
 (* functor(+,-,-); a variable: the built-in's error (the outputs are fresh) *)
-let fn__functor_3_ioo ~me t (_:pl_context) (_:pl_alt) : plTerm * plTerm =
+let fn__functor_3_ioo ~me t (_:pl_context) (alt:pl_alt) : plTerm * plTerm =
   match pl_deref t with
   | #is_nonvar as n -> aux__functor_of_nonvar ~me n
-  | _ -> ignore (aux__functor_construct ~me (plFreshVar ()) (plFreshVar ())); pl_null2
+  | _ -> ignore (aux__functor_construct ~me (plFreshVar alt.eng) (plFreshVar alt.eng)); pl_null2
 
 (* functor(-,+,+): construct; never fails (wrong N/A: errors) *)
 let fn__functor_3_oii ~me name arity (_:pl_context) (_:pl_alt) : plTerm =
@@ -8210,10 +8218,10 @@ PlainSemidetPred_2(Univ,"=..",term,list)
 
 
 (* +T =.. -L;  a variable T: the built-in's own error *)
-let fn__univ_2_io ~me term (_:pl_context) (_:pl_alt) : plTerm =
+let fn__univ_2_io ~me term (_:pl_context) (alt:pl_alt) : plTerm =
   match pl_deref term with
   | #is_nonvar as n -> aux__univ_list ~me n
-  | _ -> aux__univ_term ~me (plFreshVar ());;  (* the outputs are fresh: an error *)
+  | _ -> aux__univ_term ~me (plFreshVar alt.eng);;  (* the outputs are fresh: an error *)
 (* -T =.. +L *)
 let fn__univ_2_oi ~me list (_:pl_context) (_:pl_alt) : plTerm =
   aux__univ_term ~me list;;
@@ -8223,9 +8231,9 @@ PlainNondetPred_2(DCG_arrow,"-->",h,b)
   (`Compound2("-->",h,b))
   |> plThrow__error__permission_error__access__private_procedure ~me;;
 
-let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (d:is_PlainVar) t =
+let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (eng:pl_engine) (d:is_PlainVar) t =
   let `V id = d in
-  entrail (fun () -> block_ununsafe_set d 0 `V;
+  entrail eng (fun () -> block_ununsafe_set d 0 `V;
                      block_unsafe_set   d 1 id);
   block_ununsafe_set d 0 `Chrs;
   block_unsafe_set   d 1 t;;
@@ -8237,7 +8245,7 @@ PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
   | #is_Chars, #is_Nil -> alt |> cc
   | `Chrs(str,ofs,len), (`V _ as v) ->
      let t = (str,ofs,len) in
-     pl_entrail_and_overwrite_PlainVar_with_Chars v t;
+     pl_entrail_and_overwrite_PlainVar_with_Chars alt.eng v t;
 
      let step alt1 = let  len = block_unsafe_get t 2 in
                      if   len < 2
@@ -8302,7 +8310,7 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
     match list with
     | []        -> alt |> plUnify conj (plCommaList_of_list ~empty:(`Atom "true") acc) cc
     | (m,_)::ms -> let ctx = { ctx with fresh = 0; source_module = m } in
-                   let nu = plFreshVar () in
+                   let nu = plFreshVar alt.eng in
                    let alt0 = alt in
                    let alt1 = alt |> plPushAlt (fun alt -> alt |> loop acc ms) in
                    (* attribute_goal/2 clauses may contain cuts (e.g. clpz's do);
@@ -8346,7 +8354,7 @@ let aux__copy_term_3 ~me ~ctx x alt =
     let also = (match v with
                 | `AV a -> a.a_blocked |> List.map ~f:(fun e -> e.g_goal)
                 | _____ -> []) in
-    let dst = plFreshVar () in
+    let dst = plFreshVar alt.eng in
     alt |> aux__attribute_goal_2 ~me v dst ctx to_unit;
     also @ (plCommaList_to_list_si ~me dst) in
   (* Transitively: a residual goal may mention further attributed variables
@@ -8627,15 +8635,15 @@ let expansion_location : (string * int * int) option ref = ref None
    expansion, or None (no clause matched; or the first solution bound
    variables of c -- then undone, ignored, warned about). *)
 let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_callable) : plTerm option =
-  let nu = plFreshVar () in
+  let nu = plFreshVar the_engine in
   let goal_vars = pl_term_variables (c :> plTerm) in
   let unbound () = List.for_all goal_vars ~f:(fun v -> pl_deref (v :> plTerm) == (v :> plTerm)) in
   (* the barrier is never backtracked into: bindings of the first solution
      stay unless undone here *)
-  let mark = pl_trail_mark () in
+  let mark = pl_trail_mark the_engine in
   let r = call_hook_capturing ~accept:unbound ~me:k__toplevel_0 ~sm:hook_module ("goal_expansion",5)
             [| (c:>plTerm); plNIL; plAtom sm.name; nu; plNIL |] ~result:nu in
-  (match r with `Rejected -> pl_undo_to mark | _ -> pl_trail_commit mark);
+  (match r with `Rejected -> pl_undo_to the_engine mark | _ -> pl_trail_commit the_engine mark);
   match r with
   | `Result expanded -> Some expanded
   | `Failed -> None
@@ -8785,7 +8793,7 @@ let compile_copyterm =
     | `Mut m                -> (* a mutable in a stored clause: an independent
                                   copy for every execution (as SICStus) *)
                                let mk = loop m.m_dat in
-                               fun env -> pl_new_mutable_copy (mk env)
+                               fun env -> pl_new_mutable_copy the_engine (mk env)
     | #is_Chars | #is_atomic | #is_AttVar -> INVALID_ARG in
   loop;;
 
@@ -8912,7 +8920,7 @@ let unify_head_args head_args =
 
 (* fresh_linear_args ~n_head_vars ~n_vars icode: for each call of a unifying
    built-in in the body (in textual order), the variables that may be bound
-   without an occurs check (plOccSkipIds): those of an argument whose only
+   without an occurs check (alt.eng.e_occ_skip_ids): those of an argument whose only
    variables are FRESH SINGLETONS -- body variables occurring neither in the
    head nor in an earlier goal (so still unbound and referenced by nothing
    else) and exactly once in this goal.  Such an argument is linear and
@@ -9058,13 +9066,13 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
        (fun env ctx alt ->
          let args = make_args env in
          let m = entry_mask env in
-         the_engine.e_occ_skip_n <- 0;
+         alt.eng.e_occ_skip_n <- 0;
          List.iter ~f:(fun (idxs,r) ->
-             if r land m = r then Array.iter ~f:(fun i -> occ_skip_add (pl_deref ARRAY_GET(env,i))) idxs)
+             if r land m = r then Array.iter ~f:(fun i -> occ_skip_add alt.eng (pl_deref ARRAY_GET(env,i))) idxs)
            entries;
          match f_semidet args ctx alt with
-         | r -> the_engine.e_occ_skip_n <- 0; r
-         | exception e -> the_engine.e_occ_skip_n <- 0; raise e) in
+         | r -> alt.eng.e_occ_skip_n <- 0; r
+         | exception e -> alt.eng.e_occ_skip_n <- 0; raise e) in
   (* the mask to hand over for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
   let call_mask c : (int ref * (plTerm array -> int)) option =
@@ -9082,7 +9090,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
     match icode with
     | I_True -> if   n_vars < 0
                 then (fun args ctx cc alt -> alt |> unify_head_args args [||]          cc)
-                else (fun args ctx cc alt -> alt |> unify_head_args args (make_env ()) cc)
+                else (fun args ctx cc alt -> alt |> unify_head_args args (make_env alt.eng) cc)
     | _ ->
        (* semidet and det predicates (a det one is a semidet one that always
           succeeds) run without a frame of their own *)
@@ -9142,12 +9150,12 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
             (fun env ctx cc alt ->
               let rest alt =
                 if   f2_semidet env (ctx_in sm2 ctx) alt
-                then (match the_engine.e_pending_wakeups with
+                then (match alt.eng.e_pending_wakeups with
                       | [] -> alt |> y env ctx cc
                       | _  -> alt |> flush_wakeups (fun alt -> y env ctx cc alt))
                 else alt |> plFail in
               if   f1_semidet env (ctx_in sm1 ctx) alt
-              then (match the_engine.e_pending_wakeups with
+              then (match alt.eng.e_pending_wakeups with
                     | [] -> rest alt
                     | _  -> alt |> flush_wakeups rest)
               else alt |> plFail)
@@ -9164,7 +9172,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
             let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
             (fun env ctx cc alt ->
               if   f_semidet env (ctx_in sm ctx) alt
-              then (match the_engine.e_pending_wakeups with
+              then (match alt.eng.e_pending_wakeups with
                     | [] -> alt |> y env ctx cc
                     | _  -> (* woken goals: part of the condition of ( C -> T ) *)
                             if   if_then
@@ -9205,23 +9213,23 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                only trailed because the mark moves the trail horizon up -- they
                are undone before Else. *)
             (fun env ctx cc alt ->
-              let tr = the_engine.e_tr_top and lt = the_engine.e_only_trail_lt and la = the_engine.e_last_attvar in
-              the_engine.e_only_trail_lt <- the_engine.e_next_var_id;
+              let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar in
+              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;
               if   f_semidet env (ctx_in sm ctx) alt
-              then (match the_engine.e_pending_wakeups with
-                    | [] -> the_engine.e_only_trail_lt <- lt;              (* commit *)
+              then (match alt.eng.e_pending_wakeups with
+                    | [] -> alt.eng.e_only_trail_lt <- lt;              (* commit *)
                             alt |> y env ctx cc
                     | _  -> (* woken goals are part of the condition: if they
                                fail, Else runs (with the bindings undone) *)
                             let cp = alt |> plPushAlt (fun alt ->
-                                                backtrack_to tr;
-                                                if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
-                                                the_engine.e_only_trail_lt <- lt;
+                                                backtrack_to alt.eng tr;
+                                                if alt.eng.e_last_attvar != la then alt.eng.e_last_attvar <- la;
+                                                alt.eng.e_only_trail_lt <- lt;
                                                 alt |> z env ctx cc) in
                             cp |> flush_wakeups (fun _ -> scc_prune alt; y env ctx cc alt))
-              else begin backtrack_to tr;
-                         if the_engine.e_last_attvar != la then the_engine.e_last_attvar <- la;
-                         the_engine.e_only_trail_lt <- lt;
+              else begin backtrack_to alt.eng tr;
+                         if alt.eng.e_last_attvar != la then alt.eng.e_last_attvar <- la;
+                         alt.eng.e_only_trail_lt <- lt;
                          alt |> z env ctx cc
                    end)
 
@@ -9328,16 +9336,16 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
        let m = if needs_mask then fresh_of ctx my_use else 0 in
        let ctx = { ctx with fresh = 0; source_module = sm } in       (* execute body in the right module *)
        let env = if   m <> 0
-                 then begin let env = (match make_env_mask with Some mk -> mk () | None -> make_env ()) in
+                 then begin let env = (match make_env_mask with Some mk -> mk alt.eng | None -> make_env alt.eng) in
                             ARRAY_SET(env, n_vars, (Obj.magic m : plTerm));
                             env end
-                 else make_env () in
+                 else make_env alt.eng in
        (* wakeup point after head unification, before the body -- so a head that
           binds an attvar (head more instantiated than the call) wakes before the
           first body goal / a leading cut.  Folded into the head continuation that
           is allocated anyway, so the common (empty-queue) path adds no allocation. *)
        alt |> unify_head_args args env
-                (fun alt -> match the_engine.e_pending_wakeups with
+                (fun alt -> match alt.eng.e_pending_wakeups with
                             | [] -> body_compiled env ctx cc alt
                             | _  -> alt |> flush_wakeups (fun alt -> body_compiled env ctx cc alt))) in
   (clause, !missing)
@@ -9356,7 +9364,7 @@ let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
                                                                  | `Mut r' -> r' == r
                                                                  | _ -> false) !eqs with
                              | Some (v,_) -> v           (* the same mutable: the same variable *)
-                             | None -> let v = (plFreshVar () :> plTerm) in eqs := (v, m) :: !eqs; v)
+                             | None -> let v = (plFreshVar the_engine :> plTerm) in eqs := (v, m) :: !eqs; v)
     | #is_CONS as c      -> `Cons(f (head_of_CONS c), f (tail_of_CONS c))
     | #is_compound as c  -> let (fn,args) = functor_and_args_of_callable (c :> is_callable) in
                             (pl_callable fn (Array.map ~f args) :> plTerm)
@@ -9536,7 +9544,7 @@ NondetPred_3(findall,template,goal,insts)
                    SWI and Scryer do; plCopyTerm alone dropped them). *)
                 let residues = ref [] in
                 let has_attvars t =     (* none exists in this branch: skip the scan *)
-                  the_engine.e_last_attvar <> None &&
+                  alt.eng.e_last_attvar <> None &&
                   List.exists ~f:(function `AV _ -> true | _ -> false)
                     ((pl_term_variables_rev t) :> plTerm list) in
                 let deliver alt =
@@ -10877,7 +10885,7 @@ let rec dcg_body ~me x s0 s =
   | #no_var as x when dcg_constr x -> dcg_cbody             x s0 s ~me
   | _________________________ as x -> dcg_non_terminal      x s0 s ~me
 and dcg_cbody ~me x s0 s : plTerm =
-  let s1 = plFreshVar () in
+  let s1 = plFreshVar the_engine in
   match pl_get_nonvar ~me x with
   | `Compound2(":",  m, x)   -> let (m,x) = ModulePreds.strip_module' m x in
                                 pl_Colon m (dcg_cbody x s0 s ~me)
@@ -10898,7 +10906,7 @@ and dcg_cbody ~me x s0 s : plTerm =
   | ________________________ -> invalid_arg "dcg_cbody";;
 
 let dcg_rule ~me l r =
-  let (s0,s1,s) = (plFreshVar (),plFreshVar (),plFreshVar ()) in
+  let (s0,s1,s) = (plFreshVar the_engine,plFreshVar the_engine,plFreshVar the_engine) in
   let l = pl_deref l in
   let head = dcg_non_terminal ~me (match l with `Compound2(",",nt,_) -> nt
                                               | ______________ as nt -> nt) s0 s in
@@ -11032,7 +11040,7 @@ NondetPred_2(predicate_property,pred_skel,property)
     (* TBD sort properties? *)
     alt |> list_nondet_member ps (fun p -> plUnify_no_occ_chk p property cc) in
   let aux_single_predicate pred_skel ((name,arity),predi) alt =
-    let skel = pl_callable name (Array.init arity ~f:plFreshVar) in
+    let skel = pl_callable name (Array.init arity ~f:(fun _ -> plFreshVar alt.eng)) in
     alt |> plUnify_no_occ_chk skel pred_skel (enum_properties_of name predi) in
   let aux_basecase ~m pred_skel alt =
     match pl_deref_callable ~me pred_skel with
@@ -11586,7 +11594,7 @@ let aux__list_length_2 ~me ~list ~len cc alt =
                 (match pl_limited_skip_list_n ~lim:i list with
                  | (_,#no_Nil_var)    -> alt |> plFail
                  | (n,#is_Nil)        -> alt |> plSucceedIf (n = i) cc
-                 | (n,(#is_var as v)) -> let xs = plList_of_list (gen_n_freshVars (i - n)) in
+                 | (n,(#is_var as v)) -> let xs = plList_of_list (gen_n_freshVars alt.eng (i - n)) in
                                          alt |> pl_bind_var_to_varfree v xs cc)
     | #is_var as v_len ->
        match pl_skip_list_n list with
@@ -11620,7 +11628,7 @@ let aux__same_length_2 ~me xs ys cc alt =
       |      `Cons(_,xs), (#is_var as v)    -> let `Cons(_,tl) as t = plFreshCons () in
                                                alt |> pl_bind_var_to_varfree v t (fun alt -> PL_STEP(loop xs tl,alt))
     | (    #is_var as v), (#is_LIST as es)
-      | (#is_LIST as es), (#is_var as v)    -> let t = gen_n_freshVars (length_of_LIST es)
+      | (#is_LIST as es), (#is_var as v)    -> let t = gen_n_freshVars alt.eng (length_of_LIST es)
                                                        |> plList_of_list in
                                                alt |> pl_bind_var_to_varfree v t cc
     |            #is_var, #is_var           -> alt |> aux__nil_or_cons_2 xs ys (loop xs ys) in
@@ -13284,8 +13292,8 @@ end = struct
   (* as Lib__mutable.aux__update_mutable *)
   let tp_update (m : plTerm plMutable) (v : plTerm) (alt : pl_alt) =
     if m.m_alt_time != alt then begin
-      entrail_mutable (Obj.repr m) m.m_time (Obj.repr m.m_alt_time) (Obj.repr m.m_dat);
-      m.m_time <- the_engine.e_only_trail_lt;
+      entrail_mutable alt.eng (Obj.repr m) m.m_time (Obj.repr m.m_alt_time) (Obj.repr m.m_dat);
+      m.m_time <- alt.eng.e_only_trail_lt;
       m.m_alt_time <- alt
     end;
     m.m_dat <- v
@@ -13645,11 +13653,11 @@ end = struct
         | None -> `Stop
         | Some ix ->
            if Stdlib.List.mem_assoc ix a.a_atts then begin
-             let ts = the_engine.e_only_trail_lt and ts0 = a.a_time in
+             let ts = alt.eng.e_only_trail_lt and ts0 = a.a_time in
              if ts0 != ts then begin
                let old_atts = a.a_atts in
                let old_mods = a.a_mods in
-               entrail (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);
+               entrail alt.eng (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);
                a.a_time <- ts
              end;
              a.a_atts <- Stdlib.List.filter (fun (i, _) -> i <> ix) a.a_atts;
@@ -14170,7 +14178,7 @@ end = struct
      spe_finish/2), `Pl (pred, args) (fallback: the Prolog version, nothing
      done), `Prolog (no native one: run_(m)propagator) *)
   let dq_native ~m ctx alt (x : plTerm) (mprop : plTerm) (mstate : plTerm) q =
-    let r = plFreshVar () in
+    let r = plFreshVar alt.eng in
     let ok = match x with
       | `CompoundN ("pmax", [| x; y; z |]) when not m ->
          Some (plSx__pmax__6 x y z mstate q r ctx alt, dq_pmax_pl, [| x; y; z; mstate; q |])
@@ -14200,13 +14208,13 @@ end = struct
   NondetPred_1(do_queue_n,q)
     let call pr args k alt =
       let (m, f) = Lazy.force pr in
-      if not the_engine.e_limits_active || limits_check (ctx.depth + 1) then
+      if not alt.eng.e_limits_active || limits_check (ctx.depth + 1) then
         alt |> !f args { source_module = m; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } k
       else plFail alt in
     if not !fd_native then call dq_q [| q |] cc alt
     else begin
       let rec loop alt =
-        if the_engine.e_pending_wakeups != [] && the_engine.e_wakeup_suppressed = 0 then flush_wakeups loop alt
+        if alt.eng.e_pending_wakeups != [] && alt.eng.e_wakeup_suppressed = 0 then flush_wakeups loop alt
         else match queue_next ~alt q with
           | None -> cc alt
           | exception Tp_fallback -> call dq_pl [| q |] cc alt
@@ -14686,7 +14694,7 @@ let replace_identical_by ~old_term ~new_term term =
   DetPred_0(det_nop)                    let v = ARRAY_GET([|1;2;3;4|],2) in
                                             ignore (Sys.opaque_identity (to_unit v));;
 
-  DetPred_0(trail_nop)                  entrail to_unit;;
+  DetPred_0(trail_nop)                  entrail alt.eng to_unit;;
 
   NondetPred_1(meta_nop,goal)           let sm = ctx.source_module in
                                         let _ : plTerm -> pl_cont -> pl_alt -> unit =
@@ -15387,7 +15395,7 @@ let rec main_loop () =
     (*    print_endline (Printf.sprintf "h1 : len = %d" (List.length queryVars_w_atts)); *)
     let residual_goals = queryVars_w_atts
                          |> List.map ~f:(fun t ->
-                                let dst = plFreshVar () in
+                                let dst = plFreshVar alt.eng in
                                 (*                                print_endline "a0";*)
                                 (try  run_handling_cut (Lib__prolog.plNx__attribute_goal_2 t dst ctx to_unit) alt
                                  with e -> print_endline (Printf.sprintf "MYexn: %s" (Printexc.to_string e));

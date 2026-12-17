@@ -90,7 +90,7 @@ maintain a mask of all modules being used for attvars (int63)
     and ts0 = a.a_time    in
 
     if  ts0 != ts then begin let old_atts = a.a_atts and old_mods = a.a_mods in
-                             entrail (fun () -> a.a_atts <- old_atts;
+                             entrail the_engine (fun () -> a.a_atts <- old_atts;
                                                 a.a_mods <- old_mods;
                                                 a.a_time <- ts0);
                              a.a_time <- ts
@@ -116,9 +116,9 @@ maintain a mask of all modules being used for attvars (int63)
     let index = pl_get_Int63 ~me index in
     match pl_get_var ~me v with
     | `V id as v -> (*print_endline "{putatt1 V}"; DELit *)
-                    pl_maybe_entrail_PlainVar(v);             (* backup variable, if necessary *)
+                    pl_maybe_entrail_PlainVar the_engine(v);             (* backup variable, if necessary *)
                     let `AV a as av = plFreshAttVar ~id [] ~atts:[] ~time:(-1) alt in
-                    entrail (fun () -> a.a_atts <- []; a.a_mods <- 0); (* unnoetig, wenn toplevel besser ist! *)
+                    entrail alt.eng (fun () -> a.a_atts <- []; a.a_mods <- 0); (* unnoetig, wenn toplevel besser ist! *)
                     a.a_atts <- [(index,x)];
                     a.a_mods <- mods_of_atts a.a_atts;
 
