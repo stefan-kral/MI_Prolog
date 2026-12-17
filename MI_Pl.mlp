@@ -3911,11 +3911,13 @@ let rec plIdenticalTo p q =
 
   | `Pair(x,y), `Pair(u,v) -> plIdenticalTo x u && plIdenticalTo y v
 
-  (* comparisons of two compound2 w/special internal representation *)
-  | `List(l,[]), `List(r,[]) -> plIdenticalTo l r
-  | #is_CONS as l, (#is_CONS as r) ->
-     plIdenticalTo (head_of_CONS l) (head_of_CONS r)
-     && plIdenticalTo (tail_of_CONS l) (tail_of_CONS r)
+  (* comparisons of two compound2 w/special internal representation:
+     walked without building tails (tail_of_CONS allocates a `List per
+     step, and a `Chrs tail may copy its string) *)
+  | `Cons(x,t), `Cons(y,u) -> plIdenticalTo x y && plIdenticalTo t u
+  | `List(x,xs), r -> ident_x_xs x xs (r :> plTerm)
+  | `Chrs(s,o,n), r -> ident_chrs s o n (r :> plTerm)
+  | (`Cons _ as l), ((`List _ | `Chrs _) as r) -> plIdenticalTo r l
 
   (* comparison of two compound terms of some arity N > 2 *)
   | `CompoundN(f,xs), `CompoundN(g,ys) ->
@@ -3926,7 +3928,43 @@ let rec plIdenticalTo p q =
 and plIdenticalTo_N__unsafe xs ys i n =
   plIdenticalTo ARRAY_GET(xs,i) ARRAY_GET(ys,i)
   && (i+1 >= n
-      || plIdenticalTo_N__unsafe xs ys (i+1) n);;
+      || plIdenticalTo_N__unsafe xs ys (i+1) n)
+
+(* the list [x|xs] (an OCaml list, then []) against the term t *)
+and ident_x_xs x xs (t:plTerm) =
+  match pl_deref t with
+  | `Cons(y,u)      -> plIdenticalTo x y && ident_xs xs u
+  | `List(y,ys)     -> plIdenticalTo x y && ident_xs_ys xs ys
+  | `Chrs(s,o,n)    -> ident_char s o x && ident_xs_chrs xs s (o+1) (n-1)
+  | _               -> false
+and ident_xs xs (t:plTerm) =
+  match xs with
+  | []      -> (match pl_deref t with `Nil () -> true | _ -> false)
+  | x :: xs -> ident_x_xs x xs t
+and ident_xs_ys xs ys =
+  match xs, ys with
+  | [], []           -> true
+  | x :: xs, y :: ys -> plIdenticalTo x y && ident_xs_ys xs ys
+  | _                -> false
+(* the characters s[o..o+n) (then []) against the term t *)
+and ident_chrs s o n (t:plTerm) =
+  if n < 1 then (match pl_deref t with `Nil () -> true | _ -> false)
+  else match pl_deref t with
+  | `Cons(y,u)      -> ident_char s o y && ident_chrs s (o+1) (n-1) u
+  | `List(y,ys)     -> ident_char s o y && ident_xs_chrs ys s (o+1) (n-1)
+  | `Chrs(s2,o2,n2) -> n = n2 && ident_bytes s o s2 o2 n
+  | _               -> false
+and ident_xs_chrs xs s o n =
+  match xs with
+  | []      -> n < 1
+  | x :: xs -> n > 0 && ident_char s o x && ident_xs_chrs xs s (o+1) (n-1)
+(* the character s[o] (as head_of_Chars makes it) against the term y *)
+and ident_char s o y =
+  plIdenticalTo (plCharTerm_of_char (String.unsafe_get s o)) y
+and ident_bytes s o s2 o2 n =
+  (s == s2 && o = o2)
+  || (let rec go i = i >= n || (String.unsafe_get s (o+i) = String.unsafe_get s2 (o2+i) && go (i+1)) in
+      go 0);;
 
 
 (* TBD check out how to hash a tree! *)
