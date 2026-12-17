@@ -3875,14 +3875,14 @@ and plTermCompare_N__unsafe xs ys i n =
 let rec plIdenticalTo p q =
   match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
   | (p,q) when p == q -> true                   (* identical pointers *)
+  | #is_var, #is_var -> false
 
   (* comparisons of two values having the same internal type *)
-  | #is_var as p, (#is_var as q) -> get_var_id p = get_var_id q
-  | `Float f, `Float g -> Float.equal f g
+  | `Float x, `Float y -> Float.equal x y
   |   `Mut x, `Mut y   -> Int.equal x.m_id y.m_id
-  |   `Int i, `Int j   -> Z.equal i j
+  |   `Int x, `Int y   -> Z.equal x y
   |  `Nil (), `Nil ()  -> true
-  |  `Atom s, `Atom t  -> String.equal s t
+  |  `Atom x, `Atom y  -> String.equal x y
 
   (* comparing A/2 with B/2, A and B having different internal types  *)
   |      #is_CONS, (#is_Compound1 | #is_pair | #is_Compound2) -> false
