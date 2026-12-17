@@ -5383,7 +5383,12 @@ run_propagator(pcircuit(Vs), _MState, _Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% [SK] natively: library(xclpz) pgeq_/5; pgeq_pl/4 for the rest
 run_propagator(pgeq(A,B), MState, Q) :-
+    pgeq_(A, B, MState, Q, R),
+    (  R == fallback -> pgeq_pl(A, B, MState, Q) ; pp_steps(R, Q) ).
+
+pgeq_pl(A, B, MState, Q) :-
     (  A == B
     -> kill(MState)
     ;  nonvar(A)
@@ -6386,7 +6391,13 @@ run_propagator(prem(X,Y,Z), MState, Q) :-
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Z = max(X,Y)
 
+% [SK] the runs that at most narrow Z natively: library(xclpz) pmax_/6;
+% pmax_pl/5 for the rest
 run_propagator(pmax(X,Y,Z), MState, Q) :-
+    pmax_(X, Y, Z, MState, Q, R),
+    (  R == fallback -> pmax_pl(X, Y, Z, MState, Q) ; pp_steps(R, Q) ).
+
+pmax_pl(X, Y, Z, MState, Q) :-
     (  nonvar(X)
     -> (  nonvar(Y) -> kill(MState), Max is max(X,Y), queue_goal(Z = Max, Q)
        ;  nonvar(Z) -> (  Z =:= X -> kill(MState), queue_goal(X #>= Y, Q)
@@ -6402,7 +6413,7 @@ run_propagator(pmax(X,Y,Z), MState, Q) :-
           ;  true
           )
        )
-    ;  nonvar(Y) -> run_propagator(pmax(Y,X,Z), MState, Q)
+    ;  nonvar(Y) -> pmax_pl(Y, X, Z, MState, Q)
     ;  fd_get(Z, ZD, ZPs)
     -> fd_get(X, _, XInf, XSup, _),
        fd_get(Y, _, YInf, YSup, _),
@@ -6729,7 +6740,13 @@ run_propagator(reified_geq(DX,X,DY,Y,Ps,B), MState, _Q) :-
     ).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% [SK] the runs that change nothing natively: library(xclpz) reified_eq_/9;
+% reified_eq_pl/8 for the rest
 run_propagator(reified_eq(DX,X,DY,Y,Ps,B), MState, Q) :-
+    reified_eq_(DX, X, DY, Y, B, MState, Q, R),
+    (  R == fallback -> reified_eq_pl(DX, X, DY, Y, Ps, B, MState, Q) ; pp_steps(R, Q) ).
+
+reified_eq_pl(DX, X, DY, Y, Ps, B, MState, Q) :-
     (   DX == 0 -> kill(MState, Ps), B = 0
     ;   DY == 0 -> kill(MState, Ps), B = 0
     ;   B  == 1 -> kill(MState), DX = 1, DY = 1, X = Y
@@ -6745,7 +6762,7 @@ run_propagator(reified_eq(DX,X,DY,Y,Ps,B), MState, Q) :-
                     )
                 )
             ;   nonvar(Y) ->
-                run_propagator(reified_eq(DY,Y,DX,X,Ps,B), MState, Q)
+                reified_eq_pl(DY, Y, DX, X, Ps, B, MState, Q)
             ;   X == Y -> kill(MState), B = 1
             ;   fd_get(X, _, XL, XU, _),
                 fd_get(Y, _, YL, YU, _),

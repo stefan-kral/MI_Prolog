@@ -13823,6 +13823,107 @@ end = struct
            `Done (eff_result e)
         | _ -> raise Pp_fallback);;
 
+  (* the bounds of a variable's domain, dereferenced *)
+  let ar_bounds ~me ctx alt (v : plTerm) =
+    let (d, ps) = pp_dom_ps v in
+    let l = pd (fn__domain_infimum_2_io ~me d ctx alt) and u = pd (fn__domain_supremum_2_io ~me d ctx alt) in
+    if l == plTerm_NULL || u == plTerm_NULL then raise Pp_fallback;
+    (d, l, u, ps)
+
+  (* reified_eq(DX, X, DY, Y, Ps, B): only the runs that change nothing
+     (the usual ones) natively; anything to do (kill, bind B, post X #\= Y)
+     is the Prolog version's *)
+  SemidetPred_N(reified_eq_,8,dx x dy y b _mstate _q res)
+    ar_run ~me ctx alt res (fun () ->
+        let one t = match pl_deref t with `Int z -> Z.equal z Z.one | _ -> false in
+        let zero t = match pl_deref t with `Int z -> Z.sign z = 0 | _ -> false in
+        if zero dx || zero dy || one b then raise Pp_fallback;
+        if not (one dx && one dy) then `Done pp_done else
+        match pl_deref b with
+        | #is_var ->
+           (match pl_deref x, pl_deref y with
+            | `Int _, `Int _ -> raise Pp_fallback
+            | (`Int _ as n), (#is_var as v) | (#is_var as v), (`Int _ as n) ->
+               let (d, _) = pp_dom_ps (v :> plTerm) in
+               if plSx__domain_contains_2 d n ctx alt then `Done pp_done else raise Pp_fallback
+            | (#is_var as xv), (#is_var as yv) ->
+               if xv == yv then raise Pp_fallback;
+               let (_, xl, xu, _) = ar_bounds ~me ctx alt (xv :> plTerm)
+               and (_, yl, yu, _) = ar_bounds ~me ctx alt (yv :> plTerm) in
+               if bcmp xl yu > 0 || bcmp yl xu > 0 then raise Pp_fallback;
+               `Done pp_done
+            | _ -> raise Pp_fallback)
+        | `Int z when Z.sign z = 0 -> raise Pp_fallback
+        | `Int _ -> `Done pp_done
+        | _ -> raise Pp_fallback);;
+
+  (* pgeq(A, B): A >= B *)
+  SemidetPred_N(pgeq_,5,a b mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let (a, b) = (pl_deref a, pl_deref b) in
+        match a, b with
+        | _ when a == b -> pp_kill mstate alt; `Done pp_done
+        | `Int x, `Int y -> pp_kill mstate alt; if Z.geq x y then `Done pp_done else `Fail
+        | (`Int _ as n), (#is_var as bv) ->
+           let (bd, bps) = pp_dom_ps (bv :> plTerm) in
+           let bd1 = fn__domain_remove_greater_than_3_iio ~me bd n ctx alt in
+           if bd1 == plTerm_NULL then raise Pp_fallback;
+           pp_kill mstate alt;
+           if eff_put ~me ctx alt e (bv :> plTerm) bd1 bps q then `Done (eff_result e) else `Fail
+        | (#is_var as av), (`Int _ as n) ->
+           let (ad, aps) = pp_dom_ps (av :> plTerm) in
+           let ad1 = fn__domain_remove_smaller_than_3_iio ~me ad n ctx alt in
+           if ad1 == plTerm_NULL then raise Pp_fallback;
+           pp_kill mstate alt;
+           if eff_put ~me ctx alt e (av :> plTerm) ad1 aps q then `Done (eff_result e) else `Fail
+        | (#is_var as av), (#is_var as bv) ->
+           let (ad, al, au, aps) = ar_bounds ~me ctx alt (av :> plTerm)
+           and (bd, bl, bu, bps) = ar_bounds ~me ctx alt (bv :> plTerm) in
+           if bcmp au bl < 0 then `Fail
+           else if bcmp al bu >= 0 then (pp_kill mstate alt; `Done pp_done)
+           else if bcmp au bl = 0 then raise Pp_fallback          (* A = B *)
+           else begin
+             let nal = if bcmp al bl >= 0 then al else bl in
+             let nad = fn__domains_intersection_3_iio ~me ad (plList_of_list [`Pair(nal, au)]) ctx alt in
+             if nad == plTerm_NULL then raise Pp_fallback;
+             if not (eff_put ~me ctx alt e (av :> plTerm) nad aps q) then `Fail else
+             (* B's domain is unchanged by the put on A (another variable;
+                binding A runs no hook) *)
+             let nbu = if bcmp bu au <= 0 then bu else au in
+             let nbd = fn__domains_intersection_3_iio ~me bd (plList_of_list [`Pair(bl, nbu)]) ctx alt in
+             if nbd == plTerm_NULL then raise Dom_fail;   (* A's put is done: fail as the Prolog version *)
+             if eff_put ~me ctx alt e (bv :> plTerm) nbd bps q then `Done (eff_result e) else `Fail
+           end
+        | _ -> raise Pp_fallback);;
+
+  (* pmax(X, Y, Z): Z = max(X, Y).  Natively the runs that at most narrow
+     Z's upper bound; the rest (kill, queue_goal) is the Prolog version's *)
+  SemidetPred_N(pmax_,6,x y z _mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let put_max (zv : plTerm) m =
+          let (zd, zps) = pp_dom_ps zv in
+          let zd1 = fn__domain_remove_greater_than_3_iio ~me zd m ctx alt in
+          if zd1 == plTerm_NULL then raise Pp_fallback;
+          if eff_put ~me ctx alt e zv zd1 zps q then `Done (eff_result e) else `Fail in
+        (* X an integer, Y, Z variables *)
+        let int_var n (yv : plTerm) (zv : plTerm) =
+          let (_, yl, yu, _) = ar_bounds ~me ctx alt yv in
+          if bcmp yl n > 0 || bcmp yu n < 0 then raise Pp_fallback;
+          match yu with `Int _ -> put_max zv yu | _ -> `Done pp_done in
+        match pl_deref x, pl_deref y, pl_deref z with
+        | (`Int _ as n), (#is_var as yv), (#is_var as zv)
+        | (#is_var as yv), (`Int _ as n), (#is_var as zv) -> int_var n (yv :> plTerm) (zv :> plTerm)
+        | (#is_var as xv), (#is_var as yv), (#is_var as zv) ->
+           let (_, xi, xs, _) = ar_bounds ~me ctx alt (xv :> plTerm)
+           and (_, _, ys, _) = ar_bounds ~me ctx alt (yv :> plTerm) in
+           (* (YInf > YSup cannot be;) YSup < XInf: Prolog *)
+           if bcmp ys xi < 0 then raise Pp_fallback;
+           let m = if bcmp xs ys >= 0 then xs else ys in
+           (match m with `Int _ -> put_max (zv :> plTerm) m | _ -> `Done pp_done)
+        | _ -> raise Pp_fallback);;
+
   (* scalar_product_eq(Cs, VMs, P), the general case (at least two
      variables, no special +-1 pattern, all bounds finite) *)
   SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)
@@ -13924,6 +14025,9 @@ end = struct
   let dq_absd_pl  = dq_pred "absdiff_neq_pl" 5
   let dq_xlyc_pl  = dq_pred "x_leq_y_plus_c_pl" 6
   let dq_spe_pl   = dq_pred "scalar_product_eq_pl" 6
+  let dq_pgeq_pl  = dq_pred "pgeq_pl" 4
+  let dq_req_pl   = dq_pred "reified_eq_pl" 8
+  let dq_pmax_pl  = dq_pred "pmax_pl" 5
 
   (* the propagators with a native implementation (above) run without the
      detour over run_(m)propagator and their Prolog wrapper:
@@ -13933,6 +14037,12 @@ end = struct
   let dq_native ~m ctx alt (x : plTerm) (mprop : plTerm) (mstate : plTerm) q =
     let r = plFreshVar () in
     let ok = match x with
+      | `CompoundN ("pmax", [| x; y; z |]) when not m ->
+         Some (plSx__pmax__6 x y z mstate q r ctx alt, dq_pmax_pl, [| x; y; z; mstate; q |])
+      | `Compound2 ("pgeq", a, b) when not m ->
+         Some (plSx__pgeq__5 a b mstate q r ctx alt, dq_pgeq_pl, [| a; b; mstate; q |])
+      | `CompoundN ("reified_eq", [| dx; x; dy; y; ps; b |]) when not m ->
+         Some (plSx__reified_eq__8 dx x dy y b mstate q r ctx alt, dq_req_pl, [| dx; x; dy; y; ps; b; mstate; q |])
       | `Compound2 ("pneq", a, b) when not m ->
          Some (plSx__pneq__5 a b mstate q r ctx alt, dq_pneq_pl, [| a; b; mstate; q |])
       | `CompoundN ("absdiff_neq", [| x; y; c |]) when not m ->

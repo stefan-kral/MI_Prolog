@@ -50,3 +50,22 @@ rfn_ar_cases([
 rfn_ar_all(Rs) :- rfn_ar_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
 :- rfn_ar_all(R1), clpz:fd_native(Old, false), rfn_ar_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [[_,_]|_].
+
+% reified_eq_/8, pgeq_/5, pmax_/6 (2026-12-17): same residual domains as in
+% Prolog (fd_native(_, false))
+rfn_pr_cases([
+    t((X in 0..9, Y in 0..9, B #<==> (X #= Y), X #> 3), [X,Y,B]),
+    t((X in 0..3, Y in 5..9, B #<==> (X #= Y)), [X,Y,B]),
+    t((X in 0..9, B #<==> (X #= 4), X #\= 4), [X,B]),
+    t((X in 0..9, Y in 0..9, B #<==> (X #= Y), B #= 0, X #= 2), [X,Y,B]),
+    t((X in 0..9, Y in 3..12, X #>= Y), [X,Y]),
+    t((X in 0..9, X #>= 4), [X]),
+    t((X in 0..9, Y in 9..20, X #>= Y), [X,Y]),
+    t((X in 0..9, Y in 2..5, Z #= max(X,Y)), [X,Y,Z]),
+    t((Y in 2..5, Z #= max(3,Y)), [Y,Z]),
+    t((X in 0..9, Y in 2..5, Z #= max(X,Y), X #< 4), [X,Y,Z]),
+    t((X in 0..9, Y in 10..15, Z #= max(X,Y)), [X,Y,Z])
+]).
+rfn_pr_all(Rs) :- rfn_pr_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
+:- rfn_pr_all(R1), clpz:fd_native(Old, false), rfn_pr_all(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [[_,_,_]|_].
