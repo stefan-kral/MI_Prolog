@@ -13441,8 +13441,9 @@ end = struct
                                              | _ -> raise Dom_fail)
                         | _ -> raise Dom_fail) in
                       let oldinf = (pd (fn__domain_infimum_2_io ~me olddom ctx alt)) in
+                      if  oldinf == plTerm_NULL then raise Dom_fail;
                       let oldsup = (pd (fn__xdomain_supremum_2_io ~me olddom0 ctx alt)) in
-                      if oldinf == plTerm_NULL || oldsup == plTerm_NULL then raise Dom_fail;
+                      if  oldsup == plTerm_NULL then raise Dom_fail;
                       let leftp  = if plIdenticalTo inf oldinf then left  else pt_yes in
                       let rightp = if plIdenticalTo sup oldsup then right else pt_yes in
                       let olds = pt_spread ~me ctx alt olddom and news = pt_spread ~me ctx alt dom in
