@@ -930,7 +930,7 @@ and pl_predicate_properties = { mutable pp_bits          : int;
                                 mutable pp_list          : pl_pplist_item list; }
 and pl_g_predicate = { mutable pi_interpreted      : pl_interp_pred option;
                        mutable pi_caml_module_name : string; }
-and predicateTbl = { r_w : pl_predicate PredIndHashtbl.t;
+and predicateTbl = { mutable r_w : pl_predicate PredIndHashtbl.t;
                      r_o : pl_predicate PredIndHashtbl.t }
 and is_callable = [ is_Nil
                   | is_Atom
@@ -1221,6 +1221,31 @@ let main_engine : pl_engine = new_engine ()
    constants of the code with another engine) *)
 let engines_running : int Atomic.t = Atomic.make 0
 let [@inline] marks_allowed () = Atomic.get engines_running = 0
+
+(* put predicate p under fa into table t (a module's own predicates).  A
+   new key may make the hashtable grow, which relinks its chains in place;
+   an engine looking a predicate up meanwhile could then miss one.  So,
+   while engines run, a new key that makes it grow goes into a copy, which
+   then replaces the table at once: engines see the old or the new one,
+   each complete.  Without growing, a new key is a new cell at the head of
+   its chain: safe for readers.
+   (Only the calling domain changes these tables: engines have no side
+   effects.)  Replacing an existing key or removing one does not relink. *)
+(* the number of buckets of a Stdlib hashtable: field 1 of its record
+   { size; data; seed; initial_size } is the bucket array.  It grows when
+   size > 2 * buckets. *)
+let hashtbl_buckets (h : 'a PredIndHashtbl.t) : int =
+  Array.length (Obj.obj (Obj.field (Obj.repr h) 1) : Obj.t array)
+
+let preds_tbl_replace (t : predicateTbl) fa p =
+  if marks_allowed () || PredIndHashtbl.mem t.r_w fa
+     || PredIndHashtbl.length t.r_w + 1 <= 2 * hashtbl_buckets t.r_w   (* no growing: a new cell at a chain's head *)
+  then PredIndHashtbl.replace t.r_w fa p
+  else begin
+    let c = PredIndHashtbl.copy t.r_w in
+    PredIndHashtbl.replace c fa p;
+    t.r_w <- c
+  end
 let engine_key : pl_engine Domain.DLS.key = Domain.DLS.new_key (fun () -> main_engine)
 let [@inline never] current_engine () : pl_engine = Domain.DLS.get engine_key
 #ifdef ENGINE_CHECK
@@ -3037,7 +3062,7 @@ end = struct
       | _ -> invalid_arg "ModulePreds.export_to"
 
     and export_new s_predicate d_module =
-      PredIndHashtbl.replace d_module.preds.r_w f_a
+      preds_tbl_replace d_module.preds f_a
         (dest_predicate_with_imported_from s_predicate);
       Some () in
 
@@ -5756,7 +5781,7 @@ let register_library_predicate_NUQ ?(overwrite = false) ml_module_name k_id f_no
                                  pi_caml_module_name = ml_module_name })) in
 (*     Printf.printf "adding to %s.preds.r_w %s/%d\n" dst_module.name name arity;
      flush_all (); *)
-     PredIndHashtbl.replace dst_module.preds.r_w (name,arity) predicate
+     preds_tbl_replace dst_module.preds (name,arity) predicate
   | `Compound2(f,_,_) -> failwith (Printf.sprintf "register_library_predicate (5): %s in %s" (pl_writeq_to_string k_id) ml_module_name)
   | _ -> failwith "register_library_predicate (6)";;
 
@@ -7577,7 +7602,7 @@ let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
                      let p = { pi_interpreted      = Some pd;
                                pi_caml_module_name = "" } in
                      let t = (ref (pl_dyn_call pd f),[],Det(Obj.magic 0,"NYI"),General(props,p)) in
-                     PredIndHashtbl.replace sm.preds.r_w f_a t;
+                     preds_tbl_replace sm.preds f_a t;
                      t
            | Some t -> t) in
 
@@ -9631,7 +9656,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
             let props = { pp_bits = pl_pp__interpreted + (if make_dynamic then pl_pp__dynamic else 0);
                           pp_imported_from = None;
                           pp_list = [] } in
-            PredIndHashtbl.replace sm.preds.r_w (f,a) (ref (pl_dyn_call pd f),[],Det(Obj.magic 0, "NYI"),General(props,p))
+            preds_tbl_replace sm.preds (f,a) (ref (pl_dyn_call pd f),[],Det(Obj.magic 0, "NYI"),General(props,p))
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ }))
        when props.pp_bits land pl_pp__static = 0 ->
      !jit_invalidate_hook sm.name f a;

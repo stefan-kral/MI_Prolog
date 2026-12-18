@@ -168,3 +168,19 @@ re_sum(S0, S) :- engine_fetch(T), ( T == stop -> S = S0 ; S1 is S0+T, engine_yie
 :- dynamic(re_dyn/1).
 :- engine_create(X, (between(1, 2000, _), fail ; X = done), E), assertz(re_dyn(1)), retract(re_dyn(1)),
    copy_term(f(A, A), C), C = f(P, Q), P == Q, engine_next(E, R), engine_destroy(E), R == done.
+
+% limits (2026-12-18): engines_run/2 uses a pool, so any number of goals
+% works; concurrent(N, ...) with more than OCaml's 128 domains runs with
+% fewer; new predicates of the caller while an engine looks predicates up
+re_mkg(X, (Y is X*2, Y > 0)).
+:- numlist(1, 300, L), maplist(re_mkg, L, Gs), engines_run(Gs, Rs), length(Rs, 300),
+   last(Rs, R), R = the((600 is 300*2, 600 > 0)).
+:- numlist(1, 200, L), maplist(re_mkg, L, Gs), concurrent(200, Gs, []).
+re_p0. re_p1. re_p2.
+re_look(N) :- between(1, N, I), K is I mod 3, number_codes(K, Ks), atom_codes(KA, Ks),
+              atom_concat(re_p, KA, F), G =.. [F], call(G), fail.
+re_look(_).
+:- engine_create(x, re_look(100000), E),
+   \+ ( between(1, 3000, I), number_codes(I, Cs), atom_codes(A0, Cs), atom_concat(re_newp_, A0, F),
+        H =.. [F], assertz(H), fail ),
+   engine_next_reified(E, R), engine_destroy(E), R == the(x).

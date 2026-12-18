@@ -1,12 +1,16 @@
 (* library(engines): Prolog engines in other domains (multicore).
 
-   engine_run(Goal, Result): runs a copy of Goal in a new engine in a new
+   engine_run(Goal, Result): runs a copy of Goal in an engine in another
    domain, waits for it, and unifies Result with the(GoalInstance) (first
    solution, a copy), fail, or exception(E).
-   engines_run(Goals, Results): all goals at the same time, one engine and
-   domain each; Results in the same order.
-   engine_run/3, engines_run/3: Options time_limit(Seconds); an engine
-   still running then is stopped, its result is time_limit_exceeded.
+   engines_run(Goals, Results): the goals in engines running at the same
+   time (a pool of as many domains as cores); Results in the same order.
+   engine_run/3, engines_run/3: Options time_limit(Seconds): one domain
+   per goal; an engine still running then is stopped, its result is
+   time_limit_exceeded.
+   OCaml allows 128 domains: where each goal needs its own (time_limit,
+   first_solution), more throw resource_error(engines), after stopping
+   and joining those already started; a pool runs with fewer.
    first_solution(X, Goals, Options) (as SWI): the first goal to succeed
    wins, the others are stopped; on_fail(stop|continue),
    on_error(stop|continue), time_limit(Seconds).
@@ -102,6 +106,22 @@ module Lib__engines : sig
     | `Stopped  -> `Atom "time_limit_exceeded"
     | `Error m  -> pl_compound1 "exception" (pl_compound1 "engine_error" (`Atom m))
 
+  (* OCaml has no domain left (128 at most): error(resource_error(engines), engines) *)
+  let too_many_domains () =
+    raise (PlEXN (pl_Compound2 "error" (pl_compound1 "resource_error" (`Atom "engines")) (`Atom "engines")))
+
+  (* spawn a domain for each function; if OCaml has no domain left (128 at
+     most), stop the ones already started (stop ()), wait for them and
+     throw resource_error(engines): none may outlive the count in engines_running *)
+  let spawn_all ~stop (fs : (unit -> unit) list) : unit Domain.t list =
+    let started = ref [] in
+    (try List.iter fs ~f:(fun f -> started := Domain.spawn f :: !started)
+     with Stdlib.Failure _ ->
+       stop ();
+       List.iter !started ~f:(fun d -> try Domain.join d with _ -> ());
+       too_many_domains ());
+    List.rev !started
+
   (* run the prepared engines, each in its own domain, all at the same time,
      and wait for all of them.  decide i r is called in the calling domain
      for each result as it arrives (until it first says true); true stops
@@ -117,10 +137,10 @@ module Lib__engines : sig
     let slots : outcome option Atomic.t array = Array.init n ~f:(fun _ -> Atomic.make None) in
     Atomic.incr engines_running;
     Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
-      let ds = List.mapi prepared ~f:(fun i p ->
-                 Domain.spawn (fun () ->
-                   let r = run_prepared sm ~mh p () in
-                   Atomic.set slots.(i) (Some r))) in
+      let ds = spawn_all ~stop:(fun () -> Array.iter engs ~f:stop_engine)
+                 (List.mapi prepared ~f:(fun i p () ->
+                    let r = run_prepared sm ~mh p () in
+                    Atomic.set slots.(i) (Some r))) in
       let seen = Array.make n false and pending = ref n in
       let stopping = ref false and timed_out = ref false in
       let stop_rest () = Array.iteri engs ~f:(fun i e -> if not seen.(i) then stop_engine e) in
@@ -171,11 +191,6 @@ module Lib__engines : sig
     let (rs, _) = supervise sm gs ~deadline ~decide:(fun _ _ -> false) in
     plList_of_list (Array.to_list (Array.map rs ~f:(result_term alt.eng)))
 
-  SemidetPred_2(engine_run,goal,result)
-    match run_list ~me ctx.source_module alt (plList_of_list [goal]) ~deadline:infinity with
-    | `Cons(r, _) | `List(r, _) -> pl_unify result r ctx alt
-    | _ -> false;;
-
   (* engine_run(Goal, Result, Options): as engine_run/2; with
      time_limit(Seconds), Result = time_limit_exceeded if Goal ran longer *)
   SemidetPred_3(engine_run,goal,result,options)
@@ -183,14 +198,6 @@ module Lib__engines : sig
     match run_list ~me ctx.source_module alt (plList_of_list [goal]) ~deadline with
     | `Cons(r, _) | `List(r, _) -> pl_unify result r ctx alt
     | _ -> false;;
-
-  (* engines_run(Goals, Results): each goal of the list Goals in its own
-     engine and domain, all at the same time; Results as for engine_run/2.
-     The goals are copied before any engine starts, the results after all
-     have ended; while they run, term traversals use no in-place marks
-     (marks_allowed). *)
-  SemidetPred_2(engines_run,goals,results)
-    pl_unify results (run_list ~me ctx.source_module alt goals ~deadline:infinity) ctx alt;;
 
   SemidetPred_3(engines_run,goals,results,options)
     let (deadline, _, _) = parse_options ~me options in
@@ -234,7 +241,9 @@ module Lib__engines : sig
      goal until none is left.  The first goal that fails or raises an
      error stops the pool: no new goals start, the running ones are
      stopped.  Returns the outcomes (None: not run). *)
-  let run_pool sm ~workers (goals : plTerm array) : outcome option array =
+  let pool_size () = Domain.recommended_domain_count ()
+
+  let run_pool ?(stop_on_failure = true) sm ~workers (goals : plTerm array) : outcome option array =
     let n = Array.length goals in
     let mh = minor_heap_words () in
     let results : outcome option array = Array.make n None in
@@ -258,7 +267,8 @@ module Lib__engines : sig
             results.(i) <- Some r;                         (* read after join *)
             (match r with
              | `The _ | `Stopped -> ()
-             | `Fail | `Exn _ | `Error _ -> Atomic.set abort true; stop_all ());
+             | `Fail | `Exn _ | `Error _ ->
+                if stop_on_failure then begin Atomic.set abort true; stop_all () end);
             loop ()
           end
         end in
@@ -266,10 +276,37 @@ module Lib__engines : sig
     if n > 0 then begin
       Atomic.incr engines_running;
       Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
-        let ds = List.init ~len:workers ~f:(fun w -> Domain.spawn (worker w)) in
-        List.iter ds ~f:(fun d -> try Domain.join d with _ -> ()))
+        (* fewer workers if OCaml has fewer domains left; none at all: error *)
+        let ds = ref [] in
+        (try for w = 0 to workers - 1 do ds := Domain.spawn (worker w) :: !ds done
+         with Stdlib.Failure _ -> if !ds = [] then too_many_domains ());
+        List.iter !ds ~f:(fun d -> try Domain.join d with _ -> ()))
     end;
     results
+
+  (* without a time limit, engine_run/2 and engines_run/2 use the pool: the
+     goals cannot talk to each other, so running them one after the other
+     on fewer domains gives the same results, and any number of goals
+     works.  (With time_limit, each goal gets its own domain, so that each
+     gets its time.) *)
+  let run_list_pooled ~me sm alt goals =
+    let gs = Array.of_list (List.map (getList_of_plList ~me goals) ~f:pl_deref) in
+    let rs = run_pool ~stop_on_failure:false sm ~workers:(pool_size ()) gs in
+    plList_of_list (Array.to_list (Array.map rs ~f:(function
+      | Some r -> result_term alt.eng r
+      | None   -> result_term alt.eng (`Error "not run"))))
+
+  SemidetPred_2(engine_run,goal,result)
+    match run_list_pooled ~me ctx.source_module alt (plList_of_list [goal]) with
+    | `Cons(r, _) | `List(r, _) -> pl_unify result r ctx alt
+    | _ -> false;;
+
+  (* engines_run(Goals, Results): the goals of the list Goals in engines
+     running at the same time (a pool, as many as cores); Results as for
+     engine_run/2, in order.  Results are copied after all have ended;
+     while they run, term traversals use no in-place marks (marks_allowed). *)
+  SemidetPred_2(engines_run,goals,results)
+    pl_unify results (run_list_pooled ~me ctx.source_module alt goals) ctx alt;;
 
   (* run goals (terms of the calling engine) in the pool; then, if all
      succeeded, unify each goal with (a copy of) its instance; if one failed,
@@ -291,8 +328,6 @@ module Lib__engines : sig
                      | _ -> plTerm_NULL)) in
        if List.exists insts ~f:(fun t -> t == plTerm_NULL) then false
        else pl_unify (plList_of_list goals) (plList_of_list insts) ctx alt
-
-  let pool_size () = Domain.recommended_domain_count ()
 
   (* concurrent(N, Goals, Options) (as SWI): the goals of the list run in N
      domains (engines); succeeds if all succeed, with their bindings (of
