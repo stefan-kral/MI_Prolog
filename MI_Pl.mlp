@@ -15359,6 +15359,16 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
         let module_name_string = pl_get_atom ~me module_name in
         let export_list = getList_of_plList ~me export_list in
+        (* op(P,T,Name) in the export list (as SWI, Scryer): operators are
+           global in MI, so it is declared at once, for the rest of the
+           file and everywhere else *)
+        let (ops, export_list) = List.partition export_list ~f:(fun x ->
+            match pl_deref x with `CompoundN("op", [|_;_;_|]) -> true | _ -> false) in
+        List.iter ops ~f:(fun o ->
+            match pl_run_goal (pl_deref o) !ctx alt with
+            | `Success1 | `SuccessN -> ()
+            | `Failure -> printf "! %s in the export list of %s failed\n" (pl_writeq_to_string o) module_name_string
+            | `EXN e   -> raise (PlEXN e));
         let pred_inds = List.map ~f:(pl_get_predicate_indicator ~me) export_list in
 
         if (match Modules.find module_name_string with
