@@ -18,6 +18,10 @@
    takes the goals one after the other; the first solution of each, its
    bindings copied back.  The first goal that fails or raises an error
    stops the pool.
+   engine_create/3,4, engine_next/2, engine_next_reified/2, engine_post/2,3,
+   engine_yield/1, engine_fetch/1, engine_self/1, engine_destroy/1,
+   is_engine/1 (as SWI's engine API, but each engine runs in its own
+   domain alongside the caller): see below.
    Goals run without side effects (as in call_without_side_effects/1): I/O,
    assert/retract, flags, operators, loading, ... raise
    permission_error(side_effect, Kind, PI).  Build with
@@ -356,6 +360,217 @@ module Lib__engines : sig
      OCaml's Domain.recommended_domain_count () (the number of cores) *)
   SemidetPred_1(recommended_engines,n)
     pl_unify n (`Int (Z.of_int (pool_size ()))) ctx alt;;
+
+  (* ---- engines that run alongside the caller (as SWI's engine API) ----
+
+     engine_create(Template, Goal, E[, Options]) starts a copy of Goal in a
+     new engine and domain at once; engine_next(E, T) gets its next answer
+     (a copy of Template), waiting if it is not there yet.  The engine
+     computes ahead: Options prefetch(N) (default 1) answers beyond those
+     asked for; prefetch(0) computes each answer only when asked.
+     engine_post(E, T) puts a copy of T in its mailbox, engine_fetch(T)
+     (in the engine) takes the next one, waiting for it (SWI: existence
+     error if there is none).  engine_yield(T) (in the engine) delivers T
+     as an answer and goes on.  engine_destroy(E) stops it.
+     The engine runs without side effects; the caller goes on, and may
+     change the database (an engine sees each predicate's clause list as it
+     was when it called it).  While an engine lives, term traversals use no
+     in-place marks and the JIT does not compile.                          *)
+
+  type ae_item = AE_answer of plTerm | AE_no | AE_exn of plTerm | AE_error of string
+
+  type aengine = { ae_id       : int;
+                   ae_eng      : pl_engine;
+                   ae_lock     : Mutex.t;
+                   ae_cond     : Condition.t;
+                   ae_answers  : ae_item Queue.t;
+                   ae_mailbox  : plTerm Queue.t;
+                   ae_ahead    : int;
+                   mutable ae_requested : int;   (* engine_next calls *)
+                   mutable ae_produced  : int;   (* answers delivered *)
+                   mutable ae_finished  : bool;  (* a terminal item is queued *)
+                   mutable ae_destroy   : bool;
+                   mutable ae_dom       : unit Domain.t option }
+
+  let ae_key : aengine option Domain.DLS.key = Domain.DLS.new_key (fun () -> None)
+  let ae_registry : (int, aengine) Hashtbl.t = Hashtbl.create 8   (* main domain only *)
+  let ae_next_id = ref 0
+
+  let ae_term ae = pl_compound1 "$engine" (`Int (Z.of_int ae.ae_id))
+
+  let with_lock ae f = Mutex.protect ae.ae_lock f
+
+  (* in the engine: wait until another answer may be computed *)
+  let ae_await_demand ae =
+    with_lock ae (fun () ->
+      while not ae.ae_destroy && ae.ae_produced >= ae.ae_requested + ae.ae_ahead do
+        Condition.wait ae.ae_cond ae.ae_lock
+      done;
+      if ae.ae_destroy then raise Engine_stopped)
+
+  let ae_push ae item =
+    with_lock ae (fun () ->
+      Queue.push item ae.ae_answers;
+      (match item with AE_answer _ -> ae.ae_produced <- ae.ae_produced + 1
+                     | _ -> ae.ae_finished <- true);
+      Condition.broadcast ae.ae_cond)
+
+  let current_ae ~me =
+    match Domain.DLS.get ae_key with
+    | Some ae -> ae
+    | None -> plThrow__error__permission_error ~me (`Atom "call") (`Atom "engine_only") me
+
+  (* in the engine: deliver a copy of t (made in the engine, then never
+     touched by it again, so the caller may copy it at any time) *)
+  let ae_yield ae t =
+    ae_push ae (AE_answer (copy_into ae.ae_eng t));
+    ae_await_demand ae
+
+  let ae_run ae sm ~mh (g : plTerm) () =
+    setup_domain ~mh ae.ae_eng;
+    Domain.DLS.set ae_key (Some ae);
+    Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
+      let item =
+        try ae_await_demand ae;
+            (match run_in sm ae.ae_eng g g with
+             | `The _ | `Fail -> AE_no            (* the goal ends in fail *)
+             | `Exn e         -> AE_exn e
+             | `Stopped       -> AE_no
+             | `Error m       -> AE_error m)
+        with Engine_stopped -> AE_no in
+      ae_push ae item)
+
+  let get_ae ~me e =
+    match pl_deref e with
+    | `Compound1("$engine", i) ->
+       (match pl_deref i with
+        | `Int z when Z.fits_int z ->
+           (match Hashtbl.find_opt ae_registry (Z.to_int z) with
+            | Some ae -> ae
+            | None -> plThrow__error__existence_error ~me (`Atom "engine") e)
+        | _ -> plThrow__error__type_error ~me (`Atom "engine") e)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> plThrow__error__type_error ~me (`Atom "engine") e
+
+  let main_only ~me =
+    if not (Domain.is_main_domain ()) then
+      plThrow__error__permission_error ~me (`Atom "create") (`Atom "engine") me
+
+  let ae_create ~me ctx alt tmpl goal opts =
+    main_only ~me;
+    let ahead = ref 1 in
+    List.iter (getList_of_plList ~me opts) ~f:(fun o ->
+      match pl_deref o with
+      | `Compound1("prefetch", n) ->
+         (match pl_deref n with
+          | `Int z when Z.fits_int z && Z.to_int z >= 0 -> ahead := Z.to_int z
+          | t -> plThrow__error__type_error ~me (`Atom "nonneg") t)
+      | `Compound1("alias", _) -> ()
+      | t -> plThrow__error__domain_error ~me (`Atom "engine_option") t);
+    incr ae_next_id;
+    let eng = new_engine () in
+    let ae = { ae_id = !ae_next_id; ae_eng = eng; ae_lock = Mutex.create (); ae_cond = Condition.create ();
+               ae_answers = Queue.create (); ae_mailbox = Queue.create (); ae_ahead = !ahead;
+               ae_requested = 0; ae_produced = 0; ae_finished = false; ae_destroy = false; ae_dom = None } in
+    (* the goal, run in the engine: Goal, engine_yield(Template), fail *)
+    let g = match copy_into eng (pl_compound2 "-" (pl_deref tmpl) (pl_deref goal)) with
+      | `Pair(t, g) -> `Compound2(",", g, `Compound2(",", `Compound2(":", `Atom "engines", pl_compound1 "engine_yield" t),
+                                                       `Atom "fail"))
+      | _ -> assert false in
+    Hashtbl.replace ae_registry ae.ae_id ae;
+    Atomic.incr engines_running;
+    (try ae.ae_dom <- Some (Domain.spawn (ae_run ae ctx.source_module ~mh:(minor_heap_words ()) g))
+     with Stdlib.Failure _ ->              (* OCaml's limit of domains (128) *)
+       Atomic.decr engines_running;
+       Hashtbl.remove ae_registry ae.ae_id;
+       plThrow__error__resource_error ~me (`Atom "engines"));
+    ae_term ae
+
+  (* the caller: the next item, waiting for it (a terminal one stays) *)
+  let ae_next ae =
+    with_lock ae (fun () ->
+      ae.ae_requested <- ae.ae_requested + 1;
+      Condition.broadcast ae.ae_cond;
+      while Queue.is_empty ae.ae_answers do Condition.wait ae.ae_cond ae.ae_lock done;
+      match Queue.peek ae.ae_answers with
+      | AE_answer _ as a -> ignore (Queue.pop ae.ae_answers); a
+      | terminal -> ae.ae_requested <- ae.ae_requested - 1; terminal)
+
+  let ae_destroy ae =
+    with_lock ae (fun () -> ae.ae_destroy <- true; Condition.broadcast ae.ae_cond);
+    stop_engine ae.ae_eng;
+    (match ae.ae_dom with Some d -> (try Domain.join d with _ -> ()) | None -> ());
+    ae.ae_dom <- None;
+    Hashtbl.remove ae_registry ae.ae_id
+
+  SemidetPred_3(engine_create,tmpl,goal,e)
+    pl_unify e (ae_create ~me ctx alt tmpl goal (`Nil ())) ctx alt;;
+
+  SemidetPred_4(engine_create,tmpl,goal,e,options)
+    pl_unify e (ae_create ~me ctx alt tmpl goal options) ctx alt;;
+
+  SemidetPred_2(engine_next,e,t)
+    let ae = get_ae ~me e in
+    match ae_next ae with
+    | AE_answer a -> pl_unify t (copy_into alt.eng a) ctx alt
+    | AE_no       -> false
+    | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
+    | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m)));;
+
+  (* engine_next_reified(E, T): T = the(Answer), no or exception(Error) *)
+  SemidetPred_2(engine_next_reified,e,t)
+    let ae = get_ae ~me e in
+    let r = match ae_next ae with
+      | AE_answer a -> pl_compound1 "the" (copy_into alt.eng a)
+      | AE_no       -> `Atom "no"
+      | AE_exn x    -> pl_compound1 "exception" (copy_into alt.eng x)
+      | AE_error m  -> pl_compound1 "exception" (pl_compound1 "engine_error" (`Atom m)) in
+    pl_unify t r ctx alt;;
+
+  SemidetPred_2(engine_post,e,t)
+    let ae = get_ae ~me e in
+    (* a copy the caller holds no reference to: never bound afterwards *)
+    let c = copy_into alt.eng (pl_deref t) in
+    with_lock ae (fun () -> Queue.push c ae.ae_mailbox; Condition.broadcast ae.ae_cond);
+    true;;
+
+  SemidetPred_3(engine_post,e,t,reply)
+    let ae = get_ae ~me e in
+    let c = copy_into alt.eng (pl_deref t) in
+    with_lock ae (fun () -> Queue.push c ae.ae_mailbox; Condition.broadcast ae.ae_cond);
+    (match ae_next ae with
+     | AE_answer a -> pl_unify reply (copy_into alt.eng a) ctx alt
+     | AE_no       -> false
+     | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
+     | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m))));;
+
+  SemidetPred_1(engine_destroy,e)
+    ae_destroy (get_ae ~me e); true;;
+
+  SemidetPred_1(is_engine,e)
+    match pl_deref e with
+    | `Compound1("$engine", i) ->
+       (match pl_deref i with
+        | `Int z when Z.fits_int z -> Hashtbl.mem ae_registry (Z.to_int z)
+        | _ -> false)
+    | _ -> false;;
+
+  (* in the engine *)
+  SemidetPred_1(engine_yield,t)
+    ae_yield (current_ae ~me) (pl_deref t); true;;
+
+  SemidetPred_1(engine_fetch,t)
+    let ae = current_ae ~me in
+    let c = with_lock ae (fun () ->
+              while not ae.ae_destroy && Queue.is_empty ae.ae_mailbox do
+                Condition.wait ae.ae_cond ae.ae_lock
+              done;
+              if ae.ae_destroy then raise Engine_stopped;
+              Queue.pop ae.ae_mailbox) in
+    pl_unify t (copy_into alt.eng c) ctx alt;;
+
+  SemidetPred_1(engine_self,e)
+    pl_unify e (ae_term (current_ae ~me)) ctx alt;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__engines.preds.mlh"

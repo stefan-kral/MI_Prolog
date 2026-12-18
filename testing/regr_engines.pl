@@ -137,3 +137,34 @@ re_big_or_loop(X) :- ( X > 5 -> true ; X > 1 -> re_loop ; fail ).
    \+ current_module(re_nix2).
 :- engine_run(re_nix3:atom_length(ab, N), R), R = the(_:atom_length(ab, 2)), \+ current_module(re_nix3).
 :- re_nix4:atom_length(a, 1), current_module(re_nix4).
+
+% engines alongside the caller (2026-12-18), as SWI's engine API:
+% engine_create/3,4, engine_next/2, engine_next_reified/2, engine_post/2,3,
+% engine_yield/1, engine_fetch/1 (waits), engine_self/1, engine_destroy/1,
+% is_engine/1.
+re_sum(S0, S) :- engine_fetch(T), ( T == stop -> S = S0 ; S1 is S0+T, engine_yield(S1), re_sum(S1, S) ).
+:- engine_create(X, member(X, [a, b, c]), E), engine_next(E, A), engine_next(E, B), engine_next(E, C),
+   \+ engine_next(E, _), \+ engine_next(E, _), engine_destroy(E), [A, B, C] == [a, b, c], \+ is_engine(E).
+:- engine_create(X-Y, (member(X, [1, 2]), Y = f(_)), E),
+   engine_next_reified(E, R1), engine_next_reified(E, R2), engine_next_reified(E, R3), engine_destroy(E),
+   R1 = the(1-f(V1)), var(V1), R2 = the(2-f(_)), R3 == no.
+:- engine_create(_, throw(oops), E), catch(engine_next(E, _), B, true), B == oops,
+   engine_next_reified(E, R), R == exception(oops), engine_destroy(E).
+:- engine_create(_, re_loop, E), engine_destroy(E), \+ is_engine(E).
+:- engine_create(S, re_sum(0, S), E), engine_post(E, 5, R1), engine_post(E, 7, R2), engine_destroy(E),
+   [R1, R2] == [5, 12].
+:- engine_create(S, (engine_fetch(X), S = got(X)), E), engine_post(E, hello), engine_next(E, A), engine_destroy(E),
+   A == got(hello).
+:- engine_create(S, (engine_self(Me), S = Me), E), engine_next(E, A), engine_destroy(E), A == E.
+:- engine_create(X, write(X), E),
+   catch(engine_next(E, _), error(permission_error(side_effect, io, _), _), true), engine_destroy(E).
+:- catch(engine_next(foo, _), error(type_error(engine, foo), _), true).
+:- catch(engine_yield(x), error(permission_error(call, engine_only, _), _), true).
+:- engine_create(X, member(X, [1, 2, 3]), E, [prefetch(0)]), engine_next(E, A), engine_destroy(E), A == 1.
+:- engine_create(X, member(X, [1, 2, 3]), E, [prefetch(3)]), findall(Y, (between(1, 3, _), engine_next(E, Y)), L),
+   engine_destroy(E), L == [1, 2, 3].
+:- catch(engine_create(_, true, _, [bad]), error(domain_error(engine_option, bad), _), true).
+% the caller goes on and may change the database meanwhile
+:- dynamic(re_dyn/1).
+:- engine_create(X, (between(1, 2000, _), fail ; X = done), E), assertz(re_dyn(1)), retract(re_dyn(1)),
+   copy_term(f(A, A), C), C = f(P, Q), P == Q, engine_next(E, R), engine_destroy(E), R == done.

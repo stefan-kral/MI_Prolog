@@ -2785,6 +2785,8 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
           [".o"; ".cmx"; ".cmi"]
       end;
       lap "compile";
+      (* other domains run OCaml code (engines): no loading meanwhile *)
+      if not (marks_allowed ()) then failwith "jit: not while engines run";
       (try Dynlink.loadfile cmxs
        with Dynlink.Error e -> failwith ("jit: " ^ Dynlink.error_message e));
       lap "dynlink"
@@ -2855,7 +2857,7 @@ let wrap (sm:pl_module) ((f,a) as fa) =
        let orig = !r and n = ref 0 in
        let counting args ctx cc alt =
          incr n;
-         if !n = !auto_threshold && Domain.is_main_domain () then begin
+         if !n = !auto_threshold && Domain.is_main_domain () && marks_allowed () then begin
            trigger sm;
            !r args ctx cc alt                 (* the jitted code, if compiled *)
          end else orig args ctx cc alt in
