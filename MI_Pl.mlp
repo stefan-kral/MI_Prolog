@@ -1884,24 +1884,36 @@ end = struct
   let find name = List.find_opt ~f:(fun m -> m.name = name) !registry
   let all  ()   = !registry
 
-  let create name =
-    if find name <> None then
-      failwith (Printf.sprintf "Modules.create: module '%s' already registered" name);
-    let m = { name        = name;
+  (* a new module record, not registered *)
+  let make name =
+            { name        = name;
               n_aux_preds = 0;
               aux_preds   = [];
               source      = AdHoc;
               export_set  = `All;
               blackboard  = Obj.magic 0; (* StringHashtbl.create 11;*)
               preds       = { r_o = all_builtins; r_w = PredIndHashtbl.create 11 };
-            } in
+            }
+
+  let create name =
+    if find name <> None then
+      failwith (Printf.sprintf "Modules.create: module '%s' already registered" name);
+    let m = make name in
     registry := m :: !registry;
     m
 
   (* a module created by a reference is `Mentioned': use_module/ensure_loaded
      still load a library of that name, which then takes the module over *)
   let mentioned name = let m = create name in m.source <- Mentioned; m
-  let find_or_create name = match find name with Some m -> m | None -> mentioned name
+  (* M:G with an unknown module M creates M (`Mentioned').  With side
+     effects off (call_without_side_effects/1, engines) the module is made
+     but not registered: the same behaviour (built-ins visible, other
+     predicates an existence_error), without writing the shared registry. *)
+  let find_or_create name =
+    match find name with
+    | Some m -> m
+    | None when (THE_ENGINE).e_no_side_effects > 0 -> let m = make name in m.source <- Mentioned; m
+    | None -> mentioned name
   let ensure name = if find name = None then ignore (mentioned name)
   let add_library ~source name =
     match find name with

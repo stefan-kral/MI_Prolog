@@ -129,3 +129,11 @@ re_big_or_loop(X) :- ( X > 5 -> true ; X > 1 -> re_loop ; fail ).
 :- concurrent_maplist(re_add, [], [], Zs), Zs == [].
 :- concurrent(2, [X = 1, Y = f(Z), atom_length(abc, N)], []), X == 1, Y == f(Z), var(Z), N == 3.
 :- catch(concurrent(0, [true], []), error(type_error(positive_integer, 0), _), true).
+
+% M:G with an unknown module M under call_without_side_effects/1 or in an
+% engine: same behaviour, but the module is not created (2026-12-18)
+:- call_without_side_effects(re_nix1:atom_length(abc, N)), N == 3, \+ current_module(re_nix1).
+:- catch(call_without_side_effects(re_nix2:foo), error(existence_error(procedure, re_nix2:foo/0), _), true),
+   \+ current_module(re_nix2).
+:- engine_run(re_nix3:atom_length(ab, N), R), R = the(_:atom_length(ab, 2)), \+ current_module(re_nix3).
+:- re_nix4:atom_length(a, 1), current_module(re_nix4).
