@@ -67,11 +67,15 @@ module Lib__engines : sig
 
   type outcome = [ `The of plTerm | `Fail | `Exn of plTerm | `Stopped | `Error of string ]
 
-  let run_prepared (sm : pl_module) ~mh (eng, g, res) () : outcome =
+  (* make eng the engine of this domain *)
+  let setup_domain ~mh (eng : pl_engine) =
     if (Gc.get ()).minor_heap_size <> mh then Gc.set { (Gc.get ()) with minor_heap_size = mh };
     Domain.DLS.set engine_key eng;
     eng.e_no_side_effects <- 1;      (* as in call_without_side_effects/1 *)
-    set_young_bounds eng;            (* after the Gc.set above *)
+    set_young_bounds eng             (* after the Gc.set above *)
+
+  (* run goal g (a term of eng) in eng; on success, `The res *)
+  let run_in (sm : pl_module) (eng : pl_engine) g res : outcome =
     let alt0 = alt_for eng in
     let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
     try match pl_run_goal g ctx0 alt0 with
@@ -80,6 +84,10 @@ module Lib__engines : sig
         | `EXN e -> `Exn e
     with Engine_stopped -> `Stopped
        | ex -> `Error (Printexc.to_string ex)
+
+  let run_prepared (sm : pl_module) ~mh (eng, g, res) () : outcome =
+    setup_domain ~mh eng;
+    run_in sm eng g res
 
   (* the result term in the calling engine *)
   let result_term (eng : pl_engine) (r : outcome) =
@@ -222,25 +230,27 @@ module Lib__engines : sig
      goal until none is left.  The first goal that fails or raises an
      error stops the pool: no new goals start, the running ones are
      stopped.  Returns the outcomes (None: not run). *)
-  let run_pool sm ~workers (prepared : (pl_engine * plTerm * plTerm) array) : outcome option array =
-    let n = Array.length prepared in
+  let run_pool sm ~workers (goals : plTerm array) : outcome option array =
+    let n = Array.length goals in
     let mh = minor_heap_words () in
     let results : outcome option array = Array.make n None in
     let next = Atomic.make 0 and abort = Atomic.make false in
     let workers = max 1 (min workers n) in
-    let running : pl_engine option Atomic.t array = Array.init workers ~f:(fun _ -> Atomic.make None) in
-    let stop_all () = Array.iter running ~f:(fun a -> match Atomic.get a with
-                                                     | Some e -> stop_engine e | None -> ()) in
+    (* one engine per worker, for all the goals it takes: each goal is
+       copied into it by the worker itself (the calling domain only waits;
+       no in-place marks while engines run, so reading its terms from
+       several domains is safe) *)
+    let engs = Array.init workers ~f:(fun _ -> new_engine ()) in
+    let stop_all () = Array.iter engs ~f:stop_engine in
     let worker w () =
+      let eng = engs.(w) in
+      setup_domain ~mh eng;
       let rec loop () =
         if not (Atomic.get abort) then begin
           let i = Atomic.fetch_and_add next 1 in
           if i < n then begin
-            let (eng, _, _) as p = prepared.(i) in
-            Atomic.set running.(w) (Some eng);
-            if Atomic.get abort then stop_engine eng;      (* aborted meanwhile *)
-            let r = run_prepared sm ~mh p () in
-            Atomic.set running.(w) None;
+            let g = copy_into eng goals.(i) in
+            let r = run_in sm eng g g in
             results.(i) <- Some r;                         (* read after join *)
             (match r with
              | `The _ | `Stopped -> ()
@@ -261,8 +271,7 @@ module Lib__engines : sig
      succeeded, unify each goal with (a copy of) its instance; if one failed,
      fail; if one raised an error, throw it (the first, by position) *)
   let concurrent_goals ~me ctx alt ~workers (goals : plTerm list) =
-    let prepared = Array.of_list (List.map goals ~f:(fun g -> prepare (pl_deref g))) in
-    let rs = run_pool ctx.source_module ~workers prepared in
+    let rs = run_pool ctx.source_module ~workers (Array.of_list (List.map goals ~f:pl_deref)) in
     let eng = alt.eng in
     let first_bad = Array.fold_left rs ~init:None ~f:(fun acc r ->
                       match acc, r with
