@@ -1311,6 +1311,10 @@ let plFlag__unknown       = ref UNK_Error;;
    change applies to the batches compiled after it (the plugin cache is keyed
    by the generated code, so each setting gets its own plugin). *)
 type jit_flag = JF_bool of bool ref | JF_int of int ref;;
+(* cpu_count (as SWI): how many engines library(engines) runs at once by
+   default (concurrent_maplist/2..4, engines_run/2, library(clpz_parallel));
+   at first the number of cores (Domain.recommended_domain_count ()) *)
+let plFlag__cpu_count = ref (Domain.recommended_domain_count ())
 let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_sync on the whole term *)
 let plFlag__jit_fact_table   = ref 32    (* at least this many ground facts, nothing else: one table (0: never) *)
 let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)
@@ -10831,6 +10835,7 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "max_tagged_integer" -> `Int (Z.of_int max_int)
   | "min_tagged_integer" -> `Int (Z.of_int min_int)
   | "occurs_check" -> get_current_occurs_check_flag_plTerm ()
+  | "cpu_count" -> `Int (Z.of_int !plFlag__cpu_count)
   | "os_argv" -> pl_os_argv
   | "print_write_options" ->
      plTerm_of_write_term_flags !PlWriteTermFlags.print
@@ -10852,7 +10857,7 @@ let plFlags_all =
   Stdlib.String.concat ","
     (Stdlib.List.sort_uniq Stdlib.String.compare
        (Stdlib.String.split_on_char ','
-          "argv,bounded,char_conversion,debug,dialect,discontiguous_warnings,\
+          "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
            double_quotes,fileerrors,integer_rounding_function,\
            legacy_char_classification,max_arity,max_integer,max_tagged_integer,\
            min_integer,min_tagged_integer,occurs_check,os_argv,\
@@ -10916,6 +10921,8 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
             Default (and supported) is `error', which keeps every term acyclic. *)
          | "occurs_check"       , `Atom "skip"    -> plFlag__occurs_check := OC_Skip
          | "occurs_check"       , `Atom "error"   -> plFlag__occurs_check := OC_Error
+         | "cpu_count"          , `Int z
+              when Z.sign z > 0 && Z.fits_int z  -> plFlag__cpu_count := Z.to_int z
          | "single_var_warnings", `Atom "on"      -> SET_MI_FLAG(single_var_warnings)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)
          | "toplevel_print_anon", `Atom "true"    -> SET_MI_FLAG(toplevel_print_anon)

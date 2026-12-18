@@ -11,15 +11,20 @@
 
     Each part prints wall-clock times, the speedup over one engine, and
     checks that the parallel results equal the sequential ones ("ok").
-    The worker counts tried are 1, 2, 4, ..., up to the number of cores
-    (recommended_engines/1), that number itself, and twice that: more
-    domains than cores slow OCaml 5 down (a minor collection waits for
-    every domain, also one the OS has descheduled).
+    The worker counts tried are 1, 2, 4, ..., up to C, the default number
+    of engines (recommended_engines/1, the flag cpu_count: at first the
+    number of cores), C itself, and twice that.  More domains than cores
+    slow OCaml 5 down (a minor collection waits for every domain, also one
+    the OS has descheduled): a pool (concurrent/3, findall_split) takes no
+    more workers than there are cores, so 2*C there runs as many as cores;
+    labeling_split (part 3) really starts 2*C engines, with a warning.
 
     Things to try:
       - MI_MINOR_HEAP_WORDS=4194304 ./MI_Pl.opt ...   (engines get at least
         1M words of minor heap; more can scale better, see the doc
         Multicore_Bestandsaufnahme, "Minor-Heap")
+      - ?- set_prolog_flag(cpu_count, 8), demo.   (fewer engines by
+        default, e.g. only the performance cores)
       - jitted: the demos call jit_all/0 first if JIT is available
         (engines cannot compile while they run, so it happens up front).
 */
@@ -45,7 +50,7 @@ pkv([K-V|KVs], [K|Ks], [V|Vs]) :- pkv(KVs, Ks, Vs).
 sized(N0, N) :- scale(S), N is max(1, round(N0 * S)).
 
 demo :-
-    cores(C), format("cores (recommended_engines/1): ~w~n", [C]),
+    cores(C), format("engines by default (recommended_engines/1, flag cpu_count): ~w~n", [C]),
     maybe_jit,
     forall(member(P, [scaling, granularity, clpz_split, clpz_all, portfolio,
                       first_solution, engines, stop]),

@@ -17,3 +17,11 @@ rcp_valid(N, Qs) :- \+ \+ (rcp_queens(N, Qs), label(Qs)).
 :- labeling_split(rcp_queens(10, Q), Q, [ff], 5), rcp_valid(10, Q).
 :- \+ labeling_split(rcp_queens(3, Q), Q, []).
 :- labeling_portfolio(rcp_queens(12, Q), Q, [[leftmost], [ff], [ffc, down]]), rcp_valid(12, Q).
+% split finer than the first variable (2026-12-18): fewer values than parts
+:- findall(Q, (rcp_queens(6, Q), label(Q)), A), findall_split(Q, rcp_queens(6, Q), Q, [], 40, B), A == B.
+:- findall(Q, (rcp_queens(9, Q), label(Q)), A), findall_split(Q, rcp_queens(9, Q), Q, [], 30, B), A == B.
+:- clpz_parallel:split_parts(user:rcp_queens(12, Q), Q, 40, P), length(P, 40), P = [prefixes(_)|_].
+:- findall_split(X, X in 1..3, [X], [], 10, B), B == [1,2,3].
+:- labeling_split(rcp_queens(5, Q), Q, [], 8), rcp_valid(5, Q).
+:- clpz_parallel:groups([1,2,3,4,5,6,7], 3, G), G == [[1,2,3],[4,5],[6,7]].
+:- clpz_parallel:groups([1,2], 5, G), G == [[1],[2]].

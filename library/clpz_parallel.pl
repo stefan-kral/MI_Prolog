@@ -14,19 +14,27 @@
 
     labeling_split(+Model, +Vars, +Options)
     labeling_split(+Model, +Vars, +Options, +N)
-        After Model, the domain of the first variable of Vars is split into
-        N parts of consecutive values (default: recommended_engines/1); one
-        engine searches each part with labeling(Options, Vars).  The first
-        solution found wins -- not necessarily the first in labeling order.
+        After Model, the search is split into N parts (default:
+        recommended_engines/1); one engine searches each part with
+        labeling(Options, Vars).  The first solution found wins -- not
+        necessarily the first in labeling order.
 
     findall_split(+Template, +Model, +Vars, +Options, -Solutions)
     findall_split(+Template, +Model, +Vars, +Options, +N, -Solutions)
         All solutions, as findall(Template, (Model, labeling(Options,
-        Vars)), Solutions), with the domain of the first variable split
-        into N parts (default: 4 per engine), searched by a pool of
-        recommended_engines/1 engines.  Solutions are the parts' solutions
-        one part after the other: the same order as sequentially if the
-        first variable is labeled first and upwards (leftmost, up).
+        Vars)), Solutions), with the search split into N parts (default:
+        4 per engine), searched by a pool of recommended_engines/1 engines.
+        Solutions are the parts' solutions one part after the other: the
+        same order as sequentially if the variables are labeled from the
+        left and upwards (leftmost, up).
+
+    Splitting: after Model (propagated), the values of the first variable
+    are cut into N runs of consecutive values.  If it has fewer than N
+    values, the first K variables (K = 2, 3, ...: the smallest K that gives
+    at least N) are labeled instead, from the left and upwards, and their
+    consistent value combinations are cut into N runs; each part tries its
+    combinations one after the other.  So 12-queens with N = 40 is split by
+    the first two queens (about 110 combinations), not into 12 parts.
 */
 
 :- module(clpz_parallel, [labeling_portfolio/3,
@@ -55,11 +63,15 @@ labeling_split(Model, Vars, Options) :-
 
 labeling_split(Model, Vars, Options, N) :-
     split_parts(Model, Vars, N, Parts),
-    Vars = [V|_],
-    maplist(part_goal(Model, Vars, V, Options), Parts, Goals),
+    maplist(part_goal(Model, Vars, Options), Parts, Goals),
     first_solution(Vars, Goals, []).
 
-part_goal(Model, Vars, V, Options, Lo-Hi, (Model, V in Lo..Hi, labeling(Options, Vars))).
+part_goal(Model, Vars, Options, Part, (Model, Restrict, labeling(Options, Vars))) :-
+    part_restriction(Part, Vars, Restrict).
+
+%   part_restriction(+Part, +Vars, -Goal): Goal restricts Vars to the part
+part_restriction(range(Lo, Hi), [V|_], V in Lo..Hi).
+part_restriction(prefixes(Ps), Vars, (member(P, Ps), append(P, _, Vars))).
 
 findall_split(Template, Model, Vars, Options, Solutions) :-
     recommended_engines(E),
@@ -68,39 +80,70 @@ findall_split(Template, Model, Vars, Options, Solutions) :-
 
 findall_split(Template, Model, Vars, Options, N, Solutions) :-
     (   split_parts(Model, Vars, N, Parts)
-    ->  Vars = [V|_],
-        maplist(part_findall(Template, Model, Vars, V, Options), Parts, Goals, Sols),
+    ->  maplist(part_findall(Template, Model, Vars, Options), Parts, Goals, Sols),
         recommended_engines(E),
         concurrent(E, Goals, []),
         append(Sols, Solutions)
     ;   Solutions = []
     ).
 
-part_findall(Template, Model, Vars, V, Options, Lo-Hi,
-             findall(Template, (Model, V in Lo..Hi, labeling(Options, Vars)), S), S).
+part_findall(Template, Model, Vars, Options, Part,
+             findall(Template, (Model, Restrict, labeling(Options, Vars)), S), S) :-
+    part_restriction(Part, Vars, Restrict).
 
 %   split_parts(+Model, +Vars, +N, -Parts): Model in a findall (no bindings,
-%   no constraints stay), the values of the first variable's domain after
-%   propagation, cut into at most N runs of consecutive values Lo-Hi.
-%   Fails if Model fails.
+%   no constraints stay); the values of the first variable's domain after
+%   propagation, cut into at most N runs of consecutive values range(Lo,
+%   Hi); if there are fewer than N values, the consistent value
+%   combinations of the first K variables (the smallest K >= 2 that gives
+%   N, at most all variables), cut into at most N runs prefixes(Ps).
+%   Fails if there is nothing to search (Model fails, or no combination).
 split_parts(Model, Vars, N, Parts) :-
     integer(N),
     N >= 1,
-    findall(Dom, (Model, Vars = [V|_], fd_dom(V, Dom)), [Dom]),
+    findall(Dom-NVars, (Model, Vars = [V|_], fd_dom(V, Dom), length(Vars, NVars)), [Dom-NVars]),
     findall(X, (X in Dom, label([X])), Values),
     length(Values, Len),
     Len > 0,
-    Size is max(1, (Len + N - 1) // N),
-    chunks(Values, Size, Parts).
+    (   ( Len >= N ; NVars =:= 1 )
+    ->  groups(Values, N, Groups),
+        maplist(range_part, Groups, Parts)
+    ;   prefix_combinations(Model, Vars, 2, NVars, N, Ps),
+        Ps = [_|_],
+        groups(Ps, N, Groups),
+        maplist(prefixes_part, Groups, Parts)
+    ).
 
-chunks([], _, []).
-chunks([X|Xs], Size, [X-Hi|Parts]) :-
-    K is Size - 1,
-    take_last(K, X, Xs, Hi, Rest),
-    chunks(Rest, Size, Parts).
+range_part(Group, range(Lo, Hi)) :-
+    Group = [Lo|_],
+    last(Group, Hi).
 
-take_last(0, X, Xs, X, Xs) :- !.
-take_last(_, X, [], X, []) :- !.
-take_last(K, _, [Y|Ys], Hi, Rest) :-
-    K1 is K - 1,
-    take_last(K1, Y, Ys, Hi, Rest).
+prefixes_part(Ps, prefixes(Ps)).
+
+%   the consistent value combinations of the first K variables, as lists,
+%   in labeling order (leftmost, up); K grows until there are N of them
+prefix_combinations(Model, Vars, K, NVars, N, Ps) :-
+    findall(P, (Model, length(P, K), append(P, _, Vars), label(P)), Ps0),
+    length(Ps0, L),
+    (   ( L >= N ; K >= NVars ; L =:= 0 )
+    ->  Ps = Ps0
+    ;   K1 is K + 1,
+        prefix_combinations(Model, Vars, K1, NVars, N, Ps)
+    ).
+
+%   groups(+Xs, +N, -Groups): Xs cut into min(N, |Xs|) runs, in order,
+%   whose lengths differ by at most one (the longer ones first)
+groups(Xs, N, Groups) :-
+    length(Xs, Len),
+    M is min(N, Len),
+    Q is Len // M,
+    R is Len mod M,
+    groups_(Xs, 1, M, Q, R, Groups).
+
+groups_([], _, _, _, _, []) :- !.
+groups_(Xs, I, M, Q, R, [G|Gs]) :-
+    (   I =< R -> Size is Q + 1 ; Size = Q ),
+    length(G, Size),
+    append(G, Rest, Xs),
+    I1 is I + 1,
+    groups_(Rest, I1, M, Q, R, Gs).

@@ -4,13 +4,16 @@
    domain, waits for it, and unifies Result with the(GoalInstance) (first
    solution, a copy), fail, or exception(E).
    engines_run(Goals, Results): the goals in engines running at the same
-   time (a pool of as many domains as cores); Results in the same order.
+   time (a pool of cpu_count domains); Results in the same order.
    engine_run/3, engines_run/3: Options time_limit(Seconds): one domain
    per goal; an engine still running then is stopped, its result is
    time_limit_exceeded.
    OCaml allows 128 domains: where each goal needs its own (time_limit,
    first_solution), more throw resource_error(engines), after stopping
-   and joining those already started; a pool runs with fewer.
+   and joining those already started; a pool runs with fewer.  More
+   engines than cores at once (time_limit, first_solution, engine_create)
+   give a warning, once per process: OCaml's minor GC stops all domains,
+   so they run slower than fewer engines.
    first_solution(X, Goals, Options) (as SWI): the first goal to succeed
    wins, the others are stopped; on_fail(stop|continue),
    on_error(stop|continue), time_limit(Seconds).
@@ -18,8 +21,9 @@
    engine raises Engine_stopped at its next call port (not catchable by
    catch/3).  Long native steps without a call port are not interrupted.
    concurrent(N, Goals, Options), concurrent_maplist/2..4 (as SWI): a pool
-   of N (concurrent_maplist: Domain.recommended_domain_count ()) domains
-   takes the goals one after the other; the first solution of each, its
+   of N (concurrent_maplist: the flag cpu_count, at first the number of
+   cores) domains, but no more than there are free cores, takes the goals
+   one after the other; the first solution of each, its
    bindings copied back.  The first goal that fails or raises an error
    stops the pool.
    engine_create/3,4, engine_next/2, engine_next_reified/2, engine_post/2,3,
@@ -110,12 +114,36 @@ module Lib__engines : sig
   let too_many_domains () =
     raise (PlEXN (pl_Compound2 "error" (pl_compound1 "resource_error" (`Atom "engines")) (`Atom "engines")))
 
+  (* ---- how many domains run ----
+     OCaml 5's minor GC stops all domains: one domain more than cores
+     makes all of them wait for the one that has no core (on 10 cores, 20
+     engines ran slower than 1).  domains_live counts the domains of this
+     library that run (pool workers, supervised engines, async engines). *)
+  let cores () = Domain.recommended_domain_count ()
+  let domains_live = Atomic.make 0
+
+  let spawn_counted (f : unit -> unit) : unit Domain.t =
+    Atomic.incr domains_live;
+    try Domain.spawn (fun () -> Fun.protect ~finally:(fun () -> Atomic.decr domains_live) f)
+    with e -> Atomic.decr domains_live; raise e
+
+  (* n more domains (plus the caller, if it goes on working) than cores: a
+     warning, once per process *)
+  let oversubscription_warned = Atomic.make false
+  let warn_oversubscription ?(caller = false) n =
+    let total = Atomic.get domains_live + n + (if caller then 1 else 0) in
+    if total > cores () && not (Atomic.exchange oversubscription_warned true) then
+      Printf.eprintf "Warning: %d engines%s on %d cores: more engines than cores run slower, \
+                      each waits for the others at every garbage collection\n%!"
+        (total - (if caller then 1 else 0)) (if caller then " and the caller" else "") (cores ())
+
   (* spawn a domain for each function; if OCaml has no domain left (128 at
      most), stop the ones already started (stop ()), wait for them and
      throw resource_error(engines): none may outlive the count in engines_running *)
   let spawn_all ~stop (fs : (unit -> unit) list) : unit Domain.t list =
     let started = ref [] in
-    (try List.iter fs ~f:(fun f -> started := Domain.spawn f :: !started)
+    warn_oversubscription (List.length fs);
+    (try List.iter fs ~f:(fun f -> started := spawn_counted f :: !started)
      with Stdlib.Failure _ ->
        stop ();
        List.iter !started ~f:(fun d -> try Domain.join d with _ -> ());
@@ -240,15 +268,19 @@ module Lib__engines : sig
   (* run the prepared goals with `workers' domains, each taking the next
      goal until none is left.  The first goal that fails or raises an
      error stops the pool: no new goals start, the running ones are
-     stopped.  Returns the outcomes (None: not run). *)
-  let pool_size () = Domain.recommended_domain_count ()
+     stopped.  Returns the outcomes (None: not run).
+     The default number of workers is the flag cpu_count (at first the
+     number of cores).  A pool never has more workers than there are cores
+     without a domain of this library running: more would only be slower,
+     and the results do not depend on it. *)
+  let pool_size () = max 1 !plFlag__cpu_count
 
   let run_pool ?(stop_on_failure = true) sm ~workers (goals : plTerm array) : outcome option array =
     let n = Array.length goals in
     let mh = minor_heap_words () in
     let results : outcome option array = Array.make n None in
     let next = Atomic.make 0 and abort = Atomic.make false in
-    let workers = max 1 (min workers n) in
+    let workers = max 1 (min (min workers n) (cores () - Atomic.get domains_live)) in
     (* one engine per worker, for all the goals it takes: each goal is
        copied into it by the worker itself (the calling domain only waits;
        no in-place marks while engines run, so reading its terms from
@@ -278,7 +310,7 @@ module Lib__engines : sig
       Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
         (* fewer workers if OCaml has fewer domains left; none at all: error *)
         let ds = ref [] in
-        (try for w = 0 to workers - 1 do ds := Domain.spawn (worker w) :: !ds done
+        (try for w = 0 to workers - 1 do ds := spawn_counted (worker w) :: !ds done
          with Stdlib.Failure _ -> if !ds = [] then too_many_domains ());
         List.iter !ds ~f:(fun d -> try Domain.join d with _ -> ()))
     end;
@@ -391,8 +423,9 @@ module Lib__engines : sig
   SemidetPred_4(concurrent_maplist,g,l1,l2,l3)
     concurrent_maplist ~me ctx alt g [l1; l2; l3];;
 
-  (* recommended_engines(N): how many engines can run in parallel, as
-     OCaml's Domain.recommended_domain_count () (the number of cores) *)
+  (* recommended_engines(N): how many engines run at once by default: the
+     flag cpu_count (at first the number of cores, as OCaml's
+     Domain.recommended_domain_count ()) *)
   SemidetPred_1(recommended_engines,n)
     pl_unify n (`Int (Z.of_int (pool_size ()))) ctx alt;;
 
@@ -514,7 +547,8 @@ module Lib__engines : sig
       | _ -> assert false in
     Hashtbl.replace ae_registry ae.ae_id ae;
     Atomic.incr engines_running;
-    (try ae.ae_dom <- Some (Domain.spawn (ae_run ae ctx.source_module ~mh:(minor_heap_words ()) g))
+    warn_oversubscription ~caller:true 1;
+    (try ae.ae_dom <- Some (spawn_counted (ae_run ae ctx.source_module ~mh:(minor_heap_words ()) g))
      with Stdlib.Failure _ ->              (* OCaml's limit of domains (128) *)
        Atomic.decr engines_running;
        Hashtbl.remove ae_registry ae.ae_id;

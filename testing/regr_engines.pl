@@ -184,3 +184,15 @@ re_look(_).
    \+ ( between(1, 3000, I), number_codes(I, Cs), atom_codes(A0, Cs), atom_concat(re_newp_, A0, F),
         H =.. [F], assertz(H), fail ),
    engine_next_reified(E, R), engine_destroy(E), R == the(x).
+% flag cpu_count (2026-12-18): the default number of engines
+re_inc(X, Y) :- Y is X + 1.
+:- current_prolog_flag(cpu_count, C), integer(C), C >= 1, recommended_engines(C).
+:- current_prolog_flag(cpu_count, C),
+   set_prolog_flag(cpu_count, 1), recommended_engines(R),
+   concurrent_maplist(re_inc, [1,2,3], Ys),
+   set_prolog_flag(cpu_count, C), R == 1, Ys == [2,3,4].
+:- catch(set_prolog_flag(cpu_count, 0), error(domain_error(flag_value, _), _), true).
+:- catch(set_prolog_flag(cpu_count, x), error(domain_error(flag_value, _), _), true).
+% a pool of more workers than cores: same results
+:- numlist(1, 50, L), findall(re_inc(X, _), member(X, L), Gs), concurrent(100, Gs, []),
+   findall(Y, member(re_inc(_, Y), Gs), Ys), numlist(2, 51, Ys).
