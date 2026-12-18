@@ -28,6 +28,14 @@
         same order as sequentially if the variables are labeled from the
         left and upwards (leftmost, up).
 
+    countall_split(+Model, +Vars, +Options, -Count)
+    countall_split(+Model, +Vars, +Options, +N, -Count)
+        The number of solutions, as countall((Model, labeling(Options,
+        Vars)), Count), split as findall_split: each part counts in its
+        engine and returns only its count.  Far cheaper than counting a
+        findall_split list when there are many solutions: no list is
+        built, and nothing but a number is copied back.
+
     Splitting: after Model (propagated), the values of the first variable
     are cut into N runs of consecutive values.  If it has fewer than N
     values, the first K variables (K = 2, 3, ...: the smallest K that gives
@@ -39,17 +47,21 @@
 
 :- module(clpz_parallel, [labeling_portfolio/3,
                           labeling_split/3, labeling_split/4,
-                          findall_split/5, findall_split/6]).
+                          findall_split/5, findall_split/6,
+                          countall_split/4, countall_split/5]).
 
 :- use_module(library(clpz)).
 :- use_module(library(engines)).
 :- use_module(library(lists)).
+:- use_module(library(answer_sequences)).   % countall/2
 
 :- meta_predicate(labeling_portfolio(0, ?, +)).
 :- meta_predicate(labeling_split(0, ?, +)).
 :- meta_predicate(labeling_split(0, ?, +, +)).
 :- meta_predicate(findall_split(?, 0, ?, +, -)).
 :- meta_predicate(findall_split(?, 0, ?, +, +, -)).
+:- meta_predicate(countall_split(0, ?, +, -)).
+:- meta_predicate(countall_split(0, ?, +, +, -)).
 
 labeling_portfolio(Model, Vars, OptionLists) :-
     maplist(portfolio_goal(Model, Vars), OptionLists, Goals),
@@ -90,6 +102,29 @@ findall_split(Template, Model, Vars, Options, N, Solutions) :-
 part_findall(Template, Model, Vars, Options, Part,
              findall(Template, (Model, Restrict, labeling(Options, Vars)), S), S) :-
     part_restriction(Part, Vars, Restrict).
+
+countall_split(Model, Vars, Options, Count) :-
+    recommended_engines(E),
+    N is 4*E,
+    countall_split(Model, Vars, Options, N, Count).
+
+countall_split(Model, Vars, Options, N, Count) :-
+    (   split_parts(Model, Vars, N, Parts)
+    ->  maplist(part_countall(Model, Vars, Options), Parts, Goals, Counts),
+        recommended_engines(E),
+        concurrent(E, Goals, []),
+        sum_counts(Counts, 0, Count)
+    ;   Count = 0
+    ).
+
+part_countall(Model, Vars, Options, Part,
+              countall((Model, Restrict, labeling(Options, Vars)), K), K) :-
+    part_restriction(Part, Vars, Restrict).
+
+sum_counts([], S, S).
+sum_counts([K|Ks], S0, S) :-
+    S1 is S0 + K,
+    sum_counts(Ks, S1, S).
 
 %   split_parts(+Model, +Vars, +N, -Parts): Model in a findall (no bindings,
 %   no constraints stay); the values of the first variable's domain after

@@ -25,3 +25,9 @@ rcp_valid(N, Qs) :- \+ \+ (rcp_queens(N, Qs), label(Qs)).
 :- labeling_split(rcp_queens(5, Q), Q, [], 8), rcp_valid(5, Q).
 :- clpz_parallel:groups([1,2,3,4,5,6,7], 3, G), G == [[1,2,3],[4,5],[6,7]].
 :- clpz_parallel:groups([1,2], 5, G), G == [[1],[2]].
+% countall_split (2026-12-18): the number of solutions, only counts copied back
+:- countall_split(rcp_queens(8, Q), Q, [], N), N == 92.
+:- countall_split(rcp_queens(9, Q), Q, [], 40, N), N == 352.
+:- countall_split(rcp_queens(6, Q), Q, [enum], 40, N), N == 4.
+:- countall_split(rcp_queens(3, Q), Q, [], N), N == 0.
+:- countall_split(X in 1..5, [X], [], 3, N), N == 5.
