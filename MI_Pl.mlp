@@ -3305,6 +3305,19 @@ and run_items items cc alt =
   | []          -> cc alt
   | run :: rest -> alt |> run (fun alt -> alt |> run_items rest cc)
 
+(* flushing cc: cc after a wakeup point (flush_wakeups).  Flushing twice in
+   a row is flushing once, so a cc that already is such a wrapper is
+   returned as it is: in a recursion through meta-calls (call/1, a body
+   goal compiled before its predicate existed, ...) each level would
+   otherwise wrap the continuation once more -- memory growing with the
+   depth of a tail recursion (lp :- call(lp): 47 MB per 1.5 million
+   calls).  The test: the code pointer of the closure (field 0). *)
+let flush_wrapper_code : Obj.t ref = ref (Obj.repr 0)
+let [@inline never] flushing (cc : pl_alt -> unit) : pl_alt -> unit =
+  if Obj.field (Obj.repr cc) 0 == !flush_wrapper_code then cc
+  else (fun alt -> flush_wakeups cc alt)
+let () = flush_wrapper_code := Obj.field (Obj.repr (flushing (fun _ -> ()))) 0
+
 (* PL_STEP(k,alt): a step boundary inside a NATIVE nondeterministic built-in, i.e.
    where the Prolog definition of the predicate makes its recursive call (and
    the engine would flush there).  A built-in that binds and then searches on by
@@ -3561,7 +3574,7 @@ let prepare_icode_for_execution =
           its (head-)unifications deferred, before proceeding -- SICStus $wakeup,
           checked at the proceed so a terminal =/2 inside \+ / -> wakes in time. *)
        fun ctx cc alt -> if   not counted || call_port alt.eng ((ctx:pl_context).depth + 1)
-                         then base ctx (fun alt -> alt |> flush_wakeups cc) alt
+                         then base ctx (flushing cc) alt
                          else plFail alt in
   loop;;
 
@@ -9549,7 +9562,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                so a tail-recursive predicate (e.g. app/3) allocates nothing extra. *)
             if   tail
             then base
-            else fun env ctx cc alt -> base env ctx (fun alt -> alt |> flush_wakeups cc) alt in
+            else fun env ctx cc alt -> base env ctx (flushing cc) alt in
      let body_compiled = loop ~tail:true icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
