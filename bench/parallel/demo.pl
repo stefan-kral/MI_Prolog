@@ -13,7 +13,7 @@
     checks that the parallel results equal the sequential ones ("ok").
     The worker counts tried are 1, 2, 4, ..., up to C, the default number
     of engines (recommended_engines/1, the flag cpu_count: at first the
-    number of cores) and C itself; for labeling_split (part 3), which
+    number of performance cores, else of cores) and C itself; for labeling_split (part 3), which
     starts one engine per part, also 2*C (with a warning): more domains
     than cores slow OCaml 5 down (a minor collection waits for every
     domain, also one the OS has descheduled).  A pool (concurrent/3,
@@ -23,8 +23,9 @@
       - MI_MINOR_HEAP_WORDS=4194304 ./MI_Pl.opt ...   (engines get at least
         1M words of minor heap; more can scale better, see the doc
         Multicore_Bestandsaufnahme, "Minor-Heap")
-      - ?- set_prolog_flag(cpu_count, 8), demo.   (fewer engines by
-        default, e.g. only the performance cores)
+      - ?- set_prolog_flag(cpu_count, 10), demo.   (more engines by
+        default, e.g. also the efficiency cores of a Mac with 8 performance
+        and 2 efficiency cores)
       - jitted: the demos call jit_all/0 first if JIT is available
         (engines cannot compile while they run, so it happens up front).
 */

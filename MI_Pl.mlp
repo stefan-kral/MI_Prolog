@@ -1312,9 +1312,49 @@ let plFlag__unknown       = ref UNK_Error;;
    by the generated code, so each setting gets its own plugin). *)
 type jit_flag = JF_bool of bool ref | JF_int of int ref;;
 (* cpu_count (as SWI): how many engines library(engines) runs at once by
-   default (concurrent_maplist/2..4, engines_run/2, library(clpz_parallel));
-   at first the number of cores (Domain.recommended_domain_count ()) *)
-let plFlag__cpu_count = ref (Domain.recommended_domain_count ())
+   default (concurrent_maplist/2..4, engines_run/2, library(clpz_parallel)).
+   At first the number of performance cores where the OS tells it, else the
+   number of cores (Domain.recommended_domain_count ()): OCaml 5's minor GC
+   stops all domains, so an engine on a slower efficiency core holds up all
+   others (10-core Mac, 8 performance cores: 8 engines 6.7x, 10 4.7x).
+   - macOS on Apple Silicon: hw.perflevel0.physicalcpu (C: mi__perf_cores)
+   - Linux on Intel CPUs with P- and E-cores: the CPUs listed in
+     /sys/devices/cpu_core/cpus (e.g. "0-15", "0-7,16-17")
+   Only a number below the core count is taken. *)
+external mi__perf_cores : unit -> int = "mi__perf_cores" [@@noalloc]
+
+(* the number of CPUs in a Linux CPU list ("0-15", "0-3,8,10-11");
+   None if it does not parse *)
+let count_cpu_list (s : string) : int option =
+  try
+    let n = Stdlib.List.fold_left (fun acc part ->
+              match Stdlib.String.split_on_char '-' (Stdlib.String.trim part) with
+              | [""]   -> acc
+              | [a]    -> ignore (int_of_string a); acc + 1
+              | [a; b] -> let a = int_of_string a and b = int_of_string b in
+                          if b < a then raise Exit else acc + b - a + 1
+              | _      -> raise Exit)
+              0 (Stdlib.String.split_on_char ',' s) in
+    if n > 0 then Some n else None
+  with _ -> None
+
+let linux_perf_cores () : int option =
+  match Stdlib.open_in_bin "/sys/devices/cpu_core/cpus" with
+  | exception _ -> None
+  | ic -> let l = (try Some (Stdlib.input_line ic) with _ -> None) in
+          Stdlib.close_in_noerr ic;
+          Stdlib.Option.bind l count_cpu_list
+
+let default_cpu_count () =
+  let cores = Domain.recommended_domain_count () in
+  let perf = match mi__perf_cores () with
+             | n when n > 0 -> Some n
+             | _ -> linux_perf_cores () in
+  match perf with
+  | Some p when p >= 1 && p < cores -> p
+  | _ -> cores
+
+let plFlag__cpu_count = ref (default_cpu_count ())
 let plFlag__jit_big_head     = ref 40    (* head args with more nodes: unify_sync on the whole term *)
 let plFlag__jit_fact_table   = ref 32    (* at least this many ground facts, nothing else: one table (0: never) *)
 let plFlag__jit_inline_arith = ref true  (* is/2, </2, ...: Z.t fast path + evaluator functions *)

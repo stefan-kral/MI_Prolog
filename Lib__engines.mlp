@@ -22,7 +22,7 @@
    catch/3).  Long native steps without a call port are not interrupted.
    concurrent(N, Goals, Options), concurrent_maplist/2..4 (as SWI): a pool
    of N (concurrent_maplist: the flag cpu_count, at first the number of
-   cores) domains, but no more than there are free cores, takes the goals
+   performance cores, see MI_Pl.mlp) domains, but no more than there are free cores, takes the goals
    one after the other; the first solution of each, its
    bindings copied back.  The first goal that fails or raises an error
    stops the pool.
@@ -272,7 +272,7 @@ module Lib__engines : sig
      error stops the pool: no new goals start, the running ones are
      stopped.  Returns the outcomes (None: not run).
      The default number of workers is the flag cpu_count (at first the
-     number of cores).  A pool never has more workers than there are cores
+     number of performance cores where the OS tells it, else of cores).  A pool never has more workers than there are cores
      without a domain of this library running: more would only be slower,
      and the results do not depend on it. *)
   let pool_size () = max 1 !plFlag__cpu_count
@@ -374,7 +374,7 @@ module Lib__engines : sig
     concurrent_goals ~me ctx alt ~workers (getList_of_plList ~me goals);;
 
   (* concurrent_maplist(G, L1, ...) (as SWI): maplist with the calls run in
-     a pool of Domain.recommended_domain_count () domains.  The lists must
+     a pool of cpu_count domains.  The lists must
      have the same length (they are not enumerated). *)
   (* the elements of a list argument of concurrent_maplist: a proper list,
      or a partial one (ending in a variable), as maplist/N allows for its
@@ -426,8 +426,8 @@ module Lib__engines : sig
     concurrent_maplist ~me ctx alt g [l1; l2; l3];;
 
   (* recommended_engines(N): how many engines run at once by default: the
-     flag cpu_count (at first the number of cores, as OCaml's
-     Domain.recommended_domain_count ()) *)
+     flag cpu_count (at first the number of performance cores where the OS
+     tells it, else of cores: Domain.recommended_domain_count ()) *)
   SemidetPred_1(recommended_engines,n)
     pl_unify n (`Int (Z.of_int (pool_size ()))) ctx alt;;
 

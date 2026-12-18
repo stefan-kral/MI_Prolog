@@ -185,3 +185,22 @@ CAMLprim value mi__young_bounds(value unit) {
   return r;
 }
 #endif
+
+// mi__perf_cores (): the number of performance cores where the OS tells
+// it (macOS on Apple Silicon: hw.perflevel0.physicalcpu), else -1.  Used
+// for the default of the flag cpu_count: OCaml 5's minor GC stops all
+// domains, so engines on the slower efficiency cores hold up the others.
+#if defined(__APPLE__)
+#include <sys/types.h>
+#include <sys/sysctl.h>
+#endif
+CAMLprim value mi__perf_cores(value unit) {
+  (void)unit;
+#if defined(__APPLE__)
+  int n = 0;
+  size_t len = sizeof n;
+  if (sysctlbyname("hw.perflevel0.physicalcpu", &n, &len, NULL, 0) == 0 && n > 0)
+    return Val_int(n);
+#endif
+  return Val_int(-1);
+}
