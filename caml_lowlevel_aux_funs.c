@@ -138,3 +138,50 @@ CAMLprim value mi__terminal_width(value unit) {
 }
 
 //
+
+
+//////////////////////////////////////////////////////////////////////////////
+// OCaml 5 deletion barrier for undoing a variable binding (see var_reset in
+// MI_Pl.mlp): darken the old binding as caml_modify would.  OCaml checks
+// first that neither the variable block nor the old value is in this
+// domain's minor heap, using the bounds from mi__young_bounds.
+//////////////////////////////////////////////////////////////////////////////
+
+#define CAML_INTERNALS
+#include "caml/version.h"
+#if OCAML_VERSION_MAJOR >= 5
+#include "caml/address_class.h"
+#include "caml/domain_state.h"
+#include "caml/major_gc.h"
+
+CAMLprim value mi__darken(value old) {
+  if (Is_block(old) && !Is_young(old)) caml_darken(Caml_state, old, 0);
+  return Val_unit;
+}
+
+// this domain's minor heap as two OCaml ints whose tagged representation
+// is start+1 and end+1: a block p is young iff start+1 < p < end+1
+// (compared as ints).  Changes when the minor heap is resized.
+CAMLprim value mi__young_bounds(value unit) {
+  value r = caml_alloc_tuple(2);
+  Field(r,0) = Val_long(((uintnat)Caml_state->young_start) >> 1);
+  Field(r,1) = Val_long(((uintnat)Caml_state->young_end) >> 1);
+  return r;
+}
+#else
+// OCaml 4: one minor heap; caml_modify darkens only while marking
+#include "caml/address_class.h"
+#include "caml/major_gc.h"
+
+CAMLprim value mi__darken(value old) {
+  if (Is_block(old) && !Is_young(old) && caml_gc_phase == Phase_mark) caml_darken(old, NULL);
+  return Val_unit;
+}
+
+CAMLprim value mi__young_bounds(value unit) {
+  value r = caml_alloc_tuple(2);
+  Field(r,0) = Val_long(((uintnat)Caml_state->young_start) >> 1);
+  Field(r,1) = Val_long(((uintnat)Caml_state->young_end) >> 1);
+  return r;
+}
+#endif
