@@ -206,3 +206,14 @@ re_take(C, N, Is) :- findall(I, (repeat, shared_counter_next(C, I), (I >= N -> !
    shared_counter_destroy(C),
    append([I1, I2, I3], All), sort(All, S), length(All, 300), numlist(0, 299, S).
 :- catch(shared_counter_next(foo, _), error(type_error(shared_counter, foo), _), true).
+% shared_counter_add/2, shared_counter_value/2; concurrent/3 option monitor(Goal, Seconds)
+:- shared_counter_create(C), shared_counter_add(C, 5), shared_counter_add(C, -2),
+   shared_counter_value(C, V), shared_counter_next(C, I), shared_counter_value(C, V2),
+   shared_counter_destroy(C), V == 3, I == 3, V2 == 4.
+re_spin(C, 0) :- !, shared_counter_add(C, 1).
+re_spin(C, N) :- N1 is N - 1, re_spin(C, N1).
+re_seen(C, S) :- shared_counter_value(C, V), shared_counter_add(S, V).
+:- shared_counter_create(C), shared_counter_create(S),
+   concurrent(2, [re_spin(C, 2000000), re_spin(C, 2000000)], [monitor(re_seen(C, S), 0.001)]),
+   shared_counter_value(C, V), shared_counter_value(S, Seen),
+   shared_counter_destroy(C), shared_counter_destroy(S), V == 2, integer(Seen).

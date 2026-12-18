@@ -277,7 +277,7 @@ module Lib__engines : sig
      and the results do not depend on it. *)
   let pool_size () = max 1 !plFlag__cpu_count
 
-  let run_pool ?(stop_on_failure = true) sm ~workers (goals : plTerm array) : outcome option array =
+  let run_pool ?(stop_on_failure = true) ?monitor sm ~workers (goals : plTerm array) : outcome option array =
     let n = Array.length goals in
     let mh = minor_heap_words () in
     let results : outcome option array = Array.make n None in
@@ -289,7 +289,9 @@ module Lib__engines : sig
        several domains is safe) *)
     let engs = Array.init workers ~f:(fun _ -> new_engine ()) in
     let stop_all () = Array.iter engs ~f:stop_engine in
+    let finished = Atomic.make 0 in
     let worker w () =
+      Fun.protect ~finally:(fun () -> Atomic.incr finished) @@ fun () ->
       let eng = engs.(w) in
       setup_domain ~mh eng;
       let rec loop () =
@@ -314,6 +316,18 @@ module Lib__engines : sig
         let ds = ref [] in
         (try for w = 0 to workers - 1 do ds := spawn_counted (worker w) :: !ds done
          with Stdlib.Failure _ -> if !ds = [] then too_many_domains ());
+        (* monitor (interval, f): f () every interval seconds while the
+           workers run (in the calling domain) *)
+        (match monitor with
+         | None -> ()
+         | Some (iv, f) ->
+            let started = List.length !ds in
+            let next_t = ref (Unix.gettimeofday () +. iv) in
+            while Atomic.get finished < started do
+              Unix.sleepf (Float.min 0.01 iv);
+              if Unix.gettimeofday () >= !next_t then begin
+                f (); next_t := Unix.gettimeofday () +. iv end
+            done);
         List.iter !ds ~f:(fun d -> try Domain.join d with _ -> ()))
     end;
     results
@@ -345,8 +359,8 @@ module Lib__engines : sig
   (* run goals (terms of the calling engine) in the pool; then, if all
      succeeded, unify each goal with (a copy of) its instance; if one failed,
      fail; if one raised an error, throw it (the first, by position) *)
-  let concurrent_goals ~me ctx alt ~workers (goals : plTerm list) =
-    let rs = run_pool ctx.source_module ~workers (Array.of_list (List.map goals ~f:pl_deref)) in
+  let concurrent_goals ?monitor ~me ctx alt ~workers (goals : plTerm list) =
+    let rs = run_pool ?monitor ctx.source_module ~workers (Array.of_list (List.map goals ~f:pl_deref)) in
     let eng = alt.eng in
     let first_bad = Array.fold_left rs ~init:None ~f:(fun acc r ->
                       match acc, r with
@@ -366,12 +380,30 @@ module Lib__engines : sig
   (* concurrent(N, Goals, Options) (as SWI): the goals of the list run in N
      domains (engines); succeeds if all succeed, with their bindings (of
      the first solution of each); fails if one fails; throws the error of
-     one that raises an error.  Options are ignored. *)
-  SemidetPred_3(concurrent,n,goals,_options)
+     one that raises an error.
+     Option (MI): monitor(Goal, Seconds): while the goals run, the caller
+     calls \+ \+ Goal every Seconds (e.g. to print the progress read from
+     shared counters); its failure or errors are ignored.  Other options
+     are ignored. *)
+  let monitor_of_options ~me ctx alt options =
+    List.fold_left (getList_of_plList ~me options) ~init:None ~f:(fun acc o ->
+      match pl_deref o with
+      | `Compound2("monitor", g, t) ->
+         let secs = match pl_deref t with
+           | `Int i   -> Z.to_float i
+           | `Float f -> f
+           | t        -> plThrow__error__type_error ~me (`Atom "number") t in
+         if secs <= 0.0 then plThrow__error__domain_error ~me (`Atom "positive_number") t;
+         let goal = pl_compound1 "\\+" (pl_compound1 "\\+" (pl_deref g)) in
+         Some (secs, fun () -> ignore (pl_run_goal goal ctx alt))
+      | _ -> acc)
+
+  SemidetPred_3(concurrent,n,goals,options)
     let workers = match pl_deref n with
       | `Int i when Z.fits_int i && Z.to_int i > 0 -> Z.to_int i
       | t -> plThrow__error__type_error ~me (`Atom "positive_integer") t in
-    concurrent_goals ~me ctx alt ~workers (getList_of_plList ~me goals);;
+    let monitor = monitor_of_options ~me ctx alt options in
+    concurrent_goals ?monitor ~me ctx alt ~workers (getList_of_plList ~me goals);;
 
   (* concurrent_maplist(G, L1, ...) (as SWI): maplist with the calls run in
      a pool of cpu_count domains.  The lists must
@@ -650,7 +682,8 @@ module Lib__engines : sig
      goal given to an engine) names the same counter.
      shared_counter_next(C, I): I is the counter's value, which is then
      increased by one, atomically -- no two calls get the same I.
-     shared_counter_destroy(C) removes it.  E.g. engines taking the next
+     shared_counter_add(C, N) adds N to it, shared_counter_value(C, V)
+     reads it.  shared_counter_destroy(C) removes it.  E.g. engines taking the next
      piece of work: shared_counter_next(C, I), I < N, ... piece I ...    *)
 
   let counters : (int, int Atomic.t) Hashtbl.t = Hashtbl.create 8
@@ -680,6 +713,20 @@ module Lib__engines : sig
   SemidetPred_2(shared_counter_next,c,i)
     let a = get_counter ~me c in
     pl_unify i (`Int (Z.of_int (Atomic.fetch_and_add a 1))) ctx alt;;
+
+  (* shared_counter_add(C, N): add N to the counter (atomically) *)
+  SemidetPred_2(shared_counter_add,c,n)
+    let a = get_counter ~me c in
+    (match pl_deref n with
+     | `Int z when Z.fits_int z -> ignore (Atomic.fetch_and_add a (Z.to_int z))
+     | `Int z when Z.sign z > 0 -> plThrow__error__representation_error__max_integer ~me
+     | `Int _ -> plThrow__error__representation_error__min_integer ~me
+     | t -> plThrow__error__type_error ~me (`Atom "integer") t);
+    true;;
+
+  (* shared_counter_value(C, V): its value now *)
+  SemidetPred_2(shared_counter_value,c,v)
+    pl_unify v (`Int (Z.of_int (Atomic.get (get_counter ~me c)))) ctx alt;;
 
   SemidetPred_1(shared_counter_destroy,c)
     ignore (get_counter ~me c);

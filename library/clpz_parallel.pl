@@ -30,6 +30,7 @@
 
     countall_split(+Model, +Vars, +Options, -Count)
     countall_split(+Model, +Vars, +Options, +N, -Count)
+    countall_split(+Model, +Vars, +Options, +N, -Count, +SplitOptions)
         The number of solutions, as countall((Model, labeling(Options,
         Vars)), Count).  The search is cut into at least N pieces (default:
         32 per engine): the values of the first variable, or the value
@@ -38,8 +39,11 @@
         next piece not yet taken (a shared counter, library(engines)),
         counts its solutions, and takes the next, until none is left.  So
         the work spreads by itself however uneven the pieces are, and the
-        model is built once per engine, not once per piece.  Only the
-        counts are copied back.
+        model is built once per engine, not once per piece.  After each
+        piece, the engine adds its count to a shared sum (one atomic add
+        per piece).  SplitOptions: progress(Seconds) (progress(true): 1 s)
+        prints the count so far and the pieces done to user_error every
+        Seconds while the engines run.
 
     Splitting: after Model (propagated), the values of the first variable
     are cut into N runs of consecutive values.  If it has fewer than N
@@ -53,7 +57,7 @@
 :- module(clpz_parallel, [labeling_portfolio/3,
                           labeling_split/3, labeling_split/4,
                           findall_split/5, findall_split/6,
-                          countall_split/4, countall_split/5]).
+                          countall_split/4, countall_split/5, countall_split/6]).
 
 :- use_module(library(clpz)).
 :- use_module(library(engines)).
@@ -67,6 +71,7 @@
 :- meta_predicate(findall_split(?, 0, ?, +, +, -)).
 :- meta_predicate(countall_split(0, ?, +, -)).
 :- meta_predicate(countall_split(0, ?, +, +, -)).
+:- meta_predicate(countall_split(0, ?, +, +, -, +)).
 
 labeling_portfolio(Model, Vars, OptionLists) :-
     maplist(portfolio_goal(Model, Vars), OptionLists, Goals),
@@ -111,46 +116,82 @@ part_findall(Template, Model, Vars, Options, Part,
 countall_split(Model, Vars, Options, Count) :-
     recommended_engines(E),
     N is 32*E,
-    countall_split(Model, Vars, Options, N, Count).
+    countall_split(Model, Vars, Options, N, Count, []).
 
 countall_split(Model, Vars, Options, N, Count) :-
+    countall_split(Model, Vars, Options, N, Count, []).
+
+countall_split(Model, Vars, Options, N, Count, SplitOptions) :-
     (   split_pieces(Model, Vars, N, Pieces)
     ->  length(Pieces, NP),
         Table =.. [pieces|Pieces],
         recommended_engines(E0),
         E is min(E0, NP),
         setup_call_cleanup(
-            shared_counter_create(C),
+            ( shared_counter_create(Next),
+              shared_counter_create(Sum),
+              shared_counter_create(Done) ),
             ( length(Goals, E),
-              maplist(worker_countall(Model, Vars, Options, C, NP, Table), Goals, Counts),
-              concurrent(E, Goals, []) ),
-            shared_counter_destroy(C)),
-        sum_counts(Counts, 0, Count)
+              maplist(worker_countall(w(Model, Vars, Options, Next, NP, Table, Sum, Done)), Goals),
+              progress_options(SplitOptions, Sum, Done, NP, ConcOptions),
+              concurrent(E, Goals, ConcOptions),
+              shared_counter_value(Sum, Count),
+              progress_final(SplitOptions, Count, NP) ),
+            ( shared_counter_destroy(Next),
+              shared_counter_destroy(Sum),
+              shared_counter_destroy(Done) ))
     ;   Count = 0
     ).
 
-%   one engine: Model once, then piece after piece (take_piece/4
-%   backtracks into the next one), counting all solutions
-worker_countall(Model, Vars, Options, C, NP, Table, Goal, K) :-
-    copy_term(Model-Vars, M1-V1),
-    Goal = countall((M1, take_piece(C, NP, Table, P), append(P, _, V1),
-                     labeling(Options, V1)), K).
+%   one engine: Model once, then piece after piece: count its solutions,
+%   add them to Sum and 1 to Done (one atomic add each per piece)
+%   (the arguments packed in w/8: maplist/2 takes closures of at most 7)
+worker_countall(w(Model, Vars, Options, Next, NP, Table, Sum, Done),
+                (M1, count_pieces(Next, NP, Table, V1, Options, Sum, Done))) :-
+    copy_term(Model-Vars, M1-V1).
 
-%   take_piece(+C, +NP, +Table, -P): the next piece not taken by any
-%   engine, on backtracking the one after; fails when none is left
-take_piece(C, NP, Table, P) :-
+count_pieces(Next, NP, Table, Vars, Options, Sum, Done) :-
     repeat,
-    shared_counter_next(C, I),
+    shared_counter_next(Next, I),
     (   I >= NP
-    ->  !, fail
+    ->  !
     ;   I1 is I + 1,
-        arg(I1, Table, P)
+        arg(I1, Table, P),
+        countall((append(P, _, Vars), labeling(Options, Vars)), K),
+        shared_counter_add(Sum, K),
+        shared_counter_add(Done, 1),
+        fail
     ).
 
-sum_counts([], S, S).
-sum_counts([K|Ks], S0, S) :-
-    S1 is S0 + K,
-    sum_counts(Ks, S1, S).
+%   progress(Seconds) (or progress(true): every second): the caller prints
+%   the count so far and the pieces done to user_error while the engines
+%   run, and the result at the end
+progress_options(Opts, Sum, Done, NP, [monitor(progress_report(Sum, Done, NP, T0), S)]) :-
+    progress_interval(Opts, S),
+    !,
+    statistics(walltime, [T0|_]).
+progress_options(_, _, _, _, []).
+
+progress_interval(Opts, S) :-
+    memberchk(progress(P), Opts),
+    (   P == true -> S = 1
+    ;   number(P), P > 0 -> S = P
+    ).
+
+progress_report(Sum, Done, NP, T0) :-
+    shared_counter_value(Sum, K),
+    shared_counter_value(Done, D),
+    statistics(walltime, [T|_]),
+    Secs is (T - T0) / 1000,
+    format(user_error, "% countall_split: ~w solutions, ~w/~w pieces, ~1f s~n", [K, D, NP, Secs]),
+    flush_output(user_error).
+
+progress_final(Opts, Count, NP) :-
+    (   progress_interval(Opts, _)
+    ->  format(user_error, "% countall_split: ~w solutions, ~w/~w pieces, done~n", [Count, NP, NP]),
+        flush_output(user_error)
+    ;   true
+    ).
 
 %   split_pieces(+Model, +Vars, +N, -Pieces): at least N pieces if there
 %   are, as prefixes (lists of values) of Vars: [X] for each value X of the
