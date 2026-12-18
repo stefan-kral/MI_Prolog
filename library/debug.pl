@@ -43,10 +43,25 @@ $-(G_0) :-
 %
 %  Provide a _trace_ for calls of Goal.
 
+% $(G_0) :-
+%    portray_clause(call:G_0),
+%    $-G_0,
+%    portray_clause(exit:G_0).
+
 $(G_0) :-
-   portray_clause(call:G_0),
-   $-G_0,
+   (  portray_clause(call:G_0)
+   ;  portray_clause(fail:G_0), fail
+   ),
+   catch(setup_call_cleanup(true, G_0, Det = true),
+         Ex,
+         ( portray_clause(exception:Ex:G_0), throw(Ex) )),
+   (  Det == true
+   -> !
+   ;  true
+   ;  portray_clause(redo:G_0), fail
+   ),
    portray_clause(exit:G_0).
+
 
 %% *(Goal)
 %
