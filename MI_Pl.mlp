@@ -15439,6 +15439,31 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            assert fails (e.g. the clause tries to redefine a builtin), the
            predicate must NOT be left in maybe_recompile -- recompiling it later
            would find no interpreted clauses and raise get_option(None). *)
+        (* the first clause, in module user, of a predicate that a library
+           (or another module) exports: often a mistake, e.g. a stray '.'
+           that turns a goal into a clause.  Module files define private
+           helpers of any name on purpose: no warning there; nor for hooks. *)
+        if sm.name = "user" && not (PlTermHashtbl.mem maybe_recompile m_f_a)
+           && not (String.starts_with ~prefix:"$" f)
+           && not (List.mem (f,a) ~set:[("goal_expansion",5); ("goal_expansion",2); ("term_expansion",2);
+                                        ("term_expansion",4); ("portray",1); ("verify_attributes",3);
+                                        ("attribute_goals",3); ("attr_unify_hook",2); ("message_hook",3)])
+        then begin
+          let exporters = Modules.all () |> List.filter_map ~f:(fun (m:pl_module) ->
+              if m == sm || m.name = "user" || m.name = "prolog"
+                 || String.starts_with ~prefix:"$" m.name || m.source = Mentioned then None
+              else
+                let exp = match m.export_set with
+                  | `None     -> false
+                  | `All      -> PredIndHashtbl.mem m.preds.r_w (f,a)
+                  | `Some tbl -> PredIndHashtbl.mem tbl (f,a) in
+                if exp then Some m.name else None) in
+          if exporters <> [] then
+            Printf.printf "Warning: %s/%d (line %d of %s) is also exported by %s; this defines its own in module %s\n%!"
+              f a start_line_number file_name
+              (String.concat ~sep:", " (List.map ~f:(fun n -> "module " ^ n) (List.sort ~cmp:compare exporters)))
+              sm.name
+        end;
         expansion_location := Some (file_name, start_line_number, end_line_number);
         Fun.protect ~finally:(fun () -> expansion_location := None)
           (fun () -> plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
