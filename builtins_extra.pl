@@ -132,8 +132,8 @@ listing_clauses([], _).
 listing_clauses([H-B|Cs], M) :-
     (   M == user -> QH = H ; QH = M:H ),
     (   B == true
-    ->  prolog:'$bx_portray_clause'(QH)
-    ;   prolog:'$bx_portray_clause'((QH :- B))
+    ->  portray_clause(QH)
+    ;   portray_clause((QH :- B))
     ),
     listing_clauses(Cs, M).
 

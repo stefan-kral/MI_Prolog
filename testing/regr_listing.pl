@@ -1,5 +1,5 @@
 % listing/0,1 (2026-12-18), as SWI: dynamic declaration, clauses as
-% portray_clause/1 writes them (without its leading empty line), an empty
+% portray_clause/1 writes them, an empty
 % line after each predicate; Name, Name/Arity, Name//Arity, M:Spec, lists.
 :- dynamic(rl_d/1).
 rl_d(1).
