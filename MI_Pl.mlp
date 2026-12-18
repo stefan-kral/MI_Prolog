@@ -6041,7 +6041,8 @@ let dump_term x =
      | [| a;b;c;d;e |] -> fun xargs cc alt -> UPDATE_CTX; f_nd [| a;b;c;d;e; xargsa |] ctx cc alt\
      | [| a;b;c;d;e;f |] -> fun xargs cc alt -> UPDATE_CTX; f_nd [| a;b;c;d;e;f; xargsa |] ctx cc alt\
      | [| a;b;c;d;e;f;g |] -> fun xargs cc alt -> UPDATE_CTX; f_nd [| a;b;c;d;e;f;g; xargsa |] ctx cc alt\
-     | _ -> INVALID_ARG
+     (* more closure arguments: the same, with the array built per call *) \
+     | _ -> fun xargs cc alt -> UPDATE_CTX; f_nd (Array.append args [| xargsa |]) ctx cc alt
 
   PL__DEFINE__PREPARE_N(0,           ,           );;
   PL__DEFINE__PREPARE_N(1,x1         ,x1         );;
