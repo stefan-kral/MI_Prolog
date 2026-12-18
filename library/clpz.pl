@@ -2988,11 +2988,23 @@ set_variable_queue(Q, Var) :-
     update_mutable_arg(4, Attr, Q).     % [SK] t(LeftRightSpread,Dom,Ps,_Q0) -> ..Q
 
 
+% [MI] posting a constraint that is already there (X #\= Y, X #\= Y)
+% adds no second propagator: propagator_posted/1 (native, library xclpz)
+% finds an identical live one among the most recent on the first variable.
+% Only here, where the
+% new propagator is not handed on (the DCG versions above give it to
+% reification etc., which may kill it later).
 propagator_init_trigger(P) :-
-        phrase(propagator_init_trigger(P), _).
+        (   propagator_posted(P)
+        ->  true
+        ;   phrase(propagator_init_trigger(P), _)
+        ).
 
 propagator_init_trigger(Vs, P) :-
-        phrase(propagator_init_trigger(Vs, P), _).
+        (   propagator_posted(P)
+        ->  true
+        ;   phrase(propagator_init_trigger(Vs, P), _)
+        ).
 
 prop_init(Prop, V) :- init_propagator(V, Prop).
 
