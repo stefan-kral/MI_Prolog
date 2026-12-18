@@ -112,3 +112,20 @@ re_cnt(N) :- N1 is N+1, re_cnt(N1).
 :- first_solution(X, [throw(oops), (between(1, 20000, _), fail ; X = late)], [on_error(continue)]), X == late.
 :- catch(first_solution(_, [re_loop, re_cnt(0)], [time_limit(0.05)]), E, true), E == time_limit_exceeded.
 :- catch(engines_run([true], _, [bad_option]), error(domain_error(engine_option, bad_option), _), true).
+
+% a pool of domains (2026-12-18): concurrent/3, concurrent_maplist/2..4 (as
+% SWI): first solution of each call, bindings back; the first failure or
+% error stops the pool.
+re_sq(X, Y) :- Y is X*X.
+re_add(X, Y, Z) :- Z is X+Y.
+re_big_or_loop(X) :- ( X > 5 -> true ; X > 1 -> re_loop ; fail ).
+:- numlist(1, 50, L), concurrent_maplist(re_sq, L, Ys), maplist(re_sq, L, Ys).
+:- concurrent_maplist(atom, [a, b, c]), \+ concurrent_maplist(atom, [a, 1, c]).
+:- catch(concurrent_maplist(re_sq, [1, a, 3], _), error(type_error(evaluable, a/0), _), true).
+:- \+ concurrent_maplist(re_big_or_loop, [10, 3, 1, 20]).
+:- concurrent_maplist(re_add, [1, 2, 3], [10, 20, 30], Zs), Zs == [11, 22, 33].
+:- Zs = [_|_], concurrent_maplist(re_add, [1, 2], [3, 4], Zs), Zs == [4, 6].
+:- \+ concurrent_maplist(re_add, [1, 2], [3], _).
+:- concurrent_maplist(re_add, [], [], Zs), Zs == [].
+:- concurrent(2, [X = 1, Y = f(Z), atom_length(abc, N)], []), X == 1, Y == f(Z), var(Z), N == 3.
+:- catch(concurrent(0, [true], []), error(type_error(positive_integer, 0), _), true).

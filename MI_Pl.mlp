@@ -2460,7 +2460,7 @@ let pl_is_cyclic_term_nomark (x:plTerm) : bool =
   let rec f anc t =
     match pl_deref t with
     | #is_atomic_mutable | #is_Chars | #is_var -> ()
-    | t when List.memq t anc -> raise Found_cycle
+    | t when List.memq ~set:anc t -> raise Found_cycle
     | `Compound1(_,a)     as t -> f (t::anc) a
     | (`Pair(a,b) | `Cons(a,b) | `Compound2(_,a,b)) as t -> let anc = t::anc in f anc a; f anc b
     | `List(a,xs)         as t -> let anc = t::anc in List.iter ~f:(f anc) (a::xs)
