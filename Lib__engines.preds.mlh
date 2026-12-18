@@ -2,3 +2,6 @@
    Expanded into Lib__engines's signature and its registration. *)
 SEMIDET(engine_run,2)
 SEMIDET(engines_run,2)
+SEMIDET(engine_run,3)
+SEMIDET(engines_run,3)
+SEMIDET(first_solution,3)

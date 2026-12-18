@@ -856,7 +856,10 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   (* this domain's minor heap (var_reset); 0/0: unknown,
                      every block counts as old *)
                   mutable e_young_lo          : int;
-                  mutable e_young_hi          : int; }
+                  mutable e_young_hi          : int;
+                  (* set by another domain to stop this engine: checked
+                     at the call port (stop_engine sets e_limits_active) *)
+                  e_stop                      : bool Atomic.t; }
 and scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
                    mutable f_done : bool;            (* Cleanup has run (or runs) *)
                    f_run          : bool -> exn option; }
@@ -1200,7 +1203,8 @@ let new_engine () : pl_engine =
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
-    e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0 }
+    e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0;
+    e_stop = Atomic.make false }
 
 (* the engine of the main domain, and the engine of the running domain.
    Hot paths reach their engine through the choicepoint (alt.eng) or take it
@@ -3338,7 +3342,12 @@ let limits_overrun (eng:pl_engine) =
   eng.e_infer_deadline <- eng.e_infer_count + 1000;
   raise (PlEXN (`Atom "inference_limit_exceeded"))
 
+(* an engine stopped from another domain (library(engines)): not a Prolog
+   exception, so catch/3 cannot intercept it *)
+exception Engine_stopped
+
 let limits_check (eng:pl_engine) depth =
+  if Atomic.get eng.e_stop then raise Engine_stopped;
   eng.e_infer_count <- eng.e_infer_count + 1;
   if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng;
   match eng.e_depth_frame with
@@ -3351,6 +3360,7 @@ let [@inline always] call_port (eng:pl_engine) depth = not eng.e_limits_active |
 
 let () = limits_redo_hook := (fun eng ->
     if eng.e_limits_suppressed = 0 then begin
+        if Atomic.get eng.e_stop then raise Engine_stopped;
         eng.e_infer_count <- eng.e_infer_count + 1;
         if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng
       end)
@@ -3426,7 +3436,16 @@ let depth_port (eng:pl_engine) depth =
 
 let update_limits_active (eng:pl_engine) =
   eng.e_limits_active <- (eng.e_infer_deadline <> max_int
-                    || (match eng.e_depth_frame with None -> false | Some _ -> true))
+                    || (match eng.e_depth_frame with None -> false | Some _ -> true)
+                    || Atomic.get eng.e_stop)
+
+(* ask engine eng (running in another domain) to stop: at its next call
+   port it raises Engine_stopped.  e_limits_active is a plain field the
+   engine itself also writes (update_limits_active), so a concurrent update
+   may clear it again: the caller repeats this until the engine is done. *)
+let stop_engine (eng:pl_engine) =
+  Atomic.set eng.e_stop true;
+  eng.e_limits_active <- true
 
 let prepare_icode_for_execution =
   let rec loop ~me = function
@@ -7603,6 +7622,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   let recover_and_unify_or_reraise exn =
     let t =
       match exn with
+      | Engine_stopped -> raise exn             (* library(engines): not catchable *)
       | Stack_overflow -> do_GC (); plTerm__error__resource_error ~me (`Atom "runtime_stack")
       | Out_of_memory  -> do_GC (); plTerm__error__resource_error ~me (`Atom "memory")
       | PlEXN pl_error -> pl_error

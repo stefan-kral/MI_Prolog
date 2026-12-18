@@ -5,6 +5,14 @@
    solution, a copy), fail, or exception(E).
    engines_run(Goals, Results): all goals at the same time, one engine and
    domain each; Results in the same order.
+   engine_run/3, engines_run/3: Options time_limit(Seconds); an engine
+   still running then is stopped, its result is time_limit_exceeded.
+   first_solution(X, Goals, Options) (as SWI): the first goal to succeed
+   wins, the others are stopped; on_fail(stop|continue),
+   on_error(stop|continue), time_limit(Seconds).
+   Stopping: the waiting domain sets the engine's e_stop (stop_engine); the
+   engine raises Engine_stopped at its next call port (not catchable by
+   catch/3).  Long native steps without a call port are not interrupted.
    Goals run without side effects (as in call_without_side_effects/1): I/O,
    assert/retract, flags, operators, loading, ... raise
    permission_error(side_effect, Kind, PI).  Build with
@@ -31,7 +39,16 @@ module Lib__engines : sig
 
   (* a new engine with a copy of goal in it (made by the calling domain, so
      that no two domains copy at the same time) *)
-  let prepare (goal : plTerm) = let eng = new_engine () in (eng, copy_into eng goal)
+  let prepare (goal : plTerm) = let eng = new_engine () in
+                                let g = copy_into eng goal in (eng, g, g)
+
+  (* for first_solution/3: the engine runs (its copy of) Goal, and the
+     result is its copy of X-Goal *)
+  let prepare_xg (x : plTerm) (goal : plTerm) =
+    let eng = new_engine () in
+    match copy_into eng (pl_compound2 "-" x goal) with
+    | `Pair(_, g) as xg -> (eng, g, xg)
+    | _ -> assert false
 
   (* run the prepared goal in its engine, in this domain: `The instance,
      `Fail or `Exn ball (terms of that engine) *)
@@ -43,33 +60,112 @@ module Lib__engines : sig
      (all solutions, N=12): 1.3x / 1.8x / 1.7x *)
   let minor_heap_words () = max (Gc.get ()).minor_heap_size engine_minor_heap_words
 
-  let run_prepared (sm : pl_module) ~mh (eng, g) () =
+  type outcome = [ `The of plTerm | `Fail | `Exn of plTerm | `Stopped | `Error of string ]
+
+  let run_prepared (sm : pl_module) ~mh (eng, g, res) () : outcome =
     if (Gc.get ()).minor_heap_size <> mh then Gc.set { (Gc.get ()) with minor_heap_size = mh };
     Domain.DLS.set engine_key eng;
     eng.e_no_side_effects <- 1;      (* as in call_without_side_effects/1 *)
     set_young_bounds eng;            (* after the Gc.set above *)
     let alt0 = alt_for eng in
     let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
-    match pl_run_goal g ctx0 alt0 with
-    | `Success1 | `SuccessN -> `The g
-    | `Failure -> `Fail
-    | `EXN e -> `Exn e
+    try match pl_run_goal g ctx0 alt0 with
+        | `Success1 | `SuccessN -> `The res
+        | `Failure -> `Fail
+        | `EXN e -> `Exn e
+    with Engine_stopped -> `Stopped
+       | ex -> `Error (Printexc.to_string ex)
 
   (* the result term in the calling engine *)
-  let result_term (eng : pl_engine) r =
+  let result_term (eng : pl_engine) (r : outcome) =
     match r with
-    | `The g -> pl_compound1 "the" (copy_into eng g)
-    | `Fail -> `Atom "fail"
-    | `Exn e -> pl_compound1 "exception" (copy_into eng e)
+    | `The g    -> pl_compound1 "the" (copy_into eng g)
+    | `Fail     -> `Atom "fail"
+    | `Exn e    -> pl_compound1 "exception" (copy_into eng e)
+    | `Stopped  -> `Atom "time_limit_exceeded"
+    | `Error m  -> pl_compound1 "exception" (pl_compound1 "engine_error" (`Atom m))
 
-  let join d =
-    try Domain.join d
-    with ex -> `Exn (pl_compound1 "engine_error" (`Atom (Printexc.to_string ex)))
+  (* run the prepared engines, each in its own domain, all at the same time,
+     and wait for all of them.  decide i r is called in the calling domain
+     for each result as it arrives (until it first says true); true stops
+     the engines still running.  At the deadline (Unix time), the engines
+     still running are stopped too.  Returns the outcomes, in order, and
+     whether the deadline stopped any.  Waiting polls (0.2 ms, doubling up
+     to 5 ms): a stopped engine stops at its next call port. *)
+  let supervise sm (prepared : (pl_engine * plTerm * plTerm) list) ~deadline
+                ~(decide : int -> outcome -> bool) : outcome array * bool =
+    let mh = minor_heap_words () in
+    let engs = Array.of_list (List.map ~f:(fun (e,_,_) -> e) prepared) in
+    let n = Array.length engs in
+    let slots : outcome option Atomic.t array = Array.init n ~f:(fun _ -> Atomic.make None) in
+    Atomic.incr engines_running;
+    Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
+      let ds = List.mapi prepared ~f:(fun i p ->
+                 Domain.spawn (fun () ->
+                   let r = run_prepared sm ~mh p () in
+                   Atomic.set slots.(i) (Some r))) in
+      let seen = Array.make n false and pending = ref n in
+      let stopping = ref false and timed_out = ref false in
+      let stop_rest () = Array.iteri engs ~f:(fun i e -> if not seen.(i) then stop_engine e) in
+      let pause = ref 0.0002 in
+      while !pending > 0 do
+        let progress = ref false in
+        for i = 0 to n - 1 do
+          if not seen.(i) then
+            match Atomic.get slots.(i) with
+            | None   -> ()
+            | Some r -> seen.(i) <- true; decr pending; progress := true;
+                        if not !stopping && decide i r then stopping := true
+        done;
+        if not !stopping && Unix.gettimeofday () >= deadline then begin
+          stopping := true; timed_out := true end;
+        if !stopping then stop_rest ();     (* again each round: see stop_engine *)
+        if !pending > 0 then begin
+          if !progress then pause := 0.0002;
+          Unix.sleepf !pause;
+          pause := Float.min 0.005 (2.0 *. !pause)
+        end
+      done;
+      List.iter ds ~f:(fun d -> try Domain.join d with _ -> ());
+      (Array.map slots ~f:(fun a -> match Atomic.get a with Some r -> r | None -> `Error "no result"),
+       !timed_out))
+
+  (* options: time_limit(Seconds), on_fail(stop|continue), on_error(stop|continue) *)
+  let parse_options ~me (opts : plTerm) =
+    let deadline = ref infinity and on_fail = ref true and on_error = ref true in
+    let stop_or_continue = function
+      | `Atom "stop" -> true | `Atom "continue" -> false
+      | t -> plThrow__error__domain_error ~me (`Atom "stop_or_continue") t in
+    List.iter (getList_of_plList ~me opts) ~f:(fun o ->
+      match pl_deref o with
+      | `Compound1("time_limit", t) ->
+         let secs = match pl_deref t with
+           | `Int i   -> Z.to_float i
+           | `Float f -> f
+           | t        -> plThrow__error__type_error ~me (`Atom "number") t in
+         deadline := Unix.gettimeofday () +. secs
+      | `Compound1("on_fail", a)  -> on_fail  := stop_or_continue (pl_deref a)
+      | `Compound1("on_error", a) -> on_error := stop_or_continue (pl_deref a)
+      | t -> plThrow__error__domain_error ~me (`Atom "engine_option") t);
+    (!deadline, !on_fail, !on_error)
+
+  let run_list ~me sm alt goals ~deadline =
+    let gs = List.map ~f:(fun g -> prepare (pl_deref g)) (getList_of_plList ~me goals) in
+    let (rs, _) = supervise sm gs ~deadline ~decide:(fun _ _ -> false) in
+    plList_of_list (Array.to_list (Array.map rs ~f:(result_term alt.eng)))
 
   SemidetPred_2(engine_run,goal,result)
-    let goal = pl_deref goal in
-    let r = join (Domain.spawn (run_prepared ctx.source_module ~mh:(minor_heap_words ()) (prepare goal))) in
-    pl_unify result (result_term alt.eng r) ctx alt;;
+    match run_list ~me ctx.source_module alt (plList_of_list [goal]) ~deadline:infinity with
+    | `Cons(r, _) | `List(r, _) -> pl_unify result r ctx alt
+    | _ -> false;;
+
+  (* engine_run(Goal, Result, Options): as engine_run/2; with
+     time_limit(Seconds), Result = time_limit_exceeded if Goal ran longer *)
+  SemidetPred_3(engine_run,goal,result,options)
+    let (deadline, _, _) = parse_options ~me options in
+    match run_list ~me ctx.source_module alt (plList_of_list [goal]) ~deadline with
+    | `Cons(r, _) | `List(r, _) -> pl_unify result r ctx alt
+    | _ -> false;;
 
   (* engines_run(Goals, Results): each goal of the list Goals in its own
      engine and domain, all at the same time; Results as for engine_run/2.
@@ -77,15 +173,43 @@ module Lib__engines : sig
      have ended; while they run, term traversals use no in-place marks
      (marks_allowed). *)
   SemidetPred_2(engines_run,goals,results)
-    let gs = List.map ~f:(fun g -> prepare (pl_deref g)) (getList_of_plList ~me goals) in
-    let sm = ctx.source_module and mh = minor_heap_words () in
-    Atomic.incr engines_running;
-    let rs = Fun.protect ~finally:(fun () -> Atomic.decr engines_running) (fun () ->
-               let ds = List.map ~f:(fun g -> Domain.spawn (run_prepared sm ~mh g)) gs in
-               List.map ~f:join ds) in
-    (* the results are copied once all engines are done *)
+    pl_unify results (run_list ~me ctx.source_module alt goals ~deadline:infinity) ctx alt;;
+
+  SemidetPred_3(engines_run,goals,results,options)
+    let (deadline, _, _) = parse_options ~me options in
+    pl_unify results (run_list ~me ctx.source_module alt goals ~deadline) ctx alt;;
+
+  (* first_solution(X, Goals, Options) (as SWI): the goals run at the same
+     time, each with its own copy of X; the first that succeeds stops the
+     others, and X is unified with its copy of X.  A goal that fails first
+     makes first_solution/3 fail (on_fail(continue): wait for the others),
+     an error is thrown (on_error(continue): ignored).  If all fail, it
+     fails.  time_limit(Seconds): throws time_limit_exceeded. *)
+  SemidetPred_3(first_solution,x,goals,options)
+    let (deadline, on_fail, on_error) = parse_options ~me options in
+    let x = pl_deref x in
+    let gs = List.map (getList_of_plList ~me goals) ~f:(fun g -> prepare_xg x (pl_deref g)) in
+    let winner = ref None in
+    let decide i (r : outcome) =
+      let d = match r with
+        | `The _ -> true
+        | `Fail  -> on_fail
+        | `Exn _ | `Error _ -> on_error
+        | `Stopped -> false in
+      if d then winner := Some i; d in
+    let (rs, timed_out) = supervise ctx.source_module gs ~deadline ~decide in
     let eng = alt.eng in
-    pl_unify results (plList_of_list (List.map ~f:(result_term eng) rs)) ctx alt;;
+    match !winner with
+    | Some i ->
+       (match rs.(i) with
+        | `The xg -> (match copy_into eng xg with
+                      | `Pair(xc, _) -> pl_unify x xc ctx alt
+                      | _ -> false)
+        | `Exn e -> raise (PlEXN (copy_into eng e))
+        | `Error m -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m)))
+        | `Fail | `Stopped -> false)
+    | None when timed_out -> raise (PlEXN (`Atom "time_limit_exceeded"))
+    | None -> false;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__engines.preds.mlh"

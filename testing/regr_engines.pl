@@ -92,3 +92,23 @@ re_se(G, K) :- catch(call_without_side_effects(G), error(permission_error(side_e
 :- engines_run([write(x), (atom_chars(A, [a,b]), term_to_atom(f(X, A), T))], Rs),
    Rs = [exception(error(permission_error(side_effect, io, _), _)), the((_, term_to_atom(_, T1)))],
    atom(T1).
+
+% stopping engines (2026-12-18): time_limit(Seconds) for engine_run/3 and
+% engines_run/3, first_solution/3 (as SWI).  A stopped engine raises
+% Engine_stopped at its next call port; catch/3 does not intercept it.
+re_loop :- re_loop.
+re_cnt(N) :- N1 is N+1, re_cnt(N1).
+:- engine_run(re_loop, R, [time_limit(0.05)]), R == time_limit_exceeded.
+:- engines_run([re_loop, re_cnt(0), catch(re_loop, _, true), \+ re_loop, findall(_, re_loop, _),
+                call_cleanup(re_loop, true)], Rs, [time_limit(0.1)]),
+   maplist(==(time_limit_exceeded), Rs).
+:- engines_run([X = 1, fail, throw(t)], Rs, [time_limit(10)]),
+   Rs = [the(1 = 1), fail, exception(t)], var(X).
+:- first_solution(X, [re_loop, X = a, re_cnt(0)], []), X == a.
+:- \+ first_solution(_, [re_loop, fail], []).
+:- first_solution(X, [re_loop, fail, X = b], [on_fail(continue)]), X == b.
+:- \+ first_solution(_, [fail, fail], [on_fail(continue)]).
+:- catch(first_solution(_, [re_loop, throw(oops)], []), E, true), E == oops.
+:- first_solution(X, [throw(oops), (between(1, 20000, _), fail ; X = late)], [on_error(continue)]), X == late.
+:- catch(first_solution(_, [re_loop, re_cnt(0)], [time_limit(0.05)]), E, true), E == time_limit_exceeded.
+:- catch(engines_run([true], _, [bad_option]), error(domain_error(engine_option, bad_option), _), true).
