@@ -2990,8 +2990,7 @@ set_variable_queue(Q, Var) :-
 
 % [MI] posting a constraint that is already there (X #\= Y, X #\= Y)
 % adds no second propagator: propagator_posted/1 (native, library xclpz)
-% finds an identical live one among the most recent on the first variable.
-% Only here, where the
+% finds an identical live one on the first variable.  Only here, where the
 % new propagator is not handed on (the DCG versions above give it to
 % reification etc., which may kill it later).
 propagator_init_trigger(P) :-

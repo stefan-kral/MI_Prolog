@@ -13719,7 +13719,7 @@ end = struct
      form of propagators prepared by prepare_mpropagator/2 (pplus6,
      x_leq_y_plus_c(X-Xm, Y-Ym, C)), and X #\= Y also as Y #\= X.  Never
      for propagators with state of their own (scalar products, pdifferent).
-     Only the most recent few of each class are compared (posted_window). *)
+     All propagators of the variable are compared (posted_window). *)
   let rec first_var (t : plTerm) : plTerm option =
     match pl_deref t with
     | #is_var as v -> Some (v :> plTerm)
@@ -13757,11 +13757,13 @@ end = struct
 
   let mut_value (t : plTerm) = match pl_deref t with `Mut r -> pl_deref r.m_dat | t -> t
 
-  (* how many of the most recent propagators of each class are compared.
-     The search costs where many constraints sit on one variable: queens_ff
-     (n = 40, 60, 80) instructions +0.3 % (1), +1.1 % (4), +4.0 % (16),
-     +21.6 % (all) *)
-  let posted_window = 4
+  (* how many of the most recent propagators of each class are compared:
+     all.  A window would cost less where many constraints sit on one
+     variable -- queens_ff (n = 40, 60, 80, a worst case: ~240 propagators
+     per variable, no duplicates, little search) instructions +0.3 % (1),
+     +1.1 % (4), +4.0 % (16), +21.6 % (all) -- but miss duplicates posted
+     further apart. *)
+  let posted_window = max_int
 
   let propagator_posted (p : plTerm) =
     not (unshared_propagator p) &&
