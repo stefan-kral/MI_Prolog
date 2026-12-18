@@ -41,12 +41,13 @@ module Lib__engines : sig
      (MI_MINOR_HEAP_WORDS).  2 engines on 2 cores, jitted nrev: 256k 1.1x
      faster than one after the other, 1M 1.6x, 4M 1.9x; clpz queens
      (all solutions, N=12): 1.3x / 1.8x / 1.7x *)
-  let minor_heap_words () = max (Gc.get ()).minor_heap_size 1_048_576
+  let minor_heap_words () = max (Gc.get ()).minor_heap_size engine_minor_heap_words
 
   let run_prepared (sm : pl_module) ~mh (eng, g) () =
     if (Gc.get ()).minor_heap_size <> mh then Gc.set { (Gc.get ()) with minor_heap_size = mh };
     Domain.DLS.set engine_key eng;
     eng.e_no_side_effects <- 1;      (* as in call_without_side_effects/1 *)
+    set_young_bounds eng;            (* after the Gc.set above *)
     let alt0 = alt_for eng in
     let ctx0 = { source_module = sm; cut_parent = alt0; depth = 0; fresh = 0 } in
     match pl_run_goal g ctx0 alt0 with

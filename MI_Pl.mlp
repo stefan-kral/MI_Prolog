@@ -852,7 +852,11 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   mutable e_rnd_bits          : int;
                   (* > 0: side effects raise (call_without_side_effects/1,
                      engines); trailed, so backtracking restores it *)
-                  mutable e_no_side_effects   : int; }
+                  mutable e_no_side_effects   : int;
+                  (* this domain's minor heap (var_reset); 0/0: unknown,
+                     every block counts as old *)
+                  mutable e_young_lo          : int;
+                  mutable e_young_hi          : int; }
 and scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
                    mutable f_done : bool;            (* Cleanup has run (or runs) *)
                    f_run          : bool -> exn option; }
@@ -1196,7 +1200,7 @@ let new_engine () : pl_engine =
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
-    e_no_side_effects = 0 }
+    e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0 }
 
 (* the engine of the main domain, and the engine of the running domain.
    Hot paths reach their engine through the choicepoint (alt.eng) or take it
@@ -1608,23 +1612,24 @@ let plResetGlobalState () =
    referenced: copies share the strings of atoms (`Atom s -> `Atom s),
    floats and bigints, e.g. a findall/3 result.  caml_modify for every undo
    cost 2-4.6 % (qsort, crypt, primes, deriv, poly); the variable is
-   usually young, so check that here first against the minor heap bounds
-   (young_lo/hi, see mi__young_bounds) and call C only for a block in the
-   major heap.  An `Int block is not darkened: after the undo only copies
-   can refer to a term reached through this binding (anything older was
-   reachable when the cycle began and gets marked anyway), and copies
-   rebuild `Int x (sendmore +6.0 -> +1.5 %). *)
+   usually young, so check that here first with this domain's minor heap
+   bounds (e_young_lo/hi, see mi__young_bounds) and call C only for a
+   block in the major heap.  An `Int block is not darkened: after the undo
+   only copies can refer to a term reached through this binding (anything
+   older was reachable when the cycle began and gets marked anyway), and
+   copies rebuild `Int x (sendmore +6.0 -> +1.5 %). *)
 external mi__darken       : Obj.t -> unit       = "mi__darken" [@@noalloc]
 external mi__young_bounds : unit -> int * int   = "mi__young_bounds"
-let young_lo = ref 0 and young_hi = ref 0   (* 0/0: unknown, all blocks count as old *)
-let set_young_bounds () = let (lo,hi) = mi__young_bounds () in
-                          young_lo := lo; young_hi := hi
-let [@inline always] is_young (x : Obj.t) =
-  let p : int = Obj.magic x in p > !young_lo && p < !young_hi
-let [@inline always] var_reset (v : 'a) (id : int) =
+let [@inline always] is_young eng (x : Obj.t) =
+  let p : int = Obj.magic x in p > eng.e_young_lo && p < eng.e_young_hi
+(* minimum minor heap of engine domains (library(engines)) *)
+let engine_minor_heap_words = 1_048_576
+let set_young_bounds eng = let (lo,hi) = mi__young_bounds () in
+                           eng.e_young_lo <- lo; eng.e_young_hi <- hi
+let [@inline always] var_reset eng (v : 'a) (id : int) =
   let o = Obj.field (Obj.repr v) 1 in
   if Obj.is_block o && block_unsafe_get o 0 != (Obj.magic `Int : int)
-     && not (is_young (Obj.repr v)) && not (is_young o) then mi__darken o;
+     && not (is_young eng (Obj.repr v)) && not (is_young eng o) then mi__darken o;
   block_ununsafe_set v 0 `V;
   block_ununsafe_set v 1 id
 
@@ -1635,7 +1640,7 @@ let backtrack_to_slow (eng:pl_engine) target =
     if t != target then
       match t with
       | TNil -> ()
-      | TVar(v, id, r) -> var_reset v id; loop r
+      | TVar(v, id, r) -> var_reset eng v id; loop r
       | TFun(f, r) -> f (); loop r
       | TAtt(a, r) -> eng.e_last_attvar <- a; loop r
       | TMut(m, t0, alt, dat, r) ->           (* plMutable: m_id, m_time, m_alt_time, m_dat *)
@@ -3598,7 +3603,7 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (eng:pl_engi
 XXX
 let pl_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =
   let `V id = v in
-  entrail eng (fun () -> var_reset v id);;
+  entrail eng (fun () -> var_reset eng v id);;
 
 
 let pl_maybe_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =  (* only works when var is dereffed! *)
@@ -6228,7 +6233,7 @@ let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) 
   INCR_N_TRAILCHECKS;
   if   id >= alt.eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail alt.eng (fun () -> var_reset p id);
+             entrail alt.eng (fun () -> var_reset alt.eng p id);
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1);
@@ -6334,7 +6339,7 @@ let [@inline always] pl_bind_PlainVar_with_atomic (eng:pl_engine) (p:is_PlainVar
   INCR_N_TRAILCHECKS;
   if   id >= eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail eng (fun () -> var_reset p id);
+             entrail eng (fun () -> var_reset eng p id);
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1)
@@ -15920,7 +15925,14 @@ let main () =
   let env_int k d = try int_of_string (Sys.getenv k) with _ -> d in
   Gc.(set { (get()) with space_overhead  = env_int "MI_SPACE_OVERHEAD" 200;
                          minor_heap_size = env_int "MI_MINOR_HEAP_WORDS" (get()).minor_heap_size });
-  set_young_bounds ();     (* after the last change of the minor heap size *)
+  (* reserve address space for engine minor heaps now: a domain that later
+     asks for more than the reservation makes OCaml reserve all minor heaps
+     anew, which would make the bounds in the engines stale (var_reset) *)
+  (let mh = (Gc.get ()).minor_heap_size in
+   if mh < engine_minor_heap_words then begin
+     Gc.set { (Gc.get ()) with minor_heap_size = engine_minor_heap_words };
+     Gc.set { (Gc.get ()) with minor_heap_size = mh } end);
+  set_young_bounds main_engine;
 
   (match ["LC_ALL"; "LANG"; "LC_CTYPE"] (* exact order IS important *)
          |> List.find_map ~f:Sys.getenv_opt with
