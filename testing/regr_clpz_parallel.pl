@@ -31,3 +31,5 @@ rcp_valid(N, Qs) :- \+ \+ (rcp_queens(N, Qs), label(Qs)).
 :- countall_split(rcp_queens(6, Q), Q, [enum], 40, N), N == 4.
 :- countall_split(rcp_queens(3, Q), Q, [], N), N == 0.
 :- countall_split(X in 1..5, [X], [], 3, N), N == 5.
+:- countall_split(rcp_queens(10, Q), Q, [ff], 500, N), N == 724.
+:- countall_split(rcp_queens(10, Q), Q, [], 1, N), N == 724.

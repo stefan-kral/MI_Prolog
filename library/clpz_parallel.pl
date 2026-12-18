@@ -31,10 +31,15 @@
     countall_split(+Model, +Vars, +Options, -Count)
     countall_split(+Model, +Vars, +Options, +N, -Count)
         The number of solutions, as countall((Model, labeling(Options,
-        Vars)), Count), split as findall_split: each part counts in its
-        engine and returns only its count.  Far cheaper than counting a
-        findall_split list when there are many solutions: no list is
-        built, and nothing but a number is copied back.
+        Vars)), Count).  The search is cut into at least N pieces (default:
+        32 per engine): the values of the first variable, or the value
+        combinations of the first K variables (see Splitting).  Each of
+        recommended_engines/1 engines posts Model once, then takes the
+        next piece not yet taken (a shared counter, library(engines)),
+        counts its solutions, and takes the next, until none is left.  So
+        the work spreads by itself however uneven the pieces are, and the
+        model is built once per engine, not once per piece.  Only the
+        counts are copied back.
 
     Splitting: after Model (propagated), the values of the first variable
     are cut into N runs of consecutive values.  If it has fewer than N
@@ -105,26 +110,65 @@ part_findall(Template, Model, Vars, Options, Part,
 
 countall_split(Model, Vars, Options, Count) :-
     recommended_engines(E),
-    N is 4*E,
+    N is 32*E,
     countall_split(Model, Vars, Options, N, Count).
 
 countall_split(Model, Vars, Options, N, Count) :-
-    (   split_parts(Model, Vars, N, Parts)
-    ->  maplist(part_countall(Model, Vars, Options), Parts, Goals, Counts),
-        recommended_engines(E),
-        concurrent(E, Goals, []),
+    (   split_pieces(Model, Vars, N, Pieces)
+    ->  length(Pieces, NP),
+        Table =.. [pieces|Pieces],
+        recommended_engines(E0),
+        E is min(E0, NP),
+        setup_call_cleanup(
+            shared_counter_create(C),
+            ( length(Goals, E),
+              maplist(worker_countall(Model, Vars, Options, C, NP, Table), Goals, Counts),
+              concurrent(E, Goals, []) ),
+            shared_counter_destroy(C)),
         sum_counts(Counts, 0, Count)
     ;   Count = 0
     ).
 
-part_countall(Model, Vars, Options, Part,
-              countall((Model, Restrict, labeling(Options, Vars)), K), K) :-
-    part_restriction(Part, Vars, Restrict).
+%   one engine: Model once, then piece after piece (take_piece/4
+%   backtracks into the next one), counting all solutions
+worker_countall(Model, Vars, Options, C, NP, Table, Goal, K) :-
+    copy_term(Model-Vars, M1-V1),
+    Goal = countall((M1, take_piece(C, NP, Table, P), append(P, _, V1),
+                     labeling(Options, V1)), K).
+
+%   take_piece(+C, +NP, +Table, -P): the next piece not taken by any
+%   engine, on backtracking the one after; fails when none is left
+take_piece(C, NP, Table, P) :-
+    repeat,
+    shared_counter_next(C, I),
+    (   I >= NP
+    ->  !, fail
+    ;   I1 is I + 1,
+        arg(I1, Table, P)
+    ).
 
 sum_counts([], S, S).
 sum_counts([K|Ks], S0, S) :-
     S1 is S0 + K,
     sum_counts(Ks, S1, S).
+
+%   split_pieces(+Model, +Vars, +N, -Pieces): at least N pieces if there
+%   are, as prefixes (lists of values) of Vars: [X] for each value X of the
+%   first variable if it has N or more, else the consistent value
+%   combinations of the first K variables (prefix_combinations/6).
+%   Fails if there is nothing to search.
+split_pieces(Model, Vars, N, Pieces) :-
+    integer(N),
+    N >= 1,
+    findall(Dom-NVars, (Model, Vars = [V|_], fd_dom(V, Dom), length(Vars, NVars)), [Dom-NVars]),
+    findall([X], (X in Dom, label([X])), Pieces0),
+    length(Pieces0, Len),
+    Len > 0,
+    (   ( Len >= N ; NVars =:= 1 )
+    ->  Pieces = Pieces0
+    ;   prefix_combinations(Model, Vars, 2, NVars, N, Pieces),
+        Pieces = [_|_]
+    ).
 
 %   split_parts(+Model, +Vars, +N, -Parts): Model in a findall (no bindings,
 %   no constraints stay); the values of the first variable's domain after

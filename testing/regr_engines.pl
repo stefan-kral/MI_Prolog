@@ -196,3 +196,13 @@ re_inc(X, Y) :- Y is X + 1.
 % a pool of more workers than cores: same results
 :- numlist(1, 50, L), findall(re_inc(X, _), member(X, L), Gs), concurrent(100, Gs, []),
    findall(Y, member(re_inc(_, Y), Gs), Ys), numlist(2, 51, Ys).
+% shared counters (2026-12-18): engines take pieces of work in turn
+re_take(C, N, Is) :- findall(I, (repeat, shared_counter_next(C, I), (I >= N -> !, fail ; true)), Is).
+:- shared_counter_create(C), shared_counter_next(C, A), shared_counter_next(C, B),
+   shared_counter_destroy(C), A == 0, B == 1,
+   catch(shared_counter_next(C, _), error(existence_error(shared_counter, _), _), true).
+:- shared_counter_create(C),
+   concurrent(3, [re_take(C, 300, I1), re_take(C, 300, I2), re_take(C, 300, I3)], []),
+   shared_counter_destroy(C),
+   append([I1, I2, I3], All), sort(All, S), length(All, 300), numlist(0, 299, S).
+:- catch(shared_counter_next(foo, _), error(type_error(shared_counter, foo), _), true).

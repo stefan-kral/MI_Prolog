@@ -643,6 +643,53 @@ module Lib__engines : sig
   SemidetPred_1(engine_self,e)
     pl_unify e (ae_term (current_ae ~me)) ctx alt;;
 
+  (* ---- shared counters: work distribution between engines ----
+
+     shared_counter_create(C) makes a counter at 0 that all engines see;
+     C is '$shared_counter'(Id), an ordinary term, so a copy of it (in a
+     goal given to an engine) names the same counter.
+     shared_counter_next(C, I): I is the counter's value, which is then
+     increased by one, atomically -- no two calls get the same I.
+     shared_counter_destroy(C) removes it.  E.g. engines taking the next
+     piece of work: shared_counter_next(C, I), I < N, ... piece I ...    *)
+
+  let counters : (int, int Atomic.t) Hashtbl.t = Hashtbl.create 8
+  let counters_lock = Mutex.create ()
+  let counter_next_id = ref 0
+  let with_counters f = Mutex.lock counters_lock; Fun.protect ~finally:(fun () -> Mutex.unlock counters_lock) f
+
+  let get_counter ~me c =
+    match pl_deref c with
+    | `Compound1("$shared_counter", i) ->
+       (match pl_deref i with
+        | `Int z when Z.fits_int z ->
+           (match with_counters (fun () -> Hashtbl.find_opt counters (Z.to_int z)) with
+            | Some a -> a
+            | None -> plThrow__error__existence_error ~me (`Atom "shared_counter") c)
+        | _ -> plThrow__error__type_error ~me (`Atom "shared_counter") c)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | _ -> plThrow__error__type_error ~me (`Atom "shared_counter") c
+
+  SemidetPred_1(shared_counter_create,c)
+    let id = with_counters (fun () ->
+               incr counter_next_id;
+               Hashtbl.replace counters !counter_next_id (Atomic.make 0);
+               !counter_next_id) in
+    pl_unify c (pl_compound1 "$shared_counter" (`Int (Z.of_int id))) ctx alt;;
+
+  SemidetPred_2(shared_counter_next,c,i)
+    let a = get_counter ~me c in
+    pl_unify i (`Int (Z.of_int (Atomic.fetch_and_add a 1))) ctx alt;;
+
+  SemidetPred_1(shared_counter_destroy,c)
+    ignore (get_counter ~me c);
+    (match pl_deref c with
+     | `Compound1(_, i) -> (match pl_deref i with
+                            | `Int z -> with_counters (fun () -> Hashtbl.remove counters (Z.to_int z))
+                            | _ -> ())
+     | _ -> ());
+    true;;
+
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__engines.preds.mlh"
 end;;
