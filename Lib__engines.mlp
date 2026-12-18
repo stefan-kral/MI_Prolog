@@ -343,6 +343,11 @@ module Lib__engines : sig
   SemidetPred_4(concurrent_maplist,g,l1,l2,l3)
     concurrent_maplist ~me ctx alt g [l1; l2; l3];;
 
+  (* recommended_engines(N): how many engines can run in parallel, as
+     OCaml's Domain.recommended_domain_count () (the number of cores) *)
+  SemidetPred_1(recommended_engines,n)
+    pl_unify n (`Int (Z.of_int (pool_size ()))) ctx alt;;
+
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__engines.preds.mlh"
 end;;
