@@ -132,10 +132,12 @@ module Lib__engines : sig
   let oversubscription_warned = Atomic.make false
   let warn_oversubscription ?(caller = false) n =
     let total = Atomic.get domains_live + n + (if caller then 1 else 0) in
-    if total > cores () && not (Atomic.exchange oversubscription_warned true) then
+    if total > cores () && not (Atomic.exchange oversubscription_warned true) then begin
+      Stdlib.flush_all ();              (* after what the program wrote before *)
       Printf.eprintf "Warning: %d engines%s on %d cores: more engines than cores run slower, \
                       each waits for the others at every garbage collection\n%!"
         (total - (if caller then 1 else 0)) (if caller then " and the caller" else "") (cores ())
+    end
 
   (* spawn a domain for each function; if OCaml has no domain left (128 at
      most), stop the ones already started (stop ()), wait for them and

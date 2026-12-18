@@ -13,11 +13,11 @@
     checks that the parallel results equal the sequential ones ("ok").
     The worker counts tried are 1, 2, 4, ..., up to C, the default number
     of engines (recommended_engines/1, the flag cpu_count: at first the
-    number of cores), C itself, and twice that.  More domains than cores
-    slow OCaml 5 down (a minor collection waits for every domain, also one
-    the OS has descheduled): a pool (concurrent/3, findall_split) takes no
-    more workers than there are cores, so 2*C there runs as many as cores;
-    labeling_split (part 3) really starts 2*C engines, with a warning.
+    number of cores) and C itself; for labeling_split (part 3), which
+    starts one engine per part, also 2*C (with a warning): more domains
+    than cores slow OCaml 5 down (a minor collection waits for every
+    domain, also one the OS has descheduled).  A pool (concurrent/3,
+    findall_split) takes no more workers than there are cores.
 
     Things to try:
       - MI_MINOR_HEAP_WORDS=4194304 ./MI_Pl.opt ...   (engines get at least
@@ -64,12 +64,17 @@ maybe_jit :-
 
 cores(C) :- recommended_engines(C).
 
-% the worker counts to try: 1, 2, 4, 8, ... below the core count, and it
-workers(Ws) :-
+% the worker counts to try: 1, 2, 4, 8, ... below C (recommended_engines),
+% C, and, for engines that each get a domain (Kind = each), 2*C: more
+% engines than cores, for comparison.  (A pool, Kind = pool, takes no more
+% workers than cores: 2*C would run as many as cores.)
+workers(Kind, Ws) :-
     cores(C),
     findall(W, (between(0, 10, K), W is 1 << K, W < C), Ws0),
-    C2 is 2 * C,                % more engines than cores, for comparison
-    append(Ws0, [C, C2], Ws1),
+    (   Kind == each
+    ->  C2 is 2 * C, append(Ws0, [C, C2], Ws1)
+    ;   append(Ws0, [C], Ws1)
+    ),
     sort(Ws1, Ws).
 
 wall(Goal, Ms) :-
@@ -87,7 +92,10 @@ row(W, Ms, Ms1, Ok) :-
 % run Goal (which binds Result) with each worker count W (Goal called
 % with W), compare the results with the one of W = 1
 scale_table(Goal) :-
-    workers(Ws),
+    scale_table(pool, Goal).
+
+scale_table(Kind, Goal) :-
+    workers(Kind, Ws),
     Ws = [W1|_],
     call(Goal, W1, R1, Ms1),
     row(W1, Ms1, Ms1, ok),
@@ -153,32 +161,27 @@ demo(clpz_split) :-
     header('3. clpz: first N-queens solution, labeling_split/4 with W parts'),
     sized(28, N0), N is max(8, N0),
     format("  N = ~w, leftmost (sequential time below is W = 1)~n", [N]),
-    scale_table(split_run(N)).
+    scale_table(each, split_run(N)).
 
 split_run(N, W, valid, Ms) :-
     wall(labeling_split(queens(N, Qs), Qs, [], W), Ms),
     \+ \+ (queens(N, Q2), Q2 = Qs, label(Q2)).
 
-% 4. all solutions, parts searched by a pool of W engines
+% 4. all solutions: findall_split/6, 4*W parts searched by a pool of W engines
 demo(clpz_all) :-
-    header('4. clpz: all N-queens solutions, parts searched by W engines'),
+    header('4. clpz: all N-queens solutions, findall_split, 4*W parts, W engines'),
     sized(12, N0), N is max(8, N0),
     format("  N = ~w; results compared in order~n", [N]),
     scale_table(all_run(N)).
 
+% findall_split/6 with 4*W parts (fewer values of the first queen than
+% parts: split by the first queens), its pool of W engines (flag cpu_count)
 all_run(N, W, L, Ms) :-
     P is 4 * W,
-    wall(( findall(Lo-Hi, parts(N, P, Lo, Hi), Parts),
-           findall(findall(Qs, (queens(N, Qs), Qs = [Q|_], Q in Lo..Hi, label(Qs)), S)-S,
-                   member(Lo-Hi, Parts), GSs),
-           pkv(GSs, Gs, Ss),
-           concurrent(W, Gs, []),
-           append(Ss, L) ), Ms).
-
-parts(N, P, Lo, Hi) :-
-    Size is max(1, (N + P - 1) // P),
-    between(0, N, K), Lo is 1 + K * Size, Lo =< N,
-    Hi is min(N, Lo + Size - 1).
+    current_prolog_flag(cpu_count, C),
+    setup_call_cleanup(set_prolog_flag(cpu_count, W),
+                       wall(findall_split(Qs, queens(N, Qs), Qs, [], P, L), Ms),
+                       set_prolog_flag(cpu_count, C)).
 
 % 5. portfolio: strategies race, the first solution wins
 demo(portfolio) :-
