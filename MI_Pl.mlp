@@ -8700,6 +8700,38 @@ NondetPred_2(clause,head,body)
   | Some _ | None -> alt |> plFail;;
 
 
+(*  helpers of listing/0,1 (builtins_extra.pl)  ____________________  *)
+
+(* '$bx_listing_preds'(+M, -PIs): the predicates defined in module M (not
+   built-in, not imported, not auxiliary '$...'), as F/A, sorted *)
+SemidetPred_2(bx_listing_preds,m,pis)
+  let m = match Modules.find (pl_get_atom ~me m) with
+    | Some m -> m
+    | None   -> plThrow__error__existence_error ~me (`Atom "module") m in
+  let defined = PredIndHashtbl.fold (fun (f,a) p acc ->
+      match p with
+      | (_,_,_,General(pp, { pi_interpreted = Some _; _ }))
+           when pp.pp_imported_from = None
+                && not (String.length f > 0 && f.[0] = '$') -> (f,a) :: acc
+      | _ -> acc) m.preds.r_w [] in
+  let l = List.sort ~cmp:compare defined
+          |> List.map ~f:(fun (f,a) -> plPredicateIndicator_of_string f a) in
+  pl_unify pis (plList_of_list l) ctx alt;;
+
+(* '$bx_listing_clauses'(+M:Head, -Clauses): copies of all clauses of the
+   predicate of Head in module M, as Head-Body, static ones included *)
+SemidetPred_2(bx_listing_clauses,mh,clauses)
+  let (sm,head) = mh |> ModulePreds.resolve_source ~me ~sm:ctx.source_module in
+  let head  = head |> pl_get_callable ~me in
+  let (f,a) = head |> functor_and_arity_of_callable in
+  let cs = match ModulePreds.find_opt sm.preds (f,a) with
+    | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
+       set_dyn_clause_direction pd A_to_Z;
+       List.map pd.pd_clauses ~f:(fun c ->
+         let (h,b) = plCopyTerm2 alt.eng c.pc_head c.pc_body in pl_Pair h b)
+    | _ -> [] in
+  pl_unify clauses (plList_of_list cs) ctx alt;;
+
 (*  CLAUSE CREATION AND DESTRUCTION  ==========================  8.9  *)
 
 (*  asserta/1, assertz/1  ____________________________  8.9.1, 8.9.2  *)
@@ -11280,7 +11312,7 @@ NondetPred_2(statistics,key,value)
   (* portray is global *)
   (* MISSING portray hook *)
   (* parts from this were adapted from `format.pl` by Markus Triska *)
-  let aux__portray_clause ~me term (_,fd,_) =
+  let aux__portray_clause ?(leading_nl = true) ~me term (_,fd,_) =
     let buf = Buffer.create 27 in
     let flags = PlWriteTermFlags.{ ignore_ops = false; numbervars = false; portrayed = false; quoted = true } in
 
@@ -11337,7 +11369,7 @@ NondetPred_2(statistics,key,value)
              puti ~i0:0 ~i;
              putc ')'
     in
-    begin putc '\n';
+    begin if leading_nl then putc '\n';
           match pl_get_callable ~me term with
           | `Compound2(":-",head,body) -> write head;
                                           Buffer.add_string buf " :-\n";
@@ -11348,10 +11380,13 @@ NondetPred_2(statistics,key,value)
     Buffer.output_buffer fd buf;
     flush fd;;
 
-  DetPred_2(portray_clause,s_or_a,term)   pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a
+  DetPred_2(portray_clause,s_or_a,term)   MARK_DID_IO; pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a
                                           |> aux__portray_clause ~me term;;
-  DetPred_1(portray_clause,       term)   !plCurrentOutput
+  DetPred_1(portray_clause,       term)   MARK_DID_IO; !plCurrentOutput
                                           |> aux__portray_clause ~me term;;
+  (* listing/0,1: without the empty line before the clause *)
+  DetPred_1(bx_portray_clause,    term)   MARK_DID_IO; !plCurrentOutput
+                                          |> aux__portray_clause ~leading_nl:false ~me term;;
 
 
 
