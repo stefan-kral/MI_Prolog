@@ -71,3 +71,13 @@ no_attack_([Q|Qs], Q0, D) :-
     freeze(Q, freeze(Q0, (abs(Q-Q0) =\= D))), dif(Q, Q0),
     D1 is D+1, no_attack_(Qs, Q0, D1).
 :- findall(Qs, queens(8, Qs), L), length(L, 92).
+
+% --- the same dif posted again is not posted twice (2026-12-19) -----------
+:- dif(X, a), dif(X, a), frozen(X, G), G == dif(X,a).
+:- dif(X, Y), dif(Y, X), dif(X, Y), copy_term(X-Y, _, Gs), Gs = dif(_,_).
+:- dif(f(X,Y), f(a,b)), dif(f(X,Y), f(a,b)), copy_term(X-Y, _, Gs), Gs = dif(_,_).
+:- dif(X, a), dif(X, b), dif(X, a), frozen(X, G), G = (dif(X,_), dif(X,_)).
+:- \+ (dif(X, a), dif(X, a), X = a).
+:- dif(X, a), dif(X, a), X = b.
+% a freeze/2 whose goal is dif/2 is not a dif record
+:- freeze(X, dif(X, a)), dif(X, a), frozen(X, G), G = (_, _).
