@@ -607,7 +607,7 @@ let [@inline] z_neg a =
    throw error(resource_error(memory), max_integer_size) beyond the limit.  + and
    - grow a number by one bit at most and are not checked.  Only the
    big-integer paths check: small ints are untouched. *)
-let max_integer_bits = ref (256 * 1024 * 1024 * 8)
+let max_integer_bits = ref (1_000_000 * 8)            (* 1 MB *)
 let integer_too_big_hook : (unit -> unit) ref = ref (fun () -> ())   (* set below the error throwers *)
 let [@inline never] integer_too_big () = !integer_too_big_hook (); raise Out_of_memory
 let [@inline] check_integer_bits bits = if bits > !max_integer_bits then integer_too_big ()
@@ -11003,8 +11003,8 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
          | "cpu_count"          , `Int z
               when Z.sign z > 0 && Z.fits_int z  -> plFlag__cpu_count := Z.to_int z
          | "max_integer_size"   , `Atom "unbounded" -> max_integer_bits := max_int
-         | "max_integer_size"   , `Int z
-              when Z.sign z > 0 && Z.fits_int z
+         | "max_integer_size"   , `Int z                 (* at least 128 bytes = 1024 bits *)
+              when Z.geq z (Z.of_int 128) && Z.fits_int z
                    && Z.to_int z <= max_int / 8   -> max_integer_bits := Z.to_int z * 8
          | "single_var_warnings", `Atom "on"      -> SET_MI_FLAG(single_var_warnings)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)

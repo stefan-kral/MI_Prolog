@@ -17,7 +17,9 @@
 :- once(ints:n(X)), X == 1.
 % flag max_integer_size (2026-12-20): one arithmetic step may not make an
 % integer beyond it; GMP would end the process when its allocation fails
-:- current_prolog_flag(max_integer_size, S), S == 268435456.
+:- current_prolog_flag(max_integer_size, S), S == 1000000.
+:- catch(set_prolog_flag(max_integer_size, 127), error(domain_error(flag_value, _), _), true).
+:- current_prolog_flag(max_integer_size, S), set_prolog_flag(max_integer_size, 128), set_prolog_flag(max_integer_size, S).
 rmi_sq(X, X, 0) :- !.
 rmi_sq(X, Y, N) :- X1 is X*X, N1 is N-1, rmi_sq(X1, Y, N1).
 :- current_prolog_flag(max_integer_size, S),
