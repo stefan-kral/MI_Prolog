@@ -86,7 +86,7 @@ border_with(hungary,serbia).
 border_with(hungary,slovakia).
 border_with(hungary,slovenia).
 border_with(hungary,ukraine).
-border_with(ireland,united_kingdom).
+%border_with(ireland,united_kingdom).
 border_with(italy,austria).
 border_with(italy,france).
 %border_with(italy,san_marino).
@@ -111,8 +111,8 @@ border_with(lithuania,russia).
 border_with(luxembourg,belgium).
 border_with(luxembourg,france).
 border_with(luxembourg,germany).
-border_with(moldova,romania).
-border_with(moldova,ukraine).
+%border_with(moldova,romania).
+%border_with(moldova,ukraine).
 %border_with(monaco,france).
 border_with(montenegro,albania).
 border_with(montenegro,bosnia_and_herzegovina).
@@ -137,10 +137,10 @@ border_with(poland,lithuania).
 border_with(poland,russia).
 border_with(poland,slovakia).
 border_with(poland,ukraine).
-border_with(portugal,spain).
+%border_with(portugal,spain).
 border_with(romania,bulgaria).
 border_with(romania,hungary).
-border_with(romania,moldova).
+%border_with(romania,moldova).
 border_with(romania,serbia).
 border_with(romania,ukraine).
 border_with(russia,belarus).
@@ -171,7 +171,7 @@ border_with(slovenia,hungary).
 border_with(slovenia,italy).
 %border_with(spain,andorra).
 border_with(spain,france).
-border_with(spain,portugal).
+%border_with(spain,portugal).
 %border_with(sweden,denmark).
 border_with(sweden,finland).
 border_with(sweden,norway).
@@ -184,14 +184,15 @@ border_with(switzerland,italy).
 %border_with(turkey,greece).
 border_with(ukraine,belarus).
 border_with(ukraine,hungary).
-border_with(ukraine,moldova).
+%border_with(ukraine,moldova).
 border_with(ukraine,poland).
 border_with(ukraine,romania).
 border_with(ukraine,russia).
 border_with(ukraine,slovakia).
 border_with(united_kingdom,belgium).
 border_with(united_kingdom,france).
-border_with(united_kingdom,ireland).
+%border_with(united_kingdom,ireland).
 border_with(united_kingdom,netherlands).
 %border_with(vatican_city,italy).
 
+*/
