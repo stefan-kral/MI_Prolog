@@ -239,8 +239,8 @@ external caml_memneq : string -> int -> string -> int -> bool       = "caml__mem
    not a tty or the query fails. *)
 external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc]
 
-#define X(x) module x = CONCAT(x,Labels)
-  X(Array);; X(Bytes);; X(List);; X(String);; X(Unix);;
+#define X(x) module x = CONCAT(x,Labels);;
+  X(Array) X(Bytes) X(List) X(String) X(Unix)
 #undef X
 
 (* Toplevel colours, emitted only when ANSI escapes are enabled (TERM<>dumb, see
