@@ -20,13 +20,15 @@
 */
 
 :- module(debug, [
-    op(900, fx, $),
-    op(900, fx, $-),
-    op(950, fy, *),
     (*)/1,
     ($)/1,
     ($-)/1
 ]).
+
+:- op(900, fx, $).
+:- op(900, fx, $-).
+:- op(950, fy, *).
+
 
 :- meta_predicate(*(0)).
 :- meta_predicate($(0)).

@@ -121,7 +121,8 @@ safe_queens([Q|Qs], Q0, D0) :-
                  fd_inf/2,
                  fd_sup/2,
                  fd_size/2,
-                 fd_dom/2
+                 fd_dom/2,
+		 fd_degree/2
                 ]).
 
 :- public                               % called from goal_expansion
@@ -9150,6 +9151,19 @@ fd_size(X, S) :-
         ;   must_be(integer, X),
             S = 1
         ).
+
+%% fd_degree(+Var, -Degree)
+%
+%  Degree is the number of constraints that are attached to Var (0..n)
+
+fd_degree(Var, Degree) :-
+    (  fd_get(Var, _, Ps),
+       Ps = fd_props(Gs,Bs,Os)
+    -> append([Gs,Bs,Os], GBOs),
+       length(GBOs, Degree)
+    ;  Degree = 0
+    ).
+
 
 %% fd_dom(+Var, -Dom)
 %

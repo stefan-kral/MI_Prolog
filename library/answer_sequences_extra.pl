@@ -1,6 +1,6 @@
 % -*- prolog -*-
 
-:- meta_predicate for_all(:,:).
+:- meta_predicate forall(:,:).
 forall(Cond,Action) :- \+ ( Cond, \+ Action).
 
 

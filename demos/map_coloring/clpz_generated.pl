@@ -1,31 +1,25 @@
-
 parse_clpz(A,_) :-
    cyclic_term(A),
    !,
    domain_error(clpz_expression,A).
-
 parse_clpz(A,B) :-
    var(A),
    !,
    non_monotonic(A),
    constrain_to_integer(A),
    A=B.
-
 parse_clpz(A,B) :-
    integer(A),
    !,
    B=A.
-
 parse_clpz(?(A),B) :-
    !,
    must_be_fd_integer(A),
    B=A.
-
 parse_clpz(#A,B) :-
    !,
    must_be_fd_integer(A),
    B=A.
-
 parse_clpz(A+B,C) :-
    !,
    parse_clpz(A,D),
@@ -35,7 +29,6 @@ parse_clpz(A+B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A,B) :-
    power_var_num(A,C,D),
    !,
@@ -44,7 +37,6 @@ parse_clpz(A,B) :-
    init_propagator(D,E),
    init_propagator(B,E),
    trigger_once(E).
-
 parse_clpz(A*B,C) :-
    !,
    parse_clpz(A,D),
@@ -54,7 +46,6 @@ parse_clpz(A*B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A-B,C) :-
    !,
    parse_clpz(A,D),
@@ -64,7 +55,6 @@ parse_clpz(A-B,C) :-
    init_propagator(E,F),
    init_propagator(D,F),
    trigger_once(F).
-
 parse_clpz(-A,B) :-
    !,
    parse_clpz(A,C),
@@ -72,7 +62,6 @@ parse_clpz(-A,B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(max(A,B),C) :-
    !,
    parse_clpz(A,D),
@@ -84,7 +73,6 @@ parse_clpz(max(A,B),C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(min(A,B),C) :-
    !,
    parse_clpz(A,D),
@@ -96,7 +84,6 @@ parse_clpz(min(A,B),C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A mod B,C) :-
    !,
    parse_clpz(A,D),
@@ -107,7 +94,6 @@ parse_clpz(A mod B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A rem B,C) :-
    !,
    parse_clpz(A,D),
@@ -118,7 +104,6 @@ parse_clpz(A rem B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(abs(A),B) :-
    !,
    parse_clpz(A,C),
@@ -127,7 +112,6 @@ parse_clpz(abs(A),B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(A/B,C) :-
    !,
    parse_clpz(A,D),
@@ -138,7 +122,6 @@ parse_clpz(A/B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A//B,C) :-
    !,
    parse_clpz(A,D),
@@ -149,13 +132,11 @@ parse_clpz(A//B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A div B,C) :-
    !,
    parse_clpz(A,D),
    parse_clpz(B,E),
    #C#=(D-D mod E)//E.
-
 parse_clpz(A^B,C) :-
    !,
    parse_clpz(A,D),
@@ -165,7 +146,6 @@ parse_clpz(A^B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(\A,B) :-
    !,
    parse_clpz(A,C),
@@ -173,7 +153,6 @@ parse_clpz(\A,B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(msb(A),B) :-
    !,
    parse_clpz(A,C),
@@ -181,7 +160,6 @@ parse_clpz(msb(A),B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(lsb(A),B) :-
    !,
    parse_clpz(A,C),
@@ -189,7 +167,6 @@ parse_clpz(lsb(A),B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(popcount(A),B) :-
    !,
    parse_clpz(A,C),
@@ -197,7 +174,6 @@ parse_clpz(popcount(A),B) :-
    init_propagator(C,D),
    init_propagator(B,D),
    trigger_once(D).
-
 parse_clpz(A<<B,C) :-
    !,
    parse_clpz(A,D),
@@ -207,7 +183,6 @@ parse_clpz(A<<B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A>>B,C) :-
    !,
    parse_clpz(A,D),
@@ -217,7 +192,6 @@ parse_clpz(A>>B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A/\B,C) :-
    !,
    parse_clpz(A,D),
@@ -227,7 +201,6 @@ parse_clpz(A/\B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A\/B,C) :-
    !,
    parse_clpz(A,D),
@@ -237,7 +210,6 @@ parse_clpz(A\/B,C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(xor(A,B),C) :-
    !,
    parse_clpz(A,D),
@@ -247,12 +219,10 @@ parse_clpz(xor(A,B),C) :-
    init_propagator(E,F),
    init_propagator(C,F),
    trigger_once(F).
-
 parse_clpz(A,_) :-
    true,
    !,
    domain_error(clpz_expression,A).
-
 parse_reified_clpz(A,_,B,C,D) :-
    cyclic_term(A),
    C=E,
@@ -261,7 +231,6 @@ parse_reified_clpz(A,_,B,C,D) :-
    domain_error(clpz_expression,A),
    F=G,
    a(B,G,D).
-
 parse_reified_clpz(A,B,C,D,E) :-
    var(A),
    D=F,
@@ -276,7 +245,6 @@ parse_reified_clpz(A,B,C,D,E) :-
    C=1,
    J=K,
    a(C,K,E).
-
 parse_reified_clpz(A,B,C,D,E) :-
    integer(A),
    D=F,
@@ -287,7 +255,6 @@ parse_reified_clpz(A,B,C,D,E) :-
    C=1,
    H=I,
    a(C,I,E).
-
 parse_reified_clpz(?(A),B,C,D,E) :-
    !,
    D=F,
@@ -298,7 +265,6 @@ parse_reified_clpz(?(A),B,C,D,E) :-
    C=1,
    H=I,
    a(C,I,E).
-
 parse_reified_clpz(#A,B,C,D,E) :-
    !,
    D=F,
@@ -309,7 +275,6 @@ parse_reified_clpz(#A,B,C,D,E) :-
    C=1,
    H=I,
    a(C,I,E).
-
 parse_reified_clpz(A+B,C,D,E,F) :-
    !,
    E=G,
@@ -355,7 +320,6 @@ parse_reified_clpz(A+B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A*B,C,D,E,F) :-
    !,
    E=G,
@@ -401,7 +365,6 @@ parse_reified_clpz(A*B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A-B,C,D,E,F) :-
    !,
    E=G,
@@ -447,7 +410,6 @@ parse_reified_clpz(A-B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(-A,B,C,D,E) :-
    !,
    D=F,
@@ -470,7 +432,6 @@ parse_reified_clpz(-A,B,C,D,E) :-
    ),
    a(B,R,S),
    a(C,S,E).
-
 parse_reified_clpz(max(A,B),C,D,E,F) :-
    !,
    E=G,
@@ -544,7 +505,6 @@ parse_reified_clpz(max(A,B),C,D,E,F) :-
    ),
    a(H,K,C,AV,AW),
    a(D,AW,F).
-
 parse_reified_clpz(min(A,B),C,D,E,F) :-
    !,
    E=G,
@@ -618,7 +578,6 @@ parse_reified_clpz(min(A,B),C,D,E,F) :-
    ),
    a(H,K,C,AV,AW),
    a(D,AW,F).
-
 parse_reified_clpz(abs(A),B,C,D,E) :-
    !,
    D=F,
@@ -643,7 +602,6 @@ parse_reified_clpz(abs(A),B,C,D,E) :-
    ),
    a(G,B,S,T),
    a(C,T,E).
-
 parse_reified_clpz(A/B,C,D,E,F) :-
    !,
    E=G,
@@ -669,7 +627,6 @@ parse_reified_clpz(A/B,C,D,E,F) :-
    ),
    a(H,J,C,U,V),
    a(D,V,F).
-
 parse_reified_clpz(A//B,C,D,E,F) :-
    !,
    E=G,
@@ -737,7 +694,6 @@ parse_reified_clpz(A//B,C,D,E,F) :-
    a(AE,AX,AY),
    a(H,K,C,AY,AZ),
    a(D,AZ,F).
-
 parse_reified_clpz(A div B,C,D,E,F) :-
    !,
    E=G,
@@ -805,7 +761,6 @@ parse_reified_clpz(A div B,C,D,E,F) :-
    a(AE,AX,AY),
    a(H,K,C,AY,AZ),
    a(D,AZ,F).
-
 parse_reified_clpz(A mod B,C,D,E,F) :-
    !,
    E=G,
@@ -873,7 +828,6 @@ parse_reified_clpz(A mod B,C,D,E,F) :-
    a(AE,AX,AY),
    a(H,K,C,AY,AZ),
    a(D,AZ,F).
-
 parse_reified_clpz(A rem B,C,D,E,F) :-
    !,
    E=G,
@@ -941,7 +895,6 @@ parse_reified_clpz(A rem B,C,D,E,F) :-
    a(AE,AX,AY),
    a(H,K,C,AY,AZ),
    a(D,AZ,F).
-
 parse_reified_clpz(A^B,C,D,E,F) :-
    !,
    E=G,
@@ -987,7 +940,6 @@ parse_reified_clpz(A^B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(\A,B,C,D,E) :-
    !,
    D=F,
@@ -1010,7 +962,6 @@ parse_reified_clpz(\A,B,C,D,E) :-
    ),
    a(G,B,R,S),
    a(C,S,E).
-
 parse_reified_clpz(msb(A),B,C,D,E) :-
    !,
    D=F,
@@ -1033,7 +984,6 @@ parse_reified_clpz(msb(A),B,C,D,E) :-
    ),
    a(G,B,R,S),
    a(C,S,E).
-
 parse_reified_clpz(lsb(A),B,C,D,E) :-
    !,
    D=F,
@@ -1056,7 +1006,6 @@ parse_reified_clpz(lsb(A),B,C,D,E) :-
    ),
    a(G,B,R,S),
    a(C,S,E).
-
 parse_reified_clpz(popcount(A),B,C,D,E) :-
    !,
    D=F,
@@ -1079,7 +1028,6 @@ parse_reified_clpz(popcount(A),B,C,D,E) :-
    ),
    a(G,B,R,S),
    a(C,S,E).
-
 parse_reified_clpz(A<<B,C,D,E,F) :-
    !,
    E=G,
@@ -1125,7 +1073,6 @@ parse_reified_clpz(A<<B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A>>B,C,D,E,F) :-
    !,
    E=G,
@@ -1171,7 +1118,6 @@ parse_reified_clpz(A>>B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A/\B,C,D,E,F) :-
    !,
    E=G,
@@ -1217,7 +1163,6 @@ parse_reified_clpz(A/\B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A\/B,C,D,E,F) :-
    !,
    E=G,
@@ -1263,7 +1208,6 @@ parse_reified_clpz(A\/B,C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(xor(A,B),C,D,E,F) :-
    !,
    E=G,
@@ -1309,7 +1253,6 @@ parse_reified_clpz(xor(A,B),C,D,E,F) :-
    ),
    a(H,K,C,AF,AG),
    a(D,AG,F).
-
 parse_reified_clpz(A,_,B,C,D) :-
    true,
    C=E,
@@ -1318,7 +1261,6 @@ parse_reified_clpz(A,_,B,C,D) :-
    domain_error(clpz_expression,A),
    F=G,
    a(B,G,D).
-
 clpz_equal_(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
@@ -1326,7 +1268,6 @@ clpz_equal_(A,B) :-
    -> domain_error(clpz_expression,B)
    ;  false
    ).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1350,7 +1291,6 @@ clpz_equal_(A,B) :-
    !,
    constrain_to_integer(D),
    D=F.
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1388,7 +1328,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(D,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1426,7 +1365,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(D,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1464,7 +1402,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(H,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1502,7 +1439,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(H,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1540,7 +1476,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(D,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1578,7 +1513,6 @@ clpz_equal_(A,B) :-
    init_propagator(J,K),
    init_propagator(D,K),
    trigger_once(K).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1606,7 +1540,6 @@ clpz_equal_(A,B) :-
    init_propagator(G,H),
    init_propagator(D,H),
    trigger_once(H).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1634,14 +1567,12 @@ clpz_equal_(A,B) :-
    init_propagator(G,H),
    init_propagator(D,H),
    trigger_once(H).
-
 clpz_equal_(A,B) :-
    C=A,
    D=B,
    left_right_linsum_const(C,D,E,F,G),
    !,
    scalar_product_(#=,E,F,G).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1673,7 +1604,6 @@ clpz_equal_(A,B) :-
    init_propagator(D,L),
    init_propagator(K,L),
    trigger_once(L).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1705,7 +1635,6 @@ clpz_equal_(A,B) :-
    init_propagator(D,L),
    init_propagator(K,L),
    trigger_once(L).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1737,7 +1666,6 @@ clpz_equal_(A,B) :-
    init_propagator(D,L),
    init_propagator(K,L),
    trigger_once(L).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1769,7 +1697,6 @@ clpz_equal_(A,B) :-
    init_propagator(D,L),
    init_propagator(K,L),
    trigger_once(L).
-
 clpz_equal_(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1784,7 +1711,6 @@ clpz_equal_(A,B) :-
    true,
    !,
    parse_clpz(E,D).
-
 clpz_equal_(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1799,7 +1725,6 @@ clpz_equal_(A,B) :-
    true,
    !,
    parse_clpz(E,D).
-
 clpz_equal_(A,B) :-
    C=A,
    D=B,
@@ -1807,7 +1732,6 @@ clpz_equal_(A,B) :-
    !,
    parse_clpz(C,E),
    parse_clpz(D,E).
-
 clpz_geq_(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
@@ -1815,7 +1739,6 @@ clpz_geq_(A,B) :-
    -> domain_error(clpz_expression,B)
    ;  false
    ).
-
 clpz_geq_(A,B) :-
    C=A,
    D=B,
@@ -1858,7 +1781,6 @@ clpz_geq_(A,B) :-
          )
       )
    ).
-
 clpz_geq_(A,B) :-
    nonvar(A),
    A=C-D,
@@ -1876,7 +1798,6 @@ clpz_geq_(A,B) :-
    init_propagator(H,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_geq_(A,B) :-
    integer(A),
    C=A,
@@ -1889,7 +1810,6 @@ clpz_geq_(A,B) :-
    !,
    H is C-G,
    clpz_geq_(H,F).
-
 clpz_geq_(A,B) :-
    nonvar(A),
    A=abs(C),
@@ -1906,7 +1826,6 @@ clpz_geq_(A,B) :-
    abs(#L)#= #M,
    J+L#=I,
    K#=<M.
-
 clpz_geq_(A,B) :-
    nonvar(A),
    A=abs(C),
@@ -1921,7 +1840,6 @@ clpz_geq_(A,B) :-
       F in inf..G\/E..sup
    ;  true
    ).
-
 clpz_geq_(A,B) :-
    integer(A),
    C=A,
@@ -1934,7 +1852,6 @@ clpz_geq_(A,B) :-
    C>=0,
    G is-C,
    F in G..C.
-
 clpz_geq_(A,B) :-
    C=A,
    D=B,
@@ -1943,7 +1860,6 @@ clpz_geq_(A,B) :-
    parse_clpz(C,E),
    parse_clpz(D,F),
    geq(E,F).
-
 clpz_neq(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
@@ -1951,7 +1867,6 @@ clpz_neq(A,B) :-
    -> domain_error(clpz_expression,B)
    ;  false
    ).
-
 clpz_neq(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -1967,7 +1882,6 @@ clpz_neq(A,B) :-
    true,
    !,
    neq_num(D,E).
-
 clpz_neq(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -1983,7 +1897,6 @@ clpz_neq(A,B) :-
    true,
    !,
    neq_num(D,E).
-
 clpz_neq(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -2006,7 +1919,6 @@ clpz_neq(A,B) :-
    true,
    !,
    neq(D,F).
-
 clpz_neq(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -2044,7 +1956,6 @@ clpz_neq(A,B) :-
    init_propagator(H,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -2082,7 +1993,6 @@ clpz_neq(A,B) :-
    init_propagator(H,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -2120,7 +2030,6 @@ clpz_neq(A,B) :-
    init_propagator(D,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -2158,7 +2067,6 @@ clpz_neq(A,B) :-
    init_propagator(D,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    (  nonvar(A),
       (  A= ?(C)
@@ -2197,7 +2105,6 @@ clpz_neq(A,B) :-
    init_propagator(K,L),
    trigger_once(L),
    neq(D,K).
-
 clpz_neq(A,B) :-
    (  nonvar(B),
       (  B= ?(C)
@@ -2236,7 +2143,6 @@ clpz_neq(A,B) :-
    init_propagator(K,L),
    trigger_once(L),
    neq(D,K).
-
 clpz_neq(A,B) :-
    integer(A),
    C=A,
@@ -2255,7 +2161,6 @@ clpz_neq(A,B) :-
    init_propagator(J,K),
    init_propagator(C,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    integer(B),
    C=B,
@@ -2274,14 +2179,12 @@ clpz_neq(A,B) :-
    init_propagator(J,K),
    init_propagator(C,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    C=A,
    D=B,
    left_right_linsum_const(C,D,E,F,G),
    !,
    scalar_product_(#\=,E,F,G).
-
 clpz_neq(A,B) :-
    C=A,
    nonvar(B),
@@ -2298,7 +2201,6 @@ clpz_neq(A,B) :-
    init_propagator(I,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    C=B,
    nonvar(A),
@@ -2315,7 +2217,6 @@ clpz_neq(A,B) :-
    init_propagator(I,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    C=A,
    nonvar(B),
@@ -2332,7 +2233,6 @@ clpz_neq(A,B) :-
    init_propagator(H,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    C=B,
    nonvar(A),
@@ -2349,7 +2249,6 @@ clpz_neq(A,B) :-
    init_propagator(H,K),
    init_propagator(J,K),
    trigger_once(K).
-
 clpz_neq(A,B) :-
    C=A,
    D=B,
