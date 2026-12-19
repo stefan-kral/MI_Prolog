@@ -1,7 +1,0 @@
-(* library(stars): its predicates, the one place they are declared.
-   Expanded into Lib__stars's signature and its registration.
-   FUNCTIONAL(pred, function, modes, #in, #out, unify_outs, never_fails) *)
-NONDET(Star,1)
-NONDET(Star,2)
-NONDET(Star,3)
-NONDET(Star,4)
