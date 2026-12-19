@@ -1,4 +1,0 @@
-2026-08-04
-	* streamlined CRC32C for Intel x86-64 and ARM64
-	* renamed library(susi) to library(si)
-
