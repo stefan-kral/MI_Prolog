@@ -225,20 +225,26 @@ STH FASTER THAN IN01XS??
     if   z |> z_fits_int then unsafe__int_of_z z land 1 = 0
     else z |> Z.is_even;;
 
+  let log2n_times n = if n < 2.0 then 1.0 else n *. Float.log2 n
+
   (* bake properties of factorial into an idiom: monotonically increasing, unique sol except for i=0;i=1 ... *)
   NondetPred_2(n0_factorial,x,y)
     alt |> aux__gen_nat ~me ~start:0 x (fun alt1 ->
                let x = pl_get_UInt ~me x in
                if not (z_fits_int x) then plThrow__error__resource_error__memory ~me;
-               let result = x |> unsafe__int_of_z |> Z.fac in
+               let n = unsafe__int_of_z x in
+               check_integer_bits_float (log2n_times (float_of_int n));   (* n! ~ n log2 n bits *)
+               let result = Z.fac n in
                match pl_deref_UInt ~me y with
                | `Int z when result > z -> alt  |> plFail
                | ______________________ -> alt1 |> pl_unify_integer result y cc);;
 
-  NondetPred_2(n0_fibonacci      ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.fib       ~me n x cc;;
-  NondetPred_2(n0_lucasnumber    ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.lucnum    ~me n x cc;;
-  NondetPred_2(n0_primorial      ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.primorial ~me n x cc;;
-  NondetPred_2(n0_doublefactorial,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.fac2      ~me n x cc;;
+  (* sizes in bits, for the flag max_integer_size: fib n, lucas n ~ n log2 phi;
+     primorial n ~ n / ln 2;  n!! ~ (n log2 n) / 2 *)
+  NondetPred_2(n0_fibonacci      ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.fib       ~bits:(fun n -> 0.6943 *. n) ~me n x cc;;
+  NondetPred_2(n0_lucasnumber    ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.lucnum    ~bits:(fun n -> 0.6943 *. n) ~me n x cc;;
+  NondetPred_2(n0_primorial      ,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.primorial ~bits:(fun n -> 1.4427 *. n) ~me n x cc;;
+  NondetPred_2(n0_doublefactorial,n,x)   alt |> aux__ints_n0_Z0 ~f:Z.fac2      ~bits:(fun n -> 0.5 *. log2n_times n) ~me n x cc;;
 
   SemidetPred_1(perfectpower,x)   Z.perfect_power (pl_get_Z x ~me);;
 
@@ -254,7 +260,13 @@ STH FASTER THAN IN01XS??
     alt |> aux__gen_nat ~me n ~start:0 (fun alt ->
                alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:n k (fun alt ->
                           let n = pl_get_Z ~me n
-                          and k = pl_get_Z ~me k |> Z.to_int in (* TBD raise proper error *)
+                          and k = pl_get_Z ~me k in
+                          (* binomial(n,k) < 2^n, and < n^k: at most min(n, k numbits n) bits *)
+                          let k = Z.min k (Z.sub n k) in    (* the same value, the smaller k *)
+                          if not (z_fits_int k) then integer_too_big ();
+                          let k = unsafe__int_of_z k in
+                          check_integer_bits_float
+                            (Float.min (Z.to_float n) (float_of_int k *. float_of_int (Z.numbits n)));
 	                  alt |> pl_unify_integer (Z.bin n k) b cc));;
 
   SemidetPred_1(is_minus_one,z)

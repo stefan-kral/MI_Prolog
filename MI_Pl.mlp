@@ -598,12 +598,27 @@ let [@inline] z_sub a b =
 let [@inline] z_neg a =
   if z_fits_int a && unsafe__int_of_z a <> min_int then (Obj.magic (- (unsafe__int_of_z a)) : Z.t)
   else Z.neg a
+
+(* flag max_integer_size: the largest integer a single arithmetic step may
+   produce, in bits (the flag counts bytes; max_int = unbounded).  GMP ends
+   the whole process (abort ()) when an allocation fails, which no catch/3
+   can handle, so steps that can make a huge result in one go -- *, ^, <<,
+   and the n0_* functions of library(ints) -- estimate its size first and
+   throw error(resource_error(memory), max_integer_size) beyond the limit.  + and
+   - grow a number by one bit at most and are not checked.  Only the
+   big-integer paths check: small ints are untouched. *)
+let max_integer_bits = ref (256 * 1024 * 1024 * 8)
+let integer_too_big_hook : (unit -> unit) ref = ref (fun () -> ())   (* set below the error throwers *)
+let [@inline never] integer_too_big () = !integer_too_big_hook (); raise Out_of_memory
+let [@inline] check_integer_bits bits = if bits > !max_integer_bits then integer_too_big ()
+
+let z_mul_big a b = check_integer_bits (Z.numbits a + Z.numbits b); Z.mul a b
 let [@inline] z_mul a b =
   if both_z_fit_int a b then
     let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
     if x < 0x4000_0000 && x > -0x4000_0000 && y < 0x4000_0000 && y > -0x4000_0000
-    then (Obj.magic (x * y) : Z.t) else Z.mul a b                    (* |x*y| < 2^60 *)
-  else Z.mul a b
+    then (Obj.magic (x * y) : Z.t) else Z.mul a b         (* |x*y| < 2^60; else < 2^126, no check *)
+  else z_mul_big a b
 
 (* division of two immediates as ints; a zero divisor and min_int / -1 (the
    one overflow) go to Zarith (which raises Division_by_zero for the first).
@@ -2483,6 +2498,9 @@ X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
 #undef U
 
 #undef X
+
+let () = integer_too_big_hook :=
+           (fun () -> plThrow__error__resource_error__memory ~me:(`Atom "max_integer_size"))
 
 #undef LET
 (* SEC errors ENDS *)
@@ -6901,12 +6919,18 @@ let aux__gen_nat ~start ~me x cc alt =
 
 (***)
 
-let aux__ints_n0_Z0 ~(f:int -> Z.t) ~me x y cc alt =
+(* ~bits: an estimate of the size of f n in bits (flag max_integer_size) *)
+let check_integer_bits_float bits =
+  if bits > float_of_int !max_integer_bits then integer_too_big ()
+
+let aux__ints_n0_Z0 ~(f:int -> Z.t) ~(bits:float -> float) ~me x y cc alt =
   ignore (pl_deref_integer ~me y);
   alt |> aux__gen_nat ~me ~start:0 x (fun alt ->
              let x = pl_get_Z ~me x in
              if not (Z.fits_int32 x) then plThrow__error__resource_error__memory ~me;
-             alt |> pl_unify_integer (f (unsafe__int_of_z x)) y cc);;
+             let n = unsafe__int_of_z x in
+             check_integer_bits_float (bits (float_of_int n));
+             alt |> pl_unify_integer (f n) y cc);;
 
 let aux__ints_N_z ~start ~(f:Z.t -> int) ~me x y cc alt =
   ignore (pl_deref_integer ~me y);
@@ -7217,7 +7241,12 @@ end = struct
   let z_lognot x ~me:_ = Z.lognot x
 
   (* binary *)
-  let z_shl x y ~me = Z.(if   z_fits_uint y then shift_left x (unsafe__int_of_z y)
+  let z_shl x y ~me = Z.(if   z_fits_uint y then begin
+                                let n = unsafe__int_of_z y in
+                                if not (z_eq_0 x) then
+                                  check_integer_bits Stdlib.(if n > max_int / 2 then max_int
+                                                             else Z.numbits x + n);
+                                shift_left x n end
                          else if   z_eq_0 x then x
       	                 else if sign y < 0 then let y = neg y in
                                                  if not (z_fits_uint y) then zero
@@ -7310,7 +7339,13 @@ end = struct
                                 else if Z.sign y = 0 then plNUM_of_i 1                  (* 0^0 = 1 *)
                                 else plThrow__error__evaluation_error__undefined ~me  (* Y < 0 *)
        else if x |> z_eq_mone   then plNUM_of_i (if Z.is_odd y then -1 else 1)  (* (-1)^Y = -1|1 *)
-       else if y |> z_fits_uint then plNUM_of_z (Z.pow x (unsafe__int_of_z y))
+       else if y |> z_fits_uint then begin
+                                       let n = unsafe__int_of_z y in
+                                       (* |x|^n has more than n (numbits x - 1) bits,
+                                          and fewer than twice that *)
+                                       let b = Z.numbits x - 1 in
+                                       if n > !max_integer_bits / b then integer_too_big ();
+                                       plNUM_of_z (Z.pow x n) end
        else if y |> z_fits_int  then plThrow__error__type_error__float      ~me (a :> plTerm)
        else                          plThrow__error__resource_error__memory ~me
     | _____ -> plArithFun_2f ~me Float.pow a b;;
@@ -10878,6 +10913,8 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "min_tagged_integer" -> `Int (Z.of_int min_int)
   | "occurs_check" -> get_current_occurs_check_flag_plTerm ()
   | "cpu_count" -> `Int (Z.of_int !plFlag__cpu_count)
+  | "max_integer_size" -> if !max_integer_bits = max_int then `Atom "unbounded"
+                          else `Int (Z.of_int (!max_integer_bits / 8))
   | "os_argv" -> pl_os_argv
   | "print_write_options" ->
      plTerm_of_write_term_flags !PlWriteTermFlags.print
@@ -10901,7 +10938,7 @@ let plFlags_all =
        (Stdlib.String.split_on_char ','
           "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
            double_quotes,fileerrors,integer_rounding_function,\
-           legacy_char_classification,max_arity,max_integer,max_tagged_integer,\
+           legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,\
            min_integer,min_tagged_integer,occurs_check,os_argv,\
            print_write_options,quoted_charset,redefine_warnings,\
            single_var_warnings,syntax_errors,toplevel_print_anon,\
@@ -10965,6 +11002,10 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
          | "occurs_check"       , `Atom "error"   -> plFlag__occurs_check := OC_Error
          | "cpu_count"          , `Int z
               when Z.sign z > 0 && Z.fits_int z  -> plFlag__cpu_count := Z.to_int z
+         | "max_integer_size"   , `Atom "unbounded" -> max_integer_bits := max_int
+         | "max_integer_size"   , `Int z
+              when Z.sign z > 0 && Z.fits_int z
+                   && Z.to_int z <= max_int / 8   -> max_integer_bits := Z.to_int z * 8
          | "single_var_warnings", `Atom "on"      -> SET_MI_FLAG(single_var_warnings)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)
          | "toplevel_print_anon", `Atom "true"    -> SET_MI_FLAG(toplevel_print_anon)
