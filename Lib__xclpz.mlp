@@ -512,7 +512,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
      list, and the caller's OldDom == Dom is then decided by pointer
      equality (in the put_terminating family).  Bounds are dereferenced, so == is fine
      for the atoms and Z.equal for the integers. *)
-  let ivs_equal (a : (plTerm * plTerm) list) (b : (plTerm * plTerm) list) : bool =
+  let ivs_equal (a : (plTerm * plTerm) list)
+                (b : (plTerm * plTerm) list) : bool =
     let beq x y =
       match x, y with
       | `Int p, `Int q -> Z.equal p q

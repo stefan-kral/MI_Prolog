@@ -2026,7 +2026,6 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
     | `Mut m            -> `Mut m (* perform actual copy of heap-cell *)
     | `Nil ()           -> `Nil ()
     | `Float f          -> `Float f
-    (* WAS:             (#is_Nil | #is_float | #is_mutable_var) as x -> x        (* leave these terms as they are *)  DELit *)
     | `Int x            -> `Int x
     | `Atom s           -> let (atom,str) = m s in atom
     | `Chrs(s,ofs,len)  -> let (   _,str) = m s in mk_chrs ~str ~ofs ~len
@@ -8769,7 +8768,8 @@ NondetPred_2(clause,head,body)
   let (f,a) = head |> functor_and_arity_of_callable in
 
   match ModulePreds.find_opt sm.preds (f,a) with
-  | Some(_,_,_,i) when not (pl_predicate_is_public i || pl_predicate_is_dynamic i) ->
+  | Some(_,_,_,i) when not (pl_predicate_is_public i
+                            || pl_predicate_is_dynamic i) ->
      (* ISO 8.8.1.3: only a static non-public procedure is private *)
      let p_p = `Atom "private_procedure" in
      plPredicateIndicator_of_string f a
@@ -12124,31 +12124,6 @@ style? tab=3
       | #no_compound      -> acc
       | #is_compound as c -> Array.fold_right ~f:loop (args_of_callable c) ~init:acc in
     List.sort_uniq ~cmp:plTermCompare (loop term acc);;
-
-(*
-DELit
-maybe used by JIT
-let plCollectBigIntegers : plTerm -> Z.t list = fun term ->
-  let acc = ref [] in
-  let rec loop t =
-    match pl_deref t with
-    | #is_compound              as c -> c |> args_of_callable |> Array.iter ~f:loop
-    | `Int z when not (z_fits_int z) -> acc := z :: !acc
-    | #is_atomic_mutable_var         -> () (* defaulty! *) in
-  loop term;
-  List.sort_uniq ~cmp:Z.compare !acc;;
-
-let replace_identical_by ~old_term ~new_term term =
-  let rec loop term : plTerm =
-    match pl_deref term with
-    | term when plIdenticalTo term old_term -> new_term
-    | #is_mutable       -> INVALID_ARG
-    | #is_atomic   as t -> t
-    | #is_var      as v -> v
-    | #is_compound as c -> let (f,args) = functor_and_args_of_callable c in
-                           pl_callable f (Array.map ~f:loop args) in
-  loop term;;
- *)
 
   DetPred_0(dump_info)
     plDumpGlobalState ();
