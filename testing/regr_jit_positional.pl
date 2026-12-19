@@ -26,7 +26,6 @@
 :- use_module(library(random)).
 :- use_module(library(samsort)).
 :- use_module(library(si)).
-:- use_module(library(stars)).
 :- use_module(library(system)).
 :- use_module(library(termio)).
 :- use_module(library(terms)).

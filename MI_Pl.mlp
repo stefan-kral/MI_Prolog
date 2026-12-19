@@ -12902,7 +12902,6 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__prolog.preds.mlh"
 
-  ignore (Modules.add_library ~source:AdHoc "prolog");;
   register();;
 end;; (*** MODULE PROLOG ENDS*)
 
