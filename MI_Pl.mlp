@@ -13377,16 +13377,16 @@ let main () =
      "vterm"; eat: ",eat"): there the echo is what shows the typing.
      POSIX termios, the same on Linux and macOS. *)
   (match Sys.getenv_opt "INSIDE_EMACS" with
-   | Some v when Unix.isatty Unix.stdin
+   | Some v when UnixLabels.(isatty stdin)
               && List.mem "comint" ~set:(Stdlib.String.split_on_char ',' v) ->
-      (try
-         let t = Unix.tcgetattr Unix.stdin in
-         if t.Unix.c_echo then begin
-           Unix.tcsetattr Unix.stdin Unix.TCSANOW { t with Unix.c_echo = false };
-           at_exit (fun () ->
-             try Unix.tcsetattr Unix.stdin Unix.TCSANOW t with _ -> ())
-         end
-       with Unix.Unix_error _ -> ())
+      UnixLabels.(
+        try
+          let t = tcgetattr stdin in
+          if t.c_echo then begin
+            tcsetattr stdin ~mode:TCSANOW { t with c_echo = false };
+            at_exit (fun () -> try tcsetattr stdin ~mode:TCSANOW t with _ -> ())
+          end
+        with Unix_error _ -> ())
    | _ -> ());
 
   if not TST_MI_FLAG(fast_start) then
