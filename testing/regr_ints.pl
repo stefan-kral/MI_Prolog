@@ -39,3 +39,18 @@ rmi_sq(X, Y, N) :- X1 is X*X, N1 is N-1, rmi_sq(X1, Y, N1).
 :- catch(set_prolog_flag(max_integer_size, 0), error(domain_error(flag_value, _), _), true).
 :- catch(_ is 3^(10^10), error(resource_error(memory), max_integer_size), true).
 :- catch(n0_factorial(1000000000, _), error(resource_error(memory), max_integer_size), true).
+% + and - check their result too (2026-12-20): with 128 bytes = 1024 bits
+rmi_dbl(X, N) :- X1 is X+X, N1 is N+1, rmi_dbl(X1, N1).
+:- current_prolog_flag(max_integer_size, S),
+   set_prolog_flag(max_integer_size, 128),
+   catch(rmi_dbl(1, 0), error(resource_error(memory), max_integer_size), true),
+   catch(rmi_dbl(-1, 0), error(resource_error(memory), max_integer_size), true),
+   X is 2^1023, Y is 1 << 1023, X =:= Y,
+   catch(_ is 2^1024, error(resource_error(memory), max_integer_size), true),
+   catch(_ is 1 << 1024, error(resource_error(memory), max_integer_size), true),
+   A is 2^512, B is 2^511, _ is A*B,
+   catch(_ is A*A, error(resource_error(memory), max_integer_size), true),
+   catch(_ is X+X, error(resource_error(memory), max_integer_size), true),
+   catch(_ is -X-X, error(resource_error(memory), max_integer_size), true),
+   C is X - 1 + X, C >> 1023 =:= 1, C mod 2 =:= 1,
+   set_prolog_flag(max_integer_size, S).

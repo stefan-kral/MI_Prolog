@@ -234,7 +234,7 @@ STH FASTER THAN IN01XS??
                if not (z_fits_int x) then plThrow__error__resource_error__memory ~me;
                let n = unsafe__int_of_z x in
                check_integer_bits_float (log2n_times (float_of_int n));   (* n! ~ n log2 n bits *)
-               let result = Z.fac n in
+               let result = check_z (Z.fac n) in
                match pl_deref_UInt ~me y with
                | `Int z when result > z -> alt  |> plFail
                | ______________________ -> alt1 |> pl_unify_integer result y cc);;
@@ -267,7 +267,7 @@ STH FASTER THAN IN01XS??
                           let k = unsafe__int_of_z k in
                           check_integer_bits_float
                             (Float.min (Z.to_float n) (float_of_int k *. float_of_int (Z.numbits n)));
-	                  alt |> pl_unify_integer (Z.bin n k) b cc));;
+	                  alt |> pl_unify_integer (check_z (Z.bin n k)) b cc));;
 
   SemidetPred_1(is_minus_one,z)
     z |> pl_get_Z ~me |> z_eq_mone;;

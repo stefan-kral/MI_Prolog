@@ -585,34 +585,54 @@ let [@inline always] z_gt a b = if both_z_fit_int a b then unsafe__int_of_z a > 
 let [@inline always] z_ge a b = if both_z_fit_int a b then unsafe__int_of_z a >= unsafe__int_of_z b else Z.compare a b >= 0
 let [@inline always] z_eq a b = if both_z_fit_int a b then unsafe__int_of_z a =  unsafe__int_of_z b else Z.equal a b
 let [@inline always] z_ne a b = if both_z_fit_int a b then unsafe__int_of_z a <> unsafe__int_of_z b else not (Z.equal a b)
-let [@inline] z_add a b =
-  if both_z_fit_int a b then
-    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x + y in
-    if (s lxor x) land (s lxor y) >= 0 then (Obj.magic s : Z.t) else Z.add a b   (* no overflow *)
-  else Z.add a b
-let [@inline] z_sub a b =
-  if both_z_fit_int a b then
-    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x - y in
-    if (x lxor y) land (x lxor s) >= 0 then (Obj.magic s : Z.t) else Z.sub a b
-  else Z.sub a b
-let [@inline] z_neg a =
-  if z_fits_int a && unsafe__int_of_z a <> min_int then (Obj.magic (- (unsafe__int_of_z a)) : Z.t)
-  else Z.neg a
-
-(* flag max_integer_size: the largest integer a single arithmetic step may
-   produce, in bits (the flag counts bytes; max_int = unbounded).  GMP ends
-   the whole process (abort ()) when an allocation fails, which no catch/3
-   can handle, so steps that can make a huge result in one go -- *, ^, <<,
-   and the n0_* functions of library(ints) -- estimate its size first and
-   throw error(resource_error(memory), max_integer_size) beyond the limit.  + and
-   - grow a number by one bit at most and are not checked.  Only the
-   big-integer paths check: small ints are untouched. *)
+(* flag max_integer_size: the largest integer an arithmetic step may
+   produce, in bits (the flag counts bytes, at least 128; max_int =
+   unbounded).  GMP ends the whole process (abort ()) when an allocation
+   fails, which no catch/3 can handle.  Beyond the limit: error(resource_
+   error(memory), max_integer_size).
+   - *, ^, << and the n0_* functions of library(ints) can make a huge
+     result at once: they estimate its size first and do not compute it
+     beyond the limit; then they check the result exactly.
+   - + and - grow a number by one bit at most: they check the result.
+   The check of a result: a big Zarith integer is a custom block of
+   (limbs allocated + 2) words, and Zarith allocates at most one limb more
+   than it needs, so Obj.size tells, without a C call, whether the result
+   can exceed the limit at all; only then Z.numbits decides.  Small ints
+   take the inline paths, unchecked. *)
 let max_integer_bits = ref (1_000_000 * 8)            (* 1 MB *)
 let integer_too_big_hook : (unit -> unit) ref = ref (fun () -> ())   (* set below the error throwers *)
 let [@inline never] integer_too_big () = !integer_too_big_hook (); raise Out_of_memory
 let [@inline] check_integer_bits bits = if bits > !max_integer_bits then integer_too_big ()
+(* limbs allocated for z (0 for a small int) *)
+let [@inline always] z_limbs (z : Z.t) =
+  let r = Obj.repr z in if Obj.is_int r then 0 else Obj.size r - 2
+let [@inline never] check_z_exact z = check_integer_bits (Z.numbits z)
+let [@inline] check_z (z : Z.t) =
+  if z_limbs z > (!max_integer_bits + 63) lsr 6 then check_z_exact z;
+  z
 
-let z_mul_big a b = check_integer_bits (Z.numbits a + Z.numbits b); Z.mul a b
+let z_add_big a b = check_z (Z.add a b)
+let z_sub_big a b = check_z (Z.sub a b)
+let [@inline] z_add a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x + y in
+    if (s lxor x) land (s lxor y) >= 0 then (Obj.magic s : Z.t) else Z.add a b   (* no overflow *)
+  else z_add_big a b
+let [@inline] z_sub a b =
+  if both_z_fit_int a b then
+    let x = unsafe__int_of_z a and y = unsafe__int_of_z b in let s = x - y in
+    if (x lxor y) land (x lxor s) >= 0 then (Obj.magic s : Z.t) else Z.sub a b
+  else z_sub_big a b
+let [@inline] z_neg a =
+  if z_fits_int a && unsafe__int_of_z a <> min_int then (Obj.magic (- (unsafe__int_of_z a)) : Z.t)
+  else Z.neg a
+
+(* numbits (a*b) is numbits a + numbits b or one less: beyond the limit even
+   then, not computed; else computed and checked *)
+let z_mul_big a b =
+  if z_limbs a + z_limbs b > (!max_integer_bits + 63) lsr 6 then
+    check_integer_bits (Z.numbits a + Z.numbits b - 1);
+  check_z (Z.mul a b)
 let [@inline] z_mul a b =
   if both_z_fit_int a b then
     let x = unsafe__int_of_z a and y = unsafe__int_of_z b in
@@ -6930,7 +6950,7 @@ let aux__ints_n0_Z0 ~(f:int -> Z.t) ~(bits:float -> float) ~me x y cc alt =
              if not (Z.fits_int32 x) then plThrow__error__resource_error__memory ~me;
              let n = unsafe__int_of_z x in
              check_integer_bits_float (bits (float_of_int n));
-             alt |> pl_unify_integer (f n) y cc);;
+             alt |> pl_unify_integer (check_z (f n)) y cc);;
 
 let aux__ints_N_z ~start ~(f:Z.t -> int) ~me x y cc alt =
   ignore (pl_deref_integer ~me y);
@@ -7246,7 +7266,7 @@ end = struct
                                 if not (z_eq_0 x) then
                                   check_integer_bits Stdlib.(if n > max_int / 2 then max_int
                                                              else Z.numbits x + n);
-                                shift_left x n end
+                                shift_left x n end   (* exact: numbits x + n *)
                          else if   z_eq_0 x then x
       	                 else if sign y < 0 then let y = neg y in
                                                  if not (z_fits_uint y) then zero
@@ -7345,7 +7365,7 @@ end = struct
                                           and fewer than twice that *)
                                        let b = Z.numbits x - 1 in
                                        if n > !max_integer_bits / b then integer_too_big ();
-                                       plNUM_of_z (Z.pow x n) end
+                                       plNUM_of_z (check_z (Z.pow x n)) end
        else if y |> z_fits_int  then plThrow__error__type_error__float      ~me (a :> plTerm)
        else                          plThrow__error__resource_error__memory ~me
     | _____ -> plArithFun_2f ~me Float.pow a b;;
