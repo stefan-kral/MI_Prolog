@@ -1,89 +1,97 @@
-(*
-  open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
-
-         *)
 module Lib__answer_sequences : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__answer_sequences.preds.mlh"
 
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(answer_sequences);;
+  DEFINE_MODULE_NAMEx(answer_sequences);;
 
   let [@inline never] error__counter_overflow ~me =
-    plThrow__error__resource_error__big_answer_counter ~me
+    plThrow__error__resource_error__big_answer_counter ~me;;
 
-  (*  call_nth/2  ____________________________________________________________________________  *)
+  (*  call_nth/2  __________________________________________________  *)
   let aux__call_nth_2 ~me ~n p_0 ctx cc alt =
-    match pl_deref_UInt63 ~me n with                                         (* ensure `n >= 0` *)
-    | `V _ as v -> pl_entrail_and_overwrite_PlainVar_with_int alt.eng v 0;
-                   alt |> p_0 ctx (fun alt -> let  i = Int.succ (block_unsafe_get v 1) in
-                                              if   i > 0                          (* check sign *)
-                                              then begin block_ununsafe_set v 1 i; cc alt end
-                                              else error__counter_overflow ~me)
-    | #is_var as v -> alt |> p_0 ctx (let i = ref 0 in
-                                      fun alt -> if   incr_and_get_int i > 0      (* check sign *)
-                                                 then alt |> pl0_unify_int63 !i v cc
-                                                 else error__counter_overflow ~me)
-    | `I63 0 -> alt |> plFail                                          (* there is no answer #0 *)
-    | `I63 i -> alt |> p_0 ctx (let i = ref i in fun alt1 -> if   get_int_and_decr i > 1
-                                                             then alt1 |> plFail
-                                                             else alt  |> cc);;
+    match pl_deref_UInt63 ~me n with               (* ensure `n >= 0` *)
+    | `V _ as v ->
+       pl_entrail_and_overwrite_PlainVar_with_int alt.eng v 0;
+       alt |> p_0 ctx (fun alt ->
+                  let  i = Int.succ (block_unsafe_get v 1) in
+                  if   i > 0                            (* check sign *)
+                  then begin block_ununsafe_set v 1 i; cc alt end
+                  else error__counter_overflow ~me)
+    | #is_var as v ->
+       let i = ref 0 in
+       alt |> p_0 ctx (fun alt ->
+                  if   incr_and_get_int i > 0           (* check sign *)
+                  then alt |> pl0_unify_int63 !i v cc
+                  else error__counter_overflow ~me)
+    | `I63 0 -> alt |> plFail                (* there is no answer #0 *)
+    | `I63 i -> let i = ref i in
+                alt |> p_0 ctx (fun alt1 -> if   get_int_and_decr i > 1
+                                            then alt1 |> plFail
+                                            else alt  |> cc);;
 
   NondetPred_2(call_nth,goal,n)
-    alt |> aux__call_nth_2 ~me ~n (goal |> prepare_for_execution ~me ~ctx) ctx cc;;
+    let g = goal |> prepare_for_execution ~me ~ctx in
+    alt |> aux__call_nth_2 ~me ~n g ctx cc;;
 
-  (*  countall/2  ____________________________________________________________________________  *)
+  (*  countall/2  __________________________________________________  *)
   let aux__countall_2 ~me ~n p_0 ctx cc alt =
     match pl_deref_UInt63 n ~me with
-    | `I63 i -> let i   = ref i in
-                let alt = alt |> plPushAlt (fun alt -> alt |> plSucceedIf (!i = 0) cc) in
-                alt |> p_0 {ctx with fresh = 0; cut_parent=alt}          (* never cut through `countall/2` *)
-                         (fun alt1 -> (if get_int_and_decr i < 0 then alt else alt1) |> plFail)
+    | `I63 i ->
+       let i   = ref i in
+       let alt = alt |> plPushAlt (fun alt ->
+                            alt |> plSucceedIf (!i = 0) cc) in
+       alt |> p_0 {ctx with fresh=0; cut_parent=alt}  (* nvr cut thru *)
+                (fun alt1 -> plFail (if get_int_and_decr i < 0
+                                     then alt
+                                     else alt1))
     | #is_var as n ->
        let i   = ref 0 in
-       let alt = alt |> plPushAlt (fun alt -> pl_bind_var_to_varfree n (plInt !i) cc alt) in
-       alt |> p_0 {ctx with fresh = 0; cut_parent=alt} (fun alt -> if   incr_and_get_int i > 0  (* checkOV *)
-                                                        then alt |> plFail
-                                                        else error__counter_overflow ~me);;
+       let alt = alt |> plPushAlt (fun alt ->
+                            pl_bind_var_to_varfree
+                              n (plInt !i) cc alt) in
+       alt |> p_0 {ctx with fresh = 0; cut_parent=alt}
+                (fun alt -> if   incr_and_get_int i > 0    (* checkOV *)
+                            then alt |> plFail
+                            else error__counter_overflow ~me);;
 
   NondetPred_2(countall,goal,n)
-    alt |> aux__countall_2 ~me ~n (goal |> prepare_for_execution ~me ~ctx) ctx cc;;
+    let g = goal |> prepare_for_execution ~me ~ctx in
+    alt |> aux__countall_2 ~me ~n g ctx cc;;
 
-  (*  limit/2  _______________________________________________________________________________  *)
+  (*  limit/2  _____________________________________________________  *)
   let aux__limit_2 ~me ~n p_0 ctx cc alt =
     alt |> match pl_get_UInt63 ~me n with
            | 0 -> plFail
            | n -> p_0 ctx (let n = ref n in
-                           fun alt1 -> cc (if get_int_and_decr n > 1 then alt1 else alt));;
+                           fun alt1 -> cc (if   get_int_and_decr n > 1
+                                           then alt1
+                                           else alt));;
 
   NondetPred_2(limit,n,goal)
-    alt |> aux__limit_2 ~me ~n (goal |> prepare_for_execution ~me ~ctx) ctx cc;;
+    let g = goal |> prepare_for_execution ~me ~ctx in
+        alt |> aux__limit_2 ~me ~n g ctx cc;;
 
-  (*  offset/2  ______________________________________________________________________________  *)
+  (*  offset/2  ____________________________________________________  *)
   let aux__offset_2 ~me ~n p_0 ctx cc alt =
     alt |> p_0 ctx (match pl_get_UInt63 ~me n with
                     | 0 -> cc
                     | n -> let n = ref n in
-                           fun alt1 -> alt1 |> (if get_int_and_decr n > 0 then plFail else cc));;
+                           fun alt1 ->
+                           alt1 |> (if   get_int_and_decr n > 0
+                                    then plFail
+                                    else cc));;
 
   NondetPred_2(offset,n,goal)
-    alt |> aux__offset_2 ~me ~n (goal |> prepare_for_execution ~me ~ctx) ctx cc;;
+    let g = goal |> prepare_for_execution ~me ~ctx in
+    alt |> aux__offset_2 ~me ~n g ctx cc;;
 
   (***)
 
-  SemidetPred_0(entrail_test) (* for testing count/2 *)
+  SemidetPred_0(entrail_test)               (* for testing countall/2 *)
     entrail alt.eng (fun () -> print_endline "untrailed!");
     true;;
 
   (***)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "answer_sequences";
-    REGISTER_ALL;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__answer_sequences.preds.mlh"

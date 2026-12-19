@@ -47,9 +47,8 @@ open MI_Pl;;
 module Lib__file_systems : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__file_systems.preds.mlh"
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(file_systems);;
+
+  DEFINE_MODULE_NAMEx(file_systems);;
 
   (* ---- terms ---------------------------------------------------------- *)
 
@@ -425,10 +424,6 @@ end = struct
     alt |> plUnify old_dir (plAtom old) cc;;
 
   (***)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "file_systems";
-    REGISTER_ALL;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__file_systems.preds.mlh"

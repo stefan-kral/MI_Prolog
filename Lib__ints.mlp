@@ -1,18 +1,8 @@
-(*
-open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
- *)
 module Lib__ints : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__ints.preds.mlh"
 
-  (* TBD add conversion to/fro different bases using Zarith *)
-  (*  V_Nx(nth0_bit_of,3) *)
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(ints);;
+  DEFINE_MODULE_NAMEx(ints);;
 
   let aux__in01 ~me x cc alt =
     match pl_deref_integer ~me x with
@@ -274,11 +264,6 @@ STH FASTER THAN IN01XS??
                               pl_bind_var_to_varfreeNU (pl_get_var ~me x) (plAtom s) ctx alt;;
 
   (***)
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "ints";
-
-    REGISTER_ALL;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__ints.preds.mlh"

@@ -1,16 +1,9 @@
-(*open MI_Pl;;
-
-#include "MI_Pl__library.mlh"
-#include "MI_Pl.mlh"
- *)
 module Lib__lists : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__lists.preds.mlh"
 
   (* also [ex|in]clude/4, [ex|in]clude/5 ? *)
-  val register: unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(lists);;
+  DEFINE_MODULE_NAMEx(lists);;
 
   (*  correspond/4  __________________________________________________________________________  *)
   let get_unify_for (x:plTerm) =     (*  pick proper unify-procedure, based on the type of `x`  *)
@@ -839,11 +832,6 @@ end = struct
                else alt |> aux__permutation_2 xs ys cc);;
 
   (***)
-
-
-  let register () =
-    add_new_library_module_NU ~source:AdHoc "lists";
-    REGISTER_ALL;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__lists.preds.mlh"

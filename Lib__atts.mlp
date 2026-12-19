@@ -2,10 +2,7 @@ module Lib__atts : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__atts.preds.mlh"
 
-  (*  *)
-  val register : unit -> unit
-end = struct
-  DEFINE_MODULE_NAME(atts);;
+  DEFINE_MODULE_NAMEx(atts);;
 
 (*
 generate code for 'get_atts(X,attribute(...))' in the module being compiled

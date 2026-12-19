@@ -24,7 +24,7 @@ module Lib__unsafe_destabilizer : sig
     let rec f x =                           (*                      ||  *)
       not (plTerm_is_marked x)              (*  may not be marked   ||  *)
       && match pl_deref x with              (*                      vv  *)
-         | `Nil x                -> x != [] (*                 `Nil ()  *)
+         | `Nil x                -> x != () (*                 `Nil ()  *)
          | `Atom "[]"            -> false   (*                 `Nil ()  *)
          | `Compound2(".",_,_)   -> false   (*              `Cons(_,_)  *)
          | `Compound2("-",_,_)   -> false   (*              `Pair(_,_)  *)
