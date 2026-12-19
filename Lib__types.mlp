@@ -79,7 +79,7 @@ module Lib__types : sig
 
   (* argument ArgNo of Goal (the default culprit for illarg/3) *)
   let aux__arg_of ~goal ~arg_no =
-    let n = match pl_deref arg_no with `Int z -> Z.to_int z | _ -> 0 in
+    let n = match pl_deref arg_no with `Int z when Z.fits_int z -> Z.to_int z | _ -> 0 in
     if n < 1 then (goal:>plTerm)
     else match pl_deref goal with
          | #is_compound as c -> let args = args_of_compound c in

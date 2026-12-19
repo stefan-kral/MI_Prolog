@@ -87,12 +87,6 @@ module Lib__answer_sequences : sig
 
   (***)
 
-  SemidetPred_0(entrail_test)               (* for testing countall/2 *)
-    entrail alt.eng (fun () -> print_endline "untrailed!");
-    true;;
-
-  (***)
-
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__answer_sequences.preds.mlh"
 end;;

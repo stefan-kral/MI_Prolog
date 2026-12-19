@@ -6120,31 +6120,6 @@ let gen_n_freshVars = let rec loop n i xs = if   n < 1
 
 (***)
 
-(* option lists *)
-(*
-load options:
-  if/1 (true,changed)
-       default: true (always)
-
-  when (always, compile_time)
-       default: always
-
-  load_type(source | object | latest)
-       default: ?
-
-  imports(all | [pred list])
-       default: all
-
-  compilation_mode(compile | consult)
-       default: compilation mode of the ancestral `load_files`
-
-(* also support SICStus open-options: encoding/1 encoding_signature/1, eol/1 *)
-*)
-let process__load_options_list ~me:_ options =
-  let (o_if, o_when, o_load_type, o_imports, o_compilation_mode) = (ref `True, ref `Always, ref `Source, ref `All, ref `Compile) in
-  ignore(o_if,o_when,o_load_type,o_imports,o_compilation_mode,options);
-  failwith "process__load_options_list: NYI"
-
 let process__close_options ~me options =
   let error ~me option = plThrow__error__domain_error__close_option option ~me in
   let force = ref false in
@@ -6922,7 +6897,7 @@ let aux__gen_nat ~start ~me x cc alt =
   | #is_PlainVar as v -> (* proceeds in chunks of size five. way to go!      fast, limited path *)
      alt
      |> plPushAlt (fun alt -> plThrow__error__resource_error__big_answer_counter ~me)
-     |> aux__i_between ~me ~lb:0 ~ub:(max_int - 1) v cc;;
+     |> aux__i_between ~me ~lb:start ~ub:(max_int - 1) v cc;;
 
 (***)
 
