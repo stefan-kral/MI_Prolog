@@ -13377,9 +13377,9 @@ let main () =
      "vterm"; eat: ",eat"): there the echo is what shows the typing.
      POSIX termios, the same on Linux and macOS. *)
   (match Sys.getenv_opt "INSIDE_EMACS" with
-   | Some v when UnixLabels.(isatty stdin)
+   | Some v when Unix.(isatty stdin)
               && List.mem "comint" ~set:(Stdlib.String.split_on_char ',' v) ->
-      UnixLabels.(
+      Unix.(
         try
           let t = tcgetattr stdin in
           if t.c_echo then begin
