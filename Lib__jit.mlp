@@ -59,6 +59,27 @@ let verbose_ref = ref false
    separate plFreshVar () each load, increment and store it) *)
 let[@inline] fresh_ids (eng:pl_engine) n = let id = eng.e_next_var_id in eng.e_next_var_id <- id + n; id
 
+(* member(X, L) with X a first occurrence (plan "member_iter"): X is no
+   variable, f gets each element of L in turn, as the value of X.  The same
+   solutions in the same order as member/2 with a fresh X: a choicepoint
+   for the rest while another element (or an unbound tail) follows, none
+   after the last element; an unbound tail is extended, as member/2 does. *)
+let rec member_iter (l:plTerm) f alt =
+  match pl_deref l with
+  | `List(e,es)   -> member_iter_ml e es f alt
+  | #is_CONS as c -> let (e,es) = args_of_CONS c in
+                     (match pl_deref es with
+                      | #is_CONS | #is_var -> f e (plPushAlt (fun alt -> member_iter es f alt) alt)
+                      | _ -> f e alt)
+  | #is_var as v  -> let `Cons(hd,tl) as cons = plFreshCons alt.eng in
+                     pl_bind_var_to_varfree v cons (fun alt ->
+                         f hd (plPushAlt (fun alt -> member_iter tl f alt) alt)) alt
+  | _             -> plFail alt
+and member_iter_ml e es f alt =
+  match es with
+  | []      -> f e alt
+  | x :: xs -> f e (plPushAlt (fun alt -> member_iter_ml x xs f alt) alt)
+
 (* X = f(A1,...,An) taken apart (plan fp_destr); t is dereferenced *)
 let[@inline] has_fa (t:plTerm) (f:string) (n:int) : bool =
   match t with
@@ -875,6 +896,14 @@ let rec term_vars acc t =
 
 (* a semidet built-in or library predicate (as the interpreter's fast paths
    take them): Some owner -- "" for a built-in, else the library's OCaml module *)
+(* member/2 of library(lists), the built-in (not a user's own member/2) *)
+let is_lists_member sm (f,a) =
+  f = "member" && a = 2
+  && (match ModulePreds.find_opt sm.preds (f,a) with
+      | Some(_,_,_,General(props, { pi_caml_module_name = m; _ })) ->
+         m <> "" && (props.pp_imported_from = Some "lists" || sm.name = "lists")
+      | _ -> false)
+
 let semidet_entry sm (f,a) =
   match ModulePreds.find_opt sm.preds (f,a) with
   | Some(_,_,d,owner) ->
@@ -1073,6 +1102,9 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                   if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
                   else if first_occ 1 then Some { fp_form = None; fp_direct = [vid args.(1)]; fp_destr = false }
                   else None)
+            else if is_lists_member sm (f,a) && first_occ 0 && count_var (vid args.(0)) 0 args.(1) = 0 then
+              (* member(X, L), X a first occurrence: X names each element *)
+              Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
             else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
               (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false } else None)
             else if (tail && i = last) || not !plFlag__jit_functional then None
@@ -1882,6 +1914,13 @@ and call g ~var ~tail sm (c:is_callable) k =
                     (build g var args.(0)) (build g var args.(1)) wrapped plain in
      if tail then Printf.sprintf "%s(if %s then %s alt else plFail alt)" n u k
      else with_flushed g k (fun go -> Printf.sprintf "%s(if %s then %s else plFail alt)" n u go)
+  | "member", 2 when is_lists_member sm (f,a)
+                    && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
+     let v = Stdlib.List.hd (Option.get plan).fp_direct in
+     let n = note (kind0 "member_iter") "a first occurrence: names each element, no variable, nothing bound" in
+     Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then\n\
+                     \  Jit.member_iter (%s) (fun %s alt -> %s alt) alt else plFail alt)"
+       n (build g var args.(1)) (var v) k
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
      let lhs = build g var args.(0) in
