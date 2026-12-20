@@ -9355,11 +9355,33 @@ attribute_goals(X) -->
       true
 %      write(attribute_goals__5),nl
     },
-    (   { default_domain(Dom), \+ all_dead_(Ps) } -> []   % , { write(attribute_goals__6a),nl }
-    ;   [clpz:(X in Drep)]    % , { write(attribute_goals__6b),nl }
-    ),
-%    {  write(attribute_goals__7),nl },
-    attributes_goals(Ps).
+    (   { full_answer } ->
+        (   { default_domain(Dom), \+ all_dead_(Ps) } -> []   % , { write(attribute_goals__6a),nl }
+        ;   [clpz:(X in Drep)]    % , { write(attribute_goals__6b),nl }
+        ),
+%       {  write(attribute_goals__7),nl },
+        attributes_goals(Ps)
+    ;   % [SK] only the domain, as SICStus without clpfd:full_answer
+        (   { default_domain(Dom) } -> []
+        ;   [clpz:(X in Drep)]
+        )
+    ).
+
+%%    full_answer
+%
+%     [SK] Hook, as SICStus' clpfd:full_answer/0, but on by default: while
+%     clpz:full_answer succeeds, residual goals (toplevel answers,
+%     copy_term/3) show every constraint on a variable; otherwise only
+%     its domain (X in Dom), nothing for inf..sup.
+%
+%     ==
+%     ?- retract(clpz:full_answer).      % domains only
+%     ?- assertz(clpz:full_answer).      % all constraints again
+%     ==
+
+:- dynamic(full_answer/0).
+
+full_answer.
 
 /*
 clpz_aux:attribute_goals(_) --> [].
