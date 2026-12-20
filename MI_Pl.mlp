@@ -7257,41 +7257,45 @@ module BasicArithmetic : sig
 
 end = struct
   (* unary *)
-  let z_sign   x       = Z.of_int (Z.sign x)
-  let z_lognot x ~me:_ = Z.lognot x
+  let z_sign   x       = Z.of_int (Z.sign x);;
+  let z_lognot x ~me:_ = Z.lognot x;;
 
   (* binary *)
-  let z_shl x y ~me = Z.(if   z_fits_uint y then begin
-                                let n = unsafe__int_of_z y in
-                                if not (z_eq_0 x) then
-                                  check_integer_bits Stdlib.(if n > max_int / 2 then max_int
-                                                             else Z.numbits x + n);
-                                shift_left x n end   (* exact: numbits x + n *)
-                         else if   z_eq_0 x then x
-      	                 else if sign y < 0 then let y = neg y in
-                                                 if not (z_fits_uint y) then zero
-                                                 else shift_right x (unsafe__int_of_z y)
-                         else plThrow__error__resource_error__memory ~me)
+  let z_shl x y ~me =
+    Z.(if   z_fits_uint y then begin
+           let n = unsafe__int_of_z y in
+           if not (z_eq_0 x) then
+             check_integer_bits Stdlib.(if n > max_int / 2 then max_int
+                                        else Z.numbits x + n);
+           shift_left x n end                 (* exact: numbits x + n *)
+       else if   z_eq_0 x then x
+       else if sign y < 0 then let y = neg y in
+                               if not (z_fits_uint y) then zero
+                               else shift_right x (unsafe__int_of_z y)
+       else plThrow__error__resource_error__memory ~me)
 
-  let z_shr x y ~me = Z.(if   z_fits_uint y then shift_right x (unsafe__int_of_z y)
-                         else if   z_eq_0 x then x
-    	                 else if sign y < 0 then let y = neg y in
-                                                 if not (z_fits_uint y) then zero
-                                                 else shift_left x (unsafe__int_of_z y)
-	    	         else plThrow__error__resource_error__memory ~me)
+  let z_shr x y ~me =
+    Z.(if   z_fits_uint y then shift_right x (unsafe__int_of_z y)
+       else if   z_eq_0 x then x
+       else if sign y < 0 then let y = neg y in
+                               if not (z_fits_uint y) then zero
+                               else shift_left x (unsafe__int_of_z y)
+       else plThrow__error__resource_error__memory ~me);;
 
   #define X(op)   let CONCAT(z_,op) x y ~me:_ = Z.op x y;;
     X(logand) X(logor) X(logxor) X(lcm) X(gcd)
   #undef X
   (* small cases inline (z_tdiv, ... above); a zero divisor raises
      Division_by_zero in Zarith, plArithFun_integer makes it the error *)
-  let z_div  x y ~me:_ = z_tdiv x y
-  let z_fdiv x y ~me:_ = z_floordiv x y
-  let z_rem  x y ~me:_ = z_trem x y
-  let z_mod  x y ~me:_ = z_floormod x y
+  let z_div  x y ~me:_ = z_tdiv     x y;;
+  let z_fdiv x y ~me:_ = z_floordiv x y;;
+  let z_rem  x y ~me:_ = z_trem     x y;;
+  let z_mod  x y ~me:_ = z_floormod x y;;
 
-  let f_log  x = if                x <= 0.0     then nan else x |> log
-  let f_sign x = if classify_float x == FP_zero then 0.0 else x |> copysign 1.0
+  let f_log x =
+    if x <= 0.0 then nan else log x;;
+  let f_sign x =
+    if classify_float x == FP_zero then 0.0 else copysign 1.0 x;;
 
   let [@inline never] finiteFloat_of_Z ~me (i:Z.t) =
     (* When converting big integers to float, the only non-standard (non 13211-1)
@@ -7300,26 +7304,29 @@ end = struct
        These values can be detected using `Float.is_finite`,
        which should be somewhat faster than `Float.classify_float`. *)
     let f = Z.to_float i in
-    if Float.is_finite f then f else finiteFloat_of_IEEEfp ~me f
-(*  [@@inline] *)
+    if Float.is_finite f then f else finiteFloat_of_IEEEfp ~me f;;
 
-  let [@inline always] f_of_plNUM ~me = function `Int   z -> z |> finiteFloat_of_Z ~me
-                                               | `Float f -> f;;
+  let [@inline always] f_of_plNUM ~me = function
+    | `Int   z -> z |> finiteFloat_of_Z ~me
+    | `Float f -> f;;
 
-  let plNUM_of_f ~me f = (`Float (finiteFloat_of_IEEEfp ~me f) :> is_number)   [@@inline]
-  let plNUM_of_i     i = (plInt_of_i i                         :> is_number)   [@@inline]
-  let plNUM_of_z     z = (plInt_of_z z                         :> is_number)   [@@inline]
+  let plNUM_of_f ~me f = let f = finiteFloat_of_IEEEfp ~me f in
+                         (`Float f     :> is_number)   [@@inline];;
+  let plNUM_of_i     i = (plInt_of_i i :> is_number)   [@@inline];;
+  let plNUM_of_z     z = (plInt_of_z z :> is_number)   [@@inline];;
 
-  let plNUM_is_i = function #is_integer -> true  | #is_float -> false
-  let plNUM_is_f = function #is_integer -> false | #is_float -> true
+  let plNUM_is_i = function #is_integer -> true  | #is_float -> false;;
+  let plNUM_is_f = function #is_integer -> false | #is_float -> true;;
 
   let [@inline always] get_F ~me (x:is_number) =
-    match x with `Float f -> f
-               | `Int   _ -> plThrow__error__type_error__float ~me (x :> plTerm);;
+    match x with
+    | `Float f -> f
+    | `Int   _ -> plThrow__error__type_error__float ~me (x :> plTerm);;
 
   let [@inline always] get_Z ~me (x:is_number) =
-    match x with `Int   z -> z
-               | `Float _ -> plThrow__error__type_error__integer ~me (x :> plTerm);;
+    match x with
+    | `Int   z -> z
+    | `Float _ -> plThrow__error__type_error__integer ~me (x:>plTerm);;
 
   (* ..._to_... : always works, no exceptions
      ..._of_... : may raise exn
@@ -7330,32 +7337,43 @@ end = struct
     | `Int   z -> z |> i_to_i |> plNUM_of_z
     | `Float f -> f |> f_to_f |> plNUM_of_f ~me
 
-  let plArithFun_1_f_to_f  ~me f_to_f x = plNUM_of_f ~me (f_to_f (get_F ~me x))
-  let plArithFun_1_fi_to_f ~me f_to_f x = plNUM_of_f ~me (f_to_f (f_of_plNUM ~me x))
-  let plArithFun_1_f_to_i  ~me f_to_i x = plNUM_of_z (Z.of_float (f_to_i (get_F ~me x)))
+  let plArithFun_1_f_to_f  ~me f_to_f x =
+    plNUM_of_f ~me (f_to_f (get_F ~me x));;
+
+  let plArithFun_1_fi_to_f ~me f_to_f x =
+    plNUM_of_f ~me (f_to_f (f_of_plNUM ~me x));;
+
+  let plArithFun_1_f_to_i  ~me f_to_i x =
+    plNUM_of_z (Z.of_float (f_to_i (get_F ~me x)));;
 
   let plArithFun_integer f ~me =
     try  plNUM_of_z (f ~me)
-    with | Division_by_zero -> plThrow__error__evaluation_error__zero_divisor ~me
-         | Z.Overflow       -> plThrow__error__evaluation_error__int_overflow ~me
+    with | Division_by_zero ->
+            plThrow__error__evaluation_error__zero_divisor ~me
+         | Z.Overflow ->
+            plThrow__error__evaluation_error__int_overflow ~me;;
 
-  let plArithFun_1_i_to_i ~me f x   = plArithFun_integer ~me (f (get_Z ~me x))
-  let plArithFun_2i       ~me f x y = plArithFun_integer ~me (f (get_Z ~me x) (get_Z ~me y))
+  let plArithFun_1_i_to_i ~me f x =
+    plArithFun_integer ~me (f (get_Z ~me x));;
+
+  let plArithFun_2i ~me f x y =
+    plArithFun_integer ~me (f (get_Z ~me x) (get_Z ~me y));;
 
   let plArithFun_2f ~me ff_to_f x y =
-    ff_to_f (x |> f_of_plNUM ~me) (f_of_plNUM ~me y) |> plNUM_of_f ~me   [@@inline]
+    ff_to_f (x |> f_of_plNUM ~me) (f_of_plNUM ~me y)
+    |> plNUM_of_f ~me                                       [@@inline];;
 
   let plArithFun_2fi ~me ii_to_i ff_to_f x y =
     if   plNUM_is_i x && plNUM_is_i y
     then plNUM_of_z (ii_to_i (get_Z ~me x) (get_Z ~me y))
-    else plArithFun_2f ~me ff_to_f x y         [@@inline]
+    else plArithFun_2f ~me ff_to_f x y         [@@inline];;
 
   (* how to realize clauses like "neither an integer nor a float with an integer value" ? *)
-  let plArithFun_2_Int_Power ~me a b = (* Cor.3 *)
+  let plArithFun_2_Int_Power ~me a b =                       (* Cor.3 *)
     match (a,b) with
     | (`Int x, `Int y) ->
        if      x |> z_eq_1 then a                                                     (* 1^Y = 1 *)
-       else if x |> z_eq_0 then if   Z.sign y > 0     then plNUM_of_i 0          (* 0^Y = 0, Y > 0 *)
+       else if x |> z_eq_0 then if   Z.sign y > 0    then plNUM_of_i 0          (* 0^Y = 0, Y > 0 *)
                                 else if Z.sign y = 0 then plNUM_of_i 1                  (* 0^0 = 1 *)
                                 else plThrow__error__evaluation_error__undefined ~me  (* Y < 0 *)
        else if x |> z_eq_mone   then plNUM_of_i (if Z.is_odd y then -1 else 1)  (* (-1)^Y = -1|1 *)
@@ -7370,16 +7388,18 @@ end = struct
        else                          plThrow__error__resource_error__memory ~me
     | _____ -> plArithFun_2f ~me Float.pow a b;;
 
-  let eval_error ~me f a = plThrow__error__type_error__evaluable ~me
-                             (if   a < 0                  (* arities are always non-negative ... *)
-                              then plAtom f               (* => if arity is unknown, return atom *)
-                              else plPredicateIndicator_of_string f a)     [@@inline]
+  let eval_error ~me f a =
+    plThrow__error__type_error__evaluable ~me
+      (if   a < 0              (* arities are always non-negative ... *)
+       then plAtom f           (* => if arity is unknown, return atom *)
+       else plPredicateIndicator_of_string f a)     [@@inline];;
 
   let eval_cons ~me (x,xs) : is_number =
     match pl_get_nonvar ~me x with
     | ____ when xs |> pl_is_Nil |> not -> eval_error ~me "." 2
     | `Int z as int when z_fits_byte z -> int
-    | `Atom a when String.length a = 1 -> plNUM_of_i (int_of_char (String.unsafe_get a 0))
+    | `Atom a when String.length a = 1 -> String.unsafe_get a 0
+                                          |> int_of_char |> plNUM_of_i
     | ________________________________ -> eval_error ~me "." 2;;
 
   #define X_X(zFUN,fFUN)  plArithFun_1_x_to_x  ~me (zFUN) (fFUN) x
@@ -7390,130 +7410,171 @@ end = struct
   #define FI(fzFUN)       plArithFun_2fi ~me (Z.fzFUN) (Float.fzFUN) x y
   #define F(fFUN)         plArithFun_2f  ~me           (Float.fFUN)  x y
   #define I(iFUN)         plArithFun_2i  ~me     iFUN                x y
-  (* //, div, rem, mod: two immediates with a nonzero divisor without the
-     exception handler of plArithFun_integer *)
-  #define D(zFUN,iFUN)    (match x, y with                                         \
-                           | `Int a, `Int b when z_div_small_ok a b -> plNUM_of_z (zFUN a b) \
+  (* //, div, rem, mod: two immediates with a nonzero divisor without
+     the exception handler of plArithFun_integer *)
+  #define D(zFUN,iFUN)    (match x, y with                             \
+                           | `Int a, `Int b when z_div_small_ok a b -> \
+                               plNUM_of_z (zFUN a b)                   \
                            | _ -> plArithFun_2i ~me iFUN x y)
 
-  (* the evaluable functors: ONE definition each.  op1_fn/op2_fn give the
-     function of a name (for an unknown name: one that raises the
+  (* the evaluable functors: ONE definition each.  op1_fn/op2_fn give
+     the function of a name (for an unknown name: one that raises the
      type_error(evaluable,_)); eval_1/eval_2 (the interpreter) call it right
      away, the JIT looks it up once, when the code is generated/loaded. *)
-  let op1_fn (f:string) : me:plTerm -> is_number -> is_number = match f with
-    | "+" -> (fun ~me x -> X_X(Fun.id,Fun.id)) | "-" -> (fun ~me x -> X_X(z_neg,Float.neg))
-    | "round" -> (fun ~me x -> F_I(Float.round))
-    | "\\" -> (fun ~me x -> plArithFun_1_i_to_i ~me z_lognot x)
-    | "abs" -> (fun ~me x -> X_X(Z.abs,Float.abs))
-    | "acos" -> (fun ~me x -> FI_F(acos)) | "asin" -> (fun ~me x -> FI_F(asin))
-    | "atan" -> (fun ~me x -> FI_F(atan)) | "ceiling" -> (fun ~me x -> F_I(ceil))
-    | "cos" -> (fun ~me x -> FI_F(cos)) | "exp" -> (fun ~me x -> FI_F(exp))
-    | "float" -> (fun ~me x -> FI_F(Fun.id)) | "floor" -> (fun ~me x -> F_I(floor))
-    | "float_fractional_part" -> (fun ~me x -> F_F(fun x -> fst (modf x)))
-    | "truncate" -> (fun ~me x -> F_I(Float.trunc))
-    | "float_integer_part" -> (fun ~me x -> F_F(fun x -> snd (modf x)))
-    | "sin" -> (fun ~me x -> FI_F(sin)) | "tan" -> (fun ~me x -> FI_F(tan))
-    | "log" -> (fun ~me x -> FI_F(f_log)) | "sign" -> (fun ~me x -> X_X(z_sign,f_sign))
-    | "sqrt" -> (fun ~me x -> FI_F(sqrt))
-    | f -> (fun ~me _ -> eval_error ~me f 1)
 
-  let op2_fn (f:string) : me:plTerm -> is_number -> is_number -> is_number = match f with
-    | "**" -> (fun ~me x y -> F(pow)) | "/" -> (fun ~me x y -> F(div))
-    | "atan2" -> (fun ~me x y -> F(atan2)) | "+" -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
-    | "xor" -> (fun ~me x y -> I(z_logxor)) | "-" -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
-    | "max" -> (fun ~me x y -> FI(max)) | "min" -> (fun ~me x y -> FI(min))
-    | "//" -> (fun ~me x y -> D(z_tdiv,z_div)) | "div" -> (fun ~me x y -> D(z_floordiv,z_fdiv))
-    | "gcd" -> (fun ~me x y -> I(z_gcd)) | "lcm" -> (fun ~me x y -> I(z_lcm))
-    | "mod" -> (fun ~me x y -> D(z_floormod,z_mod)) | "rem" -> (fun ~me x y -> D(z_trem,z_rem))
-    | "*" -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y) | "<<" -> (fun ~me x y -> I(z_shl))
-    | ">>" -> (fun ~me x y -> I(z_shr)) | "/\\" -> (fun ~me x y -> I(z_logand))
-    | "\\/" -> (fun ~me x y -> I(z_logor)) | "^" -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
-    | f -> (fun ~me _ _ -> eval_error ~me f 2)
+  let op1_fn f : me:plTerm -> is_number -> is_number =
+    match f with
+    | "+"                     -> (fun ~me x -> X_X(Fun.id,Fun.id))
+    | "-"                     -> (fun ~me x -> X_X(z_neg,Float.neg))
+    | "round"                 -> (fun ~me x -> F_I(Float.round))
+    | "\\"                    -> (fun ~me x -> plArithFun_1_i_to_i ~me
+                                                 z_lognot x)
+    | "abs"                   -> (fun ~me x -> X_X(Z.abs,Float.abs))
+    | "acos"                  -> (fun ~me x -> FI_F(acos))
+    | "asin"                  -> (fun ~me x -> FI_F(asin))
+    | "atan"                  -> (fun ~me x -> FI_F(atan))
+    | "ceiling"               -> (fun ~me x -> F_I(ceil))
+    | "cos"                   -> (fun ~me x -> FI_F(cos))
+    | "exp"                   -> (fun ~me x -> FI_F(exp))
+    | "float"                 -> (fun ~me x -> FI_F(Fun.id))
+    | "floor"                 -> (fun ~me x -> F_I(floor))
+    | "float_fractional_part" -> (fun ~me x -> F_F(fun x ->
+                                                     fst (modf x)))
+    | "truncate"              -> (fun ~me x -> F_I(Float.trunc))
+    | "float_integer_part"    -> (fun ~me x -> F_F(fun x ->
+                                                   snd (modf x)))
+    | "sin"                   -> (fun ~me x -> FI_F(sin))
+    | "tan"                   -> (fun ~me x -> FI_F(tan))
+    | "log"                   -> (fun ~me x -> FI_F(f_log))
+    | "sign"                  -> (fun ~me x -> X_X(z_sign,f_sign))
+    | "sqrt"                  -> (fun ~me x -> FI_F(sqrt))
+    | f                       -> (fun ~me _ -> eval_error ~me f 1);;
+
+
+  let op2_fn f : me:plTerm -> is_number -> is_number -> is_number =
+    match f with
+    | "**"    -> (fun ~me x y -> F(pow))
+    | "/"     -> (fun ~me x y -> F(div))
+    | "atan2" -> (fun ~me x y -> F(atan2))
+    | "+"     -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
+    | "xor"   -> (fun ~me x y -> I(z_logxor))
+    | "-"     -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
+    | "max"   -> (fun ~me x y -> FI(max))
+    | "min"   -> (fun ~me x y -> FI(min))
+    | "//"    -> (fun ~me x y -> D(z_tdiv,z_div))
+    | "div"   -> (fun ~me x y -> D(z_floordiv,z_fdiv))
+    | "gcd"   -> (fun ~me x y -> I(z_gcd))
+    | "lcm"   -> (fun ~me x y -> I(z_lcm))
+    | "mod"   -> (fun ~me x y -> D(z_floormod,z_mod))
+    | "rem"   -> (fun ~me x y -> D(z_trem,z_rem))
+    | "*"     -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y)
+    | "<<"    -> (fun ~me x y -> I(z_shl))
+    | ">>"    -> (fun ~me x y -> I(z_shr))
+    | "/\\"   -> (fun ~me x y -> I(z_logand))
+    | "\\/"   -> (fun ~me x y -> I(z_logor))
+    | "^"     -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
+    | f       -> (fun ~me _ _ -> eval_error ~me f 2);;
 
   let eval_1 ~me (f:string) (x:is_number) : is_number = op1_fn f ~me x
   let eval_2 ~me f x y : is_number = op2_fn f ~me x y
 
-  (* the names op1_fn/op2_fn know.  Only an optimization hint for the JIT: a
-     name missing here makes it fall back to the generic is/2, a name too
-     many still raises the right error *)
-  let op1_names = [ "+"; "-"; "round"; "\\"; "abs"; "acos"; "asin"; "atan"; "ceiling"; "cos";
-                    "exp"; "float"; "floor"; "float_fractional_part"; "truncate";
-                    "float_integer_part"; "sin"; "tan"; "log"; "sign"; "sqrt" ]
-  let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min"; "//"; "div"; "gcd";
-                    "lcm"; "mod"; "rem"; "*"; "<<"; ">>"; "/\\"; "\\/"; "^" ]
-  let op1 f = if List.mem f ~set:op1_names then Some (op1_fn f) else None
-  let op2 f = if List.mem f ~set:op2_names then Some (op2_fn f) else None
+  (* the names op1_fn/op2_fn know.  Only an optimization hint for
+     the JIT: a name missing here makes it fall back to the
+     generic is/2, a name too many still raises the right error *)
+  let op1_names = [ "+"; "-"; "round"; "\\"; "abs"; "acos"; "asin";
+                    "atan"; "ceiling"; "cos"; "exp"; "float"; "floor";
+                    "float_fractional_part"; "truncate";
+                    "float_integer_part"; "sin"; "tan";
+                    "log"; "sign"; "sqrt" ];;
+  let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min";
+                    "//"; "div"; "gcd"; "lcm"; "mod"; "rem"; "*";
+                    "<<"; ">>"; "/\\"; "\\/"; "^" ];;
+  let op1 f =
+    if List.mem f ~set:op1_names then Some (op1_fn f) else None;;
+  let op2 f =
+    if List.mem f ~set:op2_names then Some (op2_fn f) else None;;
 
-  #define EVAL_Compound2       `Compound2(f,x,y) -> \
-                                 (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with                                    \
-                                  | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y \
-                                  | x,(#is_number as y) -> let x = loop x in eval_2 ~me f x y \
-                                  | (#is_number as x),y -> let y = loop y in eval_2 ~me f x y \
-                                  | x,y                 -> let x = loop x in                  \
-                                                           let y = loop y in eval_2 ~me f x y)
+  #define EVAL_Compound2                                               \
+    `Compound2(f,x,y) ->                                               \
+       (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with          \
+        | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y    \
+        | x,(#is_number as y) -> let x = loop x in eval_2 ~me f x y    \
+        | (#is_number as x),y -> let y = loop y in eval_2 ~me f x y    \
+        | x,y                 -> let x = loop x in                     \
+                                 let y = loop y in eval_2 ~me f x y)
 
-  #define EVAL_Pair            `Pair(x,y) -> \
-                                 (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with                           \
-                                  | (#is_number as x),(#is_number as y)   -> plArithFun_2fi ~me z_sub Float.sub x y \
-                                  | x,(#is_number as y) -> let x = loop x in plArithFun_2fi ~me z_sub Float.sub x y \
-                                  | (#is_number as x),y -> let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y \
-                                  | x,y                 -> let x = loop x in         \
-                                                           let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y)
+  #define EVAL_Pair                                                    \
+    `Pair(x,y) ->                                                      \
+       (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with          \
+        | (#is_number as x),(#is_number as y) ->                       \
+            plArithFun_2fi ~me z_sub Float.sub x y                     \
+        | x,(#is_number as y) ->                                       \
+            let x = loop x in plArithFun_2fi ~me z_sub Float.sub x y   \
+        | (#is_number as x),y ->                                       \
+            let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y   \
+        | x,y -> let x = loop x in                                     \
+                 let y = loop y in                                     \
+                 plArithFun_2fi ~me z_sub Float.sub x y)
 
-  #define EVAL_OTHER_CASES     #is_number   as n -> n                                  \
-                             | `Atom "pi"        -> `Float Float.pi                    \
-                             | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)    \
-                             | `Compound1(f,x)   -> eval_1  f  ~me (loop x)            \
-                             | #is_callable as c -> functor_and_arity_of_callable c    \
-                                                    |> fun (f,a) -> eval_error ~me f a \
-                             | #is_mutable       -> eval_error ~me "mutable_term" (-1)
+  #define EVAL_Other_cases                                             \
+      #is_number   as n -> n                                           \
+    | `Atom "pi"        -> `Float Float.pi                             \
+    | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)             \
+    | `Compound1(f,x)   -> eval_1  f  ~me (loop x)                     \
+    | #is_callable as c -> functor_and_arity_of_callable c             \
+                           |> fun (f,a) -> eval_error ~me f a          \
+    | #is_mutable       -> eval_error ~me "mutable_term" (-1)
 
   let eval_expr_DAG ~me (t:plTerm) =
-    let   cache      = let x = (plNIL, (plInt__0 :> is_number)) in (* all currently marked ones *)
-                       [| x; x; x; x |] in
-    let   cache_size = Array.length cache in
-    let n_cached     = ref 0 in
-    let ok           = marks_allowed () in
+    let   cache  = let x = (plNIL, (plInt__0 :> is_number)) in
+                   [| x; x; x; x |] in   (* all currently marked ones *)
+    let   c_size = Array.length cache in
+    let n_cached = ref 0 in
+    let ok       = marks_allowed () in
 
-    let store_in_cache t v = if not ok then v else let ix = if   !n_cached >= cache_size
-                                      then let (t,_) = Array.unsafe_get cache (cache_size - 1) in
-                                           (plTerm_unmark t; cache_size - 1)
-                                      else (incr n_cached;   cache_size - !n_cached) in
-                             Array.unsafe_set cache ix (t,v);
-                             plTerm_set_mark t (ix+1);
-                             v in
+    let store_in_cache t v =
+      if   not ok
+      then v
+      else let ix = if   !n_cached >= c_size
+                    then let (t,_) = Array.unsafe_get cache (c_size - 1)
+                         in (plTerm_unmark t; c_size - 1)
+                    else (incr n_cached;   c_size - !n_cached) in
+           Array.unsafe_set cache ix (t,v);
+           plTerm_set_mark t (ix+1);
+           v in
 
-    let transpose_in_cache ix = let ix0 = ix - 1 in
-                                let (t0,v0) as t_v0 = Array.unsafe_get cache ix0 in
-                                let (t1,v1) as t_v1 = Array.unsafe_get cache ix  in
-                                plTerm_set_mark t0 (ix +1);
-                                plTerm_set_mark t1 (ix0+1);
-                                Array.unsafe_set cache ix0 t_v1;
-                                Array.unsafe_set cache ix  t_v0;
-                                v1 in
+    let transpose_in_cache ix =
+      let ix0 = ix - 1 in
+      let (t0,v0) as t_v0 = Array.unsafe_get cache ix0 in
+      let (t1,v1) as t_v1 = Array.unsafe_get cache ix  in
+      plTerm_set_mark t0 (ix +1);
+      plTerm_set_mark t1 (ix0+1);
+      Array.unsafe_set cache ix0 t_v1;
+      Array.unsafe_set cache ix  t_v0;
+      v1 in
 
     let rec loop (t:plTerm) : is_number =
       let  t = pl_deref_maybe_marked t in
       if   t |> plTerm_is_marked                              (* test if expression is in cache *)
       then let  ix = pred (plTerm_get_mark t) in
-           if   ix = 0 || !n_cached < cache_size              (* HIT   already at top of LRU?   *)
+           if   ix = 0 || !n_cached < c_size                  (* HIT   already at top of LRU?   *)
            then snd (Array.unsafe_get cache ix)               (*       YES already at top       *)
            else transpose_in_cache ix                         (*       NO  move to the top by 1 *)
       else match pl0_get_nonvar ~me t with                    (* MISS  eval and update cache    *)
            | EVAL_Pair      |> store_in_cache t
            | EVAL_Compound2 |> store_in_cache t
-           | EVAL_OTHER_CASES in                                    (* skip caching these cases *)
+           | EVAL_Other_cases in                                    (* skip caching these cases *)
     eval_and_finally_unmark_pairPlTermAnyArray loop t cache Fun.id;;
 
   let eval_expr ~me (t:plTerm) =
     let lim = ref 50 in
-    let rec loop (t:plTerm) : is_number = if   get_int_and_decr lim >= 0    (* this is _likely_ *)
-                                          then begin match pl_get_nonvar ~me t with
-                                                     | EVAL_Pair
-                                                     | EVAL_Compound2
-                                                     | EVAL_OTHER_CASES
-                                               end
-                                          else raise Exit in
+    let rec loop (t:plTerm) : is_number =
+      if   get_int_and_decr lim >= 0    (* this is _likely_ *)
+      then (match pl_get_nonvar ~me t with
+            | EVAL_Pai
+            | EVAL_Compound2
+            | EVAL_Other_cases)
+      else raise Exit in
     try  loop t
     with Exit -> eval_expr_DAG ~me t;;
 
@@ -7524,22 +7585,33 @@ end = struct
     | #is_number as n -> n
     | t               -> eval_expr ~me t
 
-  #undef EVAL_COMPOUND2
-  #undef EVAL_PAIR
-  #undef EVAL_COMMON_MATCH_CASES
+  #undef EVAL_Compound2
+  #undef EVAL_Pair
+  #undef EVAL_Other_cases
 
-  let eval_add ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
-    | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_add Float.add x y
-    | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_add Float.add x y
-    | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in plArithFun_2fi ~me z_add Float.add x y
+  let eval_add ~me (x:plTerm) (y:plTerm) : is_number =
+    match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
+    | (#is_number as x),(#is_number as y) ->
+       plArithFun_2fi ~me z_add Float.add x y
+    | x,(#is_number as y) -> let x = eval_expr ~me x in
+                             plArithFun_2fi ~me z_add Float.add x y
+    | (#is_number as x),y -> let y = eval_expr ~me y in
+                             plArithFun_2fi ~me z_add Float.add x y
+    | x,y                 -> let x = eval_expr ~me x in
+                             let y = eval_expr ~me y in
+                             plArithFun_2fi ~me z_add Float.add x y;;
 
-  let eval_mul ~me (x:plTerm) (y:plTerm) : is_number = match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
-    | (#is_number as x),(#is_number as y)                                       -> plArithFun_2fi ~me z_mul Float.mul x y
-    | x,(#is_number as y) -> let x = eval_expr ~me x                            in plArithFun_2fi ~me z_mul Float.mul x y
-    | (#is_number as x),y ->                            let y = eval_expr ~me y in plArithFun_2fi ~me z_mul Float.mul x y
-    | x,y                 -> let x = eval_expr ~me x in let y = eval_expr ~me y in plArithFun_2fi ~me z_mul Float.mul x y
-
+  let eval_mul ~me (x:plTerm) (y:plTerm) : is_number =
+    match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
+    | (#is_number as x),(#is_number as y) ->
+       plArithFun_2fi ~me z_mul Float.mul x y
+    | x,(#is_number as y) -> let x = eval_expr ~me x in
+                             plArithFun_2fi ~me z_mul Float.mul x y
+    | (#is_number as x),y -> let y = eval_expr ~me y in
+                             plArithFun_2fi ~me z_mul Float.mul x y
+    | x,y                 -> let x = eval_expr ~me x in
+                             let y = eval_expr ~me y in
+                             plArithFun_2fi ~me z_mul Float.mul x y;;
   #undef FI_F
   #undef F_I
   #undef F_F
