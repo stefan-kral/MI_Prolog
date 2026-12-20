@@ -1789,15 +1789,30 @@ and call g ~var ~tail sm (c:is_callable) k =
      let xd = fresh g "xd" and go = fresh g "go" in
      let vs = Stdlib.String.concat " " (Stdlib.List.map var ids) in
      let args_of = Stdlib.String.concat " " (Stdlib.List.mapi (fun j _ -> Printf.sprintf "(Jit.arg_i %s %d)" xd j) ids) in
+     (* go is called in tail position only, so it is a static continuation
+        (no closure): when the binding of an unbound X woke goals, the
+        rest of the clause runs after them from a closure of its own --
+        the continuation k itself if it is a name, else a copy of its body
+        (the vs are bound in that branch).  Only for a body longer than
+        inline_k_max, go is a closure as before. *)
+     let is_name k = Stdlib.String.length k <= 12
+                     && Stdlib.String.for_all (fun c -> c = '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) k in
+     let woken = if is_name k then Some k
+                 else match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
+                   | Some (_, b) when Stdlib.String.length b <= inline_k_max -> Some (Printf.sprintf "(fun alt -> %s)" b)
+                   | _ -> None in
+     let local, rest = match woken with
+       | Some w -> "[@local]", w
+       | None -> "", Printf.sprintf "(fun alt -> %s %s alt)" go vs in
      Printf.sprintf "%s(let %s = pl_deref (%s) in\n\
-                     \  let[@local] %s %s alt = %s alt in\n\
+                     \  let%s %s %s alt = %s alt in\n\
                      \  if Jit.has_fa %s %S %d then %s %s alt\n\
                      \  else if Jit.is_unbound %s then (%sif pl_unify %s %s ctx alt\n\
-                     \    then (match alt.eng.e_pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups (fun alt -> %s %s alt) alt)\n\
+                     \    then (match alt.eng.e_pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups %s alt)\n\
                      \    else plFail alt)\n\
                      \  else plFail alt)"
-       n xd (build g var x) go vs k xd pf pn go args_of
-       xd (fresh_vars ids) xd (build g var p) go vs go vs
+       n xd (build g var x) local go vs k xd pf pn go args_of
+       xd (fresh_vars ids) xd (build g var p) go vs rest
   | "=", 2 when is_inline_builtin sm (f,a)
                && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
      (* X = T, X a first occurrence: X names T (plan_body) *)

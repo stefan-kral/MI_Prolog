@@ -42,3 +42,10 @@ d9(X, Y) :- X = f(A, B), Y = f(B, A).
 :- dif(X, f(1,1)), d1(X, A, B), A = 1, \+ B = 1.
 % the source term is not changed
 :- T = f(P, Q), d1(T, A, B), A == P, B == Q, var(P), var(Q).
+% an attributed X: binding it wakes goals, then the rest of the clause runs
+% (2026-12-20: go is a static continuation; the woken path has its own)
+jd_w(X, R) :- X = [A|B], A1 is A + 1, length(B, N), R = r(A1, N).
+jd_v(X, R) :- X = [A|B], R = A-B.
+:- jit_all, freeze(X, Z = woken(X)), jd_v(X, R), R = A-B, A = 1, B = [], Z == woken([1]).
+:- jit_all, freeze(X, fail), \+ jd_w(X, _).
+:- jit_all, jd_w([7,8,9], R), R == r(8, 2).
