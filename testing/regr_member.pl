@@ -79,3 +79,14 @@ chk(X, L) :- same(member(X, L), ref_member(X, L)).
 % errors: none for non-lists (as the textbook definitions)
 :- \+ member(a, 7).
 :- \+ member(_, []).
+% select/3 with R an unbound variable not in L or X (2026-12-20): no occurs
+% check for the prefix of R (was quadratic with occurs_check=error)
+:- findall(X-R, select(X, [a,b,c], R), L), L == [a-[b,c],b-[a,c],c-[a,b]].
+:- findall(X-R, select(X, [a,b|c], R), L), L == [a-[b|c],b-[a|c]].
+:- select(g(Z), [f(Y),g(Y)], R), R == [f(Y)], Z == Y.
+:- findall(R, selectchk(b, [a,b,c,b], R), L), L == [[a,c,b]].
+:- findall(X, select(X, [a,b], [b]), L), L == [a].
+:- length(L, 20000), \+ (select(X, L, _), X == foo).
+% R in L or in X: still the occurs check
+:- catch((select(_, [a,R], R), fail ; true), error(occurs_check(_,_),_), true).
+:- catch((select(f(R), [f(a),b], R), fail ; true), error(occurs_check(_,_),_), true).

@@ -530,15 +530,15 @@ module Lib__lists : sig
 
   (*  select/3  ______________________________________________________________________________  *)
   let aux__select_3 =
-    let rec loop_H unify_e x xs xs0 cc alt =
+    let rec loop_H unify_r unify_e x xs xs0 cc alt =
       match xs with
       | []    -> alt |> unify_e x (pl_unify_Nil xs0 cc)
       | z::zs -> alt
-                 |> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys alt -> PL_STEP(loop_H unify_e z zs ys cc,alt)))
-                 |> unify_e x (plUnify xs0 (`List(z,zs)) cc) in
-    let rec loop_I unify_e xs xs0 cc alt =
+                 |> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys alt -> PL_STEP(loop_H unify_r unify_e z zs ys cc,alt)))
+                 |> unify_e x (unify_r xs0 (`List(z,zs)) cc) in
+    let rec loop_I unify_r unify_e xs xs0 cc alt =
       match pl_deref xs with
-      | `List(x,xs) -> alt |> loop_H unify_e x xs xs0 cc
+      | `List(x,xs) -> alt |> loop_H unify_r unify_e x xs xs0 cc
       | xs ->
          alt |> pl0_unify_CONS xs (fun x xs alt ->
                     (match pl_deref xs with
@@ -547,9 +547,18 @@ module Lib__lists : sig
                         alt |> match pl_deref xs0 with
                                | #is_Nil -> Fun.id
                                | _ -> plPushAlt (pl_unify_CONS_hd xs0 x (fun ys alt ->
-                                                     PL_STEP(loop_I unify_e xs ys cc,alt))))
-                    |> unify_e x (plUnify xs0 xs cc)) in
-    fun e xs xs0 cc alt -> alt |> loop_I (get_unify_for e) xs xs0 cc;;
+                                                     PL_STEP(loop_I unify_r unify_e xs ys cc,alt))))
+                    |> unify_e x (unify_r xs0 xs cc)) in
+    (* R (xs0) an unbound variable that occurs neither in L nor in X: each
+       solution binds a fresh variable of the growing prefix of R to the
+       rest of L -- no occurs check needed there (it walked the rest of L
+       for every solution: quadratic with occurs_check=error) *)
+    fun e xs xs0 cc alt ->
+      let unify_r = match pl_deref xs0 with
+        | #is_var as r when pl_varterm_not_occurs_in (r:>plTerm) xs
+                            && pl_varterm_not_occurs_in (r:>plTerm) e -> plUnify_no_occ_chk
+        | _ -> plUnify in
+      alt |> loop_I unify_r (get_unify_for e) xs xs0 cc;;
   NondetPred_3(select   ,e,xs,xs0)   alt |> aux__select_3 e xs xs0 cc;;
   NondetPred_3(selectchk,e,xs,xs0)   alt |> aux__select_3 e xs xs0 (fun _ -> cc alt);;
 
