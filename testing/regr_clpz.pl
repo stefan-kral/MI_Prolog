@@ -41,3 +41,14 @@ rfa_list(G, [G]).
    rfa_list(Gs, L), sort(L, S),
    sort([clpz:(X1 in 0..5), clpz:(Y1 in inf..4)], S0), S == S0.
 :- clpz:full_answer.
+% project_attributes/2 without full_answer: only the query variables
+% keep their domain; with full_answer nothing is removed
+:- retract(clpz:full_answer),
+   X #= Y*Z + 1, [Y,Z] ins 0..3, A #> X, B #< Y,
+   clpz:project_attributes([X,Y], [X,Y,Z,A,B]),
+   assertz(clpz:full_answer),
+   copy_term(Z-A-B, _, G0), G0 == true,
+   fd_dom(X, DX), DX == (1..10), fd_dom(Y, DY), DY == (0..3).
+:- X #= Y*Z + 1, [Y,Z] ins 0..3, A #> X,
+   clpz:project_attributes([X], [X,Y,Z,A]),
+   fd_dom(A, DA), DA == (2..sup), fd_dom(Z, DZ), DZ == (0..3).

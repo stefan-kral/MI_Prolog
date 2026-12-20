@@ -9383,6 +9383,32 @@ attribute_goals(X) -->
 
 full_answer.
 
+%%    project_attributes(+QueryVars, +AttrVars)
+%
+%     [SK] Called by the toplevel before it prints an answer.  Without
+%     full_answer only the domains of the query variables are shown (as
+%     SICStus): the clpz attribute of every other variable is removed
+%     (undone on backtracking), so it contributes no X in Dom.
+
+project_attributes(QueryVars, AttrVars) :-
+        (   full_answer -> true
+        ;   term_variables(QueryVars, QVs),
+            project_drop_(AttrVars, QVs)
+        ).
+
+project_drop_([], _).
+project_drop_([V|Vs], QVs) :-
+        (   var(V), \+ project_memberchk_(QVs, V), get_atts(V, clpz(_)) ->
+            put_atts(V, -clpz(_))
+        ;   true
+        ),
+        project_drop_(Vs, QVs).
+
+project_memberchk_([Q|Qs], V) :-
+        (   Q == V -> true
+        ;   project_memberchk_(Qs, V)
+        ).
+
 /*
 clpz_aux:attribute_goals(_) --> [].
 
