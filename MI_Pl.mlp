@@ -7516,8 +7516,7 @@ end = struct
                  let y = loop y in                                     \
                  plArithFun_2fi ~me z_sub Float.sub x y)
 
-  #define EVAL_Other_cases                                             \
-      #is_number   as n -> n                                           \
+  #define EVAL_Other_cases      #is_number   as n -> n                 \
     | `Atom "pi"        -> `Float Float.pi                             \
     | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)             \
     | `Compound1(f,x)   -> eval_1  f  ~me (loop x)                     \
@@ -7571,7 +7570,7 @@ end = struct
     let rec loop (t:plTerm) : is_number =
       if   get_int_and_decr lim >= 0    (* this is _likely_ *)
       then (match pl_get_nonvar ~me t with
-            | EVAL_Pai
+            | EVAL_Pair
             | EVAL_Compound2
             | EVAL_Other_cases)
       else raise Exit in
