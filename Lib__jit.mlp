@@ -1048,7 +1048,7 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
             is_var t && not (Stdlib.List.mem (vid t) !seen)
             && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1 in
           let plan =
-            if f = "=" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_destructure then
+            if f = "=" && a = 2 && is_inline_builtin sm (f,a) then
               (let pattern x p =
                  if not (is_var x) || not (Stdlib.List.mem (vid x) !seen) || is_var p then None else
                  match pl_deref p with
@@ -1061,9 +1061,15 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                          if Stdlib.List.length (Stdlib.List.sort_uniq compare ids) <> Stdlib.List.length ids
                          then None else Some ids
                  | _ -> None in
-               match pattern args.(0) args.(1), pattern args.(1) args.(0) with
+               match (if !plFlag__jit_destructure then (pattern args.(0) args.(1), pattern args.(1) args.(0))
+                      else (None, None)) with
                | Some ids, _ | None, Some ids -> Some { fp_form = None; fp_direct = ids; fp_destr = true }
-               | None, None -> None)
+               | None, None ->
+                  (* X = T, X a first occurrence (not in T): X is only a name
+                     for T -- no variable, no unification (rename) *)
+                  if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
+                  else if first_occ 1 then Some { fp_form = None; fp_direct = [vid args.(1)]; fp_destr = false }
+                  else None)
             else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
               (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false } else None)
             else if (tail && i = last) || not !plFlag__jit_functional then None
@@ -1792,6 +1798,13 @@ and call g ~var ~tail sm (c:is_callable) k =
                      \  else plFail alt)"
        n xd (build g var x) go vs k xd pf pn go args_of
        xd (fresh_vars ids) xd (build g var p) go vs go vs
+  | "=", 2 when is_inline_builtin sm (f,a)
+               && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
+     (* X = T, X a first occurrence: X names T (plan_body) *)
+     let v = Stdlib.List.hd (Option.get plan).fp_direct in
+     let other = if is_var args.(0) && vid args.(0) = v then args.(1) else args.(0) in
+     let n = note (kind0 "rename") "a first occurrence: names the other side, nothing unified" in
+     Printf.sprintf "%s(let %s = %s in\n      %s alt)" n (var v) (build g var other) k
   | "=", 2 when is_inline_builtin sm (f,a) ->
      (* semidet unification: no continuation closure *)
      let n = note (kind0 "inline_unify") "" in
