@@ -47,3 +47,24 @@ jx_all :-
 :- use_module(library(lists)).
 :- jx_all.
 :- jit_all, jx_all.
+% rename (X = T, X a first occurrence) inside if-then-else conditions
+% (2026-12-20): interpreted and jitted answers must agree
+jc1(A, R) :- ( A == 1, B = A -> R = got(B) ; R = no ).
+jc2(A, R) :- ( A > 0, B = f(A), C = B -> R = C ; R = neg ).
+jc3(A, S0, S) :- ( A == x, S0 = S1 -> S1 = [x|S] ; S = S0 ).
+jc4(L, R) :- ( member(X, L), Y = X, Y > 2 -> R = Y ; R = none ).
+jc5(A, R) :- ( B = A, B == 1 -> R = one ; R = other ).
+jc6(A, R) :- ( A = B, var(B) -> R = var ; R = nonvar ).
+jc7(A, R) :- ( A == 1, B = A -> R = B ; true ), ( var(R) -> R = dflt ; true ).
+jc8(A, R) :- ( A == 1, B = A -> R = B ), true.
+jc_all :-
+   jc1(1, R1), R1 == got(1), jc1(2, R2), R2 == no,
+   jc2(3, R3), R3 == f(3), jc2(-1, R4), R4 == neg,
+   jc3(x, L0, []), L0 == [x], jc3(y, L1, [z]), L1 == [z],
+   jc4([1,2,3,4], R5), R5 == 3, jc4([1], R6), R6 == none,
+   jc5(1, R7), R7 == one, jc5(2, R8), R8 == other,
+   jc6(_, R9), R9 == var, jc6(a, R10), R10 == nonvar,
+   jc7(1, R11), R11 == 1, jc7(2, R12), R12 == dflt,
+   jc8(1, R13), R13 == 1, \+ jc8(2, _).
+:- jc_all.
+:- jit_all, jc_all.

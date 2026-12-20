@@ -599,7 +599,10 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable scoped : (Obj.t * int list) list;
              (* continuation literals "(fun alt -> BODY)" made by I_And, by
                 physical identity of the string: their BODY *)
-             mutable k_bodies : (string * string) list; }
+             mutable k_bodies : (string * string) list;
+             (* renamings X = T in a synchronous condition (sync_cond_h):
+                "let X = T in " each, the last first *)
+             mutable hoist : string list; }
 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
@@ -1089,14 +1092,41 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
           (match value_ite ~seen:!seen x y z with
            | Some vs when confined vs ->
               plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false }) :: !plans
-           | _ -> if !plFlag__jit_branch_outputs then begin
+           | _ -> plan_cond ~seen:!seen x y;
+                  if !plFlag__jit_branch_outputs then begin
                     let tail = tail && i = last and seen = icode_vars !seen x in
                     plan_seq ~seen ~tail ~branch:y y;
                     plan_seq ~seen ~tail ~branch:z z end)
        | I_IfThen(x,y) when !plFlag__jit_branch_outputs ->
+          plan_cond ~seen:!seen x y;
           plan_seq ~seen:(icode_vars !seen x) ~tail:(tail && i = last) ~branch:y y
        | _ -> ());
-      seen := icode_vars !seen goal) goals in
+      seen := icode_vars !seen goal) goals
+  (* renamings X = T in the condition x of an if-then-else whose Then is
+     y: X a first occurrence, all its occurrences in x and y (so neither
+     the Else branch nor anything after refers to it) *)
+  and plan_cond ~seen x y =
+    let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+    let branch = I_And(x, y) in
+    let seen = ref seen in
+    Stdlib.List.iter (fun goal ->
+        (match goal with
+         | I_Call(sm, c) ->
+            let (f,args,a) = functor_and_args_and_arity_of_callable c in
+            if f = "=" && a = 2 && is_inline_builtin sm (f,a) then begin
+              let first_occ j =
+                let t = args.(j) in
+                is_var t && not (Stdlib.List.mem (vid t) !seen)
+                && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1 in
+              let v = if first_occ 0 then Some (vid args.(0))
+                      else if first_occ 1 then Some (vid args.(1)) else None in
+              match v with
+              | Some v when icode_count v whole = icode_count v branch ->
+                 plans := (Obj.repr c, { fp_form = None; fp_direct = [v]; fp_destr = false }) :: !plans
+              | _ -> ()
+            end
+         | _ -> ());
+        seen := icode_vars !seen goal) (spine x) in
   plan_seq ~seen ~tail ~branch:whole icode;
   !plans
 
@@ -1522,6 +1552,15 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
   match f, a with
   | "true", 0 -> Some ("true", false)
   | "fail", 0 | "false", 0 -> Some ("false", false)
+  | "=", 2 when is_inline_builtin sm (f,a)
+               && (match Stdlib.List.assq_opt (Obj.repr c) g.direct with
+                   | Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
+     (* X = T, X a first occurrence (plan_cond): named before the if, by
+        sync_cond_h -- no test here *)
+     let v = Stdlib.List.hd (Option.get (Stdlib.List.assq_opt (Obj.repr c) g.direct)).fp_direct in
+     let other = if is_var args.(0) && vid args.(0) = v then args.(1) else args.(0) in
+     g.hoist <- Printf.sprintf "let %s = %s in " (var v) (build g var other) :: g.hoist;
+     Some ("true", false)
   | "=", 2 when is_inline_builtin sm (f,a) ->
      woken (skip_wrap g ~var c (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1))))
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
@@ -1579,6 +1618,15 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
 
+(* sync_cond, with the renamings of the condition as lets to put before
+   the if: they bind nothing, so they may come first *)
+let sync_cond_h g ~var (i:i_code) : ((string * bool) * string) option =
+  g.hoist <- [];
+  let r = sync_cond g ~var i in
+  let lets = Stdlib.String.concat "" (Stdlib.List.rev g.hoist) in
+  g.hoist <- [];
+  Option.map (fun r -> (r, lets)) r
+
 (* NB: a continuation string k must not refer to `alt' freely -- it may end up
    inside another (fun alt -> ...) and capture the wrong choicepoint.  So every
    construct that needs the choicepoint of its start saves it under a FRESH
@@ -1605,7 +1653,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   | I_IfThenElse(x,y,z) when (match Stdlib.List.assq_opt (Obj.repr i) g.direct with
                               | Some { fp_form = None; fp_direct = _ :: _ } -> true | _ -> false) ->
      let vs = (Option.get (Stdlib.List.assq_opt (Obj.repr i) g.direct)).fp_direct in
-     let (c, _) = Option.get (sync_cond g ~var x) in
+     let ((c, _), lets) = Option.get (sync_cond_h g ~var x) in
      let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
      let tuple = match vs with [v] -> var v
                              | _ -> "(" ^ Stdlib.String.concat ", " (Stdlib.List.map var vs) ^ ")" in
@@ -1614,14 +1662,16 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
            | I_Call(_,c) -> let (_,args,_) = functor_and_args_and_arity_of_callable c in
                             Printf.sprintf "let %s = %s in\n        " (var (vid args.(0))) (is_value g var args.(1))
            | _ -> assert false) (spine b)) ^ tuple in
-     Printf.sprintf "%s(let %s =\n      if %s\n      then (%s)\n      else (%s) in\n      %s alt)"
+     Printf.sprintf "%s(%slet %s =\n      if %s\n      then (%s)\n      else (%s) in\n      %s alt)"
        (decide g (`Atom "->") (kind1 "value_ite" (Stdlib.String.concat "," (Stdlib.List.map var vs)))
           "pure condition, both branches is/2 of the same first occurrences: let-bound")
-       tuple c (branch y) (branch z) k
-  | I_IfThen(x,y) when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
-     sync_ite g ~var ~cut ~tail (Option.get (sync_cond g ~var x)) y None k
-  | I_IfThenElse(x,y,z) when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
-     sync_ite g ~var ~cut ~tail (Option.get (sync_cond g ~var x)) y (Some z) k
+       lets tuple c (branch y) (branch z) k
+  | I_IfThen(x,y) when !plFlag__jit_sync_ite && sync_cond_h g ~var x <> None ->
+     let (c, lets) = Option.get (sync_cond_h g ~var x) in
+     Printf.sprintf "(%s%s)" lets (sync_ite g ~var ~cut ~tail c y None k)
+  | I_IfThenElse(x,y,z) when !plFlag__jit_sync_ite && sync_cond_h g ~var x <> None ->
+     let (c, lets) = Option.get (sync_cond_h g ~var x) in
+     Printf.sprintf "(%s%s)" lets (sync_ite g ~var ~cut ~tail c y (Some z) k)
   | I_NotProvable x when !plFlag__jit_sync_ite && sync_cond g ~var x <> None ->
      let (c, _) = Option.get (sync_cond g ~var (I_NotProvable x)) in
      Printf.sprintf "%s(if %s then %s alt else plFail alt)"
@@ -2766,7 +2816,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = [] } in
+              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = []; hoist = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
