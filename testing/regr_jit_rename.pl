@@ -23,3 +23,27 @@ jr_all :-
    \+ jr_steadfast(1, other), jr_steadfast(x, Y), Y == other.
 :- jr_all.
 :- jit_all, jr_all.
+% first-argument indexing after clauses with a variable first argument
+% (2026-12-20): (C1 ; C2 ; C3 ; switch(C4..C7)), the same answers
+jx(X, R) :- X == a1, !, R = 1.
+jx(X, R) :- X == a2, !, R = 2.
+jx(X, R) :- X == a3, !, R = 3.
+jx(foo(A), R) :- !, R = f(A).
+jx(bar(B), R) :- !, R = b(B).
+jx(baz(C), R) :- !, R = z(C).
+jx(_, R) :- R = other.
+jy(_, first).
+jy(a, a).
+jy(f(X), f(X)).
+jy(_, last).
+jx_all :-
+   findall(X-R, (member(X, [a1,a2,a3,foo(1),bar(2),baz(3),qux,f(9)]), jx(X, R)), L),
+   L == [a1-1,a2-2,a3-3,foo(1)-f(1),bar(2)-b(2),baz(3)-z(3),qux-other,f(9)-other],
+   findall(R, jx(_, R), L2), L2 = [f(_)],
+   findall(R, jy(a, R), L3), L3 == [first, a, last],
+   findall(R, jy(f(1), R), L4), L4 == [first, f(1), last],
+   findall(R, jy(b, R), L5), L5 == [first, last],
+   findall(R, jy(_, R), L6), L6 = [first, a, f(_), last].
+:- use_module(library(lists)).
+:- jx_all.
+:- jit_all, jx_all.

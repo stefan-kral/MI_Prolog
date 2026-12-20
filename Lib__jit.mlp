@@ -2326,10 +2326,11 @@ let gen_pred g (p:pred) =
               Printf.sprintf "  [| %s |];\n"
                 (Stdlib.String.concat "; " (Stdlib.List.map key (Stdlib.List.tl (Stdlib.Array.to_list head)))))
             clauses)))) in
-  let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
-  let any_only = pick (fun _ -> false) in
-  (* the entry: Ok dispatch on the first argument, or Error why there is none *)
-  let dispatch =
+  (* the entry for the clauses cls (all, or a suffix: ~full false): Ok
+     dispatch on the first argument, or Error why there is none *)
+  let dispatch_for ~full cls =
+    let pick test = Stdlib.List.filter_map (fun (c,cl) -> if cl = Any || test cl then Some c else None) cls in
+    let any_only = pick (fun _ -> false) in
     if n = 0 then Error ("arity 0", try_ (Stdlib.List.map fst cls))
     else if not !plFlag__jit_indexing then Error ("jit_indexing is false", try_ (Stdlib.List.map fst cls))
     else begin
@@ -2397,7 +2398,7 @@ let gen_pred g (p:pred) =
          further arguments (Jit.clause_candidates), as the interpreter's
          index on every argument *)
       let all = Stdlib.List.map fst cls in
-      let multi = n >= 2 && Stdlib.List.length all >= loop_min
+      let multi = full && n >= 2 && Stdlib.List.length all >= loop_min
                   && not (Stdlib.List.exists guard_eligible all)
                   && Stdlib.List.exists (fun (_, (head, _)) ->
                          Stdlib.Array.exists (fun a -> not (is_var (pl_deref a)))
@@ -2426,9 +2427,42 @@ let gen_pred g (p:pred) =
                (Stdlib.String.concat "" (Stdlib.List.map (fun (pat, code) -> Printf.sprintf "  | %s -> %s\n" pat code) kept))
                default)
     end in
+  (* clauses whose first argument is a variable (C1..Ck) before indexable
+     ones: they are tried first, in order, and only then the first
+     argument is dereferenced and the rest dispatched on it --
+       (C1 ; C2 ; ... ; Ck ; switch(Ck+1 ...))
+     instead of a switch whose every arm tries C1..Ck again.  The same
+     choicepoints, in the same order; the chain C1..Ck once.  (A long
+     prefix is left to the loop functions of try_.) *)
+  let try_then cs rest =
+    let rec go = function
+      | [] -> rest
+      | c :: cs ->
+         let normal = call_clause c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" (go cs)) in
+         (match guarded c with
+          | None -> normal
+          | Some (alias, cond, committed) ->
+             Printf.sprintf "(%s(match %s with\n\
+                             \    | true -> %s\n\
+                             \    | false -> %s\n\
+                             \    | exception Jit.Not_int -> %s))"
+               alias cond committed (go cs) normal) in
+    go cs in
+  let seg_why = ref "" in
+  let dispatch =
+    let rec split acc = function (c, Any) :: r -> split (c :: acc) r | r -> (Stdlib.List.rev acc, r) in
+    let prefix, rest = split [] cls in
+    if n > 0 && !plFlag__jit_indexing && prefix <> [] && rest <> []
+       && Stdlib.List.length prefix < loop_min then
+      match (dispatch_for ~full:false rest : (string, string * string) Stdlib.result) with
+      | Stdlib.Ok code -> seg_why := Printf.sprintf "after %d clause(s) with a variable first argument"
+                                        (Stdlib.List.length prefix);
+                          (Stdlib.Ok (try_then prefix (Printf.sprintf "(%s)" code)) : (string, string * string) Stdlib.result)
+      | Stdlib.Error _ -> dispatch_for ~full:true cls
+    else dispatch_for ~full:true cls in
   g.cur_clause <- -1; g.order <- [];
   let entry_note, dispatch = match dispatch with
-    | Ok code -> decide g (`Atom "entry") (kind0 "first_arg_indexing") "", code
+    | Ok code -> decide g (`Atom "entry") (kind0 "first_arg_indexing") !seg_why, code
     | Error (why, code) -> decide g (`Atom "entry") (kind0 "no_indexing") why, code in
   let comments = Stdlib.List.map clause_comment p.p_src in
   let header =
