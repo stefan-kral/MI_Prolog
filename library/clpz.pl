@@ -9591,17 +9591,20 @@ vars_reordered_by_dom_size(Vs0,Vs) :-
    Generated predicates
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+list_to_goalCommas([], true).
+list_to_goalCommas([G0], G) :- !, G = G0.
+list_to_goalCommas([G|Gs], (G,R)) :- list_to_goalCommas(Gs, R).
+
+clause_straightened((A:-B0), (A:-B)) :- !, goal_straightened(B0, B).
+clause_straightened((A-->B0), (A-->B)) :- !, goal_straightened(B0, B).
+clause_straightened(C, C).
+
 goalCommas_to_list((A,B)) --> !, goalCommas_to_list(A),
 			         goalCommas_to_list(B).
 goalCommas_to_list(true) --> !, [].
 goalCommas_to_list(G) --> [G].
 
-list_to_goalCommas([],G0,G0).
-list_to_goalCommas([G0|Gs],_,(G0,G1)) :-
-    list_to_goalCommas(Gs,_,G1).
 
-clause_straightened((A:-B0),(A:-B)) :-
-    goal_straightened(B0,B).
 
 goal_straightened(X,_) :-
     var(X),
