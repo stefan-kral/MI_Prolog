@@ -9591,11 +9591,44 @@ vars_reordered_by_dom_size(Vs0,Vs) :-
    Generated predicates
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-generated_clauses(Cs) :-
+goalCommas_to_list((A,B)) --> !, goalCommas_to_list(A),
+			         goalCommas_to_list(B).
+goalCommas_to_list(true) --> !, [].
+goalCommas_to_list(G) --> [G].
+
+list_to_goalCommas([],G0,G0).
+list_to_goalCommas([G0|Gs],_,(G0,G1)) :-
+    list_to_goalCommas(Gs,_,G1).
+
+clause_straightened((A:-B0),(A:-B)) :-
+    goal_straightened(B0,B).
+
+goal_straightened(X,_) :-
+    var(X),
+    !,
+    throw(error(instantiation_error, goal_straightened/2)).
+goal_straightened((G0,G1),G) :-
+    !,
+    phrase(goalCommas_to_list((G0,G1)),G2),
+    list_to_goalCommas(G2,true,G).
+goal_straightened((A0;B0),(A;B)) :-
+    !,
+    goal_straightened(A0,A),
+    goal_straightened(B0,B).
+goal_straightened((A0->B0),(A->B)) :-
+    !,
+    goal_straightened(A0,A),
+    goal_straightened(B0,B).
+goal_straightened(G, G).
+
+
+
+generated_clauses(SCs) :-
         make_parse_clpz(Cs1),
         make_parse_reified(Cs2),
         make_matches(Cs3),
-        append([Cs1,Cs2,Cs3], Cs).
+        append([Cs1,Cs2,Cs3], Cs),
+	maplist(clause_straightened,Cs,SCs).
 
 %cyclic_term(_) :- false.
 
