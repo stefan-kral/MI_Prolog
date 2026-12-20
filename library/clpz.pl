@@ -9599,9 +9599,15 @@ generated_clauses(Cs) :-
 
 %cyclic_term(_) :- false.
 
+% The generated clauses are made at load time, in memory: term_expansion/2
+% replaces the fact make_generated_clauses by them (as in Scryer).
+% For now they are also written to clpz_generated.pl in the current
+% directory, to look at them; that file is no longer read.
 :- generated_clauses(Cs),
    open('clpz_generated.pl',write,S),
    maplist(portray_clause(S),Cs),
    close(S).
 
-:- include('clpz_generated.pl').
+term_expansion(make_generated_clauses, Cs) :- generated_clauses(Cs).
+
+make_generated_clauses.

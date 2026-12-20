@@ -12477,16 +12477,60 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
       | Some _     -> go () in
     go () in
 
-  let rec loop () =
-    while InputStreamWithUngetFromChannel.peek_does !src is_layout_char do
-      InputStreamWithUngetFromChannel.skip !src;
-    done;
+  (* term_expansion/2: each term read (but end_of_file) is offered to
+     term_expansion(Term, X) of the module being loaded into, then of user
+     (as SWI and SICStus).  If one succeeds, X (a term, or a list of terms,
+     possibly []) takes the place of Term, each processed as if read here,
+     DCG rules translated; else Term as read.  Only modules that define
+     term_expansion/2 are asked: one table lookup per term otherwise. *)
+  let expanded = ref [] in    (* (term, read result, lines) still to process *)
+  let term_expansion_of (m : pl_module) t =
+    match ModulePreds.find_opt m.preds ("term_expansion",2) with
+    | None -> None
+    | Some _ ->
+       let x = plFreshVar alt.eng in
+       let goal = pl_compound2 ":" (plAtom m.name) (pl_compound2 "term_expansion" t x) in
+       (match pl_run_goal goal !ctx alt with
+        | `Success1 | `SuccessN -> Some (plCopyTerm alt.eng x)
+        | `Failure -> None
+        | `EXN e -> PlEXN e |> raise) in
+  let expand_hooks t =
+    match pl_deref t with
+    | `Atom "end_of_file" -> None
+    | _ ->
+       let m = !ctx.source_module in
+       match term_expansion_of m t with
+       | Some _ as r -> r
+       | None when m.name <> "user" ->
+          (match Modules.find "user" with Some u -> term_expansion_of u t | None -> None)
+       | None -> None in
 
-    let start_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
-    err_line := start_line_number;
-    let result = !src |> read_term ~me in
-    let end_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
-    let term = result.read_term |> pl_expand_term ~me |> plCopyTerm alt.eng in
+  let rec next_term () =
+    match !expanded with
+    | x :: rest -> expanded := rest; x
+    | [] ->
+       while InputStreamWithUngetFromChannel.peek_does !src is_layout_char do
+         InputStreamWithUngetFromChannel.skip !src;
+       done;
+       let start_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
+       err_line := start_line_number;
+       let result = !src |> read_term ~me in
+       let end_line_number = InputStreamWithUngetFromChannel.(!src.line_number) in
+       match expand_hooks result.read_term with
+       | None ->
+          (result.read_term |> pl_expand_term ~me |> plCopyTerm alt.eng,
+           result, start_line_number, end_line_number)
+       | Some x ->
+          let ts = if pl_is_list x then getList_of_plList ~me x else [x] in
+          (* no singleton warnings for generated terms *)
+          let result' = { result with named_singletons = [] } in
+          expanded := List.map ts ~f:(fun t -> (t |> pl_expand_term ~me |> plCopyTerm alt.eng,
+                                                 result', start_line_number, end_line_number))
+                      @ !expanded;
+          next_term () in
+
+  let rec loop () =
+    let (term, result, start_line_number, end_line_number) = next_term () in
     (match term with
      | `Atom "end_of_file" ->
         !maybe_reset ();
