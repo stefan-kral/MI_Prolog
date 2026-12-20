@@ -80,6 +80,46 @@ and member_iter_ml e es f alt =
   | []      -> f e alt
   | x :: xs -> f e (plPushAlt (fun alt -> member_iter_ml x xs f alt) alt)
 
+(* select(X, L, R) with X and R first occurrences (plan "select_iter"):
+   f gets each element of L and the rest R, as values.  R of the first
+   solution is L's tail itself; from the second on, R = [E0,...,Ei-1|Rest]
+   whose prefix grows by one cell per solution behind a fresh hole variable
+   (as select/3 does), bound to the rest of the list without an occurs
+   check (the hole is ours: it cannot occur in L).  An unbound end of L:
+   `slow' (the built-in with fresh variables). *)
+let rec list_end_is_var (l:plTerm) =
+  match pl_deref l with
+  | `List _ -> false
+  | #is_CONS as c -> list_end_is_var (tail_of_CONS c)
+  | #is_var -> true
+  | _ -> false
+let[@inline] next_of (l:plTerm) =
+  match pl_deref l with
+  | `List(e,es) -> Some (e, (match es with [] -> nil | x :: xs -> `List(x,xs)))
+  | #is_CONS as c -> let (e,es) = args_of_CONS c in Some (e, es)
+  | _ -> None
+let[@inline] link_fresh alt (v:plTerm) (t:plTerm) =
+  match v with
+  | #is_PlainVar as v -> pl_maybe_entrail_PlainVar alt.eng v; pl_link_PlainVar v t
+  | _ -> assert false
+let select_iter (l:plTerm) f slow alt =
+  if list_end_is_var l then slow alt else
+  (* head: R from the second solution on; hole: its open end *)
+  let rec step head hole e rest alt =
+    let alt' = match next_of rest with
+      | None -> alt
+      | Some (e2, rest2) ->
+         plPushAlt (fun alt ->
+             let hole' = plFreshVar alt.eng in
+             let cell = `Cons(e, hole') in
+             let head = if head == nil then (cell :> plTerm) else (link_fresh alt hole cell; head) in
+             step head hole' e2 rest2 alt) alt in
+    if head == nil then f e rest alt'
+    else (link_fresh alt' hole rest; f e head alt') in
+  match next_of l with
+  | None -> plFail alt
+  | Some (e, rest) -> step nil nil e rest alt
+
 (* X = f(A1,...,An) taken apart (plan fp_destr); t is dereferenced *)
 let[@inline] has_fa (t:plTerm) (f:string) (n:int) : bool =
   match t with
@@ -896,13 +936,26 @@ let rec term_vars acc t =
 
 (* a semidet built-in or library predicate (as the interpreter's fast paths
    take them): Some owner -- "" for a built-in, else the library's OCaml module *)
-(* member/2 of library(lists), the built-in (not a user's own member/2) *)
-let is_lists_member sm (f,a) =
-  f = "member" && a = 2
-  && (match ModulePreds.find_opt sm.preds (f,a) with
-      | Some(_,_,_,General(props, { pi_caml_module_name = m; _ })) ->
-         m <> "" && (props.pp_imported_from = Some "lists" || sm.name = "lists")
-      | _ -> false)
+(* nondet library predicates whose outputs, if first occurrences, are
+   handed to the continuation as values by an iterator (Jit.<nd_iter>):
+   no variables, nothing bound.  nd_ins: the arguments passed in;
+   nd_slow: the iterator takes a fallback (the predicate itself, called
+   with fresh variables for the outputs). *)
+type nondet_form = { nd_lib : string; nd_ins : int list; nd_outs : int list;
+                     nd_iter : string; nd_slow : bool }
+let nondet_forms = [
+  ("member", 2), { nd_lib = "lists"; nd_ins = [1]; nd_outs = [0];   nd_iter = "member_iter"; nd_slow = false };
+  ("select", 3), { nd_lib = "lists"; nd_ins = [1]; nd_outs = [0;2]; nd_iter = "select_iter"; nd_slow = true } ]
+
+(* the native predicate of the library (not a user's own one) *)
+let nondet_form sm (f,a) =
+  match Stdlib.List.assoc_opt (f,a) nondet_forms with
+  | None -> None
+  | Some nd ->
+     (match ModulePreds.find_opt sm.preds (f,a) with
+      | Some(_,_,_,General(props, { pi_caml_module_name = m; _ }))
+           when m <> "" && (props.pp_imported_from = Some nd.nd_lib || sm.name = nd.nd_lib) -> Some nd
+      | _ -> None)
 
 let semidet_entry sm (f,a) =
   match ModulePreds.find_opt sm.preds (f,a) with
@@ -1102,9 +1155,12 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                   if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
                   else if first_occ 1 then Some { fp_form = None; fp_direct = [vid args.(1)]; fp_destr = false }
                   else None)
-            else if is_lists_member sm (f,a) && first_occ 0 && count_var (vid args.(0)) 0 args.(1) = 0 then
-              (* member(X, L), X a first occurrence: X names each element *)
-              Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
+            else if (match nondet_form sm (f,a) with
+                     | Some nd -> Stdlib.List.for_all first_occ nd.nd_outs | None -> false) then
+              (* member(X, L), select(X, L, R), ...: the outputs first
+                 occurrences -- they name the values (nondet_forms) *)
+              let nd = Option.get (nondet_form sm (f,a)) in
+              Some { fp_form = None; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) nd.nd_outs; fp_destr = false }
             else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
               (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false } else None)
             else if (tail && i = last) || not !plFlag__jit_functional then None
@@ -1914,13 +1970,30 @@ and call g ~var ~tail sm (c:is_callable) k =
                     (build g var args.(0)) (build g var args.(1)) wrapped plain in
      if tail then Printf.sprintf "%s(if %s then %s alt else plFail alt)" n u k
      else with_flushed g k (fun go -> Printf.sprintf "%s(if %s then %s else plFail alt)" n u go)
-  | "member", 2 when is_lists_member sm (f,a)
-                    && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
-     let v = Stdlib.List.hd (Option.get plan).fp_direct in
-     let n = note (kind0 "member_iter") "a first occurrence: names each element, no variable, nothing bound" in
-     Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then\n\
-                     \  Jit.member_iter (%s) (fun %s alt -> %s alt) alt else plFail alt)"
-       n (build g var args.(1)) (var v) k
+  | _ when f <> "=" && nondet_form sm (f,a) <> None
+           && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = _ :: _ } -> true | _ -> false) ->
+     let nd = Option.get (nondet_form sm (f,a)) in
+     let outs = Stdlib.List.map (fun j -> var (vid args.(j))) nd.nd_outs in
+     let n = note (kind0 nd.nd_iter) "outputs first occurrences: they name the values, no variables, nothing bound" in
+     let ins = Stdlib.String.concat " " (Stdlib.List.map (fun j -> "(" ^ build g var args.(j) ^ ")") nd.nd_ins) in
+     let kf = fresh g "kf" in
+     let slow =
+       if not nd.nd_slow then "" else
+       (* the predicate itself, the outputs fresh variables *)
+       let fv = Stdlib.List.map (fun _ -> fresh g "fv") nd.nd_outs in
+       let arg j = match Stdlib.List.assoc_opt j (Stdlib.List.combine nd.nd_outs fv) with
+         | Some v -> v | None -> build g var args.(j) in
+       let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
+                    (mod_var g sm.name) in
+       Printf.sprintf " (fun alt -> %s !%s [| %s |] %s (fun alt -> \
+                       match alt.eng.e_pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups (%s %s) alt) alt)"
+         (Stdlib.String.concat " " (Stdlib.List.map (Printf.sprintf "let %s = plFreshVar alt.eng in") fv))
+         (ref_var g sm f a) (Stdlib.String.concat "; " (Stdlib.List.init a arg)) ctx'
+         kf (Stdlib.String.concat " " fv) kf (Stdlib.String.concat " " fv) in
+     Printf.sprintf "%s(let %s %s alt = %s alt in\n\
+                     \  if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then\n\
+                     \  Jit.%s %s %s%s alt else plFail alt)"
+       n kf (Stdlib.String.concat " " outs) k nd.nd_iter ins kf slow
   | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
      let lhs = build g var args.(0) in

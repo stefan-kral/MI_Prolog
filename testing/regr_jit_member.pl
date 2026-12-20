@@ -33,3 +33,25 @@ jm_test2 :-
 
 :- jm_test, jm_test2.
 :- jit_all, jm_test, jm_test2.
+% select(X, L, R) with X and R first occurrences (2026-12-20): X and R are
+% values (Jit.select_iter); an unbound end of L: the built-in itself
+js_all(L, S) :- findall(X-R, js_one(L, X, R), S).
+js_one(L, Y, Q) :- select(X, L, R), Y = X, Q = R.
+js_det(L, Y, Q) :- select(X, L, R), Y = X, Q = R.
+js_perm([], P) :- P = [].
+js_perm(L, P) :- select(X, L, R), js_perm(R, P1), P = [X|P1].
+js_open(Y, Q) :- L = [a,b|_], select(X, L, R), Y = X, Q = R.
+js_test :-
+   js_all([a,b,c], S1), S1 == [a-[b,c],b-[a,c],c-[a,b]],
+   js_all([a], S2), S2 == [a-[]],
+   js_all([], S3), S3 == [],
+   js_all([a,b|c], S4), S4 == [a-[b|c],b-[a|c]],
+   js_all(foo, S5), S5 == [],
+   js_all([f(V),g(V)], S6), S6 = [f(V1)-[g(V2)], g(V3)-[f(V4)]], V1 == V2, V3 == V4,
+   findall(P, js_perm([1,2,3], P), Ps), Ps == [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]],
+   js_det([q], D, DR), D == q, DR == [],
+   findnsols(4, Y-Q, js_open(Y, Q), Os), !,
+   Os = [a-[b|T1], b-[a|T2], E3-[a,b|T3], E4-[a,b,E5|T4]],
+   var(T1), var(T2), var(E3), var(T3), var(E4), var(E5), var(T4).
+:- js_test.
+:- jit_all, js_test.
