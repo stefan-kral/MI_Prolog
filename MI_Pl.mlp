@@ -1742,6 +1742,25 @@ let [@inline always] var_reset eng (v : 'a) (id : int) =
   block_ununsafe_set v 0 `V;
   block_ununsafe_set v 1 id
 
+(* e_tr_top <- t, the write barrier inline: the field of the (old) engine
+   record that held a YOUNG entry is in the remembered set already and its
+   old value needs no darkening -- a plain store, as caml_modify's own fast
+   path, without the call.  Otherwise (an old entry, TNil, no young bounds
+   known): caml_modify.  6: the position of e_tr_top in pl_engine (checked
+   in tr_top_field_ok). *)
+let tr_top_field = 6
+let [@inline always] set_tr_top (eng:pl_engine) (t:pl_trail) =
+  if   is_young eng (Obj.repr eng.e_tr_top)
+  then block_ununsafe_set eng tr_top_field t
+  else eng.e_tr_top <- t
+let tr_top_field_ok (eng:pl_engine) =
+  let saved = eng.e_tr_top in
+  let probe = TFun((fun () -> ()), TNil) in
+  eng.e_tr_top <- probe;
+  let ok = Obj.field (Obj.repr eng) tr_top_field == Obj.repr probe in
+  eng.e_tr_top <- saved;
+  ok
+
 (* undo the entries newer than target, newest first; entries a closure
    might push while undoing are dropped *)
 let backtrack_to_slow (eng:pl_engine) target =
@@ -1758,7 +1777,7 @@ let backtrack_to_slow (eng:pl_engine) target =
          Obj.set_field m 3 dat;
          loop r in
   loop eng.e_tr_top;
-  eng.e_tr_top <- target;;
+  set_tr_top eng target;;
 
 let [@inline always] backtrack_to (eng:pl_engine) target =
   if eng.e_tr_top != target then backtrack_to_slow eng target;;
@@ -1792,17 +1811,17 @@ let [@inline always] backtrack_to (eng:pl_engine) target =
 
 let [@inline always] entrail (eng:pl_engine) (el : unit -> unit) =
   INCR_N_TRAILED;
-  eng.e_tr_top <- TFun(el, eng.e_tr_top);;
+  set_tr_top eng (TFun(el, eng.e_tr_top));;
 
 (* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
 let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
   INCR_N_TRAILED;
-  eng.e_tr_top <- TMut(m, t, alt, dat, eng.e_tr_top);;
+  set_tr_top eng (TMut(m, t, alt, dat, eng.e_tr_top));;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
   INCR_N_TRAILED;
-  eng.e_tr_top <- TVar(v, id, eng.e_tr_top);;
+  set_tr_top eng (TVar(v, id, eng.e_tr_top));;
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
@@ -1853,7 +1872,7 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
                 a_mods     = mods_of_atts atts } in
   (* restored on backtracking through the trail (choicepoints do not save
      it: attributed variables are made far less often than choicepoints) *)
-  alt.eng.e_tr_top <- TAtt(alt.eng.e_last_attvar, alt.eng.e_tr_top);
+  set_tr_top alt.eng (TAtt(alt.eng.e_last_attvar, alt.eng.e_tr_top));
   alt.eng.e_last_attvar <- Some a;
   a
 
@@ -13530,6 +13549,7 @@ let main () =
      Gc.set { (Gc.get ()) with minor_heap_size = engine_minor_heap_words };
      Gc.set { (Gc.get ()) with minor_heap_size = mh } end);
   set_young_bounds main_engine;
+  if not (tr_top_field_ok main_engine) then failwith "set_tr_top: e_tr_top is not field 6 of pl_engine";
 
   (match ["LC_ALL"; "LANG"; "LC_CTYPE"] (* exact order IS important *)
          |> List.find_map ~f:Sys.getenv_opt with
