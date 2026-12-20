@@ -9591,20 +9591,17 @@ vars_reordered_by_dom_size(Vs0,Vs) :-
    Generated predicates
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-list_to_goalCommas([], true).
-list_to_goalCommas([G0], G) :- !, G = G0.
-list_to_goalCommas([G|Gs], (G,R)) :- list_to_goalCommas(Gs, R).
-
 clause_straightened((A:-B0), (A:-B)) :- !, goal_straightened(B0, B).
 clause_straightened((A-->B0), (A-->B)) :- !, goal_straightened(B0, B).
 clause_straightened(C, C).
 
-goalCommas_to_list((A,B)) --> !, goalCommas_to_list(A),
-			         goalCommas_to_list(B).
+list_to_goalCommas([], true).
+list_to_goalCommas([G0], G) :- !, G = G0.
+list_to_goalCommas([G|Gs], (G,R)) :- list_to_goalCommas(Gs, R).
+
+goalCommas_to_list((A,B)) --> !, goalCommas_to_list(A), goalCommas_to_list(B).
 goalCommas_to_list(true) --> !, [].
 goalCommas_to_list(G) --> [G].
-
-
 
 goal_straightened(X,_) :-
     var(X),
@@ -9613,7 +9610,7 @@ goal_straightened(X,_) :-
 goal_straightened((G0,G1),G) :-
     !,
     phrase(goalCommas_to_list((G0,G1)),G2),
-    list_to_goalCommas(G2,true,G).
+    list_to_goalCommas(G2,G).
 goal_straightened((A0;B0),(A;B)) :-
     !,
     goal_straightened(A0,A),
@@ -9624,7 +9621,7 @@ goal_straightened((A0->B0),(A->B)) :-
     goal_straightened(B0,B).
 goal_straightened(G, G).
 
-
+%%%
 
 generated_clauses(SCs) :-
         make_parse_clpz(Cs1),
