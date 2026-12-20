@@ -3454,8 +3454,8 @@ gcd([N|Ns], G0, G) :-
         G1 is gcd(N, G0),
         gcd(Ns, G1, G).
 
-even(N) :- 0 is N /\ 1.
-odd(N)  :- 1 is N /\ 1.
+even(N) :- 0 =:= N /\ 1.
+odd(N)  :- 1 =:= N /\ 1.
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    k-th root of N, if N is a k-th power.
