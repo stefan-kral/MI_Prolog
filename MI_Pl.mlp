@@ -7516,8 +7516,9 @@ end = struct
                  let y = loop y in                                     \
                  plArithFun_2fi ~me z_sub Float.sub x y)
 
-  #define EVAL_Other_cases      #is_number   as n -> n                 \
-    | `Atom "pi"        -> `Float Float.pi                             \
+  #define EVAL_Other_cases                                             \
+      `Atom "pi"        -> `Float Float.pi                             \
+    | #is_number   as n -> n                                           \
     | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)             \
     | `Compound1(f,x)   -> eval_1  f  ~me (loop x)                     \
     | #is_callable as c -> functor_and_arity_of_callable c             \

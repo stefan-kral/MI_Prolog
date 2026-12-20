@@ -9639,7 +9639,7 @@ vars_reordered_by_dom_size(Vs0,Vs) :-
    Generated predicates
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-clause_straightened((A:-B0), (A:-B)) :- !, goal_straightened(B0, B).
+clause_straightened((A:-B0),  (A:-B))  :- !, goal_straightened(B0, B).
 clause_straightened((A-->B0), (A-->B)) :- !, goal_straightened(B0, B).
 clause_straightened(C, C).
 
@@ -9648,13 +9648,16 @@ list_to_goalCommas([G0], G) :- !, G = G0.
 list_to_goalCommas([G|Gs], (G,R)) :- list_to_goalCommas(Gs, R).
 
 goalCommas_to_list((A,B)) --> !, goalCommas_to_list(A), goalCommas_to_list(B).
-goalCommas_to_list(true) --> !, [].
-goalCommas_to_list(G) --> [G].
+goalCommas_to_list(true)  --> !, [].
+goalCommas_to_list(G)     --> [G].
 
-goal_straightened(X,_) :-
-    var(X),
+goal_straightened(G0,G) :-
+    var(G0),
     !,
-    throw(error(instantiation_error, goal_straightened/2)).
+    G = call(G0).
+goal_straightened(\+ G0, \+ G) :-
+    !,
+    goal_straightened(G0,G).
 goal_straightened((G0,G1),G) :-
     !,
     phrase(goalCommas_to_list((G0,G1)),G2),
@@ -9678,7 +9681,6 @@ generated_clauses(SCs) :-
         append([Cs1,Cs2,Cs3], Cs),
 	maplist(clause_straightened,Cs,SCs).
 
-%cyclic_term(_) :- false.
 
 % The generated clauses are made at load time, in memory: term_expansion/2
 % replaces the fact make_generated_clauses by them (as in Scryer).

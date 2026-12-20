@@ -220,7 +220,6 @@ parse_clpz(xor(A,B),C) :-
    init_propagator(C,F),
    trigger_once(F).
 parse_clpz(A,_) :-
-   true,
    !,
    domain_error(clpz_expression,A).
 parse_reified_clpz(A,_,B,C,D) :-
@@ -1254,7 +1253,6 @@ parse_reified_clpz(xor(A,B),C,D,E,F) :-
    a(H,K,C,AF,AG),
    a(D,AG,F).
 parse_reified_clpz(A,_,B,C,D) :-
-   true,
    C=E,
    !,
    E=F,
@@ -1264,9 +1262,10 @@ parse_reified_clpz(A,_,B,C,D) :-
 clpz_equal_(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
-   ;  cyclic_term(B)
-   -> domain_error(clpz_expression,B)
-   ;  false
+   ;  (  cyclic_term(B)
+-> domain_error(clpz_expression,B)
+      ;  false
+      )
    ).
 clpz_equal_(A,B) :-
    (  nonvar(A),
@@ -1287,7 +1286,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(B),
       F=B
    ),
-   true,
    !,
    constrain_to_integer(D),
    D=F.
@@ -1321,7 +1319,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(pplus(H,J,D),K),
    init_propagator(H,K),
@@ -1358,7 +1355,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(pplus(H,J,D),K),
    init_propagator(H,K),
@@ -1395,7 +1391,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(pplus(D,J,H),K),
    init_propagator(D,K),
@@ -1432,7 +1427,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(pplus(D,J,H),K),
    init_propagator(D,K),
@@ -1469,7 +1463,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(ptimes(H,J,D),K),
    init_propagator(H,K),
@@ -1506,7 +1499,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(ptimes(H,J,D),K),
    init_propagator(H,K),
@@ -1534,7 +1526,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(E),
       G=E
    ),
-   true,
    !,
    make_propagator(ptimes(-1,G,D),H),
    init_propagator(G,H),
@@ -1561,7 +1552,6 @@ clpz_equal_(A,B) :-
    ;  v_or_i(E),
       G=E
    ),
-   true,
    !,
    make_propagator(ptimes(-1,G,D),H),
    init_propagator(G,H),
@@ -1708,7 +1698,6 @@ clpz_equal_(A,B) :-
       D=A
    ),
    E=B,
-   true,
    !,
    parse_clpz(E,D).
 clpz_equal_(A,B) :-
@@ -1722,22 +1711,21 @@ clpz_equal_(A,B) :-
       D=B
    ),
    E=A,
-   true,
    !,
    parse_clpz(E,D).
 clpz_equal_(A,B) :-
    C=A,
    D=B,
-   true,
    !,
    parse_clpz(C,E),
    parse_clpz(D,E).
 clpz_geq_(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
-   ;  cyclic_term(B)
-   -> domain_error(clpz_expression,B)
-   ;  false
+   ;  (  cyclic_term(B)
+-> domain_error(clpz_expression,B)
+      ;  false
+      )
    ).
 clpz_geq_(A,B) :-
    C=A,
@@ -1788,7 +1776,6 @@ clpz_geq_(A,B) :-
    F=D,
    integer(B),
    G=B,
-   true,
    !,
    parse_clpz(E,H),
    parse_clpz(F,I),
@@ -1806,7 +1793,6 @@ clpz_geq_(A,B) :-
    F=D,
    integer(E),
    G=E,
-   true,
    !,
    H is C-G,
    clpz_geq_(H,F).
@@ -1818,7 +1804,6 @@ clpz_geq_(A,B) :-
    F=D,
    G=E,
    H=B,
-   true,
    !,
    parse_clpz(F,I),
    parse_clpz(G,J),
@@ -1832,7 +1817,6 @@ clpz_geq_(A,B) :-
    D=C,
    integer(B),
    E=B,
-   true,
    !,
    parse_clpz(D,F),
    (  E>0
@@ -1846,7 +1830,6 @@ clpz_geq_(A,B) :-
    nonvar(B),
    B=abs(D),
    E=D,
-   true,
    !,
    parse_clpz(E,F),
    C>=0,
@@ -1855,7 +1838,6 @@ clpz_geq_(A,B) :-
 clpz_geq_(A,B) :-
    C=A,
    D=B,
-   true,
    !,
    parse_clpz(C,E),
    parse_clpz(D,F),
@@ -1863,9 +1845,10 @@ clpz_geq_(A,B) :-
 clpz_neq(A,B) :-
    (  cyclic_term(A)
    -> domain_error(clpz_expression,A)
-   ;  cyclic_term(B)
-   -> domain_error(clpz_expression,B)
-   ;  false
+   ;  (  cyclic_term(B)
+-> domain_error(clpz_expression,B)
+      ;  false
+      )
    ).
 clpz_neq(A,B) :-
    (  nonvar(A),
@@ -1879,7 +1862,6 @@ clpz_neq(A,B) :-
    ),
    integer(B),
    E=B,
-   true,
    !,
    neq_num(D,E).
 clpz_neq(A,B) :-
@@ -1894,7 +1876,6 @@ clpz_neq(A,B) :-
    ),
    integer(A),
    E=A,
-   true,
    !,
    neq_num(D,E).
 clpz_neq(A,B) :-
@@ -1916,7 +1897,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(B),
       F=B
    ),
-   true,
    !,
    neq(D,F).
 clpz_neq(A,B) :-
@@ -1949,7 +1929,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(x_neq_y_plus_z(D,H,J),K),
    init_propagator(D,K),
@@ -1986,7 +1965,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(x_neq_y_plus_z(D,H,J),K),
    init_propagator(D,K),
@@ -2023,7 +2001,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(x_neq_y_plus_z(H,D,J),K),
    init_propagator(H,K),
@@ -2060,7 +2037,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(x_neq_y_plus_z(H,D,J),K),
    init_propagator(H,K),
@@ -2097,7 +2073,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(ptimes(H,J,K),L),
    init_propagator(H,L),
@@ -2135,7 +2110,6 @@ clpz_neq(A,B) :-
    ;  v_or_i(F),
       J=F
    ),
-   true,
    !,
    make_propagator(ptimes(H,J,K),L),
    init_propagator(H,L),
@@ -2152,7 +2126,6 @@ clpz_neq(A,B) :-
    D=E-F,
    G=E,
    H=F,
-   true,
    !,
    parse_clpz(G,I),
    parse_clpz(H,J),
@@ -2170,7 +2143,6 @@ clpz_neq(A,B) :-
    D=E-F,
    G=E,
    H=F,
-   true,
    !,
    parse_clpz(G,I),
    parse_clpz(H,J),
@@ -2191,7 +2163,6 @@ clpz_neq(A,B) :-
    B=D+E,
    F=D,
    G=E,
-   true,
    !,
    parse_clpz(C,H),
    parse_clpz(F,I),
@@ -2207,7 +2178,6 @@ clpz_neq(A,B) :-
    A=D+E,
    F=D,
    G=E,
-   true,
    !,
    parse_clpz(C,H),
    parse_clpz(F,I),
@@ -2223,7 +2193,6 @@ clpz_neq(A,B) :-
    B=D-E,
    F=D,
    G=E,
-   true,
    !,
    parse_clpz(C,H),
    parse_clpz(F,I),
@@ -2239,7 +2208,6 @@ clpz_neq(A,B) :-
    A=D-E,
    F=D,
    G=E,
-   true,
    !,
    parse_clpz(C,H),
    parse_clpz(F,I),
@@ -2252,7 +2220,6 @@ clpz_neq(A,B) :-
 clpz_neq(A,B) :-
    C=A,
    D=B,
-   true,
    !,
    parse_clpz(C,E),
    parse_clpz(D,F),

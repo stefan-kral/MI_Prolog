@@ -195,4 +195,3 @@ border_with(united_kingdom,france).
 border_with(united_kingdom,netherlands).
 %border_with(vatican_city,italy).
 
-*/

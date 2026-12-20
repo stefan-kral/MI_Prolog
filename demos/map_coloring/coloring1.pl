@@ -5,9 +5,7 @@
 :- use_module(library(debug)).
 :- use_module(library(clpz)).
 :- [closure].
-:- ['border_with.europe'].
-
-
+%:- ['border_with.europe'].
 
 prep(max_path_len = L, start = Start, with_neighbors = WithNeighbors) :-
     setof(Country, Path^Rest^( length_bound(Path,L),
@@ -37,8 +35,8 @@ coloring_(WithNeighbors, AllColors) :-
 
 %%%
 
-doit_seq(L,N) :-
-    prep(max_path_len = L, start=austria, with_neighbors=List),
+doit_seq(Start,L,N) :-
+    prep(max_path_len = L, start=Start, with_neighbors=List),
     maplist(\ (V-Ns)^(D-(V-Ns))^(length(Ns,D0),D is -D0),List,AugList0),
     keysort(AugList0,Sorted0),
     maplist(\ (_-(V-Ns))^(V-Ns)^true,Sorted0, Normal0),
@@ -49,8 +47,8 @@ doit_seq(L,N) :-
     time(countall(labeling([enum],AllColors0),N)).
 
 :- use_module(library(clpz_parallel)).
-doit_par(L,Labeling_options,N) :-
-    prep(max_path_len = L, start=austria, with_neighbors=List),
+doit_par(Start,L,Labeling_options,N) :-
+    prep(max_path_len = L, start=Start, with_neighbors=List),
     maplist(\ (V-Ns)^(D-(V-Ns))^(length(Ns,D0),D is -D0),List,AugList0),
     keysort(AugList0,Sorted0),
     maplist(\ (_-(V-Ns))^(V-Ns)^true,Sorted0, Normal0),
