@@ -72,6 +72,11 @@ bytecode: MI_Pl.ml
 test:	MI_Pl.opt
 	@sh testing/run_tests.sh
 
+# the expectations taken over from PrologEx (testing/px): no regression
+# against testing/px/baseline.txt
+test-px:	MI_Pl.opt
+	@sh testing/px/run.sh
+
 # differential JIT test: every test file re-run without and with jit_all
 test-jit:	MI_Pl.opt
 	@sh testing/jit_diff.sh
