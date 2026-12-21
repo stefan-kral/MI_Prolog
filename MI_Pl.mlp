@@ -853,7 +853,12 @@ and plAttVar = { mutable a_ptr      : plTerm;
                  (* the modules with an attribute on this variable: bit
                     att_index_bit.(i) for every (i,_) in a_atts (see
                     mods_of_atts); kept in step with a_atts *)
-                 mutable a_mods     : int; }
+                 mutable a_mods     : int;
+                 (* a fresh id when made (not a_ptr's: freeze/2 keeps the
+                    variable's): made after choicepoint cp iff a_born >=
+                    cp.next_var_id -- the chain e_last_attvar is cut back by
+                    it on backtracking (attvar_backtrack) *)
+                 a_born             : int; }
 and 'a plMutable = { m_id               : int;
                      mutable m_time     : int;
                      mutable m_alt_time : pl_alt;
@@ -895,6 +900,13 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   mutable e_next_var_id       : int;
                   mutable e_tr_top            : pl_trail;
                   mutable e_last_attvar       : is_AttVar option;
+                  (* attvar_prune: attributed variables made so far, and
+                     the count at which to prune the chain next *)
+                  mutable e_attvar_n          : int;
+                  (* the trail horizon when e_pending_wakeups was last
+                     trailed (wq_entrail) *)
+                  mutable e_wq_time           : int;
+                  mutable e_attvar_prune_at   : int;
                   (* colder: call_cleanup frames, limits, I/O flag, occurs-check
                      exemptions, random numbers (library(random)) *)
                   mutable e_scc_pending       : scc_frame list;
@@ -1294,7 +1306,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None; e_scc_pending = []; e_depth_frame = None;
+    e_last_attvar = None; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
@@ -1886,9 +1898,49 @@ let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
   eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TVar(v, id, eng.e_tr_top));;
 
+(* ===== the chain of attributed variables (e_last_attvar, newest first,
+   through a_prev).  No trail entry per attributed variable: backtracking to
+   a choicepoint cuts the chain back to the variables made before it
+   (attvar_backtrack: a_born < cp.next_var_id).  A deterministic loop that
+   makes attributed variables and binds them (freeze(X,G), X = 1, ...: the
+   first property of Wielemaker/Neumerkel, Precise GC in Prolog) would
+   still grow the chain: every so often the bound ones that are newer than
+   the trail horizon -- made after the newest choicepoint and trail mark,
+   so nothing can unbind them or need them again -- are unlinked
+   (attvar_prune: after 256 more, or twice as many as it kept, whichever
+   is more: amortized O(1) per attributed variable). ===== *)
+let attvar_backtrack (eng:pl_engine) (nv:int) =
+  let rec pop = function
+    | Some (`AV a) when a.a_born >= nv -> pop a.a_prev
+    | x -> x in
+  match eng.e_last_attvar with
+  | Some (`AV a) when a.a_born >= nv -> eng.e_last_attvar <- pop a.a_prev
+  | _ -> ()
+
+let attvar_prune (eng:pl_engine) =
+  let lt = eng.e_only_trail_lt in
+  let kept = ref 0 in           (* newer than lt but unbound: looked at again next time *)
+  (* drop the bound ones among the newest (a_born >= lt) *)
+  let rec skip = function
+    | Some (`AV a) when a.a_born >= lt && not (obj_is_int a.a_ptr) -> skip a.a_prev
+    | x -> x in
+  let rec walk (`AV a) =             (* a: kept; its a_prev: next to look at *)
+    incr kept;
+    match a.a_prev with
+    | Some (`AV p) as x when p.a_born >= lt ->
+       let y = skip x in
+       if y != x then a.a_prev <- y;
+       (match y with Some (`AV q as v) when q.a_born >= lt -> walk v | _ -> ())
+    | _ -> () in
+  let head = skip eng.e_last_attvar in
+  if head != eng.e_last_attvar then eng.e_last_attvar <- head;
+  (match head with Some (`AV h as v) when h.a_born >= lt -> walk v | _ -> ());
+  eng.e_attvar_prune_at <- eng.e_attvar_n + max 256 (2 * !kept)
+
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
   backtrack_to alt.eng       alt.top_of_trail;
+  (match alt.eng.e_last_attvar with None -> () | Some _ -> attvar_backtrack alt.eng alt.next_var_id);
   alt.eng.e_only_trail_lt   <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
@@ -1926,18 +1978,20 @@ let plFreeVarWithID id : plTerm = `V (Obj.magic id : plTerm)
 let plFreshVar  (eng:pl_engine) = plFreeVarWithID ((let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i)) [@@inline]
 
 let plFreshAttVar ~id blocked ~time ~atts alt =
+  let eng = alt.eng in
+  let born = eng.e_next_var_id in
+  eng.e_next_var_id <- born + 1;
   let a = `AV { a_ptr      = Obj.magic id;
                 a_atts     = atts;
-                a_prev     = alt.eng.e_last_attvar;
+                a_prev     = eng.e_last_attvar;
                 a_blocked  = blocked;
                 a_alt_time = alt;
                 a_time     = time;
-                a_mods     = mods_of_atts atts } in
-  (* restored on backtracking through the trail (choicepoints do not save
-     it: attributed variables are made far less often than choicepoints) *)
-  alt.eng.e_tr_n <- alt.eng.e_tr_n + 1;
-  set_tr_top alt.eng (TAtt(alt.eng.e_last_attvar, alt.eng.e_tr_top));
-  alt.eng.e_last_attvar <- Some a;
+                a_mods     = mods_of_atts atts;
+                a_born     = born } in
+  eng.e_last_attvar <- Some a;
+  eng.e_attvar_n <- eng.e_attvar_n + 1;
+  if eng.e_attvar_n >= eng.e_attvar_prune_at then attvar_prune eng;
   a
 
 
@@ -3300,9 +3354,13 @@ let plOverwriteAlt ~dst ~src =
                            cont           = x;              \
                            alt            = alt; } in
 
+(* a choicepoint takes the next id (e_next_var_id + 1 afterwards): every
+   choicepoint and trail mark gets a horizon of its own, so the "trailed
+   since the horizon" stamps (a_time, e_wq_time) cannot mix up two of them *)
 let [@inline always] plPushAlt cc alt =
   INCR_N_CHOICEPOINTS;
   let next_var_id = alt.eng.e_next_var_id in
+  alt.eng.e_next_var_id <- next_var_id + 1;
   alt.eng.e_only_trail_lt <- next_var_id;
   { eng            = alt.eng;
     depth          = alt.depth + 1;
@@ -3314,12 +3372,15 @@ let [@inline always] plPushAlt cc alt =
 
 
 let [@inline always] plPushAlt2 cc1 cc2 alt = INCR_N_CHOICEPOINTS;
-                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2) alt;;
+                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2)
+                                              alt.eng.e_next_var_id <- alt.eng.e_next_var_id + 1; alt;;
 let [@inline always] plPushAlt3 cc1 cc2 cc3 alt = INCR_N_CHOICEPOINTS;
-                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2) X(cc3) alt;;
+                                              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; X(cc1) X(cc2) X(cc3)
+                                              alt.eng.e_next_var_id <- alt.eng.e_next_var_id + 1; alt;;
 let [@inline always] plPushAlt4 cc1 cc2 cc3 cc4 alt = INCR_N_CHOICEPOINTS;
                                                       alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;
-                                                      X(cc1) X(cc2) X(cc3) X(cc4) alt;;
+                                                      X(cc1) X(cc2) X(cc3) X(cc4)
+                                                      alt.eng.e_next_var_id <- alt.eng.e_next_var_id + 1; alt;;
 
 let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 
@@ -3515,22 +3576,34 @@ let pl_MaybeColon a b =
    the queue early -- waking X's goal while a later arg (Y) is not yet bound.  So
    flushing is suppressed (nestably) for the extent of the hook calls.            *)
 
+(* e_pending_wakeups about to change: trailed once per trail horizon (as
+   attributes by a_time): an entry made since the newest choicepoint / mark
+   already restores the value it needs.  Unconditionally, every wakeup of a
+   deterministic loop (freeze(X,G), X = 1, ...) left two entries on the
+   trail for good. *)
+let [@inline always] wq_entrail (eng:pl_engine) =
+  let lt = eng.e_only_trail_lt in
+  if eng.e_wq_time <> lt then begin
+    let old = eng.e_pending_wakeups and t0 = eng.e_wq_time in
+    entrail eng (fun () -> eng.e_pending_wakeups <- old; eng.e_wq_time <- t0);
+    eng.e_wq_time <- lt
+  end
+
 let enqueue_wakeup (eng:pl_engine) (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
-  let old = eng.e_pending_wakeups in
-  eng.e_pending_wakeups <- old @ [run];
-  entrail eng (fun () -> eng.e_pending_wakeups <- old)
+  wq_entrail eng;
+  eng.e_pending_wakeups <- eng.e_pending_wakeups @ [run]
 
 let rec flush_wakeups cc alt =
   if alt.eng.e_wakeup_suppressed > 0 then cc alt else
   match alt.eng.e_pending_wakeups with
   | []  -> cc alt
-  | ws  -> alt.eng.e_pending_wakeups <- [];                        (* drain; re-check after, as
-                                                            woken goals may enqueue more *)
-           (* trailed, as enqueue_wakeup alt.eng: a choicepoint pushed while these were
+  | ws  -> (* trailed, as enqueue_wakeup alt.eng: a choicepoint pushed while these were
               pending (a built-in such as append/3 binds, then pushes its
               alternatives) gets them back on backtracking -- the bindings that
               woke them are still there, so they must run again *)
-           entrail alt.eng (fun () -> alt.eng.e_pending_wakeups <- ws);
+           wq_entrail alt.eng;
+           alt.eng.e_pending_wakeups <- [];                        (* drain; re-check after, as
+                                                            woken goals may enqueue more *)
            alt |> run_items ws (fun alt -> alt |> flush_wakeups cc)
 and run_items items cc alt =
   match items with
@@ -6254,31 +6327,15 @@ let mask_of_predicateInfo = function
 (***)
 
 let pl__call_residue_vars ~me goal ctx cc alt =
-  let last_attvar0 = alt.eng.e_last_attvar in
-  let eq_last_attvar0 x =
-    match (last_attvar0, x) with
-    | None  , None   -> true
-    | None  , Some _ -> false
-    | Some _, None   -> false
-    | Some x, Some y -> x == y in
+  (* the attributed variables made by goal (a_born: not identity -- the
+     chain head at the start may have been pruned since), still unbound *)
+  let nv0 = alt.eng.e_next_var_id in
   alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
-             let all_attvars =
-               if eq_last_attvar0 alt.eng.e_last_attvar then []
-               else
-                 match alt.eng.e_last_attvar with
-                 | None   -> []
-                 | Some v -> let rec loop acc (((`AV v) as a):is_AttVar) =
-                               if   eq_last_attvar0 v.a_prev
-                               then (a :: acc) (* WAS : acc *)
-                               else match v.a_prev with
-                                    | None   -> failwith "UNUSED"  (* WAS: acc *)
-                                    | Some p -> if   eq_last_attvar0 v.a_prev
-                                                then acc
-                                                else let acc = if   obj_is_int v.a_ptr
-                                                               then a :: acc
-                                                               else      acc in
-                                                     loop acc p in
-                             loop [] v in
+             let rec loop acc = function
+               | Some ((`AV v) as a) when v.a_born >= nv0 ->
+                  loop (if obj_is_int v.a_ptr then a :: acc else acc) v.a_prev
+               | _ -> acc in
+             let all_attvars = loop [] alt.eng.e_last_attvar in
              alt |> cc all_attvars);;
 
 (***)
@@ -6529,16 +6586,19 @@ let [@inline always] plUnify_AttVar_with_atomic__no_blocked (`AV v as a) n cc al
   v.a_ptr     <- n;
   pl_wakeup_delayed blocked cc alt;;
 *)
+(* binding an attributed variable: trailed only if it was made before the
+   newest choicepoint / trail mark (a_born, as plain variables by their id) *)
 let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             entrail alt.eng (fun () -> v.a_ptr <- old_ptr);
+             if v.a_born < alt.eng.e_only_trail_lt then entrail alt.eng (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n;
              cc alt
        end
   else begin let old_ptr = v.a_ptr in
-             entrail alt.eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+             if v.a_born < alt.eng.e_only_trail_lt then
+               entrail alt.eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
              enqueue_wakeup alt.eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc);  (* DEFER *)
@@ -6601,6 +6661,7 @@ let [@inline always] pl_trail_mark (eng:pl_engine) =
             tm_floor_tr = eng.e_floor_tr; tm_last_attvar = eng.e_last_attvar } in
   eng.e_only_trail_lt <- eng.e_next_var_id;
   barrier_set eng eng.e_tr_top eng.e_next_var_id;
+  eng.e_next_var_id <- eng.e_next_var_id + 1;
   m
 
 let [@inline always] pl_undo_to (eng:pl_engine) m =
@@ -6619,7 +6680,8 @@ let [@inline always] pl_trail_commit (eng:pl_engine) m =
    commit: pl_commit3 eng lt fl ft;  undo: pl_undo_to3 eng t lt la fl ft *)
 let [@inline always] pl_mark_horizon (eng:pl_engine) =
   eng.e_only_trail_lt <- eng.e_next_var_id;
-  barrier_set eng eng.e_tr_top eng.e_next_var_id
+  barrier_set eng eng.e_tr_top eng.e_next_var_id;
+  eng.e_next_var_id <- eng.e_next_var_id + 1
 let [@inline always] pl_commit3 (eng:pl_engine) lt fl ft =
   eng.e_only_trail_lt <- lt;
   barrier_set eng ft fl
@@ -6645,11 +6707,12 @@ let [@inline always] pl_bind_AttVar_only_blocked (eng:pl_engine) (`AV v) n =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             entrail eng (fun () -> v.a_ptr <- old_ptr);
+             if v.a_born < eng.e_only_trail_lt then entrail eng (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n
        end
   else begin let old_ptr = v.a_ptr in
-             entrail eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+             if v.a_born < eng.e_only_trail_lt then
+               entrail eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
              enqueue_wakeup eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc)  (* DEFER *)
@@ -8126,6 +8189,7 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   let old__top_of_trail = alt.eng.e_tr_top in
+  let old__next_var_id = alt.eng.e_next_var_id in
 
   let do_GC () = let l = !memory_limit in
                  memory_limit := l * 3; Gc.compact (); memory_limit := l in
@@ -8145,6 +8209,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        with_local_attributes, which throws a result term). *)
     let t = pl_copy_term_and_intern_strings t in
     backtrack_to alt.eng old__top_of_trail;
+    attvar_backtrack alt.eng old__next_var_id;
 
     if not (plUnifiable alt.eng t catcher) then raise (PlEXN t);
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
