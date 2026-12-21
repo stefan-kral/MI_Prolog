@@ -7356,8 +7356,10 @@ end = struct
          | _ ->
             (* a plain file path given as an atom: consult it straight into
                `into'.  Otherwise the source does not exist. *)
+            (* the same file names as consult/1 (do_compile): name.pl,
+               name.pro, name *)
             (match pl_deref spec with
-             | `Atom path when Sys.file_exists path ->
+             | `Atom path when List.exists [".pl"; ".pro"; ""] ~f:(fun xt -> Sys.file_exists (path ^ xt)) ->
                 consult_into ~into path; into
              | _ -> plThrow__error__existence_error__source_sink ~me (spec :> plTerm))
 
@@ -13294,6 +13296,19 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
               (String.concat ~sep:", " (List.map ~f:(fun n -> "module " ^ n) (List.sort ~cmp:compare exporters)))
               sm.name
         end;
+        (* the first clause of a predicate imported from a library: the local
+           definition replaces the import (as SWI: "local definition overrides
+           weak import") -- else assert below raised permission_error.  Not
+           for built-ins (module prolog/system). *)
+        (if not (PlTermHashtbl.mem maybe_recompile m_f_a) then
+           match ModulePreds.find_opt sm.preds (f,a) with
+           | Some(_,_,_,General(props,_))
+                when (match props.pp_imported_from with
+                      | Some m -> m <> sm.name && m <> "prolog" && m <> "system"
+                      | None -> false) ->
+              !jit_invalidate_hook sm.name f a;
+              PredIndHashtbl.remove sm.preds.r_w (f,a)
+           | _ -> ());
         expansion_location := Some (file_name, start_line_number, end_line_number);
         Fun.protect ~finally:(fun () -> expansion_location := None)
           (fun () -> plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
