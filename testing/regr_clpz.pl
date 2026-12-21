@@ -54,3 +54,12 @@ rfa_list(G, [G]).
 :- X #= Y*Z + 1, [Y,Z] ins 0..3, A #> X,
    clpz:project_attributes([X], [X,Y,Z,A]),
    fd_dom(A, DA), DA == (2..sup), fd_dom(Z, DZ), DZ == (0..3).
+
+% labeling([enum,down]): values in descending order, also across the
+% intervals of a domain with holes.  between1dX recursed into between1uX
+% until c9fa091, so the order was 5,1,2,3,4.
+:- findall(X, clpz:between1dX(1, 5, X), L), L == [5,4,3,2,1].
+:- findall(X, clpz:between1dX(-2, 1, X), L), L == [1,0,-1,-2].
+:- X in 1..3 \/ 6..8, findall(X, labeling([enum,down], [X]), L), L == [8,7,6,3,2,1].
+:- X in 1..3 \/ 6..8, findall(X, labeling([enum,up], [X]), L), L == [1,2,3,6,7,8].
+:- X in 1..5, findall(X, labeling([down], [X]), L), L == [5,4,3,2,1].
