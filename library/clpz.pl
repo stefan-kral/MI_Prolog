@@ -1442,12 +1442,12 @@ between1u(L, U, N) :- L=:=U, !, N = L.
 between1u(L, _, L).
 between1u(L, U, N) :- M is L+1,	between1u(M, U, N).
 
-:- use_module(library(ints), [z_succ/2, z_pred/2]).
+%:- use_module(library(ints), [z_succ/2, z_pred/2]).
 between1uX(L, U, X) :-
     (  L == U
     -> X = L
     ;  X = L
-    ;  z_succ(L,L1),  %L1 is L+1,  % succ/2, but with neg numbers also...
+    ;  succ(L,L1),  %L1 is L+1,  % succ/2, but with neg numbers also...
        between1uX(L1,U,X)
     ).
 
@@ -1455,7 +1455,7 @@ between1dX(L, U, X) :-
     (  L == U
     -> X = U
     ;  X = U
-    ;  z_pred(U,U0), % U0 is U-1,
+    ;  succ(U0,U), % U0 is U-1,
        between1uX(L,U0,X)
     ).
 
@@ -1938,7 +1938,7 @@ bisect_ff_up_variable(V, Vars0) :-
 
     Mid0 is (Inf + Sup) >> 1, % // 2,
     ( Mid0 == Sup -> z_pred(Mid0, Mid) /*Mid is Mid0 - 1 */ ; Mid = Mid0 ),
-    z_succ(Mid,Mid1), % Mid1 is Mid+1,
+    succ(Mid,Mid1), % Mid1 is Mid+1,
 
     domain_remove_greater_thanX(Dom0,Mid ,DomL),
     domain_remove_smaller_thanX(Dom0,Mid1,DomR),
@@ -2071,12 +2071,12 @@ choice_order_variable(enum, Order, Var, Vars, _, Selection, Consistency) :-
 inf_sup_mid_mid1(Inf, Sup, Mid,Mid1) :-
     Mid0 is (Inf + Sup) >> 1, % // 2,
     ( Mid0 == Sup -> z_pred(Mid0, Mid) /*Mid is Mid0 - 1 */ ; Mid = Mid0 ),
-    z_succ(Mid,Mid1). % Mid1 is Mid+1,
+    succ(Mid,Mid1). % Mid1 is Mid+1,
 
 inf_sup_mid_mid1X(Inf, Sup, Mid,Mid1) :-
     Mid0 is (Inf + Sup) >> 1, % // 2,
     Mid = Mid0, % ( Mid0 == Sup -> z_pred(Mid0, Mid) /*Mid is Mid0 - 1 */ ; Mid = Mid0 ),
-    z_succ(Mid,Mid1). % Mid1 is Mid+1,
+    succ(Mid,Mid1). % Mid1 is Mid+1,
 
 %:- bb_put(bisect_inf_plus_one_eq_sup,0).
 %:- bb_put(bisect_inf_plus_one_neq_sup,0).
@@ -2098,7 +2098,7 @@ choice_order_variable(bisect, Order, V, Vars, Vars0, Selection, Consistency) :-
     xdomain_fininf(XDom0,Inf),
     xdomain_finsup(XDom0,Sup),
 
-    (  z_succ(Inf,Sup)
+    (  succ(Inf,Sup)
     -> %bb_inc(bisect_inf_plus_one_eq_sup),
        trigger_props(Ps,Q), % MOVABLE!
        put_atts(V,-clpz(_)),
@@ -2120,7 +2120,7 @@ choice_order_variable(bisect, Order, V, Vars, Vars0, Selection, Consistency) :-
 %%       ( Mid0 == Sup -> z_pred(Mid0, Mid) /*Mid is Mid0 - 1 */ ; Mid = Mid0 ),
 %       Mid0 is (Inf + Sup) >> 1, % // 2,
 %       ( Mid0 == Sup -> z_pred(Mid0, Mid) /*Mid is Mid0 - 1 */ ; Mid = Mid0 ),
-       z_succ(Mid,Mid1), % Mid1 is Mid+1,
+       succ(Mid,Mid1), % Mid1 is Mid+1,
        %    ( Mid0 == Sup -> Mid is Mid0 - 1 ; Mid = Mid0 ),
        %    Mid1 is Mid+1,
 
