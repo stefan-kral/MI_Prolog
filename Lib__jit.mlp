@@ -1221,6 +1221,11 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
        | I_IfThen(x,y) when !plFlag__jit_branch_outputs ->
           plan_cond ~seen:!seen x y;
           plan_seq ~seen:(icode_vars !seen x) ~tail:(tail && i = last) ~branch:y y
+       (* a disjunct like a branch: a variable confined to it (first
+          occurring there, used nowhere else) can be named directly *)
+       | I_Or(x,y) when !plFlag__jit_branch_outputs ->
+          plan_seq ~seen:!seen ~tail:(tail && i = last) ~branch:x x;
+          plan_seq ~seen:!seen ~tail:(tail && i = last) ~branch:y y
        | _ -> ());
       seen := icode_vars !seen goal) goals
   (* renamings X = T in the condition x of an if-then-else whose Then is
