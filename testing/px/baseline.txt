@@ -121,7 +121,6 @@ portable/neumerkel_corrigenda expect_error(read_term_from_atom('foo.',_A,'.'(foo
 portable/neumerkel_length expect_count(','(=(_A,'.'(a,_A)),length(_A,0)),0)
 portable/neumerkel_length expect_count(','(=(_A,'.'(a,_A)),length(_A,7)),0)
 portable/neumerkel_length expect_count(','(freeze(_A,=(_A,'.'(_B,_A))),','(is(_C,^(2,64)),length(_A,_C))),0)
-portable/neumerkel_length expect_count(','(freeze(_A,=(_A,[])),length(_A,_A)),0)
 portable/neumerkel_misc expect_error(','(read_term_from_atom('1 000',_A,[]),write_canonical(_A)),syntax_error('Zeile 1, Spalte 3: Operator erwartet (bei 0)'))
 portable/neumerkel_misc expect_error(','(read_term_from_atom('1__000',_A,[]),write_canonical(_A)),syntax_error('Zeile 1, Spalte 2: Operator erwartet (bei __000)'))
 portable/neumerkel_misc expect_error(','(read_term_from_atom('[a|b,c]',_A,[]),write_canonical(_A)),syntax_error('Zeile 1, Spalte 5: ] erwartet (bei ,)'))

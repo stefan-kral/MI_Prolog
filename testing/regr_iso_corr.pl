@@ -67,3 +67,8 @@ err(G, F) :- catch((G, fail), error(E, _), (subsumes_term(F, E) -> true ; (write
 :- findall(A-B, true, [P-Q]), compare(<, P, Q).
 :- copy_term(f(A,B,g(C)), f(A1,B1,g(C1))), compare(<, A1, B1), compare(<, B1, C1).
 :- G = s([f(X),X,f(Y),Y]), findall(G, true, [s([f(X1),_,_,Y1])]), compare(<, X1, Y1).
+% length/2 whose open end is the length itself: a plain variable is a
+% resource error (Scryer), an attributed one fails (Scryer, SWI)
+:- err(length(L, L), resource_error(finite_memory)).
+:- \+ ( freeze(L, L = []), length(L, L) ).
+:- \+ ( freeze(L, true), length([a|L], L) ).

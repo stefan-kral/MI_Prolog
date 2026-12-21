@@ -12497,6 +12497,11 @@ let aux__list_length_2 ~me ~list ~len cc alt =
        match pl_skip_list_n list with
        | _, #no_ListFront_var -> alt |> plFail
        | n, #is_Nil           -> alt |> pl_bind_var_to_varfree v_len (plIntTerm n) cc
+       (* the open end is the length itself: no solution.  A plain
+          variable: resource_error(finite_memory), as Scryer (Neumerkel);
+          an attributed one (freeze(L, L=[]), length(L, L)): fail, as
+          Scryer and SWI *)
+       | _,(`AV _ as v) when (v :> plTerm) == (v_len :> plTerm) -> alt |> plFail
        | n,(#is_var as v)     ->
           if v == v_len then plThrow__error__resource_error__finite_memory ~me;
           let ir = ref n in
