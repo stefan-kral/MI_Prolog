@@ -701,7 +701,7 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
    goal (or head subterm, or the clause/entry), what was done (a Prolog term,
-   e.g. functional(fn__arg_3_iio), positional('Lib__ints.plSx__succ_2'),
+   e.g. functional(fn__arg_3_iio), positional('Lib__ints.plSx__test_bit_2'),
    generic_call) and, where an obvious alternative was not taken, why.  The
    notes become comments in the code (flag jit_comments) and, after the
    batch is installed, the answer of jit_explain/1,2. *)
@@ -2815,7 +2815,7 @@ let verbose = verbose_ref
 
 (* check_positional (): every positional name of a Semidet/Det entry in any
    module that is not known yet is compiled once, as
-     let _ = (Lib__ints.plSx__succ_2 : plSemidetPred_2)
+     let _ = (Lib__ints.plSx__test_bit_2 : plSemidetPred_2)
    against MI_Pl; a line that does not compile marks its name bad (and is
    dropped for the next round).  The verdicts are cached per build.  Bad
    names are registration slips: jit_positional_bad/1 lists them, a test

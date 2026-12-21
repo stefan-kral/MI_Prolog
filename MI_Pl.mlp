@@ -9050,6 +9050,31 @@ let fn__functor_3_ioo ~me t (_:pl_context) (alt:pl_alt) : plTerm * plTerm =
 let fn__functor_3_oii ~me name arity (_:pl_context) (alt:pl_alt) : plTerm =
   aux__functor_construct alt.eng ~me name arity
 
+(*  succ/2  _____________________________________________________________  *)
+(* succ(?X, ?S): S = X + 1, both natural numbers (as SWI, SICStus).  Both
+   unbound: instantiation error; a bound argument must be a natural
+   number: type_error(integer, _), domain_error(not_less_than_zero, _).
+   succ(X, 0) fails. *)
+
+(* succ(+X, -S): never fails (a wrong X: an error) *)
+let fn__succ_2_io ~me x (_:pl_context) (_:pl_alt) : plTerm =
+  plIntTerm_of_z (Z.succ (pl_get_UInt ~me x))
+
+(* succ(-X, +S): fails for S = 0 (pl_null) *)
+let fn__succ_2_oi ~me s (_:pl_context) (_:pl_alt) : plTerm =
+  let s = pl_get_UInt ~me s in
+  if Z.sign s = 0 then pl_null else plIntTerm_of_z (Z.pred s)
+
+SemidetPred_2(succ,x,s)
+  match pl_deref_UInt ~me x with
+  | #is_var as v ->
+     let p = fn__succ_2_oi ~me s ctx alt in
+     p != pl_null && pl_unify (v :> plTerm) p ctx alt
+  | `Int z ->
+     (match pl_deref_UInt ~me s with             (* a bound S is checked, too *)
+      | `Int t -> Z.equal t (Z.succ z)
+      | #is_var as v -> pl_unify (v :> plTerm) (plIntTerm_of_z (Z.succ z)) ctx alt);;
+
 (*  arg/3  __________________________________________________  8.5.2  *)
 let aux__arg_3 ~me index cmpnd : plTerm =
   let z = pl_get_Z ~me index in

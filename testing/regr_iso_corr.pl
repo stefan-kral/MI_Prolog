@@ -72,3 +72,15 @@ err(G, F) :- catch((G, fail), error(E, _), (subsumes_term(F, E) -> true ; (write
 :- err(length(L, L), resource_error(finite_memory)).
 :- \+ ( freeze(L, L = []), length(L, L) ).
 :- \+ ( freeze(L, true), length([a|L], L) ).
+% succ/2: a built-in (was library(ints)); functional forms fn__succ_2_io/oi
+:- succ(0, X), X == 1.
+:- succ(X, 1), X == 0.
+:- \+ succ(_, 0).
+:- B is 2^100, succ(B, S), S =:= B + 1, succ(P, B), P =:= B - 1.
+:- err(succ(_, _), instantiation_error).
+:- err(succ(X, X), instantiation_error).
+:- err(succ(1, 1+1), type_error(integer, 1+1)).
+:- err(succ(-1, _), domain_error(not_less_than_zero, -1)).
+:- err(succ(_, -1), domain_error(not_less_than_zero, -1)).
+:- err(succ(a, _), type_error(integer, a)).
+:- err(succ(1.0, _), type_error(integer, 1.0)).

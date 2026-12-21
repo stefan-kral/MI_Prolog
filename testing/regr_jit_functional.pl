@@ -203,8 +203,8 @@ ctx(G, C) :- catch(G, error(_, C0), true), C0 == C.
 :- ctx(univ_dec(_, _), (=..)/2).
 :- ctx(univ_cons([], _), (=..)/2).
 :- ctx(alen(_, _), atom_length/2).
-:- ctx(succ_up(a, _), ints:succ/2).
-:- ctx(succ_down(a, _), ints:succ/2).
+:- ctx(succ_up(a, _), succ/2).
+:- ctx(succ_down(a, _), succ/2).
 :- ctx(mut_err(_), mutable:get_mutable/2).
 :- create_mutable(f(a), M), try(mmut(M, R), T), T = ok(mmut(_, f(a))).
 :- try(mmut(notmut, R), T), T == failed.

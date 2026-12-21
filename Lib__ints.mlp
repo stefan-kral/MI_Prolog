@@ -133,41 +133,6 @@ STH FASTER THAN IN01XS??
            then bool_of_bit0 ((unsafe__int_of_z v) asr n)
            else Z.testbit v n;;
 
-  DEFINE_K_n(succ,2);;
-  let [@inline always] plE1__succ_2 ~me s ctx alt =    (* return value in 1st argument *)
-    let  s = pl_get_UInt ~me s in
-    if   s |> z_eq_0
-    then plTerm_NULL
-    else plIntTerm_of_z (Z.pred s);;
-
-  let [@inline always] plF2__succ_2 ~me x ctx alt =    (* return value in 2nd argument *)
-    match x with (* TBD WIP missing pl_deref ? *)
-    | `Int z when z_fits_int z ->
-       let i  = unsafe__int_of_z z in
-       let i1 = succ i in
-       if      i1 >  0 then plIntTerm i1
-       else if i  >= 0 then plIntTerm__max_small_int_plus_one
-       else plThrow__error__domain_error__not_less_than_zero ~me (x :> plTerm)
-    | _ -> x |> pl_get_UInt ~me |> Z.succ |> plIntTerm_of_z;;
-
-  SemidetPred_2(succ,x,s)
-    match (x,s) with
-    | ((`V x) as d),(`Int s) when obj_is_int x && z_fits_uint s ->
-       let  s0 = pred (unsafe__int_of_z s) in
-       s0 >= 0 && (pl_maybe_entrail_and_overwrite_PlainVar_with_int alt.eng d s0; true)
-    | _ -> let  x = x |> pl_deref_UInt ~me in
-           if   pl0_is_var x
-           then let s' = plE1__succ_2 ~me s ctx alt in
-                s' != plTerm_NULL && pl_unify (x :> plTerm) s' ctx alt
-           else pl_unify (plF2__succ_2 ~me x ctx alt) s ctx alt;;
-
-  (* succ(-,+), succ(+,-): the JIT's functional forms *)
-  let fn__succ_2_oi ~me s ctx alt : plTerm = plE1__succ_2 ~me s ctx alt
-  let fn__succ_2_io ~me x ctx alt : plTerm =
-    let x = x |> pl_deref_UInt ~me in
-    if   pl0_is_var x
-    then plE1__succ_2 ~me (plFreshVar alt.eng) ctx alt     (* the built-in's instantiation error *)
-    else plF2__succ_2 ~me x ctx alt
 
   NondetPred_1(byte,x) (* also is_byte/1 *)
     match pl_deref_integer x ~me with
