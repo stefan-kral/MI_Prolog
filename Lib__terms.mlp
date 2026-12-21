@@ -64,7 +64,8 @@ module Lib__terms : sig
     | (#is_callable as c), (#is_var as v)
       | (#is_var as v), (#is_callable as c) ->
        let (f,a) = functor_and_arity_of_callable c in
-       pl_bind_var_to_varfreeNU v (pl_callable_w_freshVars alt.eng f a) ctx alt
+       let term  = pl_callable_w_freshVars alt.eng f a in
+       pl_bind_var_to_varfreeNU v term ctx alt
     | #is_callable as x, (#is_callable as y) ->
        let p = functor_and_arity_of_callable x in
        same_predind p (functor_and_arity_of_callable y);;
@@ -88,6 +89,40 @@ module Lib__terms : sig
   SemidetPred_2(term_hash,term,hash)
     pl_unify hash (fn__term_hash_2_io ~me term ctx alt) ctx alt;;
 
+  (*  term_memoryfootprint/2  ______________________________________  *)
+  module Seen = Hashtbl.Make (struct
+    type t = Obj.t
+    let equal = ( == )                           (* physical equality *)
+    let hash = Hashtbl.hash           (* structural => stays the same *)
+  end)                                (*    even when GC moves blocks *)
+
+  let size_words (x : 'a) : int =
+    let words = ref 0
+    and seen  = Seen.create 256
+    and stack = Stack.create () in              (* use explicit stack *)
+    Stack.push (Obj.repr x) stack;
+    while not (Stack.is_empty stack) do
+      let v = Stack.pop stack in
+      if Obj.is_block v && not (Seen.mem seen v) then
+        begin
+          Seen.add seen v ();
+          let size = Obj.size v
+          and tag  = Obj.tag  v in
+          words := !words + 1 + size;              (* header + fields *)
+          if tag < Obj.no_scan_tag
+             && tag <> Obj.closure_tag
+             && tag <> Obj.infix_tag
+          then for i = 0 to size - 1 do
+                 Stack.push (Obj.field v i) stack
+               done
+        end
+    done;
+    !words;;
+
+  SemidetPred_2(term_memoryfootprint,t,sz_bytes)
+    let sz = (size_words t) * (Sys.word_size / 8) in
+    pl_unify_int63NU sz (pl_deref_UInt ~me sz_bytes) ctx alt;;
+
   (*  term_size/2, term_dagsize/2, term_refcount/2  ________________  *)
   SemidetPred_2(term_size,t,sz)
     let size = pl_term_size t in
@@ -109,7 +144,8 @@ module Lib__terms : sig
   NondetPred_2(length_bound,list,bound)
     let  b = bound |> pl_get_UInt ~me in
     if   b |> z_fits_int |> not
-    then alt |> aux__list_length_2 cc ~me ~list ~len:(plFreshVar alt.eng)
+    then alt |> aux__list_length_2 cc ~me ~list
+                  ~len:(plFreshVar alt.eng)
     else let b = unsafe__int_of_z b in
          let (n,t) = pl_limited_skip_list_n list ~lim:b in
          match t with
