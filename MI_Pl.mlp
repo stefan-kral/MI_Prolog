@@ -807,6 +807,26 @@ type is_integer   = [ `Int   of Z.t                ]
 type is_float     = [ `Float of float              ]
 type is_Nil       = [ `Nil   of unit               ]
 
+(* the key of a clause's first argument in the index of a dynamic
+   predicate (pd_index): its principal functor; KVar: a variable.  Own
+   equality and hash: no polymorphic compare (compare_val) *)
+type pd_key = KVar | KF of string * int | KI of Z.t | KFl of float
+let pd_key_equal a b =
+  match a, b with
+  | KF(f,n), KF(g,m) -> n = m && String.equal f g
+  | KI x,    KI y    -> Z.equal x y
+  | KFl x,   KFl y   -> Float.equal x y
+  | KVar,    KVar    -> true
+  | _                -> false
+let pd_key_hash = function
+  | KF(f,n) -> Stdlib.Hashtbl.hash f + n
+  | KI z    -> Z.hash z
+  | KFl x   -> Stdlib.Hashtbl.hash x
+  | KVar    -> 0
+module PdKeyTbl = Stdlib.Hashtbl.Make(struct type t = pd_key
+                                             let equal = pd_key_equal
+                                             let hash = pd_key_hash end)
+
 type plTerm =
  [
  | is_integer
@@ -964,12 +984,11 @@ and pd_entry = { de_clause      : pl_interp_clause;
                  de_key         : pd_key;
                  de_born        : int;
                  mutable de_died : int; }        (* max_int: alive *)
-and pd_key = KVar | KF of string * int | KI of Z.t | KFl of float
 and pd_seq = { mutable sq_fr  : pd_entry array;  (* sq_fr.(sq_nfr-1) first *)
                mutable sq_nfr : int;
                mutable sq_bk  : pd_entry array;  (* then sq_bk.(0) ... *)
                mutable sq_nbk : int; }
-and pd_index = { ix_tbl : (pd_key, pd_seq) Stdlib.Hashtbl.t;
+and pd_index = { ix_tbl : pd_seq PdKeyTbl.t;
                  ix_var : pd_seq; }               (* the KVar entries *)
 and pl_procedure_kind = Func    of string * int * string
                       | Nondet  of plNondetPred_N  * string
@@ -7838,16 +7857,16 @@ let pd_clauses pd =
 let pd_index_add ix az e =
   match e.de_key with
   | KVar -> pd_seq_push ix.ix_var az e;
-            Stdlib.Hashtbl.iter (fun _ q -> pd_seq_push q az e) ix.ix_tbl
-  | k    -> let q = match Stdlib.Hashtbl.find_opt ix.ix_tbl k with
+            PdKeyTbl.iter (fun _ q -> pd_seq_push q az e) ix.ix_tbl
+  | k    -> let q = match PdKeyTbl.find_opt ix.ix_tbl k with
               | Some q -> q
               | None   -> let q = pd_seq_copy_alive ix.ix_var in
-                          Stdlib.Hashtbl.replace ix.ix_tbl k q; q in
+                          PdKeyTbl.replace ix.ix_tbl k q; q in
             pd_seq_push q az e
 
 let pd_index_min = 8
 let pd_build_index pd =
-  let ix = { ix_tbl = Stdlib.Hashtbl.create 16; ix_var = pd_seq_create () } in
+  let ix = { ix_tbl = PdKeyTbl.create 16; ix_var = pd_seq_create () } in
   pd_seq_iter pd.pd_all ~f:(fun e -> if e.de_died = max_int then pd_index_add ix Z_to_A e);
   pd.pd_index <- Some ix
 
@@ -7875,41 +7894,64 @@ let pd_kill pd e =
     end
   end
 
-(* the entries a call with first argument a0 (None: no argument) needs to
-   look at: its bucket, if indexed *)
-let pd_select pd (k:pd_key) =
+(* the entries a call with key k needs to look at, and the key still to
+   check on them: its bucket, if indexed (holding only matching ones: KVar,
+   no check) *)
+let [@inline] pd_select pd (k:pd_key) =
   match k with
-  | KVar -> pd.pd_all
-  | _    -> if pd.pd_index = None && pd.pd_live >= pd_index_min then pd_build_index pd;
+  | KVar -> (pd.pd_all, KVar)
+  | _    -> (match pd.pd_index with
+             | None when pd.pd_live >= pd_index_min -> pd_build_index pd
+             | _ -> ());
             match pd.pd_index with
-            | None    -> pd.pd_all
-            | Some ix -> (match Stdlib.Hashtbl.find_opt ix.ix_tbl k with
-                          | Some q -> q
-                          | None   -> ix.ix_var)
+            | None    -> (pd.pd_all, k)
+            | Some ix -> (match PdKeyTbl.find_opt ix.ix_tbl k with
+                          | Some q -> (q, KVar)
+                          | None   -> (ix.ix_var, KVar))
 
 (* f on each entry of q that the call (generation g, key k) sees, as
-   alternatives; none left after the last one: no choicepoint *)
+   alternatives; none left after the last one: no choicepoint.  Plain
+   functions over the snapshot (fr,nfr,bk,n): a closure only for a
+   choicepoint *)
+let [@inline always] pd_get fr nfr bk p =
+  if p < nfr then Array.unsafe_get fr (nfr - 1 - p) else Array.unsafe_get bk (p - nfr)
+let [@inline always] pd_sees g k e =
+  e.de_born <= g && e.de_died > g
+  && (match k with KVar -> true
+                 | _ -> (match e.de_key with KVar -> true | ke -> pd_key_equal ke k))
+let rec pd_next fr nfr bk n g k p =
+  if p >= n then -1
+  else if pd_sees g k (pd_get fr nfr bk p) then p
+  else pd_next fr nfr bk n g k (p + 1)
+let rec pd_go fr nfr bk n g k f p alt =
+  let q = pd_next fr nfr bk n g k (p + 1) in
+  let e = pd_get fr nfr bk p in
+  if q < 0 then f e alt
+  else f e (plPushAlt (fun alt -> pd_go fr nfr bk n g k f q alt) alt)
 let pd_nondet_iter (q:pd_seq) (k:pd_key) f alt =
-  let g = !pd_generation in
-  let fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
-  let n  = nfr + q.sq_nbk in
-  let get p = if p < nfr then Array.unsafe_get fr (nfr - 1 - p) else Array.unsafe_get bk (p - nfr) in
-  let ok e = e.de_born <= g && e.de_died > g
-             && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> ke = k) in
-  let rec next p = if p >= n then -1 else if ok (get p) then p else next (p + 1) in
-  let rec go p alt =
-    let q = next (p + 1) in
-    if q < 0 then f (get p) alt
-    else f (get p) (plPushAlt (fun alt -> go q alt) alt) in
-  match next 0 with
+  let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+  let n = nfr + q.sq_nbk in
+  match pd_next fr nfr bk n g k 0 with
   | -1 -> plFail alt
-  | p  -> go p alt
+  | p  -> pd_go fr nfr bk n g k f p alt
+
+(* the same for a call: the clause's closure on args, no closure f *)
+let rec pd_call_go fr nfr bk n g k args ctx cc p alt =
+  let q = pd_next fr nfr bk n g k (p + 1) in
+  let e = pd_get fr nfr bk p in
+  if q < 0 then e.de_clause.pc_closure args ctx cc alt
+  else e.de_clause.pc_closure args ctx cc
+         (plPushAlt (fun alt -> pd_call_go fr nfr bk n g k args ctx cc q alt) alt)
 
 let pd_key_of_args (args:plTerm array) = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0)
 
 let pl_dyn_call pd f args ctx cc alt =
-  let k = pd_key_of_args args in
-  alt |> pd_nondet_iter (pd_select pd k) k (fun e alt -> e.de_clause.pc_closure args ctx cc alt)
+  let (q,k) = pd_select pd (pd_key_of_args args) in
+  let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+  let n = nfr + q.sq_nbk in
+  match pd_next fr nfr bk n g k 0 with
+  | -1 -> plFail alt
+  | p  -> pd_call_go fr nfr bk n g k args ctx cc p alt
 
 let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
   let t = (match ModulePreds.find_opt sm.preds f_a with
@@ -9066,7 +9108,8 @@ NondetPred_2(clause,head,body)
        let clause = e.de_clause in
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b cc) in
-     alt |> pd_nondet_iter (pd_select pd k) k cc
+     let (q,k) = pd_select pd k in
+     alt |> pd_nondet_iter q k cc
   | Some _ | None -> alt |> plFail;;
 
 
@@ -10033,7 +10076,8 @@ NondetPred_1(retract,x) SIDE_EFFECT(database)
        let clause = e.de_clause in
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b (fun alt -> pd_kill pd e; cc alt)) in
-     alt |> pd_nondet_iter (pd_select pd k) k cc
+     let (q,k) = pd_select pd k in
+     alt |> pd_nondet_iter q k cc
   | Some _ | None -> alt |> plFail;;
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
@@ -10064,9 +10108,10 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
      let k = pd_key_of_head head in
      let dead = ref [] in
-     pd_seq_iter (pd_select pd k) ~f:(fun e ->
+     let (q,k) = pd_select pd k in
+     pd_seq_iter q ~f:(fun e ->
          if e.de_died = max_int
-            && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> ke = k)
+            && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> pd_key_equal ke k)
             && plUnifiable alt.eng e.de_clause.pc_head head
          then dead := e :: !dead);
      List.iter (List.rev !dead) ~f:(pd_kill pd)
