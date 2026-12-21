@@ -5,8 +5,10 @@
 :- use_module(library(debug)).
 :- use_module(library(lists)).
 rd_p(X) :- * X > 5, member(X, [1, 2]), $ rd_q(X).
-rd_q(1).
-rd_q(2).
+% (not rd_q(1). rd_q(2).: called during the load, first-argument indexing
+% makes rd_q(1) deterministic -- no redo/fail ports to check)
+rd_q(X) :- X = 1.
+rd_q(X) :- X = 2.
 rd_r(X) :- $- atom_length(X, _).
 :- current_op(950, fy, *), current_op(900, fx, $), current_op(900, fx, $-).
 :- with_output_to(atom(A), findall(X, rd_p(X), L)), L == [1, 2],

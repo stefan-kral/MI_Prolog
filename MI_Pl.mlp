@@ -948,8 +948,29 @@ and pl_interp_clause = { pc_head : is_callable;
                          mutable pc_closure : (plTerm array -> plNondetPred);
                          mutable pc_missing : plTerm list;
                          pc_recompile : unit -> ((plTerm array -> plNondetPred) * plTerm list) }
-and pl_interp_pred = { mutable pd_clauses : pl_interp_clause list;
-                       mutable pd_dir     : a_to_z; }
+(* the clauses of an interpreted predicate (dynamic ones; static ones until
+   compiled): entries in two growable arrays -- asserta's in pd_all.sq_fr
+   (newest last), assertz's in sq_bk -- each with the generation that made
+   it and the one that retracted it.  A call sees the entries alive at its
+   generation (logical update view) in the arrays as they were at the call:
+   arrays only grow beyond the counts a call took, and compaction builds new
+   ones.  pd_index (made lazily): the entries by the principal functor of
+   their first argument; entries with a variable there in every bucket. *)
+and pl_interp_pred = { mutable pd_all   : pd_seq;
+                       mutable pd_live  : int;
+                       mutable pd_dead  : int;
+                       mutable pd_index : pd_index option; }
+and pd_entry = { de_clause      : pl_interp_clause;
+                 de_key         : pd_key;
+                 de_born        : int;
+                 mutable de_died : int; }        (* max_int: alive *)
+and pd_key = KVar | KF of string * int | KI of Z.t | KFl of float
+and pd_seq = { mutable sq_fr  : pd_entry array;  (* sq_fr.(sq_nfr-1) first *)
+               mutable sq_nfr : int;
+               mutable sq_bk  : pd_entry array;  (* then sq_bk.(0) ... *)
+               mutable sq_nbk : int; }
+and pd_index = { ix_tbl : (pd_key, pd_seq) Stdlib.Hashtbl.t;
+                 ix_var : pd_seq; }               (* the KVar entries *)
 and pl_procedure_kind = Func    of string * int * string
                       | Nondet  of plNondetPred_N  * string
                       | Det     of plDetPred_N     * string
@@ -7763,18 +7784,136 @@ DetPred_1(ensure_loaded,file_or_files) SIDE_EFFECT(loading)
 
 
 
-let set_dyn_clause_direction (p:pl_interp_pred) (x:a_to_z) =
-  if x <> p.pd_dir then begin p.pd_dir     <- x;
-                              p.pd_clauses <- List.rev p.pd_clauses
-                        end [@@inline];;
+(*  the clause store of interpreted predicates (type pl_interp_pred)  *)
+
+(* every assert and retract: a new generation *)
+let pd_generation = ref 0
+
+(* the key of a first argument: equal for unifiable nonvar terms *)
+let pd_key_of (t:plTerm) : pd_key =
+  match pl_deref t with
+  | #is_var | `Mut _      -> KVar
+  | `Atom a               -> KF(a,0)
+  | `Nil _                -> KF("[]",0)
+  | `Int z                -> KI z
+  | `Float f              -> KFl (if f = 0.0 then 0.0 else f)
+  | #is_CONS              -> KF(".",2)
+  | `Pair _               -> KF("-",2)
+  | `Compound1(f,_)       -> KF(f,1)
+  | `Compound2(f,_,_)     -> KF(f,2)
+  | `CompoundN(f,xs)      -> KF(f,Array.length xs)
+
+let pd_key_of_head (h:is_callable) =
+  match args_of_callable h with [||] -> KVar | xs -> pd_key_of ARRAY_GET(xs,0)
+
+let pd_no_entry : pd_entry = Obj.magic 0
+let pd_seq_create () = { sq_fr = [||]; sq_nfr = 0; sq_bk = [||]; sq_nbk = 0 }
+let pd_seq_grow a n = let b = Array.make (max 4 (2*n)) pd_no_entry in
+                      Array.blit ~src:a ~src_pos:0 ~dst:b ~dst_pos:0 ~len:n; b
+let pd_seq_push (q:pd_seq) az e =
+  match az with
+  | A_to_Z -> if q.sq_nfr = Array.length q.sq_fr then q.sq_fr <- pd_seq_grow q.sq_fr q.sq_nfr;
+              q.sq_fr.(q.sq_nfr) <- e; q.sq_nfr <- q.sq_nfr + 1
+  | Z_to_A -> if q.sq_nbk = Array.length q.sq_bk then q.sq_bk <- pd_seq_grow q.sq_bk q.sq_nbk;
+              q.sq_bk.(q.sq_nbk) <- e; q.sq_nbk <- q.sq_nbk + 1
+(* the entries in order *)
+let pd_seq_iter (q:pd_seq) ~f =
+  for i = q.sq_nfr - 1 downto 0 do f q.sq_fr.(i) done;
+  for i = 0 to q.sq_nbk - 1 do f q.sq_bk.(i) done
+let pd_seq_copy_alive (q:pd_seq) =
+  let r = pd_seq_create () in
+  pd_seq_iter q ~f:(fun e -> if e.de_died = max_int then pd_seq_push r Z_to_A e); r
+
+let pd_create () = { pd_all = pd_seq_create (); pd_live = 0; pd_dead = 0; pd_index = None }
+let pd_reset pd = pd.pd_all <- pd_seq_create (); pd.pd_live <- 0; pd.pd_dead <- 0; pd.pd_index <- None
+
+(* the clauses alive now, in order *)
+let pd_clauses pd =
+  let l = ref [] in
+  pd_seq_iter pd.pd_all ~f:(fun e -> if e.de_died = max_int then l := e.de_clause :: !l);
+  List.rev !l
+
+(* add e to the index: a KVar entry to every bucket, a keyed one to its
+   bucket (a new bucket starts with the KVar entries) *)
+let pd_index_add ix az e =
+  match e.de_key with
+  | KVar -> pd_seq_push ix.ix_var az e;
+            Stdlib.Hashtbl.iter (fun _ q -> pd_seq_push q az e) ix.ix_tbl
+  | k    -> let q = match Stdlib.Hashtbl.find_opt ix.ix_tbl k with
+              | Some q -> q
+              | None   -> let q = pd_seq_copy_alive ix.ix_var in
+                          Stdlib.Hashtbl.replace ix.ix_tbl k q; q in
+            pd_seq_push q az e
+
+let pd_index_min = 8
+let pd_build_index pd =
+  let ix = { ix_tbl = Stdlib.Hashtbl.create 16; ix_var = pd_seq_create () } in
+  pd_seq_iter pd.pd_all ~f:(fun e -> if e.de_died = max_int then pd_index_add ix Z_to_A e);
+  pd.pd_index <- Some ix
+
+let pd_add pd az clause =
+  incr pd_generation;
+  let e = { de_clause = clause; de_key = pd_key_of_head clause.pc_head;
+            de_born = !pd_generation; de_died = max_int } in
+  pd_seq_push pd.pd_all az e;
+  pd.pd_live <- pd.pd_live + 1;
+  match pd.pd_index with Some ix -> pd_index_add ix az e | None -> ()
+
+(* retracted: dead from the next generation on.  Half of the entries dead
+   (at least 16): new arrays of the live ones, the index made anew when
+   needed (calls running keep the old arrays) *)
+let pd_kill pd e =
+  if e.de_died = max_int then begin
+    incr pd_generation;
+    e.de_died <- !pd_generation;
+    pd.pd_live <- pd.pd_live - 1;
+    pd.pd_dead <- pd.pd_dead + 1;
+    if pd.pd_dead >= 16 && pd.pd_dead >= pd.pd_live then begin
+      pd.pd_all   <- pd_seq_copy_alive pd.pd_all;
+      pd.pd_dead  <- 0;
+      pd.pd_index <- None
+    end
+  end
+
+(* the entries a call with first argument a0 (None: no argument) needs to
+   look at: its bucket, if indexed *)
+let pd_select pd (k:pd_key) =
+  match k with
+  | KVar -> pd.pd_all
+  | _    -> if pd.pd_index = None && pd.pd_live >= pd_index_min then pd_build_index pd;
+            match pd.pd_index with
+            | None    -> pd.pd_all
+            | Some ix -> (match Stdlib.Hashtbl.find_opt ix.ix_tbl k with
+                          | Some q -> q
+                          | None   -> ix.ix_var)
+
+(* f on each entry of q that the call (generation g, key k) sees, as
+   alternatives; none left after the last one: no choicepoint *)
+let pd_nondet_iter (q:pd_seq) (k:pd_key) f alt =
+  let g = !pd_generation in
+  let fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+  let n  = nfr + q.sq_nbk in
+  let get p = if p < nfr then Array.unsafe_get fr (nfr - 1 - p) else Array.unsafe_get bk (p - nfr) in
+  let ok e = e.de_born <= g && e.de_died > g
+             && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> ke = k) in
+  let rec next p = if p >= n then -1 else if ok (get p) then p else next (p + 1) in
+  let rec go p alt =
+    let q = next (p + 1) in
+    if q < 0 then f (get p) alt
+    else f (get p) (plPushAlt (fun alt -> go q alt) alt) in
+  match next 0 with
+  | -1 -> plFail alt
+  | p  -> go p alt
+
+let pd_key_of_args (args:plTerm array) = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0)
 
 let pl_dyn_call pd f args ctx cc alt =
-  set_dyn_clause_direction pd A_to_Z;
-  alt |> list_nondet_member pd.pd_clauses (fun clause alt -> clause.pc_closure args ctx cc alt)
+  let k = pd_key_of_args args in
+  alt |> pd_nondet_iter (pd_select pd k) k (fun e alt -> e.de_clause.pc_closure args ctx cc alt)
 
 let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
   let t = (match ModulePreds.find_opt sm.preds f_a with
-           | None -> let pd = { pd_dir = A_to_Z; pd_clauses = []; } in
+           | None -> let pd = pd_create () in
                      let props = { pp_bits          = pl_pp__interpreted;
                                    pp_imported_from = None;
                                    pp_list          = [] } in
@@ -8922,11 +9061,12 @@ NondetPred_2(clause,head,body)
      plPredicateIndicator_of_string f a
      |> plThrow__error__permission_error__access ~me p_p
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     set_dyn_clause_direction pd A_to_Z;
-     let cc clause alt =
+     let k = pd_key_of_head head in
+     let cc e alt =
+       let clause = e.de_clause in
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b cc) in
-     alt |> list_nondet_member pd.pd_clauses cc
+     alt |> pd_nondet_iter (pd_select pd k) k cc
   | Some _ | None -> alt |> plFail;;
 
 
@@ -8956,8 +9096,7 @@ SemidetPred_2(bx_listing_clauses,mh,clauses)
   let (f,a) = head |> functor_and_arity_of_callable in
   let cs = match ModulePreds.find_opt sm.preds (f,a) with
     | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-       set_dyn_clause_direction pd A_to_Z;
-       List.map pd.pd_clauses ~f:(fun c ->
+       List.map (pd_clauses pd) ~f:(fun c ->
          let (h,b) = plCopyTerm2 alt.eng c.pc_head c.pc_body in pl_Pair h b)
     | _ -> [] in
   pl_unify clauses (plList_of_list cs) ctx alt;;
@@ -9855,7 +9994,8 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
       pc_recompile = recompile } in
 
   match ModulePreds.find_opt sm.preds f_a with
-  | None -> let pd = { pd_dir = az; pd_clauses = [new_clause]; } in
+  | None -> let pd = pd_create () in
+            pd_add pd az new_clause;
             let p = { pi_interpreted = Some pd;
                       pi_caml_module_name = "" } in
             let props = { pp_bits = pl_pp__interpreted + (if make_dynamic then pl_pp__dynamic else 0);
@@ -9865,8 +10005,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ }))
        when props.pp_bits land pl_pp__static = 0 ->
      !jit_invalidate_hook sm.name f a;
-     set_dyn_clause_direction pd az;
-     pd.pd_clauses <- new_clause :: pd.pd_clauses
+     pd_add pd az new_clause
   | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
 
 DetPred_1(asserta,x) SIDE_EFFECT(database)   plAssertAZ ~me ~az:A_to_Z ~make_dynamic:true x ctx
@@ -9889,15 +10028,12 @@ NondetPred_1(retract,x) SIDE_EFFECT(database)
   | Some(_,_,_,i) when pl_predicate_is_private i ->
      plThrow__error__permission_error__access ~me (`Atom "private_procedure") pred_ind
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     let delete_clause c alt = try_delete_first_eq [] c pd.pd_clauses
-                               |> function None      -> cc alt
-                                         | Some rest -> pd.pd_clauses <- rest; cc alt in
-     set_dyn_clause_direction pd A_to_Z;
-     let cc clause alt =
-       let (h,b) = (clause.pc_head,clause.pc_body) in
-       let (h,b) = plCopyTerm2 alt.eng h b in
-       alt |> plUnify head h (fun alt -> alt |> plUnify body b (delete_clause clause)) in
-     alt |> list_nondet_member pd.pd_clauses cc
+     let k = pd_key_of_head head in
+     let cc e alt =
+       let clause = e.de_clause in
+       let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
+       alt |> plUnify head h (fun alt -> alt |> plUnify body b (fun alt -> pd_kill pd e; cc alt)) in
+     alt |> pd_nondet_iter (pd_select pd k) k cc
   | Some _ | None -> alt |> plFail;;
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
@@ -9926,8 +10062,14 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
   | Some(_,_,_,p) when pl_predicate_is_static p ->
      plThrow__error__permission_error__modify__static_procedure ~me head
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     let f c = not (plUnifiable alt.eng c.pc_head head) in
-     pd.pd_clauses <- List.filter ~f pd.pd_clauses
+     let k = pd_key_of_head head in
+     let dead = ref [] in
+     pd_seq_iter (pd_select pd k) ~f:(fun e ->
+         if e.de_died = max_int
+            && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> ke = k)
+            && plUnifiable alt.eng e.de_clause.pc_head head
+         then dead := e :: !dead);
+     List.iter (List.rev !dead) ~f:(pd_kill pd)
   | None | Some _ -> ()
 ;;
 
@@ -12388,10 +12530,9 @@ style? tab=3
 let all_loaded_clauses = ref [];;
 
 let add_argument_indexing ~me f a fr_nondet pd =
-  set_dyn_clause_direction pd A_to_Z;
 
   let select_clausesX test =
-    pd.pd_clauses |> List.filter_map ~f:(fun c -> if test c.pc_head then Some c else None) in
+    (pd_clauses pd) |> List.filter_map ~f:(fun c -> if test c.pc_head then Some c else None) in
 
   let select_clauses test = select_clausesX test |> List.map ~f:(fun c -> c.pc_closure) in
 
@@ -12418,7 +12559,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
 
              uniq_functors
              |> List.iter ~f:(fun (s,a) ->
-                    pd.pd_clauses
+                    (pd_clauses pd)
                     |> List.filter_map ~f:(fun c ->
                            let  x = pl_deref (get_arg c.pc_head) in
                            if   pl0_is_var x || matches_f s x then Some c.pc_closure
@@ -12450,7 +12591,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
 
              uniq_functors
              |> List.iter ~f:(fun (f,a) ->
-                    pd.pd_clauses
+                    (pd_clauses pd)
                     |> List.filter_map ~f:(fun c ->
                            match pl_deref (get_arg c.pc_head) with
                            | `CompoundN(g,xs)
@@ -12471,7 +12612,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
   fr_nondet := sel_all;
 
   for i = a - 1 downto 0 do
-    if   List.exists ~f:(fun c -> pl_is_nonvar ARRAY_GET(args_of_callable c.pc_head,i)) pd.pd_clauses
+    if   List.exists ~f:(fun c -> pl_is_nonvar ARRAY_GET(args_of_callable c.pc_head,i)) (pd_clauses pd)
     then let get_arg       x = ARRAY_GET(args_of_callable x,i) in
          let test_arg test x = test (get_arg x)         in
          let sel_Nil       = call_selection (test_arg pl_is_Nil_var)
@@ -12642,7 +12783,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                   (match ModulePreds.find_opt m.preds (f,a) with
                    | None -> failwith "maybe_recompile: predicate not defined!"
                    | Some(fr_nondet,_,_,General(props,i)) ->
-                      (get_option ~me:"do_compile (3)" i.pi_interpreted).pd_clauses
+                      pd_clauses (get_option ~me:"do_compile (3)" i.pi_interpreted)
                       |> List.iter ~f:(fun clause ->
                              if clause.pc_missing <> []
                              then begin let (closure,missing) = clause.pc_recompile () in
@@ -12657,12 +12798,12 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                           props.pp_bits <- props.pp_bits lor pl_pp__static;
 
                           match i.pi_interpreted with
-                          | Some pd when List.length pd.pd_clauses = 1 ->
-                             (match pd.pd_clauses with
+                          | Some pd when pd.pd_live = 1 ->
+                             (match pd_clauses pd with
                               | [c] -> fr_nondet := c.pc_closure
                               | ___ -> failwith "do_compile")
 
-                          | Some pd when List.length pd.pd_clauses > 1 ->
+                          | Some pd when pd.pd_live > 1 ->
                              add_argument_indexing ~me f a fr_nondet pd
                           | _ -> Printf.printf "    found no clauses!!!\n"
                         end;
@@ -12950,8 +13091,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                    && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
             !jit_invalidate_hook sm.name f a;
             props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
-            pd.pd_dir     <- A_to_Z;
-            pd.pd_clauses <- [];
+            pd_reset pd;
             fr_nondet     := pl_dyn_call pd f
          | Some(_,_,_,General(props,_))
               when is_reload

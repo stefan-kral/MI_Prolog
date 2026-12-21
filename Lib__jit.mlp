@@ -2665,14 +2665,13 @@ let eligible (sm:pl_module) (f,a) : pred =
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) ->
      if props.pp_bits land pl_pp__dynamic <> 0 then reject "dynamic";
      if props.pp_imported_from <> None then reject "imported";
-     set_dyn_clause_direction pd A_to_Z;
-     if pd.pd_clauses = [] then reject "no clauses";
+     if pd.pd_live = 0 then reject "no clauses";
      let clauses = Stdlib.List.map (fun (c:pl_interp_clause) ->
                        let head = args_of_callable c.pc_head in
                        let icode = try prepare_for_execution__to_icode ~me:(`Atom "jit") ~sm c.pc_body
                                    with _ -> reject "body not callable" in
-                       (head, icode)) pd.pd_clauses in
-     let src = Stdlib.List.map (fun (c:pl_interp_clause) -> ((c.pc_head :> plTerm), c.pc_body)) pd.pd_clauses in
+                       (head, icode)) (pd_clauses pd) in
+     let src = Stdlib.List.map (fun (c:pl_interp_clause) -> ((c.pc_head :> plTerm), c.pc_body)) (pd_clauses pd) in
      { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src }
   | _ -> reject "not a consulted (interpreted) predicate"
 
