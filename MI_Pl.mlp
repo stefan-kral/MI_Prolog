@@ -11348,8 +11348,8 @@ let get_current_double_quotes_flag_plTerm () =
 let get_current_occurs_check_flag_plTerm () =
   match !plFlag__occurs_check with
   | OC_Error -> `Atom "error"
-  | OC_Fail  -> `Atom "fail"
-  | OC_Skip  -> `Atom "skip";;
+  | OC_Fail  -> `Atom "true"
+  | OC_Skip  -> `Atom "false";;
 
 let get_current_unknown_flag_plTerm () =
   match !plFlag__unknown with
@@ -11475,14 +11475,16 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
          | "double_quotes"      , `Atom "chars"   -> plFlag__double_quotes := DQ_Chars
          | "double_quotes"      , `Atom "codes"   -> plFlag__double_quotes := DQ_Codes
          | "double_quotes"      , `Atom "atom"    -> plFlag__double_quotes := DQ_Atom
-         | "occurs_check"       , `Atom "fail"    -> plFlag__occurs_check := OC_Fail
-         (* `skip' is EXPERIMENTAL: it disables the occurs-check, so `X = f(X)'
+         (* ISO values: true (unify with occurs check, fail on a cycle),
+            false (no check), error (raise occurs_check/2) *)
+         | "occurs_check"       , `Atom "true"    -> plFlag__occurs_check := OC_Fail
+         (* `false' is EXPERIMENTAL: it disables the occurs-check, so `X = f(X)'
             succeeds and builds a cyclic (rational) term. Cycle detection
             (cyclic_term/1, acyclic_term/1) is honest under it, but the engine
             does NOT yet support rational trees generally -- unification of two
             distinct cyclic terms, and (==)/2, compare/3, write/1, ... can loop.
             Default (and supported) is `error', which keeps every term acyclic. *)
-         | "occurs_check"       , `Atom "skip"    -> plFlag__occurs_check := OC_Skip
+         | "occurs_check"       , `Atom "false"   -> plFlag__occurs_check := OC_Skip
          | "occurs_check"       , `Atom "error"   -> plFlag__occurs_check := OC_Error
          | "cpu_count"          , `Int z
               when Z.sign z > 0 && Z.fits_int z  -> plFlag__cpu_count := Z.to_int z

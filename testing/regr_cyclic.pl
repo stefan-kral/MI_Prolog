@@ -3,13 +3,13 @@
 %
 % INVARIANT: with the default occurs_check=error no cyclic term can be built, so
 % acyclic_term is always true / cyclic_term always false. Real cycles only arise
-% once occurs_check is set to `skip' (experimental). These tests cover both.
+% once occurs_check is set to `false' (experimental). These tests cover both.
 %
 % Helper: run Goal with the occurs-check off, ALWAYS restoring it to `error'
 % afterwards (on success, failure, or exception) so later directives are unaffected.
 
 with_oc_skip(Goal) :-
-    set_prolog_flag(occurs_check, skip),
+    set_prolog_flag(occurs_check, false),
     (   catch(Goal, E, (set_prolog_flag(occurs_check, error), throw(E)))
     ->  set_prolog_flag(occurs_check, error)
     ;   set_prolog_flag(occurs_check, error), fail
@@ -21,7 +21,7 @@ t_acyclic_atomic   :- acyclic_term(foo), acyclic_term(42), acyclic_term([]).
 t_acyclic_var      :- acyclic_term(_).
 t_not_cyclic       :- \+ cyclic_term(f(a,b)), \+ cyclic_term(_), \+ cyclic_term([1,2,3]).
 
-% --- occurs_check = skip: real cycles are detected ---
+% --- occurs_check = false: real cycles are detected ---
 t_cyc_self     :- with_oc_skip(( X = f(X),        cyclic_term(X), \+ acyclic_term(X) )).
 t_cyc_deep     :- with_oc_skip(( X = f(a, g(X)),  cyclic_term(X), \+ acyclic_term(X) )).
 t_cyc_inflist  :- with_oc_skip(( X = [1|X],       cyclic_term(X), \+ acyclic_term(X) )).

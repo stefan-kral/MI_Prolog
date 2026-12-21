@@ -6,8 +6,11 @@
 %    variables with earlier arguments skip the check when the caller hands
 %    the argument over as a fresh singleton (head_fresh_bits, unify_fresh).
 %  Every case that CAN create a cyclic term must still raise occurs_check
-%  (flag error) / fail (flag fail); the exempted ones bind correctly.
+%  (flag error) / fail (flag true); the exempted ones bind correctly.
 %  Each case runs interpreted and jitted.
+
+:- use_module(library(lists)).
+:- use_module(library(compat)).
 
 oc(G) :- catch((G, fail), error(occurs_check(_,_),_), true).
 
@@ -49,12 +52,22 @@ run_all :-
     oc(c1), oc(c2), oc(c3), oc(c4), oc(c5), oc(c6), oc(c7), oc(c8),
     oc(c9), oc(c10), oc(c11), oc(c12), oc(c13),
     e1, e2, e3, e4, e5, e6, e7, e8,
-    set_prolog_flag(occurs_check, fail),        % MI: error | fail | skip
+    set_prolog_flag(occurs_check, true),
     \+ c1, \+ c2, \+ c3, \+ c6, \+ c8, \+ c9, \+ c10, \+ c11,
     e1, e2, e5,
-    set_prolog_flag(occurs_check, skip),
+    set_prolog_flag(occurs_check, false),
     e1, e2, e3, e4, e5, e6, e7, e8,
     set_prolog_flag(occurs_check, error).
 
+% the flag takes the ISO values true, false, error
+flag_vals :-
+    forall(member(V, [true, false, error]),
+           ( set_prolog_flag(occurs_check, V), current_prolog_flag(occurs_check, V) )),
+    forall(member(V, [fail, skip, on]),
+           catch(( set_prolog_flag(occurs_check, V), fail ),
+                 error(domain_error(flag_value, _), _), true)),
+    current_prolog_flag(occurs_check, error).
+
+:- flag_vals.
 :- run_all.
 :- jit_all, run_all.

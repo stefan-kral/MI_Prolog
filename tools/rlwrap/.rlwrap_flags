@@ -22,7 +22,7 @@ legacy_char_classification
 max_arity
 max_tagged_integer
 min_tagged_integer
-occurs_check = error fail skip
+occurs_check = true false error
 os_argv
 print_write_options
 quoted_charset

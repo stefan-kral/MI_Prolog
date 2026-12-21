@@ -78,15 +78,15 @@ change can break.
   ↔ (1),(8),(6).
 - **(2) Cyclic terms.** DECISION: occurs_check stays `error` by default (sound
   `=`, no cycles, no hangs); the invariant "every term is acyclic" is documented.
-  `occurs_check=skip` is kept but marked EXPERIMENTAL (it allows rational trees
+  `occurs_check=false` is kept but marked EXPERIMENTAL (it allows rational trees
   but the engine doesn't fully support them -- see below).
   - ✅ `cyclic_term/1` + `acyclic_term/1` now REALLY implemented (grey/black DFS,
     reuses the mark-bit machinery; terminates on cycles, doesn't mistake a shared
     acyclic DAG for a cycle). Under the default they are the trivial true/false;
-    they tell the truth under `skip`. Regr: testing/regr_cyclic.pl. cyclic_term/1
+    they tell the truth under `false`. Regr: testing/regr_cyclic.pl. cyclic_term/1
     is now a global built-in (T/X/Y), parallel to acyclic_term/1; removed clpz's
     obsolete `use_module(library(prolog),[cyclic_term/1])`.
-  - Still OPEN for full rational-tree support (only needed if `skip` becomes
+  - Still OPEN for full rational-tree support (only needed if `false` becomes
     supported): unification of two distinct cyclic terms LOOPS (hot path; needs a
     visited-pair memo -- hard/risky); `==`/`@<`/`compare` need a total order on
     rational trees (no ISO standard -- hard); `write`/`copy_term`/`depth` need

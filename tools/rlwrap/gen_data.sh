@@ -49,7 +49,7 @@ run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
   | awk '
       BEGIN {
         w["double_quotes"]       = "chars codes atom";
-        w["occurs_check"]        = "error fail skip";   # skip is experimental
+        w["occurs_check"]        = "true false error";   # false is experimental
         w["single_var_warnings"] = "on off";
         w["toplevel_print_anon"] = "true false";
         w["trace_lib_imports"]   = "full brief off";

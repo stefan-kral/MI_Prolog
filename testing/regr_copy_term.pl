@@ -12,7 +12,7 @@
 %    goals that re-impose the constraint on the copy; copy_term/2 (no residual
 %    slot) drops the attribute (SICStus-style) and yields a plain fresh var. The
 %    copy is always independent of the original (binding one never binds the other).
-%  - CYCLIC terms (only reachable under occurs_check=skip, experimental): a shared
+%  - CYCLIC terms (only reachable under occurs_check=false, experimental): a shared
 %    *acyclic* DAG copies fine and stays acyclic, while copying a *true* cycle is
 %    a documented limitation -- it raises a resource_error rather than looping (a
 %    cycle-aware copy is a TODO item). See testing/regr_cyclic.pl.
@@ -20,10 +20,10 @@
 :- use_module(library(lists)).
 :- use_module(library(clpz)).
 
-% Run Goal with occurs_check=skip, ALWAYS restoring it to `error' afterwards
+% Run Goal with occurs_check=false, ALWAYS restoring it to `error' afterwards
 % (success, failure, or exception) -- same harness as testing/regr_cyclic.pl.
 with_oc_skip(Goal) :-
-    set_prolog_flag(occurs_check, skip),
+    set_prolog_flag(occurs_check, false),
     (   catch(Goal, E, (set_prolog_flag(occurs_check, error), throw(E)))
     ->  set_prolog_flag(occurs_check, error)
     ;   set_prolog_flag(occurs_check, error), fail
@@ -118,7 +118,7 @@ t_att_resid_clean :- X #= Y + Z, X in 0..5, copy_term(t(X,Y,Z), _, Gs),
                      G1 = clpz:I1, I1 \= clpz:_, I1 \= (_,_),
                      G2 = clpz:I2, I2 \= clpz:_, I2 \= (_,_).
 
-% ---- CYCLIC terms (occurs_check = skip, experimental) -------------------------
+% ---- CYCLIC terms (occurs_check = false, experimental) -------------------------
 % default (occurs_check=error): a shared acyclic DAG copies, result stays acyclic
 t_cp_acyclic_res :- S = s(1,2), copy_term(t(S,S,h(S)), C), acyclic_term(C).
 % under skip: a shared *acyclic* DAG still copies fine -- terminates, sharing and
