@@ -1442,7 +1442,7 @@ between1u(L, U, N) :- L=:=U, !, N = L.
 between1u(L, _, L).
 between1u(L, U, N) :- M is L+1,	between1u(M, U, N).
 
-%:- use_module(library(ints), [z_succ/2, z_pred/2]).
+:- use_module(library(ints), [z_succ/2, z_pred/2]).
 between1uX(L, U, X) :-
     (  L == U
     -> X = L
@@ -1456,7 +1456,7 @@ between1dX(L, U, X) :-
     -> X = U
     ;  X = U
     ;  z_pred(U,U0), % U0 is U-1,
-       between1uX(L,U0,X)
+       between1dX(L,U0,X)
     ).
 
 between1d(L, U, N) :- L=:=U, !, N = L.
