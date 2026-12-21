@@ -1673,12 +1673,33 @@ let hand_over g (c:is_callable) : (string * string) option =
   | None -> None
   | Some (csm, f, a, fa) ->
      let uv = use_var g csm.name f a in
-     let bits = Stdlib.List.filter_map (fun (j, r) ->
-                    if r = 0 then Some (string_of_int (1 lsl j))
-                    else if g.needs_mask then Some (Printf.sprintf "(if fm land %d = %d then %d else 0)" r r (1 lsl j))
-                    else None) fa in
-     if bits = [] then None
-     else Some (uv, Printf.sprintf "((%s) land !%s land fresh_bits)" (Stdlib.String.concat " lor " bits) uv)
+     (* argument j of the call is fresh: always (r = 0), or when the
+        caller's own argument with bit r is (fm land r <> 0).  The mask as
+        few operations: the constant bits, then per shift d (bit r of fm
+        goes to bit j = log2 r + d) one (fm land M) shifted -- e.g.
+        `fm land 5' where the arguments 0 and 2 are passed on in place *)
+     let log2 r = let rec go k = if 1 lsl k >= r then k else go (k + 1) in go 0 in
+     let const = Stdlib.List.fold_left (fun acc (j, r) -> if r = 0 then acc lor (1 lsl j) else acc) 0 fa in
+     let groups = Stdlib.Hashtbl.create 4 and others = ref [] in
+     Stdlib.List.iter (fun (j, r) ->
+         if r <> 0 && g.needs_mask then
+           if r land (r - 1) = 0 then begin
+             let d = j - log2 r in
+             let m = Stdlib.Option.value ~default:0 (Stdlib.Hashtbl.find_opt groups d) in
+             Stdlib.Hashtbl.replace groups d (m lor r)
+           end else
+             others := Printf.sprintf "(if fm land %d = %d then %d else 0)" r r (1 lsl j) :: !others) fa;
+     let shifted = Stdlib.List.map (fun (d, m) ->
+                       if d = 0 then Printf.sprintf "fm land %d" m
+                       else if d > 0 then Printf.sprintf "(fm land %d) lsl %d" m d
+                       else Printf.sprintf "(fm land %d) lsr %d" m (- d))
+                     (Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq groups))) in
+     let parts = (if const <> 0 then [string_of_int const] else []) @ shifted @ Stdlib.List.rev !others in
+     match parts with
+     | [] -> None
+     | [p] -> Some (uv, Printf.sprintf "((%s) land !%s land fresh_bits)" p uv)
+     | ps -> Some (uv, Printf.sprintf "((%s) land !%s land fresh_bits)"
+                         (Stdlib.String.concat " lor " (Stdlib.List.map (fun p -> "(" ^ p ^ ")") ps)) uv)
 
 let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) option =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
