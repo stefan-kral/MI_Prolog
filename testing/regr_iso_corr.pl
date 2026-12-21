@@ -84,3 +84,16 @@ err(G, F) :- catch((G, fail), error(E, _), (subsumes_term(F, E) -> true ; (write
 :- err(succ(_, -1), domain_error(not_less_than_zero, -1)).
 :- err(succ(a, _), type_error(integer, a)).
 :- err(succ(1.0, _), type_error(integer, 1.0)).
+% ==/2 and \==/2 in jitted code (Jit.identical: integers without deref
+% first, else plIdenticalTo) -- the same answers as interpreted
+ji(A, B, R) :- ( A == B -> R = eq ; R = ne ).
+jn(A, B, R) :- ( A \== B -> R = ne ; R = eq ).
+ji_all :-
+    B1 is 2^100, B2 is 2^100, B3 is 2^100 + 1, X = 7, T = f(Y), Y = 7,
+    findall(R-S, ( member(A-B, [7-7, 7-8, B1-B2, B1-B3, 7-B1, 1-1.0, a-a, X-7, Y-7, 7-Y, Z-Z, _-_,
+                                f(a)-f(a), f(1)-f(1.0)]),
+                   ji(A, B, R), jn(A, B, S) ), L),
+    L == [eq-eq, ne-ne, eq-eq, ne-ne, ne-ne, ne-ne, eq-eq, eq-eq, eq-eq, eq-eq, eq-eq, ne-ne,
+          eq-eq, ne-ne], T == f(7).
+:- ji_all.
+:- jit_all, ji_all.

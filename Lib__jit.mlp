@@ -43,6 +43,22 @@ let reject fmt = Printf.ksprintf (fun s -> raise (Reject s)) fmt
 (* ---------------- runtime support used by generated code ---------------- *)
 
 exception Not_int       (* int_of: not an integer -> use the built-in *)
+
+(* ==/2 of the generated code: two integers, possibly one behind a single
+   binding, without dereferencing both sides first; anything else
+   plIdenticalTo (the same answers) *)
+(* Zarith keeps every value that fits an immediate as one: two equal
+   integers are the same immediate, or both big *)
+let[@inline] z_same (x:Z.t) (y:Z.t) : bool =
+  x == y || (not (Obj.is_int (Obj.repr x)) && not (Obj.is_int (Obj.repr y)) && Z.equal x y)
+let[@inline] identical (a:plTerm) (b:plTerm) : bool =
+  match a, b with
+  | `Int x, `Int y -> z_same x y
+  | `Int x, `V l when not (obj_is_int l) ->
+     (match l with `Int y -> z_same x y | _ -> plIdenticalTo a b)
+  | `V l, `Int y when not (obj_is_int l) ->
+     (match l with `Int x -> z_same x y | _ -> plIdenticalTo a b)
+  | _ -> a == b || plIdenticalTo a b
 let nil : plTerm = `Nil ()
 
 (* outcome of a synchronous head-unification step (generated code does
@@ -1082,8 +1098,8 @@ let pure_test f (args : string array) =
   | ("var" | "nonvar" | "atom" | "atomic" | "callable" | "compound" | "float" | "ground"
     | "integer" | "number" | "acyclic_term" | "cyclic_term"), 1 ->
      Some (Printf.sprintf "pl_is_%s (%s)" f args.(0))
-  | "==", 2 -> Some (Printf.sprintf "(plIdenticalTo (%s) (%s))" args.(0) args.(1))
-  | "\\==", 2 -> Some (Printf.sprintf "(not (plIdenticalTo (%s) (%s)))" args.(0) args.(1))
+  | "==", 2 -> Some (Printf.sprintf "(Jit.identical (%s) (%s))" args.(0) args.(1))
+  | "\\==", 2 -> Some (Printf.sprintf "(not (Jit.identical (%s) (%s)))" args.(0) args.(1))
   | ("@<" | "@>" | "@=<" | "@>="), 2 ->
      let rel = match f with "@<" -> "<" | "@>" -> ">" | "@=<" -> "<=" | _ -> ">=" in
      Some (Printf.sprintf "(plTermCompare (%s) (%s) %s 0)" args.(0) args.(1) rel)
