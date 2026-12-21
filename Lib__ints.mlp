@@ -169,9 +169,6 @@ STH FASTER THAN IN01XS??
     then plE1__succ_2 ~me (plFreshVar alt.eng) ctx alt     (* the built-in's instantiation error *)
     else plF2__succ_2 ~me x ctx alt
 
-  SemidetPred_2(z_succ,z0,z)   pl_unify_integerNU (Z.succ (pl_get_Z ~me z0)) z ctx alt;;
-  SemidetPred_2(z_pred,z1,z)   pl_unify_integerNU (Z.pred (pl_get_Z ~me z1)) z ctx alt;;
-
   NondetPred_1(byte,x) (* also is_byte/1 *)
     match pl_deref_integer x ~me with
     | `Int z  -> alt |> plSucceedIf (z_fits_byte z) cc
