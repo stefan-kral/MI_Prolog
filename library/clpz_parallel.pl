@@ -124,7 +124,7 @@ countall_split(Model, Vars, Options, N, Count) :-
 countall_split(Model, Vars, Options, N, Count, SplitOptions) :-
     (   split_pieces(Model, Vars, N, Pieces)
     ->  length(Pieces, NP),
-        Table =.. [pieces|Pieces],
+        pieces_table(Pieces, Table),
         recommended_engines(E0),
         E is min(E0, NP),
         setup_call_cleanup(
@@ -150,13 +150,37 @@ worker_countall(w(Model, Vars, Options, Next, NP, Table, Sum, Done),
                 (M1, count_pieces(Next, NP, Table, V1, Options, Sum, Done))) :-
     copy_term(Model-Vars, M1-V1).
 
+% pieces_table(+Pieces, -Table): the pieces for O(1) access by number
+% (table_arg/3) -- in chunks of 250, as a term has at most max_arity (255)
+% arguments
+pieces_table(Pieces, Table) :-
+    chunks(Pieces, Chunks),
+    Table =.. [t|Chunks].
+
+chunks([], []) :- !.
+chunks(Xs, [C|Cs]) :-
+    take(250, Xs, Ys, Rest),
+    C =.. [c|Ys],
+    chunks(Rest, Cs).
+
+take(0, Xs, [], Xs) :- !.
+take(_, [], [], []) :- !.
+take(N, [X|Xs], [X|Ys], Rest) :- N1 is N - 1, take(N1, Xs, Ys, Rest).
+
+table_arg(I, Table, P) :-
+    I0 is I - 1,
+    C is I0 // 250 + 1,
+    K is I0 mod 250 + 1,
+    arg(C, Table, Chunk),
+    arg(K, Chunk, P).
+
 count_pieces(Next, NP, Table, Vars, Options, Sum, Done) :-
     repeat,
     shared_counter_next(Next, I),
     (   I >= NP
     ->  !
     ;   I1 is I + 1,
-        arg(I1, Table, P),
+        table_arg(I1, Table, P),
         countall((append(P, _, Vars), labeling(Options, Vars)), K),
         shared_counter_add(Sum, K),
         shared_counter_add(Done, 1),

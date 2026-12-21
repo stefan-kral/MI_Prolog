@@ -1950,7 +1950,10 @@ let [@inline always] plFail alt =
 
 (***)
 
-let pl_max_arity = 1_000_000_000
+(* the flag max_arity: 255 (as SICStus, Scryer, PrologEx; Neumerkel's
+   tests).  Checked where user code builds compound terms: functor/3, =../2,
+   call/N, the reader *)
+let pl_max_arity = 255
 
 (* The module registry lives in `Modules' below (defined after all_builtins);
    the `pl_module' TYPE stays top-level. *)
@@ -2267,13 +2270,17 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
                                    muts := (m, c) :: !muts;
                                    (match c with `Mut r -> r.m_dat <- f m.m_dat | _ -> ());
                                    c)
+    (* left before right (OCaml evaluates constructor arguments right to
+       left): the copy's fresh variables are created in the order of their
+       first occurrence, so the standard order of the copies' variables is
+       that of the original's (copy_term/2, findall/3, ...) *)
     | original -> (match original with
                    | #is_var      as v -> map v
-                   | `Pair(x,y)        -> `Pair(f x,f y)
-                   | `Cons(x,y)        -> `Cons(f x,f y)
-                   | `List(x,xs)       -> `List(f x,List.map ~f xs)
+                   | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
+                   | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
+                   | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
                    | `Compound1(s,x)   -> `Compound1(s,f x)
-                   | `Compound2(s,x,y) -> `Compound2(s,f x,f y)
+                   | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
                    | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)
                    | _________________ -> failwith "pl_copy_term"
                   )|> mark original in
@@ -3910,6 +3917,7 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
     let f = functor_of_callable c in \
     let xargs = args_of_callable c in \
     let args = Array.append xargs [| c_args |] in \
+    if Array.length args > pl_max_arity then plThrow__error__representation_error__max_arity ~me; \
     let nu_goal = (pl_callable f args) in \
     alt |> pl__prepare_and_call_1 ~me nu_goal ctx cc
 
@@ -5481,8 +5489,13 @@ let rec shift_token ~me next_tokens tok stack =
 
   | T_close_list  -> reduce_list  stack
   | T_close_curly -> reduce_curly stack
-  | T_close (* ')' *) -> (try                   reduce_compound stack
-		          with _ -> (* Printf.printf "reduce_compound fails\n"; *) reduce_brackets stack)
+  | T_close (* ')' *) -> (match reduce_compound stack with
+                          | (_, `CompoundN(_, xs), _, _) :: _ as stack ->
+                             if Array.length xs > pl_max_arity
+                             then plThrow__error__representation_error__max_arity ~me;
+                             stack
+                          | stack -> stack
+		          | exception _ -> (* Printf.printf "reduce_compound fails\n"; *) reduce_brackets stack)
   | T_layout _ -> stack
   | T_comma  -> stack |> reduce 1000 |> shift_any tok (`Atom ",") (*???None*) 1000 PlOpXSpec.xfy
   | T_ht_sep ->
@@ -9024,7 +9037,9 @@ let aux__univ_term ~me list : plTerm =
   match getList_of_plList ~me list with
   | []    -> plThrow__error__domain_error__non_empty_list ~me list
   | [x]   -> (pl_get_atomic ~me x :> plTerm)
-  | x::xs -> pl_callable (pl_get_atom ~me x) (Array.of_list xs);;
+  | x::xs -> let f = pl_get_atom ~me x in
+             if List.length xs > pl_max_arity then plThrow__error__representation_error__max_arity ~me;
+             pl_callable f (Array.of_list xs);;
 
 PlainSemidetPred_2(Univ,"=..",term,list)
   match pl_deref term with
@@ -9044,9 +9059,12 @@ let fn__univ_2_oi ~me list (_:pl_context) (_:pl_alt) : plTerm =
   aux__univ_term ~me list;;
 
 (*  (-->)/2  _______________________________________________________  *)
-PlainNondetPred_2(DCG_arrow,"-->",h,b)
-  (`Compound2("-->",h,b))
-  |> plThrow__error__permission_error__access__private_procedure ~me;;
+(* a grammar rule is not a goal: called, it does not exist (as SWI,
+   Neumerkel's DCG tests); being a built-in, clause/2 on it is still a
+   permission_error (private_procedure) *)
+PlainNondetPred_2(DCG_arrow,"-->",_h,_b)
+  plThrow__error__existence_error ~me (`Atom "procedure")
+    (plPredicateIndicator_of_string "-->" 2);;
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (eng:pl_engine) (d:is_PlainVar) t =
   let `V id = d in

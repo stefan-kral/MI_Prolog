@@ -55,3 +55,15 @@ err(G, F) :- catch((G, fail), error(E, _), (subsumes_term(F, E) -> true ; (write
 :- L = [a|_], nth1(3, L, z), L = [a, _, z|_].
 :- \+ nth0(1, [a], _).
 :- \+ nth1(0, _, _).
+% grammar rules are not goals; max_arity 255; copies keep the variable order
+:- err((_ --> _), existence_error(procedure, (-->)/2)).
+:- err(clause((a --> b), _), permission_error(access, private_procedure, (-->)/2)).
+:- current_prolog_flag(max_arity, 255).
+:- functor(T, f, 255), functor(T, f, 255).
+:- err(functor(_, f, 256), representation_error(max_arity)).
+:- err((functor(F, f, 255), call(F, a)), representation_error(max_arity)).
+:- err((length(L, 256), _ =.. [f|L]), representation_error(max_arity)).
+:- sort([f(X),X,X,f(Y),f(X),Y], L), L == [X,Y,f(X),f(Y)].
+:- findall(A-B, true, [P-Q]), compare(<, P, Q).
+:- copy_term(f(A,B,g(C)), f(A1,B1,g(C1))), compare(<, A1, B1), compare(<, B1, C1).
+:- G = s([f(X),X,f(Y),Y]), findall(G, true, [s([f(X1),_,_,Y1])]), compare(<, X1, Y1).

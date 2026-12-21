@@ -32,7 +32,9 @@
 % circuit/1 (exercises list-spec put_atts) has a Hamiltonian solution
 :- length(Cs,3), Cs ins 1..3, circuit(Cs), label(Cs).
 % clpz:full_answer (2026-12-20): on by default; without it only domains
-:- X #> Y, X in 0..5, copy_term([X,Y], [X1,Y1], Gs), Gs == (clpz:(X1#>Y1), clpz:(Y1 in inf..4), clpz:(X1 in 0..5)).
+% the goals of X1 first: the copy's variables are created in the order of
+% the originals (pl_copy_term, 2026-12-21)
+:- X #> Y, X in 0..5, copy_term([X,Y], [X1,Y1], Gs), Gs == (clpz:(X1#>Y1), clpz:(X1 in 0..5), clpz:(Y1 in inf..4)).
 rfa_list((A,B), L) :- !, rfa_list(A, LA), rfa_list(B, LB), append(LA, LB, L).
 rfa_list(G, [G]).
 :- retract(clpz:full_answer),
