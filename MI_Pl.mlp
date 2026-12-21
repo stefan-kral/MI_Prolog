@@ -13837,26 +13837,26 @@ let rec main_loop () =
 
 
 (* signal handling *)
-let mi_signal_handler__sigvtalrm _ = if TST_MI_FLAG(out_of_time__active) then raise OutOfTime;;
+let mi_signal_handler__sigvtalrm _ =
+  if   TST_MI_FLAG(out_of_time__active)
+  then raise OutOfTime;;
 
 let mi_signal_handler__sigprof _ =
-  let    diff         = get_UNIX_runtime () -. !itimer_PROF__t_start in
-  let (f_diff,i_diff) = Float.modf diff in
-  let         i_diff  = int_of_float i_diff in
+  let           diff  = get_UNIX_runtime () -. !itimer_PROF__t_start in
+  let (f_diff,i_diff) =   diff |> Float.modf   in
+  let         i_diff  = i_diff |> Float.to_int in
 
   let clock_chars =
-    let     ascii_only = not TST_MI_FLAG(w_UTF8) in
-    if      ascii_only then [| "|";"/";"-";"\\" |]
-    else if i_diff = 0 then [| "╹";"┗";"┕";"┏" ;"┒";"┓";"┙"; "┛" |]
-    else if i_diff = 1 then [| "┸";"┺";"┝";"┢" ;"┰";"┱";"┥"; "┩" |]
-    else                    [| "╀";"╄";"┾";"╆" ;"╁";"╅";"┽"; "╃" |] in
+    if   not TST_MI_FLAG(w_UTF8)
+    then [| "|";"/";"-";"\\" |]
+    else [| "⠋";"⠙";"⠹";"⠸";"⠼";"⠴";"⠦";"⠧";"⠇";"⠏" |] in
 
   print_string clock_chars.(let n = Array.length clock_chars in
                             let t = float_of_int n *. f_diff in
                               (int_of_float t) mod n);
 
   let l = ref 1 in                               (* "l" is for length *)
-  if  i_diff > 1 then begin
+  if  i_diff > 0 then begin
       print_char (incr l; ' ');
       ignore ([86400,'d'; 3600,'h'; 60,'m'; 1,'s']
               |> List.fold_left ~init:i_diff
