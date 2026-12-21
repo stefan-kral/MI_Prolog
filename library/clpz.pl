@@ -143,6 +143,7 @@ safe_queens([Q|Qs], Q0, D0) :-
 % needs no import. (It used to be imported from library(prolog) here.)
 
 :- use_module(library(xclpz)). % only with MI-Prolog
+:- use_module(library(system), [environ/2]). % $TMPDIR, see generated_clauses
 
 %samsort(X,Y) :- msort(X,Y).
 
@@ -9684,12 +9685,15 @@ generated_clauses(SCs) :-
 
 % The generated clauses are made at load time, in memory: term_expansion/2
 % replaces the fact make_generated_clauses by them (as in Scryer).
-% For now they are also written to clpz_generated.pl in the current
-% directory, to look at them; that file is no longer read.
+% For now they are also written to $TMPDIR/mi_prolog_clpz_generated.pl
+% (/tmp without TMPDIR), to look at them; that file is not read.  A
+% failure to write it does not stop loading.
 :- generated_clauses(Cs),
-   open('clpz_generated.pl',write,S),
-   maplist(portray_clause(S),Cs),
-   close(S).
+   ( environ('TMPDIR', D) -> true ; D = '/tmp' ),
+   atom_concat(D, '/mi_prolog_clpz_generated.pl', F),
+   catch(( open(F,write,S),
+           maplist(portray_clause(S),Cs),
+           close(S) ), _, true).
 
 term_expansion(make_generated_clauses, Cs) :- generated_clauses(Cs).
 

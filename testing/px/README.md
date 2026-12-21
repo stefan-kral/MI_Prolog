@@ -24,5 +24,4 @@ Format (aus PrologEx, nicht von Hand ändern): `NAME.pl` ist der Vorspann,
 `driver.pl` meldet je Datei die verletzten Erwartungen (Nummer in der
 `.checks.pl`); `baseline.txt` hält die, die MI derzeit verfehlt. `run.sh`
 meldet nur Abweichungen davon: NEU verfehlt (Exit 1) und BEHOBEN. Die
-Läufe gehen im Temp-Verzeichnis (clpz schreibt beim Laden
-`clpz_generated.pl` ins aktuelle Verzeichnis).
+Läufe gehen im Temp-Verzeichnis.
