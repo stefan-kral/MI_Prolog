@@ -7580,7 +7580,7 @@ end = struct
   let f_log  x = if x <= 0.0 then nan else Float.log  x;;
   let f_log2 x = if x <= 0.0 then nan else Float.log2 x;;
 
-  let f_logarithm x y = (Float.log x) /. (Float.log y);;
+  let f_logarithm y x = (Float.log x) /. (Float.log y);;
 
   
   let f_sign x =
