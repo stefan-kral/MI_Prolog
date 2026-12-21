@@ -146,19 +146,14 @@ let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
 let[@inline] bind_plain (alt:pl_alt) (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar alt.eng v; pl_link_PlainVar v t
 
-(* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic) *)
-exception Occurs
+(* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic).
+   occ_walk (MI_Pl): no allocation, no closure; 2000 nodes, then the slow
+   path (marking walk) decides. *)
 let occurs_quick (v:plTerm) (t:plTerm) : int =
-  let budget = ref 2_000 in
-  let rec walk t =
-    decr budget; if !budget < 0 then raise Exit;
-    let t = pl_deref t in
-    if t == v then raise Occurs else
-    match t with
-    | #is_var | #is_atomic | `Mut _ -> ()
-    | #is_CONS as c -> walk (head_of_CONS c); walk (tail_of_CONS c)
-    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable)) in
-  try walk t; 0 with Occurs -> 1 | Exit -> 2
+  match occ_walk v t 2_000 with
+  | _ -> 0
+  | exception Occ_found  -> 1
+  | exception Occ_budget -> 2
 
 (* bind an unbound plain var to a term that may contain variables;
    if it might occur in it (and the occurs_check flag cares) -> slow path *)
@@ -166,6 +161,23 @@ let bind_checked (alt:pl_alt) (v:is_PlainVar) (t:plTerm) : Status.t =
   if   !plFlag__occurs_check = OC_Skip || occurs_quick (v :> plTerm) t = 0
   then (bind_plain alt v t; Ok)
   else Slow
+
+(* the same check, split by the head compiler: v gets a term built from new
+   variables (cannot hold v), constants and the values o of old variables;
+   v occurs in it iff it occurs in one of the o's.  An atomic or unbound o
+   is decided inline. *)
+let[@inline] oc_skip () = !plFlag__occurs_check = OC_Skip
+let[@inline] not_in (v:is_PlainVar) (o:plTerm) : bool =
+  let o = pl_deref o in
+  if o == (v :> plTerm) then false else
+  match o with
+  | #is_compound -> occurs_quick (v :> plTerm) o = 0
+  | _            -> true
+
+(* the same without a walk: true only if o is atomic or another unbound var *)
+let[@inline] not_in_flat (v:is_PlainVar) (o:plTerm) : bool =
+  let o = pl_deref o in
+  o != (v :> plTerm) && (match o with #is_compound -> false | _ -> true)
 
 let[@inline] var_id (`V id : is_PlainVar) = unsafe__int_of_obj id
 
@@ -231,6 +243,17 @@ let unify_sync (alt:pl_alt) (a:plTerm) (b:plTerm) : Status.t =
        args 0
     | _ -> if plIdenticalTo a b then Ok else Fail in
   u a b
+
+(* a repeated head variable's value o against argument e of the call; fresh:
+   e was handed over as a fresh singleton of the caller (an unbound plain
+   variable referenced by nothing else), so binding it to o needs no occurs
+   check.  Anything else (o a variable, e not plain): unify_sync. *)
+let unify_fresh (alt:pl_alt) (o:plTerm) (e:plTerm) (fresh:bool) : Status.t =
+  if fresh then
+    match pl_deref e, pl_deref o with
+    | (`V _ as x), (#is_compound as c) -> bind_plain alt x (c :> plTerm); Ok
+    | _ -> unify_sync alt o e
+  else unify_sync alt o e
 
 (* head argument against a constant: an atomic one (identity), or a ground
    compound one (unification) *)
@@ -657,6 +680,10 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable skip  : (Obj.t * ((int array * int) list)) list;
              mutable calls : (Obj.t * (pl_module * string * int * (int * int) list)) list;
              mutable needs_mask : bool;               (* body binds fm (entry mask) *)
+             (* head arguments a<i> whose binding to a built compound may skip
+                the occurs check when the caller hands argument i over as a
+                fresh singleton: (name, (use cell, i)) *)
+             mutable head_fresh : (string * (string * int)) list;
              mutable dvars : int list;                (* let-bound (direct) variables *)
              (* branches (then/else, disjuncts) and the variables created at
                 their start: those occurring only inside them *)
@@ -1370,7 +1397,11 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
     let i = vid p in
-    if Stdlib.Hashtbl.mem bound i then Step (Printf.sprintf "Jit.unify_sync alt %s %s" (vname i) e, [])
+    if Stdlib.Hashtbl.mem bound i then
+      match Stdlib.List.assoc_opt e g.head_fresh with
+      | Some (u, j) ->       (* e: handed over fresh -- no occurs check *)
+         Step (Printf.sprintf "Jit.unify_fresh alt %s %s (Jit.entry_mask ctx %s land %d <> 0)" (vname i) e u (1 lsl j), [])
+      | None -> Step (Printf.sprintf "Jit.unify_sync alt %s %s" (vname i) e, [])
     else (Stdlib.Hashtbl.replace bound i (); Alias i)
   end else match p with
   | `Nil _ ->
@@ -1442,7 +1473,18 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let fresh_vs = fresh_vars news in
      let term = build g vname p in
      let construct =
-       if olds then Printf.sprintf "%s%s" fresh_vs (ret (Printf.sprintf "Jit.bind_checked alt v %s" term) news)
+       if olds then
+         let os = Stdlib.List.filter (fun i -> Stdlib.Hashtbl.mem before i) (Stdlib.List.rev (term_vars [] p)) in
+         let test = Stdlib.String.concat " && " (Stdlib.List.map (fun i -> Printf.sprintf "Jit.not_in v %s" (vname i)) os) in
+         (* v is argument i of the call, handed over as a fresh singleton:
+            nothing else references it, so it cannot occur in the olds *)
+         let test = match Stdlib.List.assoc_opt e g.head_fresh with
+           | Some (u, i) ->
+              let quick = Stdlib.String.concat " && " (Stdlib.List.map (fun i -> Printf.sprintf "Jit.not_in_flat v %s" (vname i)) os) in
+              Printf.sprintf "(%s) || Jit.entry_mask ctx %s land %d <> 0 || %s" quick u (1 lsl i) test
+           | None -> test in
+         Printf.sprintf "%s%s" fresh_vs
+           (ret (Printf.sprintf "(if Jit.oc_skip () || (%s) then (Jit.bind_plain alt v %s; Ok) else Slow)" test term) news)
        else Printf.sprintf "%sJit.bind_plain alt v %s; %s" fresh_vs term (ret "Ok" news) in
      let other = match fn with
        | None -> Printf.sprintf "| `AV _ | `Mut _ -> %s\n%s  | _ -> %s" (ret_nils "Slow" k) ind (ret_nils "Fail" k)
@@ -2150,6 +2192,22 @@ let rec icode_has_mutable = function
      icode_has_mutable x || icode_has_mutable y || icode_has_mutable z
   | I_True | I_False | I_Cut -> false
 
+(* the head arguments whose fast path can use a fresh hand-over (see
+   head_fresh): a compound or a variable that shares variables with an
+   earlier argument -- the var branch then binds the caller's argument to a
+   term built from old values (an occurs check, unless handed over fresh) *)
+let head_fresh_bits (head:plTerm array) : int =
+  let seen = Stdlib.Hashtbl.create 8 in
+  let bits = ref 0 in
+  Stdlib.Array.iteri (fun i a ->
+      let vs = term_vars [] a in
+      (match pl_deref a with
+       | #is_CONS | #is_compound | #is_var when i < 20 && Stdlib.List.exists (Stdlib.Hashtbl.mem seen) vs ->
+          bits := !bits lor (1 lsl i)
+       | _ -> ());
+      Stdlib.List.iter (fun v -> Stdlib.Hashtbl.replace seen v ()) vs) head;
+  !bits
+
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   if Stdlib.Array.exists term_has_mutable head || icode_has_mutable icode
   then reject "a clause contains a mutable term (asserted)";
@@ -2185,6 +2243,16 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
         Stdlib.List.fold_left (fun acc (j,r) -> if r <> 0 && u land fresh_bits land (1 lsl j) <> 0 then acc lor r else acc) acc fa)
       direct cl in
   (if use_bits <> 0 then let r = fresh_use_ref m_name f_name a_n in r := !r lor use_bits);
+  (* head arguments that are compounds with variables of earlier arguments:
+     their var branch binds a built term with an occurs check, which a fresh
+     hand-over of that argument makes unnecessary *)
+  let head_bits = head_fresh_bits head in
+  (if head_bits <> 0 then let r = fresh_use_ref m_name f_name a_n in r := !r lor head_bits);
+  g.head_fresh <-
+    (if head_bits = 0 then [] else
+       let u = use_var g m_name f_name a_n in
+       Stdlib.List.filter_map (fun i -> if head_bits land (1 lsl i) <> 0 then Some (Printf.sprintf "a%d" i, (u, i)) else None)
+         (Stdlib.List.init (Stdlib.Array.length head) Fun.id));
   g.needs_mask <- use_bits <> 0;
   let fm_def = if g.needs_mask
                then Printf.sprintf "let fm = Jit.entry_mask ctx %s in " (use_var g m_name f_name a_n) else "" in
@@ -2941,6 +3009,11 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
                   with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected;
                                      Stdlib.Hashtbl.replace rejections (sm.name, f, a) why; None) want in
   let preds = Stdlib.List.mapi (fun i p -> { p with p_fn = Printf.sprintf "p%d" i }) preds in
+  (* the head use bits of all predicates first: a caller generated before
+     its callee then hands over to it, too *)
+  Stdlib.List.iter (fun p ->
+      let b = Stdlib.List.fold_left (fun acc (head, _) -> acc lor head_fresh_bits head) 0 p.p_clauses in
+      if b <> 0 then let r = fresh_use_ref p.p_sm.name p.p_f p.p_a in r := !r lor b) preds;
   lap "eligible";
   (* generate; a predicate that cannot be generated is dropped from the batch
      and the batch is regenerated (others may have called it directly) *)
@@ -2953,7 +3026,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
+              skip = []; calls = []; needs_mask = false; head_fresh = []; dvars = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
