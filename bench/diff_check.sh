@@ -62,7 +62,9 @@ build_src() { # nm srcfile -> $TMP/nm.pl with portability prelude, ensure_loaded
   if grep -qE "\b($LP)\(" "$2" && ! grep -qE "^($LPDEF)\(" "$2"; then
     printf '%s\n' ":- use_module(library(lists))." >> "$o"
   fi
-  sed '/:-[[:space:]]*ensure_loaded(/d' "$2" >> "$o"
+  # ':- dynamic p/3.': dynamic is no prefix operator in Scryer -> ':- dynamic((p/3)).'
+  sed -e '/:-[[:space:]]*ensure_loaded(/d' \
+      -e 's/^:-[[:space:]]*dynamic[[:space:]][[:space:]]*\(.*[^[:space:]]\)[[:space:]]*\.[[:space:]]*$/:- dynamic((\1))./' "$2" >> "$o"
 }
 
 run_engine() { # eng nm ; echoes kind on fd1 via files

@@ -14,14 +14,14 @@
 #
 # Usage:  sh bench/bench_time.sh [name ...]
 #         SCALE=0.2 sh bench/bench_time.sh      # 1/5th of the main.pl counts
-#         REPS=5 TIMEOUT=120 sh bench/bench_time.sh
+#         REPS=5 TIMEOUT=300 sh bench/bench_time.sh
 #         ENGINES="mi mijit" sh bench/bench_time.sh   # only these (default: all)
 set -u
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(dirname -- "$HERE")
 MI="${MI_PL:-$ROOT/MI_Pl.opt}"
 DRV="$HERE/diff_driver.pl"
-TO="${TIMEOUT:-120}"; REPS="${REPS:-3}"; SCALE="${SCALE:-1}"
+TO="${TIMEOUT:-300}"; REPS="${REPS:-3}"; SCALE="${SCALE:-1}"
 [ -x "$MI" ] || { echo "bench_time: MI binary '$MI' not found -- run 'make'" >&2; exit 2; }
 have_swi=0;    command -v swipl         >/dev/null 2>&1 && have_swi=1
 have_scryer=0; command -v scryer-prolog >/dev/null 2>&1 && have_scryer=1
@@ -37,7 +37,9 @@ build_src() { o="$TMP/$1.pl"; : > "$o"
     printf '%s\n' ":- ( catch(name(1,_),_,fail) -> true ; assertz((name(Xx,Cs):-(number(Xx)->number_codes(Xx,Cs);atom(Xx)->atom_codes(Xx,Cs);catch(number_codes(Xx,Cs),_,fail)->true;atom_codes(Xx,Cs)))) )." >> "$o"
   grep -qE "\b($LP)\(" "$2" && ! grep -qE "^($LPDEF)\(" "$2" && \
     printf '%s\n' ":- use_module(library(lists))." >> "$o"
-  sed '/:-[[:space:]]*ensure_loaded(/d' "$2" >> "$o"; }
+  # ':- dynamic p/3.': dynamic is no prefix operator in Scryer -> ':- dynamic((p/3)).'
+  sed -e '/:-[[:space:]]*ensure_loaded(/d' \
+      -e 's/^:-[[:space:]]*dynamic[[:space:]][[:space:]]*\(.*[^[:space:]]\)[[:space:]]*\.[[:space:]]*$/:- dynamic((\1))./' "$2" >> "$o"; }
 
 # wall seconds for one invocation, or 9999 on timeout/error -- a run that
 # does not print the driver's DONE failed (an error exits fast: not a time)
