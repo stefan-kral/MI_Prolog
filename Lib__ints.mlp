@@ -134,6 +134,28 @@ STH FASTER THAN IN01XS??
            else Z.testbit v n;;
 
 
+  (* z_succ(?Z0, ?Z): Z = Z0 + 1, z_pred(?Z1, ?Z): Z = Z1 - 1 -- succ/2 for
+     all integers (clpz: domain bounds can be negative).  One argument
+     must be bound; a bound one must be an integer. *)
+  let fn__z_succ_2_io ~me z0 (_:pl_context) (_:pl_alt) : plTerm = plIntTerm_of_z (Z.succ (pl_get_Z ~me z0))
+  let fn__z_succ_2_oi ~me z  (_:pl_context) (_:pl_alt) : plTerm = plIntTerm_of_z (Z.pred (pl_get_Z ~me z))
+  let fn__z_pred_2_io = fn__z_succ_2_oi
+  let fn__z_pred_2_oi = fn__z_succ_2_io
+
+  let aux__z_step ~me ~(fwd:plTerm -> plTerm) ~(bwd:plTerm -> plTerm) x y ctx alt =
+    match pl_deref_integer ~me x with
+    | `Int _  -> (match pl_deref_integer ~me y with   (* a bound Y is checked, too *)
+                  | `Int _ as y -> Z.equal (pl_get_Z ~me (fwd x)) (pl_get_Z ~me (y :> plTerm))
+                  | #is_var as v -> pl_unify (v :> plTerm) (fwd x) ctx alt)
+    | #is_var as v -> pl_unify (v :> plTerm) (bwd y) ctx alt
+
+  SemidetPred_2(z_succ,z0,z)
+    aux__z_step ~me ~fwd:(fun x -> fn__z_succ_2_io ~me x ctx alt)
+                    ~bwd:(fun y -> fn__z_succ_2_oi ~me y ctx alt) z0 z ctx alt;;
+  SemidetPred_2(z_pred,z1,z)
+    aux__z_step ~me ~fwd:(fun x -> fn__z_pred_2_io ~me x ctx alt)
+                    ~bwd:(fun y -> fn__z_pred_2_oi ~me y ctx alt) z1 z ctx alt;;
+
   NondetPred_1(byte,x) (* also is_byte/1 *)
     match pl_deref_integer x ~me with
     | `Int z  -> alt |> plSucceedIf (z_fits_byte z) cc

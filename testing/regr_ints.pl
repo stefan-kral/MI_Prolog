@@ -54,3 +54,22 @@ rmi_dbl(X, N) :- X1 is X+X, N1 is N+1, rmi_dbl(X1, N1).
    catch(_ is -X-X, error(resource_error(memory), max_integer_size), true),
    C is X - 1 + X, C >> 1023 =:= 1, C mod 2 =:= 1,
    set_prolog_flag(max_integer_size, S).
+
+% z_succ/2, z_pred/2: succ/2 on all integers, both directions; functional
+% forms z_succ(+,-), z_succ(-,+), z_pred(+,-), z_pred(-,+) (jitted below)
+zs_up(X, R)   :- z_succ(X, Y), R = Y.
+zs_down(Y, R) :- z_succ(X, Y), R = X.
+zp_down(X, R) :- z_pred(X, Y), R = Y.
+zp_up(Y, R)   :- z_pred(X, Y), R = X.
+zs_all :-
+    z_succ(-1, A), A == 0, z_succ(B, -5), B == -6,
+    z_pred(0, C), C == -1, z_pred(D, -5), D == -4,
+    z_succ(3, 4), \+ z_succ(3, 5), z_pred(4, 3),
+    E is -(2^100), z_succ(E, F), F =:= E + 1,
+    catch((z_succ(_, _), fail), error(instantiation_error, _), true),
+    catch((z_succ(a, _), fail), error(type_error(integer, a), _), true),
+    catch((z_pred(_, 1.0), fail), error(type_error(integer, 1.0), _), true),
+    zs_up(-8, G), G == -7, zs_down(-8, H), H == -9,
+    zp_down(-8, I), I == -9, zp_up(-8, J), J == -7.
+:- zs_all.
+:- jit_all, zs_all.
