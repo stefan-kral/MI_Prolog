@@ -269,7 +269,7 @@ let[@inline] match_ground (alt:pl_alt) (e:plTerm) (c:plTerm) : Status.t =
 (* build [X|Xs] as the engine's body compiler does (compile_copyterm):
    compact `List when the tail is [] or itself a compact list -- the list
    built-ins (append/3, ...) are fastest on that representation *)
-let cons (x:plTerm) (xs:plTerm) : plTerm =
+let[@inline] cons (x:plTerm) (xs:plTerm) : plTerm =
   match xs with
   | `Nil _      -> `List (x, [])
   | `List(y,ys) -> `List (x, y :: ys)
@@ -326,7 +326,10 @@ let[@inline never] op1_leaf (o : me:plTerm -> is_number -> is_number) (me:plTerm
 let cons_chain (xs : plTerm list) (t : plTerm) : plTerm =
   Stdlib.List.fold_right (fun x acc -> (`Cons (x, acc) : plTerm)) xs t
 
-let int_of (t:plTerm) : Z.t = match pl_deref t with `Int z -> z | _ -> raise Not_int
+let[@inline] int_of (t:plTerm) : Z.t =
+  match t with
+  | `Int z -> z                       (* bound already: no call *)
+  | _ -> (match pl_deref t with `Int z -> z | _ -> raise Not_int)
 
 (* integer arithmetic on Z.t with the small case inline: the engine's
    z_lt, z_add, ... (MI_Pl.mlp), for the generated code *)
@@ -2014,24 +2017,23 @@ and call g ~var ~tail sm (c:is_callable) k =
                           | None -> out_of_line n) in
          Printf.sprintf "%s(let %s = %s in\n      %s alt)" c (var v) value k
       | _ ->
-     with_k g k (fun k ->
-         let go = if tail then k ^ " alt" else then_flushed k in
-         let compiled =
-           Printf.sprintf "(let n = %s in if pl_unify %s (n :> plTerm) ctx alt then %s else plFail alt)"
-             (nexpr g var "Jit.me_is" args.(1)) lhs go in
-         let z = zexpr g var args.(1) in
-         let c = note (kind2 "inline_is" (if z = None then "general" else "int_fast_path") "unified") "" in
-         match z with
-         | None   -> c ^ compiled
-         | Some z ->
-            (* the general case out of line: keeps the hot function small *)
-            Printf.sprintf "%s(match %s with\n\
-                            \ | z -> if pl_unify %s (plIntTerm_of_z z) ctx alt then %s else plFail alt\n\
-                            \ | exception Jit.Not_int -> %s)" c z lhs go
-              (match cold_expr g var "Jit.me_is" args.(1) with
-               | Some e -> Printf.sprintf "(let n = %s in if pl_unify %s (n :> plTerm) ctx alt then %s else plFail alt)"
-                             e lhs go
-               | None -> out_of_line compiled)))
+     (* X bound or a head variable: the value first, then ONE unification
+        and one continuation (no closure of the rest: k is not needed in
+        two branches) *)
+     let n = Printf.sprintf "((%s) :> plTerm)" (nexpr g var "Jit.me_is" args.(1)) in
+     let z = zexpr g var args.(1) in
+     let c = note (kind2 "inline_is" (if z = None then "general" else "int_fast_path") "unified") "" in
+     let value = match z with
+       | None   -> n
+       | Some z -> Printf.sprintf "(match %s with\n\
+                                   \ | z -> plIntTerm_of_z z\n\
+                                   \ | exception Jit.Not_int -> %s)" z
+                     (match cold_expr g var "Jit.me_is" args.(1) with
+                      | Some c -> Printf.sprintf "((%s) :> plTerm)" c
+                      | None -> out_of_line n) in
+     let unify go = Printf.sprintf "%s(let n = %s in if pl_unify %s n ctx alt then %s else plFail alt)"
+                      c value lhs go in
+     if tail then unify (k ^ " alt") else with_flushed g k unify)
   | _ when (match plan with Some { fp_form = Some _; _ } -> semidet | _ -> false) ->
      (* a functional form: the outputs let-bound (first occurrences) or
         unified with the results; no variable, no binding, no array *)
