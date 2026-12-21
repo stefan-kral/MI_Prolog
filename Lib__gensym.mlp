@@ -34,6 +34,10 @@ module Lib__gensym : sig
     | None   -> false
     | Some b -> StringHashtbl.replace counters b 0; true;;
 
+  (*  reset_gensym/0  ______________________________________________  *)
+  DetPred_0(reset_gensym) SIDE_EFFECT(global_variable)
+    StringHashtbl.reset counters;;
+  
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__gensym.preds.mlh"
 end;;

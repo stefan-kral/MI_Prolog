@@ -39,4 +39,7 @@ fi
 #     garbles; suppress it here (a plain TTY run via the fallback above keeps it).
 exec rlwrap -A -a -e '' -b "(){}[],;|!'\"%" \
   -f "$DIR/.rlwrap_completions" ${FILTER:+-z "$FILTER"} \
-  "$MI" -no-animation "$@"
+  "$MI" "$@"
+
+# # [skral] animation wasn't working with rlwrap... not anymore, or so it seems...
+#  "$MI" -no-animation "$@"

@@ -13854,23 +13854,17 @@ let mi_signal_handler__sigprof _ =
   print_string clock_chars.(let n = Array.length clock_chars in
                             let t = float_of_int n *. f_diff in
                               (int_of_float t) mod n);
-
-  let l = ref 1 in                               (* "l" is for length *)
-  if  i_diff > 0 then begin
-      print_char (incr l; ' ');
-      ignore ([86400,'d'; 3600,'h'; 60,'m'; 1,'s']
-              |> List.fold_left ~init:i_diff
-                   ~f:(fun s (n,t) ->
-                     if s < n then s
-                     else (let x = string_of_int (s / n) in
-                           print_string (l := !l + String.length x; x);
-                           print_char   (incr l; t);
-                           s mod n)))
-    end;
-
+  if   i_diff > 0
+  then (print_char ' ';
+        ignore ([86400,'d'; 3600,'h'; 60,'m'; 1,'s']
+                |> List.fold_left ~init:i_diff
+                     ~f:(fun s (n,t) ->
+                       if s < n then s
+                       else (print_int  (s/n);
+                             print_char t;
+                             s mod n))));
   flush_all ();
-  print_string (String.make !l '\b');;
-
+  print_string "\r\027[K";;
 
 (*  setup UNIX signal handlers  ***************************************)
 #define X(id)                                                          \

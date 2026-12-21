@@ -2,3 +2,4 @@
    Expanded into Lib__gensym's signature and its registration. *)
 SEMIDET(gensym,2)
 SEMIDET(reset_gensym,1)
+DET(reset_gensym,0)
