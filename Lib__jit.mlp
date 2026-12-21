@@ -1702,9 +1702,9 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
       | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
       | Some (c, true) ->                         (* \+ undoes its bindings *)
          let m = fresh g "tm" in
-         Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in \
-                               alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id; \
-                               let r = %s in pl_undo_to3 alt.eng %s_t %s_l %s_a; not r)" m m m c m m m, false)
+         Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar \
+                               and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng; \
+                               let r = %s in pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; not r)" m m m m m c m m m m m, false)
       | None -> None)
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
@@ -1733,7 +1733,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   match i with
   | I_True  -> Printf.sprintf "%s alt" k
   | I_False -> "plFail alt"
-  | I_Cut   -> Printf.sprintf "(let cp = %s in if cp == alt then %s alt \
+  | I_Cut   -> Printf.sprintf "(let cp = %s in commit_to cp; if cp == alt then %s alt \
                                else raise (CutTo (cp.depth, %s, cp)))" cut k k
   | I_And(x,y) ->
      body g ~var ~cut ~tail:false x
@@ -1806,10 +1806,10 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
       else
         let m = fresh g "tm" in
         (* the trail mark in three locals, no record (see pl_undo_to3) *)
-        Printf.sprintf "%s(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar in\n\
-                        \   alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;\n\
-                        \   if %s then (alt.eng.e_only_trail_lt <- %s_l; %s)\n\
-                        \   else (pl_undo_to3 alt.eng %s_t %s_l %s_a; %s))" note m m m c m yb m m m zb)
+        Printf.sprintf "%s(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar\n\
+                        \   and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng;\n\
+                        \   if %s then (pl_commit3 alt.eng %s_l %s_f %s_g; %s)\n\
+                        \   else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" note m m m m m c m m m yb m m m m m zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in

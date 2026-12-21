@@ -45,7 +45,7 @@ module Lib__engines : sig
   let alt_for (eng : pl_engine) : pl_alt =
     let tr = eng.e_tr_top and nv = eng.e_next_var_id in
     let rec a = { eng = eng; depth = -1; top_of_trail = tr; next_var_id = nv;
-                  cont = to_unit; alt = a } in
+                  tr_n = eng.e_tr_n; cont = to_unit; alt = a } in
     a
 
   (* a copy of t whose variables are new variables of engine eng *)

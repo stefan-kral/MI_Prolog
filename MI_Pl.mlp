@@ -880,6 +880,7 @@ and pl_alt = { mutable alt            : pl_alt;
                mutable depth          : int;
                mutable top_of_trail   : pl_trail;
                mutable next_var_id    : int;
+               mutable tr_n           : int;         (* e_tr_n when pushed (commit_to) *)
                mutable cont           : pl_cont; }
 and pl_cont = pl_alt -> unit
 (* The state of one Prolog engine that the hot paths read (formerly global
@@ -913,6 +914,16 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                      every block counts as old *)
                   mutable e_young_lo          : int;
                   mutable e_young_hi          : int;
+                  (* commit_to: trail entries pushed so far; the horizon of
+                     the innermost trail mark (0: none -- a mark needs every
+                     entry above it, and the horizon must not go below it);
+                     the last choicepoint committed to and its trimming state *)
+                  mutable e_tr_n              : int;
+                  mutable e_trail_floor       : int;
+                  mutable e_floor_tr          : pl_trail;
+                  mutable e_trim_cp           : Obj.t;
+                  mutable e_trim_base         : int;
+                  mutable e_trim_kept         : int;
                   (* set by another domain to stop this engine: checked
                      at the call port (stop_engine sets e_limits_active) *)
                   e_stop                      : bool Atomic.t; }
@@ -1072,9 +1083,17 @@ exception CutTo of int * pl_cont * pl_alt
 (* Run a CPS computation `cc alt', transparently resuming it when a cut inside
    it throws CutTo (which carries the continuation and choice-point to resume
    from).  Replaces the hand-rolled `let rec innerloop ...' at several sites. *)
-let rec run_handling_cut cc alt =
+let rec run_handling_cut_ cc alt =
   try cc alt
-  with CutTo(_depth, cc, cp) -> run_handling_cut cc cp
+  with CutTo(_depth, cc, cp) -> run_handling_cut_ cc cp
+(* a barrier (see commit_to) at alt while it runs *)
+let run_handling_cut cc (alt:pl_alt) =
+  let eng = alt.eng in
+  let fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+  if alt.next_var_id >= fl then begin eng.e_trail_floor <- alt.next_var_id; eng.e_floor_tr <- alt.top_of_trail end;
+  match run_handling_cut_ cc alt with
+  | () -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft
+  | exception e -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft; raise e
 
 
 let dummy__compile_1 _ _ _ _ = failwith "dummy__compile_1";;
@@ -1280,6 +1299,7 @@ let new_engine () : pl_engine =
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
     e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0;
+    e_tr_n = 0; e_trail_floor = 0; e_floor_tr = TNil; e_trim_cp = Obj.repr 0; e_trim_base = 0; e_trim_kept = 0;
     e_stop = Atomic.make false }
 
 (* the engine of the main domain, and the engine of the running domain.
@@ -1851,16 +1871,19 @@ let [@inline always] backtrack_to (eng:pl_engine) target =
 
 let [@inline always] entrail (eng:pl_engine) (el : unit -> unit) =
   INCR_N_TRAILED;
+  eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TFun(el, eng.e_tr_top));;
 
 (* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
 let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
   INCR_N_TRAILED;
+  eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TMut(m, t, alt, dat, eng.e_tr_top));;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
   INCR_N_TRAILED;
+  eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TVar(v, id, eng.e_tr_top));;
 
 let [@inline always] plFail0 alt =
@@ -1912,6 +1935,7 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
                 a_mods     = mods_of_atts atts } in
   (* restored on backtracking through the trail (choicepoints do not save
      it: attributed variables are made far less often than choicepoints) *)
+  alt.eng.e_tr_n <- alt.eng.e_tr_n + 1;
   set_tr_top alt.eng (TAtt(alt.eng.e_last_attvar, alt.eng.e_tr_top));
   alt.eng.e_last_attvar <- Some a;
   a
@@ -2142,7 +2166,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
    copy, so its first update_mutable/2 always trails the old value *)
 let mutable_copy_alt : pl_alt =
   let rec a = { alt = a; eng = (THE_ENGINE); depth = -2; top_of_trail = TNil;
-                next_var_id = 0; cont = (fun _ -> ()) } in a
+                next_var_id = 0; tr_n = 0; cont = (fun _ -> ()) } in a
 
 (* a new mutable term with value dat (an independent copy of a mutable) *)
 let pl_new_mutable_copy (eng:pl_engine) (dat:plTerm) : plTerm =
@@ -3265,12 +3289,14 @@ let plOverwriteAlt ~dst ~src =
   dst.depth          <- src.depth;
   dst.top_of_trail   <- src.top_of_trail;
   dst.next_var_id    <- src.next_var_id;
+  dst.tr_n           <- src.tr_n;
   dst.cont           <- src.cont;
   dst.alt            <- src.alt;;
 
 #define X(x)   let alt = { eng = alt.eng; depth = alt.depth + 1;  \
                            top_of_trail   = alt.eng.e_tr_top;   \
                            next_var_id    = alt.eng.e_next_var_id;   \
+                           tr_n           = alt.eng.e_tr_n;   \
                            cont           = x;              \
                            alt            = alt; } in
 
@@ -3282,6 +3308,7 @@ let [@inline always] plPushAlt cc alt =
     depth          = alt.depth + 1;
     top_of_trail   = alt.eng.e_tr_top;
     next_var_id    = next_var_id;
+    tr_n           = alt.eng.e_tr_n;
     cont           = cc;
     alt            = alt; };;
 
@@ -3296,6 +3323,69 @@ let [@inline always] plPushAlt4 cc1 cc2 cc3 cc4 alt = INCR_N_CHOICEPOINTS;
 
 let [@inline always] plLoopAlt cc alt = alt |> plPushAlt cc |> plSetRecAlt;;
 
+(* ===== barriers (e_trail_floor, e_floor_tr): a frame that will undo to
+   a trail position of its own -- a trail mark, catch/3 (its goal), a hook
+   or cleanup run by run_handling_cut -- sets them (and restores the outer
+   ones when done): a commit inside (also one that cuts through the frame)
+   neither lowers the horizon below the barrier's nor drops or rebuilds
+   trail entries at or below its position. *)
+let [@inline always] barrier_set (eng:pl_engine) (tr:pl_trail) (lt:int) =
+  eng.e_trail_floor <- lt; eng.e_floor_tr <- tr
+
+(* ===== commit_to cp: cp is the newest choicepoint again (a cut, the
+   commit of ->, \+, once/1).  Without this the trail horizon stayed where
+   the pruned choicepoints had put it, and the trail kept their entries:
+   a deterministic loop that commits (no backtracking) grew without bound.
+   1. the horizon goes down to cp's (not below the innermost trail mark's);
+   2. no trail mark active: the entries above cp.top_of_trail for variables
+      newer than cp are dropped (backtracking to cp will not need them);
+      of the TAtt entries there only the oldest is needed (it restores
+      e_last_attvar as of cp); TFun and TMut entries stay.  Only once at
+      least 256 entries were pushed above cp, and again when the segment
+      has grown past twice what the last trimming kept: amortized O(1)
+      per entry.  ===== *)
+let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
+  let stop0 = cp.top_of_trail and fl = eng.e_floor_tr in
+  let has_floor = eng.e_trail_floor > 0 in
+  (* the segment, newest first, down to cp's position or the barrier's,
+     whichever comes first; None: neither is below (do nothing) *)
+  let stop = ref stop0 in
+  let rec walk t acc n_att =
+    if t == stop0 || (has_floor && t == fl) then (stop := t; Some (acc, n_att))
+    else match t with
+         | TNil -> None
+         | TVar(_, _, r) | TFun(_, r) | TMut(_, _, _, _, r) -> walk r (t :: acc) n_att
+         | TAtt(_, r) -> walk r (t :: acc) (n_att + 1) in
+  match walk eng.e_tr_top [] 0 with
+  | None -> ()
+  | Some (oldest_first, n_att) ->
+     (* rebuild on stop, oldest first, without the entries not needed *)
+     let kept = ref 0 and seen_att = ref false in
+     let top = Stdlib.List.fold_left (fun r t ->
+         match t with
+         | TVar(v, id, _) -> if id >= lt then r else (incr kept; TVar(v, id, r))
+         | TAtt(a, _)     -> if !seen_att then r else (seen_att := true; incr kept; TAtt(a, r))
+         | TFun(f, _)     -> incr kept; TFun(f, r)
+         | TMut(m, t0, al, d, _) -> incr kept; TMut(m, t0, al, d, r)
+         | TNil           -> r) !stop oldest_first in
+     ignore n_att;
+     set_tr_top eng top;
+     eng.e_trim_cp   <- Obj.repr cp;
+     eng.e_trim_base <- eng.e_tr_n - !kept;
+     eng.e_trim_kept <- !kept
+
+let commit_trim_min = 256
+let [@inline always] commit_to (cp:pl_alt) =
+  let eng = cp.eng in
+  let lt = cp.next_var_id in
+  let lt = if lt > eng.e_trail_floor then lt else eng.e_trail_floor in
+  if eng.e_only_trail_lt > lt then eng.e_only_trail_lt <- lt;
+  if eng.e_tr_n - cp.tr_n >= commit_trim_min && eng.e_tr_top != cp.top_of_trail then begin
+    let (base, kept) = if eng.e_trim_cp == Obj.repr cp then (eng.e_trim_base, eng.e_trim_kept)
+                       else (cp.tr_n, 0) in
+    if eng.e_tr_n - base >= commit_trim_min + 2 * kept then commit_trim eng cp lt
+  end
+
 #undef X
 
 
@@ -3303,6 +3393,7 @@ let make_alt000 () = let rec alt000 = { eng          = (THE_ENGINE);
                                         depth        = -1;
                                         top_of_trail = (THE_ENGINE).e_tr_top;
                                         next_var_id  = (THE_ENGINE).e_next_var_id;
+                                        tr_n         = (THE_ENGINE).e_tr_n;
 		                        cont         = to_unit;
 	                                alt          = alt000; } in
                      alt000;;
@@ -3487,6 +3578,7 @@ let scc_sentinel_alive (sentinel:pl_alt) (alt:pl_alt) =
   walk alt
 
 let scc_prune (alt:pl_alt) =
+  commit_to alt;
   match alt.eng.e_scc_pending with
   | []     -> ()
   | frames ->
@@ -3643,6 +3735,7 @@ let prepare_icode_for_execution =
     | I_True           -> fun _   cc alt -> cc alt
     | I_False          -> fun _   _  alt -> plFail alt
     | I_Cut            -> fun ctx cc alt -> let cp = ctx.cut_parent in
+                                            commit_to cp;
                                             raise (CutTo(cp.depth,cc,cp))
     | I_And(x,I_False) -> let x = loop ~me x in fun ctx cc alt -> x ctx plFail alt
     | I_Or (x,I_True ) -> let x = loop ~me x in fun ctx cc alt -> alt
@@ -6494,30 +6587,47 @@ let maybe_do_occurs_check (eng:pl_engine) ~occ_chk p q =
    ALL bindings from now on are trailed (also of variables newer than the
    last choicepoint -- those are not trailed otherwise).  Commit only if no
    choicepoint pushed since the mark is still alive. *)
+(* the mark is also the floor of commit_to (e_trail_floor): a commit inside
+   (a hook, a cut in a semidet goal) neither lowers the horizon below the
+   mark nor drops trail entries *)
 type pl_trail_mark = { tm_trail       : pl_trail;
                        tm_only_lt     : int;
+                       tm_floor       : int;
+                       tm_floor_tr    : pl_trail;
                        tm_last_attvar : is_AttVar option; }
 
 let [@inline always] pl_trail_mark (eng:pl_engine) =
-  let m = { tm_trail = eng.e_tr_top; tm_only_lt = eng.e_only_trail_lt; tm_last_attvar = eng.e_last_attvar } in
+  let m = { tm_trail = eng.e_tr_top; tm_only_lt = eng.e_only_trail_lt; tm_floor = eng.e_trail_floor;
+            tm_floor_tr = eng.e_floor_tr; tm_last_attvar = eng.e_last_attvar } in
   eng.e_only_trail_lt <- eng.e_next_var_id;
+  barrier_set eng eng.e_tr_top eng.e_next_var_id;
   m
 
 let [@inline always] pl_undo_to (eng:pl_engine) m =
   backtrack_to eng m.tm_trail;
   if eng.e_last_attvar != m.tm_last_attvar then eng.e_last_attvar <- m.tm_last_attvar;
-  eng.e_only_trail_lt <- m.tm_only_lt
+  eng.e_only_trail_lt <- m.tm_only_lt;
+  barrier_set eng m.tm_floor_tr m.tm_floor
 
 let [@inline always] pl_trail_commit (eng:pl_engine) m =
-  eng.e_only_trail_lt <- m.tm_only_lt
+  eng.e_only_trail_lt <- m.tm_only_lt;
+  barrier_set eng m.tm_floor_tr m.tm_floor
 
-(* the same without the record, for jitted code: the mark is kept in three
+(* the same without the record, for jitted code: the mark is kept in
    locals,  let t = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
-   in eng.e_only_trail_lt <- eng.e_next_var_id;  commit: eng.e_only_trail_lt <- lt;  undo: *)
-let [@inline always] pl_undo_to3 (eng:pl_engine) t lt la =
+   and fl = eng.e_trail_floor and ft = eng.e_floor_tr in pl_mark_horizon eng;
+   commit: pl_commit3 eng lt fl ft;  undo: pl_undo_to3 eng t lt la fl ft *)
+let [@inline always] pl_mark_horizon (eng:pl_engine) =
+  eng.e_only_trail_lt <- eng.e_next_var_id;
+  barrier_set eng eng.e_tr_top eng.e_next_var_id
+let [@inline always] pl_commit3 (eng:pl_engine) lt fl ft =
+  eng.e_only_trail_lt <- lt;
+  barrier_set eng ft fl
+let [@inline always] pl_undo_to3 (eng:pl_engine) t lt la fl ft =
   backtrack_to eng t;
   if eng.e_last_attvar != la then eng.e_last_attvar <- la;
-  eng.e_only_trail_lt <- lt
+  eng.e_only_trail_lt <- lt;
+  barrier_set eng ft fl
 
 let [@inline always] pl_bind_PlainVar_with_atomic (eng:pl_engine) (p:is_PlainVar) (q:is_atomic) =
   let `V id = p in
@@ -7026,6 +7136,7 @@ let plUnifiable (eng:pl_engine) x y =
                   depth          = 0;
                   top_of_trail   = eng.e_tr_top;
     	          next_var_id    = eng.e_next_var_id;
+                  tr_n           = eng.e_tr_n;
 	          cont           = to_unit;
  		  alt            = alt; } in
   let alt = alt |> plPushAlt to_unit in
@@ -8041,6 +8152,14 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   let alt0 = alt in
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Failure) in          (* avoid runtime stack leak *)
 
+  (* a barrier (see commit_to) while `goal' runs: an exception undoes to
+     old__top_of_trail -- no commit may drop entries or the horizon below it *)
+  let eng = alt.eng in
+  let fl0 = eng.e_trail_floor and ft0 = eng.e_floor_tr in
+  let barrier_on () = if alt1.next_var_id >= fl0 then barrier_set eng alt1.top_of_trail alt1.next_var_id in
+  let barrier_off () = barrier_set eng ft0 fl0 in
+  barrier_on ();
+
   (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
      succeeded deterministically (no choicepoint pushed past our barrier): unwind
      via DetSuccess so we leave `goal's recursion instead of leaking the runtime
@@ -8051,18 +8170,19 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     if   alt2 == alt1
     then raise DetSuccess
     else (active := false;
-          entrail alt.eng (fun () -> active := true);
+          barrier_off ();
+          entrail alt.eng (fun () -> active := true; barrier_on ());
           alt2 |> cc) in
 
   let rec innerloop ccI altI =
     try  ccI altI
-    with DetSuccess       -> alt |> cc
-       | Failure          -> alt |> plFail
+    with DetSuccess       -> barrier_off (); alt |> cc
+       | Failure          -> barrier_off (); alt |> plFail
        | CutTo(lvl,ccn,altn) ->
-          if lvl < alt.depth then raise (CutTo(lvl,ccn,altn));
-          if cc1 == ccn then cc  alt0
+          if lvl < alt.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
+          if cc1 == ccn then (barrier_off (); cc  alt0)
           else               innerloop ccn (if altn == alt1 then alt0 else altn)
-       | exn when !active -> exn |> recover_and_unify_or_reraise in
+       | exn when !active -> barrier_off (); exn |> recover_and_unify_or_reraise in
 
   innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
 
@@ -9725,6 +9845,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
          | I_True  -> fun _ _   cc alt -> alt |> cc
          | I_False -> fun _ _   _  alt -> alt |> plFail
          | I_Cut   -> fun _ ctx cc alt -> let  cp = ctx.cut_parent in
+                                          commit_to cp;
                                           if   cp == alt
                                           then cc alt
                                           else raise (CutTo(cp.depth,cc,cp))
@@ -9820,23 +9941,21 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                only trailed because the mark moves the trail horizon up -- they
                are undone before Else. *)
             (fun env ctx cc alt ->
-              let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar in
-              alt.eng.e_only_trail_lt <- alt.eng.e_next_var_id;
+              let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar
+              and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
+              pl_mark_horizon alt.eng;
               if   f_semidet env (ctx_in sm ctx) alt
               then (match alt.eng.e_pending_wakeups with
-                    | [] -> alt.eng.e_only_trail_lt <- lt;              (* commit *)
+                    | [] -> pl_commit3 alt.eng lt fl ft;              (* commit *)
                             alt |> y env ctx cc
                     | _  -> (* woken goals are part of the condition: if they
                                fail, Else runs (with the bindings undone) *)
                             let cp = alt |> plPushAlt (fun alt ->
-                                                backtrack_to alt.eng tr;
-                                                if alt.eng.e_last_attvar != la then alt.eng.e_last_attvar <- la;
-                                                alt.eng.e_only_trail_lt <- lt;
+                                                pl_undo_to3 alt.eng tr lt la fl ft;
                                                 alt |> z env ctx cc) in
+                            barrier_set alt.eng ft fl;
                             cp |> flush_wakeups (fun _ -> scc_prune alt; y env ctx cc alt))
-              else begin backtrack_to alt.eng tr;
-                         if alt.eng.e_last_attvar != la then alt.eng.e_last_attvar <- la;
-                         alt.eng.e_only_trail_lt <- lt;
+              else begin pl_undo_to3 alt.eng tr lt la fl ft;
                          alt |> z env ctx cc
                    end)
 
