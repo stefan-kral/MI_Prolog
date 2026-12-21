@@ -1,0 +1,57 @@
+%  (2026-12-21) ISO/Neumerkel conformance points, found with the PrologEx
+%  expectations (testing/px):
+%  - existence_error(procedure, F/N) without module in module user;
+%  - current_predicate/1: type_error(predicate_indicator, PI);
+%  - setup_call_cleanup/3 checks Goal and Cleanup after Setup;
+%  - max/min of an integer and a float keep the type of the result;
+%    X/0 zero_divisor, 0/0 undefined, 0 ** -1 and atan2(0,0) undefined;
+%  - the bar as infix operator '|' (Cor.3, 1105) outside lists; xor op;
+%  - write_term variable_names: instantiation vs. domain errors;
+%  - DCG translation reports the leftmost error;
+%  - nth0/nth1 extend a partial list.
+:- use_module(library(lists)).
+
+err(G, F) :- catch((G, fail), error(E, _), (subsumes_term(F, E) -> true ; (write(got(E)), nl, fail))).
+
+:- err(no_such_pred_xyz, existence_error(procedure, no_such_pred_xyz/0)).
+:- err(lists:no_such_pred_xyz, existence_error(procedure, lists:no_such_pred_xyz/0)).
+:- err(current_predicate(elk/a), type_error(predicate_indicator, elk/a)).
+:- err(current_predicate(1/_), type_error(predicate_indicator, 1/_)).
+:- err(current_predicate(foo), type_error(predicate_indicator, foo)).
+:- current_predicate(lists:append/_) -> true ; true.
+:- \+ setup_call_cleanup(fail, _, _).
+:- catch(setup_call_cleanup(throw(ex), _, _), ex, true).
+:- catch(setup_call_cleanup(A = throw(ex), true, A), ex, true).
+:- err(setup_call_cleanup(true, _, true), instantiation_error).
+:- X is max(2.0, 3), X == 3.
+:- X is min(2, 3.0), X == 2.
+:- X is max(1, 1.0), X == 1.0.
+:- X is max(2.5, 1.0), X == 2.5.
+:- X is min(7, 3), X == 3.
+:- err(_ is 10 / 0, evaluation_error(zero_divisor)).
+:- err(_ is 10 / 0.0, evaluation_error(zero_divisor)).
+:- err(_ is 0 / 0, evaluation_error(undefined)).
+:- err(_ is 0 ** -1, evaluation_error(undefined)).
+:- err(_ is 0.0 ** -1, evaluation_error(undefined)).
+:- err(_ is atan2(0, 0), evaluation_error(undefined)).
+:- X is 10 xor 12, X == 6.
+:- X = (a|b), X = '|'(A, B), A == a, B == b.
+:- atom_to_term('[(a|b)]', T, _), T = [('|'(a, b))].
+:- atom_to_term('(a:-b|c)', T, _), T = (a :- '|'(b, c)).
+:- catch(atom_to_term('[a|b|c]', _, _), error(syntax_error(_), _), true).
+:- catch(atom_to_term('f(a|b)', _, _), error(syntax_error(_), _), true).
+:- current_op(P, T, '|'), P == 1105, T == xfy.
+:- phrase(([x] -> [y] | [z]), L), L == [x, y].
+:- phrase(([] | [a]), [a]).
+:- err(write_term(x, [variable_names(1)]), domain_error(write_option, variable_names(1))).
+:- err(write_term(x, [variable_names([a|_])]), instantiation_error).
+:- err(write_term(x, [variable_names([_, a])]), instantiation_error).
+:- err(write_term(x, [variable_names([a, _])]), domain_error(write_option, _)).
+:- err(write_term(x, [variable_names(['T'=_|non_list])]), domain_error(write_option, _)).
+:- err(phrase((1, [a|_]), []), type_error(callable, 1)).
+:- err(phrase(([a|_], 1), []), instantiation_error).
+:- err(phrase((1, (2, [_|_], 3), 4), []), type_error(callable, 1)).
+:- nth0(2, L, E), L = [_, _, E0|T], E0 == E, var(T).
+:- L = [a|_], nth1(3, L, z), L = [a, _, z|_].
+:- \+ nth0(1, [a], _).
+:- \+ nth1(0, _, _).

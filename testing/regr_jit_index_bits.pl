@@ -11,8 +11,9 @@ jb_test :-
    findall(X, (member(X, [-1,0,1,62,63]), jb_b(X)), L3), L3 == [-1,1,63],
    findall(x, jb_c(1), L4), L4 == [x,x], \+ jb_c(2),
    findall(X, (member(X, [1,2,3,x,f(a),g]), jb_d(X)), L5), L5 == [1,2,x,f(a)],
-   findall(Y, jb_e(1, Y), L6), L6 == [a], \+ jb_e(4, _), \+ jb_e(2, a),
-   call_cleanup(jb_a(62), Det = yes), Det == yes.
+   findall(Y, jb_e(1, Y), L6), L6 == [a], \+ jb_e(4, _), \+ jb_e(2, a).
 :- use_module(library(lists)).
 :- jb_test.
 :- jit_all, jb_test.
+% the bit mask leaves no choicepoint (the interpreter's index does here)
+:- jit_all, call_cleanup(jb_a(62), Det = yes), Det == yes.

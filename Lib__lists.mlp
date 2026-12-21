@@ -486,7 +486,15 @@ module Lib__lists : sig
     | `Int z ->
        if not (z_fits_int z) then alt |> plFail
        else let i = unsafe__int_of_z z - start in
+            if i < 0 then alt |> plFail else
             (match pl_limited_skip_list_n ~lim:i es with
+             | (j,(#is_var as v)) ->
+                (* a partial list: extend it to [_,...,X|_] (as SWI) *)
+                let eng = alt.eng in
+                let rec build k tl = if k = 0 then tl
+                                     else build (k-1) (`Cons(plFreshVar eng, tl) :> plTerm) in
+                let tail = build (i-j) (`Cons(x, plFreshVar eng) :> plTerm) in
+                alt |> plUnify (v :> plTerm) tail cc
              | (j,_)  when j <> i -> alt |> plFail
              | _,(#is_CONS as es) -> alt |> plUnify x (head_of_CONS es) cc
              | __________________ -> alt |> plFail)

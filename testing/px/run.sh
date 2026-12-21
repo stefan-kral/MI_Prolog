@@ -3,7 +3,7 @@
 # Die Erwartungen aus PrologEx (test/programs, test/portable; Format und
 # Prüfer: runner.pl) in MI.  Je Datei: Prüfer, Programm und Erwartungen
 # hintereinander geladen, dann driver.pl.  baseline.txt hält die
-# Erwartungen, die MI derzeit verfehlt ("NAME NR" bzw. "NAME NORESULT");
+# Erwartungen, die MI derzeit verfehlt ("NAME ERWARTUNG" bzw. "NAME NORESULT");
 # gemeldet werden nur Abweichungen davon: NEU (Regression) und BEHOBEN.
 # -u: baseline.txt neu schreiben.  Exit 1 bei einer Regression.
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -24,7 +24,7 @@ for n in $names; do
           --goal "consult('$f'), px_report, halt" </dev/null 2>/dev/null)
   if printf '%s\n' "$out" | grep -q '^TOTAL '; then
     t=$(printf '%s\n' "$out" | sed -n 's/^TOTAL //p')
-    printf '%s\n' "$out" | sed -n "s|^FAIL \([0-9]*\) .*|$n \1|p" >> "$TMP/now"
+    printf '%s\n' "$out" | sed -n "s|^FAIL |$n |p" >> "$TMP/now"
     k=$(printf '%s\n' "$out" | grep -c '^FAIL ')
   else
     t=0; k=1; echo "$n NORESULT" >> "$TMP/now"

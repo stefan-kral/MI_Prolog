@@ -6,9 +6,9 @@
 %  testing/jit_diff.sh (JIT_LIBS=clpz jits clpz itself).
 %
 %  The reference is MI's output.  It equals SWI-Prolog 9.0.4 clpfd's output
-%  (stress*_swi variants: library(clpfd), chain(List, Rel) argument order)
-%  except for one line:
-%    xor-2-(0-1)      SWI writes (xor) because xor is an operator there.
+%  (stress*_swi variants: library(clpfd), chain(List, Rel) argument order).
+%  (Until 2026-12-21 except for one line: xor is an operator now in MI too,
+%  so it is written (xor), as SWI does.)
 %  (q8([ff,bisect]) differed too, [1,7,4,6,8,2,5,3]: list_vars/2 returned
 %  the variables reversed, so ff broke ties at the wrong end -- fixed
 %  2026-12-13.)
@@ -88,7 +88,7 @@ expected(2, [
   'reifchain-3-[0,1,1]',
   'reifcount-24-[0,0,1,1]',
   'notreif-6-(0-1)',
-  'xor-2-(0-1)',
+  '(xor)-2-(0-1)',
   'maxexpr-5-(2-0)',
   'minexpr-5-(0-0)',
   'powr-4-(0-0)',

@@ -2673,7 +2673,10 @@ let pl__UnknownPredicate ~me (f:string) (a:int) (ctx:pl_context) (_:pl_cont) (al
   (* TBD maybe call 'user:unknown_predicate_handler/3' *)
   match !plFlag__unknown with
   | UNK_Error -> let sm = ctx.source_module in
-                 let culprit = plModPfxPredIndicator_of_string (plAtom sm.name) f a in
+                 (* ISO: the plain predicate indicator; qualified (as in SWI)
+                    only outside module user *)
+                 let culprit = if sm.name = "user" then plPredicateIndicator_of_string f a
+                               else plModPfxPredIndicator_of_string (plAtom sm.name) f a in
                  plThrow__error__existence_error__procedure ~me culprit
   | UNK_Fail -> alt |> plFail
   | UNK_Warning -> Printf.printf "! warning: unknown procedure %s/%d\n" f a;
@@ -5269,7 +5272,8 @@ end = struct
    (1200,  FX, [":-"; "?-" ]);
    (1150,  FX, ["public"; "dynamic"; "discontiguous"; "private";
    	        "multifile"; "meta_predicate"; "initialization"]);
-   (1105, XFY, ["|"]);   (* TBD (1|2) should work too; right now only (1'|'2) does :( *)
+   (1105, XFY, ["|"]);   (* Cor.3 (>= 1001); 1105 as Scryer, Trealla, PrologEx;
+                            a bar in operator position: shift_token *)
    (1100, XFY, [";"]);
    (1050, XFY, ["->"; "*->" (* non-ISO: SWI-Prolog, GNU Prolog *) ]);
    (1000, XFY, [","]);
@@ -5278,7 +5282,7 @@ end = struct
                 "\\="; "\\=="; "=\\=";  ">"; ">="; "@>" ; "@>="; "is"; "=..";
                 "=@="; "\\=@=" (* non-ISO: variant, as SWI-Prolog, Scryer *) ]);
    ( 550, XFY, [":"]);
-   ( 500, YFX, ["+"; "-"; "/\\"; "\\/"]);
+   ( 500, YFX, ["+"; "-"; "/\\"; "\\/"; "xor" (* as SWI, Scryer, Trealla *)]);
    ( 400, YFX, ["*"; "/"; "//"; "div" (* Cor.2 *); "rem"; "mod"; "<<"; ">>"]);
    ( 200, XFX, ["**"]);
    ( 200, XFY, ["^"]);
@@ -5461,7 +5465,7 @@ let var2name_tbl_key = Domain.DLS.new_key (fun () -> Hashtbl.create 11)
 let name2var_tbl () = Domain.DLS.get name2var_tbl_key
 let var2name_tbl () = Domain.DLS.get var2name_tbl_key
 
-let shift_token ~me next_tokens tok stack =
+let rec shift_token ~me next_tokens tok stack =
   match tok with
   | T_EOF -> parse_error stack
   | T_bad_token (Lex_error d) -> plThrow__error__syntax_error ~me d
@@ -5481,7 +5485,18 @@ let shift_token ~me next_tokens tok stack =
 		          with _ -> (* Printf.printf "reduce_compound fails\n"; *) reduce_brackets stack)
   | T_layout _ -> stack
   | T_comma  -> stack |> reduce 1000 |> shift_any tok (`Atom ",") (*???None*) 1000 PlOpXSpec.xfy
-  | T_ht_sep -> stack |> reduce 1000 |> shift_any tok (`Atom "|") 1000 PlOpXSpec.delim
+  | T_ht_sep ->
+     (* Cor.3: outside a list (the innermost open bracket is not `[') a
+        bar is the infix operator '|' -- if one is defined (priority >=
+        1001); in a list it separates head and tail *)
+     let rec in_list = function
+       | [] -> false
+       | (T_open_list, _, _, _) :: _ -> true
+       | ((T_open | T_open_ct | T_open_curly), _, _, _) :: _ -> false
+       | _ :: r -> in_list r in
+     if not (in_list stack) && PlOperators.find_opt "|" <> None
+     then shift_token ~me next_tokens (T_name "|") stack
+     else stack |> reduce 1000 |> shift_any tok (`Atom "|") 1000 PlOpXSpec.delim
   | T_end -> stack
 
   | T_name n ->
@@ -6424,6 +6439,15 @@ let process__write_options ~allow_var_names ~me ~options =
     | Some("portrayed" , `Atom s) -> ptd := get_bool s
     | Some("quoted"    , `Atom s) -> qtd := get_bool s
     | Some("variable_names",  xs) when allow_var_names ->
+       (* first the list itself: a partial list is an instantiation error,
+          another non-list a domain error; then the elements in order: a
+          variable is an instantiation error, anything but Name = V (Name
+          an atom) a domain error (Neumerkel's tests, SWI) *)
+       let rec elems acc t = match pl_deref t with
+         | #is_var -> plThrow__error__instantiation_error ~me
+         | #is_CONS as c -> elems (pl_deref (head_of_CONS c) :: acc) (tail_of_CONS c)
+         | `Nil _ -> List.rev acc
+         | _ -> error ~me option in
        let add_eq_to_var_name_assoc = function
          | `Compound2("=",l,v) -> (match pl_deref l with
                                    | #no_atom_var  -> error ~me option
@@ -6433,7 +6457,9 @@ let process__write_options ~allow_var_names ~me ~options =
                                                         let s = functor_of_atom a in
 		 	                                v_n_assoc := (v,s) :: !v_n_assoc)
 	 | ___________________ -> error ~me option in
-       plList_iter ~me ~may_be_partial:false ~f:add_eq_to_var_name_assoc (xs :> plTerm)
+       List.iter (elems [] (xs :> plTerm)) ~f:(fun h ->
+           if pl0_is_var h then plThrow__error__instantiation_error ~me
+           else add_eq_to_var_name_assoc h)
     | None | Some _ -> error ~me option in
   plList_iter ~me ~f:crunch options ~may_be_partial:false;
   (PlWriteTermFlags.{ ignore_ops = !ign; numbervars = !nvs; portrayed = !ptd ; quoted = !qtd }, !v_n_assoc);;
@@ -7686,16 +7712,45 @@ end = struct
     | f                       -> (fun ~me _ -> eval_error ~me f 1);;
 
 
+  (* helpers for /, **, atan2, max, min (ISO 9.1.7, 9.3, Cor.2) *)
+  let num_is_zero : is_number -> bool = function
+    | `Int z -> Z.sign z = 0 | `Float f -> f = 0.0
+  let num_is_neg : is_number -> bool = function
+    | `Int z -> Z.sign z < 0 | `Float f -> f < 0.0
+  let num_float (x:is_number) : float = match x with
+    | `Float f -> f
+    | `Int z   -> (try Z.to_float z with _ -> if Z.sign z < 0 then neg_infinity else infinity)
+  (* max/min of an integer and a float: the larger/smaller one in its own
+     type; equal values: the float (as SWI; ISO leaves it open) *)
+  let num_max_min ~me ~(max:bool) (x:is_number) (y:is_number) : is_number =
+    if plNUM_is_i x && plNUM_is_i y
+    then plNUM_of_z ((if max then Z.max else Z.min) (get_Z ~me x) (get_Z ~me y))
+    else if plNUM_is_f x && plNUM_is_f y
+    then plArithFun_2f ~me (if max then Float.max else Float.min) x y
+    else let c = Float.compare (num_float x) (num_float y) in
+         if c = 0 then (if plNUM_is_f x then x else y)
+         else if (c > 0) = max then x else y
+
   let op2_fn f : me:plTerm -> is_number -> is_number -> is_number =
     match f with
-    | "**"    -> (fun ~me x y -> F(pow))
-    | "/"     -> (fun ~me x y -> F(div))
-    | "atan2" -> (fun ~me x y -> F(atan2))
+    | "**"    -> (fun ~me x y ->
+                    if num_is_zero x && num_is_neg y
+                    then plThrow__error__evaluation_error__undefined ~me
+                    else F(pow))
+    | "/"     -> (fun ~me x y ->
+                    if num_is_zero y
+                    then (if num_is_zero x then plThrow__error__evaluation_error__undefined ~me
+                          else plThrow__error__evaluation_error__zero_divisor ~me)
+                    else F(div))
+    | "atan2" -> (fun ~me x y ->
+                    if num_is_zero x && num_is_zero y
+                    then plThrow__error__evaluation_error__undefined ~me
+                    else F(atan2))
     | "+"     -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
     | "xor"   -> (fun ~me x y -> I(z_logxor))
     | "-"     -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
-    | "max"   -> (fun ~me x y -> FI(max))
-    | "min"   -> (fun ~me x y -> FI(min))
+    | "max"   -> (fun ~me x y -> num_max_min ~me ~max:true x y)
+    | "min"   -> (fun ~me x y -> num_max_min ~me ~max:false x y)
     | "//"    -> (fun ~me x y -> D(z_tdiv,z_div))
     | "div"   -> (fun ~me x y -> D(z_floordiv,z_fdiv))
     | "gcd"   -> (fun ~me x y -> I(z_gcd))
@@ -8410,8 +8465,6 @@ NondetPred_2(call_residue_vars,goal,vars)
    sentinel choicepoint plus activation-local exceptions to unwind the OCaml
    stack back here once Goal is finished.                                    *)
 let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
-  (match pl_deref goal    with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
-  (match pl_deref cleanup with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
 
   (* once(Cleanup) to completion.  ~keep: keep its bindings (pruning: !, ->,
      \+, once/1), else undo them (failure / exception of Goal).  Its choice-
@@ -8440,6 +8493,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     exn in
 
   alt |> pl__call_1 ~me [|setup|] ctx (fun _ ->        (* once(Setup) *)
+    (* Goal and Cleanup are checked after Setup (as SWI, Neumerkel's
+       tests): Setup may bind them, or fail / throw first *)
+    (match pl_deref goal    with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
+    (match pl_deref cleanup with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
     let exception Scc_det in
     let exception Scc_fail in
     let alt0  = alt in
@@ -9251,6 +9308,17 @@ NondetPred_1(current_predicate,x)
     then let f_a = plPredicateIndicator_of_string f a in
          alt |> plUnify_no_occ_chk f_a pred_ind cc
     else alt |> plFail in
+  (* ISO 8.8.2.3: anything but a variable or Name/Arity with Name an atom
+     or variable and Arity an integer or variable is a type error *)
+  let rec check_pi t = match pl_deref t with
+    | #is_var -> ()
+    | `Compound2(":",_,t) -> check_pi t                       (* M:PI *)
+    | `Compound2("/",f,a) as pi ->
+       (match pl_deref f, pl_deref a with
+        | (#is_var | #is_atom), (#is_var | #is_integer) -> ()
+        | _ -> plThrow__error__type_error__predicate_indicator ~me pi)
+    | t -> plThrow__error__type_error__predicate_indicator ~me t in
+  check_pi x;
   let aux_basecase ~m pred_ind alt =
     pred_ind |> pl_deref_predicate_indicator ~me |> ignore;
     alt |> list_nondet_member (ModulePreds.to_list m.preds)
@@ -11706,12 +11774,14 @@ and dcg_cbody ~me x s0 s : plTerm =
   | `Compound1("\\+",x)      -> pl_Equal s0 s
                                 |> pl_Comma (`Compound1("\\+",pl_Compound3 "phrase" x s0 s1))
   | #is_CONS as cons_pair    -> dcg_terminals ~me cons_pair s0 s
-  | `Compound2(",", l, r)    -> pl_Comma     (dcg_body  ~me l s0 s1) (dcg_body ~me r s1 s)
-  | `Compound2("->",l, r)    -> pl_IfThen    (dcg_body  ~me l s0 s1) (dcg_body ~me r s1 s)
-  | `Compound2("|", l, r)    -> pl_Semicolon (dcg_body  ~me l s0 s)  (dcg_body ~me r s0 s)
+  (* left before right (OCaml evaluates arguments right to left): the
+     first error from the left is the one raised, as ISO/Neumerkel ask *)
+  | `Compound2(",", l, r)    -> let l = dcg_body  ~me l s0 s1 in pl_Comma     l (dcg_body ~me r s1 s)
+  | `Compound2("->",l, r)    -> let l = dcg_body  ~me l s0 s1 in pl_IfThen    l (dcg_body ~me r s1 s)
+  | `Compound2("|", l, r)    -> let l = dcg_body  ~me l s0 s  in pl_Semicolon l (dcg_body ~me r s0 s)
   | `Compound2(";", l, r)
-       when pl_is_IfThen_2 l -> pl_Semicolon (dcg_cbody ~me l s0 s)  (dcg_body ~me r s0 s)
-  | `Compound2(";", l,r)     -> pl_Semicolon (dcg_body  ~me l s0 s)  (dcg_body ~me r s0 s)
+       when pl_is_IfThen_2 l -> let l = dcg_cbody ~me l s0 s  in pl_Semicolon l (dcg_body ~me r s0 s)
+  | `Compound2(";", l,r)     -> let l = dcg_body  ~me l s0 s  in pl_Semicolon l (dcg_body ~me r s0 s)
   | ________________________ -> invalid_arg "dcg_cbody";;
 
 let dcg_rule ~me l r =

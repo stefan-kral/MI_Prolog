@@ -28,5 +28,5 @@ rl_dbl(X, Y) :- Y is 2*X.
 % copying drops attributes (copy_term_nat/2)
 :- dif(A, 1), call(\X^(X = A), Q), var(Q).
 % the body runs in the caller's module
-:- catch(call(\_^rl_no_such_pred, 1), error(existence_error(procedure, user:rl_no_such_pred/0), _), true).
+:- catch(call(\_^rl_no_such_pred, 1), error(existence_error(procedure, rl_no_such_pred/0), _), true).
 :- current_op(201, xfx, +\).
