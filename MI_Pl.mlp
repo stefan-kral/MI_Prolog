@@ -1960,12 +1960,29 @@ let pl_max_arity = 255
 
 (******************************)
 
-(* TBD look at C sources of caml 'string_of_float' *)
+(* the shortest of 15, 16, 17 significant digits that reads back as the
+   same float (string_of_float has only 12: e printed 2.71828182846, which
+   reads back as another number); always with a `.': 1.0, 1.0e+20 *)
 let my_string_of_float (f:float) =
-  let str = f   |> string_of_float in
+  let str =
+    let rt p = let s = Printf.sprintf "%.*g" p f in if float_of_string s = f then Some s else None in
+    let rec shortest p = match rt p with Some s -> s | None -> shortest (p + 1) in
+    match rt 15 with
+    | Some s when String.length s < 15 -> s          (* trailing zeros dropped: short *)
+    | Some _ -> shortest 1                           (* subnormals: 5.0e-324 *)
+    | None -> (match rt 16 with Some s -> s | None -> Printf.sprintf "%.17g" f) in
+  (* the exponent without leading zeros, as SWI: 1.5e-7, not 1.5e-07 *)
+  let str = match String.index_opt str 'e' with
+    | None -> str
+    | Some i ->
+       let sign_end = if i + 1 < String.length str && (str.[i+1] = '-' || str.[i+1] = '+') then i + 2 else i + 1 in
+       let j = ref sign_end in
+       while !j < String.length str - 1 && str.[!j] = '0' do incr j done;
+       String.sub str ~pos:0 ~len:sign_end ^ String.sub str ~pos:!j ~len:(String.length str - !j) in
   let len = str |> String.length   in
   if String.unsafe_get str (len-1) = '.' then str ^ "0"
   else if String.contains str        '.' then str
+  else if not (String.contains str 'e') then str ^ ".0"
   else let pos = String.index str 'e' in
        Bytes.(let dst = create (len+2) in
               blit_string ~src:str  ~src_pos:0   ~dst ~dst_pos:0       ~len:pos;
