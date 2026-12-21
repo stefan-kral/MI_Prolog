@@ -666,7 +666,10 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable k_bodies : (string * string) list;
              (* renamings X = T in a synchronous condition (sync_cond_h):
                 "let X = T in " each, the last first *)
-             mutable hoist : string list; }
+             mutable hoist : string list;
+             (* clauses whose variant _k (first argument known from the
+                index) is just `cc alt': a call of it is inlined *)
+             mutable trivial_k : string list; }
 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
@@ -2268,10 +2271,12 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
          if e = "ah" then "arg 1, head" else if e = "at" then "arg 1, tail" else Printf.sprintf "arg %d" (i+1) in
        let kparams = match k with `Cons _ -> "a0 ah at" ^ Stdlib.String.concat "" (Stdlib.List.map (fun (i,_) -> Printf.sprintf " a%d" i) rest)
                                 | _ -> params in
+       let code = let c = fast_chain label steps in slow_def_for c ^ c in
+       if code = "cc alt" then g.trivial_k <- cname :: g.trivial_k;
        Printf.sprintf "(* fast path, the first argument known from the index: %s *)\n\
                        and %s_k %s (ctx:pl_context) cc alt =\n\
                        \  %s%s%s\n"
-         (term_comment head.(0)) cname kparams note "" (let c = fast_chain label steps in slow_def_for c ^ c) in
+         (term_comment head.(0)) cname kparams note "" code in
   (* the index found the first argument an unbound plain variable v
      (dereferenced): the entry binds v to the pattern, built from fresh
      variables (none bound yet: no occurs check), and continues in the
@@ -2379,6 +2384,7 @@ let gen_pred g (p:pred) =
      matched; `Cons: a list, ah/at bound); a clause of that class is called
      in its variant _k (Any clauses, with a variable first, as usual) *)
   let call_k cname vk =
+    if Stdlib.List.mem cname g.trivial_k then "cc" else   (* its _k is `cc alt' *)
     match vk with
     | `Cons ->
        Printf.sprintf "%s_k a0 ah at%s ctx cc" cname
@@ -2521,12 +2527,30 @@ let gen_pred g (p:pred) =
           let def, dflt =
             if Stdlib.String.length default <= 40 && not (multi_line default) then "", default
             else Printf.sprintf "let[@local] dflt () = %s in " default, "dflt ()" in
+          (* arms with the same code share one or-pattern; all of them the
+             same code (facts: `cc alt') and the keys in 0..62, no big ones:
+             one test of a bit mask instead of the match *)
+          let arms = Stdlib.List.map (fun z -> (Z.to_int z, for_z z)) small in
+          let codes = Stdlib.List.sort_uniq compare (Stdlib.List.map snd arms) in
+          match codes with
+          | [code] when big = [] && Stdlib.List.for_all (fun (i,_) -> i >= 0 && i < 63) arms ->
+             let mask = Stdlib.List.fold_left (fun m (i,_) -> m lor (1 lsl i)) 0 arms in
+             g.cur_clause <- -1;
+             let note = decide g (`Atom "index") (kind0 "int_bitmask")
+                          (Printf.sprintf "%d integer keys in 0..62, the same code: a bit mask" (Stdlib.List.length arms)) in
+             Printf.sprintf "(%s%sif Obj.is_int (Obj.repr z) && (let i = (Obj.magic z : int) in\n\
+                             \      i >= 0 && i < 63 && (0x%x lsr i) land 1 = 1) then %s\n\
+                             \    else %s)"
+               note def mask code dflt
+          | _ ->
+          let groups = Stdlib.List.map (fun code ->
+              (Stdlib.List.filter_map (fun (i,c) -> if c = code then Some (Printf.sprintf "(%d)" i) else None) arms, code)) codes in
           Printf.sprintf "(%sif Obj.is_int (Obj.repr z) then\n\
                           \      (match (Obj.magic z : int) with %s | _ -> %s)\n\
                           \    else %s)"
             def
-            (Stdlib.String.concat " | " (Stdlib.List.map (fun z ->
-                 Printf.sprintf "(%d) -> %s" (Z.to_int z) (for_z z)) small))
+            (Stdlib.String.concat " | " (Stdlib.List.map (fun (pats, code) ->
+                 Printf.sprintf "%s -> %s" (Stdlib.String.concat " | " pats) code) groups))
             dflt (chain big dflt)
         end in
       (* matched on the representation itself: no (functor, arity) tuple
@@ -2929,7 +2953,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = []; hoist = [] } in
+              skip = []; calls = []; needs_mask = false; dvars = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
