@@ -7577,12 +7577,8 @@ end = struct
   let z_rem  x y ~me:_ = z_trem     x y;;
   let z_mod  x y ~me:_ = z_floormod x y;;
 
-  let f_log  x = if x <= 0.0 then nan else Float.log  x;;
-  let f_log2 x = if x <= 0.0 then nan else Float.log2 x;;
+  (* log/1, log2/1, log/2: num_ln, num_log2, num_logarithm (below) *)
 
-  let f_logarithm y x = (Float.log x) /. (Float.log y);;
-
-  
   let f_sign x =
     if classify_float x == FP_zero then 0.0 else copysign 1.0 x;;
 
@@ -7711,6 +7707,28 @@ end = struct
      type_error(evaluable,_)); eval_1/eval_2 (the interpreter) call it right
      away, the JIT looks it up once, when the code is generated/loaded. *)
 
+  (* ln and log2 of a number, also of an integer beyond the float range
+     (as SWI: log2(2^2000) = 2000.0): its top bits scaled.  nan for a
+     number <= 0 (plNUM_of_f: evaluation_error(undefined)) *)
+  let num_log (lg:float -> float) (scale:float) (x:is_number) : float =
+    match x with
+    | `Float f -> if f <= 0.0 then nan else lg f
+    | `Int z   ->
+       if Z.sign z <= 0 then nan
+       else let n = Z.numbits z in
+            if n < 1000 then lg (Z.to_float z)
+            else let k = n - 64 in lg (Z.to_float (Z.shift_right z k)) +. float k *. scale
+  let num_ln   = num_log Float.log  (Float.log 2.0)
+  let num_log2 = num_log Float.log2 1.0
+  (* log(B, X) = ln X / ln B: B or X <= 0 undefined; B = 1: zero_divisor
+     (X = 1 too: undefined) *)
+  let num_logarithm ~me (b:is_number) (x:is_number) : is_number =
+    let lb = num_ln b and lx = num_ln x in
+    if Float.is_nan lb || Float.is_nan lx then plThrow__error__evaluation_error__undefined ~me
+    else if lb = 0.0 then (if lx = 0.0 then plThrow__error__evaluation_error__undefined ~me
+                           else plThrow__error__evaluation_error__zero_divisor ~me)
+    else plNUM_of_f ~me (lx /. lb)
+
   let op1_fn f : me:plTerm -> is_number -> is_number =
     match f with
     | "+"                     -> (fun ~me x -> X_X(Fun.id,Fun.id))
@@ -7728,8 +7746,8 @@ end = struct
     | "float_fractional_part" -> (fun ~me x -> F_F(fun x -> fst (modf x)))
     | "float_integer_part"    -> (fun ~me x -> F_F(fun x -> snd (modf x)))
     | "floor"                 -> (fun ~me x -> F_I(floor))
-    | "log"                   -> (fun ~me x -> FI_F(f_log))
-    | "log2"                  -> (fun ~me x -> FI_F(f_log2))
+    | "log"                   -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
+    | "log2"                  -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
     | "lsb"                   -> (fun ~me x -> plArithFun_integer ~me (z_lsb      x (get_Z ~me x)))
     | "popcount"              -> (fun ~me x -> plArithFun_integer ~me (z_popcount x (get_Z ~me x)))
     | "round"                 -> (fun ~me x -> F_I(Float.round))
@@ -7790,7 +7808,7 @@ end = struct
     | "div"      -> (fun ~me x y -> D(z_floordiv,z_fdiv))
     | "gcd"      -> (fun ~me x y -> I(z_gcd))
     | "lcm"      -> (fun ~me x y -> I(z_lcm))
-    | "log"      -> (fun ~me x y -> F(f_logarithm))
+    | "log"      -> (fun ~me x y -> num_logarithm ~me x y)
     | "max"      -> (fun ~me x y -> num_max_min ~me ~max:true x y)
     | "min"      -> (fun ~me x y -> num_max_min ~me ~max:false x y)
     | "mod"      -> (fun ~me x y -> D(z_floormod,z_mod))

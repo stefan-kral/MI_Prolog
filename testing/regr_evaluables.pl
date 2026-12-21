@@ -1,5 +1,6 @@
 %  (2026-12-21) The evaluable functors added in 28e85f0: e/0, log2/1,
-%  lsb/1, popcount/1, sinh/1, cosh/1, tanh/1, copysign/2, log/2 --
+%  lsb/1, popcount/1, sinh/1, cosh/1, tanh/1, copysign/2, log/2 (and log/1,
+%  log2/1, log/2 of integers beyond the float range) --
 %  values, types and errors, interpreted and jitted (ev_all/0 runs once
 %  before and once after jit_all).  Floats compared to 1e-12 (relative).
 
@@ -48,10 +49,23 @@ ev_copysign :-
             X is copysign(0, -1), X == -0.0,
             er(_ is copysign(a, 1), type_error(evaluable, a/0)).
 ev_log   :- ok(_ is log(8), 2.0794415416798357), ok(_ is log(e), 1.0),
+            ok(_ is log(2^2000), 1386.2943611198906),
             er(_ is log(0), evaluation_error(undefined)),
-            er(_ is log(-1), evaluation_error(undefined)).
+            er(_ is log(-1), evaluation_error(undefined)),
+            er(_ is log(0.0), evaluation_error(undefined)).
+% log(B, X): ln X / ln B, as SWI and Trealla
+ev_log_2 :- ok(_ is log(2, 8), 3.0), ok(_ is log(10, 1000), 3.0),
+            ok(_ is log(2.0, 0.5), -1.0), ok(_ is log(2, 1), 0.0),
+            ok(_ is log(2, 2^2000), 2000.0), ok(_ is log(10, 10^400), 400.0),
+            ok(_ is log2(2^2000), 2000.0),
+            er(_ is log(1, 8), evaluation_error(zero_divisor)),
+            er(_ is log(1, 1), evaluation_error(undefined)),
+            er(_ is log(2, 0), evaluation_error(undefined)),
+            er(_ is log(0, 8), evaluation_error(undefined)),
+            er(_ is log(2, -8), evaluation_error(undefined)),
+            er(_ is log(-2, 8), evaluation_error(undefined)).
 
-ev_all :- ev_e, ev_log2, ev_lsb, ev_popcount, ev_hyp, ev_copysign, ev_log.
+ev_all :- ev_e, ev_log2, ev_lsb, ev_popcount, ev_hyp, ev_copysign, ev_log, ev_log_2.
 
 :- ev_all.
 :- jit_all, ev_all.
