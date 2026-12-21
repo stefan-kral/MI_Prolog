@@ -1,7 +1,7 @@
 #!/bin/sh
 # clpz benchmarks across systems: MI interpreted, MI with clpz jitted,
 # SWI-Prolog (library(clpfd) via a shim library(clpz)), Scryer Prolog (its
-# own library(clpz)) and PrologEx (Scryer's library(clpz); with its JIT and
+# own library(clpz)), Trealla (`tpl`, its library(clpz)) and PrologEx (Scryer's library(clpz); with its JIT and
 # with --no-jit; `prolog-ex` in PATH, PROLOG_EX= overrides).  Each cell: the minimum over REPS processes of the
 # workload's CPU milliseconds (statistics(runtime)); "--": not available or
 # failed.  Run from anywhere; needs ./MI_Pl.opt (make), swipl and
@@ -16,10 +16,11 @@ cd "$ROOT" || exit 2
 MI="$ROOT/MI_Pl.opt"; REPS="${REPS:-3}"; TO="${TIMEOUT:-600}"
 SCRYER="${SCRYER:-$(command -v scryer-prolog || true)}"
 SWI="$(command -v swipl || true)"
+TPL="$(command -v tpl || true)"            # Trealla Prolog (its library(clpz))
 PX="$(command -v "${PROLOG_EX:-prolog-ex}" || true)"
 BENCHES="${*:-examples clpzb}"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-SYSTEMS="${SYSTEMS:-mi mijit swi scryer px pxn}"
+SYSTEMS="${SYSTEMS:-mi mijit swi scryer tpl px pxn}"
 
 # a copy of bench file $1 for system $2: absolute paths, the system's shims
 prepare() {
@@ -29,6 +30,7 @@ prepare() {
   # loading file (in $TMP), not the current directory
   sed "s#ensure_loaded('\([^/]\)#ensure_loaded('$ROOT/\1#" "$src" > "$dst"
   case $2 in
+    tpl)    sed -i "s#use_module(library(compat))#use_module('$HERE/shims/scryer/compat')#" "$dst" ;;
     px|pxn) # no library(compat); findnsols/4 fails there (calls findnsols/5)
             sed -i "s#use_module(library(compat))#use_module('$HERE/shims/scryer/compat')#" "$dst" ;;
     scryer) sed -i -e "s#use_module(library(compat))#use_module('$HERE/shims/scryer/compat')#" \
@@ -46,6 +48,7 @@ run_one() {   # system bench -> lines "mode workload ms"
     mijit)  [ -x "$MI" ] && timeout "$TO" "$MI" -noinfo -nologo --goal "['$f'], run(clpz), halt" ;;
     swi)    [ -n "$SWI" ] && timeout "$TO" "$SWI" -q -g "asserta(user:file_search_path(library,'$HERE/shims/swi')), consult('$f'), run(plain), halt" -t halt ;;
     scryer) [ -n "$SCRYER" ] && timeout "$TO" "$SCRYER" -g "run(plain), halt" "$f" ;;
+    tpl)    [ -n "$TPL" ] && timeout "$TO" "$TPL" -q -g "run(plain), halt" "$f" ;;
     px)     [ -n "$PX" ] && timeout "$TO" "$PX" "$f" -g "run(plain)" -q ;;
     pxn)    [ -n "$PX" ] && timeout "$TO" "$PX" "$f" -g "run(plain)" -q --no-jit ;;
   esac </dev/null 2>/dev/null | grep -E "^[a-z]+ [a-z0-9_]+ ([0-9.]+|FAILED)\$"; }
