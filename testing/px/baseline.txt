@@ -1,4 +1,3 @@
-portable/builtin_solutions expect(catch(repeat(a),error(_A,_B),true),'.'(_A,[]),'.'('.'(type_error(integer,a),[]),[]))
 portable/builtin_solutions expect(findall(_A,','(between(1,inf,_A),;(','(>=(_A,3),!),true)),_B),'.'(_A,'.'(_B,[])),'.'('.'(_C,'.'('.'(1,'.'(2,'.'(3,[]))),[])),[]))
 portable/builtin_solutions expect_count(','(findall(-(_A,1),=(_A,f(_A)),'.'(_B,[])),','(=(_B,-(_C,1)),','(=(_C,f(_D)),==(_D,_C)))),1)
 portable/builtin_solutions expect_count(','(findall(_A,=(_A,f(_A)),'.'(_B,[])),','(=(_B,f(_C)),==(_C,_B))),1)
