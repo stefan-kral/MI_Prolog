@@ -2628,6 +2628,52 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
            `Done (eff_result e)
         | _ -> raise Pp_fallback);;
 
+  (* pdifferentNU(V,I,MVars) (all_different/1): V bound -- remove V from
+     the domain of every other variable of the shared list t(V',M',I') (the
+     own node I skipped and dropped from the list), then kill.  As
+     all_neq2_vm_q/5; V a variable: nothing to do. *)
+  SemidetPred_N(pdiffnu_,6,v i mvars mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        match pl_deref v with
+        | #is_var -> `Done pp_done
+        | `Int _ as n ->
+           let j = ar_int i in
+           let ms = match pl_deref mvars with `Mut m -> m | _ -> raise Pp_fallback in
+           let e = eff_new () in
+           let neq (t : plTerm) = match pl_deref t with
+             | `CompoundN("t", [| x; _; _ |]) ->
+                if not (ar_neq_num ~me ctx alt e x n q) then raise Dom_fail
+             | _ -> raise Pp_fallback in
+           let node_i (t : plTerm) = match pl_deref t with
+             | `CompoundN("t", [| _; _; k |]) -> ar_int k
+             | _ -> raise Pp_fallback in
+           let rec elems acc (l : plTerm) = match pl_deref l with
+             | `Nil () -> Stdlib.List.rev acc
+             | `Cons(x, t) -> elems (x :: acc) t
+             | `List(x, xs) -> Stdlib.List.rev_append acc (x :: xs)
+             | _ -> raise Pp_fallback in
+           (* the own node is looked up first (none: the Prolog version);
+              the nodes before it are kept (copied), the list after it is
+              shared *)
+           let rec split acc (l : plTerm) = match pl_deref l with
+             | `Cons(t, rest) -> if Z.equal (node_i t) j then (Stdlib.List.rev acc, rest)
+                                 else split (t :: acc) rest
+             | `List(x, xs) -> split acc (t_norm x xs)
+             | _ -> raise Pp_fallback in
+           let (before, rest) = split [] ms.m_dat in
+           let after = elems [] rest in
+           (* nothing done yet: anything malformed goes to Prolog whole *)
+           Stdlib.List.iter (fun t -> match pl_deref t with
+               | `CompoundN("t", [| _; _; _ |]) -> () | _ -> raise Pp_fallback) after;
+           (match pl_deref mstate with `Mut _ -> () | _ -> raise Pp_fallback);
+           Stdlib.List.iter neq before;
+           Stdlib.List.iter neq after;
+           let vars = Stdlib.List.fold_right (fun t r -> pl_Cons t r) before rest in
+           tp_update ms vars alt;
+           pp_kill mstate alt;
+           `Done (eff_result e)
+        | _ -> raise Pp_fallback);;
+
   (* scalar_product_eq(Cs, VMs, P), the general case (at least two
      variables, no special +-1 pattern, all bounds finite) *)
   SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)
@@ -2734,6 +2780,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   let dq_pmax_pl  = dq_pred "pmax_pl" 5
   let dq_pplus_pl = dq_pred "pplus6_pl" 9
   let dq_ptimes_pl = dq_pred "ptimes_pl" 5
+  let dq_pdiffnu_pl = dq_pred "pdiffnu_pl" 5
 
   (* the propagators with a native implementation (above) run without the
      detour over run_(m)propagator and their Prolog wrapper:
@@ -2745,6 +2792,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let ok = match x with
       | `CompoundN ("pmax", [| x; y; z |]) when not m ->
          Some (plSx__pmax__6 x y z mstate q r ctx alt, dq_pmax_pl, [| x; y; z; mstate; q |])
+      | `CompoundN ("pdifferentNU", [| v; i; mvars |]) when not m ->
+         Some (plSx__pdiffnu__6 v i mvars mstate q r ctx alt, dq_pdiffnu_pl, [| v; i; mvars; mstate; q |])
       | `CompoundN ("ptimes", [| x; y; z |]) when not m ->
          Some (plSx__ptimes__6 x y z mstate q r ctx alt, dq_ptimes_pl, [| x; y; z; mstate; q |])
       | `Compound2 ("pgeq", a, b) when not m ->

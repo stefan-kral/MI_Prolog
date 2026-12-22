@@ -5821,7 +5821,12 @@ all_neq2_vm_q([T|VMs], Vars, X, J, Q) :-
 
 triple_to_var(t(V,_,_), V).
 
+% [SK] natively: library(xclpz) pdiffnu_/6; pdiffnu_pl/5 for the rest
 run_propagator(pdifferentNU(V,I,MVars), MState, Q) :-
+    pdiffnu_(V, I, MVars, MState, Q, R),
+    (  R == fallback -> pdiffnu_pl(V, I, MVars, MState, Q) ; pp_steps(R, Q) ).
+
+pdiffnu_pl(V, I, MVars, MState, Q) :-
     (  nonvar(V)
     -> get_mutable(Vars0,MVars),
        all_neq2_vm_q(Vars0,Vars, V,I, Q),

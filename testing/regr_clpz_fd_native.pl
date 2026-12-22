@@ -114,3 +114,20 @@ rfn_pt_cases([
 rfn_pt_all(Rs) :- rfn_pt_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
 :- rfn_pt_all(R1), clpz:fd_native(Old, false), rfn_pt_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [[_,_,_]|_].
+
+% pdiffnu_/6 (2026-12-22): all_different/1, a bound variable's value leaves
+% the others' domains; same residual domains and solutions as in Prolog
+rfn_ad_cases([
+    t((Vs = [X,Y,Z], Vs ins 1..3, all_different(Vs), X = 2), [X,Y,Z]),
+    t((Vs = [X,Y,Z], Vs ins 1..3, all_different(Vs), X = 2, Y = 1), [X,Y,Z]),
+    t((Vs = [X,Y,Z], Vs ins 1..2, all_different(Vs)), [X,Y,Z]),
+    t((Vs = [X,Y,Z], X in 1..5, Y in {2,4}, Z in 4..9, all_different(Vs), Y = 4), [X,Y,Z]),
+    t((Vs = [X,Y,Z], Vs ins 0..9, all_different(Vs), Z = 5, X = Y), [X,Y,Z]),
+    t((Vs = [X,Y,Z], all_different(Vs), Y = 3, X in 3..4), [X,Y,Z])
+]).
+rfn_ad_all(Rs) :-
+    rfn_ad_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs0),
+    findall(L, (length(L, 5), L ins 1..6, all_different(L), label(L)), Ls), length(Ls, N),
+    Rs = [N|Rs0].
+:- rfn_ad_all(R1), clpz:fd_native(Old, false), rfn_ad_all(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [720|_].
