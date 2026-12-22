@@ -9382,8 +9382,10 @@ PlainNondetPred_2(Safer_Arith_LEQ,"safer =<",a,b)
 
 (*  current_predicate/1  ____________________________________  8.8.2  *)
 NondetPred_1(current_predicate,x)
+  (* the user-defined procedures (ISO 8.8.2): static or dynamic, own or
+     imported from a library module; not the built-ins *)
   let aux_single_predicate pred_ind ((f,a),(_,_,_,p)) alt =
-    if   pl_predicate_is_dynamic p
+    if   (match p with General _ -> true | Built_in _ -> false)
     then let f_a = plPredicateIndicator_of_string f a in
          alt |> plUnify_no_occ_chk f_a pred_ind cc
     else alt |> plFail in
