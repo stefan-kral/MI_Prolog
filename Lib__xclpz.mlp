@@ -2683,8 +2683,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     | `Compound2(("pneq" | "x_eq_abs_plus_v"), _, _)
     | `CompoundN(("x_neq_y_plus_z" | "absdiff_neq" | "pdifferent" | "pdifferentNU"
                  | "pexclude" | "scalar_product_neq"), [| _; _; _ |]) -> 0
-    | `CompoundN(("x_leq_y_plus_c" | "scalar_product_eq" | "scalar_product_leq"
-                 | "pplus6"), [| _; _; _ |])
+    | `CompoundN(("x_leq_y_plus_c" | "scalar_product_eq" | "scalar_product_leq"), [| _; _; _ |])
+    | `CompoundN("pplus6", [| _; _; _; _; _; _ |])
     | `Compound2(("pgeq" | "pgcc_single" | "pcumulative"), _, _)
     | `Compound1("pgcc_check_single", _) -> 1
     | _ -> 2

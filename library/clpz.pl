@@ -5080,7 +5080,7 @@ wake_constraint_when_ground(x_eq_abs_plus_v(_,_)).
 wake_constraint_on_bounds(x_leq_y_plus_c(_,_,_)).
 wake_constraint_on_bounds(scalar_product_eq(_,_,_)).
 wake_constraint_on_bounds(scalar_product_leq(_,_,_)).
-wake_constraint_on_bounds(pplus6(_,_,_)).
+wake_constraint_on_bounds(pplus6(_,_,_,_,_,_)).
 wake_constraint_on_bounds(pgeq(_,_)).
 wake_constraint_on_bounds(pgcc_single(_,_)).
 wake_constraint_on_bounds(pgcc_check_single(_)).
