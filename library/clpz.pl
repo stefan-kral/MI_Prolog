@@ -2199,30 +2199,41 @@ optimisation(max(_)).
 %       list_vars(Xs,Vs0)
 %    ).
 
+% Vs == []: only one variable left (on the last level of the search tree,
+% the most of its nodes) -- it is the choice of every strategy: no domain
+% sizes, no find_*/delete_eq.  labeling/2 rejects infinite domains before
+% (instantiation_error).
 select_var(leftmost, [Var|Vars], Var, Vars).
 select_var(min, [V|Vs], Var, RVars) :-
-    find_min(Vs, V, Var),
-    delete_eq([V|Vs], Var, RVars).
-select_var(max, [V|Vs], Var, RVars) :-
-    find_max(Vs, V, Var),
-    delete_eq([V|Vs], Var, RVars).
-select_var(ff, [V|Vs], Var, RVars) :-
-%    VVs = [V|Vs],
-    fd_size_(V, S),
-%    find_ffX(Vs, V, S, Var, RVars0),
-%    delete_eqX([V|RVars0], Var, RVars).
-    (  S == 2
-    -> Var = V, list_vars(Vs,RVars) % RVars = Vs % bb_inc(select_var_ff__dom_size_eq_two)
-    ;  %bb_inc(select_var_ff__dom_size_neq_two),
-       integer(S),
-       find_ff(Vs, V, S, Var),
+    (  Vs == [] -> Var = V, RVars = []
+    ;  find_min(Vs, V, Var),
        delete_eq([V|Vs], Var, RVars)
+    ).
+select_var(max, [V|Vs], Var, RVars) :-
+    (  Vs == [] -> Var = V, RVars = []
+    ;  find_max(Vs, V, Var),
+       delete_eq([V|Vs], Var, RVars)
+    ).
+select_var(ff, [V|Vs], Var, RVars) :-
+    (  Vs == [] -> Var = V, RVars = []
+    ;  fd_size_(V, S),
+%      find_ffX(Vs, V, S, Var, RVars0),
+%      delete_eqX([V|RVars0], Var, RVars).
+       (  S == 2
+       -> Var = V, list_vars(Vs,RVars) % RVars = Vs % bb_inc(select_var_ff__dom_size_eq_two)
+       ;  %bb_inc(select_var_ff__dom_size_neq_two),
+          integer(S),
+          find_ff(Vs, V, S, Var),
+          delete_eq([V|Vs], Var, RVars)
+       )
     ).
 
 
 select_var(ffc, [V|Vs], Var, RVars) :-
-    find_ffc(Vs, V, Var),
-    delete_eq([V|Vs], Var, RVars).
+    (  Vs == [] -> Var = V, RVars = []
+    ;  find_ffc(Vs, V, Var),
+       delete_eq([V|Vs], Var, RVars)
+    ).
 
 select_var_ff([V|Vs], Var, RVars) :-
 %    VVs = [V|Vs],
