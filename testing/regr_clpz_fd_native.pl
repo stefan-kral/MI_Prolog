@@ -131,3 +131,13 @@ rfn_ad_all(Rs) :-
     Rs = [N|Rs0].
 :- rfn_ad_all(R1), clpz:fd_native(Old, false), rfn_ad_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [720|_].
+
+% element/3 with N == V (2026-12-22): one domain gets both results; the
+% Prolog version (fd_native off) put the two in turn and looped
+rfn_el(Rs) :-
+    findall(D, (element(X, [Y,-1,Y], X), fd_dom(X, D)), R1),
+    findall(X-Y, (element(X, [Y,-1,Y,0], X), Y in -5..5, label([X,Y])), R2),
+    findall(D, (Z in inf..0, element(X, [Y,-1,Y,0], X), #\ (Y #< Z - Y), fd_dom(X, D)), R3),
+    Rs = [R1, R2, R3].
+:- rfn_el(R1), clpz:fd_native(Old, false), rfn_el(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [[1\/3], [1-1,3-3], [1\/3]].

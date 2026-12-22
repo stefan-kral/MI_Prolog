@@ -5374,8 +5374,14 @@ pelement_pl(N, Is, V, MState, Q) :-
        ;  (  ground(Is) -> Ds = Is ; maplist(element_domain, Is, Ds) ),
           (  fd_get(V, VDom, VPs) -> true ; VDom = [V-V] ),
           element_prune(NDom, Ds, VDom, NDom1-VDom1),
-          fd_put_q(N, NDom1, NPs, Q),
-          (  var(V) -> fd_put_q(V, VDom1, VPs, Q) ; true )
+          (  N == V
+          -> % one variable, one domain: both results hold for it (two puts
+             % would undo each other and wake this propagator forever)
+             domains_intersection(NDom1, VDom1, D1),
+             fd_put_q(N, D1, NPs, Q)
+          ;  fd_put_q(N, NDom1, NPs, Q),
+             (  var(V) -> fd_put_q(V, VDom1, VPs, Q) ; true )
+          )
        )
     ;  kill(MState), nth1(N, Is, V)
     ).

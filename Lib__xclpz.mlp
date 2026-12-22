@@ -2131,10 +2131,18 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
                              | x -> (ls_list [(`Pair(x, x) : plTerm)], plTerm_NULL)) in
           (match pl_deref (element_prune ~me ndom ds vdom) with
            | `Pair(ndom1, vdom1) ->
-              let puts = (if plIdenticalTo ndom1 ndom then [] else [((nv :> plTerm), pl_deref ndom1, nps)])
-                         @ (match vd with
-                            | #is_var when not (plIdenticalTo vdom1 vdom) -> [(vd, pl_deref vdom1, vps)]
-                            | _ -> []) in
+              let puts =
+                if vd == (nv :> plTerm) then begin
+                  (* N == V: one domain, both results hold (two puts would
+                     undo each other and wake this propagator forever) *)
+                  let d1 = fn__domains_intersection_3_iio ~me ndom1 vdom1 ctx alt in
+                  if d1 == plTerm_NULL then raise Dom_fail;
+                  if plIdenticalTo d1 ndom then [] else [((nv :> plTerm), pl_deref d1, nps)]
+                end else
+                (if plIdenticalTo ndom1 ndom then [] else [((nv :> plTerm), pl_deref ndom1, nps)])
+                @ (match vd with
+                   | #is_var when not (plIdenticalTo vdom1 vdom) -> [(vd, pl_deref vdom1, vps)]
+                   | _ -> []) in
               let rest pre l = `Rest (pl_callable "puts" [| pre; ls_list (Stdlib.List.map (fun (x,d,p) ->
                                                                 pl_callable "p" [| x; d; p |]) l) |]) in
               let rec go = function
