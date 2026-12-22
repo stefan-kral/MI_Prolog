@@ -318,12 +318,95 @@ def case4(r, i):
     allv = "[" + ",".join(vs + extra) + "]"
     return f"case({i}, {allv}, {allv}, [], ({goal}), prop)."
 
+# ---- v5 ------------------------------------------------------------------
+def a_lst(r, vs, lo, hi):
+    return [r.choice(vs) for _ in range(r.randint(lo, hi))]
+
+def a_L(xs):
+    return "[" + ",".join(xs) + "]"
+
+def alias_c(r, vs):
+    k = r.choice(['tuples', 'serialized', 'cumulative', 'element', 'gcc', 'alldist',
+                  'alldiff', 'circuit', 'lex', 'scalar', 'sum', 'disjoint2', 'automaton',
+                  'plus', 'times', 'minmax', 'absmod', 'reif'])
+    a = r.choice(vs); b = r.choice(vs); c = r.choice(vs)
+    if k == 'tuples':
+        xs = a_lst(r, vs, 2, 3)
+        ts = ",".join(a_L([str(r.randint(-1, 3)) for _ in xs]) for _ in range(r.randint(1, 5)))
+        return f"tuples_in([{a_L(xs)}], [{ts}])"
+    if k == 'serialized':
+        xs = a_lst(r, vs, 2, 3)
+        return f"serialized({a_L(xs)}, {a_L([str(r.randint(0, 2)) for _ in xs])})"
+    if k == 'cumulative':
+        xs = a_lst(r, vs, 2, 3)
+        ts = [f"task({x},{r.randint(1, 2)},_,{r.randint(1, 2)},{j})" for j, x in enumerate(xs)]
+        return f"cumulative({a_L(ts)}, [limit({r.randint(1, 3)})])"
+    if k == 'element':
+        xs = [r.choice(vs + [str(r.randint(-2, 4))]) for _ in range(r.randint(1, 4))]
+        return f"element({a}, {a_L(xs)}, {b})"
+    if k == 'gcc':
+        xs = a_lst(r, vs, 2, 4)
+        ks = sorted(set(r.randint(-1, 3) for _ in range(r.randint(1, 3))))
+        return f"global_cardinality({a_L(xs)}, [{','.join(f'{k_}-{r.choice(vs)}' for k_ in ks)}])"
+    if k == 'alldist':
+        return f"all_distinct({a_L(a_lst(r, vs, 2, 4))})"
+    if k == 'alldiff':
+        return f"all_different({a_L(a_lst(r, vs, 2, 4))})"
+    if k == 'circuit':
+        return f"circuit({a_L(a_lst(r, vs, 2, 4))})"
+    if k == 'lex':
+        n = r.randint(1, 3)
+        return f"lex_chain([{a_L(a_lst(r, vs, n, n))},{a_L(a_lst(r, vs, n, n))}])"
+    if k == 'scalar':
+        xs = a_lst(r, vs, 2, 4)
+        cs = [str(r.randint(-3, 3)) for _ in xs]
+        return f"scalar_product({a_L(cs)}, {a_L(xs)}, {r.choice(['#=', '#\\=', '#=<', '#>='])}, {r.randint(-4, 6)})"
+    if k == 'sum':
+        return f"sum({a_L(a_lst(r, vs, 2, 4))}, {r.choice(['#=', '#\\=', '#<'])}, {c})"
+    if k == 'disjoint2':
+        return f"disjoint2([r({a},{r.randint(1, 2)},0,1), r({b},{r.randint(1, 2)},0,1)])"
+    if k == 'automaton':
+        return (f"automaton({a_L(a_lst(r, vs, 2, 4))}, [source(s),sink(t)], "
+                "[arc(s,0,s),arc(s,1,t),arc(t,1,t),arc(t,2,s)])")
+    if k == 'plus':
+        return r.choice([f"{a} + {b} #= {c}", f"{a} - {b} #= {c}", f"{a} + {a} #= {b}"])
+    if k == 'times':
+        return r.choice([f"{a} * {b} #= {c}", f"{a} * {a} #= {b}", f"{a} * {b} #= {a}",
+                         f"{a} ^ {r.randint(1, 3)} #= {b}"])
+    if k == 'minmax':
+        return f"{r.choice(['max', 'min'])}({a},{b}) #= {c}"
+    if k == 'absmod':
+        return r.choice([f"abs({a}) #= {b}", f"{a} mod {r.choice(['2', b])} #= {c}",
+                         f"{a} // {r.choice(['2', b])} #= {c}", f"abs({a} - {b}) #\\= {c}"])
+    return f"B #<==> ({a} #= {b}), B #==> ({b} #< {c})"
+
+def case5(r, i):
+    """Mix v5: aliasing -- the same variable several times in one constraint
+    (tuples_in, serialized, cumulative, circuit, X*X, max(X,X), gcc counts,
+    ...), and two variables unified after posting."""
+    n = r.randint(1, 3)
+    vs = ["X", "Y", "Z"][:n]
+    mode = 'label' if r.random() < 0.7 else 'prop'
+    parts = []
+    for v in vs:
+        if mode == 'label' or r.random() < 0.8:
+            lo = r.randint(-2, 1); parts.append(f"{v} in {lo} .. {lo + r.randint(0, 4)}")
+    for _ in range(r.randint(1, 3)):
+        parts.append(alias_c(r, vs))
+    if n > 1 and r.random() < 0.3:
+        x, y = r.sample(vs, 2)
+        parts.append(f"{x} = {y}")
+    goal = ", ".join(parts)
+    extra = ["B"] if "B #<==>" in goal else []
+    allv = a_L(vs + extra)
+    return f"case({i}, {allv}, {allv}, [], ({goal}), {mode})."
+
 def main():
     seed, count = int(sys.argv[1]), int(sys.argv[2])
     mix = sys.argv[4] if len(sys.argv) > 4 else 'v1'
     r = random.Random(seed)
     with open(sys.argv[3] if len(sys.argv) > 3 else "cases.pl", "w") as f:
         for i in range(count):
-            f.write({'v2': case2, 'v3': case3, 'v4': case4}.get(mix, case)(r, i) + "\n")
+            f.write({'v2': case2, 'v3': case3, 'v4': case4, 'v5': case5}.get(mix, case)(r, i) + "\n")
 
 main()

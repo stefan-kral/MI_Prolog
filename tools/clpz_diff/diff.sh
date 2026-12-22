@@ -18,7 +18,10 @@
 # interleaved with posting, labeling([min(E)]) objective sequences, copy_term/3
 # residuals re-posted; v3 cumulative/disjoint2/automaton/chain/serialized/gcc,
 # freeze/2 and dif/2 on the same variables, findall/3 copies; v4 infinite and
-# half-infinite domains, propagation only.  MI_PRE="jit_all, call(clpz:jit_all)"
+# half-infinite domains, propagation only; v5 aliasing: the same variable
+# several times in one constraint (tuples_in, serialized, cumulative,
+# circuit, X*X, max(X,X), gcc counts, ...) and two variables unified after
+# posting (SWI is wrong on tuples_in with a repeated variable).  MI_PRE="jit_all, call(clpz:jit_all)"
 # runs MI's side with clpz compiled by the JIT.
 set -u
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../.." && pwd)
