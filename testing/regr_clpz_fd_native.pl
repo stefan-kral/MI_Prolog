@@ -69,3 +69,23 @@ rfn_pr_cases([
 rfn_pr_all(Rs) :- rfn_pr_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
 :- rfn_pr_all(R1), clpz:fd_native(Old, false), rfn_pr_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [[_,_,_]|_].
+
+% pplus_/6 (2026-12-22): Z = X + Y, same residual domains as in Prolog
+rfn_pp_cases([
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, Z #< 5, X #> 1), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, X #= 3), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, Y #= 4), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, Z #= 7), [X,Y,Z]),
+    t((X in 0..9, Y in {1,3,5,7}, X + Y #= Z, Z #= 8), [X,Y,Z]),
+    t((X in 0..20, Y in {2,4,10}, 3 + Y #= Z, X #= Z), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, X + Y #= Z, Z in 20..30), [X,Y,Z]),
+    t((X #> 3, Y in 0..5, X + Y #= Z), [X,Y,Z]),
+    t((X #> 3, Y #< 5, X + Y #= Z, Z #= 10), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, X = Y), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, Z in 0..9, X + Y #= Z, X = Z), [X,Y,Z]),
+    t((X in -5..5, Y in -5..5, Z in -2..2, X + Y #= Z, X #> 3), [X,Y,Z])
+]).
+rfn_pp_all(Rs) :- rfn_pp_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
+:- rfn_pp_all(R1), clpz:fd_native(Old, false), rfn_pp_all(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [[_,_,_]|_].

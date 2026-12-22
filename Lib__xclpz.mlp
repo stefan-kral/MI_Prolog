@@ -2508,6 +2508,65 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
            (match m with `Int _ -> put_max (zv :> plTerm) m | _ -> `Done pp_done)
         | _ -> raise Pp_fallback);;
 
+  (* pplus6(X,_,Y,_,Z,_): Z = X + Y (run_mpropagator/4).  Natively the
+     usual runs, which only narrow domains: an integer and two variables
+     (shift), Z an integer and two other variables (negate and shift), three
+     variables with finite bounds (bounds).  Anything else (kill, bind,
+     X == Y, X == Z, infinite bounds, ...) is the Prolog version's
+     (pplus6_pl/9), nothing done. *)
+  SemidetPred_N(pplus_,6,x y z _mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let inter d1 d2 = let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in
+                          if r == plTerm_NULL then raise Dom_fail else r in
+        let put (v : plTerm) d ps = if not (eff_put ~me ctx alt e v d ps q) then raise Dom_fail in
+        (* N + Y = Z, Y and Z distinct variables *)
+        let shift n (yv : plTerm) (zv : plTerm) =
+          if Z.sign n = 0 then raise Pp_fallback;
+          let (yd, yps) = pp_dom_ps yv and (zd, zps) = pp_dom_ps zv in
+          let sh = fn__domain_shift_3_iio ~me yd (`Int n) ctx alt in
+          if sh == plTerm_NULL then raise Pp_fallback;
+          let zd1 = inter zd sh in
+          put zv zd1 zps;
+          let yd2 = fn__domain_shift_3_iio ~me zd1 (`Int (Z.neg n)) ctx alt in
+          if yd2 == plTerm_NULL then raise Pp_fallback;
+          put yv (inter yd yd2) yps;
+          `Done (eff_result e) in
+        match pl_deref x, pl_deref y, pl_deref z with
+        | `Int n, (#is_var as yv), (#is_var as zv) when yv != zv -> shift n (yv :> plTerm) (zv :> plTerm)
+        | (#is_var as xv), `Int n, (#is_var as zv) when xv != zv -> shift n (xv :> plTerm) (zv :> plTerm)
+        | (#is_var as xv), (#is_var as yv), (`Int _ as zn) when xv != yv ->
+           let (xd, xps) = pp_dom_ps (xv :> plTerm) and (yd, yps) = pp_dom_ps (yv :> plTerm) in
+           let yd1 = fn__domain_negate_and_shift_3_iio ~me xd zn ctx alt in
+           if yd1 == plTerm_NULL then raise Pp_fallback;
+           let yd2 = inter yd yd1 in
+           put (yv :> plTerm) yd2 yps;
+           let xd2 = fn__domain_negate_and_shift_3_iio ~me yd2 zn ctx alt in
+           if xd2 == plTerm_NULL then raise Pp_fallback;
+           put (xv :> plTerm) (inter xd xd2) xps;
+           `Done (eff_result e)
+        | (#is_var as xv), (#is_var as yv), (#is_var as zv)
+          when xv != yv && xv != zv && yv != zv ->
+           let int b = match b with `Int z -> z | _ -> raise Pp_fallback in
+           let (xd, xl, xu, xps) = ar_bounds ~me ctx alt (xv :> plTerm)
+           and (yd, yl, yu, yps) = ar_bounds ~me ctx alt (yv :> plTerm)
+           and (zd, zl, zu, zps) = ar_bounds ~me ctx alt (zv :> plTerm) in
+           let (xl, xu, yl, yu, zl, zu) = (int xl, int xu, int yl, int yu, int zl, int zu) in
+           (* update_bounds_q: narrow D to L..U if a bound changed *)
+           let upd (v : plTerm) d ps l u nl nu =
+             if not (Z.equal nl l && Z.equal nu u) then
+               put v (inter d (plList_of_list [`Pair(`Int nl, `Int nu)])) ps in
+           let nxl = Z.max xl (Z.sub zl yu) and nxu = Z.min xu (Z.sub zu yl) in
+           upd (xv :> plTerm) xd xps xl xu nxl nxu;
+           (* Y's and Z's domains are unchanged by the put on X (other
+              variables; binding X runs no hook) *)
+           let nyl = Z.max yl (Z.sub zl nxu) and nyu = Z.min yu (Z.sub zu nxl) in
+           upd (yv :> plTerm) yd yps yl yu nyl nyu;
+           let nzl = Z.max zl (Z.add nxl nyl) and nzu = Z.min zu (Z.add nxu nyu) in
+           upd (zv :> plTerm) zd zps zl zu nzl nzu;
+           `Done (eff_result e)
+        | _ -> raise Pp_fallback);;
+
   (* scalar_product_eq(Cs, VMs, P), the general case (at least two
      variables, no special +-1 pattern, all bounds finite) *)
   SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)
@@ -2612,6 +2671,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   let dq_pgeq_pl  = dq_pred "pgeq_pl" 4
   let dq_req_pl   = dq_pred "reified_eq_pl" 8
   let dq_pmax_pl  = dq_pred "pmax_pl" 5
+  let dq_pplus_pl = dq_pred "pplus6_pl" 9
 
   (* the propagators with a native implementation (above) run without the
      detour over run_(m)propagator and their Prolog wrapper:
@@ -2633,6 +2693,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
          Some (plSx__absdiff_neq__6 x y c mstate q r ctx alt, dq_absd_pl, [| x; y; c; mstate; q |])
       | `CompoundN ("x_leq_y_plus_c", [| xxm; yym; c |]) when m ->
          Some (plSx__xlyc__6 xxm yym c mstate q r ctx alt, dq_xlyc_pl, [| xxm; yym; c; mprop; mstate; q |])
+      | `CompoundN ("pplus6", [| x; xm; y; ym; z; zm |]) when m ->
+         Some (plSx__pplus__6 x y z mstate q r ctx alt, dq_pplus_pl, [| x; xm; y; ym; z; zm; mprop; mstate; q |])
       | `CompoundN ("scalar_product_eq", [| cs; vms; p |]) when m ->
          Some (plSx__spe__7 cs vms p mprop mstate q r ctx alt, dq_spe_pl, [| cs; vms; p; mprop; mstate; q |])
       | _ -> None in

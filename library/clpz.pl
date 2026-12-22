@@ -5862,7 +5862,13 @@ run_mpropagator(pdifferent(LeftRight,X,_), _MProp, MState, Q) :-
 % X + Y = Z
 
 %run_mpropagator(pplus(X,Y,Z), MProp, MState, Q) :-    % Z = X + Y
+% [SK] the usual runs (narrowing only) natively: library(xclpz) pplus_/6;
+% pplus6_pl/9 for the rest
 run_mpropagator(pplus6(X,XatsM,Y,YatsM,Z,ZatsM), MProp, MState, Q) :-    % Z = X + Y
+    pplus_(X, Y, Z, MState, Q, R),
+    (  R == fallback -> pplus6_pl(X,XatsM,Y,YatsM,Z,ZatsM, MProp, MState, Q) ; pp_steps(R, Q) ).
+
+pplus6_pl(X,XatsM,Y,YatsM,Z,ZatsM, MProp, MState, Q) :-
 %    write(+),
     (  nonvar(X)
     -> (  nonvar(Z) -> kill(MState),
