@@ -2674,6 +2674,115 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
            `Done (eff_result e)
         | _ -> raise Pp_fallback);;
 
+  (* ---- posting: propagator_init_trigger//2 natively -------------------
+     The classes of insert_propagator/3 (wake_constraint_when_ground/1,
+     wake_constraint_on_bounds/1 in clpz.pl; matched by name and arity as
+     there) *)
+  let pit_class (c : plTerm) : int =
+    match c with
+    | `Compound2(("pneq" | "x_eq_abs_plus_v"), _, _)
+    | `CompoundN(("x_neq_y_plus_z" | "absdiff_neq" | "pdifferent" | "pdifferentNU"
+                 | "pexclude" | "scalar_product_neq"), [| _; _; _ |]) -> 0
+    | `CompoundN(("x_leq_y_plus_c" | "scalar_product_eq" | "scalar_product_leq"
+                 | "pplus6"), [| _; _; _ |])
+    | `Compound2(("pgeq" | "pgcc_single" | "pcumulative"), _, _)
+    | `Compound1("pgcc_check_single", _) -> 1
+    | _ -> 2
+
+  let pit_new_mut alt (v : plTerm) : plTerm plMutable =
+    { m_id = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
+      m_dat = v; m_time = alt.eng.e_only_trail_lt; m_alt_time = alt }
+
+  (* the elements of a stack (a Prolog list), top first *)
+  let rec pit_items acc (l : plTerm) = match pl_deref l with
+    | `Nil () -> Some (Stdlib.List.rev acc)
+    | `Cons(x, t) -> pit_items (x :: acc) t
+    | `List(x, xs) -> Some (Stdlib.List.rev_append acc (x :: xs))
+    | _ -> None
+
+  (* pit_(+Vs, +Prop, -Q): for propagator Prop = propagatr(MProp, MState)
+     on the variables Vs (term_variables/2 of the constraint):
+       maplist(prop_init(Prop), Vs)   -- Prop into each one's fd_props,
+       variables_same_queue(Vs, Q)    -- a new queue Q with all their
+                                         pending entries, as their queue,
+       trigger_prop(Prop, Q).
+     Fails, with nothing done, unless every variable of Vs that is still
+     a variable has its clpz attribute t(LRS, Dom, fd_props(G,B,O), Queue)
+     with a queue of mutables (the Prolog version then runs, also creating
+     attributes). *)
+  SemidetPred_3(pit_,vs,prop,qout)
+    !fd_native &&
+    (match pl_deref prop with
+     | `Compound2("propagatr", mprop, mstate) ->
+        (match pl_deref mstate with `Mut _ -> true | _ -> false) &&
+        (let constr = match pl_deref mprop with `Mut m -> pl_deref m.m_dat | c -> c in
+         let cls = pit_class constr in
+         (* the variables: (mutable, LRS, Dom, G, B, O, [goals; fast; slow]) *)
+         let rec collect acc (l : plTerm) = match pl_deref l with
+           | `Nil () -> Some (Stdlib.List.rev acc)
+           | `Cons(v, t) ->
+              (match pl_deref v with
+               | #is_var as v ->
+                  (match fd_mutable (v :> plTerm) with
+                   | None -> None
+                   | Some r ->
+                      (match pl_deref r.m_dat with
+                       | `CompoundN("t", [| lrs; dom; ps; q |]) ->
+                          (match pl_deref ps, pl_deref q with
+                           | `CompoundN("fd_props", [| g; b; o |]),
+                             `CompoundN("queue", [| qg; qf; qs; _ |]) ->
+                              (match pl_deref qg, pl_deref qf, pl_deref qs with
+                               | `Mut mg, `Mut mf, `Mut ms ->
+                                  collect ((r, lrs, dom, g, b, o, [| mg; mf; ms |]) :: acc) t
+                               | _ -> None)
+                           | _ -> None)
+                       | _ -> None))
+               | _ -> collect acc t)                (* bound: nothing to do *)
+           | `List(x, xs) -> collect acc (pl_Cons x (Stdlib.List.fold_right pl_Cons xs (plNIL :> plTerm)))
+           | _ -> None in
+         match collect [] vs with
+         | None -> false
+         | Some vars ->
+            (* all the queues' stacks must be proper lists *)
+            let stacks = Stdlib.List.map (fun (_, _, _, _, _, _, qs) ->
+                             Stdlib.Array.map (fun m -> (m, pit_items [] m.m_dat)) qs) vars in
+            if Stdlib.List.exists (Stdlib.Array.exists (fun (_, i) -> i = None)) stacks then false
+            else begin
+              let nq = Stdlib.Array.init 3 (fun _ -> pit_new_mut alt (plNIL :> plTerm)) in
+              let q = `CompoundN("queue", [| `Mut nq.(0); `Mut nq.(1); `Mut nq.(2);
+                                             `Mut (pit_new_mut alt (`Atom "enabled")) |]) in
+              (* collect_arg/3 for goals, fast, slow: each variable's stack
+                 popped element by element onto the new one (a queue shared
+                 by several variables is empty the second time) *)
+              for k = 0 to 2 do
+                Stdlib.List.iter (fun sa ->
+                    let (m, _) = sa.(k) in
+                    match pit_items [] m.m_dat with
+                    | Some (_ :: _ as items) ->
+                       Stdlib.List.iter (fun x -> tp_update nq.(k) (`Cons(x, nq.(k).m_dat)) alt) items;
+                       tp_update m (plNIL :> plTerm) alt
+                    | _ -> ()) stacks
+              done;
+              (* prop_init on each, then its queue: one new t/4 each *)
+              Stdlib.List.iter (fun ((r : plTerm plMutable), _, _, _, _, _, _) ->
+                  (* read again: a variable may occur twice in Vs *)
+                  let (lrs, dom, g, b, o) = match pl_deref r.m_dat with
+                    | `CompoundN("t", [| lrs; dom; ps; _ |]) ->
+                       (match pl_deref ps with
+                        | `CompoundN("fd_props", [| g; b; o |]) -> (lrs, dom, g, b, o)
+                        | _ -> assert false)
+                    | _ -> assert false in
+                  let add l = pl_Cons prop l in
+                  let ps = match cls with
+                    | 0 -> `CompoundN("fd_props", [| add g; b; o |])
+                    | 1 -> `CompoundN("fd_props", [| g; add b; o |])
+                    | _ -> `CompoundN("fd_props", [| g; b; add o |]) in
+                  tp_update r (`CompoundN("t", [| lrs; dom; ps; q |])) alt) vars;
+              (try tp_one (nq.(1), nq.(2)) alt prop with Tp_fallback -> ());
+              fd_out qout q ctx alt
+            end)
+     | _ -> false);;
+
   (* scalar_product_eq(Cs, VMs, P), the general case (at least two
      variables, no special +-1 pattern, all bounds finite) *)
   SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)

@@ -2936,12 +2936,16 @@ propagator_init_trigger(P) -->
         { term_variables(P, Vs) },
         propagator_init_trigger(Vs, P).
 
+% [SK] pit_/3 (library(xclpz)) does the prop_init/variables_same_queue/
+% trigger_prop part natively when all variables have their attribute
 propagator_init_trigger(Vs, P) -->
         [p(Prop)],
         { make_propagator(P, Prop),
-          maplist(prop_init(Prop), Vs),
-          variables_same_queue(Vs, Q),
-          trigger_prop(Prop, Q),
+          (  pit_(Vs, Prop, Q) -> true
+          ;  maplist(prop_init(Prop), Vs),
+             variables_same_queue(Vs, Q),
+             trigger_prop(Prop, Q)
+          ),
           do_queue(Q) }.
 
 %mpropagator_init_trigger(Vs, P) :-
