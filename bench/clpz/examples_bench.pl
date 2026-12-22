@@ -46,6 +46,9 @@ w(magic_square4) :- once((magic_square(4, S), append(S, Vs), label(Vs))).
 w(magic_hexagon) :- findnsols(3, Vs, (magic_hexagon(Vs), labeling([ff], Vs)), L), !, length(L, 3).
 w(knight6_ff)    :- once((n_tour(6, Ts), append(Ts, Vs), labeling([ff], Vs))).
 w(knight8)       :- once((n_tour(8, Ts), append(Ts, Vs), label(Vs))).
+% ff on the knight's tour: until 950da1d (list_vars/2 reversed the list)
+% 8x8 took 37 s instead of 0.04 s
+w(knight_ff)     :- forall(member(N, [8,10,12]), once((n_tour(N, Ts), append(Ts, Vs), labeling([ff], Vs)))).
 w(tasks)         :- forall(between(1, 5, _),
                            once((tasks(_, Starts, End), labeling([min(End)], Starts), End == 6))).
 w(assign10)      :- cost_matrix(10, Rows), once(assign(Rows, _, Total)), Total == 105.
@@ -73,7 +76,7 @@ w(jobshop8)      :- jobshop(8, 6, E), E == 53.
 gcc_w(P, V) :- solve(P, V, R), check(P, R).
 
 workloads([factorial, sendmory, queens_ff, queens8_all, sudoku, magic_square3,
-           magic_square4, magic_hexagon, knight6_ff, knight8, tasks, assign10, assign12,
+           magic_square4, magic_hexagon, knight6_ff, knight8, knight_ff, tasks, assign10, assign12,
            tab_queens8, tab_queens9,
            gcc_perm14, gcc_magic40, gcc_matrix20, gccv_magic40, gccd_perm14,
            ws_dec30, ws_nv40, ws_nv60, lb_dec14, lb_max14, jobshop6, jobshop8]).
