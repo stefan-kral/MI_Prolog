@@ -865,8 +865,7 @@ and 'a plMutable = { m_id               : int;
                      mutable m_dat      : 'a; }
 and pl_BlockedGoal = { g_goal          : plTerm;
                        g_source_module : pl_module;
-                       g_closure       : plNondetPred;
-                       g_is_dif        : bool }    (* a dif/2 record (its g_goal is dif(X,Y)) *)
+                       g_closure       : plNondetPred }
 and pl_module_source = (* Integrated of pl_integrated_module *)
                      | Mentioned  (* created by a reference (m:G, typein_module) only:
                                      not loaded -- a library of that name still is *)
@@ -8489,8 +8488,7 @@ let rec aux__freeze_3 ?(oldest = false) ~me v goal att_goal0 ctx cc alt =
      (*     let complete = att_goal != plTerm_NULL in *)
      let blocked = { g_goal          = att_goal;         (* attributed residual goal *)
                      g_source_module = ctx.source_module;
-                     g_closure       = wake;
-                     g_is_dif        = false; } in
+                     g_closure       = wake; } in
      match v with
      | `AV a -> let old_blocked = a.a_blocked in
                 entrail alt.eng (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
@@ -8814,34 +8812,16 @@ let dif_step st blocked x y cc alt =
   | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
                alt |> cc;;
 
-(* dif(X,Y) already waits on V (a variable its unifier binds): an
-   unresolved dif/2 record on V with the same arguments, X' == X and
-   Y' == Y, or swapped.  Then a second one is not posted, so repeated
-   dif(X,Y) leave one constraint (and one residual goal).  Resolved
-   records are removed from their variables (susp_resolve), so only
-   pending ones are found. *)
-let dif_posted v x y =
-  match pl_deref v with
-  | `AV a -> List.exists a.a_blocked ~f:(fun b ->
-               b.g_is_dif &&
-               (match b.g_goal with
-                | `Compound2(_, x', y') -> (plIdenticalTo x x' && plIdenticalTo y y')
-                                        || (plIdenticalTo x y' && plIdenticalTo y x')
-                | _ -> false))
-  | _ -> false
-
 NondetPred_2(dif,x,y)
   match dif_unifier_vars x y alt with
   | None          -> alt |> cc                       (* entailed: nothing to post *)
   | Some []       -> alt |> plFail                   (* X == Y *)
-  | Some (v :: _) when dif_posted v x y -> alt |> cc (* the same dif waits already *)
   | Some vs ->
      let st = { d_resolved = false; d_attached = [] } in
      let rec blocked = { g_goal          = `Compound2("dif",x,y);
                          g_source_module = ctx.source_module;
                          g_closure       = (fun _ctx cc alt ->
-                                              dif_step st blocked x y cc alt);
-                         g_is_dif        = true; } in
+                                              dif_step st blocked x y cc alt); } in
      vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
      alt |> cc;;
 
@@ -8904,7 +8884,6 @@ NondetPred_2(when,cond,goal)
                       else pl_Colon (plAtom ctx.source_module.name) goal in
   let st = { d_resolved = false; d_attached = [] } in
   let rec blocked = { g_goal          = `Compound2("when",cond,residual_goal);
-                      g_is_dif        = false;
                       g_source_module = ctx.source_module;
                       g_closure       = (fun ctx cc alt ->
                                            when_step st blocked cond p_0 ctx cc alt); } in
