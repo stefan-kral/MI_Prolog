@@ -89,3 +89,28 @@ rfn_pp_cases([
 rfn_pp_all(Rs) :- rfn_pp_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
 :- rfn_pp_all(R1), clpz:fd_native(Old, false), rfn_pp_all(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [[_,_,_]|_].
+
+% ptimes_/6 (2026-12-22): X * Y = Z, same residual domains as in Prolog
+rfn_pt_cases([
+    t((X in 0..9, Y in 0..9, Z in 0..20, X * Y #= Z), [X,Y,Z]),
+    t((X in -5..5, Y in -5..5, Z in 3..7, X * Y #= Z), [X,Y,Z]),
+    t((X in 1..9, Y in 2..9, X * Y #= Z), [X,Y,Z]),
+    t((X #> 0, Y #> 0, X * Y #= Z, Z #< 30), [X,Y,Z]),
+    t((X in 0..9, Y in 0..9, X * Y #= 12), [X,Y]),
+    t((X in -9..9, Y in -9..9, X * Y #= -12), [X,Y]),
+    t((X in -9..9, Y in -9..9, X * Y #= 0), [X,Y]),
+    t((Y in 0..9, Z #= 3 * Y), [Y,Z]),
+    t((Y in {1,4,7}, Z #= -3 * Y), [Y,Z]),
+    t((Y in 0..9, Z in 0..13, 4 * Y #= Z), [Y,Z]),
+    t((Y in -9..9, Z in {-8,-3,5,12}, Y * -4 #= Z), [Y,Z]),
+    t((X #> 2, Y in -3..3, Z #= X*Y), [X,Y,Z]),
+    t((X in inf..(-2), Y in inf..(-3), Z #= X*Y), [X,Y,Z]),
+    t((X in 1..10, Y in 1..10, Z #= X*Y, Z in 50..60), [X,Y,Z]),
+    t((X in -10..10, Y in -10..10, Z #= X*Y, Z in 50..60), [X,Y,Z]),
+    t((X in 0..5, X * X #= Z), [X,Z]),
+    t((X in 0..9, Y in 0..9, X * Y #= Y), [X,Y]),
+    t((X in 2..3, Y in 2..3, Z #= X*Y, Z in 7..8), [X,Y,Z])
+]).
+rfn_pt_all(Rs) :- rfn_pt_cases(Cs), findall(R, (member(t(G,Vs),Cs), rfn_ar(G,Vs,R)), Rs).
+:- rfn_pt_all(R1), clpz:fd_native(Old, false), rfn_pt_all(R2), clpz:fd_native(_, Old),
+   R1 == R2, R1 = [[_,_,_]|_].

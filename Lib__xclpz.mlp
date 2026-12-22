@@ -2488,6 +2488,146 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
            `Done (eff_result e)
         | _ -> raise Pp_fallback);;
 
+  (* ---- bound arithmetic as clpz's cis_*: inf < integers < sup ---------- *)
+  let cb_zero : plTerm = `Int Z.zero and cb_one : plTerm = `Int Z.one
+  and cb_mone : plTerm = `Int Z.minus_one
+  and cb_inf : plTerm = `Atom "inf" and cb_sup : plTerm = `Atom "sup"
+  let cb_sgn (a : plTerm) = bcmp a cb_zero
+  let cb_fin (a : plTerm) = match a with `Int _ -> true | _ -> false
+  (* cis_plus/3, cis_minus/3; inf + sup has no value there: the Prolog version *)
+  let cb_add (a : plTerm) (b : plTerm) : plTerm = match a, b with
+    | `Int x, `Int y -> `Int (Z.add x y)
+    | `Int _, _ -> b
+    | _, `Int _ -> a
+    | _ -> if bcmp a b = 0 then a else raise Pp_fallback
+  let cb_sub a b = cb_add a (b_neg b)
+  let cb_min a b = if bcmp a b <= 0 then a else b
+  let cb_max a b = if bcmp a b >= 0 then a else b
+  (* cis_times/3 *)
+  let cb_mul (a : plTerm) (b : plTerm) : plTerm =
+    let inf_times i n = let s = Z.sign n in
+      if s = 0 then cb_zero else if (s > 0) = (bcmp i cb_sup = 0) then cb_sup else cb_inf in
+    match a, b with
+    | `Int x, `Int y -> `Int (Z.mul x y)
+    | `Int n, i | i, `Int n -> inf_times i n
+    | _ -> if bcmp a b = 0 then cb_sup else cb_inf
+  (* cis_div/3 (with //) *)
+  let cb_div (x : plTerm) (y : plTerm) : plTerm = match x, y with
+    | `Int a, `Int b -> if Z.sign b <> 0 then `Int (Z.div a b)
+                        else if Z.sign a >= 0 then cb_sup else cb_inf
+    | `Int _, _ -> cb_zero
+    | _ -> let up = (bcmp x cb_sup = 0) = (cb_sgn y >= 0) in if up then cb_sup else cb_inf
+
+  (* min_factor/5, max_factor/5 *)
+  let cb_min_factor l1 u1 l2 u2 =
+    let s = cb_sgn in
+    if s l1 >= 0 && s l2 > 0 && cb_fin u2 then cb_div (cb_sub (cb_add l1 u2) cb_one) u2
+    else if s l1 > 0 && s u2 < 0 then cb_div u1 u2
+    else if s l1 > 0 && s l2 >= 0 then cb_one
+    else if s l1 > 0 then b_neg u1
+    else if s u1 < 0 && s u2 <= 0 then
+      (if cb_fin l2 then cb_div (cb_add (cb_add u1 l2) cb_one) l2 else cb_one)
+    else if s u1 < 0 && s l2 >= 0 then cb_div l1 l2
+    else if s u1 < 0 then l1
+    else if s l2 <= 0 && s u2 >= 0 then cb_inf
+    else cb_min (cb_min (cb_div l1 l2) (cb_div l1 u2)) (cb_min (cb_div u1 l2) (cb_div u1 u2))
+  let cb_max_factor l1 u1 l2 u2 =
+    let s = cb_sgn in
+    if s l1 >= 0 && s l2 >= 0 then cb_div u1 l2
+    else if s l1 > 0 && s u2 <= 0 then
+      (if cb_fin l2 then cb_div (cb_sub (cb_sub l1 l2) cb_one) l2 else cb_mone)
+    else if s l1 > 0 then u1
+    else if s u1 < 0 && s u2 < 0 then cb_div l1 u2
+    else if s u1 < 0 && s l2 >= 0 then
+      (if cb_fin u2 then cb_div (cb_add (cb_sub u1 u2) cb_one) u2 else cb_mone)
+    else if s u1 < 0 then b_neg l1
+    else if s l2 <= 0 && s u2 >= 0 then cb_sup
+    else cb_max (cb_max (cb_div l1 l2) (cb_div l1 u2)) (cb_max (cb_div u1 l2) (cb_div u1 u2))
+  (* min_max_factor/8 without its two cases that post constraints of their
+     own (those: Pp_fallback) *)
+  let cb_min_max_factor l1 u1 l2 u2 l3 u3 =
+    let s = cb_sgn in
+    if (s u1 < 0 || s l1 > 0) && s l2 < 0 && s u2 > 0 && s l3 < 0 && s u3 > 0 then raise Pp_fallback;
+    (cb_max l3 (cb_min_factor l1 u1 l2 u2), cb_min u3 (cb_max_factor l1 u1 l2 u2))
+  let cb_min_product l1 u1 l2 u2 =
+    cb_min (cb_min (cb_mul l1 l2) (cb_mul l1 u2)) (cb_min (cb_mul u1 l2) (cb_mul u1 u2))
+  let cb_max_product l1 u1 l2 u2 =
+    cb_max (cb_max (cb_mul l1 l2) (cb_mul l1 u2)) (cb_max (cb_mul u1 l2) (cb_mul u1 u2))
+
+  (* domain_expand/3, domain_contract/3 (M an integer, not 0) *)
+  let ivs_expand (m : Z.t) ivs =
+    let ivs = if Z.sign m < 0 then ivs_negate_shift Z.zero ivs else ivs and am = `Int (Z.abs m) in
+    if Z.equal (Z.abs m) Z.one then ivs
+    else Stdlib.List.map (fun (l, u) -> (cb_mul l am, cb_mul u am)) ivs
+  let ivs_contract (m : Z.t) ivs =
+    let ivs = if Z.sign m < 0 then ivs_negate_shift Z.zero ivs else ivs and am = Z.abs m in
+    let sl (a : plTerm) (k : Z.t) = match a with `Int x -> `Int (Z.div (Z.add x k) am) | _ -> a in
+    let rs = Stdlib.List.filter_map (fun (f0, t0) ->
+                 let f = if cb_sgn f0 >= 0 then sl f0 (Z.pred am) else sl f0 Z.zero
+                 and t = if cb_sgn t0 >= 0 then sl t0 Z.zero else sl t0 (Z.succ (Z.neg am)) in
+                 if bcmp f t > 0 then None else Some (f, t)) ivs in
+    let rec coalesce = function
+      | (l, u) :: (l2, u2) :: r when bcmp l2 (b_succ u) <= 0 -> coalesce ((l, cb_max u u2) :: r)
+      | iv :: r -> iv :: coalesce r
+      | [] -> [] in
+    coalesce rs
+
+  (* ptimes(X,Y,Z): X * Y = Z (run_propagator/3).  Natively the runs that
+     only narrow domains: an integer factor (not 0, 1) and two distinct
+     variables (expand/contract), Z an integer (not 0) and two distinct
+     variables (bounds), three distinct variables (bounds).  The rest (kill,
+     bind, aliasing, min_max_factor/8 posting constraints) is ptimes_pl/5's,
+     with nothing done. *)
+  SemidetPred_N(ptimes_,6,x y z _mstate q res)
+    ar_run ~me ctx alt res (fun () ->
+        let e = eff_new () in
+        let inter d1 d2 = let r = fn__domains_intersection_3_iio ~me d1 d2 ctx alt in
+                          if r == plTerm_NULL then raise Dom_fail else r in
+        let put (v : plTerm) d ps = if not (eff_put ~me ctx alt e v d ps q) then raise Dom_fail in
+        let neq0 (v : plTerm) = if not (ar_neq_num ~me ctx alt e v cb_zero q) then raise Dom_fail in
+        let upd (v : plTerm) d ps l u nl nu =
+          if not (bcmp nl l = 0 && bcmp nu u = 0) then
+            put v (inter d (plList_of_list [`Pair(nl, nu)])) ps in
+        let factor (c : Z.t) (yv : plTerm) (zv : plTerm) =
+          if Z.sign c = 0 || Z.equal c Z.one then raise Pp_fallback;
+          let (yd, yps) = pp_dom_ps yv and (zd, zps) = pp_dom_ps zv in
+          let yivs = try dom_ivs ~me yd with Dom_fail -> raise Pp_fallback in
+          if yivs = [] then raise Pp_fallback;
+          let zd1 = inter zd (dom_of_ivs (ivs_expand c yivs)) in
+          put zv zd1 zps;
+          let zivs = try dom_ivs ~me zd1 with Dom_fail -> raise Pp_fallback in
+          put yv (inter yd (dom_of_ivs (ivs_contract c zivs))) yps;
+          `Done (eff_result e) in
+        match pl_deref x, pl_deref y, pl_deref z with
+        | `Int c, (#is_var as yv), (#is_var as zv) when yv != zv -> factor c (yv :> plTerm) (zv :> plTerm)
+        | (#is_var as xv), `Int c, (#is_var as zv) when xv != zv -> factor c (xv :> plTerm) (zv :> plTerm)
+        | (#is_var as xv), (#is_var as yv), (`Int zz as zn) when xv != yv && Z.sign zz <> 0 ->
+           let xv = (xv :> plTerm) and yv = (yv :> plTerm) in
+           let (xd, xl, xu, xps) = ar_bounds ~me ctx alt xv
+           and (yd, yl, yu, yps) = ar_bounds ~me ctx alt yv in
+           let (nxl, nxu) = cb_min_max_factor zn zn yl yu xl xu in
+           let (nyl, nyu) = cb_min_max_factor zn zn nxl nxu yl yu in
+           upd xv xd xps xl xu nxl nxu;
+           upd yv yd yps yl yu nyl nyu;
+           neq0 xv; neq0 yv;
+           `Done (eff_result e)
+        | (#is_var as xv), (#is_var as yv), (#is_var as zv)
+          when xv != yv && xv != zv && yv != zv ->
+           let xv = (xv :> plTerm) and yv = (yv :> plTerm) and zv = (zv :> plTerm) in
+           let (xd, xl, xu, xps) = ar_bounds ~me ctx alt xv
+           and (yd, yl, yu, yps) = ar_bounds ~me ctx alt yv
+           and (zd, zl, zu, zps) = ar_bounds ~me ctx alt zv in
+           let (nxl, nxu) = cb_min_max_factor zl zu yl yu xl xu in
+           let (nyl, nyu) = cb_min_max_factor zl zu nxl nxu yl yu in
+           let nzl = cb_min_product nxl nxu nyl nyu and nzu = cb_max_product nxl nxu nyl nyu in
+           upd xv xd xps xl xu nxl nxu;
+           upd yv yd yps yl yu nyl nyu;
+           let zd3 = if bcmp nzl zl <= 0 && bcmp nzu zu >= 0 then zd
+                     else (let d = inter zd (plList_of_list [`Pair(nzl, nzu)]) in put zv d zps; d) in
+           if not (plSx__domain_contains_2 zd3 cb_zero ctx alt) then (neq0 xv; neq0 yv);
+           `Done (eff_result e)
+        | _ -> raise Pp_fallback);;
+
   (* scalar_product_eq(Cs, VMs, P), the general case (at least two
      variables, no special +-1 pattern, all bounds finite) *)
   SemidetPred_N(spe_,7,cs0 vms0 p0 mprop mstate q res)
@@ -2593,6 +2733,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   let dq_req_pl   = dq_pred "reified_eq_pl" 8
   let dq_pmax_pl  = dq_pred "pmax_pl" 5
   let dq_pplus_pl = dq_pred "pplus6_pl" 9
+  let dq_ptimes_pl = dq_pred "ptimes_pl" 5
 
   (* the propagators with a native implementation (above) run without the
      detour over run_(m)propagator and their Prolog wrapper:
@@ -2604,6 +2745,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let ok = match x with
       | `CompoundN ("pmax", [| x; y; z |]) when not m ->
          Some (plSx__pmax__6 x y z mstate q r ctx alt, dq_pmax_pl, [| x; y; z; mstate; q |])
+      | `CompoundN ("ptimes", [| x; y; z |]) when not m ->
+         Some (plSx__ptimes__6 x y z mstate q r ctx alt, dq_ptimes_pl, [| x; y; z; mstate; q |])
       | `Compound2 ("pgeq", a, b) when not m ->
          Some (plSx__pgeq__5 a b mstate q r ctx alt, dq_pgeq_pl, [| a; b; mstate; q |])
       | `CompoundN ("reified_eq", [| dx; x; dy; y; ps; b |]) when not m ->

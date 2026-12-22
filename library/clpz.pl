@@ -6029,7 +6029,13 @@ scalar_product_eq_pl(Cs0, VMs0, P0, MProp, MState, Q) :-
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% [SK] the runs that only narrow domains natively: library(xclpz) ptimes_/6;
+% ptimes_pl/5 for the rest
 run_propagator(ptimes(X,Y,Z), MState, Q) :-
+    ptimes_(X, Y, Z, MState, Q, R),
+    (  R == fallback -> ptimes_pl(X, Y, Z, MState, Q) ; pp_steps(R, Q) ).
+
+ptimes_pl(X, Y, Z, MState, Q) :-
     (  nonvar(X)
     -> (  nonvar(Y) -> kill(MState), Z is X * Y
        ;  X =:= 0   -> kill(MState), Z = 0
@@ -6049,7 +6055,7 @@ run_propagator(ptimes(X,Y,Z), MState, Q) :-
              )
           )
        )
-    ;  nonvar(Y) -> run_propagator(ptimes(Y,X,Z), MState, Q)
+    ;  nonvar(Y) -> ptimes_pl(Y, X, Z, MState, Q)
     ;  nonvar(Z) ->
        (  X == Y
        -> kill(MState),
