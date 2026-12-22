@@ -15,5 +15,8 @@ jb_test :-
 :- use_module(library(lists)).
 :- jb_test.
 :- jit_all, jb_test.
-% the bit mask leaves no choicepoint (the interpreter's index does here)
+% the bit mask leaves no choicepoint; the interpreter's index by integer
+% value (2026-12-22) neither
+:- call_cleanup(jb_a(62), Det = yes), Det == yes.
+:- call_cleanup(jb_e(2, _), Det = yes), Det == yes.
 :- jit_all, call_cleanup(jb_a(62), Det = yes), Det == yes.

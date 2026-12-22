@@ -12997,6 +12997,37 @@ let add_argument_indexing ~me f a fr_nondet pd =
                   | None       -> alt |> list_nondet_member  selection_var cc
                   | Some(c,cs) -> alt |> non_empty_list_nondet_member c cs cc in
 
+  (* integers: the small ones (fitting an OCaml int) by value, through a hash
+     table as the atoms; a call with a big integer goes through all the
+     integer and variable clauses *)
+  let call_selectionI get_arg test_arg =
+    let selection     = select_clauses (test_arg pl_is_integer_var) in
+    let selection_var = select_clauses (test_arg pl_is_var) in
+    match selection with
+    | []  -> fun _ _ ctx cc alt -> alt |> plFail
+    | [c] -> fun _ args ctx cc alt -> alt |> c args ctx cc
+    | cs  -> let keys = (pd_clauses pd)
+                        |> List.filter_map ~f:(fun c -> match pl_deref (get_arg c.pc_head) with
+                                                        | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
+                                                        | _ -> None)
+                        |> List.sort_uniq ~cmp:compare in
+             let tbl = IntHashtbl.create 11 in
+             keys
+             |> List.iter ~f:(fun k ->
+                    (pd_clauses pd)
+                    |> List.filter_map ~f:(fun c ->
+                           match pl_deref (get_arg c.pc_head) with
+                           | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some c.pc_closure
+                           | #is_var -> Some c.pc_closure
+                           | _ -> None)
+                    |> fun cs -> IntHashtbl.replace tbl k (List.hd cs, List.tl cs));
+             fun z args ctx cc alt ->
+             let cc c alt = c args ctx cc alt in
+             if   not (z_fits_int z) then alt |> list_nondet_member cs cc
+             else match IntHashtbl.find_opt tbl (unsafe__int_of_z z) with
+                  | None       -> alt |> list_nondet_member selection_var cc
+                  | Some(c,cs) -> alt |> non_empty_list_nondet_member c cs cc in
+
   let sel_all = call_selection (fun _ -> true) in
   fr_nondet := sel_all;
 
@@ -13005,7 +13036,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
     then let get_arg       x = ARRAY_GET(args_of_callable x,i) in
          let test_arg test x = test (get_arg x)         in
          let sel_Nil       = call_selection (test_arg pl_is_Nil_var)
-         and sel_Int       = call_selection (test_arg pl_is_integer_var) (* 2DO mo' indexing *)
+         and sel_Int       = call_selectionI get_arg test_arg
          and sel_Float     = call_selection (test_arg pl_is_float_var)   (* 2DO mo' indexing *)
          and sel_CONS      = call_selection (test_arg pl_is_CONS_var)
          and sel_Pair      = call_selection (test_arg pl_is_pair_var)
@@ -13023,7 +13054,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
            | #is_var            -> f_nondet0       args ctx cc alt  (* goto next level *)
            | `Atom a            -> sel_Atom      a args ctx cc alt
            | #is_Nil            -> sel_Nil         args ctx cc alt
-           | #is_integer        -> sel_Int         args ctx cc alt
+           | `Int z             -> sel_Int       z args ctx cc alt
            | #is_float          -> sel_Float       args ctx cc alt
            | `Compound1(f,_)    -> sel_Compound1 f args ctx cc alt
            | #is_CONS           -> sel_CONS        args ctx cc alt
