@@ -3554,6 +3554,21 @@ let pl__call_if_exists_else_fail ~me f_arity args ctx cc alt =
 
 let all_attribute_indices : ((string*string*int), int) Hashtbl.t = Hashtbl.create 11;;
 
+(* call(G), G written out: the body goal G itself, if that makes no
+   difference -- no cut of its own (call/1 is opaque to it), and nothing whose
+   conversion could still raise when call/1 runs: no variable and no
+   non-callable as a (sub)goal.  (call((fail,1)), call((fail,X)) with X = 1:
+   type errors, ISO 7.8.3, that `fail, X' would not give.) *)
+let rec pl_call_is_transparent (g:plTerm) =
+  match pl_deref g with
+  | #is_var | `Atom "!"                         -> false
+  | `Compound2((","|";"|"->"|"*->"),x,y)        -> pl_call_is_transparent x && pl_call_is_transparent y
+  | `Compound2(":",m,x)                         -> (match pl_deref m with `Atom _ -> pl_call_is_transparent x
+                                                                         | _      -> false)
+  | `Compound1(("call"|"once"|"\\+"),x)         -> pl_call_is_transparent x
+  | #is_callable                                -> true
+  | _                                           -> false
+
 let prepare_for_execution__to_icode ~me ~sm x0 =
   let rec loop2 ~sm x y   = (loop ~sm x, loop ~sm y)
   and     loop3 ~sm x y z = (loop ~sm x, loop ~sm y, loop ~sm z)
@@ -3562,6 +3577,8 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
     | `Atom "!"               -> I_Cut
     | `Atom "true"            -> I_True
     | `Atom("fail" | "false") -> I_False
+
+    | `Compound1("call",x) when pl_call_is_transparent x -> loop ~sm x
 
     | `Compound1("once",x) as c -> (try  make__I_IfThen (loop ~sm x,I_True)
                                     with _ -> I_Call(sm,c))  (* map only if safe *)
