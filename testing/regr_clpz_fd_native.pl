@@ -1,6 +1,6 @@
 % -*- prolog -*-
-% clpz: fd_get/3 and put_terminating/4 native (library(xclpz) fd_get_/3,
-% put_terminating_/5, 2026-12-16) and in Prolog (clpz:fd_native(_, false))
+% clpz: put_terminating/4 native (library(xclpz) put_terminating_/5,
+% 2026-12-16) and in Prolog (clpz:fd_native(_, false))
 % give the same answers.
 
 :- use_module(library(clpz)).
@@ -141,3 +141,28 @@ rfn_el(Rs) :-
     Rs = [R1, R2, R3].
 :- rfn_el(R1), clpz:fd_native(Old, false), rfn_el(R2), clpz:fd_native(_, Old),
    R1 == R2, R1 = [[1\/3], [1-1,3-3], [1\/3]].
+
+% fd_get/3, fd_getD/2, fd_getXDom/2, fd_var/1 (native semidet built-ins,
+% 2026-12-23): as fd_get_pl/3, fd_getD_pl/2, on variables with and without
+% attributes, bound terms; the default state goes on backtracking
+rfn_g_term(X) :- X in 1..5.
+rfn_g_term(X) :- X in 1..5, X #\= 3, X #< _.
+rfn_g_term(_).
+rfn_g_term(X) :- freeze(X, true).
+rfn_g_term(3).
+rfn_g_term(f(_)).
+rfn_g_term(a).
+rfn_g(G, X, Vs, R) :- findall(X-Vs, G, L), rfn_g_canon(L, R).
+rfn_g_canon(L, N-Ds) :- length(L, N), findall(D, member(_-[D|_], L), Ds).
+:- \+ ( rfn_g_term(X),
+        rfn_g(clpz:fd_get(X, D, P), X, [D,P], R1), rfn_g(clpz:fd_get_pl(X, E, Q), X, [E,Q], R2),
+        R1 \== R2 ).
+:- \+ ( rfn_g_term(X), clpz:fd_get(X, D, P), clpz:fd_get_pl(X, E, Q), D-P \== E-Q ).
+:- \+ ( rfn_g_term(X), clpz:fd_get_pl(X, D, P), clpz:fd_get(X, E, Q), D-P \== E-Q ).
+:- \+ ( rfn_g_term(X), clpz:fd_getD(X, M), \+ (clpz:fd_getD_pl(X, N), M == N) ).
+:- \+ ( rfn_g_term(X), clpz:fd_getD_pl(X, M), \+ (clpz:fd_getD(X, N), M == N) ).
+:- \+ fd_var(_), \+ fd_var(1), \+ clpz:fd_getXDom(_, _), \+ clpz:fd_getXDom(1, _).
+:- freeze(X, true), \+ fd_var(X), clpz:fd_get(X, [inf-sup], fd_props([],[],[])), fd_var(X), frozen(X, G), G \== true.
+:- X in 1..5, fd_var(X), clpz:fd_getXDom(X, D-_), D == [1-5], \+ clpz:fd_get(X, [1-4], _), clpz:fd_get(X, [1-5], _).
+:- ( clpz:fd_get(X, _, _), fd_var(X), fail ; \+ fd_var(X) ).          % undone
+:- ( clpz:fd_getD(X, _), X #> 3, fail ; \+ fd_var(X) ), X = a.

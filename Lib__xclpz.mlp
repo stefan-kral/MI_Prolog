@@ -2069,19 +2069,74 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     | _ -> None
 
 
-  (* fd_get_(+X, ?Dom, ?Ps): X has a clpz attribute; fails otherwise (or if
-     Dom, Ps do not unify): fd_get/3 then runs its Prolog version *)
-  SemidetPred_3(fd_get_,x,dom,ps)
-    !fd_native &&
-    (match fd_mutable (pl_deref x) with
-     | Some r ->
-        (match pl_deref r.m_dat with
-         | `CompoundN("t", [| _; xdom; ps0; _ |]) ->
-            (match pl_deref xdom with
-             | `Pair(d, _) -> fd_out dom d ctx alt && fd_out ps ps0 ctx alt
-             | _ -> false)
-         | _ -> false)
-     | None -> false);;
+  (* a new mutable *)
+  let pit_new_mut alt (v : plTerm) : plTerm plMutable =
+    { m_id = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
+      m_dat = v; m_time = alt.eng.e_only_trail_lt; m_alt_time = alt }
+
+  (* ---- fd_var/1, fd_get/3, fd_getXDom/2, fd_getD/2 ----------------------
+     Reading a variable's clpz state; natively always (also with fd_native
+     off), so that they are semidet built-ins: a condition ( fd_get(X, D, Ps)
+     -> ... ; ... ) needs no choicepoint.  fd_get/3 and fd_getD/2 give a
+     variable without the attribute the default state: domain inf..sup, no
+     propagators, a new queue.  (In Prolog: fd_get_pl/3, fd_getD_pl/2.) *)
+  let fd_default_dom : plTerm = pl_Cons (`Pair(`Atom "inf", `Atom "sup")) (plNIL :> plTerm)
+  let fd_default_ps  : plTerm = let n = (plNIL :> plTerm) in `CompoundN("fd_props", [| n; n; n |])
+  let fd_default_lrs : plTerm = let no = `Atom "no" in `Pair(`Pair(no, no), no)
+
+  (* X's state mutable; made for a variable without one; None: X is bound *)
+  let fd_state (x : plTerm) alt : plTerm plMutable option =
+    let x = pl_deref x in
+    match fd_mutable x with
+    | Some _ as r -> r
+    | None ->
+       match x with
+       | #is_var ->
+          let nil = (plNIL :> plTerm) in
+          let mut v = (`Mut (pit_new_mut alt v) : plTerm) in
+          let q = `CompoundN("queue", [| mut nil; mut nil; mut nil; mut (`Atom "enabled") |]) in
+          let r = pit_new_mut alt (`CompoundN("t", [| fd_default_lrs; `Pair(fd_default_dom, nil);
+                                                      fd_default_ps; q |])) in
+          (match clpz_attr_index () with
+           | None    -> None
+           | Some ix -> Lib__atts.aux__put_att1 alt x ix (`Mut r); Some r)
+       | _ -> None
+
+  SemidetPred_1(fd_var,x)
+    (match fd_mutable (pl_deref x) with Some _ -> true | None -> false);;
+
+  let fn__fd_get_3_ioo ~me:_ (x : plTerm) (_:pl_context) alt : plTerm * plTerm =
+    match fd_state x alt with
+    | None   -> pl_null2
+    | Some r ->
+       match pl_deref r.m_dat with
+       | `CompoundN("t", [| _; xdom; ps; _ |]) ->
+          (match pl_deref xdom with
+           | `Pair(d, _) -> (pl_deref d, pl_deref ps)
+           | _           -> pl_null2)
+       | _ -> pl_null2
+  SemidetPred_3(fd_get,x,dom,ps)
+    let (d, p) = fn__fd_get_3_ioo ~me x ctx alt in
+    d != plTerm_NULL && fd_out dom d ctx alt && fd_out ps p ctx alt;;
+
+  (* no attribute: fails *)
+  let fn__fd_getXDom_2_io ~me:_ (x : plTerm) (_:pl_context) (_:pl_alt) : plTerm =
+    match fd_mutable (pl_deref x) with
+    | None   -> plTerm_NULL
+    | Some r -> match pl_deref r.m_dat with
+                | `CompoundN("t", [| _; xdom; _; _ |]) -> pl_deref xdom
+                | _ -> plTerm_NULL
+  SemidetPred_2(fd_getXDom,x,xdom)
+    let d = fn__fd_getXDom_2_io ~me x ctx alt in
+    d != plTerm_NULL && fd_out xdom d ctx alt;;
+
+  let fn__fd_getD_2_io ~me:_ (x : plTerm) (_:pl_context) alt : plTerm =
+    match fd_state x alt with
+    | None   -> plTerm_NULL
+    | Some r -> `Mut r
+  SemidetPred_2(fd_getD,x,m)
+    let r = fn__fd_getD_2_io ~me x ctx alt in
+    r != plTerm_NULL && fd_out m r ctx alt;;
 
   let pt_ok : plTerm = `Atom "ok" and pt_fallback : plTerm = `Atom "fallback"
   let pt_dot : plTerm = `Atom "." and pt_yes : plTerm = `Atom "yes" and pt_no : plTerm = `Atom "no"
@@ -2923,10 +2978,6 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     | `Compound2(("pgeq" | "pgcc_single" | "pcumulative"), _, _)
     | `Compound1("pgcc_check_single", _) -> 1
     | _ -> 2
-
-  let pit_new_mut alt (v : plTerm) : plTerm plMutable =
-    { m_id = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
-      m_dat = v; m_time = alt.eng.e_only_trail_lt; m_alt_time = alt }
 
   (* the elements of a stack (a Prolog list), top first *)
   let rec pit_items acc (l : plTerm) = match pl_deref l with

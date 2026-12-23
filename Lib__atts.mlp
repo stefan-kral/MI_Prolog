@@ -2,6 +2,9 @@ module Lib__atts : sig
   #include "MI_Pl__preds_as_sig.mlh"
   #include "Lib__atts.preds.mlh"
 
+  (* put_att1/3 for a dereferenced variable: index, value *)
+  val aux__put_att1 : pl_alt -> plTerm -> int -> plTerm -> unit
+
   DEFINE_MODULE_NAMEx(atts);;
 
 (*
@@ -109,9 +112,9 @@ maintain a mask of all modules being used for attvars (int63)
                             a.a_atts <- xs;
                             a.a_mods <- mods_of_atts xs;;
 
-  DetPred_3(put_att1,v,index,x)
-    let index = pl_get_Int63 ~me index in
-    match pl_get_var ~me v with
+  (* v: a dereferenced variable *)
+  let aux__put_att1 (alt:pl_alt) (v:plTerm) index x =
+    match v with
     | `V id as v -> (*print_endline "{putatt1 V}"; DELit *)
                     pl_maybe_entrail_PlainVar alt.eng v;             (* backup variable, if necessary *)
                     let `AV a as av = plFreshAttVar ~id [] ~atts:[] ~time:(-1) alt in
@@ -129,7 +132,12 @@ maintain a mask of all modules being used for attvars (int63)
                let nu_atts = (index,x) :: others in
                maybe_trail_attributes alt.eng a;
                a.a_atts <- nu_atts;
-               a.a_mods <- a.a_mods lor mods_of_atts [(index,x)];;
+               a.a_mods <- a.a_mods lor mods_of_atts [(index,x)]
+    | _ -> assert false;;
+
+  DetPred_3(put_att1,v,index,x)
+    let index = pl_get_Int63 ~me index in
+    aux__put_att1 alt (pl_get_var ~me v :> plTerm) index x;;
 
   (* Runtime get_atts/2 and put_atts/2. Normally these calls are rewritten away
      by goal-expansion (aux__lower_atts_spec at compile time). This fallback is

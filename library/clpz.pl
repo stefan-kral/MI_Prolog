@@ -4246,7 +4246,10 @@ props_number(fd_props(Gs,Bs,Os), N) :-
         length(Os, N3),
         N is N1 + N2 + N3.
 
-fd_getD(X, Attr) :-
+% [SK] fd_get/3, fd_getD/2, fd_getXDom/2 and fd_var/1 are native: semidet
+% predicates of library(xclpz).  fd_get_pl/3 and fd_getD_pl/2 say in Prolog
+% what fd_get/3 and fd_getD/2 do (testing/regr_clpz_fd_native.pl compares).
+fd_getD_pl(X, Attr) :-
     var(X),
     (  get_atts(X, clpz(Attr0))
     -> Attr = Attr0
@@ -4276,11 +4279,6 @@ fd_getD_q(X, Attr, Q) :-
     ).
 */
 
-fd_getXDom(X, XDom) :-
-    var(X),
-    get_atts(X, clpz(Attr)),
-    get_mutable_arg(2, Attr, XDom).
-
 fd_getDom(X, Dom) :-
     var(X),
     get_atts(X, clpz(Attr)),
@@ -4289,15 +4287,9 @@ fd_getDom(X, Dom) :-
     arg(1,XDom,Dom).
 
 
-% [SK] fd_get/3 and put_terminating/4 run natively (library(xclpz):
-% fd_get_/3, put_terminating_/5); the Prolog versions (*_pl) take what the
-% native ones leave: a variable without clpz attribute, anything unusual.
-% ?- clpz:fd_native(_, false).  runs the Prolog versions only.
-fd_get(X, Dom, Ps) :-
-    (  fd_get_(X, Dom, Ps) -> true
-    ;  fd_get_pl(X, Dom, Ps)
-    ).
-
+% [SK] put_terminating/4 runs natively (library(xclpz): put_terminating_/5);
+% the Prolog version (*_pl) takes what the native one leaves: anything
+% unusual.  ?- clpz:fd_native(_, false).  runs the Prolog versions only.
 fd_get_pl(X, Dom, Ps) :-
     var(X),
     (  get_atts(X, clpz(Attr))
@@ -9185,7 +9177,7 @@ chain(Relation, X, Prev, X) :- call(Relation, #Prev, #X).
 %
 %  True iff Var is a CLP(Z) variable.
 
-fd_var(X) :- var(X), get_atts(X, clpz(_)).
+% fd_var/1: library(xclpz)
 
 %% fd_inf(+Var, -Inf)
 %
