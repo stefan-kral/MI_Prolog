@@ -2125,17 +2125,19 @@ and call g ~var ~tail sm (c:is_callable) k =
     Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then \
                     (if %s then %s alt else plFail alt) else plFail alt)"
       (note (kind0 "semidet_tail") "unifying built-in, occurs-check exemptions") (skip_wrap g ~var c e) k in
-  (* freeze(X,G), G written out (pl_call_is_transparent): G compiled, as an
-     OCaml function that runs when X is bound -- at once, if it is.  Else
-     freeze/2 converts the term G to a closure on every call.  G's term is
-     still built, but only for an unbound X: frozen/2, copy_term/3 and the
-     toplevel show it.  None: G is not that simple, or calls something not
-     defined yet. *)
-  let frozen k =
-    if not (pl_call_is_transparent args.(1)) then None else
+  (* freeze(X,G), when(Cond,G), G (and Cond) written out: G compiled
+     (pl_call_is_transparent), as an OCaml function that runs when X is
+     bound / Cond holds -- at once, if so.  Else freeze/2 and when/2 convert
+     the term G to a closure on every call.  G's term is still built, but
+     only for a goal that waits: frozen/2, copy_term/3 and the toplevel show
+     it.  None: G is not that simple, or calls something not defined yet.
+     goal: G; post fz fc fk: the code that runs or suspends G's function fz
+     with context fc and continuation fk. *)
+  let delayed goal (post : string -> string -> string -> string) k =
+    if not (pl_call_is_transparent goal) then None else
     let notes = g.notes and edges = g.edges and order = g.order and scoped = g.scoped in
     match
-      let gcode = prepare_for_execution__to_icode ~me:(`Atom "jit") ~sm args.(1) in
+      let gcode = prepare_for_execution__to_icode ~me:(`Atom "jit") ~sm goal in
       (* G's goals are listed with the freeze goal *)
       let ord = Option.value ~default:(-1) (Stdlib.List.assq_opt (Obj.repr c) order) in
       g.order <- Stdlib.List.map (fun (o,_) -> (o, ord)) (goal_order gcode) @ order;
@@ -2145,23 +2147,51 @@ and call g ~var ~tail sm (c:is_callable) k =
     | exception Reject _ -> g.notes <- notes; g.edges <- edges; g.order <- order; g.scoped <- scoped; None
     | (n, b) ->
        g.order <- order;
-       let att = freeze_att_goal ~ctx:{ unify_ctx0 with source_module = sm } args.(0) args.(1) in
        (* direct calls: only while the batch is installed (a file reloaded
           before X is bound), else the goal as a term, as freeze/2 does *)
        let b = if g.edges == edges then b
-               else Printf.sprintf "if not !batch_is_live then pl__prepare_and_call_1 ~me:k__freeze_2 (%s) ctx cc alt else\n      %s"
-                      (build g var args.(1)) b in
+               else Printf.sprintf "if not !batch_is_live then pl__prepare_and_call_1 ~me:k__%s_2 (%s) ctx cc alt else\n      %s"
+                      f (build g var goal) b in
        let fz = fresh g "fz" and fc = fresh g "fc" and fk = fresh g "fk" in
        Some (Printf.sprintf
                "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then (\n\
                 \  let %s (ctx:pl_context) cc alt =\n      %s in\n\
                 \  let %s = { source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } and %s = %s in\n\
-                \  match pl_deref (%s) with\n\
-                \  | #is_var as v -> freeze_var ~oldest:false v (%s) %s %s %s alt\n\
-                \  | _ -> %s %s %s alt)\n\
+                \  %s)\n\
                 \  else plFail alt)"
-               n fz b fc (mod_var g sm.name) fk (flushing_k k) (build g var args.(0))
-               (build g var att) fz fc fk fz fc fk) in
+               n fz b fc (mod_var g sm.name) fk (flushing_k k) (post fz fc fk)) in
+  let goal_ctx = { unify_ctx0 with source_module = sm } in
+  let frozen k =
+    delayed args.(1) (fun fz fc fk ->
+        Printf.sprintf "match pl_deref (%s) with\n\
+                        \  | #is_var as v -> freeze_var ~oldest:false v (%s) %s %s %s alt\n\
+                        \  | _ -> %s %s %s alt"
+          (build g var args.(0)) (build g var (freeze_att_goal ~ctx:goal_ctx args.(0) args.(1))) fz fc fk fz fc fk) k in
+  (* when/2: the condition as a test that is true only if Cond holds (for
+     nonvar/1 and ground/1: iff; ?=/2: the easy cases) -- then nothing is
+     built.  None: not a valid condition written out. *)
+  let rec cond_test (t:plTerm) : string option =
+    match pl_deref t with
+    | `Compound1("nonvar",x) -> Some (Printf.sprintf "pl_is_nonvar (%s)" (build g var x))
+    | `Compound1("ground",x) ->
+       (match Stdlib.List.rev (term_vars [] x) with
+        | [] -> Some "true"
+        | vs -> Some ("(" ^ Stdlib.String.concat " && "
+                              (Stdlib.List.map (fun v -> Printf.sprintf "pl_is_ground %s" (var v)) vs) ^ ")"))
+    | `Compound2("?=",x,y) -> Some (Printf.sprintf "when_decided_quick (%s) (%s)" (build g var x) (build g var y))
+    | `Compound2((","|";") as op,x,y) ->
+       (match cond_test x, cond_test y with
+        | Some x, Some y -> Some (Printf.sprintf "(%s %s %s)" x (if op = "," then "&&" else "||") y)
+        | _ -> None)
+    | _ -> None in
+  let when_ k =
+    match cond_test args.(0) with
+    | None   -> None
+    | Some t ->
+       delayed args.(1) (fun fz fc fk ->
+           Printf.sprintf "if %s then %s %s %s alt\n\
+                           \  else when_code (%s) (%s) %s %s %s alt"
+             t fz fc fk (build g var args.(0)) (build g var (residual_goal_of ~ctx:goal_ctx args.(1))) fz fc fk) k in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
@@ -2169,6 +2199,9 @@ and call g ~var ~tail sm (c:is_callable) k =
   | "freeze", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
                       | Some(_,_,_,Built_in _) -> true | _ -> false) ->
      (match frozen k with Some e -> e | None -> generic ~counted:true k)
+  | "when", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
+                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
+     (match when_ k with Some e -> e | None -> generic ~counted:true k)
   | "=", 2 when is_inline_builtin sm (f,a)
                && (match plan with Some { fp_destr = true; _ } -> true | _ -> false) ->
      (* X = f(A1,...,An), Ai first occurrences: take X apart (fp_destr) *)

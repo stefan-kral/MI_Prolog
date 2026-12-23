@@ -4254,8 +4254,9 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
      (* bind the attvar now; DEFER the woken goals to the next wakeup point *)
      let old_ptr     = v.a_ptr     in
      let old_blocked = v.a_blocked in
-     entrail alt.eng (fun () -> v.a_blocked <- old_blocked;
-                        v.a_ptr     <- old_ptr);
+     if v.a_born < alt.eng.e_only_trail_lt then
+       entrail alt.eng (fun () -> v.a_blocked <- old_blocked;
+                          v.a_ptr     <- old_ptr);
      v.a_ptr     <- y;
      v.a_blocked <- [];
      (* goals returned by the verify_attributes hooks, then the blocked
@@ -8703,7 +8704,7 @@ let rec freeze_var ~oldest (v:is_var) (att_goal:plTerm) (code:plNondetPred) ctx 
                   g_closure       = wake; } in
   match v with
   | `AV a -> let old_blocked = a.a_blocked in
-             entrail alt.eng (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
+             if a.a_born < alt.eng.e_only_trail_lt then entrail alt.eng (fun () -> a.a_blocked <- old_blocked);
              (* re-frozen after X = Y: X's goals were there first *)
              a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
              alt |> cc
@@ -8713,13 +8714,14 @@ let rec freeze_var ~oldest (v:is_var) (att_goal:plTerm) (code:plNondetPred) ctx 
                   (*                    pl_overwrite_var v a_var; (* WAS: pl_Write_PlainVar v a_var; *) *)
                   alt |> cc;;
 
+(* the goal as shown in the residual goal of freeze/2, when/2 *)
+let residual_goal_of ~ctx goal : plTerm =
+  if   all_builtin_and_control_structures ~ctx goal
+  then goal
+  else pl_Colon (plAtom ctx.source_module.name) goal
+
 (* the residual goal of freeze(v,goal) called in ctx.source_module *)
-let freeze_att_goal ~ctx v goal : plTerm =
-  let with_module_pfx =
-    if   all_builtin_and_control_structures ~ctx goal
-    then goal
-    else pl_Colon (plAtom ctx.source_module.name) goal in
-  `Compound2("freeze",v,with_module_pfx)
+let freeze_att_goal ~ctx v goal : plTerm = `Compound2("freeze",v,residual_goal_of ~ctx goal)
 
 let aux__freeze_3 ~me v goal att_goal ctx cc alt =
   let p_0 = prepare_for_execution ~me ~ctx goal in
@@ -8981,7 +8983,16 @@ let plS__Unify_2 (args:plTerm array) (ctx:pl_context) (alt:pl_alt) =
    attached to, so no stale dif/2 shows up in residual goals.  All state
    changes are trailed. *)
 type susp_state = { mutable d_resolved : bool;
-                   mutable d_attached : plTerm list; }   (* AttVars holding the record *)
+                   mutable d_attached : plTerm list;     (* AttVars holding the record *)
+                   d_born             : int; }
+(* Changes are trailed only for what is older than the trail horizon (d_born,
+   a_born): else each dif/2, when/2 of a deterministic loop left its entries
+   on the trail for good, and with them all it refers to. *)
+let susp_create (eng:pl_engine) =
+  let born = eng.e_next_var_id in
+  eng.e_next_var_id <- born + 1;
+  { d_resolved = false; d_attached = []; d_born = born }
+let [@inline always] susp_old (eng:pl_engine) st = st.d_born < eng.e_only_trail_lt
 
 (* None: X, Y not unifiable; Some vs: variables the mgu binds ([] <=> X == Y) *)
 let dif_unifier_vars x y alt : plTerm list option =
@@ -9010,8 +9021,9 @@ let susp_attach st blocked (v:plTerm) alt =
   | `AV a as av ->
      if not (List.memq blocked ~set:a.a_blocked) then begin
          let old_blocked = a.a_blocked and old_attached = st.d_attached in
-         entrail alt.eng (fun () -> a.a_blocked <- old_blocked;
-                            st.d_attached <- old_attached);
+         if a.a_born < alt.eng.e_only_trail_lt || susp_old alt.eng st then
+           entrail alt.eng (fun () -> a.a_blocked <- old_blocked;
+                              st.d_attached <- old_attached);
          a.a_blocked   <- blocked :: old_blocked;
          st.d_attached <- av :: old_attached
        end
@@ -9020,17 +9032,17 @@ let susp_attach st blocked (v:plTerm) alt =
      pl_maybe_entrail_PlainVar alt.eng v;
      pl_link_PlainVar v a_var;
      let old_attached = st.d_attached in
-     entrail alt.eng (fun () -> st.d_attached <- old_attached);
+     if susp_old alt.eng st then entrail alt.eng (fun () -> st.d_attached <- old_attached);
      st.d_attached <- a_var :: old_attached
   | _ -> ();;
 
 let susp_resolve (eng:pl_engine) st blocked =
-  entrail eng (fun () -> st.d_resolved <- false);
+  if susp_old eng st then entrail eng (fun () -> st.d_resolved <- false);
   st.d_resolved <- true;
   st.d_attached |> List.iter ~f:(function
       | `AV a when List.memq blocked ~set:a.a_blocked ->
          let old_blocked = a.a_blocked in
-         entrail eng (fun () -> a.a_blocked <- old_blocked);
+         if a.a_born < eng.e_only_trail_lt then entrail eng (fun () -> a.a_blocked <- old_blocked);
          a.a_blocked <- List.filter old_blocked ~f:(fun e -> e != blocked)
       | _ -> ());;
 
@@ -9047,7 +9059,7 @@ NondetPred_2(dif,x,y)
   | None          -> alt |> cc                       (* entailed: nothing to post *)
   | Some []       -> alt |> plFail                   (* X == Y *)
   | Some vs ->
-     let st = { d_resolved = false; d_attached = [] } in
+     let st = susp_create alt.eng in
      let rec blocked = { g_goal          = `Compound2("dif",x,y);
                          g_source_module = ctx.source_module;
                          g_closure       = (fun _ctx cc alt ->
@@ -9106,18 +9118,27 @@ let when_step st blocked cond goal ctx cc alt =
   | Some vs -> vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
                alt |> cc;;
 
-NondetPred_2(when,cond,goal)
-  when_check_cond ~me cond;
-  let p_0 = prepare_for_execution ~me ~ctx goal in
-  let residual_goal = if   all_builtin_and_control_structures ~ctx goal
-                      then goal
-                      else pl_Colon (plAtom ctx.source_module.name) goal in
-  let st = { d_resolved = false; d_attached = [] } in
+(* when/2 with the condition validated, goal as a closure (code) and as shown
+   by frozen/2, copy_term/3 and the toplevel (residual_goal).  Also called by
+   jitted code, with a written-out goal compiled (see `delayed' in Lib__jit). *)
+let when_code cond residual_goal (code:plNondetPred) ctx cc alt =
+  let st = susp_create alt.eng in
   let rec blocked = { g_goal          = `Compound2("when",cond,residual_goal);
                       g_source_module = ctx.source_module;
                       g_closure       = (fun ctx cc alt ->
-                                           when_step st blocked cond p_0 ctx cc alt); } in
-  alt |> when_step st blocked cond p_0 ctx cc;;
+                                           when_step st blocked cond code ctx cc alt); } in
+  alt |> when_step st blocked cond code ctx cc
+
+(* does ?=(x,y) hold?  true only if so; false: not seen at once *)
+let when_decided_quick (x:plTerm) (y:plTerm) =
+  match pl_deref x, pl_deref y with
+  | #is_atomic, #is_atomic -> true
+  | x, y                   -> x == y
+
+NondetPred_2(when,cond,goal)
+  when_check_cond ~me cond;
+  let p_0 = prepare_for_execution ~me ~ctx goal in
+  alt |> when_code cond (residual_goal_of ~ctx goal) p_0 ctx cc;;
 
 (*  unify_with_occurs_check/2  ______________________________  8.2.2  *)
 NondetPred_2(unify_with_occurs_check,x,y)
