@@ -4098,7 +4098,9 @@ let pl_wakeup_delayed =
     match es with
     | []    -> alt |> cc
     | e::es -> let ctx = { source_module = e.g_source_module; cut_parent = alt; depth = 0; fresh = 0 } in
-               alt |> e.g_closure ctx (fun alt -> alt |> loop es cc) in
+               (* what a goal wakes runs before the next goal: a jitted goal
+                  (freeze_var) leaves its last flush to its continuation *)
+               alt |> e.g_closure ctx (fun alt -> PL_STEP(loop es cc,alt)) in
   (* a_blocked is newest first (consed on); wake in creation order, like SWI
      and SICStus: freeze(X,write(a)), freeze(X,write(b)), X = 1 prints ab *)
   fun blocked cc alt -> alt |> loop (List.rev blocked) cc;;
@@ -8480,43 +8482,50 @@ let all_builtin_and_control_structures ~ctx =
     | _ -> false in
   fun x -> loop x;;
 
-let rec aux__freeze_3 ?(oldest = false) ~me v goal att_goal0 ctx cc alt =
-  let p_0 = prepare_for_execution ~me ~ctx goal in
-  let att_goal = att_goal0 in
+(* v, an unbound variable: code runs when it is bound.  att_goal is what
+   frozen/2, copy_term/3 and the toplevel show.  Also called by jitted code,
+   with a written-out goal compiled (see `freeze' in Lib__jit). *)
+let rec freeze_var ~oldest (v:is_var) (att_goal:plTerm) (code:plNondetPred) ctx cc alt =
   (* Blocked goals are woken whenever the variable is bound -- also to another
      attributed variable (X = Y with Y constrained).  freeze/2 waits for a
      nonvar: still a variable then, freeze again on what it is now (SWI, SICStus;
      running the goal there made e.g. (X > 0 -> ...) raise instantiation_error). *)
   let wake ctx' cc alt =
-    match pl_deref v with
-    | #is_nonvar -> alt |> p_0 ctx' cc
-    | _          -> alt |> aux__freeze_3 ~oldest:true ~me v goal att_goal0 ctx cc in
+    match pl_deref (v :> plTerm) with
+    | #is_nonvar    -> alt |> code ctx' cc
+    | #is_var as v' -> alt |> freeze_var ~oldest:true v' att_goal code ctx cc in
+  let blocked = { g_goal          = att_goal;         (* attributed residual goal *)
+                  g_source_module = ctx.source_module;
+                  g_closure       = wake; } in
+  match v with
+  | `AV a -> let old_blocked = a.a_blocked in
+             entrail alt.eng (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
+             (* re-frozen after X = Y: X's goals were there first *)
+             a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
+             alt |> cc
+  | `V id as v -> let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
+                  pl_maybe_entrail_PlainVar alt.eng v;
+                  pl_link_PlainVar v a_var;
+                  (*                    pl_overwrite_var v a_var; (* WAS: pl_Write_PlainVar v a_var; *) *)
+                  alt |> cc;;
+
+(* the residual goal of freeze(v,goal) called in ctx.source_module *)
+let freeze_att_goal ~ctx v goal : plTerm =
+  let with_module_pfx =
+    if   all_builtin_and_control_structures ~ctx goal
+    then goal
+    else pl_Colon (plAtom ctx.source_module.name) goal in
+  `Compound2("freeze",v,with_module_pfx)
+
+let aux__freeze_3 ~me v goal att_goal ctx cc alt =
+  let p_0 = prepare_for_execution ~me ~ctx goal in
   match pl_deref v with
   | #is_nonvar   -> alt |> p_0 ctx cc
   | #is_var as v ->
      let att_goal = if   att_goal != plTerm_NULL
                     then att_goal
-                    else let with_module_pfx =
-                           if   all_builtin_and_control_structures ~ctx goal
-                           then goal
-                           else pl_Colon (plAtom ctx.source_module.name) goal in
-                         `Compound2("freeze",v,with_module_pfx) in
-     (*     pl_Colon (plAtom ctx.source_module.name) goal) in *)
-     (*     let complete = att_goal != plTerm_NULL in *)
-     let blocked = { g_goal          = att_goal;         (* attributed residual goal *)
-                     g_source_module = ctx.source_module;
-                     g_closure       = wake; } in
-     match v with
-     | `AV a -> let old_blocked = a.a_blocked in
-                entrail alt.eng (fun () -> a.a_blocked <- old_blocked);      (* DO trail check! WIP TBD *)
-                (* re-frozen after X = Y: X's goals were there first *)
-                a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
-                alt |> cc
-     | `V id as v -> let a_var = plFreshAttVar ~id [blocked] ~time:0 ~atts:[] alt in
-                     pl_maybe_entrail_PlainVar alt.eng v;
-                     pl_link_PlainVar v a_var;
-                     (*                    pl_overwrite_var v a_var; (* WAS: pl_Write_PlainVar v a_var; *) *)
-                     alt |> cc;;
+                    else freeze_att_goal ~ctx (v :> plTerm) goal in
+     alt |> freeze_var ~oldest:false v att_goal p_0 ctx cc;;
 
 NondetPred_2(freeze,var,goal)             alt |> aux__freeze_3 ~me var goal plTerm_NULL ctx cc;;
 NondetPred_3(freezex,var,goal,att_goal)   alt |> aux__freeze_3 ~me var goal att_goal    ctx cc;;

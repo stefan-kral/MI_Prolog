@@ -662,7 +662,17 @@ let uninstall_one key =
               !forget_explanation key
   | None   -> ()
 
+(* is the batch still installed?  Code that outlives the call that made it --
+   a frozen goal (freeze/2) -- asks before it calls members of its batch
+   directly: one of them may have been replaced in the meantime. *)
+let batch_live : (string, bool ref) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
+let set_live (batch:string) (live:bool ref) =
+  live := true; Stdlib.Hashtbl.replace batch_live batch live
+
 let drop_batch batch =
+  (match Stdlib.Hashtbl.find_opt batch_live batch with
+   | Some live -> live := false; Stdlib.Hashtbl.remove batch_live batch
+   | None      -> ());
   (match Stdlib.Hashtbl.find_opt batches batch with
    | Some members -> Stdlib.List.iter uninstall_one members
    | None         -> ());
@@ -1901,6 +1911,17 @@ let sync_cond_h g ~var (i:i_code) : (sync_c * string) option =
   g.hoist <- [];
   Option.map (fun r -> (r, lets)) r
 
+(* the goals of a body in textual order (for the order of the notes) *)
+let goal_order (icode:i_code) : (Obj.t * int) list =
+  let acc = ref [] and n = ref 0 in
+  let rec walk = function
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> walk x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> walk x; walk y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> walk x; walk y; walk z
+    | I_Call(_,c) -> acc := (Obj.repr c, !n) :: !acc; incr n in
+  walk icode; !acc
+
 (* NB: a continuation string k must not refer to `alt' freely -- it may end up
    inside another (fun alt -> ...) and capture the wrong choicepoint.  So every
    construct that needs the choicepoint of its start saves it under a FRESH
@@ -2021,19 +2042,21 @@ and call g ~var ~tail sm (c:is_callable) k =
   let with_not_taken why =
     Stdlib.String.concat "; " (Stdlib.List.filter (( <> ) "") (why :: not_taken ())) in
   let built = lazy (call_args g var sm (f,a) args) in
+  (* the continuation of a call: runs the goals woken by the call first.  A
+     literal (fun alt -> BODY) becomes ONE self-referential closure that does
+     so itself, instead of a wrapper closure plus BODY's closure *)
+  let flushing_k k =
+    if tail then k
+    else match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
+             | Some (_, b) ->
+                let kw = fresh g "kw" in
+                Printf.sprintf "(let rec %s = (fun alt ->\n      \
+                                if alt.eng.e_pending_wakeups == [] || alt.eng.e_wakeup_suppressed > 0 then (%s)\n      \
+                                else flush_wakeups %s alt) in %s)" kw b kw kw
+             | None -> Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
   let generic ~counted k =
     let args_s = Stdlib.String.concat "; " (Stdlib.Array.to_list (Lazy.force built)) in
-    (* the continuation runs the goals woken by the call first.  A literal
-       (fun alt -> BODY) becomes ONE self-referential closure that does so
-       itself, instead of a wrapper closure plus BODY's closure: *)
-    let kk = if tail then k
-             else match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
-               | Some (_, b) ->
-                  let kw = fresh g "kw" in
-                  Printf.sprintf "(let rec %s = (fun alt ->\n      \
-                                  if alt.eng.e_pending_wakeups == [] || alt.eng.e_wakeup_suppressed > 0 then (%s)\n      \
-                                  else flush_wakeups %s alt) in %s)" kw b kw kw
-               | None -> Printf.sprintf "(fun alt -> flush_wakeups %s alt)" k in
+    let kk = flushing_k k in
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
                  (mod_var g sm.name) in
     let target = match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
@@ -2102,10 +2125,50 @@ and call g ~var ~tail sm (c:is_callable) k =
     Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then \
                     (if %s then %s alt else plFail alt) else plFail alt)"
       (note (kind0 "semidet_tail") "unifying built-in, occurs-check exemptions") (skip_wrap g ~var c e) k in
+  (* freeze(X,G), G written out (pl_call_is_transparent): G compiled, as an
+     OCaml function that runs when X is bound -- at once, if it is.  Else
+     freeze/2 converts the term G to a closure on every call.  G's term is
+     still built, but only for an unbound X: frozen/2, copy_term/3 and the
+     toplevel show it.  None: G is not that simple, or calls something not
+     defined yet. *)
+  let frozen k =
+    if not (pl_call_is_transparent args.(1)) then None else
+    let notes = g.notes and edges = g.edges and order = g.order and scoped = g.scoped in
+    match
+      let gcode = prepare_for_execution__to_icode ~me:(`Atom "jit") ~sm args.(1) in
+      (* G's goals are listed with the freeze goal *)
+      let ord = Option.value ~default:(-1) (Stdlib.List.assq_opt (Obj.repr c) order) in
+      g.order <- Stdlib.List.map (fun (o,_) -> (o, ord)) (goal_order gcode) @ order;
+      let n = note (kind0 "frozen_code") "the goal is written out: compiled" in
+      (n, body g ~var ~cut:"ctx.cut_parent" ~tail:true gcode "cc")
+    with
+    | exception Reject _ -> g.notes <- notes; g.edges <- edges; g.order <- order; g.scoped <- scoped; None
+    | (n, b) ->
+       g.order <- order;
+       let att = freeze_att_goal ~ctx:{ unify_ctx0 with source_module = sm } args.(0) args.(1) in
+       (* direct calls: only while the batch is installed (a file reloaded
+          before X is bound), else the goal as a term, as freeze/2 does *)
+       let b = if g.edges == edges then b
+               else Printf.sprintf "if not !batch_is_live then pl__prepare_and_call_1 ~me:k__freeze_2 (%s) ctx cc alt else\n      %s"
+                      (build g var args.(1)) b in
+       let fz = fresh g "fz" and fc = fresh g "fc" and fk = fresh g "fk" in
+       Some (Printf.sprintf
+               "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then (\n\
+                \  let %s (ctx:pl_context) cc alt =\n      %s in\n\
+                \  let %s = { source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 } and %s = %s in\n\
+                \  match pl_deref (%s) with\n\
+                \  | #is_var as v -> freeze_var ~oldest:false v (%s) %s %s %s alt\n\
+                \  | _ -> %s %s %s alt)\n\
+                \  else plFail alt)"
+               n fz b fc (mod_var g sm.name) fk (flushing_k k) (build g var args.(0))
+               (build g var att) fz fc fk fz fc fk) in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
   | "true", 0 -> Printf.sprintf "%s alt" k
+  | "freeze", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
+                      | Some(_,_,_,Built_in _) -> true | _ -> false) ->
+     (match frozen k with Some e -> e | None -> generic ~counted:true k)
   | "=", 2 when is_inline_builtin sm (f,a)
                && (match plan with Some { fp_destr = true; _ } -> true | _ -> false) ->
      (* X = f(A1,...,An), Ai first occurrences: take X apart (fp_destr) *)
@@ -2308,17 +2371,6 @@ let classify (p:plTerm) =
   | #is_compound as c -> let (f,n) = functor_and_arity_of_callable (c :> is_callable) in CFun(f,n)
   | _             -> Any
 
-
-(* the goals of a body in textual order (for the order of the notes) *)
-let goal_order (icode:i_code) : (Obj.t * int) list =
-  let acc = ref [] and n = ref 0 in
-  let rec walk = function
-    | I_True | I_False | I_Cut -> ()
-    | I_NotProvable x -> walk x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> walk x; walk y
-    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> walk x; walk y; walk z
-    | I_Call(_,c) -> acc := (Obj.repr c, !n) :: !acc; incr n in
-  walk icode; !acc
 
 let rec term_has_mutable (t:plTerm) : bool =
   match t with
@@ -3215,7 +3267,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         Printf.sprintf "  Jit.install batch %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
           p.p_sm.name p.p_f p.p_a p.p_fn args) preds) in
     let core = Printf.sprintf
-        "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\n%s\n%s\n"
+        "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\nlet batch_is_live = ref false\n%s\n%s\n"
         (Stdlib.Buffer.contents g.consts) code in
     lap "assemble";
     let align = !plFlag__jit_align_labels in
@@ -3224,7 +3276,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
                                             ^ core ^ installs)) in
     lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
-    let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n%s  ())\n"
+    let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n  Jit.set_live batch batch_is_live;\n%s  ())\n"
                 core key key installs in
     (match !source_file with
      | Some f -> source_file := None;
