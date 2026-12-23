@@ -10421,9 +10421,20 @@ DetPred_1(abolish,pred_ind) SIDE_EFFECT(database)
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
   let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
   match ModulePreds.find_opt sm.preds f_a with
-  | Some(_,_,_,p) when not (pl_predicate_is_static p) ->
+  | Some(r,_,_,p) when not (pl_predicate_is_static p) ->
      !jit_invalidate_hook sm.name f a;
-     PredIndHashtbl.remove sm.preds.r_w f_a
+     PredIndHashtbl.remove sm.preds.r_w f_a;
+     (* clauses prepared earlier (and jitted code) hold the ref r, not the
+        table's entry: from now on r looks the predicate up at each call --
+        unknown, or the one a later assertz/1 or consult/1 creates -- so they
+        see what call/N sees.  Not for an imported predicate: its ref belongs
+        to the module that defines it. *)
+     (match p with
+      | General({ pp_imported_from = Some m; _ },_) when m <> sm.name -> ()
+      | _ -> r := (fun args ctx cc alt ->
+                    match ModulePreds.find_opt sm.preds f_a with
+                    | Some(r',_,_,_) when r' != r -> alt |> !r' args ctx cc
+                    | _ -> alt |> pl__UnknownPredicate ~me:(plPredicateIndicator_of_string f a) f a ctx cc))
   | Some _ ->
      pred_ind
      |> plThrow__error__permission_error__modify__static_procedure ~me
@@ -13201,7 +13212,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                   let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
                   let (f,a) = (functor_of_atom f, Z.to_int a) in
                   (match ModulePreds.find_opt m.preds (f,a) with
-                   | None -> failwith "maybe_recompile: predicate not defined!"
+                   | None -> ()      (* abolished by a directive of this file *)
                    | Some(fr_nondet,_,_,General(props,i)) ->
                       pd_clauses (get_option ~me:"do_compile (3)" i.pi_interpreted)
                       |> List.iter ~f:(fun clause ->
