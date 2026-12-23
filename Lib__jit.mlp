@@ -603,6 +603,30 @@ let find_semidet (m:string) (f:string) (a:int) : plSemidetPred_N =
   | Some (_,_,Det(fd,_),_)     -> (fun args ctx alt -> fd args ctx alt; true)
   | _ -> failwith (Printf.sprintf "Jit.find_semidet: %s:%s/%d" m f a)
 
+(* may X unify with a term f(_,...,_) of arity n, with an atom, integer, []
+   or list cell?  A quick test before the trail mark of a condition: false
+   only if it cannot (anything unusual: true) *)
+let may_be_fn (x:plTerm) (f:string) (n:int) = match pl_deref x with
+  | `Compound1(g,_)               -> n = 1 && Stdlib.String.equal f g
+  | `Compound2(g,_,_)             -> n = 2 && Stdlib.String.equal f g
+  | `CompoundN(g,xs)              -> n = Stdlib.Array.length xs && Stdlib.String.equal f g
+  | `Atom _ | `Int _ | `Nil _     -> false
+  | _                             -> true
+let may_be_atom (x:plTerm) (f:string) = match pl_deref x with
+  | `Atom g                       -> Stdlib.String.equal f g
+  | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ -> false
+  | _                             -> true
+let may_be_int (x:plTerm) (z:Z.t) = match pl_deref x with
+  | `Int y                        -> Z.equal y z
+  | `Atom _ | `Nil _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ -> false
+  | _                             -> true
+let may_be_nil (x:plTerm) = match pl_deref x with
+  | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ -> false
+  | _                             -> true
+let may_be_cons (x:plTerm) = match pl_deref x with
+  | `Atom _ | `Int _ | `Nil _ | `Compound1 _ | `Compound2 _ | `CompoundN _ -> false
+  | _                             -> true
+
 let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
   match ModulePreds.find_opt (module_ m).preds (f,a) with
   | Some (r,_,_,_) -> r
@@ -1775,14 +1799,32 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
          woken (skip_wrap g ~var c (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s)))
   | _ -> None
 
-(* a condition of conjunctions, negations and such goals, or None *)
-let rec sync_cond g ~var (i:i_code) : (string * bool) option =
+(* a condition of conjunctions, negations and such goals, or None.  ~last:
+   nothing of the condition comes after i, so its first solution will do: a
+   disjunction there is a || b, with a's bindings undone before b *)
+let rec sync_cond ?(last=true) g ~var (i:i_code) : (string * bool) option =
   match i with
   | I_True -> Some ("true", false)
   | I_False -> Some ("false", false)
   | I_And(x,y) ->
-     (match sync_cond g ~var x, sync_cond g ~var y with
+     (match sync_cond ~last:false g ~var x, sync_cond ~last g ~var y with
       | Some (a, ba), Some (b, bb) -> Some (Printf.sprintf "(%s && %s)" a b, ba || bb)
+      | _ -> None)
+  | I_Or(x,y) when last ->
+     (* the variables confined to a disjunct are created there (branch_scopes) *)
+     let disjunct d =
+       Option.map (fun (e, b) ->
+           match (match d with I_True | I_False | I_Cut -> None | _ -> Stdlib.List.assq_opt (Obj.repr d) g.scoped) with
+           | Some (_ :: _ as vs) -> (Printf.sprintf "(%s%s)" (fresh_vars vs) e, b)
+           | _ -> (e, b)) (sync_cond g ~var d) in
+     (match disjunct x, disjunct y with
+      | Some (a, false), Some (b, bb) -> Some (Printf.sprintf "(%s || %s)" a b, bb)
+      | Some (a, true), Some (b, _) ->
+         let m = fresh g "tm" in
+         Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar \
+                               and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng; \
+                               if %s then (pl_commit3 alt.eng %s_l %s_f %s_g; true) \
+                               else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" m m m m m a m m m m m m m m b, true)
       | _ -> None)
   | I_NotProvable x ->
      (match sync_cond g ~var x with
@@ -1796,11 +1838,65 @@ let rec sync_cond g ~var (i:i_code) : (string * bool) option =
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
 
+(* a test that binds nothing and is true whenever condition goal i can
+   succeed: X = f(...) needs X unbound or an f/n.  Asked for the first goal
+   that may bind, before its trail mark: where it is false (often) there is
+   no mark, no term is built. *)
+let rec quick_test g ~var (i:i_code) : string option =
+  match i with
+  | I_And(x,_) -> quick_test g ~var x
+  | I_Or(x,y)  -> (match quick_test g ~var x, quick_test g ~var y with
+                   | Some a, Some b -> Some (Printf.sprintf "(%s || %s)" a b)
+                   | _ -> None)
+  | I_Call(sm,c) ->
+     let (f,args,a) = functor_and_args_and_arity_of_callable c in
+     if f <> "=" || a <> 2 || not (is_inline_builtin sm (f,a)) then None
+     else begin
+       (* not a variable that a disjunct has yet to create *)
+       let known v = not (Stdlib.List.exists (fun (_, vs) -> Stdlib.List.mem v vs) g.scoped) in
+       let test x t =
+         if not (is_var x && known (vid x)) then None else
+         let x = var (vid x) in
+         match pl_deref t with
+         | `Atom s         -> Some (Printf.sprintf "Jit.may_be_atom %s %S" x s)
+         | `Nil _          -> Some (Printf.sprintf "Jit.may_be_nil %s" x)
+         | `Int z          -> Some (Printf.sprintf "Jit.may_be_int %s %s" x (z_const g z))
+         | `Compound1(s,_) -> Some (Printf.sprintf "Jit.may_be_fn %s %S 1" x s)
+         | `Compound2(s,_,_) -> Some (Printf.sprintf "Jit.may_be_fn %s %S 2" x s)
+         | `CompoundN(s,xs) -> Some (Printf.sprintf "Jit.may_be_fn %s %S %d" x s (Stdlib.Array.length xs))
+         | #is_CONS        -> Some (Printf.sprintf "Jit.may_be_cons %s" x)
+         | _               -> None in
+       match test args.(0) args.(1) with Some _ as r -> r | None -> test args.(1) args.(0)
+     end
+  | _ -> None
+
 (* sync_cond, with the renamings of the condition as lets to put before
-   the if: they bind nothing, so they may come first *)
-let sync_cond_h g ~var (i:i_code) : ((string * bool) * string) option =
+   the if: they bind nothing, so they may come first.  The condition in two
+   parts, sc_pre && sc_rest: the leading goals that bind nothing (tests),
+   and the rest from the first goal that may bind (sc_binds), which alone
+   needs the trail mark. *)
+type sync_c = { sc_pre : string option; sc_rest : string; sc_binds : bool }
+let sync_cond_h g ~var (i:i_code) : (sync_c * string) option =
   g.hoist <- [];
-  let r = sync_cond g ~var i in
+  let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+  let conj = Stdlib.String.concat " && " in
+  let rec parts acc = function
+    | [] -> Some (Stdlib.List.rev acc)
+    | x :: rest -> (match sync_cond ~last:(rest = []) g ~var x with
+                    | Some (e, b) -> parts ((e, b, x) :: acc) rest
+                    | None    -> None) in
+  let r = match parts [] (spine i) with
+    | None -> None
+    | Some es ->
+       let rec split pre = function
+         | (e, false, _) :: r     -> split (e :: pre) r
+         | (_, true, x) :: _ as r -> (Stdlib.List.rev (Stdlib.Option.to_list (quick_test g ~var x) @ pre), r)
+         | []                     -> (Stdlib.List.rev pre, []) in
+       let conj3 l = conj (Stdlib.List.map (fun (e,_,_) -> e) l) in
+       Some (match split [] es with
+             | pre, []   -> { sc_pre = None; sc_rest = "(" ^ conj pre ^ ")"; sc_binds = false }
+             | [], rest  -> { sc_pre = None; sc_rest = "(" ^ conj3 rest ^ ")"; sc_binds = true }
+             | pre, rest -> { sc_pre = Some (conj pre); sc_rest = "(" ^ conj3 rest ^ ")"; sc_binds = true }) in
   let lets = Stdlib.String.concat "" (Stdlib.List.rev g.hoist) in
   g.hoist <- [];
   Option.map (fun r -> (r, lets)) r
@@ -1831,7 +1927,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   | I_IfThenElse(x,y,z) when (match Stdlib.List.assq_opt (Obj.repr i) g.direct with
                               | Some { fp_form = None; fp_direct = _ :: _ } -> true | _ -> false) ->
      let vs = (Option.get (Stdlib.List.assq_opt (Obj.repr i) g.direct)).fp_direct in
-     let ((c, _), lets) = Option.get (sync_cond_h g ~var x) in
+     let ({ sc_rest = c; _ }, lets) = Option.get (sync_cond_h g ~var x) in
      let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
      let tuple = match vs with [v] -> var v
                              | _ -> "(" ^ Stdlib.String.concat ", " (Stdlib.List.map var vs) ^ ")" in
@@ -1883,7 +1979,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
 (* if-then-else with a synchronous condition: an OCaml if.  A condition
    that may bind runs under a trail mark: committed for Then, undone before
    Else.  No choicepoint, no closures for the branches. *)
-and sync_ite g ~var ~cut ~tail (c, binds) y z k =
+and sync_ite g ~var ~cut ~tail { sc_pre; sc_rest = c; sc_binds = binds } y z k =
   let note = decide g (`Atom "->") (kind1 "sync_ite" (if binds then "trail_mark" else "test"))
                "semidet condition: no choicepoint" in
   with_k g k (fun k ->
@@ -1893,10 +1989,16 @@ and sync_ite g ~var ~cut ~tail (c, binds) y z k =
       else
         let m = fresh g "tm" in
         (* the trail mark in three locals, no record (see pl_undo_to3) *)
-        Printf.sprintf "%s(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar\n\
-                        \   and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng;\n\
-                        \   if %s then (pl_commit3 alt.eng %s_l %s_f %s_g; %s)\n\
-                        \   else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" note m m m m m c m m m yb m m m m m zb)
+        let mark = Printf.sprintf "let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar\n\
+                                   \   and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng;" m m m m m
+        and commit = Printf.sprintf "pl_commit3 alt.eng %s_l %s_f %s_g" m m m
+        and undo = Printf.sprintf "pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g" m m m m m in
+        match sc_pre with
+        | None ->
+           Printf.sprintf "%s(%s\n   if %s then (%s; %s)\n   else (%s; %s))" note mark c commit yb undo zb
+        | Some pre ->                  (* no mark when a leading test fails *)
+           Printf.sprintf "%s(if %s\n   && (%s\n   if %s then (%s; true) else (%s; false))\n   then %s\n   else %s)"
+             note pre mark c commit undo yb zb)
 
 and call g ~var ~tail sm (c:is_callable) k =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
