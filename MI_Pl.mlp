@@ -472,7 +472,7 @@ type   pl_pred_ind = string * int;;
 module PredIndHash =
   struct type t = pl_pred_ind
          let equal (f,a) (g,b) = Int.equal a b && String.equal f g
-         let hash  (f,a) = Hashtbl.hash (f,a)
+         let hash  (f,a) = Stdlib.String.hash f + a        (* no block to walk, no C stack switch *)
   end;;
 module PredIndHashtbl = Hashtbl.Make(PredIndHash);;
 
@@ -8338,6 +8338,14 @@ let [@inline always] pd_sees g k e =
    no choicepoint for it or in front of it.  A fact (pc_fact) is matched
    argument by argument, without its closure. *)
 
+(* pc_closure of a fact asserted to a dynamic predicate: pl_dyn_call never
+   runs it (pc_fact), so none is made, and a big database is smaller.  Who
+   wants the closure of any clause takes pd_closure. *)
+let pd_no_closure : plTerm array -> plNondetPred = fun _ _ _ _ -> failwith "pd_no_closure"
+let pd_closure (c:pl_interp_clause) =
+  if c.pc_closure == pd_no_closure then c.pc_closure <- fst (c.pc_recompile ());
+  c.pc_closure
+
 (* pc_args, pc_fact, pc_key0 of a clause (zero-based variables) *)
 let pd_clause_args ~n_head_vars (head:is_callable) (is_fact:bool) : plTerm array * bool * bool =
   let args = args_of_callable head in
@@ -9827,7 +9835,15 @@ let expansion_location : (string * int * int) option ref = ref None
 (* goal_expansion/5 of module hook_module for goal c, compiled in sm: Some
    expansion, or None (no clause matched; or the first solution bound
    variables of c -- then undone, ignored, warned about). *)
+(* does m have a goal_expansion/5 that could succeed? *)
+let has_goal_expansion (m:pl_module) =
+  match ModulePreds.find_opt m.preds ("goal_expansion",5) with
+  | None                                                 -> false
+  | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) -> pd.pd_live > 0
+  | Some _                                               -> true
+
 let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_callable) : plTerm option =
+  if not (has_goal_expansion hook_module) then None else
   let nu = plFreshVar (THE_ENGINE) in
   let goal_vars = pl_term_variables (c :> plTerm) in
   let unbound () = List.for_all goal_vars ~f:(fun v -> pl_deref (v :> plTerm) == (v :> plTerm)) in
@@ -10575,10 +10591,131 @@ let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
      else (pl_callable fn args',
            List.fold_left ~f:(fun acc (v,m) -> `Compound2(",", `Compound2("=", v, m), acc)) ~init:body !eqs)
 
-let plAssertAZ ~me ~az ~make_dynamic term ctx =
-  let term = pl_copy_term_and_intern_strings term in
+(* ---- asserting ---- *)
 
-  let (head,body) = plCopyTerm (THE_ENGINE) term
+(* a copy of a term with fresh variables (nu i: the i-th one), its strings
+   interned -- in one pass.  Copy_slow: a mutable (its identity matters) or
+   very many variables; nothing has happened then. *)
+exception Copy_slow
+type clause_copy = { mutable cc_vars : (int * plTerm) list;
+                     mutable cc_n    : int;       (* distinct variables so far *)
+                     mutable cc_occ  : int; }     (* occurrences so far *)
+let copy_interned (st:clause_copy) ~(nu:int -> plTerm) =
+  let interned = Domain.DLS.get pl_copy_term_and_intern_strings__key in   (* per domain *)
+  let m s = match StringHashtbl.find_opt interned s with
+    | Some x -> x
+    | None   -> let v = ((`Atom s : plTerm),s) in StringHashtbl.replace interned s v; v in
+  let rec var id = function
+    | (i,t) :: _ when i = id -> t
+    | _ :: l                 -> var id l
+    | []                     -> if st.cc_n >= 40 then raise Copy_slow;
+                                let t = nu st.cc_n in
+                                st.cc_n <- st.cc_n + 1; st.cc_vars <- (id,t) :: st.cc_vars; t in
+  let rec f (term:plTerm) : plTerm =
+    match pl_deref term with
+    | #is_var as v      -> st.cc_occ <- st.cc_occ + 1; var (get_var_id v) st.cc_vars
+    | `Mut _            -> raise Copy_slow
+    (* new blocks: this one may be a variable, bound by overwriting it, and be
+       a variable again after backtracking *)
+    | `Nil _            -> plNIL
+    | `Int x            -> `Int x
+    | `Float x          -> `Float x
+    | `Atom s           -> fst (m s)
+    | `Chrs(s,ofs,len)  -> mk_chrs ~str:(snd (m s)) ~ofs ~len
+    | `Compound1(s,x)   -> `Compound1(snd (m s),f x)
+    | `Compound2(s,x,y) -> let x = f x in let y = f y in `Compound2(snd (m s),x,y)
+    | `CompoundN(s,xs)  -> `CompoundN(snd (m s),args xs)
+    | `List(x,xs)       -> let x = f x in `List(x,List.rev (List.rev_map ~f xs))
+    | `Cons(x,xs)       -> let x = f x in `Cons(x,f xs)
+    | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
+  and args xs =
+    let n = Array.length xs in
+    let ys = Array.make n plNIL in
+    for i = 0 to n-1 do Array.unsafe_set ys i (f (Array.unsafe_get xs i)) done; ys in
+  f
+
+(* clauses are compiled when they first run (assert) -- maybe by an engine in
+   another domain, and compiling uses global tables: one at a time *)
+let clause_compile_lock = Mutex.create ()
+
+(* the compiler of head :- body (zero-based variables, the head's first);
+   icode: of body.  compiler () does what does not change, the function it
+   returns the rest (again after a change of the predicates called). *)
+let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
+  let (f,a) = functor_and_arity_of_callable head_zb in
+  let head = plCopyHead_and_mark_first_varUses_with_AttVars (Array.make n_head_vars true) (head_zb :> plTerm)
+             |> pl_get_callable ~me:k__call_1 in
+  let n_body_vars = n_vars - n_head_vars in
+  let unify_head_args = unify_head_args (args_of_callable head)   in
+  let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
+  let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
+  let head_fresh = head_fresh_args head_zb in
+  let pred_ind = plPredicateIndicator_of_string f a in
+  fun () -> aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
+              ~make_env_mask ~pred_ind ~sm icode f a
+
+(* the clause record; shown: head and body as clause/2 shows them;
+   lazily: compiled when it first runs *)
+let make_clause ~sm ~lazily ~n_vars ~n_head_vars ~shown:(head0,body0) (head_zb:is_callable) icode
+                (pc_args,pc_fact,pc_key0) : pl_interp_clause =
+  let compiler = clause_compiler ~sm ~n_vars ~n_head_vars head_zb icode in
+  let (closure,missing,recompile) =
+    if lazily
+    then let compiled = ref None in
+         let force () = match !compiled with
+           | Some c -> c
+           | None   -> let c = Mutex.protect clause_compile_lock (fun () -> fst (compiler () ())) in
+                       compiled := Some c; c in
+         ((fun args ctx cc alt -> (force ()) args ctx cc alt), [], (fun () -> compiler () ()))
+    else let recompile = compiler () in
+         let (closure,missing) = recompile () in (closure,missing,recompile) in
+  { pc_head = head0;
+    pc_args; pc_fact; pc_key0;
+    pc_body = body0;
+    pc_closure = closure;
+    pc_missing = missing;
+    pc_recompile = recompile }
+
+let plAtom_true : plTerm = `Atom "true"
+
+(* assert of a fact into an existing dynamic predicate of this module: copied
+   in one pass, nothing to expand or compile.  false: not that simple, and
+   nothing done. *)
+let assert_fact_quick ~az (term:plTerm) (sm:pl_module) : bool =
+  match pl_deref term with
+  | `Compound2((":-" | ":"),_,_) -> false
+  | (`Atom _ | #is_Compound1 | #is_Compound2 | #is_CompoundN) as c ->
+     let head = (c :> is_callable) in
+     (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable head) with
+      | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+           when props.pp_bits land pl_pp__static = 0 && props.pp_bits land pl_pp__dynamic <> 0
+                && not (has_goal_expansion sm) ->
+         let st = { cc_vars = []; cc_n = 0; cc_occ = 0 } in
+         (match copy_interned st ~nu:plFreeVarWithID (c :> plTerm) with
+          | exception Copy_slow -> false
+          | copy ->
+             let head = pl_get_callable ~me:k__call_1 copy in
+             let n = st.cc_n in
+             let (pc_args,pc_fact,pc_key0) as args = pd_clause_args ~n_head_vars:n head true in
+             pd_add pd az
+               (if pc_fact
+                then { pc_head = head; pc_body = plAtom_true; pc_args; pc_fact; pc_key0;
+                       pc_closure = pd_no_closure; pc_missing = [];
+                       pc_recompile = (fun () -> clause_compiler ~sm ~n_vars:n ~n_head_vars:n head I_True () ()) }
+                else make_clause ~sm ~lazily:true ~n_vars:n ~n_head_vars:n
+                       ~shown:(head,plAtom_true) head I_True args);
+             true)
+      | _ -> false)
+  | _ -> false
+
+let plAssertAZ ~me ~az ~make_dynamic term ctx =
+  if not (make_dynamic && assert_fact_quick ~az term ctx.source_module) then
+  let copy =
+    match copy_interned { cc_vars = []; cc_n = 0; cc_occ = 0 } ~nu:(fun _ -> plFreshVar (THE_ENGINE)) term with
+    | copy                -> copy
+    | exception Copy_slow -> plCopyTerm (THE_ENGINE) (pl_copy_term_and_intern_strings term) in
+
+  let (head,body) = copy
                     |> function `Compound2(":-",head,body) -> (head,body) (* pl_deref_callable ~me body) *)
                               | head                       -> (head,`Atom "true") in
   let (sm,head) = head |> ModulePreds.resolve_source ~me ~sm:ctx.source_module in
@@ -10593,44 +10730,19 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let (head,body) = (head_lifted,body_lifted) in
 
   let (n_vars,`WithZeroBasedVars(head,body)) = plCopyTerm2_w_zero_based_varIDs' (THE_ENGINE) head body in
-  let (head0,body0) = match asserted with
+  let shown = match asserted with
     | Some hb -> hb
     | None    -> (pl_get_callable ~me head,body) in
   let head_zb = pl_get_callable ~me head in          (* the compiled head *)
   let n_head_vars = List.length (pl_term_variables_rev head) in
-  let n_body_vars = n_vars - n_head_vars in
 
   let body = pl_deref_callable ~me body in
 
   let (f,a) as f_a = functor_and_arity_of_callable head_zb in
-  let pred_ind     = plPredicateIndicator_of_string f a in
 
   let icode = prepare_for_execution__to_icode ~me ~sm (body:>plTerm) in
-
-  let new_clause =
-    let compiler () =
-      let head = plCopyHead_and_mark_first_varUses_with_AttVars (Array.make n_head_vars true) head
-                 |> pl_get_callable ~me in
-      let unify_head_args = unify_head_args (args_of_callable head)   in
-      let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
-      let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
-      let head_fresh = head_fresh_args head_zb in
-      fun () -> aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
-                  ~make_env_mask ~pred_ind ~sm icode f a in
-    let (pc_args,pc_fact,pc_key0) = pd_clause_args ~n_head_vars head_zb (icode = I_True) in
-    let (closure,missing,recompile) =
-      if make_dynamic && pc_fact
-      then (* pl_dyn_call matches pc_args and never runs the closure: made
-              only if somebody asks for it *)
-        ((fun args ctx cc alt -> fst (compiler () ()) args ctx cc alt), [], (fun () -> compiler () ()))
-      else let recompile = compiler () in
-           let (closure,missing) = recompile () in (closure,missing,recompile) in
-    { pc_head = head0;
-      pc_args; pc_fact; pc_key0;
-      pc_body = body0;
-      pc_closure = closure;
-      pc_missing = missing;
-      pc_recompile = recompile } in
+  let args = pd_clause_args ~n_head_vars head_zb (icode = I_True) in
+  let new_clause = make_clause ~sm ~lazily:make_dynamic ~n_vars ~n_head_vars ~shown head_zb icode args in
 
   match ModulePreds.find_opt sm.preds f_a with
   | None -> let pd = pd_create () in
@@ -10645,7 +10757,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
        when props.pp_bits land pl_pp__static = 0 ->
      !jit_invalidate_hook sm.name f a;
      pd_add pd az new_clause
-  | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me pred_ind
+  | Some _ -> plThrow__error__permission_error__modify__static_procedure ~me (plPredicateIndicator_of_string f a)
 
 DetPred_1(asserta,x) SIDE_EFFECT(database)   plAssertAZ ~me ~az:A_to_Z ~make_dynamic:true x ctx
 DetPred_1(assertz,x) SIDE_EFFECT(database)   plAssertAZ ~me ~az:Z_to_A ~make_dynamic:true x ctx
@@ -13208,7 +13320,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
   let select_clausesX test =
     (pd_clauses pd) |> List.filter_map ~f:(fun c -> if test c.pc_head then Some c else None) in
 
-  let select_clauses test = select_clausesX test |> List.map ~f:(fun c -> c.pc_closure) in
+  let select_clauses test = select_clausesX test |> List.map ~f:pd_closure in
 
   let call_selection ?(name = "") test =
     match select_clauses test with
@@ -13236,7 +13348,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
                     (pd_clauses pd)
                     |> List.filter_map ~f:(fun c ->
                            let  x = pl_deref (get_arg c.pc_head) in
-                           if   pl0_is_var x || matches_f s x then Some c.pc_closure
+                           if   pl0_is_var x || matches_f s x then Some (pd_closure c)
                            else None)
                     |> fun cs -> StringHashtbl.replace tbl s (List.hd cs,List.tl cs));
 
@@ -13269,8 +13381,8 @@ let add_argument_indexing ~me f a fr_nondet pd =
                     |> List.filter_map ~f:(fun c ->
                            match pl_deref (get_arg c.pc_head) with
                            | `CompoundN(g,xs)
-                                when f = g && Array.length xs = a -> Some c.pc_closure
-                           | #is_var                              -> Some c.pc_closure
+                                when f = g && Array.length xs = a -> Some (pd_closure c)
+                           | #is_var                              -> Some (pd_closure c)
                            | ____________________________________ -> None)
                     |> fun cs -> StringHashtbl.replace ARRAY_GET(tbls,a) f (List.hd cs, List.tl cs));
 
@@ -13302,8 +13414,8 @@ let add_argument_indexing ~me f a fr_nondet pd =
                     (pd_clauses pd)
                     |> List.filter_map ~f:(fun c ->
                            match pl_deref (get_arg c.pc_head) with
-                           | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some c.pc_closure
-                           | #is_var -> Some c.pc_closure
+                           | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some (pd_closure c)
+                           | #is_var -> Some (pd_closure c)
                            | _ -> None)
                     |> fun cs -> IntHashtbl.replace tbl k (List.hd cs, List.tl cs));
              fun z args ctx cc alt ->
@@ -13354,7 +13466,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
 let finish_static ~me f a fr_nondet pd =
   match pd_clauses pd with
   | []  -> Printf.printf "    found no clauses!!!\n"
-  | [c] -> fr_nondet := c.pc_closure
+  | [c] -> fr_nondet := pd_closure c
   | _   -> add_argument_indexing ~me f a fr_nondet pd
 
 (* f/a of some module is now another predicate (another ref): a clause of the
