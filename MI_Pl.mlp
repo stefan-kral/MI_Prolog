@@ -13093,6 +13093,39 @@ let add_argument_indexing ~me f a fr_nondet pd =
          fr_nondet := f_nondet1
   done;;
 
+(* the entry point of a static interpreted predicate, from its clauses *)
+let finish_static ~me f a fr_nondet pd =
+  match pd_clauses pd with
+  | []  -> Printf.printf "    found no clauses!!!\n"
+  | [c] -> fr_nondet := c.pc_closure
+  | _   -> add_argument_indexing ~me f a fr_nondet pd
+
+(* f/a of some module is now another predicate (another ref): a clause of the
+   module's own took the place of an import.  The clauses prepared before --
+   of this file or of earlier ones -- hold the import's ref: prepare those
+   that mention f/a in their body again, as if they had been read after. *)
+let reprepare_callers ~me f a =
+  let rec mentions (t:plTerm) = match pl_deref t with
+    | `Atom g           -> a = 0 && g = f
+    | #is_CONS as c     -> mentions (head_of_CONS c) || mentions (tail_of_CONS c)
+    | #is_compound as c -> let (g,args) = functor_and_args_of_callable (c :> is_callable) in
+                           (g = f && Array.length args = a) || Array.exists mentions args
+    | _                 -> false in
+  Modules.all () |> List.iter ~f:(fun (m:pl_module) ->
+    ModulePreds.to_list { m.preds with r_o = PredIndHashtbl.create 1 }
+    |> List.iter ~f:(fun ((g,b),(fr_nondet,_,_,p)) ->
+      match p with
+      | General(props,{ pi_interpreted = Some pd; _ })
+           when (match props.pp_imported_from with Some m' -> m' = m.name | None -> true) ->
+         (match List.filter (pd_clauses pd) ~f:(fun c -> mentions c.pc_body) with
+          | [] -> ()
+          | cs -> !jit_invalidate_hook m.name g b;
+                  List.iter cs ~f:(fun c -> let (closure,missing) = c.pc_recompile () in
+                                            c.pc_closure <- closure;
+                                            c.pc_missing <- missing);
+                  if props.pp_bits land pl_pp__static <> 0 then finish_static ~me g b fr_nondet pd)
+      | _ -> ()))
+
 NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 (*print_endline "do_compile ENTER"; *)
   let file_name = pl_get_atom ~me file_name in
@@ -13246,14 +13279,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                           props.pp_bits <- props.pp_bits lor pl_pp__static;
 
                           match i.pi_interpreted with
-                          | Some pd when pd.pd_live = 1 ->
-                             (match pd_clauses pd with
-                              | [c] -> fr_nondet := c.pc_closure
-                              | ___ -> failwith "do_compile")
-
-                          | Some pd when pd.pd_live > 1 ->
-                             add_argument_indexing ~me f a fr_nondet pd
-                          | _ -> Printf.printf "    found no clauses!!!\n"
+                          | Some pd -> finish_static ~me f a fr_nondet pd
+                          | None    -> Printf.printf "    found no clauses!!!\n"
                         end;
                       props.pp_bits <- props.pp_bits lor pl_pp__exported
 
@@ -13582,19 +13609,22 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            definition replaces the import (as SWI: "local definition overrides
            weak import") -- else assert below raised permission_error.  Not
            for built-ins (module prolog/system). *)
-        (if not (PlTermHashtbl.mem maybe_recompile m_f_a) then
-           match ModulePreds.find_opt sm.preds (f,a) with
+        let overrides_import =
+          not (PlTermHashtbl.mem maybe_recompile m_f_a) &&
+          (match ModulePreds.find_opt sm.preds (f,a) with
            | Some(_,_,_,General(props,_))
                 when (match props.pp_imported_from with
                       | Some m -> m <> sm.name && m <> "prolog" && m <> "system"
                       | None -> false) ->
               !jit_invalidate_hook sm.name f a;
-              PredIndHashtbl.remove sm.preds.r_w (f,a)
-           | _ -> ());
+              PredIndHashtbl.remove sm.preds.r_w (f,a);
+              true
+           | _ -> false) in
         expansion_location := Some (file_name, start_line_number, end_line_number);
         Fun.protect ~finally:(fun () -> expansion_location := None)
           (fun () -> plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
         PlTermHashtbl.replace maybe_recompile m_f_a ();
+        if overrides_import then reprepare_callers ~me f a;
 
         loop ()
 
