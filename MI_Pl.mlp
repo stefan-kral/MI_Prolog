@@ -9872,7 +9872,7 @@ let unify_head_args head_args =
 let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
   let unifying (f,a) = match (f,a) with
     | ("=",2) | ("get_mutable",2) | ("maybe_get_mutable",2) | ("get_mutable_arg",3)
-    | ("arg",3) -> true
+    | ("arg",3) | ("get_att1",3) -> true
     | _ -> false in
   let seen = Array.make (max n_vars 0) false in
   for i = 0 to min n_head_vars n_vars - 1 do seen.(i) <- true done;
