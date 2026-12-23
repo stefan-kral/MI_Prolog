@@ -701,14 +701,16 @@ module Lib__lists : sig
   NondetPred_4(somechk,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx (fun _ -> cc alt);;
 
   (*  append/3  ______________________________________________________________________________  *)
-  NondetPred_3(append,xs,ys,zs)   alt |> aux__append_3 xs ys zs cc;;
+  let append_fresh_use = fresh_use_ref "lists" "append" 3;;
+  append_fresh_use := !append_fresh_use lor 7;;
+  NondetPred_3(append,xs,ys,zs)   alt |> aux__append_3 ~fresh:(fresh_of ctx append_fresh_use) xs ys zs cc;;
 
   (*  append_item/3  _________________________________________________________________________  *)
   NondetPred_3(append_item,xs,y,zs)
     match pl_deref xs with
     | #is_Nil     -> alt |> plUnify zs (`List(y,[]))          cc
     | `List(x,xs) -> alt |> plUnify zs (`List(x,xs @ [y]))    cc
-    | xs          -> alt |> aux__append_3 xs (`List(y,[])) zs cc;;
+    | xs          -> alt |> aux__append_3 ~fresh:0 xs (`List(y,[])) zs cc;;
 
   (*  append/2  ______________________________________________________________________________  *)
   NondetPred_2(append,xss,zs)
@@ -716,9 +718,9 @@ module Lib__lists : sig
       match xss with
       | []      -> alt |> pl_unify_Nil        zs cc
       | [xs]    -> alt |> plUnify       xs    zs cc
-      | [xs;ys] -> alt |> aux__append_3 xs ys zs cc
+      | [xs;ys] -> alt |> aux__append_3 ~fresh:0 xs ys zs cc
       | xs::xss -> let mid = plFreshVar alt.eng in
-                   alt |> aux__append_3 xs mid zs (loop xss mid cc) in
+                   alt |> aux__append_3 ~fresh:2 xs mid zs (loop xss mid cc) in
     alt |> loop (getList_of_plList ~me xss) zs cc;;
 
   (*  scanlist/[4,5]  ________________________________________________________________________  *)

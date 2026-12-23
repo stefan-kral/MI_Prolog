@@ -10119,6 +10119,11 @@ let unify_head_args head_args =
    variable-disjoint from what it is unified with.  Result: (callable, env
    indices) list, looked up by physical equality of the callable. *)
 let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
+  (* the callee reads the cell of the module that defines it *)
+  let home_module csm f_a = match ModulePreds.find_opt csm.preds f_a with
+    | Some(_,_,_,General({ pp_imported_from = Some m; _ },_)) when m <> csm.name ->
+       (match Modules.find m with Some sm -> sm | None -> csm)
+    | _ -> csm in
   let unifying (f,a) = match (f,a) with
     | ("=",2) | ("get_mutable",2) | ("maybe_get_mutable",2) | ("get_mutable_arg",3)
     | ("arg",3) | ("get_att1",3) -> true
@@ -10173,7 +10178,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
                                     | `V id when j < 20 && fresh1 (unsafe__int_of_obj id) ->
                                        fa := (j, req.(unsafe__int_of_obj id)) :: !fa
                                     | _ -> ()) args;
-         if !fa <> [] then calls := (c, (csm, f, a, !fa)) :: !calls
+         if !fa <> [] then calls := (c, (home_module csm (f,a), f, a, !fa)) :: !calls
        end;
        (* every variable of the goal counts as seen afterwards; an argument we
           could not analyse (None) forbids exemptions in this clause from here on *)
@@ -10834,30 +10839,54 @@ let [@inline always] aux__nil_or_cons_1 x cc alt =
                          |> plPushAlt (pl_bind_var_to_varfree v (plNUcons alt.eng) cc)
                          |> pl_bind_var_to_varfree v plNIL cc;;
 
-let aux__append_3 xs ys zs cc alt =
+(* ~fresh: the arguments known to be fresh singletons (bit 0: xs, 1: ys,
+   2: zs; see fresh_tag) -- unbound, referenced by nothing else.  Unifications
+   that cannot make a cyclic term because of that go without occurs check:
+   append(X,Y,L) walked the rest of L for every Y otherwise. *)
+let aux__append_3 ~fresh xs ys zs cc alt =
+    let fx = fresh land 1 <> 0 and fz = fresh land 4 <> 0 in
+    let fyz = fresh land 6 <> 0 in
+    let unify ~skip x y cc alt = if skip then plUnify_no_occ_chk x y cc alt else plUnify x y cc alt in
     match (pl_deref xs, pl_deref ys) with
     | (#is_Chars as str1), (#is_Chars as str2) -> alt |> plUnify_no_occ_chk zs (chrs_concat str1 str2) cc
-    | (`List(x,xs),`List(y,ys)) -> alt |> plUnify zs (`List(x,xs @ (y::ys))) cc
-    | (#is_Nil,ys)              -> alt |> plUnify zs ys cc
+    | (`List(x,xs),`List(y,ys)) -> alt |> unify ~skip:fz zs (`List(x,xs @ (y::ys))) cc
+    | (#is_Nil,ys)              -> alt |> unify ~skip:fyz zs ys cc
     | (xs,ys) ->
        let rec loop xs ys zs alt =
          match pl_deref xs with
          | #no_ListFront_var -> alt |> plFail
-         | #is_var      as x -> alt |> aux__nil_or_cons_1 x (fun alt -> alt |> loop x ys zs)
-         | #is_Nil           -> alt |> plUnify ys zs cc
+         | #is_var      as x ->
+            (match x, pl_deref zs with
+             | `V _ as v, (#is_CONS as c) ->
+                (* a plain variable and a list [Z|Zs]: [] and Ys = [Z|Zs], or
+                   [Z|T] and on with T, Ys, Zs *)
+                alt
+                |> plPushAlt (fun alt ->
+                       let z = head_of_CONS c in
+                       if fx || pl_varterm_not_occurs_in v z
+                       then begin
+                         let t = plFreshVar alt.eng in
+                         if pl_bind_var_to_varfreeNU v (`Cons(z,t)) unify_ctx0 alt
+                         then PL_STEP(loop t ys (tail_of_CONS c),alt)
+                         else plFail alt
+                       end
+                       else alt |> pl_bind_var_to_varfree v (plNUcons alt.eng) (loop v ys zs))
+                |> pl_bind_var_to_varfree v plNIL (unify ~skip:fyz ys zs cc)
+             | `V _ as v, (#is_nonvar as zs) ->              (* no list to split: only Xs = [] *)
+                alt |> pl_bind_var_to_varfree v plNIL (unify ~skip:fyz ys zs cc)
+             | _ -> alt |> aux__nil_or_cons_1 x (fun alt -> alt |> loop x ys zs))
+         | #is_Nil           -> alt |> unify ~skip:fyz ys zs cc
          | `Chrs(str1,ofs1,len1) -> let ys = ref ys in
                                     for i = len1 - 1 downto 0 do
                                       ys := `Cons(plCharTerm_of_char (String.unsafe_get str1 (ofs1 + i)),!ys)
                                     done;
-                                    alt |> plUnify zs !ys cc
+                                    alt |> unify ~skip:fyz zs !ys cc
 
          | `Cons(x,xs)       -> alt |> pl_unify_CONS zs (fun z zs alt ->
-                                           alt |> plUnify x z (fun alt -> PL_STEP(loop xs ys zs,alt)))
+                                           alt |> unify ~skip:(fx || fz) x z (fun alt -> PL_STEP(loop xs ys zs,alt)))
          | `List(x,xs)       -> let xys = plList_rev_append (List.rev xs) ys in
-                                alt |> plUnify zs (`Cons(x,xys)) cc in
-       alt |> loop xs ys zs   [@@inline];;
-
-
+                                alt |> unify ~skip:fz zs (`Cons(x,xys)) cc in
+       alt |> loop xs ys zs;;
 
 (*  STREAM SELECTION AND CONTROL  =============================  8.11 *)
 
