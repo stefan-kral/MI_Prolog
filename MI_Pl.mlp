@@ -920,6 +920,7 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   mutable e_limits_suppressed : int;
                   mutable e_did_io            : bool;
                   e_occ_skip_ids              : int array;
+                  mutable e_sync_budget       : int;     (* Jit.unify_sync *)
                   mutable e_rnd_state         : int;
                   mutable e_rnd_bits_n        : int;
                   mutable e_rnd_bits          : int;
@@ -1323,7 +1324,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
-    e_occ_skip_n = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
+    e_occ_skip_n = 0; e_sync_budget = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
     e_last_attvar = None; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;

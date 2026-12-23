@@ -215,50 +215,48 @@ let compound_mismatch (t:plTerm) (f:string) (n:int) : Status.t =
 (* synchronous unification.  Binds plain variables only (trailed); partial
    bindings before Fail/Slow are undone by backtracking (Fail) or redone
    idempotently by the slow path (Slow). *)
+let rec usync (alt:pl_alt) (a:plTerm) (b:plTerm) : Status.t =
+  let budget = alt.eng.e_sync_budget - 1 in         (* cyclic terms -> slow path *)
+  alt.eng.e_sync_budget <- budget;
+  if budget < 0 then Slow else
+  let a = pl_deref a and b = pl_deref b in
+  if a == b then Ok else
+  match a, b with
+  | (`V _ as x), (`V _ as y) -> if var_id x > var_id y then bind_plain alt x b else bind_plain alt y a; Ok
+  | (`V _ as x), #is_atomic  -> bind_plain alt x b; Ok
+  | #is_atomic, (`V _ as y)  -> bind_plain alt y a; Ok
+  | (`V _ as x), _           -> bind_checked alt x b
+  | _, (`V _ as y)           -> bind_checked alt y a
+  | (`AV _ | `Mut _), _
+  | _, (`AV _ | `Mut _) -> Slow
+  | (#is_CONS as x), (#is_CONS as y) ->
+     (match usync alt (head_of_CONS x) (head_of_CONS y) with
+      | Ok -> usync alt (tail_of_CONS x) (tail_of_CONS y)
+      | r  -> r)
+  (* the same representation: arguments straight from the blocks (no
+     argument arrays built for Compound1/2, no bound checks) *)
+  | `Compound1(f,x1), `Compound1(g,y1) ->
+     if f == g || Stdlib.String.equal f g then usync alt x1 y1 else Fail
+  | `Compound2(f,x1,x2), `Compound2(g,y1,y2) ->
+     if f == g || Stdlib.String.equal f g then (match usync alt x1 y1 with Ok -> usync alt x2 y2 | r -> r) else Fail
+  | `Pair(x1,x2), `Pair(y1,y2) ->
+     (match usync alt x1 y1 with Ok -> usync alt x2 y2 | r -> r)
+  | `CompoundN(f,xs), `CompoundN(g,ys) ->
+     if not (f == g || Stdlib.String.equal f g) || Stdlib.Array.length xs <> Stdlib.Array.length ys then Fail
+     else usync_args alt xs ys 0
+  | (#is_compound as x), (#is_compound as y) ->           (* different representations *)
+     let (f,xs,n) = functor_and_args_and_arity_of_callable (x :> is_callable)
+     and (g,ys,m) = functor_and_args_and_arity_of_callable (y :> is_callable) in
+     if f <> g || n <> m then Fail else usync_args alt xs ys 0
+  | _ -> if plIdenticalTo a b then Ok else Fail
+(* top-level functions: no closure per call or per structure *)
+and usync_args alt (xs:plTerm array) (ys:plTerm array) i : Status.t =
+  if i >= Stdlib.Array.length xs then Ok
+  else match usync alt (Stdlib.Array.unsafe_get xs i) (Stdlib.Array.unsafe_get ys i) with
+       | Ok -> usync_args alt xs ys (i+1) | r -> r
 let unify_sync (alt:pl_alt) (a:plTerm) (b:plTerm) : Status.t =
-  let budget = ref 10_000 in                    (* cyclic terms -> slow path *)
-  let rec u a b =
-    decr budget;
-    if !budget < 0 then Slow else
-    let a = pl_deref a and b = pl_deref b in
-    if a == b then Ok else
-    match a, b with
-    | (`V _ as x), (`V _ as y) -> if var_id x > var_id y then bind_plain alt x b else bind_plain alt y a; Ok
-    | (`V _ as x), #is_atomic  -> bind_plain alt x b; Ok
-    | #is_atomic, (`V _ as y)  -> bind_plain alt y a; Ok
-    | (`V _ as x), _           -> bind_checked alt x b
-    | _, (`V _ as y)           -> bind_checked alt y a
-    | (`AV _ | `Mut _), _
-    | _, (`AV _ | `Mut _) -> Slow
-    | (#is_CONS as x), (#is_CONS as y) ->
-       (match u (head_of_CONS x) (head_of_CONS y) with
-        | Ok -> u (tail_of_CONS x) (tail_of_CONS y)
-        | r  -> r)
-    (* the same representation: arguments straight from the blocks (no
-       argument arrays built for Compound1/2, no bound checks) *)
-    | `Compound1(f,x1), `Compound1(g,y1) ->
-       if f == g || Stdlib.String.equal f g then u x1 y1 else Fail
-    | `Compound2(f,x1,x2), `Compound2(g,y1,y2) ->
-       if f == g || Stdlib.String.equal f g then (match u x1 y1 with Ok -> u x2 y2 | r -> r) else Fail
-    | `Pair(x1,x2), `Pair(y1,y2) ->
-       (match u x1 y1 with Ok -> u x2 y2 | r -> r)
-    | `CompoundN(f,xs), `CompoundN(g,ys) ->
-       let n = Stdlib.Array.length xs in
-       if not (f == g || Stdlib.String.equal f g) || n <> Stdlib.Array.length ys then Fail else
-       let rec args i = if i >= n then Ok
-                        else match u (Stdlib.Array.unsafe_get xs i) (Stdlib.Array.unsafe_get ys i) with
-                             | Ok -> args (i+1) | r -> r in
-       args 0
-    | (#is_compound as x), (#is_compound as y) ->           (* different representations *)
-       let (f,xs,n) = functor_and_args_and_arity_of_callable (x :> is_callable)
-       and (g,ys,m) = functor_and_args_and_arity_of_callable (y :> is_callable) in
-       if f <> g || n <> m then Fail else
-       let rec args i = if i >= n then Ok
-                        else match u (Stdlib.Array.unsafe_get xs i) (Stdlib.Array.unsafe_get ys i) with
-                             | Ok -> args (i+1) | r -> r in
-       args 0
-    | _ -> if plIdenticalTo a b then Ok else Fail in
-  u a b
+  alt.eng.e_sync_budget <- 10_000;
+  usync alt a b
 
 (* a repeated head variable's value o against argument e of the call; fresh:
    e was handed over as a fresh singleton of the caller (an unbound plain

@@ -404,53 +404,91 @@ module Lib__lists : sig
                                           alt |> loop_I (get_unify_for x) hd tl cc)
       | (_,#no_CONS_var)    -> alt |> plFail;;
   (* member/2 and memberchk/2 on lists (also partial ones): only elements
-     that may unify with x are candidates -- a cheap test rules out other
-     atoms/integers and atomic vs compound -- and a choicepoint is pushed
+     that may unify with x are candidates -- a cheap test rules out most of
+     the others (quick_unify) -- and a choicepoint is pushed
      only if a later candidate exists, so the last solution leaves none:
      member(c, [a,b,c]) is deterministic, member(e, [a,b,c,d,e]) pushes no
      choicepoint at all.  Same solutions in the same order.  Unification is
      the semidet pl_unify; goals it woke run before the continuation.  An
      unbound tail: the old loop (aux__member_2) extends it. *)
-  let [@inline always] cannot_unify (x:plTerm) (e:plTerm) =
-    match x, pl_deref e with
-    | `Atom s, `Atom t -> not (String.equal s t)
-    | `Int a , `Int b  -> not (Z.equal a b)
-    | (`Atom _ | `Int _), (`Atom _ | `Int _) -> true
-    | (`Atom _ | `Int _), #is_compound -> true
-    | #is_compound, (`Atom _ | `Int _) -> true
-    | _ -> false
+  (* q_fail: x and e do not unify, and pl_unify x e would neither raise an
+     occurs_check error nor call an attribute hook before it finds out.
+     q_ok: they (these subterms) unify or fail, without either.  q_stop: not
+     looked at further.  Arguments from left to right, as pl_unify does; a
+     plain variable is passed over if the other side is atomic or a variable
+     (it cannot become part of a cyclic term by that). *)
+  let q_fail = 0      (* q_ok = 1, q_stop = 2 *)
+  let rec quick_unify depth (x:plTerm) (e:plTerm) : int =
+    match pl_deref x, pl_deref e with
+    | `Atom s, `Atom t                                 -> if s == t || String.equal s t then 1 else 0
+    | `Int a , `Int b                                  -> if Z.equal a b then 1 else 0
+    | `V _, (`V _ | `Atom _ | `Int _ | `Nil _)
+      | (`Atom _ | `Int _ | `Nil _), `V _              -> 1
+    | `Nil _, `Nil _                                   -> 1
+    | (`Atom _ | `Int _ | `Nil _), (`Atom _ | `Int _ | `Nil _) -> 0
+    | (`Atom _ | `Int _ | `Nil _), #is_compound
+      | #is_compound, (`Atom _ | `Int _ | `Nil _)      -> 0
+    | `Compound1(f,x), `Compound1(g,y)                 -> if not (f == g || String.equal f g) then 0
+                                                          else if depth = 0 then 2 else quick_unify (depth-1) x y
+    | `Compound2(f,x1,x2), `Compound2(g,y1,y2)         -> if not (f == g || String.equal f g) then 0
+                                                          else if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
+    | `Pair(x1,x2), `Pair(y1,y2)                       -> if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
+    | `CompoundN(f,xs), `CompoundN(g,ys)               ->
+       if Array.length xs <> Array.length ys || not (f == g || String.equal f g) then 0
+       else if depth = 0 then 2 else quick_unifyN (depth-1) xs ys 0
+    | (#is_Compound1 | #is_Compound2 | #is_CompoundN), (#is_Compound1 | #is_Compound2 | #is_CompoundN) -> 0
+    | _                                                -> 2
+  and quick_unify2 depth x1 x2 y1 y2 =
+    let r = quick_unify depth x1 y1 in
+    if r = 1 then quick_unify depth x2 y2 else r
+  and quick_unifyN depth (xs:plTerm array) (ys:plTerm array) i =
+    if i >= Array.length xs then 1
+    else let r = quick_unify depth (Array.unsafe_get xs i) (Array.unsafe_get ys i) in
+         if r = 1 then quick_unifyN depth xs ys (i+1) else r
+  (* how deep to look at the elements for x: not into their arguments if x's
+     own are all variables (no element with x's functor is ruled out) *)
+  let probe_depth (x:plTerm) =
+    let nv (t:plTerm) = match pl_deref t with #is_var -> false | _ -> true in
+    match x with
+    | `Compound1(_,a)                  -> if nv a then 2 else 0
+    | `Compound2(_,a,b) | `Pair(a,b)   -> if nv a || nv b then 2 else 0
+    | `CompoundN(_,xs)                 -> if Array.exists nv xs then 2 else 0
+    | _                                -> 0
+  let [@inline always] cannot_unify d (x:plTerm) (e:plTerm) = match x with
+    | #is_var -> false
+    | _       -> quick_unify d x e = q_fail
 
   type member_cand = M_end
                    | M_open of plTerm                      (* an unbound tail *)
                    | M_cand of plTerm * plTerm             (* element, rest *)
                    | M_cand_ml of plTerm * plTerm list     (* element, rest of a `List *)
 
-  let rec next_cand_ml x = function
+  let rec next_cand_ml d x = function
     | [] -> M_end
-    | e::es -> if cannot_unify x e then next_cand_ml x es else M_cand_ml(e, es)
+    | e::es -> if cannot_unify d x e then next_cand_ml d x es else M_cand_ml(e, es)
 
-  let rec next_cand x t =
+  let rec next_cand d x t =
     match pl_deref t with
-    | `List(e,es)   -> if cannot_unify x e then next_cand_ml x es else M_cand_ml(e, es)
+    | `List(e,es)   -> if cannot_unify d x e then next_cand_ml d x es else M_cand_ml(e, es)
     | #is_CONS as c -> let (e,es) = args_of_CONS c in
-                       if cannot_unify x e then next_cand x es else M_cand(e, es)
+                       if cannot_unify d x e then next_cand d x es else M_cand(e, es)
     | #is_var       -> M_open t
     | _             -> M_end
 
-  let [@inline always] cand_after x = function
-    | M_cand(_,rest)    -> next_cand x rest
-    | M_cand_ml(_,rest) -> next_cand_ml x rest
+  let [@inline always] cand_after d x = function
+    | M_cand(_,rest)    -> next_cand d x rest
+    | M_cand_ml(_,rest) -> next_cand_ml d x rest
     | M_end | M_open _  -> M_end
 
-  let rec member_from x cand ctx cc alt =
+  let rec member_from d x cand ctx cc alt =
     match cand with
     | M_end    -> alt |> plFail
     | M_open t -> alt |> aux__member_2 x t cc
     | M_cand(e,_) | M_cand_ml(e,_) ->
-       let after = cand_after x cand in
+       let after = cand_after d x cand in
        let alt = match after with
          | M_end -> alt
-         | _     -> alt |> plPushAlt (fun alt -> alt |> member_from x after ctx cc) in
+         | _     -> alt |> plPushAlt (fun alt -> alt |> member_from d x after ctx cc) in
        if   pl_unify x e ctx alt
        then (match alt.eng.e_pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
        else alt |> plFail
@@ -458,7 +496,7 @@ module Lib__lists : sig
   (* memberchk: the first element that unifies, under a trail mark (no
      choicepoint); if the unification woke goals, they decide (a choicepoint
      for the rest of the list, cut after they succeed) *)
-  let rec memberchk_from x cand ctx cc alt =
+  let rec memberchk_from d x cand ctx cc alt =
     match cand with
     | M_end    -> alt |> plFail
     | M_open t -> alt |> aux__member_2 x t (fun _ -> cc alt)
@@ -468,14 +506,14 @@ module Lib__lists : sig
        then (match alt.eng.e_pending_wakeups with
              | [] -> pl_trail_commit alt.eng m; alt |> cc
              | _  -> pl_undo_to alt.eng m;
-                     let alt1 = alt |> plPushAlt (fun alt1 -> alt1 |> memberchk_from x (cand_after x cand) ctx cc) in
+                     let alt1 = alt |> plPushAlt (fun alt1 -> alt1 |> memberchk_from d x (cand_after d x cand) ctx cc) in
                      if   pl_unify x e ctx alt1
                      then alt1 |> flush_wakeups (fun _ -> alt |> cc)
                      else alt1 |> plFail)
-       else begin pl_undo_to alt.eng m; alt |> memberchk_from x (cand_after x cand) ctx cc end
+       else begin pl_undo_to alt.eng m; alt |> memberchk_from d x (cand_after d x cand) ctx cc end
 
-  NondetPred_2(member   ,x,xs)   let x = pl_deref x in alt |> member_from    x (next_cand x xs) ctx cc;;
-  NondetPred_2(memberchk,x,xs)   let x = pl_deref x in alt |> memberchk_from x (next_cand x xs) ctx cc;;
+  NondetPred_2(member   ,x,xs)   let x = pl_deref x in let d = probe_depth x in alt |> member_from d x (next_cand d x xs) ctx cc;;
+  NondetPred_2(memberchk,x,xs)   let x = pl_deref x in let d = probe_depth x in alt |> memberchk_from d x (next_cand d x xs) ctx cc;;
 
   (*  same_length/2  _________________________________________________________________________  *)
   NondetPred_2(same_length,xs,ys)   alt |> aux__same_length_2 ~me xs ys cc;;
