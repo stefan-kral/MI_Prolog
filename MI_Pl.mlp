@@ -214,35 +214,35 @@ allow defining modules that can not be extended
 (e.g., by asserting some facts into them; => this should make a permission_error)
  *)
 
-let miFlag__fast_start          = 1
-let miFlag__no_info             = 2
-let miFlag__no_logo             = 4
-let miFlag__use_less_OS_signals = 8
-let miFlag__w_UTF8              = 16
-let miFlag__w_ANSI_escs         = 32
-let miFlag__out_of_time__active = 64
-let miFlag__toplevel_print_anon = 128
-let miFlag__single_var_warnings = 256
-let miFlag__trace_lib_loading   = 512   (* default=off; opt-in trace  *)
-let miFlag__no_animation        = 2048  (* default=off; -no-animation *)
+let miFlag__fast_start          = 1;;
+let miFlag__no_info             = 2;;
+let miFlag__no_logo             = 4;;
+let miFlag__use_less_OS_signals = 8;;
+let miFlag__w_UTF8              = 16;;
+let miFlag__w_ANSI_escs         = 32;;
+let miFlag__out_of_time__active = 64;;
+let miFlag__toplevel_print_anon = 128;;
+let miFlag__single_var_warnings = 256;;
+let miFlag__trace_lib_loading   = 512;;   (* default=off; opt-in trace  *)
+let miFlag__no_animation        = 2048;;  (* default=off; -no-animation *)
 
-let miFlags = ref miFlag__single_var_warnings
+let miFlags = ref miFlag__single_var_warnings;;
 
 (* Prolog flag `trace_lib_imports': what use_module/1,2 reports --
    full  : `loaded module `M', N imported into `U': p/1, q/2, ...'
    brief : `loaded module `M', N imported into `U'' (the default)
    off   : nothing *)
-type trace_imports = TI_Full | TI_Brief | TI_Off
-let plFlag__trace_lib_imports = ref TI_Brief
+type trace_imports = TI_Full | TI_Brief | TI_Off;;
+let plFlag__trace_lib_imports = ref TI_Brief;;
 
-let to_unit = fun _ -> ()
+let to_unit = fun _ -> ();;
 
-external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc]
-external caml_memneq : string -> int -> string -> int -> bool       = "caml__memneq" [@@noalloc]
+external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc];;
+external caml_memneq : string -> int -> string -> int -> bool = "caml__memneq" [@@noalloc];;
 
 (* number of columns of the terminal on stdout (TIOCGWINSZ); 0 if stdout is
    not a tty or the query fails. *)
-external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc]
+external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc];;
 
 #define X(x) module x = CONCAT(x,Labels);;
   X(Array) X(Bytes) X(List) X(String) X(Unix)
@@ -253,12 +253,12 @@ external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc]
    the computer's answer keeps the terminal's default foreground (white on a dark
    background). Error colour is not reset at each of its sites -- the next prompt
    starts with tl_reset, which clears any lingering colour. *)
-let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else ""
-let tl_reset   = "\x1b[m"
-let tl_bold    = "\x1b[1m"
-let tl_c_err   = "\x1b[0;91m"    (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
-let tl_c_in    = "\x1b[0;1;34m"  (* input   : blue,         BOLD                     *)
-let tl_c_com   = "\x1b[0;92m"    (* comments: BRIGHT green, non-bold                 *)
+let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else "";;
+let tl_reset   = "\x1b[m";;
+let tl_bold    = "\x1b[1m";;
+let tl_c_err   = "\x1b[0;91m";;    (* errors  : BRIGHT red,   non-bold (0 clears bold) *)
+let tl_c_in    = "\x1b[0;1;34m";;  (* input   : blue,         BOLD                     *)
+let tl_c_com   = "\x1b[0;92m";;    (* comments: BRIGHT green, non-bold                 *)
 
 (* print one `%' comment line in the comment colour (bright green), flush-left:
    `% ' then the text, colour reset, newline.  For a multi-line remark call it
@@ -271,7 +271,7 @@ let print_remark fmt =
        print_string "% "; print_string s;
        print_string (tl_ansi tl_reset);
        print_newline ())
-    fmt
+    fmt;;
 
 (*
 let string__occurs_less_than_twice big ~small =
@@ -297,24 +297,23 @@ if elif else endif (only within same file)
   => call
  *)
 
+let mi_args__files = ref [];;    (* -l ...     *)
+let mi_args__goals = ref [];;    (* --goal ... *)
+let mi_env__miplrc = ref "";;
 
-let mi_args__files = ref []    (* -l ...     *)
-let mi_args__goals = ref []    (* --goal ... *)
-let mi_env__miplrc = ref ""
+let mi_maybe_show_info f = if not TST_MI_FLAG(no_info) then f ();;
 
-let mi_maybe_show_info f = if not TST_MI_FLAG(no_info) then f ()
-
-let mi_compilation_date   = COMPILATION_DATE
-let mi_ocamlopt_version   = OCAMLOPT_VERSION
-let mi_path_to_ocamlopt   = PATH_TO_OCAMLOPT
-let mi_path_to_lib_zarith = PATH_TO_LIB_ZARITH
-let mi_ocamlopt_flambda   = OCAMLOPT_FLAMBDA      (* built with a flambda ocamlopt *)
+let mi_compilation_date   = COMPILATION_DATE;;
+let mi_ocamlopt_version   = OCAMLOPT_VERSION;;
+let mi_path_to_ocamlopt   = PATH_TO_OCAMLOPT;;
+let mi_path_to_lib_zarith = PATH_TO_LIB_ZARITH;;
+let mi_ocamlopt_flambda   = OCAMLOPT_FLAMBDA;;      (* built with a flambda ocamlopt *)
 (* `mi_path_to_rts`: where runtime-loadable Prolog libraries (currently only
    `library(clpz)`) are looked up, as "<mi_path_to_rts>/library/<name>[.pl]".
    It is the directory holding the running executable, so a checkout's own
    `library/` dir is found with no install step (previously hard-coded to
    /tmp/MI_Prolog/runtime/<build-date>). *)
-let mi_path_to_rts        = Filename.dirname Sys.executable_name
+let mi_path_to_rts        = Filename.dirname Sys.executable_name;;
 (* ocamldoc:  let program developemnt is guided by ocamldoc!!!!!!
 
 INDEXING MIGHT BE POSSIBLE ON OTHER ARGS if the usually indexed one is a var!
@@ -448,35 +447,34 @@ verify_attributes/3 may invoke arbitrary Prolog goals, but Var should not be bou
 (* goal expansion in call? / maplist2/ etc? *)
   *)
 
-let obj_is_int          x           = Obj.(is_int   (repr x))
-let obj_is_block        x           = Obj.(is_block (repr x))
-let unsafe__int_of_obj (x:'a) : int = Obj.magic x
+let obj_is_int x = Obj.(is_int (repr x));;
+let obj_is_block x = Obj.(is_block (repr x));;
+let unsafe__int_of_obj (x:'a) : int = Obj.magic x;;
 
-let unsafe__get_polyVar_args t : 'a array = Obj.magic ARRAY_GET(Obj.magic t : int array,1)  [@@inline]
+let unsafe__get_polyVar_args t : 'a array = Obj.magic ARRAY_GET(Obj.magic t : int array,1)  [@@inline];;
 
-let [@inline always] incr_and_get_int (ir : int ref) = let i = succ !ir in ir := i; i
-let [@inline always] decr_and_get_int (ir : int ref) = let i = pred !ir in ir := i; i
+let [@inline always] incr_and_get_int (ir : int ref) = let i = succ !ir in ir := i; i;;
+let [@inline always] decr_and_get_int (ir : int ref) = let i = pred !ir in ir := i; i;;
 
-let [@inline always] get_int_and_incr (ir : int ref) = let i = !ir in ir :=   succ i; i
-let [@inline always] get_int_and_decr (ir : int ref) = let i = !ir in ir :=   pred i; i
+let [@inline always] get_int_and_incr (ir : int ref) = let i = !ir in ir :=   succ i; i;;
+let [@inline always] get_int_and_decr (ir : int ref) = let i = !ir in ir :=   pred i; i;;
 
-let [@inline always]   get_Z_and_incr (zr : Z.t ref) = let z = !zr in zr := Z.succ z; z
-let [@inline always]   get_Z_and_decr (zr : Z.t ref) = let z = !zr in zr := Z.pred z; z
-
-
-external caml__int_crc32c        :           int -> int = "caml__int_crc32c"        [@@noalloc]
-external caml__acc_int_crc32c    : int ->    int -> int = "caml__acc_int_crc32c"    [@@noalloc]
-external caml__string_crc32c     :        string -> int = "caml__string_crc32c"     [@@noalloc]
-external caml__acc_string_crc32c : int -> string -> int = "caml__acc_string_crc32c" [@@noalloc]
+let [@inline always]   get_Z_and_incr (zr : Z.t ref) = let z = !zr in zr := Z.succ z; z;;
+let [@inline always]   get_Z_and_decr (zr : Z.t ref) = let z = !zr in zr := Z.pred z; z;;
 
 
+external caml__int_crc32c : int -> int = "caml__int_crc32c" [@@noalloc];;
+external caml__string_crc32c : string -> int = "caml__string_crc32c" [@@noalloc];;
+external caml__acc_int_crc32c : int -> int -> int = "caml__acc_int_crc32c" [@@noalloc];;
+external caml__acc_string_crc32c : int -> string -> int = "caml__acc_string_crc32c" [@@noalloc];;
 
-type   pl_pred_ind = string * int
-module PredIndHash = struct type t = pl_pred_ind
-                            let equal (f,a) (g,b) = Int.equal a b && String.equal f g
-                            let hash  (f,a) = Hashtbl.hash (f,a)
-                     end
-module PredIndHashtbl = Hashtbl.Make(PredIndHash)
+type   pl_pred_ind = string * int;;
+module PredIndHash =
+  struct type t = pl_pred_ind
+         let equal (f,a) (g,b) = Int.equal a b && String.equal f g
+         let hash  (f,a) = Hashtbl.hash (f,a)
+  end;;
+module PredIndHashtbl = Hashtbl.Make(PredIndHash);;
 
 (* hash functions without OCaml >= 5.1 (Int.hash, String.hash).  int: a
    multiplicative mixer in OCaml -- a few instructions, no C call (under
@@ -484,21 +482,21 @@ module PredIndHashtbl = Hashtbl.Make(PredIndHash)
    CRC32C atoms already hash with (PlTermHash), word by word including
    OCaml's padding bytes, so the length is part of it *)
 let [@inline] int_hash (x:int) : int =
-  let h = x * 0x1E3779B97F4A7C15 in                   (* odd, below 2^62 *)
-  (h lxor (h lsr 29)) land max_int
-let [@inline] string_hash (s:string) : int = caml__string_crc32c s
+  let h = x * 0x1E3779B97F4A7C15 in                (* odd, below 2^62 *)
+  (h lxor (h lsr 29)) land max_int;;
+let [@inline] string_hash (s:string) : int = caml__string_crc32c s;;
 
-#define X(mOd,tY,hAsH)   module CONCAT(mOd,Hash) = struct type    t = tY           \
-                                                          let equal = mOd.equal    \
-                                                          let  hash = hAsH         \
-                                                   end                             \
-                         module CONCAT(mOd,Hashtbl) = struct      \
-                           include Hashtbl.Make(CONCAT(mOd,Hash)) \
-                           let maybe_add tbl k v =                \
-                             if   mem tbl k                       \
-                             then begin                 false end \
-                             else begin replace tbl k v; true end \
-                         end
+#define X(mOd,tY,hAsH)                                                 \
+    module CONCAT(mOd,Hash) = struct type    t = tY                    \
+                                let equal = mOd.equal                  \
+                                let  hash = hAsH                       \
+                              end;;                                    \
+    module CONCAT(mOd,Hashtbl) = struct                                \
+      include Hashtbl.Make(CONCAT(mOd,Hash))                           \
+      let maybe_add tbl k v = if   mem tbl k                           \
+                              then begin                 false end     \
+                              else begin replace tbl k v; true end     \
+    end;;
 
   X( Int    , int    , int_hash    )
   X( String , string , string_hash )
@@ -13317,7 +13315,7 @@ let reprepare_callers ~me f a =
     | `Atom g           -> a = 0 && g = f
     | #is_CONS as c     -> mentions (head_of_CONS c) || mentions (tail_of_CONS c)
     | #is_compound as c -> let (g,args) = functor_and_args_of_callable (c :> is_callable) in
-                           (g = f && Array.length args = a) || Array.exists mentions args
+                           (g = f && Array.length args = a) || Array.exists ~f:mentions args
     | _                 -> false in
   Modules.all () |> List.iter ~f:(fun (m:pl_module) ->
     ModulePreds.to_list { m.preds with r_o = PredIndHashtbl.create 1 }
