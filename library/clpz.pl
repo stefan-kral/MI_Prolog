@@ -1718,9 +1718,11 @@ intervals_to_domain(Is, Is).
 Var in Dom :- clpz_in(Var, Dom).
 
 clpz_in(V, D) :-
-        fd_variable(V),
-        drep_to_domain(D, Dom),
-        domain(V, Dom).
+        (   nonvar(D), D = \ D0, not_in_fast(V, D0, Put) -> call(Put)  % [SK] V in \ (1\/5)
+        ;   fd_variable(V),
+            drep_to_domain(D, Dom),
+            domain(V, Dom)
+        ).
 
 fd_variable(V) :-
         (   var(V)     -> true
@@ -3680,7 +3682,30 @@ X #< Y :- Y #> X.
 % X in inf.. -4\/1..9\/81..sup.
 % ==
 
-#\ Q :- reify(Q, 0), do_queue.
+#\ Q :-
+        (   nonvar(Q), Q = (V in Drep), not_in_fast(V, Drep, Put) -> call(Put)
+        ;   reify(Q, 0), do_queue
+        ).
+
+% [SK] not_in_fast(+V, +Drep, -Put): V a variable or integer, Drep a union of integers
+% and integer intervals: Put removes its values from V's domain in one put,
+% computed in one pass (library(xclpz) domain_minus_drep/3: one merge of
+% the two interval lists, not one filtering per value), as neq_num/2 does
+% for one value.  Fails for anything else: then the general way.
+not_in_fast(V, Drep, Put) :-
+        (   integer(V)                  % V bound: only whether it is in Drep
+        ->  domain_minus_drep([V-V], Drep, VD1),
+            VD1 \== fallback,
+            (   VD1 == [] -> Put = false ; Put = true )
+        ;   var(V),
+            fd_get(V, VD, VPs),
+            domain_minus_drep(VD, Drep, VD1),
+            VD1 \== fallback,
+            (   VD1 == [] -> Put = false
+            ;   VD1 == VD -> Put = true
+            ;   Put = fd_put(V, VD1, VPs)
+            )
+        ).
 
 %% ?P #<==> ?Q
 %

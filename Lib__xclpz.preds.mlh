@@ -98,6 +98,7 @@ FUNCTIONAL(tuples_prune, fn__tuples_prune_4_iiio, [| FF_in; FF_in; FF_in; FF_out
 SEMIDET(gcc_vs_scan,4)
 SEMIDET(gcc_prune,3)
 SEMIDET(gcc_global_prune,3)
+SEMIDET(domain_minus_drep,3)
 SEMIDET(nvalue_matching,2)
 SEMIDET(extremum_prune,4)
 SEMIDET(serial_prune,3)

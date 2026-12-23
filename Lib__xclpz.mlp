@@ -1280,6 +1280,60 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       | _ -> false in
     go d
 
+  (* ---- removing a set of values in one pass -------------------------
+     domain_minus_drep(+D0, +Drep, -D): D = D0 without the integers of the
+     domain expression Drep -- integers, N..M with integer bounds, \/ and
+     {I1,...,In} -- in one merge of the two sorted interval lists (not one
+     filtering of D0 per value).  D = fallback for any other Drep (then
+     the general way, with its errors). *)
+  exception Drep_other
+  let drep_ivs ~me (dr : plTerm) : (Z.t * Z.t) list =
+    let acc = ref [] in
+    let rec go t = match pl_deref t with
+      | `Int n -> acc := (n, n) :: !acc
+      | `Compound2("..", a, b) ->
+         (match pl_deref a, pl_deref b with
+          | `Int a, `Int b -> if Z.leq a b then acc := (a, b) :: !acc
+          | _ -> raise Drep_other)
+      | `Compound2("\\/", a, b) -> go a; go b
+      | `Compound1("{}", c) ->
+         let rec cs t = match pl_deref t with
+           | `Compound2(",", a, b) -> cs a; cs b
+           | `Int n -> acc := (n, n) :: !acc
+           | _ -> raise Drep_other in
+         cs c
+      | _ -> raise Drep_other in
+    go dr;
+    (* sorted, overlapping and adjacent ones merged *)
+    let sorted = Stdlib.List.sort (fun (a, _) (b, _) -> Z.compare a b) !acc in
+    let rec merge = function
+      | (a, b) :: (c, d) :: r when Z.leq c (Z.succ b) -> merge ((a, Z.max b d) :: r)
+      | x :: r -> x :: merge r
+      | [] -> [] in
+    merge sorted
+
+  (* domain intervals (bounds with inf/sup) minus sorted integer intervals *)
+  let ivs_minus (ivs : (plTerm * plTerm) list) (rm : (Z.t * Z.t) list) : (plTerm * plTerm) list =
+    let rec go ivs rm = match ivs, rm with
+      | [], _ -> []
+      | _, [] -> ivs
+      | (l, u) :: ivs', (a, b) :: rm' ->
+         if bcmp (`Int b) l < 0 then go ivs rm'                (* removal left of the interval *)
+         else if bcmp (`Int a) u > 0 then (l, u) :: go ivs' rm  (* removal right of it *)
+         else begin
+           (* they overlap: the part left of a stays *)
+           let left = if bcmp l (`Int a) < 0 then [(l, `Int (Z.pred a))] else [] in
+           if bcmp (`Int b) u < 0 then left @ go ((`Int (Z.succ b), u) :: ivs') rm'
+           else left @ go ivs' rm
+         end in
+    go ivs rm
+
+  SemidetPred_3(domain_minus_drep,d0,drep,d)
+    (match drep_ivs ~me drep with
+     | rm -> pl_unify d (dom_of_ivs (ivs_minus (dom_ivs ~me d0) rm)) ctx alt
+     | exception Drep_other -> pl_unify d (`Atom "fallback") ctx alt
+     | exception Dom_fail -> pl_unify d (`Atom "fallback") ctx alt);;
+
   (* one pass without allocation: the number of Key elements, whether
      anything would be dropped, the number of variables kept *)
   let gcc_vs_count ~me (vs : plTerm) (k : plTerm) : int * bool * int =
