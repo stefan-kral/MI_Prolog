@@ -810,19 +810,21 @@ type is_Nil       = [ `Nil   of unit               ]
 (* the key of a clause's first argument in the index of a dynamic
    predicate (pd_index): its principal functor; KVar: a variable.  Own
    equality and hash: no polymorphic compare (compare_val) *)
-type pd_key = KVar | KF of string * int | KI of Z.t | KFl of float
+type pd_key = KVar | KNone | KF of string * int | KI of Z.t | KFl of float
 let pd_key_equal a b =
   match a, b with
   | KF(f,n), KF(g,m) -> n = m && String.equal f g
   | KI x,    KI y    -> Z.equal x y
   | KFl x,   KFl y   -> Float.equal x y
   | KVar,    KVar    -> true
+  | KNone,   KNone   -> true
   | _                -> false
 let pd_key_hash = function
-  | KF(f,n) -> Stdlib.Hashtbl.hash f + n
-  | KI z    -> Z.hash z
+  | KF(f,n) -> Stdlib.String.hash f + n
+  | KI z    -> if z_fits_int z then let i = unsafe__int_of_z z in i lxor (i asr 7) lxor (i asr 17)
+               else Z.hash z
   | KFl x   -> Stdlib.Hashtbl.hash x
-  | KVar    -> 0
+  | KVar | KNone -> 0
 module PdKeyTbl = Stdlib.Hashtbl.Make(struct type t = pd_key
                                              let equal = pd_key_equal
                                              let hash = pd_key_hash end)
@@ -989,6 +991,15 @@ and pl_interp_clause = { pc_head : is_callable;
                          pc_body : plTerm; (* callable_var *)
                          mutable pc_closure : (plTerm array -> plNondetPred);
                          mutable pc_missing : plTerm list;
+                         (* for calls of dynamic predicates (pl_dyn_call), per head
+                            argument: a constant or plTerm_NULL.  pc_fact: the
+                            clause is a fact whose arguments are ground terms
+                            (all here) or variables occurring once (NULL): no
+                            environment, no closures needed.  Else only the ground
+                            arguments, to pass over the clause; [||]: unknown. *)
+                         pc_args : plTerm array;
+                         pc_fact : bool;
+                         pc_key0 : bool;    (* argument 0: its pd_key says it all *)
                          pc_recompile : unit -> ((plTerm array -> plNondetPred) * plTerm list) }
 (* the clauses of an interpreted predicate (dynamic ones; static ones until
    compiled): entries in two growable arrays -- asserta's in pd_all.sq_fr
@@ -996,22 +1007,27 @@ and pl_interp_clause = { pc_head : is_callable;
    it and the one that retracted it.  A call sees the entries alive at its
    generation (logical update view) in the arrays as they were at the call:
    arrays only grow beyond the counts a call took, and compaction builds new
-   ones.  pd_index (made lazily): the entries by the principal functor of
-   their first argument; entries with a variable there in every bucket. *)
+   ones.  Indexes (pd_index): see pd_select. *)
 and pl_interp_pred = { mutable pd_all   : pd_seq;
                        mutable pd_live  : int;
-                       mutable pd_dead  : int;
-                       mutable pd_index : pd_index option; }
+                       mutable pd_dead  : int; }
 and pd_entry = { de_clause      : pl_interp_clause;
-                 de_key         : pd_key;
+                 de_key         : pd_key;         (* of the first argument *)
                  de_born        : int;
                  mutable de_died : int; }        (* max_int: alive *)
 and pd_seq = { mutable sq_fr  : pd_entry array;  (* sq_fr.(sq_nfr-1) first *)
                mutable sq_nfr : int;
                mutable sq_bk  : pd_entry array;  (* then sq_bk.(0) ... *)
-               mutable sq_nbk : int; }
-and pd_index = { ix_tbl : pd_seq PdKeyTbl.t;
-                 ix_var : pd_seq; }               (* the KVar entries *)
+               mutable sq_nbk : int;
+               mutable sq_idx : pd_index list; } (* the paths tried on these entries *)
+(* the entries of a pd_seq by their key at a path: in ix_tbl, those with a
+   variable there in every bucket and in ix_var.  Not ix_good: not worth it
+   (no buckets) when the pd_seq had ix_n entries. *)
+and pd_index = { ix_path : int;
+                 ix_good : bool;
+                 ix_n    : int;
+                 ix_tbl  : pd_seq PdKeyTbl.t;
+                 ix_var  : pd_seq; }
 and pl_procedure_kind = Func    of string * int * string
                       | Nondet  of plNondetPred_N  * string
                       | Det     of plDetPred_N     * string
@@ -8145,7 +8161,7 @@ let pd_key_of_head (h:is_callable) =
   match args_of_callable h with [||] -> KVar | xs -> pd_key_of ARRAY_GET(xs,0)
 
 let pd_no_entry : pd_entry = Obj.magic 0
-let pd_seq_create () = { sq_fr = [||]; sq_nfr = 0; sq_bk = [||]; sq_nbk = 0 }
+let pd_seq_create () = { sq_fr = [||]; sq_nfr = 0; sq_bk = [||]; sq_nbk = 0; sq_idx = [] }
 let pd_seq_grow a n = let b = Array.make (max 4 (2*n)) pd_no_entry in
                       Array.blit ~src:a ~src_pos:0 ~dst:b ~dst_pos:0 ~len:n; b
 let pd_seq_push (q:pd_seq) az e =
@@ -8162,8 +8178,8 @@ let pd_seq_copy_alive (q:pd_seq) =
   let r = pd_seq_create () in
   pd_seq_iter q ~f:(fun e -> if e.de_died = max_int then pd_seq_push r Z_to_A e); r
 
-let pd_create () = { pd_all = pd_seq_create (); pd_live = 0; pd_dead = 0; pd_index = None }
-let pd_reset pd = pd.pd_all <- pd_seq_create (); pd.pd_live <- 0; pd.pd_dead <- 0; pd.pd_index <- None
+let pd_create () = { pd_all = pd_seq_create (); pd_live = 0; pd_dead = 0 }
+let pd_reset pd = pd.pd_all <- pd_seq_create (); pd.pd_live <- 0; pd.pd_dead <- 0
 
 (* the clauses alive now, in order *)
 let pd_clauses pd =
@@ -8171,34 +8187,89 @@ let pd_clauses pd =
   pd_seq_iter pd.pd_all ~f:(fun e -> if e.de_died = max_int then l := e.de_clause :: !l);
   List.rev !l
 
-(* add e to the index: a KVar entry to every bucket, a keyed one to its
-   bucket (a new bucket starts with the KVar entries) *)
-let pd_index_add ix az e =
-  match e.de_key with
-  | KVar -> pd_seq_push ix.ix_var az e;
-            PdKeyTbl.iter (fun _ q -> pd_seq_push q az e) ix.ix_tbl
+(* ---- indexes ----
+   A path is an argument i of the head (its principal functor), or argument j
+   of a compound argument i: pd_path i (-1), pd_path i j; i, j < 4.  A call
+   (pd_select) goes from pd_all, while it has 8 or more entries to look at,
+   by the first path where the call is bound and an index is worth it to one
+   bucket, and from there by another path to a bucket of that ... (up to 3).
+   Indexes are made when a call can use them, and kept up to date by
+   assert; clauses retracted stay until pd_kill makes new arrays. *)
+let pd_path i j = 8*i + j + 1
+let pd_paths : (int*int*int) list =
+  let l4 = [0;1;2;3] in
+  List.map l4 ~f:(fun i -> (i, -1, pd_path i (-1)))
+  @ List.concat (List.map l4 ~f:(fun i -> List.map l4 ~f:(fun j -> (i, j, pd_path i j))))
+
+(* argument j of t; KVar: unbound here or above; no such argument: KNone *)
+let pd_sub_key (t:plTerm) j : pd_key =
+  match pl_deref t with
+  | #is_var | `Mut _      -> KVar
+  | #is_CONS as c         -> if j = 0 then pd_key_of (head_of_CONS c)
+                             else if j = 1 then pd_key_of (tail_of_CONS c) else KNone
+  | `Pair(x,y)            -> if j = 0 then pd_key_of x else if j = 1 then pd_key_of y else KNone
+  | `Compound1(_,x)       -> if j = 0 then pd_key_of x else KNone
+  | `Compound2(_,x,y)     -> if j = 0 then pd_key_of x else if j = 1 then pd_key_of y else KNone
+  | `CompoundN(_,xs)      -> if j < Array.length xs then pd_key_of ARRAY_GET(xs,j) else KNone
+  | _                     -> KNone
+let pd_key_at (args:plTerm array) i j : pd_key =
+  if i >= Array.length args then KNone
+  else if j < 0 then pd_key_of ARRAY_GET(args,i)
+  else pd_sub_key ARRAY_GET(args,i) j
+
+(* the key of a clause at a path.  A head with a variable twice (pc_args
+   unknown) counts as a variable: the call may raise an occurs_check error
+   before it gets to the argument that differs.  Not for the first argument,
+   which is unified first. *)
+let pd_clause_key (c:pl_interp_clause) path : pd_key =
+  if path <> 0 && Array.length c.pc_args = 0 then KVar
+  else pd_key_at (args_of_callable c.pc_head) (path / 8) (path land 7 - 1)
+
+(* e at the az end of q, and in q's indexes: with a variable at the path in
+   every bucket, else in its bucket (a new one starts with those) *)
+let rec pd_seq_add q az e =
+  pd_seq_push q az e;
+  List.iter q.sq_idx ~f:(fun ix -> if ix.ix_good then pd_index_add ix az e)
+and pd_index_add ix az e =
+  match pd_clause_key e.de_clause ix.ix_path with
+  | KVar -> pd_seq_add ix.ix_var az e;
+            PdKeyTbl.iter (fun _ q -> pd_seq_add q az e) ix.ix_tbl
   | k    -> let q = match PdKeyTbl.find_opt ix.ix_tbl k with
               | Some q -> q
               | None   -> let q = pd_seq_copy_alive ix.ix_var in
                           PdKeyTbl.replace ix.ix_tbl k q; q in
-            pd_seq_push q az e
+            pd_seq_add q az e
 
 let pd_index_min = 8
-let pd_build_index pd =
-  let ix = { ix_tbl = PdKeyTbl.create 16; ix_var = pd_seq_create () } in
-  pd_seq_iter pd.pd_all ~f:(fun e -> if e.de_died = max_int then pd_index_add ix Z_to_A e);
-  pd.pd_index <- Some ix
+(* the index of q at a path.  Worth it: two keys or more, and few variables
+   there (they are in every bucket) *)
+let pd_build_index q path =
+  let keys = PdKeyTbl.create 16 and n = ref 0 and n_var = ref 0 in
+  pd_seq_iter q ~f:(fun e ->
+      if e.de_died = max_int then begin
+        incr n;
+        match pd_clause_key e.de_clause path with
+        | KVar -> incr n_var
+        | k    -> if not (PdKeyTbl.mem keys k) then PdKeyTbl.replace keys k ()
+      end);
+  let n_keys = PdKeyTbl.length keys in
+  let ix = { ix_path = path; ix_n = q.sq_nfr + q.sq_nbk;
+             ix_good = (n_keys >= 2 || n_keys = 1 && !n_var = 0 && path = 0) && n_keys * !n_var <= 4 * !n + 64;
+             ix_tbl = PdKeyTbl.create 16; ix_var = pd_seq_create () } in
+  if ix.ix_good then pd_seq_iter q ~f:(fun e -> if e.de_died = max_int then pd_index_add ix Z_to_A e);
+  let others = List.filter q.sq_idx ~f:(fun ix -> ix.ix_path <> path) in
+  q.sq_idx <- (if path = 0 then ix :: others else others @ [ix]);      (* path 0 first: pd_select *)
+  ix
 
 let pd_add pd az clause =
   incr pd_generation;
   let e = { de_clause = clause; de_key = pd_key_of_head clause.pc_head;
             de_born = !pd_generation; de_died = max_int } in
-  pd_seq_push pd.pd_all az e;
-  pd.pd_live <- pd.pd_live + 1;
-  match pd.pd_index with Some ix -> pd_index_add ix az e | None -> ()
+  pd_seq_add pd.pd_all az e;
+  pd.pd_live <- pd.pd_live + 1
 
 (* retracted: dead from the next generation on.  Half of the entries dead
-   (at least 16): new arrays of the live ones, the index made anew when
+   (at least 16): new arrays of the live ones, the indexes made anew when
    needed (calls running keep the old arrays) *)
 let pd_kill pd e =
   if e.de_died = max_int then begin
@@ -8208,69 +8279,199 @@ let pd_kill pd e =
     pd.pd_dead <- pd.pd_dead + 1;
     if pd.pd_dead >= 16 && pd.pd_dead >= pd.pd_live then begin
       pd.pd_all   <- pd_seq_copy_alive pd.pd_all;
-      pd.pd_dead  <- 0;
-      pd.pd_index <- None
+      pd.pd_dead  <- 0
     end
   end
 
-(* the entries a call with key k needs to look at, and the key still to
-   check on them: its bucket, if indexed (holding only matching ones: KVar,
-   no check) *)
-let [@inline] pd_select pd (k:pd_key) =
-  match k with
-  | KVar -> (pd.pd_all, KVar)
-  | _    -> (match pd.pd_index with
-             | None when pd.pd_live >= pd_index_min -> pd_build_index pd
-             | _ -> ());
-            match pd.pd_index with
-            | None    -> (pd.pd_all, k)
-            | Some ix -> (match PdKeyTbl.find_opt ix.ix_tbl k with
-                          | Some q -> (q, KVar)
-                          | None   -> (ix.ix_var, KVar))
+(* the entries that a call with these arguments needs to look at (k: the key
+   of the first one), and the key still to check on them (KVar: none) *)
+let rec pd_find_index idx path =
+  match idx with
+  | []        -> None
+  | ix :: idx -> if ix.ix_path = path then Some ix else pd_find_index idx path
+let rec pd_narrow q (args:plTerm array) (k0:pd_key) paths depth =
+  let n = q.sq_nfr + q.sq_nbk in
+  if n < pd_index_min || depth = 0 then (q, k0)
+  else match paths with
+  | [] -> (q, k0)
+  | (i,j,path) :: paths ->
+     (match pd_key_at args i j with
+      | KVar | KNone -> pd_narrow q args k0 paths depth
+      | k ->
+         let ix = match pd_find_index q.sq_idx path with
+           | Some ix when ix.ix_good || n < 2 * ix.ix_n -> ix
+           | _ -> pd_build_index q path in
+         if not ix.ix_good then pd_narrow q args k0 paths depth
+         else let q = match PdKeyTbl.find_opt ix.ix_tbl k with Some q -> q | None -> ix.ix_var in
+              pd_narrow q args (if path = 0 then KVar else k0) paths (depth - 1))
+let rec pd_some_bound (args:plTerm array) i =
+  i < Array.length args && i < 4
+  && (match pl_deref ARRAY_GET(args,i) with #is_var -> pd_some_bound args (i+1) | _ -> true)
+let pd_paths_after_0 = Stdlib.List.tl pd_paths
+let pd_select_slow q args k =
+  if pd_some_bound args 0 then pd_narrow q args k pd_paths 3 else (q, k)
+let [@inline] pd_select pd (args:plTerm array) (k:pd_key) =
+  let q = pd.pd_all in
+  if q.sq_nfr + q.sq_nbk < pd_index_min then (q, k)
+  else match k, q.sq_idx with
+       | KVar, _ -> pd_select_slow q args k
+       | _, ix :: _ when ix.ix_path = 0 && ix.ix_good ->          (* the usual case *)
+          let q = match PdKeyTbl.find ix.ix_tbl k with q -> q | exception Stdlib.Not_found -> ix.ix_var in
+          if q.sq_nfr + q.sq_nbk < pd_index_min then (q, KVar)
+          else pd_narrow q args KVar pd_paths_after_0 2
+       | _ -> pd_select_slow q args k
 
-(* f on each entry of q that the call (generation g, key k) sees, as
-   alternatives; none left after the last one: no choicepoint.  Plain
-   functions over the snapshot (fr,nfr,bk,n): a closure only for a
-   choicepoint *)
+(* entry p of a pd_seq's arrays; does a call (generation g, key k) see it? *)
 let [@inline always] pd_get fr nfr bk p =
   if p < nfr then Array.unsafe_get fr (nfr - 1 - p) else Array.unsafe_get bk (p - nfr)
 let [@inline always] pd_sees g k e =
   e.de_born <= g && e.de_died > g
   && (match k with KVar -> true
                  | _ -> (match e.de_key with KVar -> true | ke -> pd_key_equal ke k))
-let rec pd_next fr nfr bk n g k p =
+(* ---- calls ----
+   A clause whose ground arguments differ from the call's is passed over:
+   no choicepoint for it or in front of it.  A fact (pc_fact) is matched
+   argument by argument, without its closure. *)
+
+(* pc_args, pc_fact, pc_key0 of a clause (zero-based variables) *)
+let pd_clause_args ~n_head_vars (head:is_callable) (is_fact:bool) : plTerm array * bool * bool =
+  let args = args_of_callable head in
+  let exception No in
+  (* a variable twice: head unification may raise an occurs_check error
+     before an argument that differs -- not passed over then *)
+  let rec linear seen (t:plTerm) = match pl_deref t with
+    | #is_var as v      -> let id = get_var_id v in
+                           if List.mem id ~set:seen then raise No else id :: seen
+    | `Mut _            -> raise No
+    | #is_CONS as c     -> linear (linear seen (head_of_CONS c)) (tail_of_CONS c)
+    | #is_compound as c -> Array.fold_left ~f:linear ~init:seen (args_of_callable (c :> is_callable))
+    | _                 -> seen in
+  let key0 () = match pl_deref ARRAY_GET(args,0) with
+    | `Atom s -> s <> "[]" | `Int _ -> true | _ -> false in
+  if Array.length args = 0 || n_head_vars > 50 then ([||], false, false)
+  else if n_head_vars = 0 && is_fact then (args, true, key0 ())
+  else match Array.fold_left ~f:linear ~init:[] args with
+  | exception No -> ([||], false, false)
+  | _ ->
+     let fact = is_fact && Array.for_all ~f:(fun a -> match pl_deref a with
+                                                      | #is_var -> true | a -> pl_is_ground a) args in
+     let cs = Array.map args ~f:(fun a -> match pl_deref a with
+                                          | #is_var -> plTerm_NULL
+                                          | c -> if fact || pl_is_ground c then c else plTerm_NULL) in
+     (cs, fact, key0 ())
+
+(* false: the ground term c and a do not unify.  Compared to a small depth
+   only: a test before the unification proper. *)
+let rec pd_may_unify depth (c:plTerm) (a:plTerm) =
+  match c with
+  | `Atom s -> (match pl_deref a with
+                | `Atom t -> s == t || String.equal s t
+                | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> false
+                | _ -> true)
+  | `Int z  -> (match pl_deref a with
+                | `Int y  -> Z.equal y z
+                | `Atom _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> false
+                | _ -> true)
+  | `Compound1(f,x) -> (match pl_deref a with
+                        | `Compound1(g,y) -> (f == g || String.equal f g) && (depth = 0 || pd_may_unify (depth-1) x y)
+                        | `Atom _ | `Int _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> false
+                        | _ -> true)
+  | `Compound2(f,x1,x2) ->
+     (match pl_deref a with
+      | `Compound2(g,y1,y2) -> (f == g || String.equal f g)
+                               && (depth = 0 || pd_may_unify (depth-1) x1 y1 && pd_may_unify (depth-1) x2 y2)
+      | `Atom _ | `Int _ | `Compound1 _ | `CompoundN _ | `Cons _ | `List _ -> false
+      | _ -> true)
+  | `Pair(x1,x2) ->
+     (match pl_deref a with
+      | `Pair(y1,y2) -> depth = 0 || pd_may_unify (depth-1) x1 y1 && pd_may_unify (depth-1) x2 y2
+      | `Atom _ | `Int _ | `Compound1 _ | `CompoundN _ | `Cons _ | `List _ -> false
+      | _ -> true)
+  | `CompoundN(f,xs) ->
+     (match pl_deref a with
+      | `CompoundN(g,ys) -> Array.length xs = Array.length ys && (f == g || String.equal f g)
+                            && (depth = 0 || pd_may_unify_args (depth-1) xs ys 0)
+      | `Atom _ | `Int _ | `Compound1 _ | `Compound2 _ | `Cons _ | `List _ | `Pair _ -> false
+      | _ -> true)
+  | #is_CONS as c ->
+     (match pl_deref a with
+      | #is_CONS as a -> depth = 0 || pd_may_unify (depth-1) (head_of_CONS c) (head_of_CONS a)
+      | `Atom _ | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Pair _ -> false
+      | _ -> true)
+  | _ -> true
+and pd_may_unify_args depth xs ys i =
+  i >= Array.length xs
+  || (pd_may_unify depth (pl_deref ARRAY_GET(xs,i)) ARRAY_GET(ys,i) && pd_may_unify_args depth xs ys (i+1))
+
+(* arguments i.. of a call: none is seen to differ from the clause's (cs) *)
+let rec pd_may_match (cs:plTerm array) (args:plTerm array) i =
+  i >= Array.length cs
+  || (let c = ARRAY_GET(cs,i) in
+      (c == plTerm_NULL || pd_may_unify 2 c ARRAY_GET(args,i)) && pd_may_match cs args (i + 1))
+
+(* a fact: unify arguments i.. (ground: no occurs check needed) *)
+let rec pd_fact_unify (cs:plTerm array) (args:plTerm array) i alt =
+  i >= Array.length cs
+  || (let c = ARRAY_GET(cs,i) in
+      (c == plTerm_NULL
+       || (match pl_deref ARRAY_GET(args,i), c with
+           | `Atom t, `Atom s -> s == t || String.equal s t
+           | a, c -> pl_unify ~occ_chk:OC_Skip a c unify_ctx0 alt))
+      && pd_fact_unify cs args (i + 1) alt)
+
+(* keyed: the call's first argument is bound, and the clauses looked at have
+   its key or a variable there *)
+let [@inline always] pd_first keyed c = if keyed && c.pc_key0 then 1 else 0
+
+let [@inline always] pd_run_clause keyed c args ctx cc alt =
+  if c.pc_fact
+  then (if pd_fact_unify c.pc_args args (pd_first keyed c) alt then cc alt else plFail alt)
+  else c.pc_closure args ctx cc alt
+
+(* the next clause from p on that may match *)
+let rec pd_next_match fr nfr bk n g k keyed args p =
   if p >= n then -1
-  else if pd_sees g k (pd_get fr nfr bk p) then p
-  else pd_next fr nfr bk n g k (p + 1)
-let rec pd_go fr nfr bk n g k f p alt =
-  let q = pd_next fr nfr bk n g k (p + 1) in
-  let e = pd_get fr nfr bk p in
-  if q < 0 then f e alt
-  else f e (plPushAlt (fun alt -> pd_go fr nfr bk n g k f q alt) alt)
-let pd_nondet_iter (q:pd_seq) (k:pd_key) f alt =
+  else let e = pd_get fr nfr bk p in
+       if pd_sees g k e && (let c = e.de_clause in pd_may_match c.pc_args args (pd_first keyed c)) then p
+       else pd_next_match fr nfr bk n g k keyed args (p + 1)
+
+(* f on each entry that the call of args may match, as alternatives; none
+   left after the last one: no choicepoint (clause/2, retract/1) *)
+let pd_nondet_iter pd (args:plTerm array) f alt =
+  let k0 = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0) in
+  let keyed = (match k0 with KVar -> false | _ -> true) in
+  let (q,k) = pd_select pd args k0 in
   let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
   let n = nfr + q.sq_nbk in
-  match pd_next fr nfr bk n g k 0 with
+  let rec go p alt =
+    let q = pd_next_match fr nfr bk n g k keyed args (p + 1) in
+    let e = pd_get fr nfr bk p in
+    if q < 0 then f e alt else f e (plPushAlt (fun alt -> go q alt) alt) in
+  match pd_next_match fr nfr bk n g k keyed args 0 with
   | -1 -> plFail alt
-  | p  -> pd_go fr nfr bk n g k f p alt
+  | p  -> go p alt
 
-(* the same for a call: the clause's closure on args, no closure f *)
-let rec pd_call_go fr nfr bk n g k args ctx cc p alt =
-  let q = pd_next fr nfr bk n g k (p + 1) in
-  let e = pd_get fr nfr bk p in
-  if q < 0 then e.de_clause.pc_closure args ctx cc alt
-  else e.de_clause.pc_closure args ctx cc
-         (plPushAlt (fun alt -> pd_call_go fr nfr bk n g k args ctx cc q alt) alt)
+let rec pd_call_go fr nfr bk n g k keyed args ctx cc p alt =
+  let q = pd_next_match fr nfr bk n g k keyed args (p + 1) in
+  let c = (pd_get fr nfr bk p).de_clause in
+  if q < 0 then pd_run_clause keyed c args ctx cc alt
+  else pd_run_clause keyed c args ctx cc
+         (plPushAlt (fun alt -> pd_call_go fr nfr bk n g k keyed args ctx cc q alt) alt)
 
-let pd_key_of_args (args:plTerm array) = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0)
-
-let pl_dyn_call pd f args ctx cc alt =
-  let (q,k) = pd_select pd (pd_key_of_args args) in
-  let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
-  let n = nfr + q.sq_nbk in
-  match pd_next fr nfr bk n g k 0 with
-  | -1 -> plFail alt
-  | p  -> pd_call_go fr nfr bk n g k args ctx cc p alt
+let pl_dyn_call pd =
+  let call args ctx cc alt =
+    let k0 = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0) in
+    let keyed = (match k0 with KVar -> false | _ -> true) in
+    let (q,k) = pd_select pd args k0 in
+    let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+    let n = nfr + q.sq_nbk in
+    if n = 1 then                             (* one candidate: just try it *)
+      let e = pd_get fr nfr bk 0 in
+      if pd_sees g k e then pd_run_clause keyed e.de_clause args ctx cc alt else plFail alt
+    else match pd_next_match fr nfr bk n g k keyed args 0 with
+         | -1 -> plFail alt
+         | p  -> pd_call_go fr nfr bk n g k keyed args ctx cc p alt in
+  call
 
 let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
   let t = (match ModulePreds.find_opt sm.preds f_a with
@@ -8280,7 +8481,7 @@ let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
                                    pp_list          = [] } in
                      let p = { pi_interpreted      = Some pd;
                                pi_caml_module_name = "" } in
-                     let t = (ref (pl_dyn_call pd f),[],Det(Obj.magic 0,"NYI"),General(props,p)) in
+                     let t = (ref (pl_dyn_call pd),[],Det(Obj.magic 0,"NYI"),General(props,p)) in
                      preds_tbl_replace sm.preds f_a t;
                      t
            | Some t -> t) in
@@ -9465,13 +9666,11 @@ NondetPred_2(clause,head,body)
      plPredicateIndicator_of_string f a
      |> plThrow__error__permission_error__access ~me p_p
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     let k = pd_key_of_head head in
      let cc e alt =
        let clause = e.de_clause in
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b cc) in
-     let (q,k) = pd_select pd k in
-     alt |> pd_nondet_iter q k cc
+     alt |> pd_nondet_iter pd (args_of_callable head) cc
   | Some _ | None -> alt |> plFail;;
 
 
@@ -10371,27 +10570,33 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let n_head_vars = List.length (pl_term_variables_rev head) in
   let n_body_vars = n_vars - n_head_vars in
 
-  let head = plCopyHead_and_mark_first_varUses_with_AttVars (Array.make n_head_vars true) head in
-
-  let head = pl_get_callable   ~me head in
   let body = pl_deref_callable ~me body in
 
-  let (f,a) as f_a = functor_and_arity_of_callable head in
+  let (f,a) as f_a = functor_and_arity_of_callable head_zb in
   let pred_ind     = plPredicateIndicator_of_string f a in
 
   let icode = prepare_for_execution__to_icode ~me ~sm (body:>plTerm) in
 
   let new_clause =
-    let unify_head_args = unify_head_args (args_of_callable head)   in
-    let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
-    let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
-    let head_fresh = head_fresh_args head_zb in
-
-    let recompile () = aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
-                         ~make_env_mask ~pred_ind ~sm icode f a in
-    let (closure,missing) = recompile () in
-
+    let compiler () =
+      let head = plCopyHead_and_mark_first_varUses_with_AttVars (Array.make n_head_vars true) head
+                 |> pl_get_callable ~me in
+      let unify_head_args = unify_head_args (args_of_callable head)   in
+      let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
+      let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
+      let head_fresh = head_fresh_args head_zb in
+      fun () -> aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
+                  ~make_env_mask ~pred_ind ~sm icode f a in
+    let (pc_args,pc_fact,pc_key0) = pd_clause_args ~n_head_vars head_zb (icode = I_True) in
+    let (closure,missing,recompile) =
+      if make_dynamic && pc_fact
+      then (* pl_dyn_call matches pc_args and never runs the closure: made
+              only if somebody asks for it *)
+        ((fun args ctx cc alt -> fst (compiler () ()) args ctx cc alt), [], (fun () -> compiler () ()))
+      else let recompile = compiler () in
+           let (closure,missing) = recompile () in (closure,missing,recompile) in
     { pc_head = head0;
+      pc_args; pc_fact; pc_key0;
       pc_body = body0;
       pc_closure = closure;
       pc_missing = missing;
@@ -10405,7 +10610,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
             let props = { pp_bits = pl_pp__interpreted + (if make_dynamic then pl_pp__dynamic else 0);
                           pp_imported_from = None;
                           pp_list = [] } in
-            preds_tbl_replace sm.preds (f,a) (ref (pl_dyn_call pd f),[],Det(Obj.magic 0, "NYI"),General(props,p))
+            preds_tbl_replace sm.preds (f,a) (ref (pl_dyn_call pd),[],Det(Obj.magic 0, "NYI"),General(props,p))
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ }))
        when props.pp_bits land pl_pp__static = 0 ->
      !jit_invalidate_hook sm.name f a;
@@ -10432,13 +10637,11 @@ NondetPred_1(retract,x) SIDE_EFFECT(database)
   | Some(_,_,_,i) when pl_predicate_is_private i ->
      plThrow__error__permission_error__access ~me (`Atom "private_procedure") pred_ind
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
-     let k = pd_key_of_head head in
      let cc e alt =
        let clause = e.de_clause in
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b (fun alt -> pd_kill pd e; cc alt)) in
-     let (q,k) = pd_select pd k in
-     alt |> pd_nondet_iter q k cc
+     alt |> pd_nondet_iter pd (args_of_callable head) cc
   | Some _ | None -> alt |> plFail;;
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
@@ -10480,7 +10683,7 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
      let k = pd_key_of_head head in
      let dead = ref [] in
-     let (q,k) = pd_select pd k in
+     let (q,k) = pd_select pd (args_of_callable head) k in
      pd_seq_iter q ~f:(fun e ->
          if e.de_died = max_int
             && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> pd_key_equal ke k)
@@ -13576,7 +13779,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             !jit_invalidate_hook sm.name f a;
             props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
             pd_reset pd;
-            fr_nondet     := pl_dyn_call pd f
+            fr_nondet     := pl_dyn_call pd
          | Some(_,_,_,General(props,_))
               when is_reload
                    && props.pp_bits land pl_pp__dynamic = 0
