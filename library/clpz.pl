@@ -8348,9 +8348,11 @@ gcc_succ_edge(arc_from(_,_,V,F)) -->
    consistency.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+% [SK] natively (gcc_next_/3, library(xclpz)) the keys are skipped that
+% gcc_check_/1 would leave as they are (the steady state: all)
 gcc_check(Pairs) :-
         disable_queue,
-        gcc_check_(Pairs),
+        (  gcc_check_prolog -> gcc_check_(Pairs) ; gcc_check_n(Pairs) ),
         enable_queue.
 
 gcc_done(Num) :-
@@ -8364,15 +8366,32 @@ gcc_check_([]).
 gcc_check_([Key-Num0|KNs]) :-
     (  var(Num0),
        get_atts(Num0, clpz_gcc_vs(Vs))
-    -> get_atts(Num0, clpz_gcc_num(Num)),
-       get_atts(Num0, clpz_gcc_occurred(Occ0)),
-       % [SK] gcc_vs_scan/4 (library(xclpz)): vs_key_min_others/5 in
+    -> % [SK] gcc_vs_scan/4 (library(xclpz)): vs_key_min_others/5 in
        % one pass; Os == Vs if nothing changed (the attributes stay).
        % The Prolog version while the flag gcc_check_prolog/0 holds.
        (  gcc_check_prolog
        -> vs_key_min_others(Vs, Key, 0, Min, Os)
        ;  gcc_vs_scan(Vs, Key, Min, Os)
        ),
+       gcc_check_key(Key, Num0, Vs, Min, Os)
+    ;  true
+    ),
+    gcc_check_(KNs).
+
+% [SK] gcc_next_/3: the next key with work, scanned already (fails: none;
+% with fd_native off it fails at once: then gcc_check_/1)
+gcc_check_n(Pairs) :-
+    (  gcc_next_(Pairs, Key, Num0, Vs, Min, Os, Rest)
+    -> gcc_check_key(Key, Num0, Vs, Min, Os),
+       gcc_check_n(Rest)
+    ;  clpz:fd_native(N, N), N == false
+    -> gcc_check_(Pairs)
+    ;  true
+    ).
+
+gcc_check_key(Key, Num0, Vs, Min, Os) :-
+       get_atts(Num0, clpz_gcc_num(Num)),
+       get_atts(Num0, clpz_gcc_occurred(Occ0)),
        (  Os == Vs
        -> Occ1 = Occ0
        ;  put_atts(Num0, clpz_gcc_vs(Os)),
@@ -8406,10 +8425,7 @@ gcc_check_([Key-Num0|KNs]) :-
              gcc_done(Num0)
           ;  true
           )
-       )
-    ;  true
-    ),
-    gcc_check_(KNs).
+       ).
 
 vs_key_min_others([], _, Min, Min, []).
 vs_key_min_others([V|Vs], Key, Min0, Min, Others) :-

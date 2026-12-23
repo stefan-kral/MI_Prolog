@@ -1271,24 +1271,138 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
        find a.a_atts
     | _ -> plTerm_NULL
 
+  (* k in domain d, on the Prolog list itself (sorted intervals) *)
+  let dom_has ~me (d : plTerm) (k : plTerm) : bool =
+    let rec go t = match pl_deref t with
+      | `Cons(i, tl) -> let (l, u) = t_bounds ~me i in
+                        if bcmp u k < 0 then go tl else bcmp l k <= 0
+      | `List(y, ys) -> go (t_norm y ys)
+      | _ -> false in
+    go d
+
+  (* one pass without allocation: the number of Key elements, whether
+     anything would be dropped, the number of variables kept *)
+  let gcc_vs_count ~me (vs : plTerm) (k : plTerm) : int * bool * int =
+    let rec go t min dropped kept = match pl_deref t with
+      | `Nil () -> (min, dropped, kept)
+      | `Cons(v, tl) ->
+         (match pl_deref v with
+          | `Int _ as x -> go tl (if plIdenticalTo x k then min + 1 else min) true kept
+          | #is_var as x ->
+             let d = clpz_var_dom x in
+             if d == plTerm_NULL || dom_has ~me d k then go tl min dropped (kept + 1)
+             else go tl min true kept
+          | _ -> raise Dom_fail)
+      | `List(y, ys) -> go (t_norm y ys) min dropped kept
+      | _ -> raise Dom_fail in
+    go vs 0 false 0
+
+  (* the variables of vs whose domain contains k (in order) *)
+  let gcc_vs_keep ~me (vs : plTerm) (k : plTerm) : plTerm =
+    ls_list (Stdlib.List.filter (fun v ->
+                 match pl_deref v with
+                 | `Int _ -> false
+                 | #is_var as x -> let d = clpz_var_dom x in d == plTerm_NULL || dom_has ~me d k
+                 | _ -> raise Dom_fail) (ls_items ~me vs))
+
   let gcc_vs_scan ~me (vs : plTerm) (key : plTerm) : int * plTerm =
     let k = pl_deref key in
-    let min = ref 0 and dropped = ref false in
-    let contains d =
-      Stdlib.List.exists (fun (l,u) -> bcmp l k <= 0 && bcmp k u <= 0) (dom_ivs ~me d) in
-    let os = Stdlib.List.filter (fun v ->
-        match pl_deref v with
-        | `Int _ as x -> (if plIdenticalTo x k then incr min); dropped := true; false
-        | #is_var as x ->
-           let d = clpz_var_dom x in
-           if d == plTerm_NULL || contains d then true else (dropped := true; false)
-        | _ -> raise Dom_fail) (ls_items ~me vs) in
-    (!min, if !dropped then ls_list os else pl_deref vs);;
+    match gcc_vs_count ~me vs k with
+    | (min, false, _) -> (min, pl_deref vs)
+    | (min, true, _) -> (min, gcc_vs_keep ~me vs k);;
 
+  (* outputs: an unbound one without the occurs check (it cannot occur in
+     the attribute terms these are made of) *)
+  let gcc_out (v : plTerm) (t : plTerm) ctx alt =
+    match pl_deref v with
+    | #is_var -> pl_unify ~occ_chk:OC_Skip v t ctx alt
+    | _       -> pl_unify v t ctx alt
   SemidetPred_4(gcc_vs_scan,vs,key,min,os)
     (match gcc_vs_scan ~me vs key with
-     | (n, o) -> pl_unify min (`Int (Z.of_int n)) ctx alt && pl_unify os o ctx alt
+     | (n, o) -> pl_unify min (`Int (Z.of_int n)) ctx alt && gcc_out os o ctx alt
      | exception Dom_fail -> false);;
+
+  (* gcc_next_(+Pairs, -Key, -Num0, -Vs, -Min, -Os, -Rest): the first pair
+     Key-Num0 of Pairs for which gcc_check_/1 would do something, its
+     clpz_gcc_vs list Vs, Min and Os as gcc_vs_scan/4 gives them now, and
+     the pairs after it (separate outputs: each one fresh, no occurs
+     check); fails
+     if there is none.  (Read when it is the pair's turn: the work on an
+     earlier key can bind or narrow variables.)  The others it would leave
+     as they are: no element of clpz_gcc_vs drops out (no integer, every
+     domain still contains Key), and with Occ = clpz_gcc_occurred,
+     L = |clpz_gcc_vs| > 0, Num (clpz_gcc_num) is an integer with
+     Occ < Num < Occ + L, or a variable with integer infimum I, Occ =< I,
+     I - Occ < L, and supremum =< Occ + L (geq/2 then changes nothing).
+     A pair without gcc attributes is dropped: gcc_check_/1 skips it too. *)
+  let fd_native = ref true          (* fd_native/2 below *)
+  let gcc_att_ix = memo (fun () ->
+      let f n = Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz", n, 1) in
+      match f "clpz_gcc_vs", f "clpz_gcc_num", f "clpz_gcc_occurred" with
+      | Some a, Some b, Some c -> Some (a, b, c)
+      | _ -> None)
+  SemidetPred_N(gcc_next_,7,pairs key_out num0_out vs_out min_out os_out rest_out)
+    !fd_native &&
+    (match gcc_att_ix () with
+     | None -> false
+     | Some (ixv, ixn, ixo) ->
+        let att a ix = let rec f = function
+                         | [] -> plTerm_NULL
+                         | (i, x) :: _ when i = ix -> pl_deref x
+                         | _ :: r -> f r in f a in
+        (* None: nothing to do; Some (min, dropped): the scan's result *)
+        let needed (key : plTerm) (a : _) (vs : plTerm) : (int * bool) option =
+                   let num = att a.a_atts ixn and occ = att a.a_atts ixo in
+                   let (min, dropped, l) = gcc_vs_count ~me vs key in
+                   let work = Some (min, dropped) in
+                   match occ with
+                   | `Int occ ->
+                      (match (dropped, l) with
+                       | (true, _) -> work
+                       | (false, 0) -> work
+                       | (false, l) ->
+                          let hi = Z.add occ (Z.of_int l) in
+                          let idle = match num with
+                            | `Int n -> Z.lt occ n && Z.lt n hi
+                            | #is_var as nv ->
+                               let d = clpz_var_dom nv in
+                               d != plTerm_NULL &&
+                               (match dom_ivs ~me d with
+                                | (`Int i, _) :: _ as ivs ->
+                                   let (_, sup) = Stdlib.List.nth ivs (Stdlib.List.length ivs - 1) in
+                                   Z.leq occ i && Z.lt (Z.sub i occ) (Z.of_int l)
+                                   && bcmp sup (`Int hi) <= 0
+                                | _ -> false)
+                            | _ -> false in
+                          if idle then None else work)
+                   | _ -> work in
+        let item (pair : plTerm) : plTerm array option = match pl_deref pair with
+          | `Pair(key, num0) ->
+             (match pl_deref num0 with
+              | `AV a as n0 ->
+                 let vs = att a.a_atts ixv in
+                 if vs == plTerm_NULL then None
+                 else (let key = pl_deref key in
+                       match needed key a vs with
+                       | None -> None
+                       | Some (min, dropped) ->
+                          let os = if dropped then gcc_vs_keep ~me vs key else vs in
+                          Some [| key; (n0 :> plTerm); vs; `Int (Z.of_int min); os |])
+              | _ -> None)
+          | _ -> raise Dom_fail in
+        (* the first pair with work, and the pairs after it *)
+        let rec next (l : plTerm) = match pl_deref l with
+          | `Nil () -> None
+          | `Cons(p, r) -> (match item p with Some t -> Some (t, r) | None -> next r)
+          | `List(p, ps) -> next (t_norm p ps)
+          | _ -> raise Dom_fail in
+        (match next pairs with
+         | Some (t, rest) ->
+            gcc_out key_out t.(0) ctx alt && gcc_out num0_out t.(1) ctx alt
+            && gcc_out vs_out t.(2) ctx alt && gcc_out min_out t.(3) ctx alt
+            && gcc_out os_out t.(4) ctx alt && gcc_out rest_out rest ctx alt
+         | None -> false
+         | exception Dom_fail -> false));;
 
   (* ---- global_cardinality/2,3: gcc_global (Regin) -------------------------
      gcc_prune(+Vs, +Infos, -Rs): the flow-based filtering of gcc_global/2.
@@ -1820,8 +1934,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
      Bs, Os), Q the variable's queue.  The native versions do what the
      Prolog ones do (fd_get_pl/3, put_terminating_pl/4); anything unusual is
      left to those.  fd_native(-Old, +New) switches them off (New = false):
-     the Prolog versions then run always. *)
-  let fd_native = ref true
+     the Prolog versions then run always.  (The ref: before gcc_todo_.) *)
   SemidetPred_2(fd_native,old,nw)
     pl_unify old (`Atom (if !fd_native then "true" else "false")) ctx alt &&
     (match pl_deref nw with
