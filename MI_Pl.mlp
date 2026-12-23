@@ -15,6 +15,11 @@
 
 let animation_timing_interval = 0.15 (* WAS: 0.125 *)
 
+let puts_now (s:string) = print_string s; flush stdout;;
+
+let fail_exit () = flush_all (); exit 1;;
+
+
 (*
 2DO
       DONE integrate setof impl into MI_Pl.mlp
@@ -12687,15 +12692,6 @@ let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
 #include "MI_Pl__library.mlh"
 #include "MI_Pl.mlh"
 
-let my_sys_command (s:string) =
-  let ret_code = Sys.command s in
-  let ret_text = if ret_code = 0
-                 then "OK"
-                 else Printf.sprintf "FAILED (error code %d)" ret_code in
-  Printf.printf "exec '%s' ... %s\n" s ret_text;
-  if ret_code <> 0 then begin flush stdout; assert false end;;
-
-
 let string_is_vINT (s:string) =
   String.(let n = length s in
           n >= 3
@@ -14133,21 +14129,18 @@ let rec main_loop () =
             plFail alt
           end
         else begin
-
-            print_string (if !reply_line = "" then " " else "\n");
-            flush stdout;
+            puts_now (if !reply_line = "" then " " else "\n");
 
             while !reply_line = "" do
               (*              set__itimer_PROF__noerr 0.0; *)
-              if TST_MI_FLAG(w_ANSI_escs) then (print_string (tl_c_in); flush stdout); (* input blue *)
+              if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in; (* input blue *)
 
               let raw = input_line stdin in
               reply_line := String.trim raw;                  (* ignore blanks etc *)
 
-              if TST_MI_FLAG(w_ANSI_escs) then (print_string "\x1b[m"; flush stdout);
-
               if TST_MI_FLAG(w_ANSI_escs) then begin
-                  (* Repaint the just-answered line as `;  <solution>'.  What is on
+                  puts_now "\x1b[m";
+                    (* Repaint the just-answered line as `;  <solution>'.  What is on
                      screen is  ";  " (3) + outbuf + a trailing space (1) + the
                      echoed reply, and it may have wrapped across several physical
                      rows.  Move up by exactly that many rows (terminal width via
@@ -14159,9 +14152,8 @@ let rec main_loop () =
                   let w     = mi__terminal_width () in
                   let shown = 3 + Buffer.length outbuf + 1 + String.length raw in
                   let rows  = if w <= 0 then 1 else max 1 ((shown + w - 1) / w) in
-                  for _ = 1 to rows do print_string "\x1b[1F\x1b[2K" done;
-                  flush stdout;
-                  print_string (";  " ^ (Buffer.contents outbuf) ^ "\n");
+                  for _ = 1 to rows do puts_now "\x1b[1F\x1b[2K" done;
+                  puts_now (";  " ^ (Buffer.contents outbuf) ^ "\n");
                 end;
 
               set__itimer_PROF__noerr animation_timing_interval;
@@ -14195,10 +14187,9 @@ let rec main_loop () =
          plResetGlobalState ();
 
          (*         set__itimer_PROF__noerr 0.0; *)
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_reset); (* bold prompt, clears any prior colour *)
-         print_string prompt;
-         if TST_MI_FLAG(w_ANSI_escs) then print_string (tl_c_in);  (* user input in blue *)
-         flush stdout;
+         if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_reset; (* bold prompt, clears any prior colour *)
+         puts_now prompt;
+         if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in;  (* user input in blue *)
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
          let src_ix = get_option ~me:"main_loop (5)" src_ix_opt in
@@ -14211,7 +14202,7 @@ let rec main_loop () =
 
          let r = read_term ~me:k__toplevel_0 src in
 
-         if TST_MI_FLAG(w_ANSI_escs) then (print_string "\x1b[m"; flush stdout);
+         if TST_MI_FLAG(w_ANSI_escs) then puts_now "\x1b[m";
          set__itimer_PROF__noerr animation_timing_interval;
 
          match r.read_term with
@@ -14221,10 +14212,9 @@ let rec main_loop () =
                under rlwrap the cursor has been moved back to column 0 (over the
                prompt), where a bare "halt." overwrites it (-> "halt.]  #1  ?-").
                Repaint the line from column 0 so both look identical.           *)
-            if TST_MI_FLAG(w_ANSI_escs)
-            then print_string ("\r\x1b[K" ^ prompt ^ "halt.\n")
-            else print_string "halt.\n";
-            flush stdout; exit 0
+            if TST_MI_FLAG(w_ANSI_escs) then puts_now ("\r\x1b[K" ^ prompt);
+            puts_now "halt.\n";
+            exit 0
          | ___________________ -> Some r
        end
      with Stack_overflow -> plFail0 alt000;
@@ -14483,13 +14473,12 @@ let main () =
 
          (* a failed, erroring or malformed --goal exits with a non-zero status
             (useful for scripting); a succeeding goal continues as before. *)
-         let fail_exit () = flush stdout; flush stderr; exit 1 in
          (match pl_run_goal goal ctx alt000 with
           | `Success1 | `SuccessN -> ()
           | `Failure  -> printf "! goal FAILED: %s\n" s; fail_exit ()
           | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn); fail_exit ())
        with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn);
-                           flush stdout; flush stderr; exit 1))
+                           fail_exit ()))
     !mi_args__goals;
 
   (match !mi_env__miplrc with
