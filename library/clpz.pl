@@ -8080,8 +8080,13 @@ gcc_global(Vs, KNs) :-
         (   gcc_global_prolog -> gcc_global_pl(Vs, KNs)
         ;   gcc_check(KNs),
             do_queue,
-            gcc_infos(KNs, Infos),
-            gcc_prune(Vs, Infos, Rs),
+            % [SK] gcc_global_prune/3: gcc_infos/2 + gcc_prune/3 natively
+            gcc_global_prune(Vs, KNs, Rs0),
+            (   Rs0 == fallback
+            ->  gcc_infos(KNs, Infos),
+                gcc_prune(Vs, Infos, Rs)
+            ;   Rs = Rs0
+            ),
             disable_queue,
             gcc_remove(Rs),
             enable_queue

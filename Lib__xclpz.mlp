@@ -1415,94 +1415,113 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
      it saturates every V -> T.  Rs: the pairs V-Key whose arc carries no
      flow and joins two strongly connected components of the residual
      graph (a backward arc wherever the flow is positive, as in clpz). *)
-  let gcc_prune ~me (vs : plTerm) (infos : plTerm) : plTerm =
-    (* the distinct variables, in order, with their number of occurrences *)
-    let vars = ref [] in
-    let index_of (v : plTerm) =
-      let rec go i = function
-        | [] -> -1
-        | (w, _) :: r -> if w == v then i else go (i - 1) r in
-      go (Stdlib.List.length !vars - 1) !vars in
-    let count_into (tbl : (plTerm * int ref) list ref) (v : plTerm) =
-      match Stdlib.List.find_opt (fun (w, _) -> w == v) !tbl with
-      | Some (_, c) -> incr c
-      | None -> tbl := (v, ref 1) :: !tbl in
+  (* the network for keys = [(Key, L, U, KVs)] (KVs: the key's remaining
+     variables, terms) *)
+  let gcc_prune_keys ~me (vs : plTerm) (keys : (plTerm * int * int * plTerm) list) : plTerm =
+    (* the distinct variables, in order of first occurrence, with their
+       number of occurrences; index by a_id (attributed) or by a list
+       (plain, rare) *)
+    let ids : (int, plTerm * int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64 in
+    let plain = ref [] in
+    let vars = ref [] and nvr = ref 0 in
+    (* a_born as the key, checked by identity *)
+    let index_of (v : plTerm) = match v with
+      | `AV a -> (match Stdlib.List.find_opt (fun (w, _) -> w == v) (Stdlib.Hashtbl.find_all ids a.a_born) with
+                  | Some (_, i) -> i | None -> -1)
+      | _ -> (match Stdlib.List.assq_opt v !plain with Some i -> i | None -> -1) in
+    let counts = ref [||] in
     Stdlib.List.iter (fun v -> match pl_deref v with
-                               | #is_var as v -> count_into vars (v :> plTerm)
-                               | _ -> ()) (ls_items ~me vs);
+        | #is_var as v ->
+           let v = (v :> plTerm) in
+           if index_of v < 0 then begin
+             (match v with `AV a -> Stdlib.Hashtbl.add ids a.a_born (v, !nvr)
+                         | _ -> plain := (v, !nvr) :: !plain);
+             vars := v :: !vars; incr nvr
+           end
+        | _ -> ()) (ls_items ~me vs);
+    let nv = !nvr in
     let vars_a = Stdlib.Array.of_list (Stdlib.List.rev !vars) in
-    let nv = Stdlib.Array.length vars_a in
-    let keys = Stdlib.List.map (fun info ->
-        match pl_deref info with
-        | `CompoundN("k", [| key; l; u; kvs |]) ->
-           let kv = ref [] in
-           Stdlib.List.iter (fun v -> match pl_deref v with
-                                      | #is_var as v -> count_into kv (v :> plTerm)
-                                      | _ -> ()) (ls_items ~me kvs);
-           (pl_deref key, Z.to_int (ls_int ~me l), Z.to_int (ls_int ~me u), Stdlib.List.rev !kv)
-        | _ -> raise Dom_fail) (ls_items ~me infos) in
+    counts := Stdlib.Array.make nv 0;
+    Stdlib.List.iter (fun v -> match pl_deref v with
+        | #is_var as v -> let i = index_of (v :> plTerm) in (!counts).(i) <- (!counts).(i) + 1
+        | _ -> ()) (ls_items ~me vs);
+    let vcount = !counts in
+    (* per key: its variables (indices, first occurrence order) with counts *)
+    let kc = Stdlib.Array.make nv 0 in
+    let keys = Stdlib.List.map (fun (key, l, u, kvs) ->
+        let order = ref [] in
+        Stdlib.List.iter (fun v -> match pl_deref v with
+            | #is_var as v ->
+               let i = index_of (v :> plTerm) in
+               if i < 0 then raise Dom_fail;
+               if kc.(i) = 0 then order := i :: !order;
+               kc.(i) <- kc.(i) + 1
+            | _ -> ()) (ls_items ~me kvs);
+        let kv = Stdlib.List.rev_map (fun i -> let c = kc.(i) in kc.(i) <- 0; (i, c)) !order in
+        (key, l, u, kv)) keys in
     let nk = Stdlib.List.length keys in
     if nk = 0 then (plNIL :> plTerm) else begin
     (* nodes: 0 = S, 1 = T, 2 .. 2+nk-1 the keys, then the variables *)
     let n = 2 + nk + nv in
     let vnode i = 2 + nk + i in
-    (* arcs: from, to, capacity, flow; adjacency: arc indices per node *)
-    let afrom = ref [] and ato = ref [] and acap = ref [] in
+    let m = nk + nv + Stdlib.List.fold_left (fun acc (_, _, _, kv) -> acc + Stdlib.List.length kv) 0 keys in
+    (* arcs: from, to, capacity, flow; adjacency per node as arc arrays *)
+    let afrom = Stdlib.Array.make m 0 and ato = Stdlib.Array.make m 0
+    and acap = Stdlib.Array.make m 0 and flow = Stdlib.Array.make m 0 in
     let na = ref 0 in
-    let add f t c = afrom := f :: !afrom; ato := t :: !ato; acap := c :: !acap; incr na; !na - 1 in
+    let add f t c = let e = !na in afrom.(e) <- f; ato.(e) <- t; acap.(e) <- c; incr na; e in
     let s_arcs = Stdlib.List.mapi (fun k (_, l, u, _) -> (add 0 (2 + k) u, l)) keys in
     let kv_arcs = Stdlib.List.concat (Stdlib.List.mapi (fun k (key, _, _, kv) ->
-        Stdlib.List.map (fun (v, c) ->
-            let i = index_of v in
-            if i < 0 then raise Dom_fail;
-            (add (2 + k) (vnode i) !c, key, v, 2 + k, vnode i)) kv) keys) in
-    let vt_arcs = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i (_, c) -> add (vnode i) 1 !c) vars_a) in
-    let m = !na in
-    let afrom = Stdlib.Array.of_list (Stdlib.List.rev !afrom)
-    and ato = Stdlib.Array.of_list (Stdlib.List.rev !ato)
-    and acap = Stdlib.Array.of_list (Stdlib.List.rev !acap) in
-    let flow = Stdlib.Array.make m 0 in
-    let adj = Stdlib.Array.make n [] in
-    for e = m - 1 downto 0 do
-      adj.(afrom.(e)) <- e :: adj.(afrom.(e));
-      adj.(ato.(e)) <- e :: adj.(ato.(e))
+        Stdlib.List.map (fun (i, c) -> (add (2 + k) (vnode i) c, key, i, 2 + k, vnode i)) kv) keys) in
+    let vt_arcs = Stdlib.Array.init nv (fun i -> add (vnode i) 1 vcount.(i)) in
+    let deg = Stdlib.Array.make n 0 in
+    for e = 0 to m - 1 do
+      deg.(afrom.(e)) <- deg.(afrom.(e)) + 1; deg.(ato.(e)) <- deg.(ato.(e)) + 1
     done;
-    (* residual step from node x over arc e: the other end and the slack *)
-    let step x e =
-      if afrom.(e) = x then (if flow.(e) < acap.(e) then Some (ato.(e), acap.(e) - flow.(e), 1) else None)
-      else (if flow.(e) > 0 then Some (afrom.(e), flow.(e), -1) else None) in
-    (* BFS from `src' (S marked visited) to T; augment by at most `limit' *)
-    let par_arc = Stdlib.Array.make n (-1) and par_dir = Stdlib.Array.make n 0
-    and par_node = Stdlib.Array.make n (-1) and seen = Stdlib.Array.make n false in
+    let adj = Stdlib.Array.init n (fun x -> Stdlib.Array.make deg.(x) 0) in
+    let fill = Stdlib.Array.make n 0 in
+    for e = 0 to m - 1 do      (* arc order per node as before *)
+      let f = afrom.(e) and t = ato.(e) in
+      adj.(f).(fill.(f)) <- e; fill.(f) <- fill.(f) + 1;
+      adj.(t).(fill.(t)) <- e; fill.(t) <- fill.(t) + 1
+    done;
+    (* the residual neighbour of x over arc e, or -1 *)
+    let[@inline] next x e =
+      if afrom.(e) = x then (if flow.(e) < acap.(e) then ato.(e) else -1)
+      else (if flow.(e) > 0 then afrom.(e) else -1) in
+    let par_arc = Stdlib.Array.make n (-1) and par_node = Stdlib.Array.make n (-1)
+    and seen = Stdlib.Array.make n false and queue = Stdlib.Array.make n 0 in
+    (* BFS from src (S marked visited) to T *)
     let bfs src =
       Stdlib.Array.fill seen 0 n false;
       seen.(0) <- true; seen.(src) <- true;
-      let q = Stdlib.Queue.create () in
-      Stdlib.Queue.add src q;
-      let found = ref false in
-      while not !found && not (Stdlib.Queue.is_empty q) do
-        let x = Stdlib.Queue.pop q in
-        Stdlib.List.iter (fun e ->
-            if not !found then
-              match step x e with
-              | Some (y, _, d) when not seen.(y) ->
-                 seen.(y) <- true; par_arc.(y) <- e; par_dir.(y) <- d; par_node.(y) <- x;
-                 if y = 1 then found := true else Stdlib.Queue.add y q
-              | _ -> ()) adj.(x)
+      queue.(0) <- src;
+      let qh = ref 0 and qt = ref 1 and found = ref false in
+      while not !found && !qh < !qt do
+        let x = queue.(!qh) in incr qh;
+        let a = adj.(x) in
+        let j = ref 0 in
+        while not !found && !j < Stdlib.Array.length a do
+          let e = a.(!j) in incr j;
+          let y = next x e in
+          if y >= 0 && not seen.(y) then begin
+            seen.(y) <- true; par_arc.(y) <- e; par_node.(y) <- x;
+            if y = 1 then found := true else (queue.(!qt) <- y; incr qt)
+          end
+        done
       done;
       !found in
     let augment src limit =
-      (* the path's minimum slack, then push it *)
       let rec slack y acc =
         if y = src then acc
         else let e = par_arc.(y) in
-             let sl = if par_dir.(y) = 1 then acap.(e) - flow.(e) else flow.(e) in
+             let sl = if afrom.(e) = par_node.(y) then acap.(e) - flow.(e) else flow.(e) in
              slack par_node.(y) (min acc sl) in
       let d = slack 1 limit in
       let rec push y =
         if y <> src then begin
           let e = par_arc.(y) in
-          flow.(e) <- flow.(e) + par_dir.(y) * d;
+          (if afrom.(e) = par_node.(y) then flow.(e) <- flow.(e) + d else flow.(e) <- flow.(e) - d);
           push par_node.(y)
         end in
       push 1; d in
@@ -1515,23 +1534,9 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
           flow.(e) <- flow.(e) + d
         done) s_arcs;
     (* maximum flow from S *)
-    let bfs_s () =
-      Stdlib.Array.fill seen 0 n false; seen.(0) <- true;
-      let q = Stdlib.Queue.create () in Stdlib.Queue.add 0 q;
-      let found = ref false in
-      while not !found && not (Stdlib.Queue.is_empty q) do
-        let x = Stdlib.Queue.pop q in
-        Stdlib.List.iter (fun e ->
-            if not !found then
-              match step x e with
-              | Some (y, _, d) when not seen.(y) ->
-                 seen.(y) <- true; par_arc.(y) <- e; par_dir.(y) <- d; par_node.(y) <- x;
-                 if y = 1 then found := true else Stdlib.Queue.add y q
-              | _ -> ()) adj.(x)
-      done; !found in
-    while bfs_s () do ignore (augment 0 max_int) done;
+    while bfs 0 do ignore (augment 0 max_int) done;
     (* every variable assigned *)
-    if not (Stdlib.List.for_all (fun e -> flow.(e) = acap.(e)) vt_arcs) then raise Dom_fail;
+    if not (Stdlib.Array.for_all (fun e -> flow.(e) = acap.(e)) vt_arcs) then raise Dom_fail;
     (* strongly connected components of the residual graph (Tarjan) *)
     let idx = Stdlib.Array.make n (-1) and low = Stdlib.Array.make n 0
     and on_st = Stdlib.Array.make n false and comp = Stdlib.Array.make n (-1) in
@@ -1539,12 +1544,12 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let rec strong x =
       idx.(x) <- !counter; low.(x) <- !counter; incr counter;
       st := x :: !st; on_st.(x) <- true;
-      Stdlib.List.iter (fun e ->
-          match step x e with
-          | Some (y, _, _) ->
-             if idx.(y) < 0 then (strong y; low.(x) <- min low.(x) low.(y))
-             else if on_st.(y) then low.(x) <- min low.(x) idx.(y)
-          | None -> ()) adj.(x);
+      Stdlib.Array.iter (fun e ->
+          let y = next x e in
+          if y >= 0 then begin
+            if idx.(y) < 0 then (strong y; low.(x) <- min low.(x) low.(y))
+            else if on_st.(y) then low.(x) <- min low.(x) idx.(y)
+          end) adj.(x);
       if low.(x) = idx.(x) then begin
         let rec pop () = match !st with
           | y :: r -> st := r; on_st.(y) <- false; comp.(y) <- !ncomp; if y <> x then pop ()
@@ -1552,15 +1557,70 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
         pop (); incr ncomp
       end in
     for x = 0 to n - 1 do if idx.(x) < 0 then strong x done;
-    let rs = Stdlib.List.filter_map (fun (e, key, v, kn, vn) ->
-        if flow.(e) = 0 && comp.(kn) <> comp.(vn) then Some (`Pair(v, key) : plTerm) else None) kv_arcs in
+    let rs = Stdlib.List.filter_map (fun (e, key, i, kn, vn) ->
+        if flow.(e) = 0 && comp.(kn) <> comp.(vn) then Some (`Pair(vars_a.(i), key) : plTerm) else None) kv_arcs in
     ls_list rs
-    end;;
+    end
+
+  let gcc_prune ~me (vs : plTerm) (infos : plTerm) : plTerm =
+    gcc_prune_keys ~me vs (Stdlib.List.map (fun info ->
+        match pl_deref info with
+        | `CompoundN("k", [| key; l; u; kvs |]) ->
+           (pl_deref key, Z.to_int (ls_int ~me l), Z.to_int (ls_int ~me u), kvs)
+        | _ -> raise Dom_fail) (ls_items ~me infos))
+
+  (* gcc_global_prune(+Vs, +KNs, -Rs): gcc_infos/2 and gcc_prune/3 in one:
+     the keys still open read from their attributes (clpz_gcc_vs,
+     clpz_gcc_num, clpz_gcc_occurred) as gcc_infos/2 does -- it fails where
+     gcc_infos/2 fails (a count without integer bounds) *)
+  exception Gcc_fallback
+  let gcc_global_prune ~me (vs : plTerm) (kns : plTerm) : plTerm =
+    match gcc_att_ix () with
+    | None -> raise Gcc_fallback
+    | Some (ixv, ixn, ixo) ->
+       let att a ix = let rec f = function
+                        | [] -> plTerm_NULL
+                        | (i, x) :: _ when i = ix -> pl_deref x
+                        | _ :: r -> f r in f a in
+       let keys = Stdlib.List.filter_map (fun kn ->
+           match pl_deref kn with
+           | `Pair(key, num0) ->
+              (match pl_deref num0 with
+               | `AV a ->
+                  let kvs = att a.a_atts ixv in
+                  if kvs == plTerm_NULL then None
+                  else begin
+                    let occ = match att a.a_atts ixo with `Int o -> o | _ -> raise Gcc_fallback in
+                    let (l, u) = match att a.a_atts ixn with
+                      | `Int nn -> let x = Z.sub nn occ in (x, x)
+                      | #is_var as nv ->
+                         let d = clpz_var_dom nv in
+                         if d == plTerm_NULL then raise Dom_fail;
+                         (match dom_ivs ~me d with
+                          | (`Int l0, _) :: _ as ivs ->
+                             (match Stdlib.List.nth ivs (Stdlib.List.length ivs - 1) with
+                              | (_, `Int u0) -> (Z.sub l0 occ, Z.sub u0 occ)
+                              | _ -> raise Dom_fail)
+                          | _ -> raise Dom_fail)
+                      | _ -> raise Gcc_fallback in
+                    if not (Z.fits_int l && Z.fits_int u) then raise Gcc_fallback;
+                    Some (pl_deref key, Z.to_int l, Z.to_int u, kvs)
+                  end
+               | _ -> None)
+           | _ -> raise Gcc_fallback) (ls_items ~me kns) in
+       gcc_prune_keys ~me vs keys
 
   SemidetPred_3(gcc_prune,vs,infos,rs)
     (match gcc_prune ~me vs infos with
-     | r -> pl_unify rs r ctx alt
+     | r -> gcc_out rs r ctx alt
      | exception Dom_fail -> false);;
+
+  (* R: the pairs, or fallback (then gcc_infos/2 + gcc_prune/3 run) *)
+  SemidetPred_3(gcc_global_prune,vs,kns,rs)
+    (match gcc_global_prune ~me vs kns with
+     | r -> gcc_out rs r ctx alt
+     | exception Dom_fail -> false
+     | exception Gcc_fallback -> gcc_out rs (`Atom "fallback") ctx alt);;
 
   (* ---- nvalue/2 -------------------------------------------------------------
      nvalue_matching(+Vars, -M): the size of a maximum matching between the
