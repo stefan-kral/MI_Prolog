@@ -827,14 +827,38 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
         pl_unify x u ctx alt && pl_unify d (dom_of_ivs (Stdlib.List.rev_append rrev last)) ctx alt
      | _ -> false);;
 
+  let clpz_attr_index = memo (fun () -> Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz",1))
+
+
+  (* the XDom of mutable M *)
+  let ls_xdom (m : plTerm) : plTerm =
+    match pl_deref m with
+    | `Mut r -> (match pl_deref r.m_dat with
+                 | `CompoundN(_, [| _; x; _; _ |]) -> pl_deref x
+                 | #is_compound as c -> let a = args_of_compound c in
+                                        if Stdlib.Array.length a = 4 then pl_deref a.(1) else raise Dom_fail
+                 | _ -> raise Dom_fail)
+    | _ -> raise Dom_fail;;
+
+  (* the domain of a variable, or plTerm_NULL for "no clpz attribute" *)
+  let clpz_var_dom (v : plTerm) : plTerm =
+    match pl_deref v, clpz_attr_index () with
+    | `AV a, Some ix ->
+       let rec find = function
+         | [] -> plTerm_NULL
+         | (i, m) :: _ when i = ix -> (match ls_xdom m with `Pair(dom, _) -> pl_deref dom | _ -> raise Dom_fail)
+         | _ :: r -> find r in
+       find a.a_atts
+    | _ -> plTerm_NULL
+
   (* ---- all_distinct/1: Régin's filtering, natively ----------------------
-     distinct_prune(+VDs, -Gs): VDs = [V-Dom, ...] (the variables of the
-     constraint with their domains; infinite domains are skipped, as in the
-     Prolog version).  Fails if there is no matching that covers all
+     distinct_prune(+Vs, -Gs): Vs = the arguments of the constraint (integers
+     and variables with an infinite domain are skipped, as in the Prolog
+     version).  Fails if there is no matching that covers all
      variables; otherwise Gs = [V-N, ...]: the values N to remove from V,
      i.e. the edges of the value graph that belong to no maximum matching
      (J-C. Régin, AAAI-94).  Any maximum matching yields the same Gs. *)
-  let distinct_prune ~me (vds : plTerm) : plTerm =
+  let distinct_prune ~me (vs : plTerm) : plTerm =
     (* left nodes: (variable, values) *)
     let rec items acc t = match pl_deref t with
       | `Nil () -> Stdlib.List.rev acc
@@ -851,21 +875,43 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
                       let rec up z acc = if Z.lt z a then acc else up (Z.pred z) (z :: acc) in
                       up b []
                    | _ -> []) ivs) in
-    let left = Stdlib.List.filter_map (fun it -> match pl_deref it with
-        | `Pair(v, dom) -> (match vals_of dom with
-                            | Some vs -> Some (v, vs)
-                            | None -> None)
-        | _ -> raise Dom_fail) (items [] vds) in
+    let left = Stdlib.List.filter_map (fun v -> match pl_deref v with
+        | #is_var as v ->
+           let dom = clpz_var_dom (v :> plTerm) in
+           if dom == plTerm_NULL then None                    (* inf..sup *)
+           else (match vals_of dom with
+                 | Some vs -> Some ((v :> plTerm), Stdlib.Array.of_list vs)
+                 | None -> None)
+        | _ -> None) (items [] vs) in
     let n = Stdlib.List.length left in
     let vars = Stdlib.Array.of_list (Stdlib.List.map fst left) in
-    let index : (Z.t, int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64 in
+    (* the values numbered in the order met: through an array where they are
+       close together (the usual case), else a hash table *)
+    let count = ref 0 and lo = ref Z.zero and hi = ref Z.zero in
+    Stdlib.List.iter (fun (_, a) ->
+        let k = Stdlib.Array.length a in
+        if k > 0 then begin                                   (* ascending *)
+          if !count = 0 || Z.lt a.(0) !lo then lo := a.(0);
+          if !count = 0 || Z.gt a.(k-1) !hi then hi := a.(k-1);
+          count := !count + k
+        end) left;
     let values = ref [] and m = ref 0 in
-    let adj = Stdlib.Array.of_list (Stdlib.List.map (fun (_, vs) ->
-        Stdlib.Array.of_list (Stdlib.List.map (fun z ->
-            match Stdlib.Hashtbl.find_opt index z with
-            | Some j -> j
-            | None -> let j = !m in Stdlib.Hashtbl.add index z j; values := z :: !values; incr m; j) vs))
-        left) in
+    let number z = let j = !m in values := z :: !values; incr m; j in
+    let index : Z.t -> int =
+      let lo = !lo in
+      let span = Z.succ (Z.sub !hi lo) in
+      if Z.leq span (Z.of_int (4 * !count + 64)) then begin
+        let tbl = Stdlib.Array.make (Z.to_int span) (-1) in
+        fun z -> let k = Z.to_int (Z.sub z lo) in
+                 let j = tbl.(k) in
+                 if j >= 0 then j else (let j = number z in tbl.(k) <- j; j)
+      end else begin
+        let tbl : (Z.t, int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64 in
+        fun z -> match Stdlib.Hashtbl.find_opt tbl z with
+                 | Some j -> j
+                 | None -> let j = number z in Stdlib.Hashtbl.add tbl z j; j
+      end in
+    let adj = Stdlib.Array.of_list (Stdlib.List.map (fun (_, vs) -> Stdlib.Array.map index vs) left) in
     let m = !m in
     let value = Stdlib.Array.of_list (Stdlib.List.rev !values) in
     if n > m then raise Dom_fail;
@@ -933,8 +979,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     done;
     Stdlib.List.fold_right (fun g r -> pl_Cons g r) !res (plNIL :> plTerm);;
 
-  SemidetPred_2(distinct_prune,vds,gs)
-    (match (try distinct_prune ~me vds with Dom_fail -> plTerm_NULL) with
+  SemidetPred_2(distinct_prune,vs,gs)
+    (match (try distinct_prune ~me vs with Dom_fail -> plTerm_NULL) with
      | r when r == plTerm_NULL -> false
      | r -> pl_unify gs r ctx alt);;
 
@@ -958,16 +1004,6 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     match pl_deref t with
     | `Int z -> z
     | #is_var -> plThrow__error__instantiation_error ~me
-    | _ -> raise Dom_fail;;
-
-  (* the XDom of mutable M *)
-  let ls_xdom (m : plTerm) : plTerm =
-    match pl_deref m with
-    | `Mut r -> (match pl_deref r.m_dat with
-                 | `CompoundN(_, [| _; x; _; _ |]) -> pl_deref x
-                 | #is_compound as c -> let a = args_of_compound c in
-                                        if Stdlib.Array.length a = 4 then pl_deref a.(1) else raise Dom_fail
-                 | _ -> raise Dom_fail)
     | _ -> raise Dom_fail;;
 
   (* infimum and supremum of XDom (supremum through the cache) *)
@@ -1118,8 +1154,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
      with Dom_fail -> false);;
 
   (* ---- circuit/1: the successor graph is strongly connected ------------
-     circuit_scc1(+Ss): Ss = [S1, ..., Sn], each an integer (the successor
-     of node i) or the domain of the successor variable.  Succeeds iff the
+     circuit_scc1(+Vs): Vs = [V1, ..., Vn], each an integer (the successor
+     of node i) or the successor variable, which stands for its domain.  Succeeds iff the
      graph i -> each value of Si (1-based) is strongly connected: every
      node reachable from node 1, and node 1 reachable from every node.
      Fails for a value outside 1..n or an infinite domain (as the former
@@ -1133,12 +1169,16 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let succ = Stdlib.Array.map (fun t ->
         match pl_deref t with
         | `Int z -> [node z]
-        | d -> Stdlib.List.concat_map (fun (l, u) ->
+        | #is_var as v ->
+               let d = clpz_var_dom (v :> plTerm) in
+               if d == plTerm_NULL then raise Dom_fail;       (* inf..sup *)
+               Stdlib.List.concat_map (fun (l, u) ->
                    match l, u with
                    | `Int a, `Int b ->
                       let rec go z acc = if Z.lt z a then acc else go (Z.pred z) (node z :: acc) in
                       go b []
-                   | _ -> raise Dom_fail) (dom_ivs ~me d)) items in
+                   | _ -> raise Dom_fail) (dom_ivs ~me d)
+        | _ -> raise Dom_fail) items in
     let pred = Stdlib.Array.make n [] in
     Stdlib.Array.iteri (fun i js -> Stdlib.List.iter (fun j -> pred.(j) <- i :: pred.(j)) js) succ;
     let reach adj =
@@ -1258,19 +1298,6 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
      Vs itself when that is all of Vs (Min = 0, no variable dropped), so the
      caller can see that nothing changed.  A variable without clpz
      attribute has the default domain, which contains Key. *)
-  let clpz_attr_index = memo (fun () -> Stdlib.Hashtbl.find_opt all_attribute_indices ("clpz","clpz",1))
-
-  (* the domain of a variable, or plTerm_NULL for "no clpz attribute" *)
-  let clpz_var_dom (v : plTerm) : plTerm =
-    match pl_deref v, clpz_attr_index () with
-    | `AV a, Some ix ->
-       let rec find = function
-         | [] -> plTerm_NULL
-         | (i, m) :: _ when i = ix -> (match ls_xdom m with `Pair(dom, _) -> pl_deref dom | _ -> raise Dom_fail)
-         | _ :: r -> find r in
-       find a.a_atts
-    | _ -> plTerm_NULL
-
   (* k in domain d, on the Prolog list itself (sorted intervals) *)
   let dom_has ~me (d : plTerm) (k : plTerm) : bool =
     let rec go t = match pl_deref t with
@@ -2965,9 +2992,9 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
         | _ -> raise Pp_fallback);;
 
   (* ---- posting: propagator_init_trigger//2 natively -------------------
-     The classes of insert_propagator/3 (wake_constraint_when_ground/1,
-     wake_constraint_on_bounds/1 in clpz.pl; matched by name and arity as
-     there) *)
+     The classes of insert_propagator/3: 0 wake_constraint_when_ground/1,
+     1 wake_constraint_on_bounds/1 in clpz.pl, 2 the others; matched by name
+     and arity as there.  testing/regr_clpz_fd_native.pl compares the two. *)
   let pit_class (c : plTerm) : int =
     match c with
     | `Compound2(("pneq" | "x_eq_abs_plus_v"), _, _)
@@ -2978,6 +3005,37 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     | `Compound2(("pgeq" | "pgcc_single" | "pcumulative"), _, _)
     | `Compound1("pgcc_check_single", _) -> 1
     | _ -> 2
+
+  let pit_constraint (mprop : plTerm) : plTerm =
+    match pl_deref mprop with `Mut m -> pl_deref m.m_dat | c -> c
+
+  (* propagator prop of class cls into the state r of a variable: r is
+     t(LRS, XDom, fd_props(G, B, O), Q); the new queue, if any *)
+  let pit_attach ?queue (r : plTerm plMutable) (prop : plTerm) (cls : int) alt : bool =
+    match pl_deref r.m_dat with
+    | `CompoundN("t", [| lrs; dom; ps; q |]) ->
+       (match pl_deref ps with
+        | `CompoundN("fd_props", [| g; b; o |]) ->
+           let add l = pl_Cons prop l in
+           let ps = match cls with
+             | 0 -> `CompoundN("fd_props", [| add g; b; o |])
+             | 1 -> `CompoundN("fd_props", [| g; add b; o |])
+             | _ -> `CompoundN("fd_props", [| g; b; add o |]) in
+           let q = match queue with Some q -> q | None -> q in
+           tp_update r (`CompoundN("t", [| lrs; dom; ps; q |])) alt; true
+        | _ -> false)
+    | _ -> false
+
+  (* init_propagator(+V, +Prop): Prop = propagatr(MProp, MState) into the
+     propagators of variable V; nothing if V is bound.  (In Prolog:
+     init_propagator_pl/2.) *)
+  SemidetPred_2(init_propagator,v,prop)
+    (match fd_state v alt with
+     | None   -> true
+     | Some r -> match pl_deref prop with
+                 | `Compound2("propagatr", mprop, _) as p ->
+                    pit_attach r (p :> plTerm) (pit_class (pit_constraint mprop)) alt
+                 | _ -> false);;
 
   (* the elements of a stack (a Prolog list), top first *)
   let rec pit_items acc (l : plTerm) = match pl_deref l with
@@ -3001,8 +3059,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     (match pl_deref prop with
      | `Compound2("propagatr", mprop, mstate) ->
         (match pl_deref mstate with `Mut _ -> true | _ -> false) &&
-        (let constr = match pl_deref mprop with `Mut m -> pl_deref m.m_dat | c -> c in
-         let cls = pit_class constr in
+        (let cls = pit_class (pit_constraint mprop) in
          (* the variables: (mutable, LRS, Dom, G, B, O, [goals; fast; slow]) *)
          let rec collect acc (l : plTerm) = match pl_deref l with
            | `Nil () -> Some (Stdlib.List.rev acc)
@@ -3052,18 +3109,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
               (* prop_init on each, then its queue: one new t/4 each *)
               Stdlib.List.iter (fun ((r : plTerm plMutable), _, _, _, _, _, _) ->
                   (* read again: a variable may occur twice in Vs *)
-                  let (lrs, dom, g, b, o) = match pl_deref r.m_dat with
-                    | `CompoundN("t", [| lrs; dom; ps; _ |]) ->
-                       (match pl_deref ps with
-                        | `CompoundN("fd_props", [| g; b; o |]) -> (lrs, dom, g, b, o)
-                        | _ -> assert false)
-                    | _ -> assert false in
-                  let add l = pl_Cons prop l in
-                  let ps = match cls with
-                    | 0 -> `CompoundN("fd_props", [| add g; b; o |])
-                    | 1 -> `CompoundN("fd_props", [| g; add b; o |])
-                    | _ -> `CompoundN("fd_props", [| g; b; add o |]) in
-                  tp_update r (`CompoundN("t", [| lrs; dom; ps; q |])) alt) vars;
+                  if not (pit_attach ~queue:q r prop cls alt) then assert false) vars;
               (try tp_one (nq.(1), nq.(2)) alt prop with Tp_fallback -> ());
               fd_out qout q ctx alt
             end)

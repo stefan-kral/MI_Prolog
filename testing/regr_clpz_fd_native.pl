@@ -166,3 +166,27 @@ rfn_g_canon(L, N-Ds) :- length(L, N), findall(D, member(_-[D|_], L), Ds).
 :- X in 1..5, fd_var(X), clpz:fd_getXDom(X, D-_), D == [1-5], \+ clpz:fd_get(X, [1-4], _), clpz:fd_get(X, [1-5], _).
 :- ( clpz:fd_get(X, _, _), fd_var(X), fail ; \+ fd_var(X) ).          % undone
 :- ( clpz:fd_getD(X, _), X #> 3, fail ; \+ fd_var(X) ), X = a.
+
+% init_propagator/2 native, init_propagator_pl/2 in Prolog (2026-12-24): a
+% propagator goes into the same class of fd_props(Ground,Bounds,Others),
+% for each one named by wake_constraint_*/1 and for some others; nothing
+% happens to a bound variable.
+rfn_constraint(C) :- clpz:wake_constraint_when_ground(C).
+rfn_constraint(C) :- clpz:wake_constraint_on_bounds(C).
+rfn_constraint(C) :-
+    member(C, [pdistinct(_), pplus6(_,_,_), pneq(_), pgeq(_,_,_), ptimes(_,_,_),
+               reified_and(_,_,_,_,_), oneground(_,_,_), pcumulative(_)]).
+rfn_class(G, P, Ls) :-
+    X in 0..9, X #\= 3, call(G, X, P), call(G, X, P), call(G, 5, P),
+    clpz:fd_get(X, _, fd_props(As, Bs, Os)),
+    findall(L, (member(Ps, [As,Bs,Os]), length(Ps, L)), Ls).
+rfn_classes(Ds) :-
+    findall(N-Ls, ( rfn_constraint(C), functor(C, N, _), member(M, [plain,mutable]),
+                    (  M == plain -> P = propagatr(C, _) ; clpz:make_propagator(C, P) ),
+                    rfn_class(clpz:init_propagator, P, Ls),
+                    rfn_class(clpz:init_propagator_pl, P, Ls2),
+                    Ls2 == Ls ), Ds).
+:- findall(C, rfn_constraint(C), Cs), length(Cs, N), N2 is 2*N,
+   rfn_classes(Ds), length(Ds, N2),
+   memberchk(pneq-[G1,0,0], Ds), G1 >= 2, memberchk(pgeq-[_,2,0], Ds),
+   memberchk(ptimes-[_,0,2], Ds).

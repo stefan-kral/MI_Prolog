@@ -28,7 +28,7 @@ list_to_drep([X|Xs], X \/ D) :- list_to_drep(Xs, D).
 case(Old, New, Vs) :-
     rnd(1, 7, N), rnd(1, 8, R), length(Vs, N), maplist(rnd_var(R), Vs),
     ( clpz:aux__distinct_with_local_attributes(Vs, Gs) -> to_set(Gs, Vs, Old) ; Old = fail ),
-    ( clpz:distinct_vds(Vs, VDs), clpz:distinct_prune(VDs, Hs) -> to_set(Hs, Vs, New) ; New = fail ).
+    ( clpz:distinct_prune(Vs, Hs) -> to_set(Hs, Vs, New) ; New = fail ).
 
 to_set(Gs, Vs, S) :- findall(K-N, ( member(G, Gs), g(G, V, N), nth_eq(Vs, V, 1, K) ), S0), sort(S0, S).
 g(neq_num(V,N), V, N).

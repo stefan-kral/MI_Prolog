@@ -5058,32 +5058,16 @@ init_propagator_q(V, Prop, Q) :-
     ).
 
 
-init_propagator(V, Prop) :-
-    !,
+% [SK] init_propagator/2 is native (library(xclpz)): the propagator goes into
+% the class that insert_propagator/3 says.  init_propagator_pl/2 does the
+% same in Prolog (testing/regr_clpz_fd_native.pl compares).  Who changes the
+% classes below changes pit_class there, too.
+init_propagator_pl(V, Prop) :-
     (  fd_getD(V, VatsM), get_mutable_arg(3, VatsM, VPs0)   % [SK] t(LRS,Dom,VPs0,Q)
     -> insert_propagator(Prop, VPs0, VPs),
-       %new_queue(QQ),
-       %put_terminatingD(V,Vats,VatsM, Dom, VPs, QQ),
-       %do_queue(QQ)
        update_mutable_arg(3, VatsM, VPs)                     % [SK] t(LRS,Dom,VPs,Q)
-       %       do_queue(Q)
-%       fd_put(V, Dom, VPs)
     ;  true
     ).
-
-init_propagator(V, Prop) :-
-    (  fd_get(V, Dom, VPs0)
-%    (  fd_getD(V, VatsM), get_mutable(Vats,VatsM), Vats = t(LRS,Dom,VPs0,Q)
-    -> insert_propagator(Prop, VPs0, VPs),
-       %new_queue(QQ),
-       %put_terminatingD(V,Vats,VatsM, Dom, VPs, QQ),
-       %do_queue(QQ)
-%       update_mutable(t(LRS,VD,VPs,Q), VatsM),
-       %       do_queue(Q)
-       fd_put(V, Dom, VPs)
-    ;  true
-    ).
-
 
 wake_constraint_when_ground(pneq(_,_)).
 wake_constraint_when_ground(x_neq_y_plus_z(_,_,_)).
@@ -7428,22 +7412,12 @@ aux__distinct_with_local_attributes(Vars, Result) :-
 % (library(xclpz)); the Prolog version below remains as distinct_pl/1 and
 % aux__distinct_with_local_attributes/2 for testing/clpz_distinct_diff.pl.
 distinct(Vars) :-
-    distinct_vds(Vars, VDs),
-    distinct_prune(VDs, Gs),
+    distinct_prune(Vars, Gs),
     disable_queue,
     new_queue(Q),
     neq_pairs__q(Gs, Q),
     do_queue(Q),
     enable_queue.
-
-% V-Dom for the variables of Vars (fd_get/3 as difference_arcs/3 does)
-distinct_vds([], []).
-distinct_vds([V|Vs], VDs) :-
-    (  fd_get(V, Dom, _)
-    -> VDs = [V-Dom|VDs1]
-    ;  VDs = VDs1
-    ),
-    distinct_vds(Vs, VDs1).
 
 neq_pairs__q([], _Q).
 neq_pairs__q([V-N|Gs], Q) :-
@@ -8560,15 +8534,7 @@ aux__propagate_circuit(Vs) :-
 % check (temporary variables with edges/lowlink/... attributes, scc/2)
 % remains as propagate_circuit_pl/1 for testing/clpz_circuit_diff.pl.
 propagate_circuit(Vs) :-
-    circuit_succs(Vs, Ss),
-    circuit_scc1(Ss).
-
-circuit_succs([], []).
-circuit_succs([V|Vs], [S|Ss]) :-
-    (  nonvar(V) -> S = V
-    ;  fd_get(V, S, _)
-    ),
-    circuit_succs(Vs, Ss).
+    circuit_scc1(Vs).
 
 propagate_circuit_pl(Vs) :-
     (  ( aux__propagate_circuit(Vs) -> false ; true )
