@@ -1407,10 +1407,10 @@ let occ_skip_add (eng:pl_engine) (x:plTerm) =
 (* Fresh-argument hand-over to the callee (interpreted or jitted): the
    context record of a call (allocated per call) carries in its field
    `fresh' the callee's id and a mask with bit j set iff argument j is a
-   FRESH SINGLETON variable of the caller (unbound, referenced by nothing but
-   this argument).  A clause reads it on entry (fresh_of), so a head variable
-   that is exactly argument j counts as fresh in its body (see
-   fresh_linear_args).  Copies of a context reset the field. *)
+   FRESH term: its variables occur in nothing but this argument, and once in
+   it (a fresh singleton variable of the caller, or a term of such ones).  A
+   clause reads it on entry (fresh_of), so a head variable that occurs once,
+   in argument j, counts as fresh in its body (see fresh_linear_args).  Copies of a context reset the field. *)
 
 (* Per predicate (module, name, arity): the argument positions whose fresh
    hand-over its clauses can use -- directly in an exempted unifying built-in,
@@ -10149,8 +10149,10 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
     | _ -> false in
   let seen = Array.make (max n_vars 0) false in
   for i = 0 to min n_head_vars n_vars - 1 do seen.(i) <- true done;
-  (* a head variable that is exactly argument j (and occurs once in the head)
-     is fresh iff the caller says so: required mask bit j *)
+  (* a head variable that occurs once in the head, in argument j, is fresh iff
+     the caller says so: required mask bit j.  (Its value is a part of that
+     argument, or a new variable.  "Fresh" does not mean unbound: a term whose
+     variables occur nowhere else, and once in it.) *)
   let req = Array.make (max n_vars 0) 0 in
   List.iter ~f:(fun (i,j) -> if i >= 0 && i < n_vars && j < 20 then begin
                                 seen.(i) <- false; req.(i) <- 1 lsl j end) head_fresh;
@@ -10193,10 +10195,10 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
          let count i = List.length (List.filter ~f:(fun j -> j = i) all) in
          let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
          let fa = ref [] in
-         Array.iteri ~f:(fun j x -> match (x:>plTerm) with
-                                    | `V id when j < 20 && fresh1 (unsafe__int_of_obj id) ->
-                                       fa := (j, req.(unsafe__int_of_obj id)) :: !fa
-                                    | _ -> ()) args;
+         Array.iteri ~f:(fun j vs -> match vs with
+                                     | Some (_::_ as vs) when j < 20 && List.for_all ~f:fresh1 vs ->
+                                        fa := (j, List.fold_left ~f:(fun r i -> r lor req.(i)) ~init:0 vs) :: !fa
+                                     | _ -> ()) per_arg;
          if !fa <> [] then calls := (c, (home_module csm (f,a), f, a, !fa)) :: !calls
        end;
        (* every variable of the goal counts as seen afterwards; an argument we
@@ -10230,8 +10232,8 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
   pre icode;
   (!table, !calls)
 
-(* head_fresh head: (variable index, argument position) for each head argument
-   that is a variable occurring exactly once in the head *)
+(* head_fresh head: (variable index, argument position) for each variable that
+   occurs exactly once in the head *)
 let head_fresh_args (head:is_callable) =
   let rec occ acc (t:plTerm) = match t with
     | `V id -> unsafe__int_of_obj id :: acc
@@ -10240,14 +10242,12 @@ let head_fresh_args (head:is_callable) =
     | `List(x,xs) -> List.fold_left ~f:occ ~init:(occ acc x) xs
     | `CompoundN(_,xs) -> Array.fold_left ~f:occ ~init:acc xs
     | _ -> acc in
-  let args = args_of_callable head in
-  let all = Array.fold_left ~f:(fun acc x -> occ acc (x:>plTerm)) ~init:[] args in
+  let per_arg = Array.map ~f:(fun x -> occ [] (x:>plTerm)) (args_of_callable head) in
+  let count = IntHashtbl.create 16 in
+  Array.iter ~f:(List.iter ~f:(fun i ->
+      IntHashtbl.replace count i (1 + match IntHashtbl.find_opt count i with Some n -> n | None -> 0))) per_arg;
   let res = ref [] in
-  Array.iteri ~f:(fun j x -> match (x:>plTerm) with
-                             | `V id -> let i = unsafe__int_of_obj id in
-                                        if List.length (List.filter ~f:(fun k -> k = i) all) = 1
-                                        then res := (i,j) :: !res
-                             | _ -> ()) args;
+  Array.iteri ~f:(fun j is -> List.iter ~f:(fun i -> if IntHashtbl.find count i = 1 then res := (i,j) :: !res) is) per_arg;
   !res
 
 let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
