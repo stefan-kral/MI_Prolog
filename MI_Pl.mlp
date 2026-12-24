@@ -6918,7 +6918,9 @@ let [@inline always] pl_unify ?(occ_chk = !plFlag__occurs_check) (x:plTerm) (y:p
      true
 
   | (((`AV v) as x,(#is_atomic as a)) | (#is_atomic as a,((`AV v) as x)))
-       when v.a_atts = [] -> pl_bind_AttVar_only_blocked alt.eng x a; true
+       (* unbound: x need not be dereferenced, and may be the same variable as
+          an argument unified before *)
+       when v.a_atts = [] && obj_is_int v.a_ptr -> pl_bind_AttVar_only_blocked alt.eng x a; true
 
   | (x,y) -> pl_unify_gen ~occ_chk ctx alt x y
 

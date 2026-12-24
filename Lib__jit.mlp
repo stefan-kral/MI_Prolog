@@ -420,12 +420,12 @@ module FactKeyTbl = Stdlib.Hashtbl.Make (struct
   type t = fact_key
   let equal = fact_key_equal
   let hash = function
-    | FK_atom s      -> Stdlib.Hashtbl.hash s
+    | FK_atom s      -> Stdlib.String.hash s
     | FK_int z       -> Z.hash z
     | FK_float f     -> Stdlib.Hashtbl.hash (if f = 0.0 then 0.0 else f)
     | FK_nil         -> 1
     | FK_cons        -> 2
-    | FK_fun (f, n)  -> Stdlib.Hashtbl.hash f + n
+    | FK_fun (f, n)  -> Stdlib.String.hash f + n
 end)
 
 type fact_table = { ft_rows : plTerm array array; ft_all : int array;
@@ -467,20 +467,6 @@ let fact_decided (dargs:plTerm array) : int =
     done; !m
   end
 
-(* the rows a call can match: the smallest bucket of its bound arguments *)
-let fact_candidates (t:fact_table) (dargs:plTerm array) : int array =
-  let best = ref t.ft_all and j = ref 0 and n = Stdlib.Array.length dargs in
-  while !j < n do
-    (match fact_key (Stdlib.Array.unsafe_get dargs !j) with
-     | None   -> ()
-     | Some k ->
-        let c = match FactKeyTbl.find_opt (fact_index t !j) k with
-          | Some c -> c | None -> no_rows in
-        if Stdlib.Array.length c < Stdlib.Array.length !best then best := c);
-    if !best == no_rows then j := n else incr j
-  done;
-  !best
-
 (* could the row match?  decides the arguments in the mask *)
 let fact_row_may_match (dargs:plTerm array) (decided:int) (row:plTerm array) : bool =
   let ok = ref true and j = ref 0 and m = ref decided in
@@ -511,6 +497,27 @@ let fact_sync_row (alt:pl_alt) (dargs:plTerm array) (decided:int) (row:plTerm ar
   done;
   !st
 
+(* the positions of dargs that are not decided, if all of them are plain
+   variables, no two the same; else fact_no_vars *)
+let fact_no_vars : int array = [| -1 |]
+let fact_plain_vars (dargs:plTerm array) (decided:int) : int array =
+  let n = Stdlib.Array.length dargs in
+  let rec distinct (v:plTerm) j =
+    j < 0 || (Stdlib.Array.unsafe_get dargs j != v && distinct v (j-1)) in
+  let rec count j k =
+    if j >= n then k
+    else if (decided lsr j) land 1 <> 0 then count (j+1) k
+    else match Stdlib.Array.unsafe_get dargs j with
+         | `V _ as v when distinct v (j-1) -> count (j+1) (k+1)
+         | _ -> -1 in
+  if n > 62 then fact_no_vars else
+  match count 0 0 with
+  | -1 -> fact_no_vars
+  | k  -> let a = Stdlib.Array.make k 0 and i = ref 0 in
+          for j = 0 to n-1 do
+            if (decided lsr j) land 1 = 0 then (a.(!i) <- j; incr i)
+          done; a
+
 (* dargs: the call's arguments, dereferenced (the generated code builds the
    array literal: no caml_modify) *)
 let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
@@ -518,12 +525,26 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
      interpreter): then every row is unified generically *)
   let generic = match alt.eng.e_pending_wakeups with [] -> false | _ -> true in
   let decided = fact_decided dargs in
-  let cands = fact_candidates t dargs in
+  (* the rows the call can match: the smallest bucket of its bound arguments *)
+  let best = ref t.ft_all and col = ref (-1) and j = ref 0 and n = Stdlib.Array.length dargs in
+  while !j < n do
+    (match fact_key (Stdlib.Array.unsafe_get dargs !j) with
+     | None   -> ()
+     | Some k ->
+        let c = match FactKeyTbl.find (fact_index t !j) k with
+          | c -> c | exception Stdlib.Not_found -> no_rows in
+        if Stdlib.Array.length c < Stdlib.Array.length !best then (best := c; col := !j));
+    if !best == no_rows then j := n else incr j
+  done;
+  let cands = !best in
   let m = Stdlib.Array.length cands in
+  if m = 0 then plFail alt else
   let rows = t.ft_rows in
+  (* to test on each row: not the argument of the bucket, its key is all *)
+  let test = if !col >= 0 && !col <= 62 then decided land lnot (1 lsl !col) else decided in
   let rec next p =
     if p >= m then -1
-    else if fact_row_may_match dargs decided (Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p))
+    else if test = 0 || fact_row_may_match dargs test (Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p))
     then p else next (p + 1) in
   let rec try_row p alt =
     let q = next (p + 1) in
@@ -535,7 +556,49 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
       | Fail -> plFail alt
       | Slow -> fact_unify_row dargs row cc alt in       (* redone idempotently *)
   let p = next 0 in
-  if p < 0 then plFail alt else try_row p alt
+  if p < 0 then plFail alt
+  else if generic || m = 1 then try_row p alt
+  else match fact_plain_vars dargs decided with
+  | vars when vars == fact_no_vars -> try_row p alt
+  | vars ->
+     (* several rows, only distinct plain variables to bind: the same ones for
+        each row, so the same trail entries on top of the same trail (base).
+        They are made once, for all rows but the last. *)
+     let eng = alt.eng in
+     let n = Stdlib.Array.length vars in
+     let base = eng.e_tr_top in
+     let rec entries i tr =
+       if i >= n then tr
+       else match Stdlib.Array.unsafe_get dargs (Stdlib.Array.unsafe_get vars i) with
+            | `V id as v -> entries (i+1) (TVar(Obj.repr v, unsafe__int_of_obj id, tr))
+            | _          -> assert false in
+     let bound = entries 0 base in
+     let rec bind_row p alt =
+       let q = next (p + 1) in
+       let row = Stdlib.Array.unsafe_get rows (Stdlib.Array.unsafe_get cands p) in
+       if q < 0 || alt.eng.e_tr_top != base
+       then (if q < 0 then bind_last row alt else try_row p alt)
+       else begin
+         let alt = plPushAlt (fun alt -> bind_row q alt) alt in
+         eng.e_tr_n <- eng.e_tr_n + n;
+         set_tr_top eng bound;
+         for i = 0 to n-1 do
+           let j = Stdlib.Array.unsafe_get vars i in
+           match Stdlib.Array.unsafe_get dargs j with
+           | `V _ as v -> pl_link_PlainVar v (Stdlib.Array.unsafe_get row j)
+           | _         -> ()
+         done;
+         cc alt
+       end
+     and bind_last row alt =
+       for i = 0 to n-1 do
+         let j = Stdlib.Array.unsafe_get vars i in
+         match Stdlib.Array.unsafe_get dargs j with
+         | `V _ as v -> bind_plain alt v (Stdlib.Array.unsafe_get row j)
+         | _         -> ()
+       done;
+       cc alt in
+     bind_row p alt
 
 (* -------------------- clause index on further arguments ------------------- *)
 (* A predicate with many clauses, called with its first argument unbound:
