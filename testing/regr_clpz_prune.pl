@@ -1,9 +1,10 @@
 % -*- prolog -*-
-% tuples_prune/4 and element_prune/4 (library(xclpz)) versus a plain Prolog
+% tuples_prune/4, element_prune/4 and serial_prune/3 (library(xclpz)) versus a plain Prolog
 % version, on pseudo-random cases: domains within 62 consecutive integers
 % (bit masks in the native code) and wider ones, negative, big and beyond
 % max_int, infinite, integers instead of domains.  (Whole constraints:
-% clpz_tuples_diff.pl, clpz_element_diff.pl, clpz_gcc_diff.pl.)
+% clpz_tuples_diff.pl, clpz_element_diff.pl, clpz_gcc_diff.pl,
+% clpz_serialized_diff.pl.)
 
 :- use_module(library(clpz)).
 :- use_module(library(lists)).
@@ -66,6 +67,49 @@ rcp_element(ND, Is, VD, R) :-
        R = NKs-NVs
     ).
 
+% serial_prune(Ss, Ds, R): the pairwise rules until nothing changes
+rcp_serial(Ss, Ds, R) :-
+    ( rcp_overlap(Ss, Ds) -> R = fail ; rcp_fix(Ss, Ds, Rs) -> R = Rs ; R = fail ).
+rcp_overlap(Ss, Ds) :-
+    nth0(I, Ss, S), integer(S), nth0(J, Ss, T), I < J, integer(T),
+    nth0(I, Ds, D), nth0(J, Ds, E), S + D > T, T + E > S.
+rcp_fix(Ss, Ds, Rs) :-
+    (  nth0(I, Ss, S), S = [_|_], nth0(I, Ds, D), nth0(J, Ss, T), J =\= I, nth0(J, Ds, E),
+       rcp_rule(S, D, T, E, S1), S1 \== S
+    -> S1 = [_|_], rcp_repl(I, Ss, S1, Ss1), rcp_fix(Ss1, Ds, Rs)
+    ;  Rs = Ss
+    ).
+rcp_bounds(T, T, T) :- integer(T), !.
+rcp_bounds([L-U|Is], L, H) :- rcp_last(Is, U, H).
+rcp_last([], U, U).
+rcp_last([_-U|Is], _, H) :- rcp_last(Is, U, H).
+rcp_rule(S, D, T, E, S1) :-
+    rcp_bounds(S, L, H), rcp_bounds(T, LT, HT), integer(LT), integer(HT),
+    (  integer(L), L + D > HT, B is LT + E, rcp_ge(S, B, S1)
+    ;  integer(H), LT + E > H, B is HT - D, rcp_le(S, B, S1)
+    ).
+rcp_ge([], _, []).
+rcp_ge([L-U|Is], B, Js) :-
+    (  integer(U), U < B -> rcp_ge(Is, B, Js)
+    ;  L \== inf, L >= B -> Js = [L-U|Is]
+    ;  Js = [B-U|Is]
+    ).
+rcp_le([], _, []).
+rcp_le([L-U|Is], B, Js) :-
+    (  integer(L), L > B -> Js = []
+    ;  integer(U), U =< B -> Js = [L-U|Js1], rcp_le(Is, B, Js1)
+    ;  Js = [L-B]
+    ).
+rcp_repl(0, [_|Xs], Y, [Y|Xs]) :- !.
+rcp_repl(I, [X|Xs], Y, [X|Ys]) :- I1 is I - 1, rcp_repl(I1, Xs, Y, Ys).
+
+rcp_case(serial, Case, R1, R2) :-
+    rcp_par(p(Sc,O0,M0)), M is M0 + 8,
+    rcp_r(6, W), nth0(W, [1152921504606846970,-1152921504606846980,0,50,O0,O0], Off),
+    rcp_r(6, N0), N is N0 + 1, rcp_l(N, rcp_dom(p(Sc,Off,M)), Ss), rcp_l(N, rcp_dur(Sc), Ds),
+    Case = c(Ss, Ds),
+    ( clpz:serial_prune(Ss, Ds, R1) -> true ; R1 = fail ),
+    rcp_serial(Ss, Ds, R2).
 rcp_case(tuples, Case, R1, R2) :-
     rcp_par(P), rcp_r(4, A0), A is A0 + 1, rcp_r(15, K0), K is K0 + 1,
     rcp_l(A, rcp_dom(P), Ds), rcp_l(K, rcp_row(A, P), Rows),
@@ -80,6 +124,7 @@ rcp_case(element, Case, R1, R2) :-
     Case = c(ND, Is, VD),
     ( clpz:element_prune(ND, Is, VD, R1) -> true ; R1 = fail ),
     rcp_element(ND, Is, VD, R2).
+rcp_dur(Sc, D) :- rcp_r(6, X), D is X * Sc.
 rcp_row(A, P, Row) :- rcp_l(A, rcp_val(P), Row).
 
 :- dynamic(rcp_n/2).
@@ -95,5 +140,5 @@ rcp_run(T, N) :-
     ;  true
     ).
 
-:- rcp_run(tuples, 1500), rcp_run(element, 1500),
-   rcp_n(diff, 0), rcp_n(ok, A), A > 800, rcp_n(fail, B), B > 300.
+:- rcp_run(tuples, 1500), rcp_run(element, 1500), rcp_run(serial, 1500),
+   rcp_n(diff, 0), rcp_n(ok, A), A > 1500, rcp_n(fail, B), B > 300.

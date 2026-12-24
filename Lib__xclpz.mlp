@@ -1989,45 +1989,99 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
                                           | `Int _ as i -> [(i, i)]
                                           | d -> dom_ivs ~me d) items in
     let dom = Stdlib.Array.copy dom0 in
-    let est i = match dom.(i) with (`Int z, _) :: _ -> Some z | _ -> None in
-    let lst i = let rec go = function [(_, `Int z)] -> Some z | [_] -> None | _ :: r -> go r | [] -> None in go dom.(i) in
-    (* two fixed tasks must not overlap *)
-    for i = 0 to n - 1 do for j = i + 1 to n - 1 do
-      if fixed.(i) && fixed.(j) then
-        match est i, est j with
-        | Some si, Some sj ->
-           if not (Z.leq (Z.add si dur.(i)) sj || Z.leq (Z.add sj dur.(j)) si) then raise Dom_fail
-        | _ -> ()
-    done done;
-    let changed = ref true in
-    while !changed do
-      changed := false;
+    (* The bounds are kept in arrays: a pair of tasks costs a few
+       comparisons, a domain is only touched when a bound moves.  As ints,
+       if all numbers are below 2^60 (no overflow; min_int, max_int: no
+       integer bound); else as Z.t. *)
+    let rec last = function [(_, u)] -> u | _ :: r -> last r | [] -> raise Dom_fail in
+    let first = function (l, _) :: _ -> l | [] -> raise Dom_fail in
+    let lim = 1 lsl 60 in
+    let small z = Z.fits_int z && (let k = Z.to_int z in k < lim && k > - lim) in
+    let small_bound (b : plTerm) = match b with `Int z -> small z | _ -> true in
+    if Stdlib.Array.for_all small dur
+       && Stdlib.Array.for_all (fun d -> small_bound (first d) && small_bound (last d)) dom
+    then begin
+      let none_e = min_int and none_l = max_int in
+      let est_of d = match first d with `Int z -> Z.to_int z | _ -> none_e
+      and lst_of d = match last d with `Int z -> Z.to_int z | _ -> none_l in
+      let est = Stdlib.Array.map est_of dom and lst = Stdlib.Array.map lst_of dom
+      and dur = Stdlib.Array.map Z.to_int dur in
+      (* two fixed tasks must not overlap *)
       for i = 0 to n - 1 do
-        if not fixed.(i) then
-          for j = 0 to n - 1 do
-            if j <> i then begin
-              (* lower bound of I *)
-              (match est i, lst j, est j with
-               | Some ei, Some lj, Some ej when Z.gt (Z.add ei dur.(i)) lj ->
-                  let d = ivs_intersection dom.(i) [(`Int (Z.add ej dur.(j)), `Atom "sup")] in
-                  if d = [] then raise Dom_fail;
-                  if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
-               | _ -> ());
-              (* upper bound of I *)
-              (match lst i, est j, lst j with
-               | Some li, Some ej, Some lj when Z.gt (Z.add ej dur.(j)) li ->
-                  let d = ivs_intersection dom.(i) [(`Atom "inf", `Int (Z.sub lj dur.(i)))] in
-                  if d = [] then raise Dom_fail;
-                  if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
-               | _ -> ())
-            end
+        if fixed.(i) then
+          for j = i + 1 to n - 1 do
+            if fixed.(j) && est.(i) + dur.(i) > est.(j) && est.(j) + dur.(j) > est.(i) then raise Dom_fail
           done
+      done;
+      let int k : plTerm = `Int (Z.of_int k) in
+      let cut i l u =
+        let d = ivs_intersection dom.(i) [(l, u)] in
+        if d = [] then raise Dom_fail;
+        dom.(i) <- d; est.(i) <- est_of d; lst.(i) <- lst_of d in
+      let changed = ref true in
+      while !changed do
+        changed := false;
+        for i = 0 to n - 1 do
+          if not fixed.(i) then begin
+            let di = dur.(i) in
+            for j = 0 to n - 1 do
+              if j <> i then begin
+                let ej = est.(j) and lj = lst.(j) in
+                if ej <> none_e && lj <> none_l then begin
+                  (* lower bound of I *)
+                  let ei = est.(i) in
+                  if ei <> none_e && ei + di > lj && ej + dur.(j) > ei then begin
+                    cut i (int (ej + dur.(j))) (`Atom "sup"); changed := true
+                  end;
+                  (* upper bound of I *)
+                  let li = lst.(i) in
+                  if li <> none_l && ej + dur.(j) > li && lj - di < li then begin
+                    cut i (`Atom "inf") (int (lj - di)); changed := true
+                  end
+                end
+              end
+            done
+          end
+        done
       done
-    done;
+    end else begin
+      let est i = match dom.(i) with (`Int z, _) :: _ -> Some z | _ -> None in
+      let lst i = match last dom.(i) with `Int z -> Some z | _ -> None in
+      for i = 0 to n - 1 do for j = i + 1 to n - 1 do
+        if fixed.(i) && fixed.(j) then
+          match est i, est j with
+          | Some si, Some sj ->
+             if not (Z.leq (Z.add si dur.(i)) sj || Z.leq (Z.add sj dur.(j)) si) then raise Dom_fail
+          | _ -> ()
+      done done;
+      let changed = ref true in
+      while !changed do
+        changed := false;
+        for i = 0 to n - 1 do
+          if not fixed.(i) then
+            for j = 0 to n - 1 do
+              if j <> i then begin
+                (match est i, lst j, est j with
+                 | Some ei, Some lj, Some ej when Z.gt (Z.add ei dur.(i)) lj ->
+                    let d = ivs_intersection dom.(i) [(`Int (Z.add ej dur.(j)), `Atom "sup")] in
+                    if d = [] then raise Dom_fail;
+                    if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
+                 | _ -> ());
+                (match lst i, est j, lst j with
+                 | Some li, Some ej, Some lj when Z.gt (Z.add ej dur.(j)) li ->
+                    let d = ivs_intersection dom.(i) [(`Atom "inf", `Int (Z.sub lj dur.(i)))] in
+                    if d = [] then raise Dom_fail;
+                    if not (ivs_equal d dom.(i)) then (dom.(i) <- d; changed := true)
+                 | _ -> ())
+              end
+            done
+        done
+      done
+    end;
     ls_list (Stdlib.Array.to_list (Stdlib.Array.mapi (fun i t ->
         match pl_deref t with
         | `Int _ as v -> v
-        | d -> dom_result1 d dom0.(i) dom.(i)) items));;
+        | d -> if dom.(i) == dom0.(i) then d else dom_result1 d dom0.(i) dom.(i)) items));;
 
   SemidetPred_3(serial_prune,ss,ds,r)
     let x = dom_try (fun () -> serial_prune ~me ss ds) in
@@ -2535,6 +2589,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
              | Some _ ->
                 let (tdom, tps) = (try pp_dom_ps t with Pp_fallback -> (plTerm_NULL, plTerm_NULL)) in
                 if tdom == plTerm_NULL then rest pp_none ts ds else
+                if pl_deref d == tdom then go ts' ds' else        (* unchanged *)
                 let tdom1 = fn__domains_intersection_3_iio ~me tdom d ctx alt in
                 if tdom1 == plTerm_NULL then `Fail
                 else if plIdenticalTo tdom1 tdom then go ts' ds'
