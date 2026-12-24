@@ -2076,6 +2076,37 @@ let make_fresh_environment ~n_head_vars ~n_body_vars =
   | _ -> fun (eng:pl_engine) -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar eng in
                    Array.init (n_head_vars+n_body_vars) ~f;;
 
+(* the same with one more slot at the end, for the entry mask m (an int; see
+   entry_mask in aux_compile_body) *)
+let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
+  match (n_head_vars,n_body_vars) with
+  | (0,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (0,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (0,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (0,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (1,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (1,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (1,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (1,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (2,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (2,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (2,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (2,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (3,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (3,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (3,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (3,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (4,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (4,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (4,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (4,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | _ -> let n = n_head_vars + n_body_vars in
+         fun (eng:pl_engine) (m:int) ->
+           let f i = if i < n_head_vars then plTerm_NULL
+                     else if i = n then (Obj.magic m : plTerm)
+                     else plFreshVar eng in
+           Array.init (n+1) ~f;;
+
 (* ALLOCATE VARIABLES ENDS *)
 
 (* SEC term construction *)
@@ -10118,10 +10149,16 @@ let compile_copyterm =
   loop;;
 
 
+(* marks a variable of a head whose unification needs no occurs check
+   (compared by identity: no functor of a program is this string) *)
+let no_occ_mark : string = Bytes.to_string (Bytes.of_string "no occurs check")
+
 let compile_unify_head_arg =
   let rec loop = function
     | `V(id) ->
        fun arg env cc alt -> alt |> plUnify arg (ARRAY_GET(env,unsafe__int_of_obj id)) cc
+    | `Compound1(f,`V(id)) when f == no_occ_mark ->
+       fun arg env cc alt -> alt |> plUnify_no_occ_chk arg (ARRAY_GET(env,unsafe__int_of_obj id)) cc
     | `AV(id) ->
        (* attributed variables do not actually appear in clause heads;
           we use `AV(i) to indicate the 1st occurrence of `V(i) in head *)
@@ -10166,19 +10203,52 @@ let compile_unify_head_arg =
     | #is_mutable -> INVALID_ARG in
   fun term -> loop term;;
 
-let plCopyHead_and_mark_first_varUses_with_AttVars first =
-  let rec loop = function
-    | `V id as term -> let  i = unsafe__int_of_obj id in
-                       if   not ARRAY_GET(first,i)
-                       then term
-                       else begin ARRAY_SET(first,i,false);
-                                  `AV (Obj.magic id)
-                            end
+(* Occurs checks in head unification.  Only a repeated variable can need one.
+   None is needed when a part of argument j is unified, if the caller hands j
+   over as fresh (bit j of the mask: its variables occur nowhere else, and
+   once in it; see fresh_linear_args) -- the rest of the head is disjoint from
+   it (Apt & Pellegrini: NSTO).  Likewise at the second occurrence of a
+   variable that occurred first in such an argument: up to there its value is
+   a part of that argument.  At the third it may be anything.  The bits that
+   make a difference in this way, for the head's arguments (also for the JIT): *)
+let head_fresh_bits (head:plTerm array) : int =
+  let occ = Hashtbl.create 8 and bits = ref 0 in
+  let set i = if i < 20 then bits := !bits lor (1 lsl i) in
+  Array.iteri head ~f:(fun i a ->
+      let rec walk t = match pl_deref t with
+        | #is_var as v      -> let v = get_var_id v in
+                               (match Hashtbl.find_opt occ v with
+                                | None       -> Hashtbl.replace occ v (i,1)
+                                | Some (k,n) -> set i; if n = 1 then set k;
+                                                Hashtbl.replace occ v (k,n+1))
+        | #is_CONS as c     -> walk (head_of_CONS c); walk (tail_of_CONS c)
+        | #is_compound as c -> Array.iter ~f:walk (args_of_callable (c :> is_callable))
+        | _                 -> () in
+      walk a);
+  !bits
+
+(* the head for compile_unify_head_arg: the first use of variable i becomes
+   `AV i; a later one that needs no occurs check, given the arguments of mask
+   as fresh, `Compound1(no_occ_mark, `V i) *)
+let plCopyHead_and_mark_varUses ~n_head_vars ~mask (head:is_callable) : is_callable =
+  let first = Array.make n_head_vars (-1) and uses = Array.make n_head_vars 0 in
+  let bit j = if j < 20 then 1 lsl j else 0 in
+  (* (Array.map goes from left to right, as the unification does) *)
+  let rec loop j = function
+    | `V id as term ->
+       let i = unsafe__int_of_obj id in
+       let n = ARRAY_GET(uses,i) in
+       ARRAY_SET(uses,i,n+1);
+       if n = 0 then begin ARRAY_SET(first,i,j); `AV (Obj.magic id) end
+       else if mask land (bit j lor (if n = 1 then bit ARRAY_GET(first,i) else 0)) <> 0
+       then `Compound1(no_occ_mark, term)
+       else term
     | #is_number as n -> n
     | #is_AttVar | #is_mutable -> INVALID_ARG
     | #is_callable as c -> let (f,args) = functor_and_args_of_callable c in
-                           pl_callable f (Array.map ~f:loop args) in
-  fun term -> loop term;;
+                           pl_callable f (Array.map ~f:(loop j) args) in
+  let (f,args) = functor_and_args_of_callable head in
+  pl_callable f (Array.mapi ~f:loop args)
 
 let call_args_to_string args =
   let buf = Buffer.create 11 in
@@ -10359,7 +10429,10 @@ let head_fresh_args (head:is_callable) =
   Array.iteri ~f:(fun j is -> List.iter ~f:(fun i -> if IntHashtbl.find count i = 1 then res := (i,j) :: !res) is) per_arg;
   !res
 
-let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
+(* unify_head_args mask: the head unification if the caller hands over the
+   arguments of mask as fresh; head_bits: those that make a difference *)
+let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
+                     ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
                      ?make_env_mask ~pred_ind ~sm icode f a =
   let missing = ref [] in
   (* occurs-check exemptions for unifying built-ins, fresh-argument hand-over
@@ -10378,7 +10451,7 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
         let u = !(fresh_use_ref csm.name g b) in
         List.fold_left ~f:(fun acc (j,r) -> if r <> 0 && u land (1 lsl j) <> 0 then acc lor r else acc)
           ~init:acc fa) ~init:direct call_table in
-  (if use_bits <> 0 then let r = fresh_use_ref sm.name f a in r := !r lor use_bits);
+  (if use_bits lor head_bits <> 0 then let r = fresh_use_ref sm.name f a in r := !r lor use_bits lor head_bits);
   let needs_mask = make_env_mask <> None && use_bits <> 0 in
   (* the entry mask lives in the extra environment slot n_vars, present only
      when a non-zero mask came in *)
@@ -10398,24 +10471,50 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
          match f_semidet args ctx alt with
          | r -> alt.eng.e_occ_skip_n <- 0; r
          | exception e -> alt.eng.e_occ_skip_n <- 0; raise e) in
-  (* the mask to hand over for a call goal c *)
+  (* the field `fresh' of the context for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
-  let call_mask c : (int ref * (plTerm array -> int)) option =
+  let call_mask c : (plTerm array -> int) option =
     match List.find_opt ~f:(fun (c',_) -> c' == c) call_table with
     | None -> None
     | Some (_,(csm,g,b,fa)) ->
        let use = fresh_use_ref csm.name g b in
-       Some (use, fun env -> let u = !use land fresh_bits in
-                        if u = 0 then 0 else
-                        let m = entry_mask env in
-                        List.fold_left ~f:(fun acc (j,r) ->
-                            if r land m = r then acc lor (1 lsl j) else acc)
-                          ~init:0 fa land u) in
+       (* the bits always set; those passed on in place (recursion: mostly
+          all); the others, one by one *)
+       let sum p = List.fold_left ~f:(fun acc (j,r) -> if p j r then acc lor (1 lsl j) else acc) ~init:0 fa in
+       let const = sum (fun _ r -> r = 0) and in_place = sum (fun j r -> r = 1 lsl j) in
+       let others = List.filter ~f:(fun (j,r) -> r <> 0 && r <> 1 lsl j) fa in
+       let rec add acc m = function
+         | [] -> acc
+         | (j,r) :: l -> add (if r land m = r then acc lor (1 lsl j) else acc) m l in
+       (* (the entry mask is the whole field `fresh', the tag included: a
+          recursion passes it on as it is) *)
+       let keep = lnot fresh_bits lor in_place in
+       Some (if in_place = 0 && others = [] then (fun _ -> fresh_tag use (const land !use land fresh_bits))
+             else if others = [] && const = 0 && use == my_use then (fun env -> entry_mask env land keep)
+             else if others = [] then (fun env -> fresh_tag use ((const lor (entry_mask env land in_place)) land !use land fresh_bits))
+             else (fun env -> let u = !use land fresh_bits in
+                              if u = 0 then 0 else
+                              let m = entry_mask env in
+                              fresh_tag use (add (const lor (m land in_place)) m others land u))) in
+  (* the version of the head unification for an entry mask m, each compiled
+     when it is first needed (mostly one or two) *)
+  let unify_head_checked = unify_head_args 0 in
+  let unify_head_fresh : (int * _) list ref = ref [] in
+  let new_unify_head m = let u = unify_head_args m in
+                         unify_head_fresh := (m,u) :: !unify_head_fresh; u in
+  let rec find_unify_head (m:int) = function
+    | (m',u) :: l -> if m = m' then u else find_unify_head m l
+    | []          -> new_unify_head m in
+  let unify_head m =
+    let m = m land head_bits in
+    if m = 0 then unify_head_checked else find_unify_head m !unify_head_fresh in
   let clause =
     match icode with
+    | I_True when head_bits <> 0 ->
+       (fun args ctx cc alt -> alt |> unify_head (fresh_of ctx my_use) args (make_env alt.eng) cc)
     | I_True -> if   n_vars < 0
-                then (fun args ctx cc alt -> alt |> unify_head_args args [||]          cc)
-                else (fun args ctx cc alt -> alt |> unify_head_args args (make_env alt.eng) cc)
+                then (fun args ctx cc alt -> alt |> unify_head_checked args [||]          cc)
+                else (fun args ctx cc alt -> alt |> unify_head_checked args (make_env alt.eng) cc)
     | _ ->
        (* semidet and det predicates (a det one is a semidet one that always
           succeeds) run without a frame of their own *)
@@ -10629,13 +10728,13 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
                                        depth         = (ctx:pl_context).depth + 1; fresh = 0 } in (* execute body in the right module *)
                            if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc
-                          | Some (use, mask_of) ->
+                          | Some fresh_field ->
                          fun env ctx cc alt ->
                            let args     = make_body_args env in
                            let ctx = { cut_parent    = alt;
                                        source_module = sm;
                                        depth         = (ctx:pl_context).depth + 1;
-                                       fresh         = fresh_tag use (mask_of env) } in
+                                       fresh         = fresh_field env } in
                            if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                            alt |> !f_nondet args ctx cc))
              | _ ->
@@ -10657,18 +10756,17 @@ let aux_compile_body ~unify_head_args ~make_env ~n_vars ?(n_head_vars = max_int)
      let body_compiled = loop ~tail:true icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)
-       let m = if needs_mask then fresh_of ctx my_use else 0 in
+       let m = if needs_mask || head_bits <> 0 then fresh_of ctx my_use else 0 in
+       let ctx0 = ctx in
        let ctx = { ctx with fresh = 0; source_module = sm } in       (* execute body in the right module *)
-       let env = if   m <> 0
-                 then begin let env = (match make_env_mask with Some mk -> mk alt.eng | None -> make_env alt.eng) in
-                            ARRAY_SET(env, n_vars, (Obj.magic m : plTerm));
-                            env end
+       let env = if   needs_mask && m <> 0
+                 then (match make_env_mask with Some mk -> mk alt.eng ctx0.fresh | None -> assert false)
                  else make_env alt.eng in
        (* wakeup point after head unification, before the body -- so a head that
           binds an attvar (head more instantiated than the call) wakes before the
           first body goal / a leading cut.  Folded into the head continuation that
           is allocated anyway, so the common (empty-queue) path adds no allocation. *)
-       alt |> unify_head_args args env
+       alt |> unify_head m args env
                 (fun alt -> match alt.eng.e_pending_wakeups with
                             | [] -> body_compiled env ctx cc alt
                             | _  -> alt |> flush_wakeups (fun alt -> body_compiled env ctx cc alt))) in
@@ -10754,15 +10852,15 @@ let clause_compile_lock = Mutex.create ()
    returns the rest (again after a change of the predicates called). *)
 let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
   let (f,a) = functor_and_arity_of_callable head_zb in
-  let head = plCopyHead_and_mark_first_varUses_with_AttVars (Array.make n_head_vars true) (head_zb :> plTerm)
-             |> pl_get_callable ~me:k__call_1 in
   let n_body_vars = n_vars - n_head_vars in
-  let unify_head_args = unify_head_args (args_of_callable head)   in
+  let unify_head_args mask =
+    unify_head_args (args_of_callable (plCopyHead_and_mark_varUses ~n_head_vars ~mask head_zb)) in
+  let head_bits = head_fresh_bits (args_of_callable head_zb) in
   let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
-  let make_env_mask = make_fresh_environment ~n_head_vars ~n_body_vars:(n_body_vars+1) in
+  let make_env_mask = make_fresh_environment_mask ~n_head_vars ~n_body_vars in
   let head_fresh = head_fresh_args head_zb in
   let pred_ind = plPredicateIndicator_of_string f a in
-  fun () -> aux_compile_body ~unify_head_args ~make_env ~n_vars ~n_head_vars ~head_fresh
+  fun () -> aux_compile_body ~unify_head_args ~head_bits ~make_env ~n_vars ~n_head_vars ~head_fresh
               ~make_env_mask ~pred_ind ~sm icode f a
 
 (* the clause record; shown: head and body as clause/2 shows them;

@@ -2702,27 +2702,6 @@ let rec icode_has_mutable = function
      icode_has_mutable x || icode_has_mutable y || icode_has_mutable z
   | I_True | I_False | I_Cut -> false
 
-(* the head arguments whose fast path can use a fresh hand-over (see
-   head_fresh): a compound or a variable that shares variables with an
-   earlier argument -- the var branch then binds the caller's argument to a
-   term built from old values (an occurs check, unless handed over fresh) *)
-let head_fresh_bits (head:plTerm array) : int =
-  let occ = Stdlib.Hashtbl.create 8 in
-  let bits = ref 0 in
-  let set i = if i < 20 then bits := !bits lor (1 lsl i) in
-  Stdlib.Array.iteri (fun i a ->
-      let rec walk t = match pl_deref t with
-        | #is_var as v      -> let v = vid (v :> plTerm) in
-                               (match Stdlib.Hashtbl.find_opt occ v with
-                                | None        -> Stdlib.Hashtbl.replace occ v (i,1)
-                                | Some (k,n)  -> set i; if n = 1 then set k;
-                                                 Stdlib.Hashtbl.replace occ v (k,n+1))
-        | #is_CONS as c     -> walk (head_of_CONS c); walk (tail_of_CONS c)
-        | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable))
-        | _                 -> () in
-      walk a) head;
-  !bits
-
 let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   if Stdlib.Array.exists term_has_mutable head || icode_has_mutable icode
   then reject "a clause contains a mutable term (asserted)";
