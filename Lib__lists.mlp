@@ -411,40 +411,6 @@ module Lib__lists : sig
      choicepoint at all.  Same solutions in the same order.  Unification is
      the semidet pl_unify; goals it woke run before the continuation.  An
      unbound tail: the old loop (aux__member_2) extends it. *)
-  (* q_fail: x and e do not unify, and pl_unify x e would neither raise an
-     occurs_check error nor call an attribute hook before it finds out.
-     q_ok: they (these subterms) unify or fail, without either.  q_stop: not
-     looked at further.  Arguments from left to right, as pl_unify does; a
-     plain variable is passed over if the other side is atomic or a variable
-     (it cannot become part of a cyclic term by that). *)
-  let q_fail = 0      (* q_ok = 1, q_stop = 2 *)
-  let rec quick_unify depth (x:plTerm) (e:plTerm) : int =
-    match pl_deref x, pl_deref e with
-    | `Atom s, `Atom t                                 -> if s == t || String.equal s t then 1 else 0
-    | `Int a , `Int b                                  -> if Z.equal a b then 1 else 0
-    | `V _, (`V _ | `Atom _ | `Int _ | `Nil _)
-      | (`Atom _ | `Int _ | `Nil _), `V _              -> 1
-    | `Nil _, `Nil _                                   -> 1
-    | (`Atom _ | `Int _ | `Nil _), (`Atom _ | `Int _ | `Nil _) -> 0
-    | (`Atom _ | `Int _ | `Nil _), #is_compound
-      | #is_compound, (`Atom _ | `Int _ | `Nil _)      -> 0
-    | `Compound1(f,x), `Compound1(g,y)                 -> if not (f == g || String.equal f g) then 0
-                                                          else if depth = 0 then 2 else quick_unify (depth-1) x y
-    | `Compound2(f,x1,x2), `Compound2(g,y1,y2)         -> if not (f == g || String.equal f g) then 0
-                                                          else if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
-    | `Pair(x1,x2), `Pair(y1,y2)                       -> if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
-    | `CompoundN(f,xs), `CompoundN(g,ys)               ->
-       if Array.length xs <> Array.length ys || not (f == g || String.equal f g) then 0
-       else if depth = 0 then 2 else quick_unifyN (depth-1) xs ys 0
-    | (#is_Compound1 | #is_Compound2 | #is_CompoundN), (#is_Compound1 | #is_Compound2 | #is_CompoundN) -> 0
-    | _                                                -> 2
-  and quick_unify2 depth x1 x2 y1 y2 =
-    let r = quick_unify depth x1 y1 in
-    if r = 1 then quick_unify depth x2 y2 else r
-  and quick_unifyN depth (xs:plTerm array) (ys:plTerm array) i =
-    if i >= Array.length xs then 1
-    else let r = quick_unify depth (Array.unsafe_get xs i) (Array.unsafe_get ys i) in
-         if r = 1 then quick_unifyN depth xs ys (i+1) else r
   (* how deep to look at the elements for x: not into their arguments if x's
      own are all variables (no element with x's functor is ruled out) *)
   let probe_depth (x:plTerm) =
@@ -454,42 +420,48 @@ module Lib__lists : sig
     | `Compound2(_,a,b) | `Pair(a,b)   -> if nv a || nv b then 2 else 0
     | `CompoundN(_,xs)                 -> if Array.exists ~f:nv xs then 2 else 0
     | _                                -> 0
-  let [@inline always] cannot_unify d (x:plTerm) (e:plTerm) = match x with
-    | #is_var -> false
-    | _       -> quick_unify d x e = q_fail
+  let [@inline always] quick d (x:plTerm) (e:plTerm) = match x with
+    | #is_var -> 2
+    | _       -> quick_unify d x e
 
+  (* a candidate: what quick_unify said (1 or 2), the element, the rest *)
   type member_cand = M_end
-                   | M_open of plTerm                      (* an unbound tail *)
-                   | M_cand of plTerm * plTerm             (* element, rest *)
-                   | M_cand_ml of plTerm * plTerm list     (* element, rest of a `List *)
+                   | M_open of plTerm                          (* an unbound tail *)
+                   | M_cand of int * plTerm * plTerm
+                   | M_cand_ml of int * plTerm * plTerm list   (* the rest of a `List *)
 
   let rec next_cand_ml d x = function
     | [] -> M_end
-    | e::es -> if cannot_unify d x e then next_cand_ml d x es else M_cand_ml(e, es)
+    | e::es -> let r = quick d x e in
+               if r = q_fail then next_cand_ml d x es else M_cand_ml(r, e, es)
 
   let rec next_cand d x t =
     match pl_deref t with
-    | `List(e,es)   -> if cannot_unify d x e then next_cand_ml d x es else M_cand_ml(e, es)
+    | `List(e,es)   -> let r = quick d x e in
+                       if r = q_fail then next_cand_ml d x es else M_cand_ml(r, e, es)
     | #is_CONS as c -> let (e,es) = args_of_CONS c in
-                       if cannot_unify d x e then next_cand d x es else M_cand(e, es)
+                       let r = quick d x e in
+                       if r = q_fail then next_cand d x es else M_cand(r, e, es)
     | #is_var       -> M_open t
     | _             -> M_end
 
   let [@inline always] cand_after d x = function
-    | M_cand(_,rest)    -> next_cand d x rest
-    | M_cand_ml(_,rest) -> next_cand_ml d x rest
-    | M_end | M_open _  -> M_end
+    | M_cand(_,_,rest)    -> next_cand d x rest
+    | M_cand_ml(_,_,rest) -> next_cand_ml d x rest
+    | M_end | M_open _    -> M_end
 
   let rec member_from d x cand ctx cc alt =
     match cand with
     | M_end    -> alt |> plFail
     | M_open t -> alt |> aux__member_2 x t cc
-    | M_cand(e,_) | M_cand_ml(e,_) ->
+    | M_cand(r,e,_) | M_cand_ml(r,e,_) ->
        let after = cand_after d x cand in
        let alt = match after with
          | M_end -> alt
          | _     -> alt |> plPushAlt (fun alt -> alt |> member_from d x after ctx cc) in
-       if   pl_unify x e ctx alt
+       if   r = 1
+       then (if flat_unify alt.eng x e then alt |> cc else alt |> plFail)
+       else if pl_unify x e ctx alt
        then (match alt.eng.e_pending_wakeups with [] -> alt |> cc | _ -> alt |> flush_wakeups cc)
        else alt |> plFail
 
@@ -500,7 +472,7 @@ module Lib__lists : sig
     match cand with
     | M_end    -> alt |> plFail
     | M_open t -> alt |> aux__member_2 x t (fun _ -> cc alt)
-    | M_cand(e,_) | M_cand_ml(e,_) ->
+    | M_cand(_,e,_) | M_cand_ml(_,e,_) ->
        let m = pl_trail_mark alt.eng in
        if   pl_unify x e ctx alt
        then (match alt.eng.e_pending_wakeups with

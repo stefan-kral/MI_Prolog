@@ -265,6 +265,29 @@ let unify_fresh (alt:pl_alt) (o:plTerm) (e:plTerm) (fresh:bool) : Status.t =
   alt.eng.e_sync_budget <- 10_000;
   usync alt (not fresh) o e
 
+(* the head's [X,Y|_], X and Y known values, against the list c:
+   0: X or Y does not fit -- mostly seen before anything is bound (the
+      bindings of X's part would be undone again when Y does not fit);
+   1: both unified;
+   2: not decided here (nothing done).
+   Only for a compound X (else its unification is as cheap).  If the test
+   of X says 1, unifying it binds variables to atomic terms and variables
+   only: what Y's test then finds holds after it, too. *)
+let list2 (alt:pl_alt) (x:plTerm) (y:plTerm) (c:is_CONS) : int =
+  match pl_deref x with
+  | #is_compound as x ->
+     let h = head_of_CONS c in
+     let r = quick_unify 2 (x :> plTerm) h in
+     if r <> 1 then r
+     else (match pl_deref (tail_of_CONS c) with
+           | #is_CONS as t ->
+              let h2 = head_of_CONS t in
+              let r = quick_unify 2 y h2 in
+              if r <> 1 then r
+              else if flat_unify alt.eng (x :> plTerm) h && flat_unify alt.eng y h2 then 1 else 0
+           | _ -> 2)
+  | _ -> 2
+
 (* head argument against a constant: an atomic one (identity), or a ground
    compound one (unification) *)
 let[@inline] match_atomic (alt:pl_alt) (e:plTerm) (c:plTerm) : Status.t =
@@ -885,6 +908,7 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable cur_arg    : int;
              mutable var_occ    : (int, int * int) Stdlib.Hashtbl.t;
              mutable dvars : int list;                (* let-bound (direct) variables *)
+             mutable pre_done : Obj.t list;           (* list patterns whose first element a list2 covers *)
              (* branches (then/else, disjuncts) and the variables created at
                 their start: those occurring only inside them *)
              mutable scoped : (Obj.t * int list) list;
@@ -1342,6 +1366,20 @@ let rec icode_count id = function
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_count id x + icode_count id y + icode_count id z
   | I_Call(_,c) -> count_var id 0 (c :> plTerm)
 
+(* head arguments with more nodes than this are unified as a whole *)
+let big_head_term () = !plFlag__jit_big_head       (* Prolog flag jit_big_head *)
+
+let term_size_exceeds (limit:int) (t:plTerm) : bool =
+  let n = ref 0 in
+  let rec walk t =
+    incr n;
+    if !n > limit then raise Exit;
+    match pl_deref t with
+    | #is_CONS as c     -> walk (head_of_CONS c); walk (tail_of_CONS c)
+    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable))
+    | _                 -> () in
+  try walk t; false with Exit -> true
+
 (* The plans of the body and -- recursively -- of the Then and Else branches
    of its if-then-elses (not of their conditions, nor of the branches of a
    value_ite): there a variable may be computed directly only if all its
@@ -1372,12 +1410,13 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                  match pl_deref p with
                  | #is_compound as cp ->
                     let pa = args_of_compound cp in
-                    if Stdlib.Array.length pa = 0
-                       || not (Stdlib.Array.for_all (fun t -> is_var t && not (Stdlib.List.mem (vid t) !seen)) pa)
+                    (* the arguments variables, atomic or such terms again *)
+                    let ids = Stdlib.List.rev (term_vars [] p) in
+                    if Stdlib.Array.length pa = 0 || ids = []
+                       || Stdlib.List.exists (fun v -> Stdlib.List.mem v !seen || count_var v 0 p <> 1) ids
+                       || (not (Stdlib.Array.for_all is_var pa) && term_size_exceeds (big_head_term ()) p)
                     then None
-                    else let ids = Stdlib.List.map vid (Stdlib.Array.to_list pa) in
-                         if Stdlib.List.length (Stdlib.List.sort_uniq compare ids) <> Stdlib.List.length ids
-                         then None else Some ids
+                    else Some ids
                  | _ -> None in
                match (if !plFlag__jit_destructure then (pattern args.(0) args.(1), pattern args.(1) args.(0))
                       else (None, None)) with
@@ -1573,20 +1612,6 @@ let rec seq ?ok_vars ind ~(err:string) (items : (hstep * string) list) (final:st
               (if vs = [] then "st" else "st, " ^ vnames vs) c ind in
      Printf.sprintf "%s%s | Ok ->\n%s%s" head err ind (seq ?ok_vars ind ~err rest final)
 
-(* head arguments with more nodes than this are unified as a whole *)
-let big_head_term () = !plFlag__jit_big_head       (* Prolog flag jit_big_head *)
-
-let term_size_exceeds (limit:int) (t:plTerm) : bool =
-  let n = ref 0 in
-  let rec walk t =
-    incr n;
-    if !n > limit then raise Exit;
-    match pl_deref t with
-    | #is_CONS as c     -> walk (head_of_CONS c); walk (tail_of_CONS c)
-    | #is_compound as c -> Stdlib.Array.iter walk (args_of_callable (c :> is_callable))
-    | _                 -> () in
-  try walk t; false with Exit -> true
-
 (* the code of Jit.match_nil / match_atom / match_small_int written out,
    continuing with ok / slow / plFail alt (pattern, the constant as a term
    for binding, the test on the pattern's variable or "" for none) *)
@@ -1619,16 +1644,20 @@ let contains (s:string) (pat:string) : bool =
   let n = Stdlib.String.length s and m = Stdlib.String.length pat in
   let rec go i = i + m <= n && (Stdlib.String.sub s i m = pat || go (i+1)) in go 0
 
-let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
+(* ?skip: the name of a list2 result; 1: this known variable (in a list
+   pattern: its first element) has been unified by it *)
+let rec head_step ?skip g bound ind (e:string) (p:plTerm) : hstep =
   let p = pl_deref p in
   if is_var p then begin
     let i = vid p in
     if Stdlib.Hashtbl.mem bound i then begin
       let bits = own_bit g lor first_bit g g.var_occ i in
       var_met g i;
-      if bits <> 0
-      then Step (Printf.sprintf "Jit.unify_fresh alt %s %s (%s)" (vname i) e (mask_test g bits), [])
-      else Step (Printf.sprintf "Jit.unify_sync alt %s %s" (vname i) e, [])
+      let c = if bits <> 0
+              then Printf.sprintf "Jit.unify_fresh alt %s %s (%s)" (vname i) e (mask_test g bits)
+              else Printf.sprintf "Jit.unify_sync alt %s %s" (vname i) e in
+      Step ((match skip with
+             | None -> c | Some q -> Printf.sprintf "(if %s = 1 then Ok else %s)" q c), [])
     end
     else (Stdlib.Hashtbl.replace bound i (); var_met g i; Alias i)
   end else match p with
@@ -1664,17 +1693,28 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
   | #is_CONS | #is_compound ->
      let before = Stdlib.Hashtbl.copy bound in
      let occ_before = Stdlib.Hashtbl.copy g.var_occ in
+     (* [X,Y|_], both known: the two together (Jit.list2) *)
+     let known q = is_var q && Stdlib.Hashtbl.mem before (vid q) in
+     let pre = match p with
+       | #is_CONS as c when known (head_of_CONS c) ->
+          (match pl_deref (tail_of_CONS c) with
+           | #is_CONS as t when known (head_of_CONS t) && not (Stdlib.List.memq (Obj.repr p) g.pre_done) ->
+              g.pre_done <- Obj.repr (pl_deref (tail_of_CONS c)) :: g.pre_done;
+              Some (fresh g "q", vname (vid (head_of_CONS c)), vname (vid (head_of_CONS t)))
+           | _ -> None)
+       | _ -> None in
      let ind' = ind ^ "      " in
      (* a sub-term: a new variable is named directly, anything else is a step
         on a fresh name *)
-     let component prefix q =
+     let component ?skip prefix q =
        if is_var q && not (Stdlib.Hashtbl.mem bound (vid q))
        then (Stdlib.Hashtbl.replace bound (vid q) (); var_met g (vid q); (vname (vid q), None))
-       else let x = fresh g prefix in (x, Some (head_step g bound ind' x q)) in
+       else let x = fresh g prefix in (x, Some (head_step ?skip g bound ind' x q)) in
      let (pat, bind_xs, comps, fn) = match p with
        | #is_CONS as c ->
-          let (h, hs) = component "h" (head_of_CONS c) in
-          let (t, ts) = component "t" (tail_of_CONS c) in
+          let q = Option.map (fun (q,_,_) -> q) pre in
+          let (h, hs) = component ?skip:(if skip = None then q else skip) "h" (head_of_CONS c) in
+          let (t, ts) = component ?skip:q "t" (tail_of_CONS c) in
           ("#is_CONS as c", Printf.sprintf "let %s = head_of_CONS c and %s = tail_of_CONS c in" h t,
            [ (hs, h); (ts, t) ], None)
        | #is_compound as c ->
@@ -1698,6 +1738,10 @@ let rec head_step g bound ind (e:string) (p:plTerm) : hstep =
      let matched =
        let b = seq ~ok_vars:news ind' ~err:(Printf.sprintf " (Fail | Slow) as st -> %s" (ret_nils "st" k)) steps (ret "Ok" news) in
        let b = if bind_xs = "" then b else bind_xs ^ "\n" ^ ind' ^ b in
+       let b = match pre with
+         | None -> b
+         | Some (q, x, y) -> Printf.sprintf "let %s = Jit.list2 alt %s %s c in\n%sif %s = 0 then %s else\n%s%s"
+                               q x y ind' q (ret_nils "Fail" k) ind' b in
        if steps = [] then b else "(" ^ b ^ ")" in
      (* the var branch: build the pattern from fresh variables and bind it *)
      let olds = Stdlib.List.exists (fun i -> Stdlib.Hashtbl.mem before i) (term_vars [] p) in
@@ -2424,10 +2468,12 @@ and call g ~var ~tail sm (c:is_callable) k =
      let ids = (Option.get plan).fp_direct in
      let (x, p) = if is_var args.(0) && not (Stdlib.List.mem (vid args.(0)) ids) then (args.(0), args.(1))
                   else (args.(1), args.(0)) in
-     let (pf, _, pn) = functor_and_args_and_arity_of_callable (match pl_deref p with
-                                                              | #is_callable as c -> c | _ -> assert false) in
+     let (pf, pargs, pn) = functor_and_args_and_arity_of_callable (match pl_deref p with
+                                                                   | #is_callable as c -> c | _ -> assert false) in
+     let flat = Stdlib.Array.for_all is_var pargs in
      let n = note (kind1 "destructure" (Printf.sprintf "%s/%d" pf pn))
-               "the arguments are first occurrences: no variables, no binding" in
+               (if flat then "the arguments are first occurrences: no variables, no binding"
+                else "matched like a head argument: its variables are first occurrences") in
      let xd = fresh g "xd" and go = fresh g "go" in
      let vs = Stdlib.String.concat " " (Stdlib.List.map var ids) in
      let args_of = Stdlib.String.concat " " (Stdlib.List.mapi (fun j _ -> Printf.sprintf "(Jit.arg_i %s %d)" xd j) ids) in
@@ -2446,6 +2492,25 @@ and call g ~var ~tail sm (c:is_callable) k =
      let local, rest = match woken with
        | Some w -> "[@local]", w
        | None -> "", Printf.sprintf "(fun alt -> %s %s alt)" go vs in
+     if not flat then begin
+       (* f(a,Y,[Z|T]): by the code for head arguments.  All variables are
+          new, so there is nothing to check; an attributed variable in X or
+          an unusual representation (Slow): the general unification. *)
+       let (code, news) = match head_step g (Stdlib.Hashtbl.create 8) "    " xd p with
+         | Step (c, news) -> (c, news) | _ -> assert false in
+       Printf.sprintf "%s(let %s = %s in\n\
+                       \  let%s %s %s alt = %s alt in\n\
+                       \  let st%s = %s in\n\
+                       \  match st with\n\
+                       \  | Ok   -> %s %s alt\n\
+                       \  | Fail -> plFail alt\n\
+                       \  | Slow -> (%sif pl_unify %s %s ctx alt\n\
+                       \    then (match alt.eng.e_pending_wakeups with [] -> %s %s alt | _ -> flush_wakeups %s alt)\n\
+                       \    else plFail alt))"
+         n xd (build g var x) local go vs k
+         (Stdlib.String.concat "" (Stdlib.List.map (fun i -> ", " ^ var i) news)) code
+         go vs (fresh_vars ids) xd (build g var p) go vs rest
+     end else
      Printf.sprintf "%s(let %s = pl_deref (%s) in\n\
                      \  let%s %s %s alt = %s alt in\n\
                      \  if Jit.has_fa %s %S %d then %s %s alt\n\
@@ -3477,7 +3542,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; own = ("","",0); head_u = ""; head_b = 0; cur_arg = 0; var_occ = Stdlib.Hashtbl.create 8; dvars = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
+              skip = []; calls = []; needs_mask = false; own = ("","",0); head_u = ""; head_b = 0; cur_arg = 0; var_occ = Stdlib.Hashtbl.create 8; dvars = []; pre_done = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;

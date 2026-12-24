@@ -6931,6 +6931,115 @@ let plUnify_generic ~occ_chk x1 x2 cc alt =
 let [@inline always] plUnify x y cc alt =
   if pl_unify (x:>plTerm) (y:>plTerm) unify_ctx0 alt then cc alt else plFail alt
 
+(* ---- a test before a unification: binds nothing ----
+   quick_unify depth x e:
+   0 (q_fail): x and e do not unify, and pl_unify x e would neither raise an
+     occurs_check error nor call an attribute hook before it finds out;
+   1: they unify or fail, without either;
+   2: not looked at further.
+   Arguments from left to right, as pl_unify does; a plain variable is
+   passed over if the other side is atomic or a variable (it cannot become
+   part of a cyclic term by that). *)
+let q_fail = 0
+let rec quick_unify depth (x:plTerm) (e:plTerm) : int =
+  let x = pl_deref x in
+  let e = pl_deref e in
+  match x with
+  | `V _    -> (match e with `V _ | `Atom _ | `Int _ | `Nil _ -> 1 | _ -> 2)
+  | `Atom s -> (match e with
+                | `Atom t                       -> if s == t || String.equal s t then 1 else 0
+                | `V _                          -> 1
+                | `Int _ | `Nil _ | #is_compound -> 0
+                | _                             -> 2)
+  | `Int a  -> (match e with
+                | `Int b                         -> if z_eq a b then 1 else 0
+                | `V _                           -> 1
+                | `Atom _ | `Nil _ | #is_compound -> 0
+                | _                              -> 2)
+  | `Nil _  -> (match e with
+                | `Nil _ | `V _                  -> 1
+                | `Atom _ | `Int _ | #is_compound -> 0
+                | _                              -> 2)
+  | `CompoundN(f,xs) ->
+     (match e with
+      | `CompoundN(g,ys) ->
+         if Array.length xs <> Array.length ys || not (f == g || String.equal f g) then 0
+         else if depth = 0 then 2 else quick_unifyN (depth-1) xs ys 0
+      | #is_Compound1 | #is_Compound2 | `Atom _ | `Int _ | `Nil _ -> 0
+      | _ -> 2)
+  | `Compound1(f,x) ->
+     (match e with
+      | `Compound1(g,y) -> if not (f == g || String.equal f g) then 0
+                           else if depth = 0 then 2 else quick_unify (depth-1) x y
+      | #is_Compound2 | #is_CompoundN | `Atom _ | `Int _ | `Nil _ -> 0
+      | _ -> 2)
+  | `Compound2(f,x1,x2) ->
+     (match e with
+      | `Compound2(g,y1,y2) -> if not (f == g || String.equal f g) then 0
+                               else if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
+      | #is_Compound1 | #is_CompoundN | `Atom _ | `Int _ | `Nil _ -> 0
+      | _ -> 2)
+  | `Pair(x1,x2) ->
+     (match e with
+      | `Pair(y1,y2) -> if depth = 0 then 2 else quick_unify2 (depth-1) x1 x2 y1 y2
+      | `Atom _ | `Int _ | `Nil _ -> 0
+      | _ -> 2)
+  | #is_compound -> (match e with `Atom _ | `Int _ | `Nil _ -> 0 | _ -> 2)
+  | _ -> 2
+and quick_unify2 depth x1 x2 y1 y2 =
+  let r = quick_unify depth x1 y1 in
+  if r = 1 then quick_unify depth x2 y2 else r
+(* (the usual pairs inline, no call per argument) *)
+and quick_unifyN depth (xs:plTerm array) (ys:plTerm array) i =
+  if i >= Array.length xs then 1
+  else
+    let x = pl_deref (Array.unsafe_get xs i) in
+    let y = pl_deref (Array.unsafe_get ys i) in
+    let r = match y with
+      | `V _    -> (match x with `V _ | `Atom _ | `Int _ | `Nil _ -> 1 | _ -> 2)
+      | `Atom t -> (match x with
+                    | `V _    -> 1
+                    | `Atom s -> if s == t || String.equal s t then 1 else 0
+                    | _       -> quick_unify depth x y)
+      | _       -> quick_unify depth x y in
+    if r = 1 then quick_unifyN depth xs ys (i+1) else r;;
+
+(* the unification of x and e after quick_unify said 1: variables are bound
+   to atomic terms and variables only (no occurs check, no attributes, no
+   goals to wake up).  false may leave bindings (trailed). *)
+let rec flat_unify (eng:pl_engine) (x:plTerm) (e:plTerm) : bool =
+  let x = pl_deref x in
+  let e = pl_deref e in
+  x == e
+  || (match e with
+      | `V j as w ->
+         (match x with
+          | `V i as v -> let i : int = Obj.magic i and j : int = Obj.magic j in
+                         if i < j then (pl_maybe_entrail_PlainVar eng w; pl_link_PlainVar w x)
+                         else (pl_maybe_entrail_PlainVar eng v; pl_link_PlainVar v e);
+                         true
+          | _ -> pl_maybe_entrail_PlainVar eng w; pl_overwrite_var w x; true)
+      | `Atom t ->
+         (match x with
+          | `Atom s   -> s == t || String.equal s t
+          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_overwrite_var v e; true
+          | _         -> false)
+      | _ ->
+         (match x with
+          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_overwrite_var v e; true
+          | `Int a    -> (match e with `Int b -> z_eq a b | _ -> false)
+          | `Nil _    -> (match e with `Nil _ -> true | _ -> false)
+          | `CompoundN(_,xs)    -> (match e with `CompoundN(_,ys) -> flat_unifyN eng xs ys 0 | _ -> false)
+          | `Compound1(_,x)     -> (match e with `Compound1(_,y) -> flat_unify eng x y | _ -> false)
+          | `Compound2(_,x1,x2) -> (match e with `Compound2(_,y1,y2) -> flat_unify eng x1 y1 && flat_unify eng x2 y2
+                                               | _ -> false)
+          | `Pair(x1,x2)        -> (match e with `Pair(y1,y2) -> flat_unify eng x1 y1 && flat_unify eng x2 y2
+                                               | _ -> false)
+          | _ -> false))
+and flat_unifyN eng (xs:plTerm array) (ys:plTerm array) i =
+  i >= Array.length xs
+  || (flat_unify eng (Array.unsafe_get xs i) (Array.unsafe_get ys i) && flat_unifyN eng xs ys (i+1));;
+
 let plUnify_opt x opt cc alt = opt |> function None   -> alt |> plFail
                                              | Some y -> alt |> plUnify x y cc;;
 
