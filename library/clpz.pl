@@ -5084,7 +5084,7 @@ wake_constraint_on_bounds(scalar_product_leq(_,_,_)).
 wake_constraint_on_bounds(pplus6(_,_,_,_,_,_)).
 wake_constraint_on_bounds(pgeq(_,_)).
 wake_constraint_on_bounds(pgcc_single(_,_)).
-wake_constraint_on_bounds(pgcc_check_single(_)).
+wake_constraint_on_bounds(pgcc_check_single(_,_)).
 wake_constraint_on_bounds(pcumulative(_,_)).
 /*
 global_constraint(pdistinct(_)).
@@ -5391,9 +5391,9 @@ pelement_pl(N, Is, V, MState, Q) :-
 
 run_propagator(pgcc_single(Vs, Pairs), _, _Q) :- gcc_global(Vs, Pairs).
 
-run_propagator(pgcc_check_single(Pairs), _, _Q) :- gcc_check(Pairs).
+run_propagator(pgcc_check_single(Vs, Pairs), _, _Q) :- gcc_check(Vs, Pairs).
 
-run_propagator(pgcc_check(Pairs), _, _Q) :- gcc_check(Pairs).
+run_propagator(pgcc_check(Vs, Pairs), _, _Q) :- gcc_check(Vs, Pairs).
 
 run_propagator(pgcc(Vs, _, Pairs), _, _Q) :- gcc_global(Vs, Pairs).
 
@@ -8014,8 +8014,8 @@ global_cardinality(Xs, Pairs, Options) :-
         gcc_pairs(Pairs, Xs, Pairs1),
         % pgcc_check must be installed before triggering other
         % propagators
-        propagator_init_trigger(Xs, pgcc_check(Pairs1)),
-        propagator_init_trigger(Nums, pgcc_check_single(Pairs1)),
+        propagator_init_trigger(Xs, pgcc_check(Xs, Pairs1)),
+        propagator_init_trigger(Nums, pgcc_check_single(Xs, Pairs1)),
         (   member(OD, Options), OD == consistency(value) -> true
         ;   propagator_init_trigger(Nums, pgcc_single(Xs, Pairs1)),
             propagator_init_trigger(Xs, pgcc(Xs, Pairs, Pairs1))
@@ -8069,7 +8069,7 @@ gcc_pairs([Key-Num0|KNs], Vs, [Key-Num|Rest]) :-
 
 gcc_global(Vs, KNs) :-
         (   gcc_global_prolog -> gcc_global_pl(Vs, KNs)
-        ;   gcc_check(KNs),
+        ;   gcc_check(Vs, KNs),
             do_queue,
             % [SK] gcc_global_prune/3: gcc_infos/2 + gcc_prune/3 natively
             gcc_global_prune(Vs, KNs, Rs0),
@@ -8106,7 +8106,7 @@ gcc_remove([]).
 gcc_remove([V-Key|Rs]) :- neq_num(V, Key), gcc_remove(Rs).
 
 gcc_global_pl(Vs, KNs) :-
-        gcc_check(KNs),
+        gcc_check(Vs, KNs),
         % reach fix-point: all elements of clpz_gcc_vs must be variables
         do_queue,
         with_local_attributes(Vs,
@@ -8344,11 +8344,12 @@ gcc_succ_edge(arc_from(_,_,V,F)) -->
    consistency.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-% [SK] natively (gcc_next_/3, library(xclpz)) the keys are skipped that
-% gcc_check_/1 would leave as they are (the steady state: all)
-gcc_check(Pairs) :-
+% [SK] natively (gcc_next_/8, library(xclpz)) the keys are skipped that
+% gcc_check_/1 would leave as they are (the steady state: all).  Vs: the
+% variables of the constraint
+gcc_check(Vs, Pairs) :-
         disable_queue,
-        (  gcc_check_prolog -> gcc_check_(Pairs) ; gcc_check_n(Pairs) ),
+        (  gcc_check_prolog -> gcc_check_(Pairs) ; gcc_check_n(Pairs, Vs) ),
         enable_queue.
 
 gcc_done(Num) :-
@@ -8374,12 +8375,12 @@ gcc_check_([Key-Num0|KNs]) :-
     ),
     gcc_check_(KNs).
 
-% [SK] gcc_next_/3: the next key with work, scanned already (fails: none;
+% [SK] gcc_next_/8: the next key with work, scanned already (fails: none;
 % with fd_native off it fails at once: then gcc_check_/1)
-gcc_check_n(Pairs) :-
-    (  gcc_next_(Pairs, Key, Num0, Vs, Min, Os, Rest)
+gcc_check_n(Pairs, AllVs) :-
+    (  gcc_next_(AllVs, Pairs, Key, Num0, Vs, Min, Os, Rest)
     -> gcc_check_key(Key, Num0, Vs, Min, Os),
-       gcc_check_n(Rest)
+       gcc_check_n(Rest, AllVs)
     ;  clpz:fd_native(N, N), N == false
     -> gcc_check_(Pairs)
     ;  true
@@ -9556,8 +9557,8 @@ attribute_goal_(pextremum(max,V,Xs))    --> [maximum(V, Xs)].
 attribute_goal_(pextremum(min,V,Xs))    --> [minimum(V, Xs)].
 attribute_goal_(pgcc(Vs, Pairs, _))     --> [global_cardinality(Vs, Pairs)].
 attribute_goal_(pgcc_single(_,_))       --> [].
-attribute_goal_(pgcc_check_single(_))   --> [].
-attribute_goal_(pgcc_check(_))          --> [].
+attribute_goal_(pgcc_check_single(_,_)) --> [].
+attribute_goal_(pgcc_check(_,_))        --> [].
 attribute_goal_(pcircuit(Vs))           --> [circuit(Vs)].
 attribute_goal_(pcumulative(Ts,L))      --> [cumulative(Ts,[limit(L)])].
 attribute_goal_(pserialized(_,_,_,_,O)) --> original_goal(O).
