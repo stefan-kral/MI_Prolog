@@ -20,12 +20,12 @@ module Lib__system : sig
 
   (*  environ/2  ____________________________________________________ *)
   let get_environment =
+    let open String in
     let cached = ref [||] in
     let init_cache () =
       match Unix.environment () with
       | [||] -> ()
-      | env0 -> let open String in
-                let split s = let l1  = index s '=' in
+      | env0 -> let split s = let l1  = index s '=' in
                               let l12 = succ l1     in
                               (sub s ~pos: 0  ~len:l1,
                                sub s ~pos:l12 ~len:(length s - l12)) in
