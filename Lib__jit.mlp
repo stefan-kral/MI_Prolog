@@ -689,6 +689,92 @@ let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
   | Some (r,_,_,_) -> r
   | None           -> failwith (Printf.sprintf "Jit.find_ref: %s:%s/%d" m f a)
 
+(* ---- dynamic predicates in conditions ----
+   ( p(X) -> A ; B ) and \+ p(X), p a dynamic predicate made of facts, need
+   its first solution only: dyn_first finds it in a loop over the clauses,
+   as an OCaml bool, without a choicepoint.  true: the solution's bindings
+   stay (trailed); false: nothing is bound.  So the caller needs no trail
+   mark, and there is one only for a fact that may bind something.  Goals
+   woken by the bindings run at once; if they fail the next fact is tried.
+   Clauses that are not simple facts (rules asserted later) run from there
+   on as a goal of their own, up to the first solution. *)
+type dyn_pred = { dp_ref : plNondetPred_N ref;       (* as Jit.find_ref *)
+                  dp_impl : plNondetPred_N;          (* its value when dp_pd was looked up *)
+                  dp_pd : pl_interp_pred option }
+let find_dyn (m:string) (f:string) (a:int) : dyn_pred =
+  match ModulePreds.find_opt (module_ m).preds (f,a) with
+  | Some (r,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+       when props.pp_bits land pl_pp__dynamic <> 0 && props.pp_imported_from = None ->
+     { dp_ref = r; dp_impl = !r; dp_pd = Some pd }
+  | Some (r,_,_,_) -> { dp_ref = r; dp_impl = !r; dp_pd = None }
+  | None           -> failwith (Printf.sprintf "Jit.find_dyn: %s:%s/%d" m f a)
+
+let dyn_once (g : plNondetPred) (ctx:pl_context) (alt:pl_alt) : bool =
+  pl_run_hook_once (fun cc alt ->
+      g { ctx with cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }
+        (fun alt -> flush_wakeups cc alt) alt) alt
+
+(* arguments i.. of a call and of a fact, both atomic: 1 equal, 0 different;
+   -1: to be unified *)
+let rec dyn_atomic (cs:plTerm array) (args:plTerm array) i : int =
+  if i >= Stdlib.Array.length cs then 1
+  else match cs.(i) with
+    | c when c == plTerm_NULL -> dyn_atomic cs args (i + 1)
+    | `Atom s -> (match pl_deref args.(i) with
+                  | `Atom t -> if s == t || Stdlib.String.equal s t then dyn_atomic cs args (i + 1) else 0
+                  | _ -> -1)
+    | `Int y  -> (match pl_deref args.(i) with
+                  | `Int z -> if Z.equal y z then dyn_atomic cs args (i + 1) else 0
+                  | _ -> -1)
+    | _ -> -1
+
+let rec dyn_go fr nfr bk n g k keyed args ctx alt p : bool =
+  let c = (pd_get fr nfr bk p).de_clause in
+  let next () = match pd_next_match fr nfr bk n g k keyed args (p + 1) with
+    | -1 -> false
+    | q  -> dyn_go fr nfr bk n g k keyed args ctx alt q in
+  if c.pc_fact then begin
+    let i0 = pd_first keyed c in
+    match dyn_atomic c.pc_args args i0 with
+    | 1 -> true
+    | 0 -> next ()
+    | _ ->
+       let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar
+       and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
+       pl_mark_horizon alt.eng;
+       if pd_fact_unify c.pc_args args i0 alt && wakeups_ok alt
+       then (pl_commit3 alt.eng lt fl ft; true)
+       else (pl_undo_to3 alt.eng tr lt la fl ft; next ())
+  end
+  else if Stdlib.Array.length args = 0 && (match c.pc_body with `Atom "true" -> true | _ -> false) then true
+  else dyn_once (fun ctx cc alt -> pd_call_go fr nfr bk n g k keyed args ctx cc p alt) ctx alt
+
+let dyn_first (d:dyn_pred) (args:plTerm array) (ctx:pl_context) (alt:pl_alt) : bool =
+  match d.dp_pd with
+  | Some pd when !(d.dp_ref) == d.dp_impl ->
+     let q = pd.pd_all in
+     if q.sq_nfr + q.sq_nbk = 0 then false            (* a switch that is off *)
+     else begin
+       (* as pl_dyn_call *)
+       let k0 = if Stdlib.Array.length args = 0 then KVar else pd_key_of args.(0) in
+       let keyed = (match k0 with KVar -> false | _ -> true) in
+       let (q,k) = pd_select pd args k0 in
+       let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+       let n = nfr + q.sq_nbk in
+       let p = if n = 1 then (if pd_sees g k (pd_get fr nfr bk 0) then 0 else -1)
+               else pd_next_match fr nfr bk n g k keyed args 0 in
+       p >= 0 && dyn_go fr nfr bk n g k keyed args ctx alt p
+     end
+  | _ -> dyn_once (fun ctx cc alt -> !(d.dp_ref) args ctx cc alt) ctx alt
+
+(* \+: also the bindings of a solution undone *)
+let dyn_none (d:dyn_pred) (args:plTerm array) (ctx:pl_context) (alt:pl_alt) : bool =
+  let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar
+  and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
+  if dyn_first d args ctx alt
+  then (if alt.eng.e_tr_top != tr then pl_undo_to3 alt.eng tr lt la fl ft; false)
+  else true
+
 (* every jitted predicate: its ref, the engine's implementation it replaced,
    the jitted one, and its batch (members call each other directly, so a
    batch is installed and dropped as a whole) *)
@@ -1910,15 +1996,36 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
          woken (skip_wrap g ~var c (Printf.sprintf "%s [| %s |] %s alt" (semidet_var g sm f a) args_s ctx_s)))
   | _ -> None
 
+(* goal c of a condition calls a dynamic predicate without rules (or without
+   clauses): its first solution by the Jit function fn, dyn_first or
+   dyn_none.  Only for the last goal: one before it would have to give the
+   next solution when a later goal fails.  Predicates with rules now keep
+   the general code (a rule runs as part of the engine's continuations
+   there, not in a nested loop). *)
+let is_dyn_goal sm (c:is_callable) : bool =
+  match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
+  | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) ->
+     props.pp_bits land pl_pp__dynamic <> 0 && props.pp_imported_from = None
+     && Stdlib.List.for_all (fun (c:pl_interp_clause) ->
+            match c.pc_body with `Atom "true" -> true | _ -> false) (pd_clauses pd)
+  | _ -> false
+let dyn_goal g ~(var : int -> string) fn sm (c:is_callable) : string =
+  let (f,args,a) = functor_and_args_and_arity_of_callable c in
+  let d = add_const g "Jit.dyn_pred" (Printf.sprintf "Jit.find_dyn %S %S %d" sm.name f a) in
+  Printf.sprintf "Jit.%s %s [| %s |] (ctx_in %s ctx) alt" fn
+    d (Stdlib.String.concat "; " (Stdlib.Array.to_list (call_args g var sm (f,a) args)))
+    (mod_var g sm.name)
+
 (* a condition of conjunctions, negations and such goals, or None.  ~last:
    nothing of the condition comes after i, so its first solution will do: a
-   disjunction there is a || b, with a's bindings undone before b *)
-let rec sync_cond ?(last=true) g ~var (i:i_code) : (string * bool) option =
+   disjunction there is a || b, with a's bindings undone before b.  ~neg:
+   i is under a \+, which undoes the bindings of a solution, too. *)
+let rec sync_cond ?(last=true) ?(neg=false) g ~var (i:i_code) : (string * bool) option =
   match i with
   | I_True -> Some ("true", false)
   | I_False -> Some ("false", false)
   | I_And(x,y) ->
-     (match sync_cond ~last:false g ~var x, sync_cond ~last g ~var y with
+     (match sync_cond ~last:false g ~var x, sync_cond ~last ~neg g ~var y with
       | Some (a, ba), Some (b, bb) -> Some (Printf.sprintf "(%s && %s)" a b, ba || bb)
       | _ -> None)
   | I_Or(x,y) when last ->
@@ -1927,7 +2034,7 @@ let rec sync_cond ?(last=true) g ~var (i:i_code) : (string * bool) option =
        Option.map (fun (e, b) ->
            match (match d with I_True | I_False | I_Cut -> None | _ -> Stdlib.List.assq_opt (Obj.repr d) g.scoped) with
            | Some (_ :: _ as vs) -> (Printf.sprintf "(%s%s)" (fresh_vars vs) e, b)
-           | _ -> (e, b)) (sync_cond g ~var d) in
+           | _ -> (e, b)) (sync_cond ~neg g ~var d) in
      (match disjunct x, disjunct y with
       | Some (a, false), Some (b, bb) -> Some (Printf.sprintf "(%s || %s)" a b, bb)
       | Some (a, true), Some (b, _) ->
@@ -1937,8 +2044,12 @@ let rec sync_cond ?(last=true) g ~var (i:i_code) : (string * bool) option =
                                if %s then (pl_commit3 alt.eng %s_l %s_f %s_g; true) \
                                else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" m m m m m a m m m m m m m m b, true)
       | _ -> None)
+  | I_NotProvable (I_Call(sm,c)) when is_dyn_goal sm c ->
+     let (_,_,a) = functor_and_args_and_arity_of_callable c in
+     if a = 0 then Some (Printf.sprintf "(not (call_port alt.eng (ctx.depth + 1) && %s))" (dyn_goal g ~var "dyn_first" sm c), false)
+     else Some (Printf.sprintf "(not (call_port alt.eng (ctx.depth + 1)) || %s)" (dyn_goal g ~var "dyn_none" sm c), false)
   | I_NotProvable x ->
-     (match sync_cond g ~var x with
+     (match sync_cond ~neg:true g ~var x with
       | Some (c, false) -> Some (Printf.sprintf "(not (%s))" c, false)
       | Some (c, true) ->                         (* \+ undoes its bindings *)
          let m = fresh g "tm" in
@@ -1946,6 +2057,10 @@ let rec sync_cond ?(last=true) g ~var (i:i_code) : (string * bool) option =
                                and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng; \
                                let r = %s in pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; not r)" m m m m m c m m m m m, false)
       | None -> None)
+  | I_Call(sm,c) when last && is_dyn_goal sm c ->     (* false: nothing is bound *)
+     let (_,_,a) = functor_and_args_and_arity_of_callable c in
+     Some (Printf.sprintf "(call_port alt.eng (ctx.depth + 1) && %s)" (dyn_goal g ~var "dyn_first" sm c),
+           neg && a > 0)
   | I_Call(sm,c) -> sync_goal g ~var sm c
   | _ -> None
 
