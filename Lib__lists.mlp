@@ -452,7 +452,7 @@ module Lib__lists : sig
     match x with
     | `Compound1(_,a)                  -> if nv a then 2 else 0
     | `Compound2(_,a,b) | `Pair(a,b)   -> if nv a || nv b then 2 else 0
-    | `CompoundN(_,xs)                 -> if Array.exists nv xs then 2 else 0
+    | `CompoundN(_,xs)                 -> if Array.exists ~f:nv xs then 2 else 0
     | _                                -> 0
   let [@inline always] cannot_unify d (x:plTerm) (e:plTerm) = match x with
     | #is_var -> false
