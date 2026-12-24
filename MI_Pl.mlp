@@ -14093,7 +14093,8 @@ let rec main_loop () =
   plResetGlobalState ();
   let sm = get_option ~me:"main_loop" (Modules.find !plFlag__typein_module) in
 
-  let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in
+  (*DELit   let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in *)
+  let prompt = "?- " in
 
   let alt000 = make_alt000 () in
   let ctx = { source_module = sm; cut_parent = alt000; depth = 0; fresh = 0 } in
@@ -14298,6 +14299,17 @@ let rec main_loop () =
               (*              set__itimer_PROF__noerr 0.0; *)
               if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in; (* input blue *)
 
+              (*
+                preparation for running with ediprolog:
+
+              let raw =
+                let ch = ref (input_char stdin) in
+                while !ch = '\n' do
+                  ch := input_char stdin
+                done;
+                String.make 1 !ch in
+              reply_line := raw;                  (* ignore blanks etc *)
+              *)
               let raw = input_line stdin in
               reply_line := String.trim raw;                  (* ignore blanks etc *)
 
