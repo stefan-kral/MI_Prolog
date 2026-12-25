@@ -8712,6 +8712,70 @@ let pl_dyn_call pd =
          | p  -> pd_call_go fr nfr bk n g k keyed args ctx cc p alt in
   call
 
+(* arguments i.. of a call and of a fact, both atomic: 1 equal, 0 different;
+   -1: to be unified *)
+let rec dyn_atomic (cs:plTerm array) (args:plTerm array) i : int =
+  if i >= Array.length cs then 1
+  else match ARRAY_GET(cs,i) with
+    | c when c == plTerm_NULL -> dyn_atomic cs args (i + 1)
+    | `Atom s -> (match pl_deref ARRAY_GET(args,i) with
+                  | `Atom t -> if s == t || String.equal s t then dyn_atomic cs args (i + 1) else 0
+                  | _ -> -1)
+    | `Int y  -> (match pl_deref ARRAY_GET(args,i) with
+                  | `Int z -> if Z.equal y z then dyn_atomic cs args (i + 1) else 0
+                  | _ -> -1)
+    | _ -> -1
+
+(* a call of a dynamic predicate in a condition of an interpreted clause,
+   without a choicepoint.  1: true, bindings trailed; 0: false; 3: not
+   decided, nothing is bound -- to be called as any goal: there may be a next
+   solution (~last: it does not matter), the clause is a rule, or a goal was
+   woken.  (Jit.dyn_first is the counterpart in jitted code.) *)
+let rec dyn_test_go ~last fr nfr bk n g k keyed args alt p : int =
+  let c = (pd_get fr nfr bk p).de_clause in
+  let next () = pd_next_match fr nfr bk n g k keyed args (p + 1) in
+  if c.pc_fact then begin
+    let i0 = pd_first keyed c in
+    match dyn_atomic c.pc_args args i0 with
+    | 1 -> if last || next () < 0 then 1 else 3
+    | 0 -> let q = next () in
+           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt q
+    | _ ->
+       let q = if last then -2 else next () in
+       if q >= 0 then 3
+       else begin
+         let eng = alt.eng in
+         let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+         and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+         pl_mark_horizon eng;
+         if pd_fact_unify c.pc_args args i0 alt
+         then (match eng.e_pending_wakeups with
+               | [] -> pl_commit_to3 eng tr lt fl ft; 1
+               | _  -> pl_undo_to3 eng tr lt la fl ft; 3)
+         else begin
+           pl_undo_to3 eng tr lt la fl ft;
+           let q = if last then next () else q in
+           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt q
+         end
+       end
+  end
+  else if Array.length args = 0 && (match c.pc_body with `Atom "true" -> true | _ -> false)
+  then (if last || next () < 0 then 1 else 3)
+  else 3
+
+let dyn_test ~last pd (args:plTerm array) alt : int =
+  let q = pd.pd_all in
+  if q.sq_nfr + q.sq_nbk = 0 then 0                  (* a switch that is off *)
+  else begin                                         (* as pl_dyn_call *)
+    let k0 = if Array.length args = 0 then KVar else pd_key_of ARRAY_GET(args,0) in
+    let keyed = (match k0 with KVar -> false | _ -> true) in
+    let (q,k) = pd_select pd args k0 in
+    let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
+    let n = nfr + q.sq_nbk in
+    let p = pd_next_match fr nfr bk n g k keyed args 0 in
+    if p < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt p
+  end
+
 let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
   let t = (match ModulePreds.find_opt sm.preds f_a with
            | None -> let pd = pd_create () in
@@ -10573,6 +10637,7 @@ type eq_plan = Eq_match  of int * plTerm * int list * (int -> bool)
                                                  (* X known: match X with a pattern; its variables;
                                                     those that occur nowhere else *)
              | Eq_assign of int * plTerm         (* X new: X is the term *)
+             | Is_assign of int                  (* X is Expr, X new *)
 
 let rec icode_goals = function                   (* number of goals *)
   | I_Call _ -> 1
@@ -10598,7 +10663,7 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
   let pos = ref 0 and eqs = ref 0 in
   let rec count = function
     | I_Call(_,c) ->
-       (match c with `Compound2("=",_,_) -> incr eqs | _ -> ());
+       (match c with `Compound2(("="|"is"),_,_) -> incr eqs | _ -> ());
        occ (fun i -> if i < 0 || i >= n then raise No_plan;
                      if !pos < first.(i) then first.(i) <- !pos;
                      last.(i) <- !pos; total.(i) <- total.(i) + 1) (c :> plTerm);
@@ -10617,8 +10682,13 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
     | `List(x,xs)                       -> plain x && List.for_all ~f:plain xs
     | `CompoundN(_,xs)                  -> Array.for_all ~f:plain xs
     | _                                 -> false in
-  let plan c hi =
+  let plan sm c hi =
     match c with
+    | `Compound2("is",`V id,e) when is_inline_builtin sm ("is",2) ->
+       let i = unsafe__int_of_obj id in
+       if i >= n_head_vars && first.(i) >= !pos && last.(i) <= hi && total.(i) > 1
+          && (let ok = ref true in occ (fun j -> if i = j then ok := false) e; !ok)
+       then plans := (c, Is_assign i) :: !plans
     | `Compound2("=",x,y) ->
        let here = !pos in
        let is_new i = i >= n_head_vars && first.(i) >= here && last.(i) <= hi in
@@ -10641,7 +10711,7 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
     | _ -> () in
   (* hi: the position of the last goal of the scope *)
   let rec walk hi = function
-    | I_Call(_,c) -> plan c hi; incr pos
+    | I_Call(sm,c) -> plan sm c hi; incr pos
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> walk (!pos + icode_goals x - 1) x
     | I_And(x,y) | I_IfThen(x,y) -> walk hi x; walk hi y
@@ -10665,7 +10735,7 @@ let number_eq_plan_vars ~n_head_vars ~n_vars icode : int * i_code =
   | []    -> (0, icode)
   | plans ->
      let set = List.concat_map plans ~f:(function (_, Eq_match (_,_,ids,_)) -> ids
-                                                | (_, Eq_assign (x,_))      -> [x]) in
+                                                | (_, (Eq_assign (x,_) | Is_assign x)) -> [x]) in
      let is_set = Array.make n_vars false in
      List.iter ~f:(fun i -> ARRAY_SET(is_set,i,true)) set;
      let k = List.length set and next_set = ref n_head_vars in
@@ -10799,6 +10869,181 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
 
 (* unify_head_args mask: the head unification if the caller hands over the
    arguments of mask as fresh; head_bits: those that make a difference *)
+(* ===== arithmetic in clause bodies =====
+   An expression as a function of the environment that computes with OCaml
+   ints -- the term need not be built and taken apart.  no_int: not decided
+   (a big integer, a float, an unbound variable, a division by zero, ...):
+   then the built-in is called as before, for the value or the error. *)
+let no_int = min_int
+let int_leaf (t:plTerm) = match pl_deref t with
+  | `Int z when z_fits_int z -> unsafe__int_of_z z
+  | _                        -> no_int
+#define BIN(e) (fun env -> let a = f env in if a = no_int then no_int else \
+                           let b = g env in if b = no_int then no_int else e)
+let int_op2 op (f : plTerm array -> int) (g : plTerm array -> int) : (plTerm array -> int) option =
+  let [@inline always] small x = x < 0x4000_0000 && x > -0x4000_0000 in
+  match op with
+  | "+"    -> Some BIN(let s = a + b in if (s lxor a) land (s lxor b) >= 0 then s else no_int)
+  | "-"    -> Some BIN(let s = a - b in if (a lxor b) land (a lxor s) >= 0 then s else no_int)
+  | "*"    -> Some BIN(if small a && small b then a * b else no_int)
+  | "//"   -> Some BIN(if b = 0 then no_int else a / b)
+  | "rem"  -> Some BIN(if b = 0 then no_int else a mod b)
+  | "div"  -> Some BIN(if b = 0 then no_int else
+                       let q = a / b and r = a mod b in if r <> 0 && (r < 0) <> (b < 0) then q - 1 else q)
+  | "mod"  -> Some BIN(if b = 0 then no_int else
+                       let r = a mod b in if r <> 0 && (r < 0) <> (b < 0) then r + b else r)
+  | "/\\"  -> Some BIN(a land b)
+  | "\\/"  -> Some BIN(a lor b)
+  | "xor"  -> Some BIN(a lxor b)
+  | ">>"   -> Some BIN(if b < 0 || b > 62 then no_int else a asr b)
+  | "<<"   -> Some BIN(if b < 0 || b > 30 || not (small a) then no_int else a lsl b)
+  | "min"  -> Some BIN(if a <= b then a else b)
+  | "max"  -> Some BIN(if a >= b then a else b)
+  | _      -> None
+#undef BIN
+let rec int_expr (t:plTerm) : (plTerm array -> int) option =
+  let small x = x < 0x4000_0000 && x > -0x4000_0000 in
+  (* + k: one test instead of the overflow check *)
+  let plus x k = int_expr x |> Option.map (fun f ->
+      let [@inline always] add a =
+        if a < 0x2000_0000_0000_0000 && a > -0x2000_0000_0000_0000 then a + k else no_int in
+      match x with
+      | `V id -> let i = unsafe__int_of_obj id in (fun env -> add (int_leaf ARRAY_GET(env,i)))
+      | _     -> (fun env -> add (f env))) in
+  let op2 op x y = match int_expr x, int_expr y with
+    | Some f, Some g -> int_op2 op f g
+    | _              -> None in
+  match t with
+  | `Int z when z_fits_int z -> let k = unsafe__int_of_z z in Some (fun _ -> k)
+  | `V id               -> let i = unsafe__int_of_obj id in Some (fun env -> int_leaf ARRAY_GET(env,i))
+  | `Compound1("-",x)   -> int_expr x |> Option.map (fun f env -> - (f env))     (* - min_int = min_int *)
+  | `Compound1("abs",x) -> int_expr x |> Option.map (fun f env -> abs (f env))
+  | `Compound2("+",x,`Int z) when z_fits_int z && small (unsafe__int_of_z z) -> plus x    (unsafe__int_of_z z)
+  | `Pair(x,`Int z)          when z_fits_int z && small (unsafe__int_of_z z) -> plus x (- (unsafe__int_of_z z))
+  | `Pair(x,y)          -> op2 "-" x y
+  | `Compound2(op,x,y)  -> op2 op x y
+  | _                   -> None
+(* a comparison: 1, 0, or 2: not decided *)
+#define CMP(rel) Some (fun env -> let a = f env in if a = no_int then 2 else \
+                                  let b = g env in if b = no_int then 2 else if a rel b then 1 else 0)
+#define CMPK(rel) Some (fun env -> let a = f env in if a = no_int then 2 else if a rel k then 1 else 0)
+let int_cmp op (x:plTerm) (y:plTerm) : (plTerm array -> int) option =
+  match int_expr x, int_expr y with
+  | Some f, Some g ->
+     (match y with
+      | `Int z -> let k = unsafe__int_of_z z in
+                  (match op with
+                   | "<"    -> CMPK(<)  | ">"     -> CMPK(>)  | "=<" -> CMPK(<=) | ">=" -> CMPK(>=)
+                   | "=:="  -> CMPK(=)  | "=\\="  -> CMPK(<>) | _ -> None)
+      | _ -> (match op with
+              | "<"    -> CMP(<)  | ">"     -> CMP(>)  | "=<" -> CMP(<=) | ">=" -> CMP(>=)
+              | "=:="  -> CMP(=)  | "=\\="  -> CMP(<>) | _ -> None))
+  | _ -> None
+#undef CMP
+#undef CMPK
+let is_arith_call = function
+  | (("is"|"<"|">"|"=<"|">="|"=:="|"=\\="), 2) -> true
+  | _                                          -> false
+
+(* ===== conditions without a choicepoint =====
+   The condition of ->, or the goal of \+, as steps that run one after the
+   other as tests.  st_run gives 1 (true), 0 (false), or 3: not decided,
+   nothing is bound -- then this goal and those after it run as usual, with
+   the choicepoint for Else pushed at that point (goals before are not run
+   again).  The same when a step has woken goals. *)
+type cond_step = { st_run   : plTerm array -> pl_context -> pl_alt -> int;
+                   st_test  : (plTerm array -> pl_context -> pl_alt -> bool) option;
+                                                    (* st_run = 1; never 3 *)
+                   st_quick : (plTerm array -> int) option;
+                                                    (* before a trail mark: 0 false, 1 true (nothing to bind),
+                                                       2: run it *)
+                   st_binds : bool }
+
+(* X = T for a T with a functor: a look at X alone *)
+let eq_quick (t:plTerm) : (plTerm -> int) option =
+  let same f g = f == g || String.equal f g in
+  match t with
+  | `Atom s -> Some (fun x -> match pl_deref x with
+                              | `Atom r -> if same r s then 1 else 0
+                              | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
+                              | _ -> 2)
+  | `Int z when z_fits_int z ->
+               Some (fun x -> match pl_deref x with
+                              | `Int y -> if Z.equal y z then 1 else 0
+                              | `Atom _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
+                              | _ -> 2)
+  | `Compound1(f,_) -> Some (fun x -> match pl_deref x with
+                              | `Compound1(g,_) -> if same f g then 2 else 0
+                              | `Atom _ | `Int _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
+                              | _ -> 2)
+  | `Compound2(f,_,_) -> Some (fun x -> match pl_deref x with
+                              | `Compound2(g,_,_) -> if same f g then 2 else 0
+                              | `Atom _ | `Int _ | `Compound1 _ | `CompoundN _ | `Cons _ | `List _ -> 0
+                              | _ -> 2)
+  | `CompoundN(f,ts) -> let n = Array.length ts in
+                        Some (fun x -> match pl_deref x with
+                              | `CompoundN(g,xs) -> if Array.length xs = n && same f g then 2 else 0
+                              | `Atom _ | `Int _ | `Compound1 _ | `Compound2 _ | `Cons _ | `List _ | `Pair _ -> 0
+                              | _ -> 2)
+  | `Cons _ | `List _ -> Some (fun x -> match pl_deref x with
+                              | `Atom _ | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Pair _ -> 0
+                              | _ -> 2)
+  | _ -> None
+
+(* steps i..n-1: cond_true; -1: false; 2*j: step j is not decided; 2*j+1:
+   step j is true and has woken goals *)
+let cond_true = max_int
+let rec run_cond_steps (fs : (plTerm array -> pl_context -> pl_alt -> int) array) n env ctx (alt:pl_alt) i =
+  if i >= n then cond_true
+  else match (Array.unsafe_get fs i) env ctx alt with
+    | 1 -> (match alt.eng.e_pending_wakeups with
+            | [] -> run_cond_steps fs n env ctx alt (i + 1)
+            | _  -> 2*i + 1)
+    | 0 -> -1
+    | _ -> 2*i
+
+(* f under a trail mark: unless true (without woken goals), nothing is bound *)
+let with_quick quick f = match quick with
+  | None   -> f
+  | Some q -> (fun env ctx alt -> match q env with 2 -> f env ctx alt | r -> r)
+let cond_guard quick f = with_quick quick @@ fun env ctx (alt:pl_alt) ->
+  let eng = alt.eng in
+  let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+  and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+  pl_mark_horizon eng;
+  match f env ctx alt with
+  | 1 -> (match eng.e_pending_wakeups with
+          | [] -> pl_commit_to3 eng tr lt fl ft; 1
+          | _  -> pl_undo_to3 eng tr lt la fl ft; 3)
+  | r -> pl_undo_to3 eng tr lt la fl ft; r
+(* \+ f *)
+let cond_not binds quick f =
+  let quick = Option.map (fun q env -> match q env with 0 -> 1 | 1 -> 0 | r -> r) quick in
+  if not binds then (fun env ctx alt -> match f env ctx alt with 1 -> 0 | 0 -> 1 | r -> r)
+  else with_quick quick @@ fun env ctx (alt:pl_alt) ->
+    let eng = alt.eng in
+    let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+    and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+    pl_mark_horizon eng;
+    let r = f env ctx alt in
+    let r = (match r, eng.e_pending_wakeups with
+             | 1, [] -> 0
+             | 1, _  -> 3
+             | 0, _  -> 1
+             | _     -> 3) in
+    pl_undo_to3 eng tr lt la fl ft; r
+
+(* built-ins that bind nothing and wake nothing *)
+let cond_is_test = function
+  | (("var"|"nonvar"|"atom"|"number"|"integer"|"float"|"atomic"|"compound"|"callable"|"ground"), 1)
+  | (("=="|"\\=="|"@<"|"@>"|"@=<"|"@>="|"\\="|"<"|">"|"=<"|">="|"=:="|"=\\="), 2) -> true
+  | _ -> false
+(* and those that may run again when a disjunction or \+ turns out not to be
+   decided: no side effects *)
+let cond_is_pure = function
+  | (("="|"is"|"functor"|"arg"|"=.."|"compare"), (2|3)) -> true
+  | f_a -> cond_is_test f_a
+
 let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                      ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
                      ?make_env_mask ~pred_ind ~sm icode f a =
@@ -10840,10 +11085,39 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          match f_semidet args ctx alt with
          | r -> alt.eng.e_occ_skip_n <- 0; r
          | exception e -> alt.eng.e_occ_skip_n <- 0; raise e) in
-  let call_semidet c f_semidet make_args =
+  let call_semidet sm c f_semidet make_args =
     let general = call_semidet_ c f_semidet make_args in
     match List.find_opt ~f:(fun (c',_) -> c' == c) eq_plans with
+    | None when is_arith_call (functor_and_arity_of_callable c)
+              && (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
+                  | Some(_,_,_,Built_in _) -> true | _ -> false) ->
+       (match c with
+        | `Compound2("is",x,e) ->
+           (match int_expr e with
+            | Some f ->
+               let mk = compile_copyterm x in
+               (fun env ctx alt ->
+                 let r = f env in
+                 if r = no_int then general env ctx alt
+                 else pl_unify_numberNU (`Int (Z.of_int r)) (mk env) ctx alt)
+            | _ -> general)
+        | `Compound2(op,x,y) ->
+           (match int_cmp op x y with
+            | Some f -> (fun env ctx alt -> match f env with 1 -> true | 0 -> false | _ -> general env ctx alt)
+            | None   -> general)
+        | _ -> general)
     | None -> general
+    | Some (_, Is_assign x) ->
+       let general env ctx (alt:pl_alt) = ARRAY_SET(env,x,plFreshVar alt.eng); general env ctx alt in
+       (match c with
+        | `Compound2("is",_,e) ->
+           (match int_expr e with
+            | Some f -> (fun env ctx alt ->
+                          let r = f env in
+                          if r = no_int then general env ctx alt
+                          else begin ARRAY_SET(env,x,`Int (Z.of_int r)); true end)
+            | None   -> general)
+        | _ -> general)
     | Some (_, Eq_assign (x, t)) ->
        let mk = compile_copyterm t in
        (fun env _ _ -> ARRAY_SET(env,x,mk env); true)
@@ -10924,6 +11198,97 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
        (* a condition: opaque to the cut (as in prepare_icode_for_execution) *)
        let cond i x = if has_cut i then (fun env (ctx:pl_context) cc (alt:pl_alt) -> x env { ctx with fresh = 0; cut_parent = alt } cc alt)
                       else x in
+
+       (* a goal of a condition as a step (see cond_step), or None.  ~last:
+          its first solution will do.  ~nested: inside of \+ or ; *)
+       let is_builtin sm f_a = match ModulePreds.find_opt sm.preds f_a with
+         | Some(_,_,_,Built_in _) -> true
+         | _                      -> false in
+       let rec cond_step ~last ~nested (i:i_code) : cond_step option =
+         let step ?(binds = true) ?quick f = Some { st_run = f; st_test = None; st_quick = quick; st_binds = binds } in
+         match i with
+         | I_True  -> step ~binds:false (fun _ _ _ -> 1)
+         | I_False -> step ~binds:false (fun _ _ _ -> 0)
+         | I_Call(sm,c) when callable_is_semidet sm c ->
+            let (f,args,a) = functor_and_args_and_arity_of_callable c in
+            let builtin = is_builtin sm (f,a) in
+            if nested && not (builtin && cond_is_pure (f,a)) then None
+            else begin
+              let f_sd = call_semidet sm c (get_semidet sm (f,a)) (make_body_args args) in
+              let test = fun env ctx alt -> f_sd env (ctx_in sm ctx) alt in
+              let run  = fun env ctx alt -> if f_sd env (ctx_in sm ctx) alt then 1 else 0 in
+              if builtin && cond_is_test (f,a)
+              then Some { st_run = run; st_test = Some test; st_quick = None; st_binds = false }
+              else match c with
+                   | `Compound2("=",x,y) when builtin
+                          && not (List.exists eq_plans ~f:(function (c', Eq_assign _) -> c' == c | _ -> false)) ->
+                      let on x t = match x with
+                        | `V id -> let i = unsafe__int_of_obj id in
+                                   Option.map (fun q env -> q ARRAY_GET(env,i)) (eq_quick t)
+                        | _     -> None in
+                      let quick = (match on x y with None -> on y x | q -> q) in
+                      Some { st_run = run; st_test = None; st_quick = quick; st_binds = true }
+                   | _ -> step run
+            end
+         | I_Call(sm,c) ->
+            let (f,args,a) = functor_and_args_and_arity_of_callable c in
+            (match ModulePreds.find_opt sm.preds (f,a) with
+             | Some(r,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+                  when props.pp_bits land pl_pp__dynamic <> 0 && props.pp_imported_from = None
+                       && not (List.exists props.pp_list ~f:(function PP_Meta_predicate _ -> true | _ -> false)) ->
+                let impl = !r in
+                if a = 0
+                then step ~binds:false (fun _ ctx alt ->
+                         if !r != impl then 3
+                         else if not (call_port alt.eng ((ctx:pl_context).depth + 1)) then 0
+                         else dyn_test ~last pd [||] alt)
+                else let make_args = make_body_args args in
+                     step (fun env ctx alt ->
+                         if !r != impl then 3
+                         else if not (call_port alt.eng ((ctx:pl_context).depth + 1)) then 0
+                         else dyn_test ~last pd (make_args env) alt)
+             | _ -> None)
+         | I_NotProvable x ->
+            (match cond_step ~last:true ~nested:true x with
+             | Some s -> step ~binds:false (cond_not s.st_binds s.st_quick s.st_run)
+             | None   -> None)
+         | I_And(x,y) when nested ->
+            (match cond_step ~last:false ~nested x, cond_step ~last ~nested y with
+             | Some a, Some b ->
+                let f = a.st_run and g = b.st_run in
+                step ~binds:(a.st_binds || b.st_binds)
+                  (if a.st_binds
+                   then (fun env ctx alt -> match f env ctx alt with
+                                            | 1 -> (match alt.eng.e_pending_wakeups with
+                                                    | [] -> g env ctx alt
+                                                    | _  -> 3)
+                                            | r -> r)
+                   else (fun env ctx alt -> match f env ctx alt with 1 -> g env ctx alt | r -> r))
+             | _ -> None)
+         | I_Or(x,y) when last && not (has_cut i) ->
+            (match cond_step ~last ~nested:true x, cond_step ~last ~nested:true y with
+             | Some a, Some b ->
+                let arm s = if s.st_binds then cond_guard s.st_quick s.st_run else s.st_run in
+                let f = arm a and g = arm b in
+                step ~binds:(a.st_binds || b.st_binds)
+                  (fun env ctx alt -> match f env ctx alt with 0 -> g env ctx alt | r -> r)
+             | _ -> None)
+         | _ -> None in
+       (* the steps of a condition as far as there are any, and its goals *)
+       let cond_steps (x:i_code) =
+         let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+         if has_cut x then ([], [])
+         else begin
+           let goals = spine x in
+           let rec steps = function
+             | []     -> []
+             | i :: l -> (match cond_step ~last:(l = []) ~nested:false i with
+                          | Some s -> s :: steps l
+                          | None   -> [{ st_run = (fun _ _ _ -> 3); st_test = None; st_quick = None; st_binds = false }]) in
+           match cond_step ~last:(List.length goals = 1) ~nested:false (List.hd goals) with
+           | None   -> ([], [])
+           | Some _ -> (steps goals, goals)
+         end in
        let rec loop ~tail x =
          match x with (* => XXX this is _like_ prepare_for_execution: MOVE it there! *)
          | I_True  -> fun _ _   cc alt -> alt |> cc
@@ -10936,10 +11301,13 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_NotProvable(x) ->
             (*            Printf.printf "compiling NOT ??? %s\n" (string_of_icode n); *)
 
+            (match sync_ite x (fun _ _ _ alt -> plFail alt) (fun _ _ cc alt -> cc alt) with
+             | Some f -> f
+             | None ->
             let x = loop ~tail:false x in (* body observed locally by plFail *)
                                fun env ctx cc alt -> let alt1 = alt |> plPushAlt cc in
                                                      let ctx = { ctx with fresh = 0; cut_parent = alt1 } in
-                                                     alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt)
+                                                     alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt))
 
          | I_And(I_Call _,
                  I_And(I_Call _,y))
@@ -10955,8 +11323,8 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
             let make_body_args1 = make_body_args args1 in
             let make_body_args2 = make_body_args args2 in
 
-            let f1_semidet = call_semidet c1 (get_semidet sm1 (f1,a1)) make_body_args1 in
-            let f2_semidet = call_semidet c2 (get_semidet sm2 (f2,a2)) make_body_args2 in
+            let f1_semidet = call_semidet sm1 c1 (get_semidet sm1 (f1,a1)) make_body_args1 in
+            let f2_semidet = call_semidet sm2 c2 (get_semidet sm2 (f2,a2)) make_body_args2 in
             (* a semidet goal may bind attributed variables (=/2): the goals it
                woke run before the next goal looks at anything *)
             (fun env ctx cc alt ->
@@ -10981,7 +11349,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
             (*            Printf.printf "compiling AND/IF-THEN(%s) semidet (%s/%d)\n" (string_of_icode n) f a;*)
             let make_body_args = make_body_args args in
 
-            let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
+            let f_semidet = call_semidet sm c (get_semidet sm (f,a)) make_body_args in
             (fun env ctx cc alt ->
               if   f_semidet env (ctx_in sm ctx) alt
               then (match alt.eng.e_pending_wakeups with
@@ -10995,8 +11363,12 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_And(x,y) -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
                               (fun env ctx cc alt -> x env ctx (fun alt -> y env ctx cc alt) alt)
 
-         | I_IfThen(x,y)  -> let (x,y) = (cond x (loop ~tail:false x),loop ~tail y) in
-                                 (fun env ctx cc alt -> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt) alt)
+         | I_IfThen(x,y)  -> let y = loop ~tail y in
+                             (match sync_ite x y (fun _ _ _ alt -> plFail alt) with
+                              | Some f -> f
+                              | None ->
+                                 let x = cond x (loop ~tail:false x) in
+                                 (fun env ctx cc alt -> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt) alt))
 
          | I_Or(x,y) ->
             let (x,y) = (loop ~tail x,loop ~tail y) in
@@ -11012,13 +11384,20 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
               else alt |> z env ctx cc)
             *)
 
-         | I_IfThenElse(I_Call(sm,c),y,z) when callable_is_semidet sm c ->
+         | I_IfThenElse(I_Call(sm,c) as x,y,z)
+              when callable_is_semidet sm c
+                   && (match cond_step ~last:true ~nested:false x with Some { st_quick = Some _; _ } -> false | _ -> true) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             (*            Printf.printf "compiling if-then-else semidet (%s/%d)\n" f a; *)
             let make_body_args = make_body_args args in
 
-            let f_semidet = call_semidet c (get_semidet sm (f,a)) make_body_args in
+            let f_semidet = call_semidet sm c (get_semidet sm (f,a)) make_body_args in
             let (y,z) = (loop ~tail y,loop ~tail z) in
+            if cond_is_test (f,a) && is_builtin sm (f,a)
+            then (fun env ctx cc alt -> if   f_semidet env (ctx_in sm ctx) alt
+                                        then alt |> y env ctx cc
+                                        else alt |> z env ctx cc)
+            else
             (* no choicepoint: a trail mark instead (in locals, no allocation).
                A failing semidet goal (=/2) may have bound variables before it
                failed -- also ones newer than the last choicepoint, which are
@@ -11045,10 +11424,14 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
 
          | I_IfThenElse(x,y,z) ->
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
-            let (x,y,z) = (cond x (loop ~tail:false x),loop ~tail y,loop ~tail z) in
+            let (y,z) = (loop ~tail y,loop ~tail z) in
+            (match sync_ite x y z with
+             | Some f -> f
+             | None ->
+            let x = cond x (loop ~tail:false x) in
             (fun env ctx cc alt -> alt
                                    |> plPushAlt (fun alt -> z env ctx cc alt)
-                                   |> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt))
+                                   |> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt)))
 
          | I_SoftIfThenElse(x,y,z) ->
           (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
@@ -11084,13 +11467,14 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                             | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs   (* built-in or library *)
                             | _ -> false)
                            && (List.exists ~f:(fun (c',_) -> c' == c) skip_table
-                               || List.exists ~f:(fun (c',_) -> c' == c) eq_plans) ->
+                               || List.exists ~f:(fun (c',_) -> c' == c) eq_plans
+                               || is_arith_call (f,a)) ->
                     (* a unifying built-in with occurs-check exemptions (see
                        fresh_linear_args) or a plan (eq_plans), reached as a
                        lone goal (last of a conjunction / condition / branch):
                        same as its CPS form nondet_of_semidet, with the
                        exemptions set *)
-                    let f_sd = call_semidet c (get_semidet sm (f,a)) make_body_args in
+                    let f_sd = call_semidet sm c (get_semidet sm (f,a)) make_body_args in
                     fun env ctx cc alt ->
                       let ctx = { cut_parent    = alt;
                                   source_module = sm;
@@ -11136,7 +11520,54 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                so a tail-recursive predicate (e.g. app/3) allocates nothing extra. *)
             if   tail
             then base
-            else fun env ctx cc alt -> base env ctx (flushing cc) alt in
+            else fun env ctx cc alt -> base env ctx (flushing cc) alt
+
+       (* ( x -> y ; z ) with the condition run in steps, None: no step *)
+       and sync_ite x y z =
+         match cond_steps x with
+         | [], _ -> None
+         | [{ st_test = Some test; _ }], _ ->
+            Some (fun env ctx cc alt -> if test env ctx alt then y env ctx cc alt else z env ctx cc alt)
+         | steps, goals ->
+            let fs = Array.of_list (List.map steps ~f:(fun s -> s.st_run)) in
+            let n = Array.length fs in
+            let rec count i = function s :: l when not s.st_binds -> count (i + 1) l | _ -> i in
+            let n_pre = count 0 steps in                 (* these bind nothing: no trail mark *)
+            (* a look at the first step that may bind something *)
+            let quick = match (if n_pre < n then (List.nth steps n_pre).st_quick else None) with
+              | Some q -> q
+              | None   -> (fun _ -> 2) in
+            (* the goals from the j-th on as usual (woken goals first) *)
+            let gens = Array.of_list (List.map goals ~f:(loop ~tail:false)) in
+            let rec rest j env ctx cc alt =
+              if j >= Array.length gens then cc alt
+              else if j = Array.length gens - 1 then ARRAY_GET(gens,j) env ctx cc alt
+              else ARRAY_GET(gens,j) env ctx (fun alt -> rest (j + 1) env ctx cc alt) alt in
+            let go_on r env ctx cc alt cp =
+              let cc1 = (fun _ -> scc_prune alt; y env ctx cc alt) in
+              if r land 1 = 0 then rest (r / 2) env ctx cc1 cp
+              else flush_wakeups (fun alt -> rest (r / 2 + 1) env ctx cc1 alt) cp in
+            Some (fun env ctx cc alt ->
+                match run_cond_steps fs n_pre env ctx alt 0 with
+                | -1 -> z env ctx cc alt
+                | r when r <> cond_true ->
+                   go_on r env ctx cc alt (plPushAlt (fun alt -> z env ctx cc alt) alt)
+                | _ when n_pre = n -> y env ctx cc alt
+                | _ ->
+                match quick env with
+                | 0 -> z env ctx cc alt
+                | 1 when n_pre + 1 = n -> y env ctx cc alt
+                | _ ->
+                   let eng = alt.eng in
+                   let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+                   and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+                   pl_mark_horizon eng;
+                   match run_cond_steps fs n env ctx alt n_pre with
+                   | -1 -> pl_undo_to3 eng tr lt la fl ft; z env ctx cc alt
+                   | r when r = cond_true -> pl_commit_to3 eng tr lt fl ft; y env ctx cc alt
+                   | r -> let cp = plPushAlt (fun alt -> pl_undo_to3 alt.eng tr lt la fl ft; z env ctx cc alt) alt in
+                          barrier_set eng ft fl;
+                          go_on r env ctx cc alt cp) in
      let body_compiled = loop ~tail:true icode in
      (fun args ctx cc alt ->
        (*       Printf.printf "%s/%d: %s\n" f a (pl_writeq_to_string (pl_callable f args)); *)

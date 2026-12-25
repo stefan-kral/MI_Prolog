@@ -2,8 +2,21 @@
 import random,sys
 r=random.Random(int(sys.argv[1])); n=int(sys.argv[2])
 V=['X','Y','Z']
-F=len(sys.argv)>3         # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
+F=sys.argv[3:]==['frames']     # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
+C=sys.argv[3:]==['conds']      # ... conds: conditions of tests, dynamic facts and rules, arithmetic, freeze/2
+def leaf():
+    v,w=r.choice(V),r.choice(V); k=r.randint(1,3)
+    e=r.choice([f'{v}+1',f'{v}-{w}',f'{v}*2',f'{k}',f'{v} mod 2',f'{v}//{w}',f'-({v})',f'max({v},{w})'])
+    return r.choice([f'{v}={k}',f'{v}={k}',f'{v}={w}',f'{v}=f({w})',f'{v}=f({w},{k})',f'{v}=[{w}|_]',f'{v}=[]',f'{v}=a',f'f({v},2)=f(1,{w})',f'{v}=g({w},_)',
+        f'{v}=={w}',f'{v}\\=={k}',f'{v}\\={w}',f'var({v})',f'nonvar({v})',f'integer({v})',f'atom({v})',f'functor({v},f,1)',
+        f'{v} is {e}',f'{v} is {e}',f'{v}>{k}',f'{v}=<{w}',f'{e}=:={w}',f'{e}=\\={k}','on','off','offr','onr',f'd({v})',f'd({k})',f'd2({v},{w})',f'd2({k},{w})',f'dr({v})',f'dr({k})',f'm({v})',f'n({v},{w})',f'c({v})',
+        f'freeze({v},{v}=={k})',f'freeze({v},(m({w})))',f'freeze({v},{w}={k})','fail','true'])
 def g(d):
+    if C and d==0: return leaf()
+    if C and r.random()<.75:
+        a,b,c=g(d-1),g(d-1),g(d-1)
+        cond=r.choice([a,f'({a},{leaf()})',f'({leaf()},{leaf()},{a})',f'({a};{leaf()})',f' \\+ ({a})',f'({leaf()}, \\+ ({a}))'])
+        return r.choice([f'({cond}->{b};{c})',f'({cond}->{b};{c})',f'({cond}->{b})',f' \\+ ({cond})',f'({cond},{b})',f'once({cond})'])
     if F and d>0 and r.random()<.3:
         a=g(d-1)
         return r.choice([f'catch({a},b,{g(d-1)})',f'catch({a},b(X),{g(d-1)})',f'catch({a},c,true)',f'call_cleanup({a},true)',f'call_cleanup({a},true)',
@@ -16,6 +29,8 @@ def g(d):
     a,b,c=g(d-1),g(d-1),g(d-1)
     return r.choice([f'({a},{b})',f'({a},{b})',f'({a};{b})',f'({a}->{b};{c})',f'({a}->{b};{c})',f'({a}->{b})',f'({a}*->{b};{c})',f' \\+ ({a})',f'call(({a},{b}))',f'once(({a};{b}))',f'(fa({a},{b});{c})',f'(findall({r.choice(V)},{a},L{r.randrange(10**6)}),{b})',f'catch({a},_,true)'])
 print(':- dynamic(m/1).\nm(1). m(2). m(3).\nn(1,2). n(2,3). n(X,X).\nc(X) :- X = 1, !.\nc(2).\nc(3).')
+if C: print(''':- dynamic(on/0). :- dynamic(off/0). :- dynamic(onr/0). :- dynamic(offr/0). :- dynamic(d/1). :- dynamic(d2/2). :- dynamic(dr/1).
+on. onr :- m(2). offr :- fail. d(1). d(a). d(f(_)). d(3). d2(1,2). d2(1,3). d2(2,1). d2(X,X). d2(3,f(1)). dr(1). dr(X) :- m(X), X > 1. dr(a).''')
 for i in range(n):
     for _ in range(r.randint(1,2)): print(f't({i},X,Y,Z) :- {g(r.randint(2,4))}.')
     print(f'u{i}(X,Y,Z) :- {g(3)}, {g(3)}.\nu{i}(7,7,7).')

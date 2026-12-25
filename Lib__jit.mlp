@@ -742,20 +742,6 @@ let dyn_once (g : plNondetPred) (ctx:pl_context) (alt:pl_alt) : bool =
       g { ctx with cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }
         (fun alt -> flush_wakeups cc alt) alt) alt
 
-(* arguments i.. of a call and of a fact, both atomic: 1 equal, 0 different;
-   -1: to be unified *)
-let rec dyn_atomic (cs:plTerm array) (args:plTerm array) i : int =
-  if i >= Stdlib.Array.length cs then 1
-  else match cs.(i) with
-    | c when c == plTerm_NULL -> dyn_atomic cs args (i + 1)
-    | `Atom s -> (match pl_deref args.(i) with
-                  | `Atom t -> if s == t || Stdlib.String.equal s t then dyn_atomic cs args (i + 1) else 0
-                  | _ -> -1)
-    | `Int y  -> (match pl_deref args.(i) with
-                  | `Int z -> if Z.equal y z then dyn_atomic cs args (i + 1) else 0
-                  | _ -> -1)
-    | _ -> -1
-
 let rec dyn_go fr nfr bk n g k keyed args ctx alt p : bool =
   let c = (pd_get fr nfr bk p).de_clause in
   let next () = match pd_next_match fr nfr bk n g k keyed args (p + 1) with
