@@ -1,4 +1,4 @@
-# sh tools/oc_diff/ctl.sh FROM TO [frames|conds]: random control constructs (cuts, ->, *->, \+,
+# sh tools/oc_diff/ctl.sh FROM TO [frames|cleanup|conds]: random control constructs (cuts, ->, *->, \+,
 # catch/3, ...), 300 clause sets per seed, against SWI, interpreted and jitted
 B=${B:-./MI_Pl.opt}; D=$(mktemp -d)
 for s in $(seq $1 $2); do python3 tools/oc_diff/ctl.py $s 300 $3 > $D/ctl.pl

@@ -2,7 +2,13 @@
 import random,sys
 r=random.Random(int(sys.argv[1])); n=int(sys.argv[2])
 V=['X','Y','Z']
-F=sys.argv[3:]==['frames']     # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
+L=sys.argv[3:]==['cleanup']    # ... cleanup: as frames, and what the Cleanups log
+F=L or sys.argv[3:]==['frames']     # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
+nlog=0
+def log():
+    global nlog
+    nlog+=1
+    return f'lg({nlog})'
 C=sys.argv[3:]==['conds']      # ... conds: conditions of tests, dynamic facts and rules, arithmetic, freeze/2
 def leaf():
     v,w=r.choice(V),r.choice(V); k=r.randint(1,3)
@@ -12,6 +18,10 @@ def leaf():
         f'{v} is {e}',f'{v} is {e}',f'{v}>{k}',f'{v}=<{w}',f'{e}=:={w}',f'{e}=\\={k}','on','off','offr','onr',f'd({v})',f'd({k})',f'd2({v},{w})',f'd2({k},{w})',f'dr({v})',f'dr({k})',f'm({v})',f'n({v},{w})',f'c({v})',
         f'freeze({v},{v}=={k})',f'freeze({v},(m({w})))',f'freeze({v},{w}={k})','fail','true'])
 def g(d):
+    if L and d>0 and r.random()<.35:
+        a=g(d-1)
+        return r.choice([f'call_cleanup({a},{log()})',f'call_cleanup({a},{log()})',f'call_cleanup(m({r.choice(V)}),{log()})',f'setup_call_cleanup({log()},{a},{log()})',
+                         f'call_cleanup({a},({log()},throw(b)))',f'call_cleanup({a},({log()},{r.choice(V)}={r.randint(1,3)}))',f'call_cleanup({a},({log()},call_cleanup(m(_),{log()})))',f'({a},{log()})'])
     if C and d==0: return leaf()
     if C and r.random()<.75:
         a,b,c=g(d-1),g(d-1),g(d-1)
@@ -35,13 +45,17 @@ for i in range(n):
     for _ in range(r.randint(1,2)): print(f't({i},X,Y,Z) :- {g(r.randint(2,4))}.')
     print(f'u{i}(X,Y,Z) :- {g(3)}, {g(3)}.\nu{i}(7,7,7).')
 for i in range(n): print(f'uu({i},X,Y,Z) :- u{i}(X,Y,Z).')
+LG='''
+:- dynamic(lgd/1).
+lg(X) :- assertz(lgd(X)).
+log_(L0,L0-L) :- findall(X,retract(lgd(X)),L).''' if L else ''
 print(f'''
 w(I,L) :- ff(X-Y-Z, t(I,X,Y,Z), L).
 w(I,L) :- ff(X-Y-Z, uu(I,X,Y,Z), L).
-ff(T,G,L) :- catch(findall(T,G,L),E,(E=error(F,_)->L=F;L=E)).
+ff(T,G,L) :- catch(findall(T,G,L),E,(E=error(F,_)->L=F;L=E)).{LG}
 fa(A,B) :- \\+ (A, \\+ B).
 nv([],_). nv(['V'(N)|T],N) :- N1 is N+1, nv(T,N1).
 bt(I,_,I).
 bt(I,N,J) :- I < N, I1 is I+1, bt(I1,N,J).
-run :- bt(0,{n-1},I), w(I,L), term_variables(L,Vs), nv(Vs,0), write(I), write(' '), print(L), nl, fail.
+run :- bt(0,{n-1},I), {'w(I,L0), log_(L0,L)' if L else 'w(I,L)'}, term_variables(L,Vs), nv(Vs,0), write(I), write(' '), print(L), nl, fail.
 run.''')

@@ -92,3 +92,36 @@ p_cut_throw :- setup_call_cleanup(true, gen(_), throw(oops)), !.
 p_two :- setup_call_cleanup(true, gen(_), (log(outer), throw(outer))),
          setup_call_cleanup(true, gen(_), (log(inner), throw(inner))), !.
 :- catch(p_two, E, true), E == inner, taken([inner,outer]).
+
+% --- the frame leaves the stack (as SWI: inner Cleanup first) -------------
+% nested frames pruned together: the inner one first
+:- once(call_cleanup(call_cleanup(gen(_), log(ci)), log(co))), taken([ci,co]).
+:- catch((call_cleanup(call_cleanup(gen(_), log(ci)), log(co)), throw(x)), x, true), taken([ci,co]).
+% a Cleanup's own Cleanup
+:- call_cleanup(true, (log(a), call_cleanup(gen(_), log(b)))), taken([a,b]).
+:- catch(call_cleanup(throw(x), (log(a), call_cleanup(gen(_), log(b)))), x, true), taken([a,b]).
+:- once(call_cleanup(gen(_), (log(a), call_cleanup(gen(_), log(b))))), taken([a,b]).
+% the exception is caught by a catch/3 in the continuation: Goal is alive
+:- findall(X, (call_cleanup(gen(X), log(c)), catch(throw(x), _, true)), Xs), Xs == [1,2,3], taken([c]).
+% re-entered, then an exception of Goal
+gen2(1). gen2(2). gen2(_) :- throw(g).
+:- catch((call_cleanup(gen2(X), log(c(X))), log(X), fail), g, true), taken([1,2,c(V)]), var(V).
+% limits are off in between, and on again when Goal is re-entered
+lp(0) :- !.
+lp(N) :- N1 is N-1, lp(N1).
+:- call_with_inference_limit(gen(X), 100, _), lp(1000), X == 2, !.
+:- catch(call_with_inference_limit(throw(x), 100, _), x, true), lp(1000).
+:- call_with_depth_limit(gen(X), 10, _), X == 2, !, lp(1000).
+
+% loops: neither stack nor trail grows (300 bytes to 2 KB per turn before)
+lc(0, _) :- !.
+lc(N, K) :- lc1(K), N1 is N-1, lc(N1, K).
+lc1(1) :- ( call_cleanup(gen(_), true) -> true ; true ).
+lc1(2) :- call_cleanup(gen(_), true), !.
+lc1(3) :- call_cleanup(gen(X), true), X > 2.
+lc1(4) :- call_cleanup(true, true).
+lc1(5) :- catch((call_cleanup(gen(_), true), throw(x)), _, true).
+lc1(6) :- ( catch(throw(x), _, true) -> true ; true ).
+lc1(7) :- call_with_inference_limit(gen(3), 1000, _).
+:- member(K, [1,2,3,4,5,6,7]), lc(100000, K), K >= 7, !.
+:- taken([]).

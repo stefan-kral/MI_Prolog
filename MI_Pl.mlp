@@ -937,7 +937,6 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                      the last choicepoint committed to and its trimming state *)
                   mutable e_tr_n              : int;
                   mutable e_trail_floor       : int;
-                  mutable e_frames            : int;   (* frames of setup_call_cleanup/3 on the OCaml stack, see catch/3 *)
                   mutable e_floor_tr          : pl_trail;
                   mutable e_trim_cp           : Obj.t;
                   mutable e_trim_base         : int;
@@ -947,6 +946,8 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   e_stop                      : bool Atomic.t; }
 and scc_frame = { f_sentinel     : pl_alt;          (* choicepoint below Goal *)
                    mutable f_done : bool;            (* Cleanup has run (or runs) *)
+                   mutable f_max  : int;             (* >= next_var_id of the sentinels of this frame and
+                                                        those after it in e_scc_pending *)
                    f_run          : bool -> exn option; }
                    (* run Cleanup synchronously: ~keep its bindings?
                       returns the exception Cleanup raised, if any *)
@@ -1330,7 +1331,7 @@ let new_engine () : pl_engine =
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
     e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0;
-    e_tr_n = 0; e_trail_floor = 0; e_frames = 0; e_floor_tr = TNil; e_trim_cp = Obj.repr 0; e_trim_base = 0; e_trim_kept = 0;
+    e_tr_n = 0; e_trail_floor = 0; e_floor_tr = TNil; e_trim_cp = Obj.repr 0; e_trim_base = 0; e_trim_kept = 0;
     e_stop = Atomic.make false }
 
 (* the engine of the main domain, and the engine of the running domain.
@@ -3791,33 +3792,36 @@ let () = flush_wrapper_code := Obj.field (Obj.repr (flushing (fun _ -> ()))) 0
 
 (* ===== setup_call_cleanup/3: pruning hook =====
    A Goal that exited nondeterministically must get its Cleanup run when its
-   choicepoints are pruned.  A cut (!) raises CutTo through the frame, and
-   failure / exceptions pass the frame too -- those are handled there.  But
-   if-then(-else), \+ and once/1 prune by simply continuing with an older
-   choicepoint, so they call `scc_prune alt' (one load + compare when no frame
-   is pending).  Every pending frame whose sentinel is no longer on the chain
-   at/below `alt' is dead: run its Cleanup.                                    *)
-let scc_sentinel_alive (sentinel:pl_alt) (alt:pl_alt) =
-  let rec walk a = if a == sentinel then true
-                   else if a.depth <= sentinel.depth || a.alt == a then false
-                   else walk a.alt in
-  walk alt
-
+   choicepoints are pruned.  Its frame has left the OCaml stack by then (see
+   pl__setup_call_cleanup_3) and is in e_scc_pending.  So whoever prunes --
+   a cut, if-then(-else), \+, once/1 -- calls `scc_prune alt', alt being the
+   newest choicepoint from then on (one load + compare when no frame is
+   pending), and whoever stops an exception calls `scc_unwind'.  Choicepoints
+   are numbered (next_var_id) in the order they are pushed: a pending frame is
+   alive iff its sentinel is not newer than alt.
+   The list needs no trail entries: backtracking into Goal goes through the
+   choicepoint that made the frame pending, and that one puts back the list of
+   then -- unless it has been pruned, and then the frame is gone already.  So
+   nobody may go back to an older choicepoint directly (plFail alt after a
+   success) without scc_prune or scc_unwind.                                  *)
+(* the order: newest sentinel first, i.e. the inner one of two nested frames
+   (which became pending before the outer one) first, as SWI *)
+let scc_in_order frames =
+  List.sort frames ~cmp:(fun f g -> compare g.f_sentinel.next_var_id f.f_sentinel.next_var_id)
 let scc_prune (alt:pl_alt) =
   commit_to alt;
   match alt.eng.e_scc_pending with
   | []     -> ()
+  | f :: _ when f.f_max <= alt.next_var_id -> ()          (* all alive *)
   | frames ->
      let dead = List.filter frames ~f:(fun f ->
-                    not f.f_done && not (scc_sentinel_alive f.f_sentinel alt)) in
+                    not f.f_done && f.f_sentinel.next_var_id > alt.next_var_id) in
      if dead <> [] then begin
-         let old = alt.eng.e_scc_pending in
-         entrail alt.eng (fun () -> alt.eng.e_scc_pending <- old);
-         alt.eng.e_scc_pending <- List.filter old ~f:(fun f -> not (List.memq f ~set:dead));
+         alt.eng.e_scc_pending <- List.filter frames ~f:(fun f -> not (List.memq f ~set:dead));
          (* every dead frame gets its Cleanup; then the first exception (if
             any) is raised here, as if from the pruning construct (as SWI) *)
          let first_exn = ref None in
-         dead |> List.iter ~f:(fun f ->
+         scc_in_order dead |> List.iter ~f:(fun f ->
                      if not f.f_done then begin
                          f.f_done <- true;
                          match f.f_run true, !first_exn with
@@ -3827,6 +3831,20 @@ let scc_prune (alt:pl_alt) =
          match !first_exn with Some e -> raise e | None -> ()
        end
 
+(* an exception stops here, the bindings since the choicepoint number id are
+   about to be undone: the Cleanups of the frames pending since then.  Their
+   bindings are undone and their exceptions ignored (the one that is on its
+   way wins). *)
+let scc_unwind (eng:pl_engine) (id:int) =
+  match eng.e_scc_pending with
+  | []     -> ()
+  | frames ->
+     let (dead, alive) = List.partition frames ~f:(fun f -> f.f_sentinel.next_var_id >= id) in
+     if dead <> [] then begin
+         eng.e_scc_pending <- alive;
+         List.iter (scc_in_order dead) ~f:(fun f -> if not f.f_done then begin f.f_done <- true; ignore (f.f_run false) end)
+       end
+
 (* end of a toplevel query: whatever is still pending is pruned.  The answer
    has been given already, so Cleanup's bindings are dropped and its
    exceptions are returned for the toplevel to report (SWI prints them). *)
@@ -3834,7 +3852,7 @@ let scc_prune_all () : exn list =
   match (THE_ENGINE).e_scc_pending with
   | []     -> []
   | frames -> (THE_ENGINE).e_scc_pending <- [];
-              frames |> List.filter_map ~f:(fun f ->
+              scc_in_order frames |> List.filter_map ~f:(fun f ->
                             if f.f_done then None
                             else begin f.f_done <- true; f.f_run false end)
 
@@ -3965,7 +3983,7 @@ let prepare_icode_for_execution =
     | I_True           -> fun _   cc alt -> cc alt
     | I_False          -> fun _   _  alt -> plFail alt
     | I_Cut            -> fun ctx cc alt -> let cp = ctx.cut_parent in
-                                            commit_to cp;
+                                            scc_prune cp;
                                             raise (CutTo(cp.depth,cc,cp))
     | I_And(x,I_False) -> let x = loop ~me x in fun ctx cc alt -> x ctx plFail alt
     | I_Or (x,I_True ) -> let x = loop ~me x in fun ctx cc alt -> alt
@@ -6524,7 +6542,8 @@ let pl_run_goal goal ctx alt = (* => exn *)
                                                           scc_prune alt)))
            alt;
          if not !result then `Failure else if !is_det then `Success1 else `SuccessN
-    with | PlEXN e -> `EXN e in
+    with | PlEXN e -> scc_unwind alt.eng alt.next_var_id; `EXN e
+         | e       -> scc_unwind alt.eng alt.next_var_id; raise e in
   x;;
 
 (***)
@@ -6753,7 +6772,7 @@ let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) 
   INCR_N_TRAILCHECKS;
   if   id >= alt.eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail alt.eng (fun () -> var_reset alt.eng p id);
+             entrail_var alt.eng (Obj.repr p) id;
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1);
@@ -6907,7 +6926,7 @@ let [@inline always] pl_bind_PlainVar_with_atomic (eng:pl_engine) (p:is_PlainVar
   INCR_N_TRAILCHECKS;
   if   id >= eng.e_only_trail_lt then ()
   else begin INCR_N_TRAILED_AFTER_CHECK;
-             entrail eng (fun () -> var_reset eng p id);
+             entrail_var eng (Obj.repr p) id;
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
   block_unsafe_set   p 1 (block_unsafe_get q 1)
@@ -8862,13 +8881,13 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        unbound variables where values were thrown (breaks e.g. clpz's
        with_local_attributes, which throws a result term). *)
     let t = pl_copy_term_and_intern_strings t in
+    scc_unwind alt.eng old__next_var_id;
     backtrack_to alt.eng old__top_of_trail;
     attvar_backtrack alt.eng old__next_var_id;
 
     if not (plUnifiable alt.eng t catcher) then raise (PlEXN t);
+    commit_to alt;                               (* the choicepoints of goal are gone *)
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
-
-  let active = ref true in      (* `goal' is running, not `cc' *)
 
   let alt0 = alt in
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Catch_fail) in       (* avoid runtime stack leak *)
@@ -8890,33 +8909,24 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
      here, and a loop over catch(member(_,L),_,true) -> ... does not grow the
      stack.  (Not a trail entry: that one also runs when a cut has dropped the
      choicepoints of `goal' and the failure goes past it.)
-     Other frames that `goal' has left on the stack may go too: a CutTo has
-     all it needs with it.  Only setup_call_cleanup/3 needs its frame for the
-     exceptions of `cc' (e_frames counts them): then `cc' runs in here,
-     with `active' off. *)
-  let frames = ref 0 in
+     Other frames that `goal' has left on the stack go too: a CutTo has all
+     it needs with it, and frames like this one have left it already. *)
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Catch_det
-    else if eng.e_frames = !frames
-    then raise_notrace (Catch_exit alt2)
-    else (active := false;
-          barrier_off ();
-          alt2 |> plPushAlt (fun alt -> active := true; barrier_on (); plFail alt)
-               |> cc) in
+    else raise_notrace (Catch_exit alt2) in
 
   let rec innerloop ccI altI =
-    frames := eng.e_frames;
     try  ccI altI
-    with Catch_det        -> barrier_off (); alt |> cc
+    with Catch_det        -> barrier_off (); commit_to alt; alt |> cc       (* alt1 is gone *)
        | Catch_exit alt2  -> barrier_off ();
-                             alt2 |> plPushAlt (fun alt -> active := true; barrier_on (); innerloop plFail alt)
+                             alt2 |> plPushAlt (fun alt -> barrier_on (); innerloop plFail alt)
                                   |> cc
        | Catch_fail       -> barrier_off (); alt |> plFail
        | CutTo(lvl,ccn,altn) ->
           if lvl < alt1.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
           innerloop ccn altn     (* on alt1 `goal' goes on, still guarded *)
-       | exn when !active -> barrier_off (); exn |> recover_and_unify_or_reraise in
+       | exn              -> barrier_off (); exn |> recover_and_unify_or_reraise in
 
   innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
 
@@ -9076,9 +9086,9 @@ NondetPred_2(call_residue_vars,goal,vars)
                                      propagates;
      - fails                      -> on backtracking into our sentinel;
      - raises an exception        -> Goal's exception wins over Cleanup's;
-     - is pruned after a nondeterministic exit: by a cut (CutTo passes this
-       frame), an exception from the continuation, if-then(-else) / \+ /
-       once/1 (scc_prune), or the end of a toplevel query / directive.
+     - is pruned after a nondeterministic exit: by a cut, if-then(-else) / \+ /
+       once/1 (scc_prune), an exception from the continuation (scc_unwind),
+       or the end of a toplevel query / directive.
    In the last three cases Cleanup runs synchronously: its bindings are undone
    and its failure / exceptions are ignored.  The frame follows catch/3: a
    sentinel choicepoint plus activation-local exceptions to unwind the OCaml
@@ -9088,25 +9098,28 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
   (* once(Cleanup) to completion.  ~keep: keep its bindings (pruning: !, ->,
      \+, once/1), else undo them (failure / exception of Goal).  Its choice-
      points are dropped either way; its exception is returned, not raised. *)
-  let run_cleanup_sync keep =
+  let run_cleanup_sync ?(limits = false) keep =
     let saved_only_trail_lt = (THE_ENGINE).e_only_trail_lt in
     (* outside any inference/depth limit: when Goal was aborted by an
        inference overrun, Cleanup must still be able to run (as SWI) *)
     let saved_deadline = (THE_ENGINE).e_infer_deadline and saved_frame = (THE_ENGINE).e_depth_frame in
-    (THE_ENGINE).e_infer_deadline <- max_int; (THE_ENGINE).e_depth_frame <- None; update_limits_active alt.eng;
-    let restore_limits () = (THE_ENGINE).e_infer_deadline <- saved_deadline;
+    if not limits then begin
+        (THE_ENGINE).e_infer_deadline <- max_int; (THE_ENGINE).e_depth_frame <- None; update_limits_active alt.eng
+      end;
+    let restore_limits () = if not limits then begin
+                            (THE_ENGINE).e_infer_deadline <- saved_deadline;
                             (THE_ENGINE).e_depth_frame    <- saved_frame;
-                            update_limits_active alt.eng in
+                            update_limits_active alt.eng end in
     let cp = alt |> plPushAlt (fun _ -> ()) in
     let exn =
       try run_handling_cut
             (pl__call_1 ~me [|cleanup|] { ctx with fresh = 0; cut_parent = cp }
-               (fun _ -> if not keep then plFail cp))   (* keep: just return *)
+               (fun _ -> scc_prune cp; if not keep then plFail cp))   (* keep: just return *)
             cp;
           None
-      with OutOfTime -> plFail0 cp; alt.eng.e_only_trail_lt <- saved_only_trail_lt;
+      with OutOfTime -> scc_unwind alt.eng cp.next_var_id; plFail0 cp; alt.eng.e_only_trail_lt <- saved_only_trail_lt;
                         restore_limits (); raise OutOfTime
-         | e         -> plFail0 cp; Some e in
+         | e         -> scc_unwind alt.eng cp.next_var_id; plFail0 cp; Some e in
     alt.eng.e_only_trail_lt <- saved_only_trail_lt;
     restore_limits ();
     exn in
@@ -9118,37 +9131,39 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     (match pl_deref cleanup with #is_var -> plThrow__error__instantiation_error ~me | _ -> ());
     let exception Scc_det in
     let exception Scc_fail in
+    let exception Scc_exit of pl_alt in
     let alt0  = alt in
     let alt1  = alt0 |> plPushAlt (fun _ -> raise Scc_fail) in
-    let frame = { f_sentinel = alt1; f_done = false; f_run = run_cleanup_sync } in
+    let frame = { f_sentinel = alt1; f_done = false; f_max = alt1.next_var_id; f_run = run_cleanup_sync } in
+    let eng = alt.eng in
 
     (* Goal's exit port: back on the sentinel => deterministic exit *)
     let cc1 alt2 =
       if   alt2 == alt1
       then raise Scc_det
-      else begin let old = alt.eng.e_scc_pending in             (* trailed: backtracking into *)
-                 entrail alt.eng (fun () -> alt.eng.e_scc_pending <- old); (* Goal un-registers it      *)
-                 alt.eng.e_scc_pending <- frame :: old;
-                 alt2 |> cc
-           end in
+      else raise_notrace (Scc_exit alt2) in
 
     let finish_sync keep = if   frame.f_done then None
                            else begin frame.f_done <- true; run_cleanup_sync keep end in
 
-    let eng = alt.eng in
-    let frames = eng.e_frames in
     let rec innerloop ccI altI =
-      eng.e_frames <- frames + 1;        (* this frame has to stay, see catch/3 *)
-      match ccI altI with
-      | ()                 -> eng.e_frames <- frames
-      | exception exn      -> eng.e_frames <- frames;
-      match exn with
-      | Scc_det  -> frame.f_done <- true;     (* once(Cleanup), keeping bindings *)
-                    let cont alt = alt |> cc in
-                    let alt_c = alt0 |> plPushAlt cont in
-                    alt_c |> run_handling_cut
-                               (pl__call_1 ~me [|cleanup|] { ctx with fresh = 0; cut_parent = alt_c }
-                                  (fun _ -> cont alt0))
+      try ccI altI with
+      (* Goal left choicepoints: the frame leaves the stack, as that of
+         catch/3, and a new one is made when Goal is backtracked into.  In
+         between it is pending *)
+      | Scc_exit alt2 ->
+         let old = eng.e_scc_pending in
+         let alt3 = alt2 |> plPushAlt (fun alt -> eng.e_scc_pending <- old;
+                                                  innerloop plFail alt) in
+         frame.f_max <- (match old with f :: _ when f.f_max > alt1.next_var_id -> f.f_max
+                                      | _ -> alt1.next_var_id);
+         eng.e_scc_pending <- frame :: old;
+         alt3 |> cc
+      | Scc_det  -> frame.f_done <- true;     (* once(Cleanup), keeping bindings; to its end
+                                                 before cc goes on, else the stack grows *)
+                    (match run_cleanup_sync ~limits:true true with
+                     | Some e -> raise e
+                     | None   -> commit_to alt0; cc alt0)
       | Scc_fail -> (match finish_sync false with   (* Cleanup's exception wins *)
                      | Some e -> raise e               (* over failing (as SWI)   *)
                      | None   -> plFail alt0)
@@ -9156,7 +9171,8 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
          if   lvl < alt1.depth                 (* prunes our sentinel *)
          then (match finish_sync true with Some ce -> raise ce | None -> raise e)
          else innerloop ccn altn
-      | e -> ignore (finish_sync false); raise e in   (* Goal's exception wins *)
+      | e -> scc_unwind eng alt1.next_var_id;         (* those inside of Goal first *)
+             ignore (finish_sync false); raise e in   (* Goal's exception wins *)
 
     innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1);;
 
@@ -9188,46 +9204,35 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let exception Il_fail in
   let exception Il_exit of pl_alt in
   let alt0 = alt in
-  let active = ref true in                     (* Goal is running (not exited) *)
-  let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
-  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
-                     alt.eng.e_depth_frame    <- outer_frame;           (* the whole frame   *)
-                     update_limits_active alt.eng);
-  let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
+  let d0 = ref (THE_ENGINE).e_infer_deadline in    (* the deadline to restore: by whoever leaves the frame *)
   let arm () = d0 := (THE_ENGINE).e_infer_deadline;
                (THE_ENGINE).e_infer_deadline <- min (THE_ENGINE).e_infer_deadline (THE_ENGINE.e_infer_count + lim);
                update_limits_active alt.eng in
   let disarm () = (THE_ENGINE).e_infer_deadline <- !d0; update_limits_active alt.eng in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
-  let frames = ref 0 in                        (* as in catch/3 *)
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Il_det
-    else if alt.eng.e_frames = !frames
-    then raise_notrace (Il_exit alt2)
-    else begin disarm ();
-               active := false;
-               alt2 |> plPushAlt (fun alt -> active := true; arm (); plFail alt)    (* redo: fresh budget *)
-                    |> plUnify result (`Atom "true") cc
-         end in
+    else raise_notrace (Il_exit alt2) in       (* as in catch/3 *)
   let rec innerloop ccI altI =
-    frames := alt.eng.e_frames;
     try ccI altI with
     | Il_exit alt2 ->
        disarm ();
-       alt2 |> plPushAlt (fun alt -> active := true; arm (); innerloop plFail alt)
+       alt2 |> plPushAlt (fun alt -> arm (); innerloop plFail alt)    (* redo: fresh budget *)
             |> plUnify result (`Atom "true") cc
-    | Il_det  -> disarm ();
+    | Il_det  -> disarm (); commit_to alt0;
                  alt0 |> plUnify result (`Atom "!") cc
     | Il_fail -> disarm ();
                  plFail alt0
-    | PlEXN (`Atom "inference_limit_exceeded") when !active ->
+    | PlEXN (`Atom "inference_limit_exceeded") ->
+       scc_unwind alt.eng alt1.next_var_id;
        plFail0 alt1;                           (* undo Goal's bindings, drop its CPs *)
-       disarm ();
+       disarm (); commit_to alt0;
        alt0 |> plUnify result (`Atom "inference_limit_exceeded") cc
     | CutTo(lvl,ccn,altn) as e ->
-       if lvl < alt1.depth then raise e else innerloop ccn altn in
+       if lvl < alt1.depth then (disarm (); raise e) else innerloop ccn altn
+    | e -> disarm (); raise e in
   (* Goal itself is at depth 1, even if it is just `true' *)
   innerloop (fun alt -> if   depth_port alt.eng ((ctx:pl_context).depth + 1)
                         then pl__call_1 ~me [|goal|] ctx cc1 alt
@@ -9251,41 +9256,31 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
   let exception Dl_fail in
   let exception Dl_exit of pl_alt in
   let alt0 = alt in
-  let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
-  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;
-                     alt.eng.e_depth_frame    <- outer_frame;
-                     update_limits_active alt.eng);
   let f = { df_base = (ctx:pl_context).depth; df_limit = lim; df_max = 0; df_exceeded = false } in
-  let d0 = ref outer_frame in
+  let d0 = ref (THE_ENGINE).e_depth_frame in
   let arm () = d0 := (THE_ENGINE).e_depth_frame; (THE_ENGINE).e_depth_frame <- Some f; update_limits_active alt.eng in
   let disarm () = (THE_ENGINE).e_depth_frame <- !d0; update_limits_active alt.eng in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Dl_fail) in
-  let frames = ref 0 in                        (* as in catch/3 *)
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Dl_det
-    else if alt.eng.e_frames = !frames
-    then raise_notrace (Dl_exit alt2)
-    else begin disarm ();
-               alt2 |> plPushAlt (fun alt -> arm (); plFail alt)        (* redo *)
-                    |> plUnify result (plIntTerm f.df_max) cc
-         end in
+    else raise_notrace (Dl_exit alt2) in       (* as in catch/3 *)
   let rec innerloop ccI altI =
-    frames := alt.eng.e_frames;
     try ccI altI with
     | Dl_exit alt2 ->
        disarm ();
        alt2 |> plPushAlt (fun alt -> arm (); innerloop plFail alt)
             |> plUnify result (plIntTerm f.df_max) cc
-    | Dl_det  -> disarm ();
+    | Dl_det  -> disarm (); commit_to alt0;
                  alt0 |> plUnify result (plIntTerm f.df_max) cc
     | Dl_fail -> disarm ();
                  if   f.df_exceeded
                  then alt0 |> plUnify result (`Atom "depth_limit_exceeded") cc
                  else plFail alt0
     | CutTo(lvl,ccn,altn) as e ->
-       if lvl < alt1.depth then raise e else innerloop ccn altn in
+       if lvl < alt1.depth then (disarm (); raise e) else innerloop ccn altn
+    | e -> disarm (); raise e in
   (* Goal itself is at depth 1, even if it is just `true' *)
   innerloop (fun alt -> if   depth_port alt.eng ((ctx:pl_context).depth + 1)
                         then pl__call_1 ~me [|goal|] ctx cc1 alt
@@ -11294,7 +11289,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_True  -> fun _ _   cc alt -> alt |> cc
          | I_False -> fun _ _   _  alt -> alt |> plFail
          | I_Cut   -> fun _ ctx cc alt -> let  cp = ctx.cut_parent in
-                                          commit_to cp;
+                                          scc_prune cp;
                                           if   cp == alt
                                           then cc alt
                                           else raise (CutTo(cp.depth,cc,cp))
@@ -15450,8 +15445,9 @@ let rec main_loop () =
         indented too; those must stay flush-left. *)
 
      let read_term = pl_copy_term_and_intern_strings r.read_term in
-     let rec innerloop cc alt =
-       try  cc alt
+     let rec innerloop cc (alt:pl_alt) =
+       try  (try cc alt with | CutTo _ as e -> raise e
+                             | e            -> scc_unwind alt.eng alt000.next_var_id; raise e)
        with | Stack_overflow -> plFail0 alt000;
                                 do_compacting_GC ();
 			        print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))"; print_newline ();
