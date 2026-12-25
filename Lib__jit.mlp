@@ -2233,16 +2233,18 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
        (decide g (`Atom "\\+") (kind0 "sync_not") "semidet: no choicepoint") c k
   | I_IfThen(x,y) ->
      let a0 = fresh g "alt" in
-     Printf.sprintf "(let %s = alt in %s)" a0
-       (body g ~var ~cut ~tail:false x
+     Printf.sprintf "(let %s = alt in %s)" a0       (* a cut in the condition is local to it *)
+       (body g ~var ~cut:(if has_cut x then a0 else cut) ~tail:false x
           (Printf.sprintf "(fun _ -> scc_prune %s; let alt = %s in %s)" a0 a0
              (body g ~var ~cut ~tail y k)))
   | I_IfThenElse(x,y,z) ->
      let a0 = fresh g "alt" in
+     let (c2, bind_c2) = if has_cut x then (let c = fresh g "cut" in (c, Printf.sprintf "let %s = alt in " c))
+                         else (cut, "") in
      with_k g k (fun k ->
-         Printf.sprintf "(let %s = alt in let alt = plPushAlt (fun alt -> %s) %s in %s)" a0
-           (body g ~var ~cut ~tail z k) a0
-           (body g ~var ~cut ~tail:false x
+         Printf.sprintf "(let %s = alt in let alt = plPushAlt (fun alt -> %s) %s in %s%s)" a0
+           (body g ~var ~cut ~tail z k) a0 bind_c2
+           (body g ~var ~cut:c2 ~tail:false x
               (Printf.sprintf "(fun _ -> scc_prune %s; let alt = %s in %s)" a0 a0
                  (body g ~var ~cut ~tail y k))))
   | I_Or(x,y) ->

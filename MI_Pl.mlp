@@ -3584,8 +3584,18 @@ let make__I_IfThenElse = function ((I_True,x,_) | (I_False,_,x)) -> x
                                 | (x,y,I_False)                  -> I_IfThen(x,y)
                                 | (x,y,z)                        -> I_IfThenElse(x,y,z);;
 
+(* a cut in i that is not local to a part of i *)
+let rec has_cut = function
+  | I_Cut                         -> true
+  | I_True | I_False | I_Call _
+    | I_NotProvable _             -> false
+  | I_And(x,y) | I_Or(x,y)        -> has_cut x || has_cut y
+  | I_IfThen(_,y)                 -> has_cut y
+  | I_IfThenElse(_,y,z)
+    | I_SoftIfThenElse(_,y,z)     -> has_cut y || has_cut z
+
 let make__I_SoftIfThenElse = function ((I_True,x,_) | (I_False,_,x)) -> x
-                                    | (x,y,I_False)                  -> I_And(x,y)
+                                    | (x,y,I_False) when not (has_cut x) -> I_And(x,y)
                                     | (x,y,z)                        -> I_SoftIfThenElse(x,y,z);;
 
 let make__I_NotProvable = function (I_True | I_Cut) -> I_False
@@ -3638,7 +3648,7 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
 
     | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
     | `Compound2(  ",",x,y) -> loop2 ~sm x y |> make__I_And
-    | `Compound2("*->",x,y) -> loop2 ~sm x y |> make__I_And
+    | `Compound2("*->",x,y) -> let (x,y) = loop2 ~sm x y in make__I_SoftIfThenElse (x,y,I_False)
     | `Compound2( "->",x,y) -> loop2 ~sm x y |> make__I_IfThen
     | `Compound2(  ";",x,z) ->
        (match pl_deref x with (* the if-then/2 should better not be module prefixed! *)
@@ -3898,6 +3908,10 @@ let stop_engine (eng:pl_engine) =
   eng.e_limits_active <- true
 
 let prepare_icode_for_execution =
+  (* a condition is opaque to the cut (ISO 7.8.7, 7.8.8): one inside cuts back
+     to the choicepoint the condition starts with *)
+  let cond i x = if has_cut i then (fun (ctx:pl_context) cc (alt:pl_alt) -> x { ctx with fresh = 0; cut_parent = alt } cc alt)
+                 else x in
   let rec loop ~me = function
     | I_True           -> fun _   cc alt -> cc alt
     | I_False          -> fun _   _  alt -> plFail alt
@@ -3908,18 +3922,18 @@ let prepare_icode_for_execution =
     | I_Or (x,I_True ) -> let x = loop ~me x in fun ctx cc alt -> alt
                                                                   |> plPushAlt cc
                                                                   |> x ctx cc
-    | I_IfThen(x,I_True) -> let x = loop ~me x in
+    | I_IfThen(x,I_True) -> let x = cond x (loop ~me x) in
                             fun ctx cc alt -> x ctx (fun _ -> scc_prune alt; cc alt) alt
 
     | I_And(x,y) -> let (x,y) = (loop ~me x,loop ~me y) in
                     fun ctx cc alt -> x ctx (fun alt -> y ctx cc alt) alt
-    | I_IfThen(x,y) -> let (x,y) = (loop ~me x,loop ~me y) in
+    | I_IfThen(x,y) -> let (x,y) = (cond x (loop ~me x),loop ~me y) in
                        fun ctx cc alt -> x ctx (fun _ -> scc_prune alt; y ctx cc alt) alt
     | I_Or(x,z) -> let (x,z) = (loop ~me x,loop ~me z) in
                    fun ctx cc alt -> alt
                                      |> plPushAlt (fun alt -> alt |> z ctx cc)
                                      |> x ctx cc
-    | I_IfThenElse(x,y,z) -> let (x,y,z) = (loop ~me x,loop ~me y,loop ~me z) in
+    | I_IfThenElse(x,y,z) -> let (x,y,z) = (cond x (loop ~me x),loop ~me y,loop ~me z) in
                              fun ctx cc alt -> alt
                                                |> plPushAlt (fun alt -> z ctx cc alt)
                                                |> x ctx (fun _ -> scc_prune alt; y ctx cc alt)
@@ -3931,7 +3945,7 @@ let prepare_icode_for_execution =
           alas, we don't have direct access to said successor nodes, as alternatives are
           single-linked, not double-linked.  to avoid walking down `alt2`--for finding `altX`
           in O(N) steps--we copy the _contents_ of `alt0` into `alt1`. *)
-       let (x,y,z) = (loop ~me x,loop ~me y,loop ~me z) in
+       let (x,y,z) = (cond x (loop ~me x),loop ~me y,loop ~me z) in
        fun ctx cc alt -> let alt0 = alt  in
                          let alt1 = alt0 |> plPushAlt (fun alt -> z ctx cc alt) in
                          alt1 |> x ctx (fun alt2 -> plOverwriteAlt ~dst:alt1 ~src:alt0;
@@ -10537,6 +10551,9 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
           in tail position needs no flush wrapper of its own.  A non-tail goal is
           observed locally (a following goal, or a control decision like \+ / ->),
           so its terminal I_Call must flush before that observation.              *)
+       (* a condition: opaque to the cut (as in prepare_icode_for_execution) *)
+       let cond i x = if has_cut i then (fun env (ctx:pl_context) cc (alt:pl_alt) -> x env { ctx with fresh = 0; cut_parent = alt } cc alt)
+                      else x in
        let rec loop ~tail x =
          match x with (* => XXX this is _like_ prepare_for_execution: MOVE it there! *)
          | I_True  -> fun _ _   cc alt -> alt |> cc
@@ -10608,7 +10625,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_And(x,y) -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
                               (fun env ctx cc alt -> x env ctx (fun alt -> y env ctx cc alt) alt)
 
-         | I_IfThen(x,y)  -> let (x,y) = (loop ~tail:false x,loop ~tail y) in
+         | I_IfThen(x,y)  -> let (x,y) = (cond x (loop ~tail:false x),loop ~tail y) in
                                  (fun env ctx cc alt -> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt) alt)
 
          | I_Or(x,y) ->
@@ -10658,7 +10675,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
 
          | I_IfThenElse(x,y,z) ->
             (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
-            let (x,y,z) = (loop ~tail:false x,loop ~tail y,loop ~tail z) in
+            let (x,y,z) = (cond x (loop ~tail:false x),loop ~tail y,loop ~tail z) in
             (fun env ctx cc alt -> alt
                                    |> plPushAlt (fun alt -> z env ctx cc alt)
                                    |> x env ctx (fun _ -> scc_prune alt; y env ctx cc alt))
@@ -10671,7 +10688,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
              alas, we don't have direct access to said successor nodes, as alternatives are
              single-linked, not double-linked.  to avoid walking down `alt2`--for finding `altX`
              in O(N) steps--we copy the _contents_ of `alt0` into `alt1`. *)
-            let (x,y,z) = (loop ~tail:false x, loop ~tail y, loop ~tail z) in
+            let (x,y,z) = (cond x (loop ~tail:false x), loop ~tail y, loop ~tail z) in
             (fun env ctx cc alt -> let alt0 = alt  in
                                    let alt1 = alt0 |> plPushAlt (fun alt -> z env ctx cc alt) in
                                    alt1 |> x env ctx (fun alt2 -> plOverwriteAlt ~dst:alt1 ~src:alt0;
