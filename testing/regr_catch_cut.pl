@@ -88,7 +88,7 @@ kc_loop(N) :- N1 is N-1, kc_loop(N1).
 kc_time :- findall(X-R, time_out(kc_c(X), 5000, R), L1), L1 == [1-success],
            time_out((kc_c(_),repeat,fail), 50, R2), R2 == time_out,
            findall(R, ( time_out(kc_m(_), 20, R) ; kc_loop(1000000), R = done ), L3),
-           L3 == [success,done].             % no timer after the failure
+           L3 == [success,success,success,done].     % no timer after the failure
 
 % *-> : its else branch is dead once the condition has succeeded, also when
 % the condition is itself a *-> (whose choicepoint used to keep a copy).
@@ -101,12 +101,50 @@ kc_s(X) :- ( ( kc_m(X), ! ) *-> true ).
 kc_s(8).
 kc_soft :- findall(X, kc_s(X), L), L == [1,1,2,3,1,2,3,2,3,7,1,8].
 
+
+% time_out/3 is nondeterminate, each solution has the time; an expiry undoes
+% the bindings of the goal, and catch/3 does not intercept it (SICStus)
+kc_lp :- !, kc_lp.
+kc_gt(1).
+kc_gt(2) :- kc_loop(1000).
+kc_gt(3) :- kc_lp.
+kc_gt(4).
+kc_time2 :- findall(X-R, time_out(kc_gt(X), 100, R), L),
+            L = [1-success,2-success,V-time_out], var(V),
+            time_out((X1 = 1, !, Y1 = f(X1), kc_lp), 20, R1), R1 == time_out, var(X1), var(Y1),
+            time_out(catch((kc_m(X2), X2 > 2, kc_lp), _, true), 20, R2), R2 == time_out, var(X2),
+            time_out(catch(kc_m(X3), _, true), 1000, success), X3 > 2, !.
+
+% a nondeterministic exit leaves the frame: no stack growth (this took
+% seconds, and all of the stack), and coming back makes a new one
+kc_n(0, _) :- !.
+kc_n(N, G) :- ( kc_f(G) -> true ; true ), N1 is N-1, kc_n(N1, G).
+kc_f(1) :- catch(kc_m(_), _, true).
+kc_f(2) :- call_with_inference_limit(kc_m(_), 1000, _).
+kc_f(3) :- call_with_depth_limit(kc_m(_), 1000, _).
+kc_f(4) :- catch(catch(kc_m(_), _, true), _, true).
+kc_stack :- kc_m(G), kc_n(300000, G), G > 2, !, kc_n(300000, 4).
+kc_ht(X) :- kc_m(X), ( X < 3 -> true ; throw(b(X)) ).
+kc_back :- findall(X, catch(kc_ht(X), b(Y), X = Y), L1), L1 == [1,2,3],
+           findall(X, catch(catch(kc_ht(X), c, true), b(Y), X = y(Y)), L2), L2 == [1,2,y(3)],
+           findall(X, catch((catch(kc_ht(X), b(Y), X = i(Y)), X \== 2, ( X == 1 ; throw(b(o)) )), b(Z), X = Z), L3),
+           L3 == [1,o],
+           findall(X, catch((call_cleanup(kc_ht(X), true), X > 1), b(Y), X = y(Y)), L4), L4 == [2,y(3)],
+           findall(X, catch(call_cleanup(catch(kc_ht(X), c, true), true), b(Y), X = y(Y)), L5), L5 == [1,2,y(3)],
+           findall(X-R, call_with_inference_limit(catch(kc_m(X), _, true), 1000, R), L6), L6 = [1-_,2-_,3-_].
+
 :- kc_ok.
 :- kc_past.
 :- kc_time.
+:- kc_time2.
+:- kc_stack.
+:- kc_back.
 :- kc_soft.
 :- jit_all.
 :- kc_ok.
 :- kc_past.
 :- kc_time.
+:- kc_time2.
+:- kc_stack.
+:- kc_back.
 :- kc_soft.

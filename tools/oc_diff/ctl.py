@@ -2,7 +2,13 @@
 import random,sys
 r=random.Random(int(sys.argv[1])); n=int(sys.argv[2])
 V=['X','Y','Z']
+F=len(sys.argv)>3         # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
 def g(d):
+    if F and d>0 and r.random()<.3:
+        a=g(d-1)
+        return r.choice([f'catch({a},b,{g(d-1)})',f'catch({a},b(X),{g(d-1)})',f'catch({a},c,true)',f'call_cleanup({a},true)',f'call_cleanup({a},true)',
+                         f'call_with_inference_limit({a},100000,_)',f'call_with_depth_limit({a},1000,_)',f'findall(X,{a},_)'])
+    if F and d==0 and r.random()<.12: return r.choice(['throw(b)','throw(c)','throw(b(1))',f'(m({r.choice(V)}),throw(b))'])
     k=r.random()
     if d==0 or k<.35:
         v=r.choice(V)

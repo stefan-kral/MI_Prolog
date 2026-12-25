@@ -937,6 +937,7 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                      the last choicepoint committed to and its trimming state *)
                   mutable e_tr_n              : int;
                   mutable e_trail_floor       : int;
+                  mutable e_frames            : int;   (* frames of setup_call_cleanup/3 on the OCaml stack, see catch/3 *)
                   mutable e_floor_tr          : pl_trail;
                   mutable e_trim_cp           : Obj.t;
                   mutable e_trim_base         : int;
@@ -1329,7 +1330,7 @@ let new_engine () : pl_engine =
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
     e_no_side_effects = 0; e_young_lo = 0; e_young_hi = 0;
-    e_tr_n = 0; e_trail_floor = 0; e_floor_tr = TNil; e_trim_cp = Obj.repr 0; e_trim_base = 0; e_trim_kept = 0;
+    e_tr_n = 0; e_trail_floor = 0; e_frames = 0; e_floor_tr = TNil; e_trim_cp = Obj.repr 0; e_trim_base = 0; e_trim_kept = 0;
     e_stop = Atomic.make false }
 
 (* the engine of the main domain, and the engine of the running domain.
@@ -8749,6 +8750,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
      or the failure of an outer one for its own *)
   let exception Catch_det in
   let exception Catch_fail in
+  let exception Catch_exit of pl_alt in
   let old__top_of_trail = alt.eng.e_tr_top in
   let old__next_var_id = alt.eng.e_next_var_id in
 
@@ -8758,6 +8760,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     let t =
       match exn with
       | Engine_stopped -> raise exn             (* library(engines): not catchable *)
+      | OutOfTime      -> raise exn             (* library(timeout): nor this (SICStus >= 4.1.3) *)
       | Stack_overflow -> do_GC (); plTerm__error__resource_error ~me (`Atom "runtime_stack")
       | Out_of_memory  -> do_GC (); plTerm__error__resource_error ~me (`Atom "memory")
       | PlEXN pl_error -> pl_error
@@ -8775,7 +8778,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
     if not (plUnifiable alt.eng t catcher) then raise (PlEXN t);
     alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
 
-  let active = ref true in      (* start out 'active', guarding the forward-execution of `goal` *)
+  let active = ref true in      (* `goal' is running, not `cc' *)
 
   let alt0 = alt in
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Catch_fail) in       (* avoid runtime stack leak *)
@@ -8791,23 +8794,34 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
      succeeded deterministically (no choicepoint pushed past our barrier): unwind
      via Catch_det so we leave `goal's recursion instead of leaking the runtime
-     stack.  Called back with a deeper alt => `goal' left choicepoints: clear
-     `active' so exceptions raised by the continuation `cc' are no longer
-     caught by this catch/3 -- only exceptions from `goal' are.  A choicepoint
-     sets it again when `goal' is backtracked into; not a trail entry, that
-     one also runs when a cut has dropped the choicepoints of `goal' and the
-     failure goes past it. *)
+     stack.  Called back with a deeper alt => `goal' left choicepoints: unwind
+     as well (Catch_exit), and a choicepoint on top of them starts a new frame
+     when `goal' is backtracked into.  So exceptions of `cc' are not caught
+     here, and a loop over catch(member(_,L),_,true) -> ... does not grow the
+     stack.  (Not a trail entry: that one also runs when a cut has dropped the
+     choicepoints of `goal' and the failure goes past it.)
+     Other frames that `goal' has left on the stack may go too: a CutTo has
+     all it needs with it.  Only setup_call_cleanup/3 needs its frame for the
+     exceptions of `cc' (e_frames counts them): then `cc' runs in here,
+     with `active' off. *)
+  let frames = ref 0 in
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Catch_det
+    else if eng.e_frames = !frames
+    then raise_notrace (Catch_exit alt2)
     else (active := false;
           barrier_off ();
           alt2 |> plPushAlt (fun alt -> active := true; barrier_on (); plFail alt)
                |> cc) in
 
   let rec innerloop ccI altI =
+    frames := eng.e_frames;
     try  ccI altI
     with Catch_det        -> barrier_off (); alt |> cc
+       | Catch_exit alt2  -> barrier_off ();
+                             alt2 |> plPushAlt (fun alt -> active := true; barrier_on (); innerloop plFail alt)
+                                  |> cc
        | Catch_fail       -> barrier_off (); alt |> plFail
        | CutTo(lvl,ccn,altn) ->
           if lvl < alt1.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
@@ -9031,8 +9045,14 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
     let finish_sync keep = if   frame.f_done then None
                            else begin frame.f_done <- true; run_cleanup_sync keep end in
 
+    let eng = alt.eng in
+    let frames = eng.e_frames in
     let rec innerloop ccI altI =
-      try ccI altI with
+      eng.e_frames <- frames + 1;        (* this frame has to stay, see catch/3 *)
+      match ccI altI with
+      | ()                 -> eng.e_frames <- frames
+      | exception exn      -> eng.e_frames <- frames;
+      match exn with
       | Scc_det  -> frame.f_done <- true;     (* once(Cleanup), keeping bindings *)
                     let cont alt = alt |> cc in
                     let alt_c = alt0 |> plPushAlt cont in
@@ -9064,7 +9084,7 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
    inference_limit_exceeded (catch/3 inside Goal can intercept it, as in
    SWI).  Frame as catch/3: sentinel choicepoint + activation-local
    exceptions; the outer deadline is restored on exit, and the inner one
-   re-armed on redo via a trail entry.                                      *)
+   re-armed on redo via a choicepoint.                                      *)
 let pl__get_limit ~me x =
   match pl_deref x with
   | #is_var             -> plThrow__error__instantiation_error ~me
@@ -9076,11 +9096,11 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let lim = pl__get_limit ~me limit in
   let exception Il_det in
   let exception Il_fail in
+  let exception Il_exit of pl_alt in
   let alt0 = alt in
   let active = ref true in                     (* Goal is running (not exited) *)
   let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
-  entrail alt.eng (fun () -> active := false;
-                     alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
+  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
                      alt.eng.e_depth_frame    <- outer_frame;           (* the whole frame   *)
                      update_limits_active alt.eng);
   let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
@@ -9090,16 +9110,24 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let disarm () = (THE_ENGINE).e_infer_deadline <- !d0; update_limits_active alt.eng in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
+  let frames = ref 0 in                        (* as in catch/3 *)
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Il_det
+    else if alt.eng.e_frames = !frames
+    then raise_notrace (Il_exit alt2)
     else begin disarm ();
                active := false;
-               entrail alt.eng (fun () -> active := true; arm ());    (* redo: fresh budget *)
-               alt2 |> plUnify result (`Atom "true") cc
+               alt2 |> plPushAlt (fun alt -> active := true; arm (); plFail alt)    (* redo: fresh budget *)
+                    |> plUnify result (`Atom "true") cc
          end in
   let rec innerloop ccI altI =
+    frames := alt.eng.e_frames;
     try ccI altI with
+    | Il_exit alt2 ->
+       disarm ();
+       alt2 |> plPushAlt (fun alt -> active := true; arm (); innerloop plFail alt)
+            |> plUnify result (`Atom "true") cc
     | Il_det  -> disarm ();
                  alt0 |> plUnify result (`Atom "!") cc
     | Il_fail -> disarm ();
@@ -9131,6 +9159,7 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
   let lim = pl__get_limit ~me limit in
   let exception Dl_det in
   let exception Dl_fail in
+  let exception Dl_exit of pl_alt in
   let alt0 = alt in
   let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
   entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;
@@ -9142,15 +9171,23 @@ let pl__call_with_depth_limit_3 ~me goal limit result ctx cc alt =
   let disarm () = (THE_ENGINE).e_depth_frame <- !d0; update_limits_active alt.eng in
   arm ();
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Dl_fail) in
+  let frames = ref 0 in                        (* as in catch/3 *)
   let cc1 alt2 =
     if   alt2 == alt1
     then raise Dl_det
+    else if alt.eng.e_frames = !frames
+    then raise_notrace (Dl_exit alt2)
     else begin disarm ();
-               entrail alt.eng (fun () -> arm ());                      (* redo *)
-               alt2 |> plUnify result (plIntTerm f.df_max) cc
+               alt2 |> plPushAlt (fun alt -> arm (); plFail alt)        (* redo *)
+                    |> plUnify result (plIntTerm f.df_max) cc
          end in
   let rec innerloop ccI altI =
+    frames := alt.eng.e_frames;
     try ccI altI with
+    | Dl_exit alt2 ->
+       disarm ();
+       alt2 |> plPushAlt (fun alt -> arm (); innerloop plFail alt)
+            |> plUnify result (plIntTerm f.df_max) cc
     | Dl_det  -> disarm ();
                  alt0 |> plUnify result (plIntTerm f.df_max) cc
     | Dl_fail -> disarm ();

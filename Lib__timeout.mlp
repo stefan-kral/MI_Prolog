@@ -18,15 +18,23 @@ module Lib__timeout : sig
     else if t < 1e-5 then alt |> pl_unify_atom "time_out" result cc
     else let exception To_det in                                    (* local, as in catch/3 *)
          let exception To_fail in
+         let exception To_exit of pl_alt in
          let alt1 = alt |> plPushAlt (fun _ -> raise To_fail) in    (* avoid runtime stack leak *)
-         let cc1 alt2 = if alt2 == alt1 then raise To_det;           (* deterministic success ? *)
-                        set_timer 0.0;
-                        alt |> pl_unify_atom "success" result cc in  (* first solution only: goal is not
-                                                                       re-entered, no timer on backtracking *)
+         let frames = ref 0 in
+         let redo k alt = set_timer t; k alt in                     (* each solution has `time_ms` *)
+         let cc1 alt2 = if      alt2 == alt1                then raise To_det
+                        else if alt.eng.e_frames = !frames then raise_notrace (To_exit alt2)
+                        else begin set_timer 0.0;
+                                   alt2 |> plPushAlt (redo plFail) |> pl_unify_atom "success" result cc end in
          let rec innerloop cc2 alt2 =
+           frames := alt.eng.e_frames;
            try  cc2 alt2
-           with | OutOfTime  -> set_timer 0.0; alt |> pl_unify_atom "time_out" result cc
+           with | OutOfTime  -> set_timer 0.0;
+                                plFail0 alt1;                       (* undo the bindings of `goal` *)
+                                alt |> pl_unify_atom "time_out" result cc
                 | To_det     -> set_timer 0.0; alt |> pl_unify_atom "success"  result cc
+                | To_exit a  -> set_timer 0.0;
+                                a |> plPushAlt (redo (innerloop plFail)) |> pl_unify_atom "success" result cc
                 | To_fail    -> set_timer 0.0; alt |> plFail
                 | CutTo(lvl,ccn,altn) when lvl >= alt1.depth
                              -> innerloop ccn altn                   (* a cut in goal: go on *)
