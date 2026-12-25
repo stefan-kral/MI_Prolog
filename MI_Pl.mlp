@@ -2072,6 +2072,30 @@ let make_fresh_environment ~n_head_vars ~n_body_vars =
   | (4,1) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (4,2) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (4,3) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (5,0) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (5,1) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (5,2) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (5,3) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (6,0) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (6,1) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (6,2) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (6,3) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (7,0) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (7,1) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (7,2) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (7,3) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (8,0) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (8,1) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (8,2) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (8,3) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (9,0) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (9,1) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (9,2) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (9,3) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (10,0) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (10,1) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (10,2) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (10,3) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
   | _ -> fun (eng:pl_engine) -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar eng in
                    Array.init (n_head_vars+n_body_vars) ~f;;
 
@@ -2099,6 +2123,30 @@ let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
   | (4,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (4,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (4,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (5,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (5,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (5,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (5,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (6,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (6,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (6,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (6,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (7,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (7,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (7,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (7,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (8,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (8,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (8,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (8,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (9,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (9,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (9,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (9,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (10,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (10,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (10,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (10,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | _ -> let n = n_head_vars + n_body_vars in
          fun (eng:pl_engine) (m:int) ->
            let f i = if i < n_head_vars then plTerm_NULL
@@ -10446,6 +10494,246 @@ let head_fresh_args (head:is_callable) =
   Array.iteri ~f:(fun j is -> List.iter ~f:(fun i -> if IntHashtbl.find count i = 1 then res := (i,j) :: !res) is) per_arg;
   !res
 
+(* ---- X = Pattern in a body, without building Pattern ----
+   The variables of a clause live in one array, env, shared by all
+   alternatives of its body; body variables are filled in as unbound ones on
+   entry.  A goal X = f(A,[B|_],c) can put the parts of X into the slots of
+   A and B instead of building the term -- if nobody else sees these slots:
+   all occurrences of A and B are in the goal (once) or in what runs only
+   after it succeeded: the goals that follow in its conjunction, up to the
+   end of the innermost branch, condition (with its Then) or \+ around it.
+   Then the goal is run anew before any of them is.  (Otherwise an
+   alternative branch would find a part of X where it expects an unbound
+   variable.)  In the clause's text that is the interval from the goal to
+   the end of its scope. *)
+type eq_plan = Eq_match  of int * plTerm * int list * (int -> bool)
+                                                 (* X known: match X with a pattern; its variables;
+                                                    those that occur nowhere else *)
+             | Eq_assign of int * plTerm         (* X new: X is the term *)
+
+let rec icode_goals = function                   (* number of goals *)
+  | I_Call _ -> 1
+  | I_True | I_False | I_Cut -> 0
+  | I_NotProvable x -> icode_goals x
+  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_goals x + icode_goals y
+  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_goals x + icode_goals y + icode_goals z
+
+let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
+  let exception No_plan in
+  let n = max n_vars 0 in
+  let first = Array.make n max_int and last = Array.make n (-1) and total = Array.make n 0 in
+  let rec occ (g : int -> unit) (t:plTerm) = match t with
+    | `V id                             -> g (unsafe__int_of_obj id)
+    | `AV _                             -> raise No_plan
+    | `Compound1(_,x)                   -> occ g x
+    | `Compound2(_,x,y)
+      | `Cons(x,y) | `Pair(x,y)         -> occ g x; occ g y
+    | `List(x,xs)                       -> occ g x; List.iter ~f:(occ g) xs
+    | `CompoundN(_,xs)                  -> Array.iter ~f:(occ g) xs
+    | `Mut m                            -> occ g m.m_dat
+    | _                                 -> () in
+  let pos = ref 0 and eqs = ref 0 in
+  let rec count = function
+    | I_Call(_,c) ->
+       (match c with `Compound2("=",_,_) -> incr eqs | _ -> ());
+       occ (fun i -> if i < 0 || i >= n then raise No_plan;
+                     if !pos < first.(i) then first.(i) <- !pos;
+                     last.(i) <- !pos; total.(i) <- total.(i) + 1) (c :> plTerm);
+       incr pos
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> count x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> count x; count y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> count x; count y; count z in
+  let plans = ref [] in
+  (* what match_pattern knows *)
+  let rec plain (t:plTerm) = match t with
+    | `V _ | `Atom _ | `Int _ | `Nil _  -> true
+    | `Compound1(_,x)                   -> plain x
+    | `Compound2(_,x,y)
+      | `Cons(x,y) | `Pair(x,y)         -> plain x && plain y
+    | `List(x,xs)                       -> plain x && List.for_all ~f:plain xs
+    | `CompoundN(_,xs)                  -> Array.for_all ~f:plain xs
+    | _                                 -> false in
+  let plan c hi =
+    match c with
+    | `Compound2("=",x,y) ->
+       let here = !pos in
+       let is_new i = i >= n_head_vars && first.(i) >= here && last.(i) <= hi in
+       let vars t = let l = ref [] in occ (fun i -> l := i :: !l) t; !l in
+       let void i = total.(i) = 1 in
+       let one (x:plTerm) (t:plTerm) = match x with
+         | `V id ->
+            let i = unsafe__int_of_obj id in
+            let vs = vars t in
+            if is_new i
+            then (if void i || List.mem i ~set:vs then None else Some (Eq_assign (i, t)))
+            else if plain t && List.for_all ~f:is_new vs
+                    && List.length (List.sort_uniq ~cmp:Int.compare vs) = List.length vs
+            then Some (Eq_match (i, t, vs, void))
+            else None
+         | _ -> None in
+       (match (match one x y with None -> one y x | r -> r) with
+        | Some pl -> plans := (c, pl) :: !plans
+        | None    -> ())
+    | _ -> () in
+  (* hi: the position of the last goal of the scope *)
+  let rec walk hi = function
+    | I_Call(_,c) -> plan c hi; incr pos
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> walk (!pos + icode_goals x - 1) x
+    | I_And(x,y) | I_IfThen(x,y) -> walk hi x; walk hi y
+    | I_Or(x,y) -> walk (!pos + icode_goals x - 1) x;
+                   walk (!pos + icode_goals y - 1) y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
+       let hi = !pos + icode_goals x + icode_goals y - 1 in
+       walk hi x; walk hi y;
+       walk (!pos + icode_goals z - 1) z in
+  try
+    count icode;
+    if !eqs = 0 then []
+    else begin let m = !pos in pos := 0; walk (m - 1) icode; !plans end
+  with No_plan -> []
+
+(* The variables that such a goal sets need no unbound variable on entry.
+   They get the numbers after the head's; result: their number, the icode with
+   the new numbers. *)
+let number_eq_plan_vars ~n_head_vars ~n_vars icode : int * i_code =
+  match eq_plans ~n_head_vars ~n_vars icode with
+  | []    -> (0, icode)
+  | plans ->
+     let set = List.concat_map plans ~f:(function (_, Eq_match (_,_,ids,_)) -> ids
+                                                | (_, Eq_assign (x,_))      -> [x]) in
+     let is_set = Array.make n_vars false in
+     List.iter ~f:(fun i -> ARRAY_SET(is_set,i,true)) set;
+     let k = List.length set and next_set = ref n_head_vars in
+     let next = ref (n_head_vars + k) in
+     let nu = Array.init n_vars ~f:(fun i ->
+                  let take r = let j = !r in incr r; j in
+                  if i < n_head_vars then i
+                  else if ARRAY_GET(is_set,i) then take next_set else take next) in
+     let rec term (t:plTerm) : plTerm = match t with
+       | `V id             -> plFreeVarWithID ARRAY_GET(nu,unsafe__int_of_obj id)
+       | `Compound1(f,x)   -> `Compound1(f,term x)
+       | `Compound2(f,x,y) -> `Compound2(f,term x,term y)
+       | `Cons(x,y)        -> `Cons(term x,term y)
+       | `Pair(x,y)        -> `Pair(term x,term y)
+       | `List(x,xs)       -> `List(term x,List.map ~f:term xs)
+       | `CompoundN(f,xs)  -> `CompoundN(f,Array.map ~f:term xs)
+       | `Mut m            -> `Mut { m with m_dat = term m.m_dat }
+       | t                 -> t in
+     let rec code = function
+       | I_Call(sm,c) -> (match term (c :> plTerm) with
+                          | #is_callable as c -> I_Call(sm,c) | _ -> assert false)
+       | (I_True | I_False | I_Cut) as x -> x
+       | I_NotProvable x -> I_NotProvable (code x)
+       | I_And(x,y)      -> let x = code x in I_And(x,code y)
+       | I_Or(x,y)       -> let x = code x in I_Or(x,code y)
+       | I_IfThen(x,y)   -> let x = code x in I_IfThen(x,code y)
+       | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
+       | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
+     (k, code icode)
+
+(* match_pattern ~void p env eng t: t against p, whose variables are new and
+   occur once in it: 1 they fit (the parts are in env, variables of t are
+   bound, trailed), 0 not, 2 not decided (an attributed variable, a rare
+   representation).  No occurs check is needed: the variables of p occur
+   nowhere else. *)
+let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -> plTerm -> int =
+  let is_void (p:plTerm) = match p with `V id -> void (unsafe__int_of_obj id) | _ -> false in
+  let other (t:plTerm) = match t with
+    | `Atom _ | `Int _ | `Nil _ | #is_compound -> 0
+    | _                                        -> 2 in
+  let bind eng (v:is_PlainVar) (t:plTerm) = pl_maybe_entrail_PlainVar eng v; pl_link_PlainVar v t; 1 in
+  (* p as a new term, its variables unbound ones *)
+  let build (p:plTerm) =
+    let ids = ref [] in
+    let rec go (t:plTerm) = match t with
+      | `V id                          -> ids := unsafe__int_of_obj id :: !ids
+      | `Compound1(_,x)                -> go x
+      | `Compound2(_,x,y)
+        | `Cons(x,y) | `Pair(x,y)      -> go x; go y
+      | `List(x,xs)                    -> go x; List.iter ~f:go xs
+      | `CompoundN(_,xs)               -> Array.iter ~f:go xs
+      | _                              -> () in
+    go p;
+    let mk = compile_copyterm p in
+    match List.rev !ids with
+    | []  -> (fun env _ -> mk env)
+    | ids -> (fun env eng -> List.iter ~f:(fun i -> ARRAY_SET(env,i,plFreshVar eng)) ids; mk env) in
+  let rec loop (p:plTerm) : plTerm array -> pl_engine -> plTerm -> int =
+    match p with
+    | `V id -> let i = unsafe__int_of_obj id in
+               if void i then (fun _ _ _ -> 1)
+               else (fun env _ t -> ARRAY_SET(env,i,t); 1)
+    | `Atom s ->
+       (fun _ eng t -> match pl_deref t with
+                       | `Atom s'   -> if s == s' || String.equal s s' then 1 else 0
+                       | `V _ as v  -> bind eng v p
+                       | t          -> other t)
+    | `Int z ->
+       (fun _ eng t -> match pl_deref t with
+                       | `Int z'    -> if z_eq z z' then 1 else 0
+                       | `V _ as v  -> bind eng v p
+                       | t          -> other t)
+    | `Nil _ ->
+       (fun _ eng t -> match pl_deref t with
+                       | `Nil _     -> 1
+                       | `V _ as v  -> bind eng v p
+                       | t          -> other t)
+    | `Compound1(f,x) ->
+       let mk = build p and x = loop x in
+       (fun env eng t -> match pl_deref t with
+                         | `Compound1(g,u) -> if f == g || String.equal f g then x env eng u else 0
+                         | `V _ as v       -> bind eng v (mk env eng)
+                         | t               -> other t)
+    | `Compound2(f,x,y) ->
+       let mk = build p and xy = two x y in
+       (fun env eng t -> match pl_deref t with
+                         | `Compound2(g,u,v) -> if f == g || String.equal f g then xy env eng u v else 0
+                         | `V _ as v         -> bind eng v (mk env eng)
+                         | t                 -> other t)
+    | `Pair(x,y) ->
+       let mk = build p and xy = two x y in
+       (fun env eng t -> match pl_deref t with
+                         | `Pair(u,v)  -> xy env eng u v
+                         | `V _ as v   -> bind eng v (mk env eng)
+                         | t           -> other t)
+    | `Cons(x,y) ->
+       let mk = build p and xy = two x y in
+       (fun env eng t -> match pl_deref t with
+                         | `Cons(u,v)    -> xy env eng u v
+                         | #is_CONS as c -> xy env eng (head_of_CONS c) (tail_of_CONS c)
+                         | `V _ as v     -> bind eng v (mk env eng)
+                         | t             -> other t)
+    | `List(x,xs) -> loop (`Cons(x,plList_of_list xs))
+    | `CompoundN(f,ps) ->
+       let mk = build p and n = Array.length ps in
+       (* the arguments that say something *)
+       let args = Array.to_list (Array.mapi ~f:(fun i p -> (i,p)) ps)
+                  |> List.filter ~f:(fun (_,p) -> not (is_void p))
+                  |> List.map ~f:(fun (i,p) -> (i, loop p)) |> Array.of_list in
+       let k = Array.length args in
+       let rec go env eng us j =
+         if j >= k then 1
+         else let (i,m) = Array.unsafe_get args j in
+              let r = m env eng (Array.unsafe_get us i) in
+              if r = 1 then go env eng us (j+1) else r in
+       (fun env eng t -> match pl_deref t with
+                         | `CompoundN(g,us) -> if Array.length us = n && (f == g || String.equal f g)
+                                               then go env eng us 0 else 0
+                         | `V _ as v        -> bind eng v (mk env eng)
+                         | t                -> other t)
+    | _ -> (fun _ _ _ -> 2)
+  and two x y : plTerm array -> pl_engine -> plTerm -> plTerm -> int =
+    if is_void x && is_void y then (fun _ _ _ _ -> 1)
+    else if is_void x then (let y = loop y in fun env eng _ v -> y env eng v)
+    else if is_void y then (let x = loop x in fun env eng u _ -> x env eng u)
+    else let x = loop x in
+         let y = loop y in
+         (fun env eng u v -> let r = x env eng u in
+                             if r = 1 then y env eng v else r) in
+  loop p
+
 (* unify_head_args mask: the head unification if the caller hands over the
    arguments of mask as fresh; head_bits: those that make a difference *)
 let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
@@ -10474,7 +10762,8 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
      when a non-zero mask came in *)
   let entry_mask env : int =
     if needs_mask && Array.length env > n_vars then (Obj.magic ARRAY_GET(env,n_vars) : int) else 0 in
-  let call_semidet c (f_semidet : plSemidetPred_N) make_args =
+  let eq_plans = if n_head_vars = max_int then [] else eq_plans ~n_head_vars ~n_vars icode in
+  let call_semidet_ c (f_semidet : plSemidetPred_N) make_args =
     match List.find_opt ~f:(fun (c',_) -> c' == c) skip_table with
     | None -> (fun env ctx alt -> f_semidet (make_args env) ctx alt)
     | Some (_,entries) ->
@@ -10488,6 +10777,21 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          match f_semidet args ctx alt with
          | r -> alt.eng.e_occ_skip_n <- 0; r
          | exception e -> alt.eng.e_occ_skip_n <- 0; raise e) in
+  let call_semidet c f_semidet make_args =
+    let general = call_semidet_ c f_semidet make_args in
+    match List.find_opt ~f:(fun (c',_) -> c' == c) eq_plans with
+    | None -> general
+    | Some (_, Eq_assign (x, t)) ->
+       let mk = compile_copyterm t in
+       (fun env _ _ -> ARRAY_SET(env,x,mk env); true)
+    | Some (_, Eq_match (x, p, ids, void)) ->
+       let m = match_pattern ~void p in
+       (fun env ctx alt ->
+         match m env alt.eng ARRAY_GET(env,x) with
+         | 1 -> true
+         | 0 -> false
+         | _ -> List.iter ~f:(fun i -> ARRAY_SET(env,i,plFreshVar alt.eng)) ids;
+                general env ctx alt) in
   (* the field `fresh' of the context for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
   let call_mask c : (plTerm array -> int) option =
@@ -10716,11 +11020,13 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                  | [] when (match ModulePreds.find_opt sm.preds (f,a) with
                             | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs   (* built-in or library *)
                             | _ -> false)
-                           && List.exists ~f:(fun (c',_) -> c' == c) skip_table ->
+                           && (List.exists ~f:(fun (c',_) -> c' == c) skip_table
+                               || List.exists ~f:(fun (c',_) -> c' == c) eq_plans) ->
                     (* a unifying built-in with occurs-check exemptions (see
-                       fresh_linear_args), reached as a lone goal (last of a
-                       conjunction / condition / branch): same as its CPS form
-                       nondet_of_semidet, with the exemptions set *)
+                       fresh_linear_args) or a plan (eq_plans), reached as a
+                       lone goal (last of a conjunction / condition / branch):
+                       same as its CPS form nondet_of_semidet, with the
+                       exemptions set *)
                     let f_sd = call_semidet c (get_semidet sm (f,a)) make_body_args in
                     fun env ctx cc alt ->
                       let ctx = { cut_parent    = alt;
@@ -10871,8 +11177,11 @@ let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
   let unify_head_args mask =
     unify_head_args (args_of_callable (plCopyHead_and_mark_varUses ~n_head_vars ~mask head_zb)) in
   let head_bits = head_fresh_bits (args_of_callable head_zb) in
-  let make_env = make_fresh_environment ~n_head_vars ~n_body_vars in
-  let make_env_mask = make_fresh_environment_mask ~n_head_vars ~n_body_vars in
+  let (n_set, icode) = number_eq_plan_vars ~n_head_vars ~n_vars icode in
+  let make_env, make_env_mask =
+    let n_head_vars = n_head_vars + n_set and n_body_vars = n_body_vars - n_set in
+    (make_fresh_environment ~n_head_vars ~n_body_vars,
+     make_fresh_environment_mask ~n_head_vars ~n_body_vars) in
   let head_fresh = head_fresh_args head_zb in
   let pred_ind = plPredicateIndicator_of_string f a in
   fun () -> aux_compile_body ~unify_head_args ~head_bits ~make_env ~n_vars ~n_head_vars ~head_fresh

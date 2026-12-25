@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Random programs for the occurs-check exemptions of the JIT (arguments
-handed over as fresh): gen.py SEED COUNT [lists] > prog.pl
+handed over as fresh): gen.py SEED COUNT [lists|patterns] > prog.pl
 
 Heads with repeated variables and nested terms, calls that pass new
 variables, terms of new variables, shared variables; COUNT queries q(I,Vs).
@@ -8,13 +8,17 @@ The output of `run' -- answers, occurs_check errors -- must be the same
 interpreted and jitted:
 With `lists': also heads like nt(X,Y,[X,Y|_]), member/2 and memberchk/2 with
 structures, X = Pattern in bodies, and variables with goals (freeze, dif).
+With `patterns': that, and in the bodies mostly X = Pattern and X = Term with a
+new X, inside branches, conditions and \\+, the variables used in other
+branches and afterwards, too.
   ./MI_Pl.opt -noinfo -nologo --goal \\
      "consult('prog.pl'), run, halt" | grep -E '^[0-9]+ '
 (with jit_all before run: jitted).
 """
 import random, sys
 r = random.Random(int(sys.argv[1])); N = int(sys.argv[2])
-LISTS = sys.argv[3:] == ['lists']
+PATTERNS = sys.argv[3:] == ['patterns']
+LISTS = PATTERNS or sys.argv[3:] == ['lists']
 K = 40                                   # predicates p0 .. p(K-1); pI calls smaller ones
 arity = [r.randint(1, 4) for _ in range(K)]
 def term(vs, d, pv=.6):
@@ -72,7 +76,29 @@ def lgoal(V):
     if y < .4: return '%s=%s, %s=%s' % (v, r.choice([lambda: struct(V), lambda: slist(V, True)])(), v, pattern(V))
     return '%s=%s' % ((v, pattern(V)) if y < .8 else (pattern(V), v))
 def call(i, V, d=2): return 'p%d(%s)' % (i, ','.join(V.arg(d) for _ in range(arity[i])))
+def pgoal(i, V, d=2):
+    """dense in X = Pattern; the control constructs share all variables"""
+    x = r.random()
+    v = r.choice(V.vs) if V.vs else V.new()
+    if d == 0 or x < .36:
+        y = r.random()
+        if y < .55: return '%s=%s' % (v, pattern(V))
+        if y < .65: return '%s=%s' % (pattern(V), v)
+        if y < .85: t = V.arg(1); return '%s=%s' % (V.new(), t)
+        return '%s=%s' % (v, V.arg(2))
+    g = lambda: ', '.join(pgoal(i, V, d-1) for _ in range(r.randint(1, 2)))
+    if x < .50: return '(%s->%s;%s)' % (g(), g(), g())
+    if x < .60: return '(%s;%s)' % (g(), g())
+    if x < .66: return '\\+ (%s)' % g()
+    if x < .70: return '(%s*->%s;%s)' % (g(), g(), g())
+    if x < .73: return '(%s->%s)' % (g(), g())
+    if x < .82: return 'member(%s,[%s,%s,%s])' % (V.arg(0), V.arg(1), V.arg(2), V.arg(1))
+    if x < .88: return r.choice(['%s==a' % v, 'nonvar(%s)' % v, 'var(%s)' % v, '%s\\==%s' % (v, V.arg(1))])
+    if x < .90: return '!'
+    if x < .93: return 'freeze(%s,%s)' % (v, r.choice(['true', '%s=%s' % (V.arg(0), V.arg(1)), 'nonvar(%s)' % V.arg(0)]))
+    return call(r.randrange(i), V) if i else 'true'
 def goal(i, V):
+    if PATTERNS and r.random() < .8: return pgoal(i, V)
     if LISTS and r.random() < .5: return lgoal(V)
     x = r.random()
     if i == 0 or x < .25: return '%s=%s' % (V.arg(1), V.arg(2))
@@ -98,7 +124,7 @@ for i in range(K):
         hv = ['A', 'B', 'C', 'D', 'E'][:r.randint(2, 5)]
         head = 'p%d(%s)' % (i, ','.join(term(hv, 2, .5) for _ in range(arity[i])))
         V = Vars('N'); V.vs = [v for v in hv if v in head]
-        body = [goal(i, V) for _ in range(r.randint(0, 3))]
+        body = [goal(i, V) for _ in range(r.randint(1, 5) if PATTERNS else r.randint(0, 3))]
         print(head + (' :- ' + ', '.join(body) if body else '') + '.')
 for q in range(N):
     V = Vars('Q'); V.vs = ['X', 'Y', 'Z']
