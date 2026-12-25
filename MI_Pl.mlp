@@ -3415,14 +3415,6 @@ end
     as this is a self reference, we do not need caml_modify which is GOOD! *)
 let plSetRecAlt : pl_alt -> pl_alt = fun alt -> alt.alt <- alt; alt;;
 
-let plOverwriteAlt ~dst ~src =
-  dst.depth          <- src.depth;
-  dst.top_of_trail   <- src.top_of_trail;
-  dst.next_var_id    <- src.next_var_id;
-  dst.tr_n           <- src.tr_n;
-  dst.cont           <- src.cont;
-  dst.alt            <- src.alt;;
-
 #define X(x)   let alt = { eng = alt.eng; depth = alt.depth + 1;  \
                            top_of_trail   = alt.eng.e_tr_top;   \
                            next_var_id    = alt.eng.e_next_var_id;   \
@@ -3525,6 +3517,15 @@ let [@inline always] commit_to (cp:pl_alt) =
 
 #undef X
 
+(* *->: the condition has succeeded with alt2, its else choicepoint alt1
+   (pushed on alt0) must not run any more; the choicepoint to go on with.
+   Nothing left above alt1: alt0.  Otherwise there are choicepoints that
+   point to alt1: from now on it just fails on to alt0.  (Not a copy of
+   alt0's fields: alt0 may be the else choicepoint of an enclosing *->, dead
+   itself later on, and the copy would still run it.) *)
+let soft_commit ~(alt0:pl_alt) ~(alt1:pl_alt) (alt2:pl_alt) =
+  if alt2 == alt1 then begin commit_to alt0; alt0 end
+  else begin alt1.cont <- plFail; alt2 end
 
 let make_alt000 () = let rec alt000 = { eng          = (THE_ENGINE);
                                         depth        = -1;
@@ -3939,16 +3940,11 @@ let prepare_icode_for_execution =
     | I_SoftIfThenElse(x,y,z) ->
        (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
 
-          how: by "removing" `alt1`, letting all which point to `alt1` point to `alt0` instead.
-
-          alas, we don't have direct access to said successor nodes, as alternatives are
-          single-linked, not double-linked.  to avoid walking down `alt2`--for finding `altX`
-          in O(N) steps--we copy the _contents_ of `alt0` into `alt1`. *)
+          how: see soft_commit. *)
        let (x,y,z) = (cond x (loop ~me x),loop ~me y,loop ~me z) in
        fun ctx cc alt -> let alt0 = alt  in
                          let alt1 = alt0 |> plPushAlt (fun alt -> z ctx cc alt) in
-                         alt1 |> x ctx (fun alt2 -> plOverwriteAlt ~dst:alt1 ~src:alt0;
-                                                    alt2 |> y ctx cc)
+                         alt1 |> x ctx (fun alt2 -> soft_commit ~alt0 ~alt1 alt2 |> y ctx cc)
     | I_NotProvable(x) -> let x = loop ~me x in
                           fun ctx cc alt -> let alt1 = alt |> plPushAlt cc in
                                             let ctx = { ctx with fresh = 0; cut_parent = alt1 } in
@@ -10690,16 +10686,11 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_SoftIfThenElse(x,y,z) ->
           (* if `x` succeeds (at least once), discard alternative `z` and resume proving goal `y`.
 
-             how: by "removing" `alt1`, letting all which point to `alt1` point to `alt0` instead.
-
-             alas, we don't have direct access to said successor nodes, as alternatives are
-             single-linked, not double-linked.  to avoid walking down `alt2`--for finding `altX`
-             in O(N) steps--we copy the _contents_ of `alt0` into `alt1`. *)
+             how: see soft_commit. *)
             let (x,y,z) = (cond x (loop ~tail:false x), loop ~tail y, loop ~tail z) in
             (fun env ctx cc alt -> let alt0 = alt  in
                                    let alt1 = alt0 |> plPushAlt (fun alt -> z env ctx cc alt) in
-                                   alt1 |> x env ctx (fun alt2 -> plOverwriteAlt ~dst:alt1 ~src:alt0;
-                                                                  alt2 |> y env ctx cc))
+                                   alt1 |> x env ctx (fun alt2 -> soft_commit ~alt0 ~alt1 alt2 |> y env ctx cc))
 
          | I_Call(sm,c) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in

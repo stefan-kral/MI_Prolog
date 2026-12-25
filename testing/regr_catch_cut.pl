@@ -90,10 +90,23 @@ kc_time :- findall(X-R, time_out(kc_c(X), 5000, R), L1), L1 == [1-success],
            findall(R, ( time_out(kc_m(_), 20, R) ; kc_loop(1000000), R = done ), L3),
            L3 == [success,done].             % no timer after the failure
 
+% *-> : its else branch is dead once the condition has succeeded, also when
+% the condition is itself a *-> (whose choicepoint used to keep a copy).
+kc_s(X) :- ( ( kc_k *-> true ; true ) *-> X = 1 ; X = 2 ).
+kc_s(X) :- ( ( kc_m(X) *-> kc_k ; true ) *-> kc_k ; X = 4 ).
+kc_s(X) :- ( ( fail *-> kc_k ; kc_m(X) ) *-> kc_k ; X = 5 ).
+kc_s(X) :- ( ( ( kc_m(X), X > 1 ) *-> kc_k ; true ) *-> kc_k ; X = 6 ).
+kc_s(X) :- ( ! *-> X = 7 ; fail ).           % the cut is local
+kc_s(X) :- ( ( kc_m(X), ! ) *-> true ).
+kc_s(8).
+kc_soft :- findall(X, kc_s(X), L), L == [1,1,2,3,1,2,3,2,3,7,1,8].
+
 :- kc_ok.
 :- kc_past.
 :- kc_time.
+:- kc_soft.
 :- jit_all.
 :- kc_ok.
 :- kc_past.
 :- kc_time.
+:- kc_soft.
