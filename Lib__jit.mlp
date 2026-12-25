@@ -2203,7 +2203,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   match i with
   | I_True  -> Printf.sprintf "%s alt" k
   | I_False -> "plFail alt"
-  | I_Cut   -> Printf.sprintf "(let cp = %s in scc_prune cp; if cp == alt then %s alt \
+  | I_Cut   -> Printf.sprintf "(let cp = %s in cut_prune cp; if cp == alt then %s alt \
                                else raise (CutTo (cp.depth, %s, cp)))" cut k k
   | I_And(x,y) ->
      body g ~var ~cut ~tail:false x

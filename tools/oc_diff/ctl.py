@@ -2,6 +2,7 @@
 import random,sys
 r=random.Random(int(sys.argv[1])); n=int(sys.argv[2])
 V=['X','Y','Z']
+NS=25; calls=True
 L=sys.argv[3:]==['cleanup']    # ... cleanup: as frames, and what the Cleanups log
 F=L or sys.argv[3:]==['frames']     # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
 nlog=0
@@ -9,8 +10,10 @@ def log():
     global nlog
     nlog+=1
     return f'lg({nlog})'
-C=sys.argv[3:]==['conds']      # ... conds: conditions of tests, dynamic facts and rules, arithmetic, freeze/2
+S=sys.argv[3:]==['statics']    # ... statics: as conds, and calls of static predicates made of tests
+C=S or sys.argv[3:]==['conds']      # ... conds: conditions of tests, dynamic facts and rules, arithmetic, freeze/2
 def leaf():
+    if S and calls and r.random()<.35: return f's{r.randrange(NS)}({r.choice(V)})' if r.random()<.6 else f'r{r.randrange(NS)}({r.choice(V+["1","2","a","f(X)","[Y,2]"])},{r.choice(V)})'
     v,w=r.choice(V),r.choice(V); k=r.randint(1,3)
     e=r.choice([f'{v}+1',f'{v}-{w}',f'{v}*2',f'{k}',f'{v} mod 2',f'{v}//{w}',f'-({v})',f'max({v},{w})'])
     return r.choice([f'{v}={k}',f'{v}={k}',f'{v}={w}',f'{v}=f({w})',f'{v}=f({w},{k})',f'{v}=[{w}|_]',f'{v}=[]',f'{v}=a',f'f({v},2)=f(1,{w})',f'{v}=g({w},_)',
@@ -41,6 +44,21 @@ def g(d):
 print(':- dynamic(m/1).\nm(1). m(2). m(3).\nn(1,2). n(2,3). n(X,X).\nc(X) :- X = 1, !.\nc(2).\nc(3).')
 if C: print(''':- dynamic(on/0). :- dynamic(off/0). :- dynamic(onr/0). :- dynamic(offr/0). :- dynamic(d/1). :- dynamic(d2/2). :- dynamic(dr/1).
 on. onr :- m(2). offr :- fail. d(1). d(a). d(f(_)). d(3). d2(1,2). d2(1,3). d2(2,1). d2(X,X). d2(3,f(1)). dr(1). dr(X) :- m(X), X > 1. dr(a).''')
+if S:
+    # static predicates of tests: facts, rules with cuts, ;, \\+, ->
+    calls=False
+    def pat(): return r.choice(['X','X','X','Y','_','1','2','a','[]','f(X)','f(_)','f(X,2)','g(_,Y)','[X|_]','[_,Y]','f(1)','7'])
+    def bodyg():
+        k=r.random()
+        if k<.25: return '!'
+        if k<.6: return leaf()
+        a,b,c=leaf(),leaf(),leaf()
+        return r.choice([f'({a};{b})',f' \\+ ({a},{b})',f'({a}->{b};{c})',f'({a},{b}->{c};{b})',f'(({a};{b}),{c})','!',f'({a}->{b})'])
+    def clause(h): return f'{h}.' if r.random()<.35 else f'{h} :- {", ".join(bodyg() for _ in range(r.randint(1,4)))}.'
+    for i in range(NS):
+        for _ in range(r.choice([1,1,2,3,4,10])): print(clause(f's{i}({pat()})'))
+        for _ in range(r.choice([1,2,3,5,12])): print(clause(f'r{i}({pat()},{pat()})'))
+    calls=True
 for i in range(n):
     for _ in range(r.randint(1,2)): print(f't({i},X,Y,Z) :- {g(r.randint(2,4))}.')
     print(f'u{i}(X,Y,Z) :- {g(3)}, {g(3)}.\nu{i}(7,7,7).')

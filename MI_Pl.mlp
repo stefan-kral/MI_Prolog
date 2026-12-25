@@ -1006,7 +1006,18 @@ and pl_interp_clause = { pc_head : is_callable;
                          pc_args : plTerm array;
                          pc_fact : bool;
                          pc_key0 : bool;    (* argument 0: its pd_key says it all *)
-                         pc_recompile : unit -> ((plTerm array -> plNondetPred) * plTerm list) }
+                         pc_recompile : unit -> ((plTerm array -> plNondetPred) * plTerm list);
+                         mutable pc_test : clause_test }
+(* a clause whose body consists of tests only, run as a test (in a condition,
+   see dyn_test): ct_run gives 0 false, 1 true, 3 not decided, and once a cut
+   has been passed 4 false, 5 true.  ct_binds: it may bind something (needs a
+   trail mark; only 1 and 5 may leave bindings then).  ct_det: 1 is its only
+   solution. *)
+and clause_test = CT_none
+                | CT_new of (unit -> clause_test)
+                | CT of { ct_run   : plTerm array -> pl_context -> pl_alt -> int;
+                          ct_binds : bool;
+                          ct_det   : bool }
 (* the clauses of an interpreted predicate (dynamic ones; static ones until
    compiled): entries in two growable arrays -- asserta's in pd_all.sq_fr
    (newest last), assertz's in sq_bk -- each with the generation that made
@@ -3831,6 +3842,12 @@ let scc_prune (alt:pl_alt) =
          match !first_exn with Some e -> raise e | None -> ()
        end
 
+(* of a cut: inline as long as no frame is pending *)
+let [@inline always] cut_prune (cp:pl_alt) =
+  match cp.eng.e_scc_pending with
+  | [] -> commit_to cp
+  | _  -> scc_prune cp
+
 (* an exception stops here, the bindings since the choicepoint number id are
    about to be undone: the Cleanups of the frames pending since then.  Their
    bindings are undone and their exceptions ignored (the one that is on its
@@ -3983,7 +4000,7 @@ let prepare_icode_for_execution =
     | I_True           -> fun _   cc alt -> cc alt
     | I_False          -> fun _   _  alt -> plFail alt
     | I_Cut            -> fun ctx cc alt -> let cp = ctx.cut_parent in
-                                            scc_prune cp;
+                                            cut_prune cp;
                                             raise (CutTo(cp.depth,cc,cp))
     | I_And(x,I_False) -> let x = loop ~me x in fun ctx cc alt -> x ctx plFail alt
     | I_Or (x,I_True ) -> let x = loop ~me x in fun ctx cc alt -> alt
@@ -8739,9 +8756,11 @@ let rec dyn_atomic (cs:plTerm array) (args:plTerm array) i : int =
     | c when c == plTerm_NULL -> dyn_atomic cs args (i + 1)
     | `Atom s -> (match pl_deref ARRAY_GET(args,i) with
                   | `Atom t -> if s == t || String.equal s t then dyn_atomic cs args (i + 1) else 0
+                  | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
                   | _ -> -1)
     | `Int y  -> (match pl_deref ARRAY_GET(args,i) with
                   | `Int z -> if Z.equal y z then dyn_atomic cs args (i + 1) else 0
+                  | `Atom _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
                   | _ -> -1)
     | _ -> -1
 
@@ -8750,7 +8769,10 @@ let rec dyn_atomic (cs:plTerm array) (args:plTerm array) i : int =
    decided, nothing is bound -- to be called as any goal: there may be a next
    solution (~last: it does not matter), the clause is a rule, or a goal was
    woken.  (Jit.dyn_first is the counterpart in jitted code.) *)
-let rec dyn_test_go ~last fr nfr bk n g k keyed args alt p : int =
+let clause_test (c:pl_interp_clause) = match c.pc_test with
+  | CT_new f -> let t = f () in c.pc_test <- t; t
+  | t        -> t
+let rec dyn_test_go ~last fr nfr bk n g k keyed args ctx (alt:pl_alt) p : int =
   let c = (pd_get fr nfr bk p).de_clause in
   let next () = pd_next_match fr nfr bk n g k keyed args (p + 1) in
   if c.pc_fact then begin
@@ -8758,7 +8780,7 @@ let rec dyn_test_go ~last fr nfr bk n g k keyed args alt p : int =
     match dyn_atomic c.pc_args args i0 with
     | 1 -> if last || next () < 0 then 1 else 3
     | 0 -> let q = next () in
-           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt q
+           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args ctx alt q
     | _ ->
        let q = if last then -2 else next () in
        if q >= 0 then 3
@@ -8774,15 +8796,44 @@ let rec dyn_test_go ~last fr nfr bk n g k keyed args alt p : int =
          else begin
            pl_undo_to3 eng tr lt la fl ft;
            let q = if last then next () else q in
-           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt q
+           if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args ctx alt q
          end
        end
   end
   else if Array.length args = 0 && (match c.pc_body with `Atom "true" -> true | _ -> false)
   then (if last || next () < 0 then 1 else 3)
-  else 3
+  else match clause_test c with
+    | CT { ct_run; ct_binds; ct_det } ->
+       let go_on () = let q = next () in
+                      if q < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args ctx alt q in
+       (* asked before the clause binds anything: another one may match now only *)
+       let only = last || (ct_det && next () < 0) in
+       let single r = only || r = 5 in
+       if not ct_binds
+       then (match ct_run args ctx alt with
+             | 0         -> go_on ()
+             | 4         -> 0
+             | (1|5) as r -> if single r then 1 else 3
+             | _         -> 3)
+       else begin
+         let eng = alt.eng in
+         let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+         and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+         pl_mark_horizon eng;
+         let r = ct_run args ctx alt in
+         if (r = 1 || r = 5) && (match eng.e_pending_wakeups with [] -> true | _ -> false) && single r
+         then begin pl_commit_to3 eng tr lt fl ft; 1 end
+         else begin
+           pl_undo_to3 eng tr lt la fl ft;
+           match r with
+           | 0 -> go_on ()
+           | 4 -> 0
+           | _ -> 3
+         end
+       end
+    | _ -> 3
 
-let dyn_test ~last pd (args:plTerm array) alt : int =
+let dyn_test ~last pd (args:plTerm array) ctx alt : int =
   let q = pd.pd_all in
   if q.sq_nfr + q.sq_nbk = 0 then 0                  (* a switch that is off *)
   else begin                                         (* as pl_dyn_call *)
@@ -8792,7 +8843,7 @@ let dyn_test ~last pd (args:plTerm array) alt : int =
     let g = !pd_generation and fr = q.sq_fr and nfr = q.sq_nfr and bk = q.sq_bk in
     let n = nfr + q.sq_nbk in
     let p = pd_next_match fr nfr bk n g k keyed args 0 in
-    if p < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args alt p
+    if p < 0 then 0 else dyn_test_go ~last fr nfr bk n g k keyed args ctx alt p
   end
 
 let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
@@ -10952,7 +11003,8 @@ type cond_step = { st_run   : plTerm array -> pl_context -> pl_alt -> int;
                    st_quick : (plTerm array -> int) option;
                                                     (* before a trail mark: 0 false, 1 true (nothing to bind),
                                                        2: run it *)
-                   st_binds : bool }
+                   st_binds : bool;
+                   st_clean : bool }                (* unless true, it leaves no bindings; no woken goals *)
 
 (* X = T for a T with a functor: a look at X alone *)
 let eq_quick (t:plTerm) : (plTerm -> int) option =
@@ -11039,7 +11091,132 @@ let cond_is_pure = function
   | (("="|"is"|"functor"|"arg"|"=.."|"compare"), (2|3)) -> true
   | f_a -> cond_is_test f_a
 
-let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
+(* may the clause become a test (clause_test)?  A look only, no compiling: the
+   goals are pure built-ins, facts of dynamic predicates and control
+   constructs of these, the head is linear.  Not: calls of other static
+   predicates (a recursion would run on the OCaml stack). *)
+let clause_may_test (head:is_callable) icode =
+  let exception No in
+  let is_builtin sm f_a = match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,Built_in _) -> true | _ -> false in
+  let is_dynamic sm f_a = match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,General(props,_)) -> props.pp_bits land pl_pp__dynamic <> 0 | _ -> false in
+  let rec goal n = function
+    | I_True | I_False -> n
+    | I_Cut            -> raise No                       (* only as a goal of the body itself *)
+    | I_Call(sm,c)     -> let f_a = functor_and_arity_of_callable c in
+                          if n < 12 && (is_builtin sm f_a && cond_is_pure f_a || is_dynamic sm f_a)
+                          then n + 1 else raise No
+    | I_NotProvable x  -> goal n x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> goal (goal n x) y
+    | I_IfThenElse(x,y,z) -> goal (goal (goal n x) y) z
+    | I_SoftIfThenElse _  -> raise No in
+  let rec body n = function
+    | I_And(x,y) -> body (body n x) y
+    | I_Cut      -> n
+    | i          -> goal n i in
+  let seen = ref [] in
+  let rec pat (t:plTerm) = match t with
+    | `V id -> let i = unsafe__int_of_obj id in
+               if List.mem i ~set:!seen then raise No else seen := i :: !seen
+    | `Atom _ | `Int _ | `Nil _               -> ()
+    | `Compound1(_,x)                         -> pat x
+    | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> pat x; pat y
+    | `List(x,xs)                             -> pat x; List.iter ~f:pat xs
+    | `CompoundN(_,xs)                        -> Array.iter ~f:pat xs
+    | _                                       -> raise No in
+  match ignore (body 0 icode : int); Array.iter ~f:pat (args_of_callable head) with
+  | ()           -> true
+  | exception No -> false
+
+(* a static predicate as a test: whether all clauses are facts or may be tests;
+   valid as long as its clauses and its entry point are the same *)
+type static_test = { stt_impl : plNondetPred_N; stt_pd : pl_interp_pred; stt_seq : pd_seq; stt_n : int;
+                     stt_run : (plTerm array -> pl_context -> pl_alt -> int) option }    (* 1, 0, 3 as dyn_test *)
+let static_clause_ok ~force (c:pl_interp_clause) =
+  c.pc_fact || (match (if force then clause_test c else c.pc_test) with CT_none -> false | _ -> true)
+  || (match c.pc_head, c.pc_body with `Atom _, `Atom "true" -> true | _ -> false)
+(* one clause: as ct_run; unless true nothing is bound, no woken goals *)
+let static_clause_run (c:pl_interp_clause) : plTerm array -> pl_context -> pl_alt -> int =
+  (* the arguments with a functor: a look at the call's first, before any mark *)
+  let looks f =
+    let l = Array.to_list (Array.mapi (args_of_callable c.pc_head) ~f:(fun j t -> (j, eq_quick t)))
+            |> List.filter_map ~f:(function (j, Some q) -> Some (j,q) | _ -> None) in
+    match l with
+    | []       -> f
+    | [(j,q)]  -> (fun args ctx alt -> if q ARRAY_GET(args,j) = 0 then 0 else f args ctx alt)
+    | (j,q)::l -> (fun args ctx alt -> if q ARRAY_GET(args,j) = 0 || List.exists l ~f:(fun (j,q) -> q ARRAY_GET(args,j) = 0)
+                                       then 0 else f args ctx alt) in
+  match c.pc_test with
+  | CT { ct_run; ct_binds = false; _ } -> ct_run
+  | CT { ct_run; _ } ->
+     looks (fun args ctx alt ->
+       let eng = alt.eng in
+       let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+       and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+       pl_mark_horizon eng;
+       match ct_run args ctx alt with
+       | (1|5) as r -> (match eng.e_pending_wakeups with
+                        | [] -> pl_commit_to3 eng tr lt fl ft; r
+                        | _  -> pl_undo_to3 eng tr lt la fl ft; 3)
+       | r -> pl_undo_to3 eng tr lt la fl ft; r)
+  | _ when Array.for_all c.pc_args ~f:(fun a -> a == plTerm_NULL) -> (fun _ _ _ -> 1)
+  | _ ->
+     let cs = c.pc_args in
+     (fun args _ alt ->
+       match dyn_atomic cs args 0 with
+       | -1 when not (pd_may_match cs args 0) -> 0
+       | -1 ->
+          let eng = alt.eng in
+          let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
+          and fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+          pl_mark_horizon eng;
+          if pd_fact_unify cs args 0 alt
+          then (match eng.e_pending_wakeups with
+                | [] -> pl_commit_to3 eng tr lt fl ft; 1
+                | _  -> pl_undo_to3 eng tr lt la fl ft; 3)
+          else begin pl_undo_to3 eng tr lt la fl ft; 0 end
+       | r -> r)
+let static_test_run ~last pd : plTerm array -> pl_context -> pl_alt -> int =
+  let has_cut_or_more c = match c.pc_test with CT { ct_det; _ } -> not ct_det | _ -> false in
+  match pd_clauses pd with
+  | [c] when last || not (has_cut_or_more c) ->
+     let run = static_clause_run c in
+     (match c.pc_test with
+      | CT _ -> (fun args ctx alt -> match run args ctx alt with 5 -> 1 | 4 -> 0 | r -> r)
+      | _    -> run)
+  | l when last && List.length l <= 8 ->
+     let runs = Array.of_list (List.map l ~f:static_clause_run) in
+     let n = Array.length runs in
+     let rec go i args ctx alt =
+       if i >= n then 0
+       else match (Array.unsafe_get runs i) args ctx alt with
+         | 0 -> go (i + 1) args ctx alt
+         | 5 -> 1
+         | 4 -> 0
+         | r -> r in
+     let firsts p = List.for_all l ~f:(fun c -> Array.length c.pc_args > 0 && p ARRAY_GET(c.pc_args,0)) in
+     if firsts (fun t -> t != plTerm_NULL && (match t with `Atom _ -> true | _ -> false))
+     then (fun args ctx alt -> match pl_deref ARRAY_GET(args,0) with
+                               | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
+                               | _ -> go 0 args ctx alt)
+     else if firsts (fun t -> t != plTerm_NULL && (match t with `Int _ -> true | _ -> false))
+     then (fun args ctx alt -> match pl_deref ARRAY_GET(args,0) with
+                               | `Atom _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Cons _ | `List _ | `Pair _ -> 0
+                               | _ -> go 0 args ctx alt)
+     else go 0
+  | _ -> dyn_test ~last pd
+let static_test_make ~last sm f_a (r : plNondetPred_N ref) pd0 =
+  let make pd run = let q = pd.pd_all in
+                    { stt_impl = !r; stt_pd = pd; stt_seq = q; stt_n = q.sq_nfr + q.sq_nbk; stt_run = run } in
+  match ModulePreds.find_opt sm.preds f_a with
+  | Some(r',_,_,General(props,{ pi_interpreted = Some pd; _ }))
+       when r' == r && props.pp_bits land pl_pp__dynamic = 0
+            && pd.pd_dead = 0 && List.for_all (pd_clauses pd) ~f:(static_clause_ok ~force:true) ->
+     make pd (Some (static_test_run ~last pd))
+  | _ -> make pd0 None
+
+let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?test_out
                      ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
                      ?make_env_mask ~pred_ind ~sm icode f a =
   let missing = ref [] in
@@ -11163,9 +11340,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
     if m = 0 then unify_head_checked else find_unify_head m !unify_head_fresh in
   let clause =
     match icode with
-    | I_True when head_bits <> 0 ->
+    | I_True when head_bits <> 0 && test_out = None ->
        (fun args ctx cc alt -> alt |> unify_head (fresh_of ctx my_use) args (make_env alt.eng) cc)
-    | I_True -> if   n_vars < 0
+    | I_True when test_out = None ->
+                if   n_vars < 0
                 then (fun args ctx cc alt -> alt |> unify_head_checked args [||]          cc)
                 else (fun args ctx cc alt -> alt |> unify_head_checked args (make_env alt.eng) cc)
     | _ ->
@@ -11199,8 +11377,9 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
        let is_builtin sm f_a = match ModulePreds.find_opt sm.preds f_a with
          | Some(_,_,_,Built_in _) -> true
          | _                      -> false in
-       let rec cond_step ~last ~nested (i:i_code) : cond_step option =
-         let step ?(binds = true) ?quick f = Some { st_run = f; st_test = None; st_quick = quick; st_binds = binds } in
+       let rec cond_step ?(static = true) ~last ~nested (i:i_code) : cond_step option =
+         let cond_step = cond_step ~static in
+         let step ?(binds = true) ?(clean = not binds) f = Some { st_run = f; st_test = None; st_quick = None; st_binds = binds; st_clean = clean } in
          match i with
          | I_True  -> step ~binds:false (fun _ _ _ -> 1)
          | I_False -> step ~binds:false (fun _ _ _ -> 0)
@@ -11213,7 +11392,13 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
               let test = fun env ctx alt -> f_sd env (ctx_in sm ctx) alt in
               let run  = fun env ctx alt -> if f_sd env (ctx_in sm ctx) alt then 1 else 0 in
               if builtin && cond_is_test (f,a)
-              then Some { st_run = run; st_test = Some test; st_quick = None; st_binds = false }
+              then match (match c with `Compound2(op,x,y) when is_arith_call (f,a) -> int_cmp op x y | _ -> None) with
+                | Some cmp -> Some { st_run  = (fun env ctx alt -> match cmp env with 2 -> run env ctx alt | r -> r);
+                                     st_test = Some (fun env ctx alt -> match cmp env with
+                                                                        | 1 -> true | 0 -> false
+                                                                        | _ -> test env ctx alt);
+                                     st_quick = None; st_binds = false; st_clean = true }
+                | None -> Some { st_run = run; st_test = Some test; st_quick = None; st_binds = false; st_clean = true }
               else match c with
                    | `Compound2("=",x,y) when builtin
                           && not (List.exists eq_plans ~f:(function (c', Eq_assign _) -> c' == c | _ -> false)) ->
@@ -11222,7 +11407,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                                    Option.map (fun q env -> q ARRAY_GET(env,i)) (eq_quick t)
                         | _     -> None in
                       let quick = (match on x y with None -> on y x | q -> q) in
-                      Some { st_run = run; st_test = None; st_quick = quick; st_binds = true }
+                      Some { st_run = run; st_test = None; st_quick = quick; st_binds = true; st_clean = false }
                    | _ -> step run
             end
          | I_Call(sm,c) ->
@@ -11236,12 +11421,27 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
                 then step ~binds:false (fun _ ctx alt ->
                          if !r != impl then 3
                          else if not (call_port alt.eng ((ctx:pl_context).depth + 1)) then 0
-                         else dyn_test ~last pd [||] alt)
+                         else dyn_test ~last pd [||] ctx alt)
                 else let make_args = make_body_args args in
-                     step (fun env ctx alt ->
+                     step ~clean:true (fun env ctx alt ->
                          if !r != impl then 3
                          else if not (call_port alt.eng ((ctx:pl_context).depth + 1)) then 0
-                         else dyn_test ~last pd (make_args env) alt)
+                         else dyn_test ~last pd (make_args env) ctx alt)
+             (* a static predicate of the program: if its clauses are tests *)
+             | Some(r,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+                  when static && props.pp_bits land pl_pp__dynamic = 0
+                       && not (List.exists props.pp_list ~f:(function PP_Meta_predicate _ -> true | _ -> false))
+                       && List.for_all (pd_clauses pd) ~f:(static_clause_ok ~force:false) ->
+                let cell = ref { stt_impl = !r; stt_pd = pd; stt_seq = pd.pd_all; stt_n = -1; stt_run = None } in
+                let make_args = make_body_args args in
+                step ~clean:true (fun env ctx alt ->
+                    let t = !cell in
+                    let q = t.stt_pd.pd_all in
+                    let t = if !r == t.stt_impl && q == t.stt_seq && q.sq_nfr + q.sq_nbk = t.stt_n then t
+                            else begin let t = static_test_make ~last sm (f,a) r pd in cell := t; t end in
+                    match t.stt_run with
+                    | Some run when not alt.eng.e_limits_active -> run (make_args env) ctx alt
+                    | _ -> 3)
              | _ -> None)
          | I_NotProvable x ->
             (match cond_step ~last:true ~nested:true x with
@@ -11263,12 +11463,94 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_Or(x,y) when last && not (has_cut i) ->
             (match cond_step ~last ~nested:true x, cond_step ~last ~nested:true y with
              | Some a, Some b ->
-                let arm s = if s.st_binds then cond_guard s.st_quick s.st_run else s.st_run in
+                let arm s = if s.st_binds && not s.st_clean then cond_guard s.st_quick s.st_run else s.st_run in
                 let f = arm a and g = arm b in
-                step ~binds:(a.st_binds || b.st_binds)
+                step ~binds:(a.st_binds || b.st_binds) ~clean:true
                   (fun env ctx alt -> match f env ctx alt with 0 -> g env ctx alt | r -> r)
              | _ -> None)
+         | I_IfThenElse(x,y,z) when not (has_cut i) ->
+            (match cond_step ~last:true ~nested:true x, cond_step ~last ~nested:true y, cond_step ~last ~nested:true z with
+             | Some c, Some a, Some b ->
+                let h = if c.st_binds && not c.st_clean then cond_guard c.st_quick c.st_run else c.st_run in
+                let f = a.st_run and g = b.st_run in
+                let run = (fun env ctx alt -> match h env ctx alt with
+                                              | 1 -> f env ctx alt
+                                              | 0 -> g env ctx alt
+                                              | r -> r) in
+                if c.st_binds || a.st_binds || b.st_binds then step ~clean:true (cond_guard None run) else step ~binds:false run
+             | _ -> None)
          | _ -> None in
+       (* this clause as a test (clause_test); head: its arguments *)
+       (match test_out with
+        | None -> ()
+        | Some (head, out) ->
+           let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
+           let exception No in
+           let rec steps = function
+             | []           -> []
+             | I_Cut :: l   -> None :: steps l
+             | i :: l       -> let last = (match l with [] | I_Cut :: _ -> true | _ -> false) in
+                               (match cond_step ~static:false ~last ~nested:true i with
+                                | Some s -> Some s :: steps l
+                                | None   -> raise No) in
+           let goals = spine icode in
+           (match steps goals with
+            | exception No -> ()
+            | steps ->
+               (* the goals from here on; cut: one has been passed *)
+               let rec chain cut = function
+                 | []          -> if cut then (fun _ _ _ -> 5) else (fun _ _ _ -> 1)
+                 | None :: l   -> chain true l
+                 | Some s :: l ->
+                    let f = with_quick s.st_quick s.st_run in
+                    if l = [] && not cut then f
+                    else begin
+                      let g = chain cut l and no = if cut then 4 else 0 in
+                      if s.st_binds
+                      then (fun env ctx alt -> match f env ctx alt with
+                                               | 1 -> (match alt.eng.e_pending_wakeups with
+                                                       | [] -> g env ctx alt
+                                                       | _  -> 3)
+                                               | 0 -> no
+                                               | r -> r)
+                      else (fun env ctx alt -> match f env ctx alt with
+                                               | 1 -> g env ctx alt
+                                               | 0 -> no
+                                               | r -> r)
+                    end in
+               let go = chain false steps in
+               let args = args_of_callable head in
+               let k = Array.length args in
+               let vars = Array.map args ~f:(fun (t:plTerm) -> match t with `V id -> unsafe__int_of_obj id | _ -> -1) in
+               let all_vars = Array.for_all vars ~f:(fun i -> i >= 0) in
+               let det = (match List.rev goals with
+                          | (I_True | I_False | I_Cut | I_NotProvable _) :: _ -> true
+                          | I_Call(sm,c) :: _ -> callable_is_semidet sm c
+                          | _ -> false) in
+               let ct_run =
+                 if all_vars && k = 1
+                 then (let i = vars.(0) in
+                       fun args ctx (alt:pl_alt) -> let env = make_env alt.eng in
+                                                    ARRAY_SET(env,i,ARRAY_GET(args,0));
+                                                    go env ctx alt)
+                 else if all_vars
+                 then (fun args ctx (alt:pl_alt) -> let env = make_env alt.eng in
+                                                    for j = 0 to k - 1 do ARRAY_SET(env,vars.(j),ARRAY_GET(args,j)) done;
+                                                    go env ctx alt)
+                 else begin
+                   let ps = Array.map args ~f:(match_pattern ~void:(fun _ -> false)) in
+                   let rec head env eng args j =
+                     if j >= k then 1
+                     else let r = (Array.unsafe_get ps j) env eng ARRAY_GET(args,j) in
+                          if r = 1 then head env eng args (j + 1) else r in
+                   (fun args ctx (alt:pl_alt) ->
+                     let env = make_env alt.eng in
+                     match head env alt.eng args 0 with
+                     | 1 -> (match alt.eng.e_pending_wakeups with [] -> go env ctx alt | _ -> 3)
+                     | 0 -> 0
+                     | _ -> 3)
+                 end in
+               out := CT { ct_run; ct_binds = not all_vars || List.exists steps ~f:(function Some s -> s.st_binds | None -> false); ct_det = det }));
        (* the steps of a condition as far as there are any, and its goals *)
        let cond_steps (x:i_code) =
          let rec spine = function I_And(a,b) -> spine a @ spine b | i -> [i] in
@@ -11279,7 +11561,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
              | []     -> []
              | i :: l -> (match cond_step ~last:(l = []) ~nested:false i with
                           | Some s -> s :: steps l
-                          | None   -> [{ st_run = (fun _ _ _ -> 3); st_test = None; st_quick = None; st_binds = false }]) in
+                          | None   -> [{ st_run = (fun _ _ _ -> 3); st_test = None; st_quick = None; st_binds = false; st_clean = true }]) in
            match cond_step ~last:(List.length goals = 1) ~nested:false (List.hd goals) with
            | None   -> ([], [])
            | Some _ -> (steps goals, goals)
@@ -11289,7 +11571,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | I_True  -> fun _ _   cc alt -> alt |> cc
          | I_False -> fun _ _   _  alt -> alt |> plFail
          | I_Cut   -> fun _ ctx cc alt -> let  cp = ctx.cut_parent in
-                                          scc_prune cp;
+                                          cut_prune cp;
                                           if   cp == alt
                                           then cc alt
                                           else raise (CutTo(cp.depth,cc,cp))
@@ -11526,7 +11808,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
          | steps, goals ->
             let fs = Array.of_list (List.map steps ~f:(fun s -> s.st_run)) in
             let n = Array.length fs in
-            let rec count i = function s :: l when not s.st_binds -> count (i + 1) l | _ -> i in
+            let rec count i = function
+              | s :: l when not s.st_binds -> count (i + 1) l
+              | [s] when s.st_clean        -> i + 1              (* the last one *)
+              | _                          -> i in
             let n_pre = count 0 steps in                 (* these bind nothing: no trail mark *)
             (* a look at the first step that may bind something *)
             let quick = match (if n_pre < n then (List.nth steps n_pre).st_quick else None) with
@@ -11542,6 +11827,14 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
               let cc1 = (fun _ -> scc_prune alt; y env ctx cc alt) in
               if r land 1 = 0 then rest (r / 2) env ctx cc1 cp
               else flush_wakeups (fun alt -> rest (r / 2 + 1) env ctx cc1 alt) cp in
+            if n = 1 && n_pre = 1 then
+              let f = fs.(0) in
+              Some (fun env ctx cc alt ->
+                  match f env ctx alt with
+                  | 1 -> y env ctx cc alt
+                  | 0 -> z env ctx cc alt
+                  | _ -> go_on 0 env ctx cc alt (plPushAlt (fun alt -> z env ctx cc alt) alt))
+            else
             Some (fun env ctx cc alt ->
                 match run_cond_steps fs n_pre env ctx alt 0 with
                 | -1 -> z env ctx cc alt
@@ -11673,8 +11966,8 @@ let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
      make_fresh_environment_mask ~n_head_vars ~n_body_vars) in
   let head_fresh = head_fresh_args head_zb in
   let pred_ind = plPredicateIndicator_of_string f a in
-  fun () -> aux_compile_body ~unify_head_args ~head_bits ~make_env ~n_vars ~n_head_vars ~head_fresh
-              ~make_env_mask ~pred_ind ~sm icode f a
+  fun ?test_out () -> aux_compile_body ~unify_head_args ~head_bits ~make_env ~n_vars ~n_head_vars ~head_fresh
+                        ~make_env_mask ?test_out ~pred_ind ~sm icode f a
 
 (* the clause record; shown: head and body as clause/2 shows them;
    lazily: compiled when it first runs *)
@@ -11686,17 +11979,23 @@ let make_clause ~sm ~lazily ~n_vars ~n_head_vars ~shown:(head0,body0) (head_zb:i
     then let compiled = ref None in
          let force () = match !compiled with
            | Some c -> c
-           | None   -> let c = Mutex.protect clause_compile_lock (fun () -> fst (compiler () ())) in
+           | None   -> let c = Mutex.protect clause_compile_lock (fun () -> fst (compiler () ?test_out:None ())) in
                        compiled := Some c; c in
-         ((fun args ctx cc alt -> (force ()) args ctx cc alt), [], (fun () -> compiler () ()))
-    else let recompile = compiler () in
+         ((fun args ctx cc alt -> (force ()) args ctx cc alt), [], (fun () -> compiler () ?test_out:None ()))
+    else let recompile = (let c = compiler () in fun () -> c ?test_out:None ()) in
          let (closure,missing) = recompile () in (closure,missing,recompile) in
   { pc_head = head0;
     pc_args; pc_fact; pc_key0;
     pc_body = body0;
     pc_closure = closure;
     pc_missing = missing;
-    pc_recompile = recompile }
+    pc_recompile = recompile;
+    pc_test = if pc_fact || not (clause_may_test head_zb icode) then CT_none
+              else CT_new (fun () ->
+                       let out = ref CT_none in
+                       (* I_True alone has no steps: a goal that does nothing *)
+                       ignore (Mutex.protect clause_compile_lock (fun () -> compiler () ~test_out:(head_zb,out) ()));
+                       !out) }
 
 let plAtom_true : plTerm = `Atom "true"
 
@@ -11723,7 +12022,8 @@ let assert_fact_quick ~az (term:plTerm) (sm:pl_module) : bool =
                (if pc_fact
                 then { pc_head = head; pc_body = plAtom_true; pc_args; pc_fact; pc_key0;
                        pc_closure = pd_no_closure; pc_missing = [];
-                       pc_recompile = (fun () -> clause_compiler ~sm ~n_vars:n ~n_head_vars:n head I_True () ()) }
+                       pc_recompile = (fun () -> clause_compiler ~sm ~n_vars:n ~n_head_vars:n head I_True () ?test_out:None ());
+                       pc_test = CT_none }
                 else make_clause ~sm ~lazily:true ~n_vars:n ~n_head_vars:n
                        ~shown:(head,plAtom_true) head I_True args);
              true)
