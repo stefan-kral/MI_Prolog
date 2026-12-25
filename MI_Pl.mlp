@@ -214,17 +214,17 @@ allow defining modules that can not be extended
 (e.g., by asserting some facts into them; => this should make a permission_error)
  *)
 
-let miFlag__fast_start          = 1;;
-let miFlag__no_info             = 2;;
-let miFlag__no_logo             = 4;;
-let miFlag__use_less_OS_signals = 8;;
-let miFlag__w_UTF8              = 16;;
-let miFlag__w_ANSI_escs         = 32;;
-let miFlag__out_of_time__active = 64;;
+let miFlag__fast_start            = 1;;
+let miFlag__no_info               = 2;;
+let miFlag__no_logo               = 4;;
+let miFlag__use_less_OS_signals   = 8;;
+let miFlag__w_UTF8               = 16;;
+let miFlag__w_ANSI_escs          = 32;;
+let miFlag__out_of_time__active  = 64;;
 let miFlag__toplevel_print_anon = 128;;
 let miFlag__single_var_warnings = 256;;
-let miFlag__trace_lib_loading   = 512;;   (* default=off; opt-in trace  *)
-let miFlag__no_animation        = 2048;;  (* default=off; -no-animation *)
+let miFlag__trace_lib_loading   = 512;; (* default=off; opt-in trace  *)
+let miFlag__no_animation       = 1024;; (* default=off; -no-animation *)
 
 let miFlags = ref miFlag__single_var_warnings;;
 
