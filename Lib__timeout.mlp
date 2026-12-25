@@ -16,17 +16,23 @@ module Lib__timeout : sig
     let t = 0.001 *. (BasicArithmetic.plTerm_to_IEEEfp ~me time_ms) in
     if      t < 0.0  then plThrow__error__domain_error__not_less_than_zero ~me time_ms
     else if t < 1e-5 then alt |> pl_unify_atom "time_out" result cc
-    else let alt1 = alt |> plPushAlt (fun _ -> raise Failure) in    (* avoid runtime stack leak *)
-         let cc1 alt2 = if alt2 == alt1 then raise DetSuccess;       (* deterministic success ? *)
+    else let exception To_det in                                    (* local, as in catch/3 *)
+         let exception To_fail in
+         let alt1 = alt |> plPushAlt (fun _ -> raise To_fail) in    (* avoid runtime stack leak *)
+         let cc1 alt2 = if alt2 == alt1 then raise To_det;           (* deterministic success ? *)
                         set_timer 0.0;
-                        entrail alt.eng (fun () -> set_timer t);    (* on re-execution update timestamp *)
-                        alt |> pl_unify_atom "success" result cc in
-         try  set_timer t;
-              alt1 |> pl__call_1 ~me [|goal|] ctx cc1
-         with | OutOfTime  -> set_timer 0.0; alt |> pl_unify_atom "time_out" result cc
-              | DetSuccess -> set_timer 0.0; alt |> pl_unify_atom "success"  result cc
-              | Failure    -> set_timer 0.0; alt |> plFail
-              | exn        -> set_timer 0.0; exn |> raise;;
+                        alt |> pl_unify_atom "success" result cc in  (* first solution only: goal is not
+                                                                       re-entered, no timer on backtracking *)
+         let rec innerloop cc2 alt2 =
+           try  cc2 alt2
+           with | OutOfTime  -> set_timer 0.0; alt |> pl_unify_atom "time_out" result cc
+                | To_det     -> set_timer 0.0; alt |> pl_unify_atom "success"  result cc
+                | To_fail    -> set_timer 0.0; alt |> plFail
+                | CutTo(lvl,ccn,altn) when lvl >= alt1.depth
+                             -> innerloop ccn altn                   (* a cut in goal: go on *)
+                | exn        -> set_timer 0.0; exn |> raise in
+         set_timer t;
+         innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__timeout.preds.mlh"

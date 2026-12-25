@@ -1108,7 +1108,6 @@ let mods_of_atts (atts : (int * 'a) list) : int =
 let out_of_time__active = ref false
 exception OutOfTime
 exception Failure
-exception DetSuccess
 exception CutTo of int * pl_cont * pl_alt
 
 (* Run a CPS computation `cc alt', transparently resuming it when a cut inside
@@ -8701,6 +8700,11 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 (***)
 
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
+  (* local to this activation: after a cut the continuation of an inner
+     catch/3 may still run in its frame, and that must not mistake the exit
+     or the failure of an outer one for its own *)
+  let exception Catch_det in
+  let exception Catch_fail in
   let old__top_of_trail = alt.eng.e_tr_top in
   let old__next_var_id = alt.eng.e_next_var_id in
 
@@ -8730,7 +8734,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
   let active = ref true in      (* start out 'active', guarding the forward-execution of `goal` *)
 
   let alt0 = alt in
-  let alt1 = alt0 |> plPushAlt (fun _ -> raise Failure) in          (* avoid runtime stack leak *)
+  let alt1 = alt0 |> plPushAlt (fun _ -> raise Catch_fail) in       (* avoid runtime stack leak *)
 
   (* a barrier (see commit_to) while `goal' runs: an exception undoes to
      old__top_of_trail -- no commit may drop entries or the horizon below it *)
@@ -8742,26 +8746,28 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
 
   (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
      succeeded deterministically (no choicepoint pushed past our barrier): unwind
-     via DetSuccess so we leave `goal's recursion instead of leaking the runtime
+     via Catch_det so we leave `goal's recursion instead of leaking the runtime
      stack.  Called back with a deeper alt => `goal' left choicepoints: clear
-     `active' (backtrackably) so exceptions raised by the continuation `cc' are
-     no longer caught by this catch/3 -- only exceptions from `goal' are. *)
+     `active' so exceptions raised by the continuation `cc' are no longer
+     caught by this catch/3 -- only exceptions from `goal' are.  A choicepoint
+     sets it again when `goal' is backtracked into; not a trail entry, that
+     one also runs when a cut has dropped the choicepoints of `goal' and the
+     failure goes past it. *)
   let cc1 alt2 =
     if   alt2 == alt1
-    then raise DetSuccess
+    then raise Catch_det
     else (active := false;
           barrier_off ();
-          entrail alt.eng (fun () -> active := true; barrier_on ());
-          alt2 |> cc) in
+          alt2 |> plPushAlt (fun alt -> active := true; barrier_on (); plFail alt)
+               |> cc) in
 
   let rec innerloop ccI altI =
     try  ccI altI
-    with DetSuccess       -> barrier_off (); alt |> cc
-       | Failure          -> barrier_off (); alt |> plFail
+    with Catch_det        -> barrier_off (); alt |> cc
+       | Catch_fail       -> barrier_off (); alt |> plFail
        | CutTo(lvl,ccn,altn) ->
-          if lvl < alt.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
-          if cc1 == ccn then (barrier_off (); cc  alt0)
-          else               innerloop ccn (if altn == alt1 then alt0 else altn)
+          if lvl < alt1.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
+          innerloop ccn altn     (* on alt1 `goal' goes on, still guarded *)
        | exn when !active -> barrier_off (); exn |> recover_and_unify_or_reraise in
 
   innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
@@ -9027,8 +9033,10 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
   let exception Il_det in
   let exception Il_fail in
   let alt0 = alt in
+  let active = ref true in                     (* Goal is running (not exited) *)
   let outer_deadline = (THE_ENGINE).e_infer_deadline and outer_frame = (THE_ENGINE).e_depth_frame in
-  entrail alt.eng (fun () -> alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
+  entrail alt.eng (fun () -> active := false;
+                     alt.eng.e_infer_deadline <- outer_deadline;        (* backtracking past *)
                      alt.eng.e_depth_frame    <- outer_frame;           (* the whole frame   *)
                      update_limits_active alt.eng);
   let d0 = ref outer_deadline in               (* the deadline to restore on exit *)
@@ -9037,7 +9045,6 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
                update_limits_active alt.eng in
   let disarm () = (THE_ENGINE).e_infer_deadline <- !d0; update_limits_active alt.eng in
   arm ();
-  let active = ref true in                     (* Goal is running (not exited) *)
   let alt1 = alt0 |> plPushAlt (fun _ -> raise Il_fail) in
   let cc1 alt2 =
     if   alt2 == alt1
