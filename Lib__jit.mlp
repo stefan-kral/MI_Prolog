@@ -408,6 +408,11 @@ let[@inline never] run_wakeups_once alt =
   pl_run_hook_once (fun cc alt -> flush_wakeups cc alt) alt
 let[@inline] wakeups_ok alt =
   match alt.eng.e_pending_wakeups with [] -> true | _ -> run_wakeups_once alt
+(* the same with the rest of the condition as the woken goals' continuation:
+   if it fails, their next solution is tried *)
+let[@inline never] wakeups_and alt (rest : pl_alt -> bool) : bool =
+  pl_run_hook_once (fun cc alt ->
+      flush_wakeups (fun alt -> if rest alt then cc alt else plFail alt) alt) alt
 
 (* ----------------------------- fact tables ----------------------------- *)
 (* a predicate made only of ground facts: its rows (static constants), run
@@ -766,7 +771,7 @@ let rec dyn_go fr nfr bk n g k keyed args ctx alt p : bool =
        and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
        pl_mark_horizon alt.eng;
        if pd_fact_unify c.pc_args args i0 alt && wakeups_ok alt
-       then (pl_commit3 alt.eng lt fl ft; true)
+       then (pl_commit_to3 alt.eng tr lt fl ft; true)
        else (pl_undo_to3 alt.eng tr lt la fl ft; next ())
   end
   else if Stdlib.Array.length args = 0 && (match c.pc_body with `Atom "true" -> true | _ -> false) then true
@@ -1991,7 +1996,7 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
   let builtin = (match ModulePreds.find_opt sm.preds (f,a) with
                  | Some(_,_,_,Built_in _) -> true | _ -> false) in
-  let woken e = Some (Printf.sprintf "(%s && Jit.wakeups_ok alt)" e, true) in
+  let woken e = Some ("(" ^ e ^ " && Jit.wakeups_ok alt)", true) in
   match f, a with
   | "true", 0 -> Some ("true", false)
   | "fail", 0 | "false", 0 -> Some ("false", false)
@@ -2064,13 +2069,25 @@ let dyn_goal g ~(var : int -> string) fn sm (c:is_callable) : string =
    nothing of the condition comes after i, so its first solution will do: a
    disjunction there is a || b, with a's bindings undone before b.  ~neg:
    i is under a \+, which undoes the bindings of a solution, too. *)
+let woken_suffix = " && Jit.wakeups_ok alt)"
+(* conjunction of the condition goals a and b (code).  a may have woken
+   goals: b is part of what they have to satisfy *)
+let sync_and a b =
+  let n = Stdlib.String.length a and k = Stdlib.String.length woken_suffix in
+  if b = "true" || not (Stdlib.String.ends_with ~suffix:woken_suffix a) then Printf.sprintf "(%s && %s)" a b
+  else
+    let a = Stdlib.String.sub a 0 (n - k) in
+    if Stdlib.String.length b <= 1500                      (* twice, no closure on the usual path *)
+    then Printf.sprintf "%s && (match alt.eng.e_pending_wakeups with [] -> %s | _ -> Jit.wakeups_and alt (fun alt -> %s)))" a b b
+    else Printf.sprintf "%s && (let rest alt = %s in match alt.eng.e_pending_wakeups with [] -> rest alt | _ -> Jit.wakeups_and alt rest))" a b
 let rec sync_cond ?(last=true) ?(neg=false) g ~var (i:i_code) : (string * bool) option =
   match i with
   | I_True -> Some ("true", false)
   | I_False -> Some ("false", false)
+  | I_And(I_And(x,y),z) -> sync_cond ~last ~neg g ~var (I_And(x,I_And(y,z)))
   | I_And(x,y) ->
      (match sync_cond ~last:false g ~var x, sync_cond ~last ~neg g ~var y with
-      | Some (a, ba), Some (b, bb) -> Some (Printf.sprintf "(%s && %s)" a b, ba || bb)
+      | Some (a, ba), Some (b, bb) -> Some (sync_and a b, ba || bb)
       | _ -> None)
   | I_Or(x,y) when last ->
      (* the variables confined to a disjunct are created there (branch_scopes) *)
@@ -2085,8 +2102,8 @@ let rec sync_cond ?(last=true) ?(neg=false) g ~var (i:i_code) : (string * bool) 
          let m = fresh g "tm" in
          Some (Printf.sprintf "(let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar \
                                and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng; \
-                               if %s then (pl_commit3 alt.eng %s_l %s_f %s_g; true) \
-                               else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" m m m m m a m m m m m m m m b, true)
+                               if %s then (pl_commit_to3 alt.eng %s_t %s_l %s_f %s_g; true) \
+                               else (pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g; %s))" m m m m m a m m m m m m m m m b, true)
       | _ -> None)
   | I_NotProvable (I_Call(sm,c)) when is_dyn_goal sm c ->
      let (_,_,a) = functor_and_args_and_arity_of_callable c in
@@ -2162,7 +2179,10 @@ let sync_cond_h g ~var (i:i_code) : (sync_c * string) option =
          | (e, false, _) :: r     -> split (e :: pre) r
          | (_, true, x) :: _ as r -> (Stdlib.List.rev (Stdlib.Option.to_list (quick_test g ~var x) @ pre), r)
          | []                     -> (Stdlib.List.rev pre, []) in
-       let conj3 l = conj (Stdlib.List.map (fun (e,_,_) -> e) l) in
+       let rec conj3 = function
+         | []           -> "true"
+         | [(e,_,_)]    -> e
+         | (e,_,_) :: l -> sync_and e (conj3 l) in
        Some (match split [] es with
              | pre, []   -> { sc_pre = None; sc_rest = "(" ^ conj pre ^ ")"; sc_binds = false }
              | [], rest  -> { sc_pre = None; sc_rest = "(" ^ conj3 rest ^ ")"; sc_binds = true }
@@ -2274,7 +2294,7 @@ and sync_ite g ~var ~cut ~tail { sc_pre; sc_rest = c; sc_binds = binds } y z k =
         (* the trail mark in three locals, no record (see pl_undo_to3) *)
         let mark = Printf.sprintf "let %s_t = alt.eng.e_tr_top and %s_l = alt.eng.e_only_trail_lt and %s_a = alt.eng.e_last_attvar\n\
                                    \   and %s_f = alt.eng.e_trail_floor and %s_g = alt.eng.e_floor_tr in pl_mark_horizon alt.eng;" m m m m m
-        and commit = Printf.sprintf "pl_commit3 alt.eng %s_l %s_f %s_g" m m m
+        and commit = Printf.sprintf "pl_commit_to3 alt.eng %s_t %s_l %s_f %s_g" m m m m
         and undo = Printf.sprintf "pl_undo_to3 alt.eng %s_t %s_l %s_a %s_f %s_g" m m m m m in
         match sc_pre with
         | None ->

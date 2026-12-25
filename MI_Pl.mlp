@@ -6854,19 +6854,45 @@ let [@inline always] pl_undo_to (eng:pl_engine) m =
   eng.e_only_trail_lt <- m.tm_only_lt;
   barrier_set eng m.tm_floor_tr m.tm_floor
 
+(* the commit of a mark at t, lt the horizon that is in force again: entries
+   above t for variables not older than lt are dropped -- they were made only
+   because the mark had moved the horizon up; the last choicepoint does not
+   need them.  Else a deterministic loop with conditions that bind something,
+   p(N) :- ( q(N,X), X = f(Y) -> ... ), p(N1), grows the trail with every
+   turn.  (No choicepoint made since the mark is alive.)  More than 1000
+   entries: left as they are, for commit_to. *)
+let trail_drop_newer (eng:pl_engine) (t:pl_trail) lt =
+  let rec go n top =
+    if top == t then t
+    else if n = 0 then raise_notrace Exit
+    else match top with
+         | TVar(v, id, r)         -> let r' = go (n-1) r in
+                                     if id >= lt then r' else if r' == r then top else TVar(v, id, r')
+         | TAtt(a, r)             -> let r' = go (n-1) r in if r' == r then top else TAtt(a, r')
+         | TFun(f, r)             -> let r' = go (n-1) r in if r' == r then top else TFun(f, r')
+         | TMut(m, t0, al, d, r)  -> let r' = go (n-1) r in if r' == r then top else TMut(m, t0, al, d, r')
+         | TNil                   -> raise_notrace Exit in
+  match eng.e_tr_top with
+  | TVar(_, id, r) when r == t -> if id >= lt then set_tr_top eng t
+  | top -> (match go 1000 top with
+            | top'            -> if top' != top then set_tr_top eng top'
+            | exception Exit  -> ())
+
 let [@inline always] pl_trail_commit (eng:pl_engine) m =
+  if eng.e_tr_top != m.tm_trail then trail_drop_newer eng m.tm_trail m.tm_only_lt;
   eng.e_only_trail_lt <- m.tm_only_lt;
   barrier_set eng m.tm_floor_tr m.tm_floor
 
 (* the same without the record, for jitted code: the mark is kept in
    locals,  let t = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
    and fl = eng.e_trail_floor and ft = eng.e_floor_tr in pl_mark_horizon eng;
-   commit: pl_commit3 eng lt fl ft;  undo: pl_undo_to3 eng t lt la fl ft *)
+   commit: pl_commit_to3 eng t lt fl ft;  undo: pl_undo_to3 eng t lt la fl ft *)
 let [@inline always] pl_mark_horizon (eng:pl_engine) =
   eng.e_only_trail_lt <- eng.e_next_var_id;
   barrier_set eng eng.e_tr_top eng.e_next_var_id;
   eng.e_next_var_id <- eng.e_next_var_id + 1
-let [@inline always] pl_commit3 (eng:pl_engine) lt fl ft =
+let [@inline always] pl_commit_to3 (eng:pl_engine) t lt fl ft =
+  if eng.e_tr_top != t then trail_drop_newer eng t lt;
   eng.e_only_trail_lt <- lt;
   barrier_set eng ft fl
 let [@inline always] pl_undo_to3 (eng:pl_engine) t lt la fl ft =
@@ -11004,7 +11030,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0)
               pl_mark_horizon alt.eng;
               if   f_semidet env (ctx_in sm ctx) alt
               then (match alt.eng.e_pending_wakeups with
-                    | [] -> pl_commit3 alt.eng lt fl ft;              (* commit *)
+                    | [] -> pl_commit_to3 alt.eng tr lt fl ft;              (* commit *)
                             alt |> y env ctx cc
                     | _  -> (* woken goals are part of the condition: if they
                                fail, Else runs (with the bindings undone) *)
