@@ -4128,6 +4128,15 @@ let pl_overwrite_var d s = let d = (d :> is_var) in
 let pl_link_PlainVar (d:is_PlainVar) s =
   block_unsafe_set d 1 s (* (Obj.magic d : plTerm array) 1 (s:>plTerm) *)    [@@inline];;   (* write barrier *)
 
+(* field 1 of a block just being bound: no write barrier if the block is in
+   the minor heap, as it mostly is (caml_modify does nothing but store then:
+   16 instructions, a call, and registers saved around it) *)
+let [@inline always] set_field1 (eng:pl_engine) d s =
+  if   is_young eng (Obj.repr d)
+  then block_ununsafe_set d 1 s
+  else block_unsafe_set   d 1 s
+let [@inline always] pl_link (eng:pl_engine) (d:is_PlainVar) s = set_field1 eng d s
+
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_int (eng:pl_engine) (d:is_PlainVar) (s:int) =
   let `V id = d in
   entrail_var eng (Obj.repr d) (unsafe__int_of_obj id);
@@ -4419,7 +4428,7 @@ let [@inline] pl_bind_var_to_varfreeNU (var_term:is_var) other (_:pl_context) (a
   let other = (other :> plTerm) in
   match var_term with
   | `V _ as v -> pl_maybe_entrail_PlainVar alt.eng v;
-                 pl_overwrite_var v other;
+                 pl_link alt.eng v other;
                  true
   | `AV _ as x -> pl_verify_attributes_sd x other unify_ctx0 alt;;
 
@@ -6780,7 +6789,7 @@ let [@inline always] pl0_unify_integer_term (s:is_integer) t cc alt =
 
 let [@inline always] plUnify_PlainVar_with_atomic_or_AttVar p q cc alt =
   pl_maybe_entrail_PlainVar alt.eng(p);
-  pl_overwrite_var p q;
+  pl_link alt.eng p q;
   alt |> cc;;
 
 let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) cc alt =
@@ -6792,7 +6801,7 @@ let [@inline always] plUnify_PlainVar_with_atomic (p:is_PlainVar) (q:is_atomic) 
              entrail_var alt.eng (Obj.repr p) id;
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
-  block_unsafe_set   p 1 (block_unsafe_get q 1);
+  set_field1 alt.eng p (block_unsafe_get q 1);
   alt |> cc;;
 
 
@@ -6946,7 +6955,7 @@ let [@inline always] pl_bind_PlainVar_with_atomic (eng:pl_engine) (p:is_PlainVar
              entrail_var eng (Obj.repr p) id;
        end;
   block_ununsafe_set p 0 (block_unsafe_get q 0);
-  block_unsafe_set   p 1 (block_unsafe_get q 1)
+  set_field1 eng p (block_unsafe_get q 1)
 
 (* an attributed variable without attributes: bind it, defer its blocked goals *)
 let [@inline always] pl_bind_AttVar_only_blocked (eng:pl_engine) (`AV v) n =
@@ -6974,20 +6983,20 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
                                          pl_maybe_entrail_PlainVar alt.eng(p);
                                          (* We do NOT overwrite here.
                                             A link must be created! *)
-                                         pl_link_PlainVar p q
+                                         pl_link alt.eng p q
                                    end;
                               true
 
   | ((#is_PlainVar as p), ((#is_atomic_mutable | #is_Chars | #is_AttVar) as q))
     | (((#is_Chars | #is_atomic_mutable | #is_AttVar) as q), (#is_PlainVar as p)) ->
      pl_maybe_entrail_PlainVar alt.eng(p);
-     pl_overwrite_var p q;
+     pl_link alt.eng p q;
      true
 
   | (#is_PlainVar as p), q | q, (#is_PlainVar as p) ->
      maybe_do_occurs_check alt.eng ~occ_chk p q
      && begin pl_maybe_entrail_PlainVar alt.eng p;
-              pl_overwrite_var p (q :> plTerm);
+              pl_link alt.eng p (q :> plTerm);
               true
         end
 
@@ -7166,18 +7175,18 @@ let rec flat_unify (eng:pl_engine) (x:plTerm) (e:plTerm) : bool =
       | `V j as w ->
          (match x with
           | `V i as v -> let i : int = Obj.magic i and j : int = Obj.magic j in
-                         if i < j then (pl_maybe_entrail_PlainVar eng w; pl_link_PlainVar w x)
-                         else (pl_maybe_entrail_PlainVar eng v; pl_link_PlainVar v e);
+                         if i < j then (pl_maybe_entrail_PlainVar eng w; pl_link eng w x)
+                         else (pl_maybe_entrail_PlainVar eng v; pl_link eng v e);
                          true
-          | _ -> pl_maybe_entrail_PlainVar eng w; pl_overwrite_var w x; true)
+          | _ -> pl_maybe_entrail_PlainVar eng w; pl_link eng w x; true)
       | `Atom t ->
          (match x with
           | `Atom s   -> s == t || String.equal s t
-          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_overwrite_var v e; true
+          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_link eng v e; true
           | _         -> false)
       | _ ->
          (match x with
-          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_overwrite_var v e; true
+          | `V _ as v -> pl_maybe_entrail_PlainVar eng v; pl_link eng v e; true
           | `Int a    -> (match e with `Int b -> z_eq a b | _ -> false)
           | `Nil _    -> (match e with `Nil _ -> true | _ -> false)
           | `CompoundN(_,xs)    -> (match e with `CompoundN(_,ys) -> flat_unifyN eng xs ys 0 | _ -> false)
@@ -10409,9 +10418,7 @@ let [@inline always] env_set (eng:pl_engine) (env:plTerm array) (i:int) (t:plTer
    same terms at any place. *)
 let [@inline always] bind_PlainVar_to_term (eng:pl_engine) (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar eng v;
-  if   is_young eng (Obj.repr v)
-  then block_ununsafe_set v 1 t                      (* no write barrier, see env_set *)
-  else pl_link_PlainVar v t
+  pl_link eng v t
 let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -> plTerm -> bool) =
   let is_void (p:plTerm) = match p with `AV id -> void (unsafe__int_of_obj id) | _ -> false in
   let rec buildable (p:plTerm) = match p with
@@ -10943,7 +10950,7 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
   let other (t:plTerm) = match t with
     | `Atom _ | `Int _ | `Nil _ | #is_compound -> 0
     | _                                        -> 2 in
-  let bind eng (v:is_PlainVar) (t:plTerm) = pl_maybe_entrail_PlainVar eng v; pl_link_PlainVar v t; 1 in
+  let bind eng (v:is_PlainVar) (t:plTerm) = bind_PlainVar_to_term eng v t; 1 in
   (* p as a new term, its variables unbound ones *)
   let build (p:plTerm) =
     let ids = ref [] in

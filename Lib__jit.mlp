@@ -116,7 +116,7 @@ let[@inline] next_of (l:plTerm) =
   | _ -> None
 let[@inline] link_fresh alt (v:plTerm) (t:plTerm) =
   match v with
-  | #is_PlainVar as v -> pl_maybe_entrail_PlainVar alt.eng v; pl_link_PlainVar v t
+  | #is_PlainVar as v -> pl_maybe_entrail_PlainVar alt.eng v; pl_link alt.eng v t
   | _ -> assert false
 let select_iter (l:plTerm) f slow alt =
   if list_end_is_var l then slow alt else
@@ -160,7 +160,7 @@ let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
 
 (* v: dereferenced, unbound -- the type says it is a plain variable *)
 let[@inline] bind_plain (alt:pl_alt) (v:is_PlainVar) (t:plTerm) =
-  pl_maybe_entrail_PlainVar alt.eng v; pl_link_PlainVar v t
+  pl_maybe_entrail_PlainVar alt.eng v; pl_link alt.eng v t
 
 (* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic).
    occ_walk (MI_Pl): no allocation, no closure; 2000 nodes, then the slow
@@ -609,7 +609,7 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
          for i = 0 to n-1 do
            let j = Stdlib.Array.unsafe_get vars i in
            match Stdlib.Array.unsafe_get dargs j with
-           | `V _ as v -> pl_link_PlainVar v (Stdlib.Array.unsafe_get row j)
+           | `V _ as v -> pl_link alt.eng v (Stdlib.Array.unsafe_get row j)
            | _         -> ()
          done;
          cc alt
