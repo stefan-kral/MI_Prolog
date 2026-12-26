@@ -162,14 +162,9 @@ let[@inline] entry_mask (ctx:pl_context) (u:int ref) : int = fresh_of ctx u
 let[@inline] bind_plain (alt:pl_alt) (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar alt.eng v; pl_link alt.eng v t
 
-(* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic).
-   occ_walk (MI_Pl): no allocation, no closure; 2000 nodes, then the slow
-   path (marking walk) decides. *)
-let occurs_quick (v:plTerm) (t:plTerm) : int =
-  match occ_walk v t 2_000 with
-  | _ -> 0
-  | exception Occ_found  -> 1
-  | exception Occ_budget -> 2
+(* does plain var v occur in t?  0 no, 1 yes, 2 don't know (big/cyclic): then
+   the slow path (marking walk) decides *)
+let[@inline] occurs_quick (v:plTerm) (t:plTerm) : int = occurs_walk v t 2_000
 
 (* bind an unbound plain var to a term that may contain variables;
    if it might occur in it (and the occurs_check flag cares) -> slow path *)
@@ -264,6 +259,29 @@ let unify_sync (alt:pl_alt) (a:plTerm) (b:plTerm) : Status.t =
 let unify_fresh (alt:pl_alt) (o:plTerm) (e:plTerm) (fresh:bool) : Status.t =
   alt.eng.e_sync_budget <- 10_000;
   usync alt (not fresh) o e
+
+(* a clause  p(..,V,..,V,..) :- atomic(V), !, ..  (or another type test that
+   only atomic terms pass) before anything is done: a and b, the arguments
+   for V.  ok: the test's result for a.
+   0: the clause fails (and nothing is bound);
+   1: it is committed to, V is unified;
+   2: not decided here (nothing done).
+   A compound a against an unbound b fails at the test, but the unification
+   before it needs its occurs check: if b may occur in a, the clause has to
+   be tried as it stands (an error, with occurs_check=error).
+   commit false: no cut after the test, so never 1. *)
+let[@inline] same_atomic (alt:pl_alt) (a:plTerm) (b:plTerm) ~(ok:bool) ~(fresh:bool) ~(commit:bool) : int =
+  match a with
+  | #is_compound ->
+     (match pl_deref b with
+      | `V _ as v -> if fresh || oc_skip () || occurs_quick (v :> plTerm) a = 0 then 0 else 2
+      | _ -> 2)
+  | #is_atomic ->
+     (match pl_deref b with
+      | `V _ as v -> if not ok then 0 else if commit then (bind_plain alt v a; 1) else 2
+      | `AV _ | `Mut _ -> 2
+      | b -> if not ok then 0 else if not (plIdenticalTo a b) then 0 else if commit then 1 else 2)
+  | _ -> 2
 
 (* the head's [X,Y|_], X and Y known values, against the list c:
    0: X or Y does not fit -- mostly seen before anything is bound (the
@@ -3179,6 +3197,33 @@ let guard_form ((head, icode) : plTerm array * i_code) =
     | _ -> None in
   if distinct_vars then split [] icode else None
 
+(* the same for  p(..,V,..,V,..) :- T(V), !, Rest  with T a type test that
+   only atomic terms pass, all other head arguments distinct variables: see
+   Jit.same_atomic.  The positions of V, T, and Rest; None for Rest: there
+   is no cut after T, only the failure of T can be foreseen. *)
+let same_guard_form ((head, icode) : plTerm array * i_code) =
+  if not (Stdlib.Array.for_all is_var head) then None else
+  let ids = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
+  let pos v = Stdlib.List.filteri (fun _ (_,i) -> i = v) (Stdlib.List.mapi (fun j i -> (j,i)) ids) in
+  let test = function
+    | I_Call(sm, `Compound1(("atomic" | "atom" | "number" | "integer" | "float") as t, x))
+         when is_var x
+              && (match ModulePreds.find_opt sm.preds (t,1) with
+                  | Some(_,_,_,Built_in _) -> true | _ -> false) -> Some (t, vid x)
+    | _ -> None in
+  let first, rest = match icode with
+    | I_And(t, I_And(I_Cut, rest)) -> t, Some rest
+    | I_And(t, I_Cut)              -> t, Some I_True
+    | I_And(t, _)                  -> t, None
+    | t                            -> t, None in
+  match test first with
+  | None -> None
+  | Some (t, v) ->
+     match pos v with
+     | [(i,_); (j,_)] when Stdlib.List.length (Stdlib.List.sort_uniq compare ids) = Stdlib.List.length ids - 1 ->
+        Some (i, j, t, rest)
+     | _ -> None
+
 let guard_code g ~var tests : string option =
   let conds = Stdlib.List.map (function
       | I_Call(_, `Compound2(op,a,b)) ->
@@ -3245,37 +3290,70 @@ let gen_pred g (p:pred) =
     | `Atomic, `Atomic, _ | `Cons, `Cons, _ -> Printf.sprintf "%s %s" (call_k cname vk) alt
     | _ -> Printf.sprintf "%s %s ctx cc %s" cname params alt in
   (* inline committed body of a guard clause (head vars = the arguments) *)
-  let guarded (_, ((head, icode) as cl)) =
+  let committed ((head, icode) as cl) tests rest why =
+    let var i = Printf.sprintf "v%d" i in
+    let rec index i = function
+      | [] -> -1 | (_, cl') :: _ when cl' == cl -> i | _ :: r -> index (i+1) r in
+    g.cur_clause <- index 0 clauses;
+    g.order <- goal_order icode;
+    let gnote = decide g (`Atom "clause") (kind0 "guard") why in
+    let hv = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
+    g.direct <- plan_body g ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
+    let dvars = direct_vars g.direct in
+    let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
+                  (icode_vars [] rest) in
+    let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars rest in
+    let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
+    let (late, placed) = late_scopes ~cands:bvars rest in
+    g.scoped <- late @ scopes;
+    let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
+    let fresh_b = fresh_vars bvars in
+    let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
+    g.scoped <- [];
+    gnote ^ fresh_b ^ body_s in
+  (* names for the head variables (the first argument for one that is there twice) *)
+  let aliases head =
+    let seen = Stdlib.Hashtbl.create 8 in
+    Stdlib.String.concat "" (Stdlib.List.mapi (fun j a ->
+        if Stdlib.Hashtbl.mem seen (vid a) then ""
+        else (Stdlib.Hashtbl.replace seen (vid a) (); Printf.sprintf "let v%d = a%d in " (vid a) j))
+      (Stdlib.Array.to_list head)) in
+  (* the clause c, tried as `normal', with a guard before it where one is
+     possible; next: the code for the clauses after it.  alt ==
+     ctx.cut_parent here: no choicepoint pushed since entry *)
+  let with_guard (_, ((head, icode) as cl)) ~(next:string) (normal:string) : string =
+    if not !plFlag__jit_guards then normal else
     match guard_form cl with
-    | None -> None
     | Some (tests, rest) ->
-       let var i = Printf.sprintf "v%d" i in
-       match guard_code g ~var tests with
-       | None -> None
-       | Some _ when not !plFlag__jit_guards -> None
-       | Some cond ->
-          let rec index i = function
-            | [] -> -1 | (_, cl') :: _ when cl' == cl -> i | _ :: r -> index (i+1) r in
-          g.cur_clause <- index 0 clauses;
-          g.order <- goal_order icode;
-          let gnote = decide g (`Atom "clause") (kind0 "guard")
-                        "integer tests, then !: committed without a choicepoint" in
-          let alias = Stdlib.String.concat "" (Stdlib.List.mapi (fun j a -> Printf.sprintf "let v%d = a%d in " (vid a) j)
-                                                (Stdlib.Array.to_list head)) in
-          let hv = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
-          g.direct <- plan_body g ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
-          let dvars = direct_vars g.direct in
-          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
-                        (icode_vars [] rest) in
-          let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars rest in
-          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
-          let (late, placed) = late_scopes ~cands:bvars rest in
-          g.scoped <- late @ scopes;
-          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
-          let fresh_b = fresh_vars bvars in
-          let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
-          g.scoped <- [];
-          Some (alias, cond, gnote ^ fresh_b ^ body_s) in
+       (match guard_code g ~var:(Printf.sprintf "v%d") tests with
+        | None -> normal
+        | Some cond ->
+           Printf.sprintf "(%s(match %s with\n\
+                           \    | true -> %s\n\
+                           \    | false -> %s\n\
+                           \    | exception Jit.Not_int -> %s))"
+             (aliases head) cond
+             (committed cl tests rest "integer tests, then !: committed without a choicepoint")
+             next normal)
+    | None ->
+    match same_guard_form cl with
+    | None -> normal
+    | Some (i, j, t, rest) ->
+       let bits = head_fresh_bits head land ((1 lsl i) lor (1 lsl j)) in
+       let fresh = if i >= 20 || j >= 20 || bits = 0 then "false"
+                   else Printf.sprintf "(Jit.entry_mask ctx %s land %d <> 0)" (use_var g p.p_sm.name p.p_f n) bits in
+       let commit = match rest with
+         | None -> ""
+         | Some rest ->
+            Printf.sprintf "    | 1 -> %s%s\n" (aliases head)
+              (committed cl [(match icode with I_And(t,_) -> t | t -> t)] rest
+                 (Printf.sprintf "%s/1, then !: decided before the head is unified, without a choicepoint" t)) in
+       Printf.sprintf "(let a%d = pl_deref a%d in\n\
+                       \    match Jit.same_atomic alt a%d a%d ~ok:(pl_is_%s a%d) ~fresh:%s ~commit:%b with\n\
+                       %s\
+                       \    | 0 -> %s\n\
+                       \    | _ -> %s)"
+         i i i j t i fresh (rest <> None) commit next normal in
   (* A long candidate list becomes a function of the recursive group,
        and pN_tK i <extra> a0 .. (ctx) cc alt =
          let alt = if i < L-1 then plPushAlt (fun alt -> pN_tK (i+1) ...) alt else alt in
@@ -3303,6 +3381,24 @@ let gen_pred g (p:pred) =
     fun cands -> Printf.sprintf "%s %s 0 %s ctx cc alt" name cands args in
   let iota l = add_const g "int array" (Printf.sprintf "Jit.iota %d" l) in
   let guard_eligible (_, cl) = !plFlag__jit_guards && guard_form cl <> None in
+  (* the code for the clauses after a guard clause is needed twice (guard
+     failed, guard not decided): a long one becomes a function of the
+     recursive group, else k guard clauses would mean 2^k copies *)
+  let nexts = Stdlib.Hashtbl.create 8 in
+  let once ?(known=`None) (_, cl) (code:string) : string =
+    if Stdlib.String.length code <= 200 || not !plFlag__jit_guards
+       || (guard_form cl = None && same_guard_form cl = None) then code
+    else begin
+      let args = (match known with `Var -> "v " | `Cons -> "ah at " | _ -> "") ^ params in
+      let name = match Stdlib.Hashtbl.find_opt nexts (args, code) with
+        | Some name -> name
+        | None ->
+           let name = Printf.sprintf "%s_g%d" p.p_fn (Stdlib.Hashtbl.length nexts) in
+           Stdlib.Hashtbl.replace nexts (args, code) name;
+           loops := Printf.sprintf "and %s %s (ctx:pl_context) cc alt =\n  %s\n" name args code :: !loops;
+           name in
+      Printf.sprintf "%s %s ctx cc alt" name args
+    end in
   (* try the candidate clauses in order, one choicepoint per remaining clause *)
   let rec try_ ?(known=`None) cs =
     if Stdlib.List.length cs >= loop_min && not (Stdlib.List.exists guard_eligible cs) then
@@ -3312,16 +3408,9 @@ let gen_pred g (p:pred) =
     | []      -> "plFail alt"
     | [c]     -> call_clause ~known c "alt"
     | c :: cs ->
-       let normal = call_clause ~known c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" (try_ ~known cs)) in
-       (match guarded c with
-        | None -> normal
-        | Some (alias, cond, committed) ->
-           (* alt == ctx.cut_parent here: no choicepoint pushed since entry *)
-           Printf.sprintf "(%s(match %s with\n\
-                           \    | true -> %s\n\
-                           \    | false -> %s\n\
-                           \    | exception Jit.Not_int -> %s))"
-             alias cond committed (try_ ~known cs) normal) in
+       let next = once ~known c (try_ ~known cs) in
+       call_clause ~known c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" next)
+       |> with_guard c ~next in
   let cls = Stdlib.List.map (fun (((_,_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in
   (* the keys of the arguments after the first, per clause: Jit.clause_index *)
@@ -3481,15 +3570,9 @@ let gen_pred g (p:pred) =
     let rec go = function
       | [] -> rest
       | c :: cs ->
-         let normal = call_clause c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" (go cs)) in
-         (match guarded c with
-          | None -> normal
-          | Some (alias, cond, committed) ->
-             Printf.sprintf "(%s(match %s with\n\
-                             \    | true -> %s\n\
-                             \    | false -> %s\n\
-                             \    | exception Jit.Not_int -> %s))"
-               alias cond committed (go cs) normal) in
+         let next = once c (go cs) in
+         call_clause c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" next)
+         |> with_guard c ~next in
     go cs in
   let seg_why = ref "" in
   let dispatch =
@@ -3534,7 +3617,7 @@ let gen_pred g (p:pred) =
                 header p.p_fn params slow_all entry_note dispatch in
   let loops_code = match !loops with
     | [] -> ""
-    | ls -> "(* long candidate lists: one choicepoint closure of constant size per clause *)\n"
+    | ls -> "(* long candidate lists: one choicepoint closure of constant size per clause; _gN: the clauses after a guard clause *)\n"
             ^ Stdlib.String.concat "" (Stdlib.List.rev ls) in
   entry ^ loops_code ^ Stdlib.String.concat "" (Stdlib.List.mapi (fun j ((_,code,_,_),_) ->
               Printf.sprintf "\n(* clause %d:  %s *)\n%s" j (Stdlib.List.nth comments j) code) clauses)

@@ -1084,7 +1084,7 @@ let plFlag__jit_return       = ref true  (* an output that is a first occurrence
 let plFlag__jit_positional   = ref true  (* semidet/det calls without argument array *)
 let plFlag__jit_inline_tests = ref true  (* type tests and ==, @<, ... inline *)
 let plFlag__jit_sync_ite     = ref true  (* (C -> T ; E), \+ C with a semidet C: no choicepoint *)
-let plFlag__jit_guards       = ref true  (* guard clauses (integer tests, !) without choicepoint *)
+let plFlag__jit_guards       = ref true  (* guard clauses (integer tests or a type test, !) without choicepoint *)
 let plFlag__jit_indexing     = ref true  (* first-argument indexing *)
 let plFlag__jit_comments     = ref true  (* each decision as a comment in the generated code *)
 let plFlag__jit_align_labels = ref false (* keep ocamlopt's .align 4 before branch targets *)
@@ -1841,8 +1841,16 @@ let pl_callable f = function [|       |] -> pl_callable0 f
 let pl_Cons_w_freshVars (eng:pl_engine) = `Cons(plFreshVar eng, plFreshVar eng)   [@@inline]
 
 let pl_compound1_w_freshVars (eng:pl_engine)   f = pl_compound1 f (plFreshVar eng)                    [@@inline]
-let pl_compound2_w_freshVars (eng:pl_engine)   f = pl_compound2 f (plFreshVar eng) (plFreshVar eng)    [@@inline]
-let pl_compoundN_w_freshVars (eng:pl_engine) n f = pl_compoundN f (Array.init ~f:(fun _ -> plFreshVar eng) n)       [@@inline]
+let pl_compound2_w_freshVars (eng:pl_engine)   f =       (* the first argument is the older variable *)
+  let x = plFreshVar eng in let y = plFreshVar eng in pl_compound2 f x y    [@@inline]
+let pl_compoundN_w_freshVars (eng:pl_engine) n f =
+  let id = eng.e_next_var_id in
+  eng.e_next_var_id <- id + n;
+  let v k = plFreeVarWithID (id + k) [@@inline] in
+  pl_compoundN f (match n with                (* the usual ones without a C call *)
+                  | 3 -> [| v 0; v 1; v 2 |]
+                  | 4 -> [| v 0; v 1; v 2; v 3 |]
+                  | n -> Array.init ~f:(fun k -> plFreeVarWithID (id + k)) n)
 
 let pl_callable_w_freshVars (eng:pl_engine) f = function 0 -> f |> plAtom
                                        | 1 -> f |> pl_compound1_w_freshVars eng
@@ -6322,27 +6330,15 @@ let plWriteTermToStream ~me ~flags ?(var_name_assoc = []) ~s_or_a x (* 8.14.2 *)
 
 (* SEC PL_UNIFY STARTS *)
 (* TBD indicate that `e` must be a VARIABLE:  ==> push type constraint to callees!  *)
-(* Occurs check, fast path: a walk without marking and without allocation
-   (top-level functions, the node budget as a parameter, preallocated
-   exceptions).  Marking is needed only for shared (DAG) subterms, which a
-   plain walk could visit very often: after `occ_budget' nodes the marking
-   walk takes over. *)
-exception Occ_found
-exception Occ_budget
+(* Occurs check, fast path: a walk without marking and without allocation, in
+   C (caml_lowlevel_aux_funs.c): does the unbound variable e occur in t?
+   0: no, 1: yes, 2: more nodes than the given budget.  Marking is needed only
+   for shared (DAG) subterms, which a plain walk could visit very often: then
+   the marking walk takes over. *)
+external mi__occurs_init : unit -> unit = "mi__occurs_init" [@@noalloc]
+external occurs_walk : plTerm -> plTerm -> (int[@untagged]) -> (int[@untagged]) = "mi__occurs_byte" "mi__occurs" [@@noalloc]
+let () = mi__occurs_init ()
 let occ_budget = 10_000
-let rec occ_walk (e:plTerm) (t:plTerm) (b:int) : int =
-  if b <= 0 then raise_notrace Occ_budget;
-  let t = pl_deref t in
-  if t == e then raise_notrace Occ_found;
-  match t with
-  | `Compound1(_,x)                        -> occ_walk e x (b-1)
-  | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> occ_walk e y (occ_walk e x (b-1))
-  | `List(x,xs)                             -> occ_walk_list e xs (occ_walk e x (b-1))
-  | `CompoundN(_,xs)                        -> occ_walk_arr e xs 0 (b-1)
-  | _                                       -> b - 1
-and occ_walk_list e l b = match l with [] -> b | x :: r -> occ_walk_list e r (occ_walk e x b)
-and occ_walk_arr e xs i b =
-  if i >= Array.length xs then b else occ_walk_arr e xs (i+1) (occ_walk e (Array.unsafe_get xs i) b)
 
 let pl_varterm_not_occurs_in =
   let check_deeper (e:plTerm) (x:plTerm) : bool =
@@ -6368,10 +6364,10 @@ let pl_varterm_not_occurs_in =
                                                     | #is_mutable_var -> true
                                                     | #is_Chars       -> true
                                                     | x               ->
-                                                       (match occ_walk e x occ_budget with
-                                                        | _ -> true
-                                                        | exception Occ_found  -> false
-                                                        | exception Occ_budget -> check_deeper e x);;
+                                                       (match occurs_walk e x occ_budget with
+                                                        | 0 -> true
+                                                        | 1 -> false
+                                                        | _ -> check_deeper e x);;
 
 (***)
 
@@ -9342,7 +9338,7 @@ SemidetPred_2(succ,x,s)
       | #is_var as v -> pl_unify (v :> plTerm) (plIntTerm_of_z (Z.succ z)) ctx alt);;
 
 (*  arg/3  __________________________________________________  8.5.2  *)
-let aux__arg_3 ~me index cmpnd : plTerm =
+let aux__arg_3_any ~me index cmpnd : plTerm =
   let z = pl_get_Z ~me index in
   (* direct cmp.s with 0/1/2 are ok: they're nvr ptrs! *)
   let i = unsafe__int_of_z z in
@@ -9362,6 +9358,19 @@ let aux__arg_3 ~me index cmpnd : plTerm =
    | _ when Z.sign z > 0 -> plTerm_NULL
    | _ -> plThrow__error__domain_error__not_less_than_zero ~me index
   )
+
+(* the usual case first: a small positive index, one match on the compound *)
+let aux__arg_3 ~me index cmpnd : plTerm =
+  match pl_deref index with
+  | `Int z when Obj.is_int (Obj.repr z) && unsafe__int_of_z z > 0 ->
+     let i = unsafe__int_of_z z in
+     (match pl_deref cmpnd with
+      | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) ->
+         if i = 1 then x else if i = 2 then y else plTerm_NULL
+      | `CompoundN(_,xs) -> if i <= Array.length xs then Array.unsafe_get xs (i-1) else plTerm_NULL
+      | `Compound1(_,x)  -> if i = 1 then x else plTerm_NULL
+      | t                -> aux__arg_3_any ~me index t)
+  | _ -> aux__arg_3_any ~me index cmpnd
 
 SemidetPred_3(arg,index,cmpnd,subterm)
   let x = aux__arg_3 ~me index cmpnd in

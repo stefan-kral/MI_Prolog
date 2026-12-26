@@ -56,6 +56,92 @@ CAMLprim value mi__pairPlTermAnyArray_unmark(value v_arr, value v_len) {
 
 
 //////////////////////////////////////////////////////////////////////////////
+// occurs check: does the unbound variable e occur in term t?  0: no, 1: yes,
+// 2: don't know, more than b compound terms, arguments of CompoundN and list
+// elements (or too many levels) seen: a big or cyclic term, or one with much
+// sharing.  The caller then decides with a walk that
+// marks what it has seen.  No allocation, no recursion, nothing is changed.
+// The blocks are those of type plTerm (MI_Pl.mlp): a polymorphic variant
+// [tag; argument], with a tuple as the argument of the compound ones.
+//////////////////////////////////////////////////////////////////////////////
+
+static value t_V, t_Atom, t_Int, t_AV, t_Cons, t_Pair, t_Compound1, t_Compound2, t_CompoundN, t_List;
+
+CAMLprim value mi__occurs_init(value unit) {
+  (void) unit;
+  t_V         = caml_hash_variant("V");
+  t_Atom      = caml_hash_variant("Atom");
+  t_Int       = caml_hash_variant("Int");
+  t_AV        = caml_hash_variant("AV");
+  t_Cons      = caml_hash_variant("Cons");
+  t_Pair      = caml_hash_variant("Pair");
+  t_Compound1 = caml_hash_variant("Compound1");
+  t_Compound2 = caml_hash_variant("Compound2");
+  t_CompoundN = caml_hash_variant("CompoundN");
+  t_List      = caml_hash_variant("List");
+  return Val_unit;
+}
+
+#define FLD(x,i) (((const value *)(x))[i])
+#define OCC_LEVELS 512
+
+intnat mi__occurs(value e, value t, intnat b) {
+  // what is left to do: n terms at p; n < 0: those of the OCaml list p
+  struct { const value *p; long n; } todo[OCC_LEVELS];
+  int sp = 0;
+  const value *p = NULL, *q;
+  long n = 0, m;
+  value x = t, y, tag;
+
+  for (;;) {
+    if (Is_long(x)) goto next;
+    if (x == e) return 1;
+    tag = FLD(x,0);
+    if (tag == t_V) {                             // `V id, or bound: `V term
+      y = FLD(x,1);
+      if (Is_long(y)) goto next;
+      x = y; continue;
+    }
+    if (tag == t_Atom || tag == t_Int) goto next; // the common atomic ones first
+    y = FLD(x,1);
+    if      (tag == t_Compound2)                { q = &FLD(y,1); m = 2; }
+    else if (tag == t_Cons || tag == t_Pair)    { q = &FLD(y,0); m = 2; }
+    else if (tag == t_CompoundN)                { y = FLD(y,1); q = &FLD(y,0); m = Wosize_val(y); if (m > 8) b -= m; }
+    else if (tag == t_Compound1)                { q = &FLD(y,1); m = 1; }
+    else if (tag == t_List)                     { q = (const value *)y; m = -1; }   // x::xs
+    else if (tag == t_AV) {                       // the record's first field: its value, if bound
+      y = FLD(y,0);
+      if (Is_long(y)) goto next;
+      x = y; continue;
+    }
+    else goto next;                               // atomic
+    if (--b < 0) return 2;
+    if (n != 0) {
+      if (sp == OCC_LEVELS) return 2;
+      todo[sp].p = p; todo[sp].n = n; sp++;
+    }
+    p = q; n = m;
+  next:
+    while (n == 0) {
+      if (sp == 0) return 0;
+      sp--; p = todo[sp].p; n = todo[sp].n;
+    }
+    if (n > 0) { x = *p++; n--; }
+    else {
+      x = p[0];
+      p = (const value *)p[1];
+      if (Is_long((value)p)) n = 0;
+      b--;
+    }
+  }
+}
+
+CAMLprim value mi__occurs_byte(value e, value t, value b) {
+  return Val_long(mi__occurs(e, t, Long_val(b)));
+}
+
+
+//////////////////////////////////////////////////////////////////////////////
 // substring search
 //////////////////////////////////////////////////////////////////////////////
 

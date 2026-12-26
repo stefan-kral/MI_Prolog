@@ -24,7 +24,7 @@ all:	clean MI_Pl.opt
 #$	cp -vr library /tmp/MI_Prolog/runtime/$(COMPILATION_DATE)/
 
 caml_lowlevel_aux_funs.o: caml_lowlevel_aux_funs.c
-	gcc -O -c caml_lowlevel_aux_funs.c -I `ocamlc -where` -march=native
+	gcc -O2 -c caml_lowlevel_aux_funs.c -I `ocamlc -where` -march=native
 
 MI_Pl.pretty.ml: MI_Pl.ml
 	ocamlformat --enable-outside-detected-project MI_Pl.ml > MI_Pl.pretty.ml
