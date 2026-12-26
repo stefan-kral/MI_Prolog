@@ -25,7 +25,7 @@ module Lib__ints : sig
 
   (***)
 
-  let hack_unsafe_incr z = incr (Obj.magic (((Obj.magic z : int) + 4 (* 4 = 64-bit advance !!  *))) : int ref);;
+  let hack_unsafe_incr z = incr (Obj.magic (((Obj.magic z : int) + 4 (* 4 = 64-bit advance!! *))) : int ref);;
 
   let aux__in01X ~me x cc alt =
     match pl_deref_integer ~me x with
@@ -45,25 +45,6 @@ module Lib__ints : sig
   NondetPred_1(in01X,x)     alt |> aux__in01X  ~me x  cc;;
   NondetPred_1(in01Xs,xs)   alt |> aux__in01Xs ~me xs cc;;
 
-(*
-STH FASTER THAN IN01XS??
-
-  let rec aux__in01Ys__prep ~me xs =
-    let list = getList_of_plList ~me xs in
-    let dereffed = List.map ~f:pl_deref list in
-    let uniq = List.map ~f:(fun `V _ as v -> v | _ -> failwith "aux__in01Ys__prep") dereffed in
-    (* 2DO ensure all vars are unique plain-vars *)
-    let () = List.iter ~f:( v -> pl_entrail_and_overwrite_PlainVar_with_int (THE_ENGINE) v 0;
-
-    match pl_get_nonvar ~me x with
-    | #is_Nil       -> []
-    | #is_CONS as c -> let (hd,tl) = args_of_CONS c in
-                       alt |> aux__in01X ~me hd (fun alt ->
-                                  alt |> aux__in01Xs ~me tl cc)
-    | _____________ -> alt |> plFail;;
-
- *)
-
   (***)
 
   SemidetPred_1(is_byte,x)
@@ -80,35 +61,38 @@ STH FASTER THAN IN01XS??
                            | _______ -> true;;
 
   SemidetPred_1(eq_minus_one,x)
-(*    match x with `Int z -> z == (Z.of_int (-1))
-               | ______ -> *)
-                  match pl_deref x with
-                  | `Int z  -> z_eq_mone z (* z == (Z.of_int (-1)) *)
-                  | _______ -> true;;
+    match pl_deref x with
+    | `Int z  -> z_eq_mone z (* z == (Z.of_int (-1)) *)
+    | _______ -> true;;
 
   SemidetPred_1(is_power_of_two,n)
     match n with
-    | `Int z when z_fits_int z -> let  i = unsafe__int_of_z z in i land (i-1) = 0
-    | ________________________ -> let  z = pl_get_Z ~me n in (* deref + type check *)
-                                  if   z_fits_int z
-                                  then let i = unsafe__int_of_z z in i land (i-1) = 0
-                                  else Z.popcount z = 1;;
+    | `Int z when z_fits_int z -> let  i = unsafe__int_of_z z in
+                                  i land (i-1) = 0
+    | ______ ->
+       let  z = pl_get_Z ~me n in (* deref + type check *)
+       if   z_fits_int z
+       then let i = unsafe__int_of_z z in i land (i-1) = 0
+       else Z.popcount z = 1;;
 
   SemidetPred_2(n0_bits,z,bits)
-    let ps,z = (ref [], z |> pl_get_UInt ~me) in
-    begin if z_fits_int z then let i = z |> unsafe__int_of_z |> ref in
-                               Int.(while !i != 0 do
-                                      let p = pred Z.(!i |> of_int |> numbits) in
-                                      ps := (plIntTerm p) :: !ps;
-                                      i  := logxor !i (1 lsl p)
-                                    done)
-          else let z = ref z in Z.(while not (z_eq_0 !z) do
-                                     let p = !z |> numbits |> Int.pred in
-                                     ps := (plIntTerm p) :: !ps;
-                                     z  := logxor !z (one lsl p)
-                                   done)
-    end;
-    pl_bind_var_to_varfreeNU (pl_get_var ~me bits) (plList_of_list !ps) ctx alt;;
+    let ps = ref []
+    and z  = z |> pl_get_UInt ~me in
+    let () = if   z_fits_int z
+             then let i = z |> unsafe__int_of_z |> ref in
+                  Int.(while !i != 0 do
+                         let p = pred Z.(!i |> of_int |> numbits) in
+                         ps := (plIntTerm p) :: !ps;
+                         i  := logxor !i (1 lsl p)
+                       done)
+             else let z = ref z in
+                  Z.(while not (z_eq_0 !z) do
+                       let p = !z |> numbits |> Int.pred in
+                       ps := (plIntTerm p) :: !ps;
+                       z  := logxor !z (one lsl p)
+                     done) in
+    let v = pl_get_var ~me bits in
+    pl_bind_var_to_varfreeNU v (plList_of_list !ps) ctx alt;;
 
   NondetPred_2(n0_bit,z,bit)
     let bit = bit |> pl_get_var  ~me in

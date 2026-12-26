@@ -719,10 +719,8 @@ let run_handling_cut cc (alt:pl_alt) =
   | () -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft
   | exception e -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft; raise e
 
-
 let dummy__compile_1 _ _ _ _ = failwith "dummy__compile_1";;
 let plRef__compile_1 = ref dummy__compile_1;;
-
 
 let [@inline always] block_ununsafe_set : 'a -> int -> 'b -> unit =
   fun arr i el -> Obj.(Array.unsafe_set (magic arr : int array) i (magic el : int))
@@ -817,44 +815,22 @@ type is_simple = is_atomic_var
 #undef P
 
 #define IS_P(x)          i land CONCAT(pl_pp__,x) <> 0
-  let valid__pl_pp_bits (i:int) = not ((IS_P(static    ) && IS_P(dynamic  )) ||
-                                       (IS_P(public    ) && IS_P(private  )) ||
-                                       (IS_P(singlefile) && IS_P(multifile)))
+  let valid__pl_pp_bits (i:int) =
+    not ((   IS_P(static    ) && IS_P(dynamic  ))
+         || (IS_P(public    ) && IS_P(private  ))
+         || (IS_P(singlefile) && IS_P(multifile)));;
 #undef IS_P
 
-(*
-   prolog predicate properties are stored in two tiers:
-
+(* prolog predicate properties are stored in two tiers:
      * atomic properties (arity = 0) are all put into a single integer
      * compound properties (arity > 0) are put into a list of `plTerm`s
  *)
 
-(***)
-
-(*
-predicate_properties:
-
-	binary flags in ONE integer
-	        visible?
-		hidden?
-		public:  code can be inspected using `clause/2`
-		dynamic: additional clauses can be added using `assert`
-		volatile ?
-                multifile
-		built_in | interpreted | compiled | jitted
-		jittable
-		exported: can be imported from other modules
-		imported_from: Some x or None
-
-	source-module (where it is, or where it was imported from)
-		always present (the module where the pred was defined)
-*)
-
-type ternary_choice = Yes | No | Maybe
+type ternary_choice = Yes | No | Maybe;;
 
 (***)
 
-let plNIL = `Nil ()
+let plNIL = `Nil ();;
 
 let mk_chrs_raw ~str ~ofs ~len = if   len < 1
                                  then plNIL
@@ -877,15 +853,19 @@ let [@inline always] plAtom = function "[]" -> plNIL | s -> `Atom s;;
 
 let plAtom__end_of_file = `Atom "end_of_file";;
 
-let [@inline always] plBoolAtom = function true -> `Atom "true" | false -> `Atom "false";;
+let [@inline always] plBoolAtom = function
+  | true -> `Atom "true"
+  | false -> `Atom "false";;
 
 let pl_pp__mask_to_atoms (i:int) =
   let xs = [] in
-  #define P(x) let xs = if i land CONCAT(pl_pp__,x) = 0 then xs else (`Atom STRINGIFY(x)) :: xs in
-    P(block) P(built_in) P(compiled) P(discontiguous) P(dynamic) P(exported) P(imported)
-    P(indexed) P(interpreted) P(multifile) P(private) P(public) P(singlefile) P(static)
+  #define P(x) let xs = if i land CONCAT(pl_pp__,x) = 0 then xs        \
+                        else (`Atom STRINGIFY(x)) :: xs in
+    P(block) P(built_in) P(compiled) P(discontiguous) P(dynamic)
+    P(exported) P(imported) P(indexed) P(interpreted) P(multifile)
+    P(private) P(public) P(singlefile) P(static)
   #undef P
-  xs
+  xs;;
 
 (***)
 
@@ -1228,7 +1208,9 @@ let [@inline always] unsafe__plInt_of_z z = unsafe__plInt (unsafe__int_of_z z)
 
 let unsafe__plIntTerm i = ((unsafe__plInt i):>plTerm);;
 
-let [@inline always] plInt i = if i land -256 = 0 then unsafe__plInt i else `Int (Z.of_int i)
+let [@inline always] plInt i = if   i land -256 = 0
+                               then unsafe__plInt i
+                               else `Int (Z.of_int i);;
 
 let plIntTerm x = ((plInt x):>plTerm);;
 
@@ -1267,23 +1249,22 @@ let [@inline always] rec pl_deref : plTerm -> plTerm = function
   | `AV   a as x -> if obj_is_int a.a_ptr then x else pl_deref a.a_ptr;;
 
 let [@inline always] get_var_id (x:is_var) : int =
-  match x with (* !!! *)
-  | `AV a -> if obj_is_int a.a_ptr then unsafe__int_of_obj a.a_ptr
-             else invalid_arg "get_var_id (AttVar)"
-  | `V  v -> if obj_is_int v then unsafe__int_of_obj v
-             else invalid_arg "get_var_id (PlainVar)";;
-
+  match x with
+  | `AV a when obj_is_int a.a_ptr -> unsafe__int_of_obj a.a_ptr
+  | `V  v when obj_is_int v       -> unsafe__int_of_obj v
+  | _____________________________ -> invalid_arg "get_var_id";;
 
 let plTerm_get_mark  (x:plTerm) = (block_unsafe_get x 0) lsr 30;;
 let plTerm_is_marked (x:plTerm) = plTerm_get_mark x <> 0;;
 
 let plTerm_mark (t:plTerm) (i:int) =
-  if i lsr 32 = 0 then let x = block_unsafe_get t 0 in              (* check for overflow *)
-                       block_ununsafe_set t 0 (x lor (i lsl 30))
-  else invalid_arg "plTerm_mark"                      [@@inline];;
+  if i lsr 32 <> 0 then invalid_arg "plTerm_mark";
+  let x = block_unsafe_get t 0 in         (* TODO: check for overflow *)
+  block_ununsafe_set t 0 (x lor (i lsl 30))                 [@@inline];;
 
 let plTerm_unmark (t:plTerm) =
-  block_ununsafe_set t 0 ((block_unsafe_get t 0) land (1 lsl 30 - 1)) [@@inline];;
+  let x = block_unsafe_get t 0 in
+  block_ununsafe_set t 0 (x land (1 lsl 30 - 1)) [@@inline];;
 
 let plTerm_set_mark (t:plTerm) (i:int) =
   let v = block_unsafe_get t 0  in
@@ -1322,19 +1303,14 @@ let eval_and_finally_unmark_pairPlTermAnyArray f x marked map =
 (***)
 
 let [@inline always] rec pl_deref_maybe_marked x =
-  match x with
-  | x when plTerm_is_marked x -> x
-  | #no_var                   -> x
-  | `AV a                     -> let link = a.a_ptr in
-                                 if   obj_is_int link
-                                 then x
-                                 else pl_deref_maybe_marked link
-  | `V link                   -> if   obj_is_int link
-                                 then x
-                                 else pl_deref_maybe_marked link;;
-
-(***)
-
+  if plTerm_is_marked x then x
+  else match x with
+       | #no_var -> x
+       | `AV a   -> let ptr = a.a_ptr in
+                    if obj_is_int ptr then x
+                    else pl_deref_maybe_marked ptr
+       | `V ptr  -> if obj_is_int ptr then x
+                    else pl_deref_maybe_marked ptr;;
 
 (***)
 
@@ -1390,7 +1366,6 @@ let plResetGlobalState () =
   (THE_ENGINE).e_infer_deadline    <- max_int;
   (THE_ENGINE).e_depth_frame       <- None;
   SET_DID_IO_FLAG(false);
-  (*  set__itimer_VIRTUAL__noerr 0.0; *)
   CLR_MI_FLAG(out_of_time__active);
   (THE_ENGINE).e_only_trail_lt  <- 0;
   (THE_ENGINE).e_last_attvar    <- None;
@@ -1433,18 +1408,18 @@ let [@inline always] var_reset eng (v : 'a) (id : int) =
    path, without the call.  Otherwise (an old entry, TNil, no young bounds
    known): caml_modify.  6: the position of e_tr_top in pl_engine (checked
    in tr_top_field_ok). *)
-let tr_top_field = 6
+let tr_top_field = 6;;
 let [@inline always] set_tr_top (eng:pl_engine) (t:pl_trail) =
   if   is_young eng (Obj.repr eng.e_tr_top)
   then block_ununsafe_set eng tr_top_field t
-  else eng.e_tr_top <- t
+  else eng.e_tr_top <- t;;
 let tr_top_field_ok (eng:pl_engine) =
   let saved = eng.e_tr_top in
   let probe = TFun((fun () -> ()), TNil) in
   eng.e_tr_top <- probe;
   let ok = Obj.field (Obj.repr eng) tr_top_field == Obj.repr probe in
   eng.e_tr_top <- saved;
-  ok
+  ok;;
 
 (* undo the entries newer than target, newest first; entries a closure
    might push while undoing are dropped *)
@@ -1480,9 +1455,10 @@ let [@inline always] backtrack_to (eng:pl_engine) target =
   #define INCR_N_UPDATE_MUTABLE_TRAILCHECKS   incr n_update_mutable_trailchecks
   #define INCR_N_UPDATE_MUTABLE_TRAILED_AFTER_CHECK  incr n_update_mutable_trailed_after_check
 
-  #define X(x) let CONCAT(n_,x) = ref 0
-    X(backtracks) X(choicepoints) X(occurs_checks) X(trailchecks) X(trailed_after_check)
-    X(trailed) X(update_mutable_trailchecks) X(update_mutable_trailed_after_check)
+  #define X(x) let CONCAT(n_,x) = ref 0;;
+    X(backtracks) X(choicepoints) X(occurs_checks) X(trailchecks)
+    X(trailed_after_check) X(trailed) X(update_mutable_trailchecks)
+    X(update_mutable_trailed_after_check)
   #undef X
 #else
   #define INCR_N_BACKTRACKS           ()
@@ -1528,7 +1504,7 @@ let attvar_backtrack (eng:pl_engine) (nv:int) =
     | x -> x in
   match eng.e_last_attvar with
   | Some (`AV a) when a.a_born >= nv -> eng.e_last_attvar <- pop a.a_prev
-  | _ -> ()
+  | _ -> ();;
 
 let attvar_prune (eng:pl_engine) =
   let lt = eng.e_only_trail_lt in
@@ -1548,13 +1524,13 @@ let attvar_prune (eng:pl_engine) =
   let head = skip eng.e_last_attvar in
   if head != eng.e_last_attvar then eng.e_last_attvar <- head;
   (match head with Some (`AV h as v) when h.a_born >= lt -> walk v | _ -> ());
-  eng.e_attvar_prune_at <- eng.e_attvar_n + max 256 (2 * !kept)
+  eng.e_attvar_prune_at <- eng.e_attvar_n + max 256 (2 * !kept);;
 
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
-  backtrack_to alt.eng       alt.top_of_trail;
+  backtrack_to alt.eng alt.top_of_trail;
   (match alt.eng.e_last_attvar with None -> () | Some _ -> attvar_backtrack alt.eng alt.next_var_id);
-  alt.eng.e_only_trail_lt   <- alt.alt.next_var_id;;
+  alt.eng.e_only_trail_lt <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
   if alt.eng.e_limits_active then !limits_redo_hook alt.eng;
@@ -1566,7 +1542,7 @@ let [@inline always] plFail alt =
 (* the flag max_arity: 255 (as SICStus, Scryer, PrologEx; Neumerkel's
    tests).  Checked where user code builds compound terms: functor/3, =../2,
    call/N, the reader *)
-let pl_max_arity = 255
+let pl_max_arity = 255;;
 
 (* The module registry lives in `Modules' below (defined after all_builtins);
    the `pl_module' TYPE stays top-level. *)
@@ -1601,14 +1577,14 @@ let my_string_of_float (f:float) =
               blit_string ~src:str  ~src_pos:0   ~dst ~dst_pos:0       ~len:pos;
               blit_string ~src:".0" ~src_pos:0   ~dst ~dst_pos:pos     ~len:2;
               blit_string ~src:str  ~src_pos:pos ~dst ~dst_pos:(pos+2) ~len:(len-pos);
-              dst |> to_string)
+              dst |> to_string);;
 
 (***)
 
 (* ALLOC VARIABLES STARTS *)
-let plFreeVarWithID id : plTerm = `V (Obj.magic id : plTerm)
+let plFreeVarWithID id : plTerm = `V (Obj.magic id : plTerm);;
 
-let plFreshVar  (eng:pl_engine) = plFreeVarWithID ((let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i)) [@@inline]
+let plFreshVar  (eng:pl_engine) = plFreeVarWithID ((let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i)) [@@inline];;
 
 let plFreshAttVar ~id blocked ~time ~atts alt =
   let eng = alt.eng in
@@ -1625,10 +1601,10 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
   eng.e_last_attvar <- Some a;
   eng.e_attvar_n <- eng.e_attvar_n + 1;
   if eng.e_attvar_n >= eng.e_attvar_prune_at then attvar_prune eng;
-  a
+  a;;
 
 
-let profiling : int ref StringHashtbl.t = StringHashtbl.create 11
+let profiling : int ref StringHashtbl.t = StringHashtbl.create 11;;
 
 (* off: the counts were collected on every call (a sprintf, a hash, a
    lookup -- up to half of the interpreter's work in chat80, deriv,
@@ -1803,46 +1779,50 @@ let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
 
 (* SEC term construction *)
 
-let pl_Cons x y = `Cons((x:>plTerm),(y:>plTerm))            [@@inline]
-let pl_Pair x y = `Pair((x:>plTerm),(y:>plTerm))            [@@inline]
+let pl_Cons x y = `Cons((x:>plTerm),(y:>plTerm)) [@@inline];;
+let pl_Pair x y = `Pair((x:>plTerm),(y:>plTerm)) [@@inline];;
 
-#define X(s,f) let CONCAT(pl_,s) x y : plTerm = `Compound2(f,(x:>plTerm),(y:>plTerm))  [@@inline]
-  X(Colon,":") X(Comma,",") X(Equal,"=") X(IfThen,"->") X(Rule,":-") X(Semicolon,";") X(Slash,"/")
+#define X(s,f) let CONCAT(pl_,s) x y : plTerm =                    \
+                 `Compound2(f,(x:>plTerm),(y:>plTerm))  [@@inline];;
+  X(Colon,":") X(Comma,",") X(Equal,"=") X(IfThen,"->") X(Rule,":-")
+  X(Semicolon,";") X(Slash,"/")
 #undef X
 
 let pl_maybe_Comma x y = match x with
   | `Atom "true" -> y
   | ____________ -> pl_Comma x y   [@@inline];;
 
-let pl_compound1 f x   = `Compound1(f, (x:>plTerm))                [@@inline]
-let pl_Compound2 f x y = `Compound2(f, (x:>plTerm), (y:>plTerm))   [@@inline]
+let pl_compound1 f x   = `Compound1(f, (x:>plTerm))                [@@inline];;
+let pl_Compound2 f x y = `Compound2(f, (x:>plTerm), (y:>plTerm))   [@@inline];;
 let pl_compound2 f x y = f |> function "-" -> pl_Pair        x y
                                      | "." -> pl_Cons        x y
-                                     | ___ -> pl_Compound2 f x y    [@@inline]
-let pl_Compound3 f x y z = `CompoundN(f,[|(x:>plTerm);(y:>plTerm);(z:>plTerm)|]) [@@inline]
-let pl_compound3 f x y z = `CompoundN(f,[|(x:>plTerm);(y:>plTerm);(z:>plTerm)|]) [@@inline]
-let pl_compoundN f xs    = `CompoundN(f,xs)  [@@inline]
+                                     | ___ -> pl_Compound2 f x y    [@@inline];;
+let pl_Compound3 f x y z = `CompoundN(f,[|(x:>plTerm);(y:>plTerm);(z:>plTerm)|]) [@@inline];;
+let pl_compound3 f x y z = `CompoundN(f,[|(x:>plTerm);(y:>plTerm);(z:>plTerm)|]) [@@inline];;
+let pl_compoundN f xs    = `CompoundN(f,xs)  [@@inline];;
 
-let pl_callable0 f          = plAtom       f
-let pl_callable1 f x1       = pl_compound1 f x1
-let pl_callable2 f x1 x2    = pl_compound2 f x1 x2
-let pl_callable3 f x1 x2 x3 = pl_compound3 f x1 x2 x3
-let pl_callableN f xs       = pl_compoundN f xs
+let pl_callable0 f          = plAtom       f;;
+let pl_callable1 f x1       = pl_compound1 f x1;;
+let pl_callable2 f x1 x2    = pl_compound2 f x1 x2;;
+let pl_callable3 f x1 x2 x3 = pl_compound3 f x1 x2 x3;;
+let pl_callableN f xs       = pl_compoundN f xs;;
 
-let plFreshCons (eng:pl_engine) = `Cons(plFreshVar eng,plFreshVar eng)   [@@inline]
+let plFreshCons (eng:pl_engine) = `Cons(plFreshVar eng,plFreshVar eng) [@@inline];;
 
-let plNUcons (eng:pl_engine) = plFreshCons eng   [@@inline]
+let plNUcons (eng:pl_engine) = plFreshCons eng [@@inline];;
 
 let pl_callable f = function [|       |] -> pl_callable0 f
                            | [| x1    |] -> pl_callable1 f x1
                            | [| x1;x2 |] -> pl_callable2 f x1 x2
-                           | xs          -> pl_callableN f xs
+                           | xs          -> pl_callableN f xs;;
 
-let pl_Cons_w_freshVars (eng:pl_engine) = `Cons(plFreshVar eng, plFreshVar eng)   [@@inline]
+let pl_Cons_w_freshVars (eng:pl_engine) = `Cons(plFreshVar eng, plFreshVar eng)   [@@inline];;
 
-let pl_compound1_w_freshVars (eng:pl_engine)   f = pl_compound1 f (plFreshVar eng)                    [@@inline]
-let pl_compound2_w_freshVars (eng:pl_engine)   f =       (* the first argument is the older variable *)
-  let x = plFreshVar eng in let y = plFreshVar eng in pl_compound2 f x y    [@@inline]
+let pl_compound1_w_freshVars (eng:pl_engine)   f = pl_compound1 f (plFreshVar eng) [@@inline];;
+let pl_compound2_w_freshVars (eng:pl_engine)   f = (* the first argument is the older variable *)
+  let x = plFreshVar eng in
+  let y = plFreshVar eng in
+  pl_compound2 f x y [@@inline];;
 let pl_compoundN_w_freshVars (eng:pl_engine) n f =
   let id = eng.e_next_var_id in
   eng.e_next_var_id <- id + n;
@@ -1850,19 +1830,20 @@ let pl_compoundN_w_freshVars (eng:pl_engine) n f =
   pl_compoundN f (match n with                (* the usual ones without a C call *)
                   | 3 -> [| v 0; v 1; v 2 |]
                   | 4 -> [| v 0; v 1; v 2; v 3 |]
-                  | n -> Array.init ~f:(fun k -> plFreeVarWithID (id + k)) n)
+                  | n -> Array.init ~f:(fun k -> plFreeVarWithID (id + k)) n);;
 
-let pl_callable_w_freshVars (eng:pl_engine) f = function 0 -> f |> plAtom
-                                       | 1 -> f |> pl_compound1_w_freshVars eng
-                                       | 2 -> f |> pl_compound2_w_freshVars eng
-                                       | n -> f |> pl_compoundN_w_freshVars eng n   [@@inline]
+let pl_callable_w_freshVars (eng:pl_engine) f = function
+  | 0 -> f |> plAtom
+  | 1 -> f |> pl_compound1_w_freshVars eng
+  | 2 -> f |> pl_compound2_w_freshVars eng
+  | n -> f |> pl_compoundN_w_freshVars eng n   [@@inline];;
 
-let plPredicateIndicator           f a  = pl_Slash                       f  (plInt a)  [@@inline]
-let plPredicateIndicator_of_string f a  = plPredicateIndicator   (plAtom f)        a   [@@inline]
-let plPredicateIndicator_of_pair  (f,a) = plPredicateIndicator_of_string f         a   [@@inline]
+let plPredicateIndicator           f a  = pl_Slash                       f  (plInt a)  [@@inline];;
+let plPredicateIndicator_of_string f a  = plPredicateIndicator   (plAtom f)        a   [@@inline];;
+let plPredicateIndicator_of_pair  (f,a) = plPredicateIndicator_of_string f         a   [@@inline];;
 
-let plModPfxPredIndicator           m f a = pl_Colon m (plPredicateIndicator           f a)
-let plModPfxPredIndicator_of_string m f a = pl_Colon m (plPredicateIndicator_of_string f a)
+let plModPfxPredIndicator           m f a = pl_Colon m (plPredicateIndicator           f a);;
+let plModPfxPredIndicator_of_string m f a = pl_Colon m (plPredicateIndicator_of_string f a);;
 
 let plStream i : plTerm = `Compound1("$stream",((plInt i):>plTerm));;
 
@@ -1874,7 +1855,6 @@ let plSucceedIf b cc alt = alt |> if b then cc else plFail   [@@inline];;
 let    plFailIf b cc alt = alt |> if b then plFail else cc   [@@inline];;
 
 SemidetPred_0(false)   false;;
-
 
 
 (* ---------------------------------------------------------------------------
@@ -1905,14 +1885,14 @@ end = struct
               export_set  = `All;
               blackboard  = Obj.magic 0; (* StringHashtbl.create 11;*)
               preds       = { r_o = all_builtins; r_w = PredIndHashtbl.create 11 };
-            }
+            };;
 
   let create name =
     if find name <> None then
       failwith (Printf.sprintf "Modules.create: module '%s' already registered" name);
     let m = make name in
     registry := m :: !registry;
-    m
+    m;;
 
   (* a module created by a reference is `Mentioned': use_module/ensure_loaded
      still load a library of that name, which then takes the module over *)
@@ -1925,19 +1905,20 @@ end = struct
     match find name with
     | Some m -> m
     | None when (THE_ENGINE).e_no_side_effects > 0 -> let m = make name in m.source <- Mentioned; m
-    | None -> mentioned name
-  let ensure name = if find name = None then ignore (mentioned name)
+    | None -> mentioned name;;
+  let ensure name = if find name = None then ignore (mentioned name);;
   let add_library ~source name =
     match find name with
     | Some m when m.source = Mentioned -> m.source <- source; m
-    | _ -> let m = create name in m.source <- source; m
+    | _ -> let m = create name in m.source <- source; m;;
 end
 
 let pl_module__user = Modules.create "user";; (* add/init hook predicates *)
 
 (* Backward-compatible shim: the many Lib__*.mlp registrations (and the
    MI_Pl__library.mlh macro) call this unit-returning name. *)
-let add_new_library_module_NU ~source name = ignore (Modules.add_library ~source name);;
+let add_new_library_module_NU ~source name =
+  ignore (Modules.add_library ~source name);;
 
 (***)
 
@@ -1946,7 +1927,8 @@ let k__Unify_2    = PRED_IND_W_STR("=",2);;
 
 (* predicate indicators of built-in predicates *)
 #define X(f,a)   let CONCAT4(k__,f,_,a) = PRED_IND(f,a);;
-  X(call,1) X(call,2) X(call,3) X(call,4) X(call,5) X(call,6) X(call,7) X(call,8)
+  X(call,1) X(call,2) X(call,3) X(call,4)
+  X(call,5) X(call,6) X(call,7) X(call,8)
 #undef X
 
 (***)
@@ -2199,7 +2181,11 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
 let pl_term_depth (x:plTerm) : int =
   let marked   = ref [] in
   let ok = marks_allowed () in
-  let mark x v = if ok then begin marked := x :: !marked; plTerm_mark x v end; v in
+  let mark x v = if ok then begin
+                     marked := x :: !marked;
+                     plTerm_mark x v
+                   end;
+                 v in
 
   let rec f t = match pl_deref_maybe_marked t with
                 | t when plTerm_is_marked t -> plTerm_get_mark t
@@ -2220,7 +2206,8 @@ let pl_term_size (x:plTerm) : Z.t =
   let mark x z = if not ok then z else
                  let () = marked := x :: !marked in
                  let v = incr_and_get_int n_sizes in
-                 Array.(if v >= length !sizes then sizes := append !sizes !sizes);
+                 Array.(if   v >= length !sizes
+                        then sizes := append !sizes !sizes);
                  array_set !sizes v z;
                  plTerm_mark x v;
                  z in
@@ -2274,8 +2261,6 @@ let pl_term_size32_opt (x:plTerm) : int option =
 
   try  eval_and_finally_unmark_plTermList f x marked (fun x -> Some x)
   with Exit -> None;;
-
-
 
 (***)
 
@@ -2603,48 +2588,35 @@ end = struct
 end;;
 
 
-
-
-
 module PlOpSpec : sig
-  type t = (* prefix *) FX|FY | (* infix *) XFX|XFY|YFX | (* postfix *) XF|YF
+  type t = (*  prefix *) FX|FY |
+           (*   infix *) XFX|XFY|YFX |
+           (* postfix *) XF|YF
 
   val of_string_opt : string -> t option
-
   val to_string : t -> string
-
   val to_opClass : t -> PlOpClass.t
-
 end = struct
-  type t = (* prefix *) FX|FY | (* infix *) XFX|XFY|YFX | (* postfix *) XF|YF
+  type t = (*  prefix *) FX|FY |
+           (*   infix *) XFX|XFY|YFX |
+           (* postfix *) XF|YF;;
 
-  let of_string_opt = function | "xf"  -> Some XF  | "xfy" -> Some XFY | "yf"  -> Some YF
-                               |  "fx" -> Some  FX | "yfx" -> Some YFX |  "fy" -> Some  FY
-                               | "xfx" -> Some XFX | _________________________ -> None;;
+  let of_string_opt = function
+    | "xf"  -> Some XF  | "xfy" -> Some XFY | "yf"  -> Some YF
+    |  "fx" -> Some  FX | "yfx" -> Some YFX |  "fy" -> Some  FY
+    | "xfx" -> Some XFX | _________________________ -> None;;
 
-  let to_string = function | XFX -> "xfx" | XFY -> "xfy" | YFX -> "yfx"
-                           |  FX ->  "fx" |  FY ->  "fy"
-                           | YF  -> "yf"  | XF  -> "xf";;
+  let to_string = function
+    | XFX -> "xfx" | XFY -> "xfy" | YFX -> "yfx"
+    |  FX ->  "fx" |  FY ->  "fy"
+    | YF  -> "yf"  | XF  -> "xf";;
 
-  let to_opClass = function |  FY |  FX       -> PlOpClass.Prefix
-                            | XFY | XFX | YFX -> PlOpClass.Infix
-                            |       XF  | YF  -> PlOpClass.Postfix;;
-
-
+  let to_opClass = function
+    |  FY |  FX       -> PlOpClass.Prefix
+    | XFY | XFX | YFX -> PlOpClass.Infix
+    |       XF  | YF  -> PlOpClass.Postfix;;
 end;;
 
-(*
-
-type plOpSpec = (* pre-fix *) FX|FY | (* in-fix *) XFX|XFY|YFX | (* post-fix *) XF|YF
-
-let opSpec_of_string_opt = function | "xf"  -> Some XF  | "xfy" -> Some XFY | "yf"  -> Some YF
-                                    |  "fx" -> Some  FX | "yfx" -> Some YFX |  "fy" -> Some  FY
-                                    | "xfx" -> Some XFX | _________________________ -> None;;
-
-let string_of_plOpSpec = function | XFX -> "xfx" | XFY -> "xfy" | YFX -> "yfx"
-                                  |  FX ->  "fx" |  FY ->  "fy"
-                                  | YF  -> "yf"  | XF  -> "xf";;
- *)
 let pl_deref_op_spec ~me t : is_Atom_var =
   match pl_deref_atom ~me t with
   | `Atom s as x when Option.is_some (PlOpSpec.of_string_opt s) -> x
@@ -2665,7 +2637,9 @@ let pl_limited_skip_list_n =
   let rec loop_H ~lim len list =
     match list with
     | []    -> (len,plNIL)
-    | x::xs -> if len >= lim then (len,`List(x,xs)) else loop_H ~lim (len+1) xs in
+    | x::xs -> if   len >= lim
+               then (len,`List(x,xs))
+               else loop_H ~lim (len+1) xs in
   let rec loop_I ~lim len term =
     match pl_deref term with
     | t when len >= lim -> (len,t)
@@ -2674,24 +2648,27 @@ let pl_limited_skip_list_n =
     | `List(_,xs)       -> loop_H ~lim (len+1) xs
     | `Chrs(s,ofs,l)    -> let  length = l + len in
                            if   length > lim
-                           then (lim, mk_chrs ~str:s ~ofs:(ofs+lim-len) ~len:(length-lim))
+                           then let ofs = ofs + lim - len
+                                and len = length - lim in
+                                (lim, mk_chrs ~str:s ~ofs ~len)
                            else (length, plNIL) in
   fun ~lim t : (int * plTerm) -> loop_I ~lim 0 t;;
 
-let pl_skip_list_n = let rec loop len t =
-                       match pl_deref t with
-                       | #no_CONS  as t -> (len,t)
-                       | `List(_,xs)    -> (len + 1 + List.length xs, plNIL)
-                       | `Chrs(_,_,l)   -> (len + l,                  plNIL)
-                       | `Cons(_,xs)    -> loop (len+1) xs in
-                     fun t : (int * no_CONS) -> loop 0 t;;
+let pl_skip_list_n =
+  let rec loop len t =
+    match pl_deref t with
+    | #no_CONS  as t -> (len,t)
+    | `List(_,xs)    -> (len + 1 + List.length xs, plNIL)
+    | `Chrs(_,_,l)   -> (len + l,                  plNIL)
+    | `Cons(_,xs)    -> loop (len+1) xs in
+  fun t : (int * no_CONS) -> loop 0 t;;
 
 let pl_skip_list = let rec loop_I term =
                      match pl_deref term with
                      | #no_CONS as t -> t
                      | #is_LIST      -> plNIL
                      | `Cons(_,xs)   -> loop_I xs in
-                   fun t : no_CONS -> loop_I t
+                   fun t : no_CONS -> loop_I t;;
 
 (***)
 
@@ -2701,44 +2678,49 @@ let aux__is_list_or_partial_list ~nil ~var term =
   | #is_Nil           -> nil
   | #is_var           -> var   [@@inline];;
 
-let pl_is_list                 t = t |> aux__is_list_or_partial_list ~nil:true  ~var:false
+let                 pl_is_list t = t |> aux__is_list_or_partial_list ~nil:true  ~var:false
 let         pl_is_partial_list t = t |> aux__is_list_or_partial_list ~nil:false ~var:true
 let pl_is_list_or_partial_list t = t |> aux__is_list_or_partial_list ~nil:true  ~var:true
 
 let pl_ensure__is_list_or_partial_list ~me list =
-  if not (pl_is_list_or_partial_list list) then plThrow__error__type_error__list ~me list
+  if   not (pl_is_list_or_partial_list list)
+  then plThrow__error__type_error__list ~me list;;
 
 (***)
 
-let rec plList_rev_append xs ys = xs |> function []    -> (ys:plTerm)
-                                               | x::xs -> plList_rev_append xs (`Cons(x,ys))
+let rec plList_rev_append xs ys =
+  xs |> function []    -> (ys:plTerm)
+               | x::xs -> plList_rev_append xs (`Cons(x,ys));;
 
 let plList_iter ~may_be_partial ~me ~f list =
   let rec loop_I term =
     match pl_deref_ListFront ~me ~entire:list term with
     | #is_Nil     -> ()
     | `Cons(x,xs) -> f (pl_deref x); xs |> loop_I
-    | `List(x,xs) -> f (pl_deref x); xs |> List.iter ~f:(fun x -> f (pl_deref x))
+    | `List(x,xs) -> let f x = f (pl_deref x) in
+                     f x; xs |> List.iter ~f
     | `Chrs(str,ofs,len) ->
        for i = 0 to len - 1 do
          f (plCharTerm_of_char (String.unsafe_get str (ofs+i)))
        done
-
-    | #is_var     -> if not may_be_partial then plThrow__error__instantiation_error ~me in
-  loop_I (list:>plTerm)
+    | #is_var     -> if   not may_be_partial
+                     then plThrow__error__instantiation_error ~me in
+  loop_I (list:>plTerm);;
 
 let plList_iteri ~start ~may_be_partial ~me ~f list =
   let rec loop_I i term =
     match pl_deref_ListFront ~me ~entire:list term with
     | #is_Nil     -> ()
-    | `List(x,xs) -> f i (pl_deref x); xs |> List.iteri ~f:(fun j x -> f (i+j+1) (pl_deref x))
+    | `List(x,xs) -> f i (pl_deref x);
+                     xs |> List.iteri ~f:(fun j x -> f (i+j+1) (pl_deref x))
     | `Cons(x,xs) -> f i (pl_deref x); xs |> loop_I (i+1)
     | `Chrs(str,ofs,len) ->
        for j = 0 to len - 1 do
          f (i+j) (plCharTerm_of_char (String.unsafe_get str (ofs+j)))
        done
-    | #is_var     -> if not may_be_partial then plThrow__error__instantiation_error ~me in
-  loop_I start (list:>plTerm)
+    | #is_var     -> if   not may_be_partial
+                     then plThrow__error__instantiation_error ~me in
+  loop_I start (list:>plTerm);;
 
 let plList_fold_left ~me ~f ~init list =
   let rec loop_I acc term =
@@ -2753,7 +2735,7 @@ let plList_fold_left ~me ~f ~init list =
        !acc
     | `List(x,xs) -> xs |> List.fold_left ~f:(fun acc x -> f acc (pl_deref x)) ~init:(f acc (pl_deref x))
     | `Cons(x,xs) -> xs |> loop_I (f acc (pl_deref x)) in
-  loop_I init (list:>plTerm)
+  loop_I init (list:>plTerm);;
 
 (* SEC LIST BASICS ENDS *)
 
@@ -2764,20 +2746,20 @@ let pl0_get_float_opt = function `Float x  -> Some x
                                | #no_float -> None
 
 let pl0_get_Z_opt = function `Int z      -> Some z
-                           | #no_integer -> None
+                           | #no_integer -> None;;
 
 let pl0_get_callable_opt = function #is_callable as x -> Some x
-                                  | #no_callable      -> None
+                                  | #no_callable      -> None;;
 
 let pl0_get_callable ~me = function
   | #is_callable     as x -> x
   | #no_callable_var as x -> plThrow__error__type_error__callable ~me x
-  | #is_var               -> plThrow__error__instantiation_error  ~me   [@@inline]
+  | #is_var               -> plThrow__error__instantiation_error  ~me   [@@inline];;
 
 let pl0_get_atom ~me = function
   | #is_atom     as a -> functor_of_atom a
   | #no_atom_var as x -> plThrow__error__type_error__atom  x ~me
-  | #is_var           -> plThrow__error__instantiation_error ~me   [@@inline]
+  | #is_var           -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl0_get_nonvar ~me = function
   | #is_nonvar as t -> t
@@ -2798,10 +2780,12 @@ let pl0_get_var ~me = function
   | #is_var as v -> v
   | #no_var as t -> plThrow__error__uninstantiation_error ~me t   [@@inline];;
 
-#define T(t) let CONCAT(pl_get_,t) ~me x =                                    \
-               match (x :> plTerm) |> CONCAT(pl_deref_,t) ~me with            \
-               | #CONCAT(is_,t) as x -> x                                     \
-               | #is_var             -> plThrow__error__instantiation_error ~me   [@@inline];;
+#define T(t)                                                          \
+  let CONCAT(pl_get_,t) ~me x =                                       \
+    match (x :> plTerm) |> CONCAT(pl_deref_,t) ~me with               \
+    | #CONCAT(is_,t) as x -> x                                        \
+    | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
+
   T(atomic) T(callable) T(compound) T(float) T(mutable) T(number) T(pair)
 #undef T
 
@@ -2815,49 +2799,49 @@ let pl_get_atom   ~me x : string = pl0_get_atom   ~me (pl_deref x)   [@@inline];
 let pl_get_character ~me t =
   match pl_deref_character ~me (t :> plTerm) with
   | `Atom s -> String.unsafe_get s 0
-  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline]
+  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_character_code ~me t : char =
   match pl_deref_character_code ~me t with
   | `Int z  -> unsafe__char_of_int (unsafe__int_of_z z)
-  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline]
+  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_byte  ~me x : int =
   match pl_get_Z ~me x with
   | z when z_fits_byte z -> unsafe__int_of_z z
-  | ____________________ -> plThrow__error__type_error__byte ~me x   [@@inline]
+  | ____________________ -> plThrow__error__type_error__byte ~me x   [@@inline];;
 
 let pl_get_Int32   ~me x : int =
   let z = pl_get_Z ~me x in
   if      Z.fits_int32 z then unsafe__int_of_z z
   else if Z.sign z < 0   then plThrow__error__representation_error__min_integer ~me
-  else                        plThrow__error__representation_error__max_integer ~me   [@@inline]
+  else                        plThrow__error__representation_error__max_integer ~me   [@@inline];;
 
 let pl_get_UInt ~me t : Z.t =
   match pl_deref_UInt ~me t with
   | `Int z  -> z
-  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline]
+  | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_ListFront ~me ~entire list : is_ListFront =
   match pl_deref_ListFront ~me ~entire:(entire :> plTerm) (list :> plTerm) with
   | #is_ListFront as x -> x
-  | #is_var            -> plThrow__error__instantiation_error ~me    [@@inline]
+  | #is_var            -> plThrow__error__instantiation_error ~me    [@@inline];;
 
 let pl_get_predicate_indicator ~me t : (string * int) =
   match pl_deref_predicate_indicator ~me (t :> plTerm) with
   | `Compound2(_,f,a) -> let i = pl_get_Z ~me a in
                          (pl_get_atom ~me f, unsafe__int_of_z i)
-  | #is_var           -> plThrow__error__instantiation_error ~me
+  | #is_var           -> plThrow__error__instantiation_error ~me;;
 
 let pl_get_op_prio ~me t : int =
   match pl_deref_op_prio ~me t with
   | `Int z  -> unsafe__int_of_z z
-  | #is_var -> plThrow__error__instantiation_error ~me
+  | #is_var -> plThrow__error__instantiation_error ~me;;
 
 let pl_get_UInt63 ~me t : int =
   let  x = pl_get_Int63 ~me t in
   if   x >= 0 then x
-  else plThrow__error__domain_error__not_less_than_zero ~me t   [@@inline]
+  else plThrow__error__domain_error__not_less_than_zero ~me t   [@@inline];;
 
 let pl_get_Compound1_opt ~me x =  (* primarily used with `process__XXX_option_list` *)
   match pl_get_nonvar ~me x with
@@ -2868,7 +2852,7 @@ let pl_get_Compound1_opt ~me x =  (* primarily used with `process__XXX_option_li
 
 (* auxiliary functions for processing (possibly partially instantiated) char/code lists *)
 type parse_result = Ground          of string
-                  | NonGround_w_len of (int -> int -> bool) * int
+                  | NonGround_w_len of (int -> int -> bool) * int;;
 
 let try_Get_Chars_or_Codes ~me ~chars list =
   match pl_skip_list_n list with
@@ -2894,9 +2878,10 @@ let try_Get_Chars_or_Codes ~me ~chars list =
                   then Ground(Bytes.to_string buf)
                   else NonGround_w_len((=),n);;
 
-let pl_get_string_of_number ~me t = pl_get_number ~me t
-                                    |> function `Float f -> f |> my_string_of_float
-                                              | `Int   z -> z |> Z.to_string;;
+let pl_get_string_of_number ~me t =
+  pl_get_number ~me t
+  |> function `Float f -> f |> my_string_of_float
+            | `Int   z -> z |> Z.to_string;;
 
 let pl_get_chars_or_codes ~me ~chars xs =
   match try_Get_Chars_or_Codes ~me ~chars xs with
@@ -2931,41 +2916,44 @@ let rec aux__getRevList_of_plList ~me ~entire acc term =
   | #is_Nil      -> acc
   | `Chrs(s,o,l) -> let acc = ref acc in
                     for i = 0 to l - 1 do
-                      acc := (plCharTerm_of_char (String.unsafe_get s (o+i))) :: !acc
+                      let c = String.unsafe_get s (o+i) in
+                      acc := (plCharTerm_of_char c) :: !acc
                     done;
                     !acc
   | `List(x,[])  -> x::acc
   | `List(x,xs)  -> List.rev xs @ (x::acc)
   | `Cons(x,xs)  -> aux__getRevList_of_plList ~me ~entire (x::acc) xs;;
 
-let getRevList_of_plList ~me xs = aux__getRevList_of_plList ~me ~entire:xs [] xs;;
+let getRevList_of_plList ~me xs =
+  aux__getRevList_of_plList ~me ~entire:xs [] xs;;
 
 let getList_of_plList ~me xs =
   match pl_deref xs with
   | `List(x,xs) -> x::xs
-  | _____ as xs -> List.rev (getRevList_of_plList ~me xs)
+  | _____ as xs -> List.rev (getRevList_of_plList ~me xs);;
 
 let getRevPairs_of_plList ~me xs =
-  xs |> plList_fold_left ~init:[] ~me ~f:(fun acc kv -> let `Pair (k,v) = pl_get_pair ~me kv in
-                                                        (pl_deref k,v) :: acc);;
+  let f acc kv = let `Pair (k,v) = pl_get_pair ~me kv in
+                 ((pl_deref k,v) :: acc) in
+  xs |> plList_fold_left ~init:[] ~me ~f;;
 
 let array2D_of_lists_opt xss =
   let  xss = xss |> List.map ~f:Array.of_list |> Array.of_list in
   let  n = Array.length xss in
   if   n < 1 then None
   else let  m = Array.length ARRAY_GET(xss,0) in
-       if   m < 1 || Array.(exists ~f:(fun xs -> length xs <> m) xss) then None
+       if   m < 1 || Array.(let f xs = length xs <> m in
+                            exists ~f xss) then None
        else Some(xss);;
 
 let transpose_array2D xss =
   let m = Array.length xss              in
   let n = Array.length ARRAY_GET(xss,0) in
-  Array.init n ~f:(fun i -> Array.init m ~f:(fun j -> ARRAY_GET(ARRAY_GET(xss,j),i)));;
-
+  Array.init n ~f:(fun i -> let f j = ARRAY_GET(ARRAY_GET(xss,j),i) in
+                            Array.init m ~f);;
 
 (* SEC LIST BASICS2 ENDS *)
 (***)
-
 
 (* ---------------------------------------------------------------------------
    Module management (the per-module predicate tables and the operations that
@@ -2997,16 +2985,16 @@ module ModulePreds : sig
 end = struct
 
   let mem t f_arity =
-    PredIndHashtbl.(mem t.r_w f_arity || mem t.r_o f_arity)
+    PredIndHashtbl.(mem t.r_w f_arity || mem t.r_o f_arity);;
 
   let find_opt t f_arity =
     PredIndHashtbl.(match find_opt t.r_w f_arity with
                     | Some _ as x -> x
-                    | None        -> find_opt t.r_o f_arity)
+                    | None        -> find_opt t.r_o f_arity);;
 
   let to_list t =
     let f x = List.of_seq (PredIndHashtbl.to_seq x) in
-    f t.r_w @ f t.r_o
+    f t.r_w @ f t.r_o;;
 
   let override_source ~me term =
     match pl_deref_atom ~me term with
@@ -3095,16 +3083,17 @@ end = struct
     | `Compound2(":",m,r) -> strip_module (Some m) r
     | ______________ as t -> (acc,t)
 
-  let strip_module_opt = let rec loop opt term =
-                           match pl_deref term with
-                           | `Compound2(":",m,g) as m_g -> loop (Some(m,m_g)) g
-                           | _____________________ as t -> (opt,t) in
-                         fun term -> loop None term
+  let strip_module_opt =
+    let rec loop opt term =
+      match pl_deref term with
+      | `Compound2(":",m,g) as m_g -> loop (Some(m,m_g)) g
+      | _____________________ as t -> (opt,t) in
+    fun term -> loop None term;;
 
   let rec strip_module' acc term =
     match pl_deref term with
     | `Compound2(":",m,r) -> strip_module' m r
-    | ______________ as t -> (acc,t)
+    | ______________ as t -> (acc,t);;
 end
 
 (* strip_module / strip_module_opt / strip_module' now live in ModulePreds. *)
@@ -3116,11 +3105,11 @@ end
     as this is a self reference, we do not need caml_modify which is GOOD! *)
 let plSetRecAlt : pl_alt -> pl_alt = fun alt -> alt.alt <- alt; alt;;
 
-#define X(x)   let alt = { eng = alt.eng; depth = alt.depth + 1;  \
-                           top_of_trail   = alt.eng.e_tr_top;   \
-                           next_var_id    = alt.eng.e_next_var_id;   \
-                           tr_n           = alt.eng.e_tr_n;   \
-                           cont           = x;              \
+#define X(x)   let alt = { eng = alt.eng; depth = alt.depth + 1;   \
+                           top_of_trail   = alt.eng.e_tr_top;      \
+                           next_var_id    = alt.eng.e_next_var_id; \
+                           tr_n           = alt.eng.e_tr_n;        \
+                           cont           = x;                     \
                            alt            = alt; } in
 
 (* a choicepoint takes the next id (e_next_var_id + 1 afterwards): every
@@ -3202,9 +3191,9 @@ let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
      set_tr_top eng top;
      eng.e_trim_cp   <- Obj.repr cp;
      eng.e_trim_base <- eng.e_tr_n - !kept;
-     eng.e_trim_kept <- !kept
+     eng.e_trim_kept <- !kept;;
 
-let commit_trim_min = 256
+let commit_trim_min = 256;;
 let [@inline always] commit_to (cp:pl_alt) =
   let eng = cp.eng in
   let lt = cp.next_var_id in
@@ -3214,8 +3203,7 @@ let [@inline always] commit_to (cp:pl_alt) =
     let (base, kept) = if eng.e_trim_cp == Obj.repr cp then (eng.e_trim_base, eng.e_trim_kept)
                        else (cp.tr_n, 0) in
     if eng.e_tr_n - base >= commit_trim_min + 2 * kept then commit_trim eng cp lt
-  end
-
+  end;;
 #undef X
 
 (* *->: the condition has succeeded with alt2, its else choicepoint alt1
@@ -3226,16 +3214,18 @@ let [@inline always] commit_to (cp:pl_alt) =
    itself later on, and the copy would still run it.) *)
 let soft_commit ~(alt0:pl_alt) ~(alt1:pl_alt) (alt2:pl_alt) =
   if alt2 == alt1 then begin commit_to alt0; alt0 end
-  else begin alt1.cont <- plFail; alt2 end
+  else begin alt1.cont <- plFail; alt2 end;;
 
-let make_alt000 () = let rec alt000 = { eng          = (THE_ENGINE);
-                                        depth        = -1;
-                                        top_of_trail = (THE_ENGINE).e_tr_top;
-                                        next_var_id  = (THE_ENGINE).e_next_var_id;
-                                        tr_n         = (THE_ENGINE).e_tr_n;
-		                        cont         = to_unit;
-	                                alt          = alt000; } in
-                     alt000;;
+let make_alt000 () =
+  let rec alt000 = { eng          = (THE_ENGINE);
+                     depth        = -1;
+                     top_of_trail = (THE_ENGINE).e_tr_top;
+                     next_var_id  = (THE_ENGINE).e_next_var_id;
+                     tr_n         = (THE_ENGINE).e_tr_n;
+		     cont         = to_unit;
+	             alt          = alt000; } in
+  alt000;;
+
 (***)
 
 type i_code =
@@ -3252,8 +3242,6 @@ type i_code =
 
 let dummy_writeq_to_string _ = failwith "dummy_writeq_to_string";;
 let plRef_writeq_to_string : (plTerm -> string) ref = ref dummy_writeq_to_string;;
-
-
 
 let icode_to_plTerm =
   let rec loop = function
@@ -3281,9 +3269,10 @@ let make__I_IfThen = function (I_True,x)  -> x
                             | (I_False,_) -> I_False
                             | (x,y)       -> I_IfThen(x,y);;
 
-let make__I_IfThenElse = function ((I_True,x,_) | (I_False,_,x)) -> x
-                                | (x,y,I_False)                  -> I_IfThen(x,y)
-                                | (x,y,z)                        -> I_IfThenElse(x,y,z);;
+let make__I_IfThenElse = function
+  | ((I_True,x,_) | (I_False,_,x)) -> x
+  | (x,y,I_False)                  -> I_IfThen(x,y)
+  | (x,y,z)                        -> I_IfThenElse(x,y,z);;
 
 (* a cut in i that is not local to a part of i *)
 let rec has_cut = function
@@ -3293,16 +3282,17 @@ let rec has_cut = function
   | I_And(x,y) | I_Or(x,y)        -> has_cut x || has_cut y
   | I_IfThen(_,y)                 -> has_cut y
   | I_IfThenElse(_,y,z)
-    | I_SoftIfThenElse(_,y,z)     -> has_cut y || has_cut z
+    | I_SoftIfThenElse(_,y,z)     -> has_cut y || has_cut z;;
 
-let make__I_SoftIfThenElse = function ((I_True,x,_) | (I_False,_,x)) -> x
-                                    | (x,y,I_False) when not (has_cut x) -> I_And(x,y)
-                                    | (x,y,z)                        -> I_SoftIfThenElse(x,y,z);;
+let make__I_SoftIfThenElse = function
+  | ((I_True,x,_) | (I_False,_,x)) -> x
+  | (x,y,I_False) when not (has_cut x) -> I_And(x,y)
+  | (x,y,z)                            -> I_SoftIfThenElse(x,y,z);;
 
-let make__I_NotProvable = function (I_True | I_Cut) -> I_False
-                                 | I_False          -> I_True
-                                 | x                -> I_NotProvable(x)
-
+let make__I_NotProvable = function
+  | (I_True | I_Cut) -> I_False
+  | I_False          -> I_True
+  | x                -> I_NotProvable(x);;
 
 let pl__call_if_exists ~me f_arity args ctx cc alt =
   match ModulePreds.find_opt ctx.source_module.preds f_arity with
@@ -3329,7 +3319,7 @@ let rec pl_call_is_transparent (g:plTerm) =
                                                                          | _      -> false)
   | `Compound1(("call"|"once"|"\\+"),x)         -> pl_call_is_transparent x
   | #is_callable                                -> true
-  | _                                           -> false
+  | _                                           -> false;;
 
 let prepare_for_execution__to_icode ~me ~sm x0 =
   let rec loop2 ~sm x y   = (loop ~sm x, loop ~sm y)
@@ -3362,7 +3352,6 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
     | #is_callable as c -> I_Call(sm,c) in
   loop ~sm x0;;
 
-
 let pl_MaybeColon a b =
   match pl_deref b with
   | `Compound2(":",_,_) -> b
@@ -3392,11 +3381,11 @@ let [@inline always] wq_entrail (eng:pl_engine) =
     let old = eng.e_pending_wakeups and t0 = eng.e_wq_time in
     entrail eng (fun () -> eng.e_pending_wakeups <- old; eng.e_wq_time <- t0);
     eng.e_wq_time <- lt
-  end
+  end;;
 
 let enqueue_wakeup (eng:pl_engine) (run : pl_cont -> pl_alt -> unit) =   (* trailed; lists are tiny *)
   wq_entrail eng;
-  eng.e_pending_wakeups <- eng.e_pending_wakeups @ [run]
+  eng.e_pending_wakeups <- eng.e_pending_wakeups @ [run];;
 
 let rec flush_wakeups cc alt =
   if alt.eng.e_wakeup_suppressed > 0 then cc alt else
@@ -3413,7 +3402,7 @@ let rec flush_wakeups cc alt =
 and run_items items cc alt =
   match items with
   | []          -> cc alt
-  | run :: rest -> alt |> run (fun alt -> alt |> run_items rest cc)
+  | run :: rest -> alt |> run (fun alt -> alt |> run_items rest cc);;
 
 (* flushing cc: cc after a wakeup point (flush_wakeups).  Flushing twice in
    a row is flushing once, so a cc that already is such a wrapper is
@@ -3426,12 +3415,12 @@ and run_items items cc alt =
    more): the GC must never see a code pointer in a variable.  It would take
    the bytes before the function for a block's header, and crash trying to
    mark it -- or not, depending on what these bytes are. *)
-let [@inline always] code_of_closure (f : pl_alt -> unit) : int = (block_unsafe_get f 0 : int) lor 1
-let flush_wrapper_code : int ref = ref 0
+let [@inline always] code_of_closure (f : pl_alt -> unit) : int = (block_unsafe_get f 0 : int) lor 1;;
+let flush_wrapper_code : int ref = ref 0;;
 let [@inline never] flushing (cc : pl_alt -> unit) : pl_alt -> unit =
   if code_of_closure cc = !flush_wrapper_code then cc
-  else (fun alt -> flush_wakeups cc alt)
-let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()))
+  else (fun alt -> flush_wakeups cc alt);;
+let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
 
 (* PL_STEP(k,alt): a step boundary inside a NATIVE nondeterministic built-in, i.e.
    where the Prolog definition of the predicate makes its recursive call (and
@@ -3688,14 +3677,10 @@ let prepare_icode_for_execution =
               fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                                 !f_nd args ctx cc alt
             else begin
-                (*              Printf.printf "prepare call %s/%d\n" f a;*)
                 let meta_decls = List.filter_map ~f:(function PP_Meta_predicate(_,bools) -> Some bools
                                                             | _ -> None) props.pp_list in
-            (*          Printf.printf "  w/meta_decls: %d\n" (List.length meta_decls); *)
                 (match meta_decls with
                  | bools::_ ->
-                    (*              let margs = args_of_callable x (* (pl_get_callable ~me x) *)
-                                    |> Array.map ~f:pl_deref in *)
                     let modul = plAtom sm.name in
                     fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                                       let args = Array.map2 ~f:(fun b g -> if b then pl_MaybeColon modul g
@@ -3729,49 +3714,50 @@ let pl__prepare_and_call_1 ~me goal ctx cc alt =
 (***)
 
 #define X(i) (Array.unsafe_get args i)
-#define PL__DEFINE__CALL_N(no,n,c_args)                                                       \
-  let [@inline always] CONCAT(pl__call_,no) ~me args ctx cc alt =                             \
-    let (sm,goal) = (match ModulePreds.strip_module_opt X(0) with                                         \
-                     | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)                \
-                     | (None     ,goal) -> (ctx.source_module           ,goal)) in            \
-    let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth; fresh = 0 } in                  \
-    let c = pl0_get_callable ~me goal in \
-    let f = functor_of_callable c in \
-    let xargs = args_of_callable c in \
-    let args = Array.append xargs [| c_args |] in \
-    if Array.length args > pl_max_arity then plThrow__error__representation_error__max_arity ~me; \
-    let nu_goal = (pl_callable f args) in \
-    alt |> pl__prepare_and_call_1 ~me nu_goal ctx cc
+#define PL__DEFINE__CALL_N(no,n,c_args)                                \
+  let [@inline always] CONCAT(pl__call_,no) ~me args ctx cc alt =      \
+    let (sm,goal) =                                                    \
+      (match ModulePreds.strip_module_opt X(0) with                    \
+       | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)  \
+       | (None     ,goal) -> (ctx.source_module,goal)) in              \
+    let ctx = { source_module = sm;                                    \
+                cut_parent    = alt;                                   \
+                depth         = (ctx:pl_context).depth;                \
+                fresh         = 0 } in                                 \
+    let c = pl0_get_callable ~me goal in                               \
+    let f = functor_of_callable c in                                   \
+    let xargs = args_of_callable c in                                  \
+    let args = Array.append xargs [| c_args |] in                      \
+    if   Array.length args > pl_max_arity                              \
+    then plThrow__error__representation_error__max_arity ~me;          \
+    let nu_goal = (pl_callable f args) in                              \
+    alt |> pl__prepare_and_call_1 ~me nu_goal ctx cc;;
 
-  PL__DEFINE__CALL_N(1,2,);;
-  PL__DEFINE__CALL_N(2,1,X(1));;
-  PL__DEFINE__CALL_N(3,2,X(1);X(2));;
-  PL__DEFINE__CALL_N(4,3,X(1);X(2);X(3));;
-  PL__DEFINE__CALL_N(5,4,X(1);X(2);X(3);X(4));;
-  PL__DEFINE__CALL_N(6,5,X(1);X(2);X(3);X(4);X(5));;
-  PL__DEFINE__CALL_N(7,6,X(1);X(2);X(3);X(4);X(5);X(6));;
-  PL__DEFINE__CALL_N(8,7,X(1);X(2);X(3);X(4);X(5);X(6);X(7));;
+  PL__DEFINE__CALL_N(1,2,)
+  PL__DEFINE__CALL_N(2,1,X(1))
+  PL__DEFINE__CALL_N(3,2,X(1);X(2))
+  PL__DEFINE__CALL_N(4,3,X(1);X(2);X(3))
+  PL__DEFINE__CALL_N(5,4,X(1);X(2);X(3);X(4))
+  PL__DEFINE__CALL_N(6,5,X(1);X(2);X(3);X(4);X(5))
+  PL__DEFINE__CALL_N(7,6,X(1);X(2);X(3);X(4);X(5);X(6))
+  PL__DEFINE__CALL_N(8,7,X(1);X(2);X(3);X(4);X(5);X(6);X(7))
 #undef PL__DEFINE__CALL_N
 #undef X
 
-
 let [@inline always] pl__call_1x ~me arg ctx cc alt =
-  let (sm,goal) = (match ModulePreds.strip_module_opt arg with
-                   | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)
-                   | (None     ,goal) -> (ctx.source_module           ,goal)) in
-  let ctx = { source_module = sm; cut_parent = alt; depth = (ctx:pl_context).depth; fresh = 0 } in
+  let (sm,goal) =
+    (match ModulePreds.strip_module_opt arg with
+     | (Some(m,_),goal) -> (ModulePreds.override_source ~me m,goal)
+     | (None     ,goal) -> (ctx.source_module,goal)) in
+  let ctx = { source_module = sm;
+              cut_parent    = alt;
+              depth         = (ctx:pl_context).depth;
+              fresh         = 0 } in
   let c = pl0_get_nonvar ~me goal in
   alt |> pl__prepare_and_call_1 ~me (c :> plTerm) ctx cc;;
 
-(*
-let pl_overwrite_var d s = let d = (d :> is_var) in
-                           let x = block_unsafe_get s 0 in
-                           let y = block_unsafe_get s 1 in
-                           block_ununsafe_set d 0 x;
-                           block_unsafe_set   d 1 y       [@@inline];;   (* write barrier *)
- *)
 let pl_link_PlainVar (d:is_PlainVar) s =
-  block_unsafe_set d 1 s (* (Obj.magic d : plTerm array) 1 (s:>plTerm) *)    [@@inline];;   (* write barrier *)
+  block_unsafe_set d 1 s   [@@inline];;   (* write barrier *)
 
 (* field 1 of a block just being bound: no write barrier if the block is in
    the minor heap, as it mostly is (caml_modify does nothing but store then:
@@ -3788,7 +3774,6 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_int (eng:pl_engine) 
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
 
-
 let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (eng:pl_engine) (d:is_PlainVar) (s:int) =
   let `V id = d in
   let id = unsafe__int_of_obj id in
@@ -3800,13 +3785,11 @@ let [@inline always] pl_maybe_entrail_and_overwrite_PlainVar_with_int (eng:pl_en
   block_ununsafe_set d 0 `Int;
   block_ununsafe_set d 1 s;;   (* overwrite small integer (plainvar-id) with another small int *)
 
-
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Atom (eng:pl_engine) (d:is_PlainVar) (s:string) =
   let `V id = d in
   entrail_var eng (Obj.repr d) (unsafe__int_of_obj id);
   block_ununsafe_set d 0 `Atom;
   block_unsafe_set d 1 s;;
-
 
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (eng:pl_engine) (d:is_PlainVar) (s:is_mutable) =
   let `V id = d in
@@ -3815,36 +3798,12 @@ let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Mutable (eng:pl_engi
   block_ununsafe_set d 0 `Mut;
   block_unsafe_set   d 1 info;;
 
+let pl_overwrite_var d s = pl_link_PlainVar d s [@@inline];;
 
-
-(**
-XXX
-let pl_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =
-  let `V id = v in
-  entrail eng (fun () -> var_reset eng v id);;
-
-
-let pl_maybe_full_entrail_PlainVar (eng:pl_engine) (v:is_PlainVar) =  (* only works when var is dereffed! *)
-  let `V x = v in
-  let id = unsafe__int_of_obj x in
-  INCR_N_TRAILCHECKS;
-  if   id >= eng.e_only_trail_lt then ()
-  else begin INCR_N_TRAILED_AFTER_CHECK; pl_full_entrail_PlainVar eng v; end;;
-
-let [@inline always] pl_full_overwrite_PlainVar (d:is_PlainVar) (s:plTerm) =
-  block_ununsafe_set d 0 (block_unsafe_get s 0);
-  block_unsafe_set   d 1 (block_unsafe_set s 1);;
- *)
-
-
-
-
-let pl_overwrite_var d s =
-  pl_link_PlainVar d s
 (*  let x = block_unsafe_get s 0 in
                            let y = block_unsafe_get s 1 in
                            block_ununsafe_set d 0 x;
-                           block_unsafe_set   d 1 y   *)    [@@inline];;   (* write barrier *)
+                           block_unsafe_set   d 1 y   *)   (* write barrier *)
 (*
 
   pl_link_PlainVar d s;; *)
@@ -3949,7 +3908,7 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
   restore ();
   if alt.eng.e_only_trail_lt < saved_lt then alt.eng.e_only_trail_lt <- saved_lt;
   if !ok then scc_prune alt;
-  !ok
+  !ok;;
 
 (* run the verify_attributes/3 hook of module m once, for x about to be
    bound to y: None = it failed, Some goals = the goals it returned.  The
@@ -3965,17 +3924,18 @@ let verify_hook_once ~me ((m:pl_module), (verify_atts:plNondetPred_N ref)) x (y:
             cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
     with e -> alt.eng.e_wakeup_suppressed <- saved; raise e in
   alt.eng.e_wakeup_suppressed <- saved;
-  if ok then Some (getList_of_plList ~me nu) else None
+  if ok then Some (getList_of_plList ~me nu) else None;;
 
 (* the chain of verify_attributes/3 hooks for a module mask (a_mods): the
    hooks of the modules with an attribute on the variable, in the order of
    all_modules_with_attributes, composed once per mask and cached
    (verify_chains, reset when a module declares attributes).  A chain maps
    the goals collected so far to None (a hook failed) or Some goals. *)
-type verify_chain = plTerm -> plTerm -> pl_context -> pl_alt ->
-                    (pl_module * plTerm list) list -> (pl_module * plTerm list) list option
+type verify_chain =
+  plTerm -> plTerm -> pl_context -> pl_alt ->
+  (pl_module * plTerm list) list -> (pl_module * plTerm list) list option;;
 
-let verify_chains : (int, verify_chain) Hashtbl.t = Hashtbl.create 7
+let verify_chains : (int, verify_chain) Hashtbl.t = Hashtbl.create 7;;
 
 let build_verify_chain (mask:int) : verify_chain =
   let me = k__Unify_2 in
@@ -3989,17 +3949,17 @@ let build_verify_chain (mask:int) : verify_chain =
             match verify_hook_once ~me hook x y ctx alt with
             | None    -> None
             | Some [] -> k x y ctx alt acc
-            | Some gs -> k x y ctx alt ((m,gs)::acc))
+            | Some gs -> k x y ctx alt ((m,gs)::acc));;
 
 (* the last mask and its chain: usually all attributed variables carry the
    same modules (often just one), so this skips the hash table *)
-type verify_last = { mutable vl_mask : int; mutable vl_chain : verify_chain }
-let verify_last_key = Domain.DLS.new_key (fun () -> { vl_mask = -1; vl_chain = (fun _ _ _ _ acc -> Some acc) })
-let verify_chains_lock = Mutex.create ()
+type verify_last = { mutable vl_mask : int; mutable vl_chain : verify_chain };;
+let verify_last_key = Domain.DLS.new_key (fun () -> { vl_mask = -1; vl_chain = (fun _ _ _ _ acc -> Some acc) });;
+let verify_chains_lock = Mutex.create ();;
 
 let reset_verify_chains () =
   Mutex.protect verify_chains_lock (fun () -> Hashtbl.reset verify_chains);
-  (Domain.DLS.get verify_last_key).vl_mask <- -1
+  (Domain.DLS.get verify_last_key).vl_mask <- -1;;
 
 let verify_chain_of_mask (mask:int) : verify_chain =
   let last = Domain.DLS.get verify_last_key in
@@ -4014,7 +3974,7 @@ let verify_chain_of_mask (mask:int) : verify_chain =
     last.vl_mask <- mask;
     last.vl_chain <- c;
     c
-  end
+  end;;
 
 (* x (an attributed variable) is about to be bound to y: run the
    verify_attributes/3 hook of every module with an attribute on x once (it
@@ -4045,20 +4005,22 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
            alt |> pl__call_goals_in_list' ~me acc { ctx with fresh = 0; cut_parent = alt } cc);
      if old_blocked <> [] then
        enqueue_wakeup alt.eng (fun cc alt -> alt |> pl_wakeup_delayed old_blocked cc);
-     true
+     true;;
 
 (* context for unifications that have none (plUnify): depth 0 *)
-let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0; fresh = 0 }
+let unify_ctx0 = { source_module = pl_module__user; cut_parent = make_alt000 (); depth = 0; fresh = 0 };;
 
 (* the context a goal of module `sm' runs in, for calls that do not build a
    new frame (semidet/det fast paths): built-ins such as assertz/1 or
    library(blackboard) read ctx.source_module, which is the module of the
    clause's *caller*, not of the clause, when the two differ *)
 let [@inline always] ctx_in (sm:pl_module) (ctx:pl_context) =
-  if ctx.source_module == sm then ctx else { ctx with fresh = 0; source_module = sm }
+  if   ctx.source_module == sm
+  then ctx
+  else { ctx with fresh = 0; source_module = sm };;
 
 let pl__verify_attributes_2 x (y:plTerm) ctx cc alt =
-  if pl_verify_attributes_sd x y ctx alt then cc alt else plFail alt
+  if pl_verify_attributes_sd x y ctx alt then cc alt else plFail alt;;
 
 (***)
 
@@ -4094,8 +4056,9 @@ let plCountVariables (x:plTerm) = (* obsolete? superseded by? *)
     | `Compound2(_,x,y)  -> f (f init x) y
     | `Cons(x,y)         -> f (f init x) y
     | `Pair(x,y)         -> f (f init x) y
-    | `List(x,xs)        -> xs                    |>  List.fold_left ~f ~init:(f init x)
-    | #is_compound  as x -> x |> args_of_callable |> Array.fold_left ~f ~init
+    | `List(x,xs)        -> xs |> List.fold_left ~f ~init:(f init x)
+    | #is_compound  as x -> args_of_callable x
+                            |> Array.fold_left ~f ~init
     | #is_var       as v -> let id = get_var_id v in
                             let opt = IntHashtbl.find_opt tbl id in
                             let (_,c) = Option.value ~default:(v,0) opt in
@@ -4138,7 +4101,7 @@ let plSubsumesTerm ~tbl ~generic ~specific =
        && functor_of_compound x = functor_of_compound y
        && Array.for_all2 ~f:dfs (args_of_callable x) (args_of_callable y)
 
-    | #is_var as v, q ->                                       (* only used for subsumes_term/2 *)
+    | #is_var as v, q ->             (* only used for subsumes_term/2 *)
        let id = get_var_id v in
        match IntHashtbl.find_opt tbl id with
        | None   -> IntHashtbl.replace tbl id (Some q); true
@@ -6859,14 +6822,12 @@ let [@inline always] pl0_unify_numberNU (n:is_number) x ctx alt =
   |   #is_var as v , num         -> pl_bind_var_to_varfreeNU v num ctx alt;;
 
 let [@inline always] pl0_unify_atomNU (s:string) t ctx alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_atom(%s)" s);
   match (t :> plTerm) with
   | #no_atom_var  -> false
   | #is_var  as v -> pl_bind_var_to_varfreeNU v (s |> plAtom) ctx alt
   | #is_atom as a -> s = functor_of_atom a;;
 
 let [@inline always] pl0_unify_AtomNU (s:string) t ctx alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_Atom(%s)" s);
   match (t :> plTerm) with
   | #no_Atom_var  -> false
   | #is_var  as v -> pl_bind_var_to_varfreeNU v (s |> plAtom) ctx alt
@@ -6901,7 +6862,6 @@ let pl0_unify_pair (x:plTerm) cc alt =
                     alt |> pl_bind_var_to_varfree v (pl_Pair l r) (fun alt -> alt |> cc l r)  [@@inline];;
 
 let pl0_unify_Compound1 (f:string) (t:plTerm) cc alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_Compound1(%s)" f);
   match t with
   | `Compound1(g,u)   -> alt |> (if f = g then cc u else plFail)
   | #no_Compound1_var -> alt |> plFail
@@ -6910,7 +6870,6 @@ let pl0_unify_Compound1 (f:string) (t:plTerm) cc alt =
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x) [@@inline];;
 
 let pl0_unify_Compound1__n (t:plTerm) cc alt =
-  ADD_TO_PROFILING("pl0_unify_Compound1__n");
   match t with
   | `Compound1("n",u) -> alt |> cc u
   | `Compound1(___,_) -> alt |> plFail
@@ -6921,7 +6880,6 @@ let pl0_unify_Compound1__n (t:plTerm) cc alt =
 
 
 let pl0_unify_Compound2 (f:string) (t:plTerm) cc alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_Compound2(%s)" f);
   match t with
   | `Compound2(g,u,v) -> alt |> (if f = g then cc u v else plFail)
   | #no_Compound2_var -> alt |> plFail
@@ -6930,7 +6888,6 @@ let pl0_unify_Compound2 (f:string) (t:plTerm) cc alt =
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x y) [@@inline];;
 
 let pl0_unify_CompoundN (f:string) (n:int) (t:plTerm) cc alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_CompoundN(%s/%d)" f n);
   match t with
   | `CompoundN(g,args) -> alt |> (if n = Array.length args && f = g then cc args else plFail)
   | #no_CompoundN_var  -> alt |> plFail
@@ -6939,15 +6896,12 @@ let pl0_unify_CompoundN (f:string) (n:int) (t:plTerm) cc alt =
                           alt |> pl_bind_var_to_varfree v term (fun alt -> alt |> cc args) [@@inline];;
 
 let pl0_unify_CompoundN__split_3 (t:plTerm) cc alt =
-  ADD_TO_PROFILING("pl0_unify_CompoundN__split_3");
   match t with
   | `CompoundN("split",([|_;_;_|] as args)) -> alt |> cc args
   | #no_var                                 -> alt |> plFail
   | #is_var                                 -> raise Exit   [@@inline];;
 
-
 let pl0_unify_callable (f:string) (n:int) (t:plTerm) cc alt =
-  ADD_TO_PROFILING(Printf.sprintf "pl0_unify_callable(%s/%d)" f n);
   match t with
   | #is_callable as c -> let (g,xs) = functor_and_args_of_callable c in
                          alt |> (if n = Array.length xs && f = g then cc xs else plFail)
@@ -6957,7 +6911,9 @@ let pl0_unify_callable (f:string) (n:int) (t:plTerm) cc alt =
                          alt |> pl_bind_var_to_varfree v t (fun alt -> alt |> cc x) [@@inline];;
 
 let pl_unify_string ~chars str list cc alt =
-  let s = if chars then plChars_of_string str else plCodes_of_string str in
+  let s = if   chars
+          then plChars_of_string str
+          else plCodes_of_string str in
   alt |> plUnify_no_occ_chk list s cc    [@@inline];;
 
 let pl0_unify_NilNU t ctx alt =
@@ -6967,7 +6923,7 @@ let pl0_unify_NilNU t ctx alt =
   | #no_Nil_var  -> false          [@@inline];;
 
 let pl0_unify_Nil t cc alt =
-  plCPS_of_NU (pl0_unify_NilNU t unify_ctx0 alt) cc alt          [@@inline];;
+  plCPS_of_NU (pl0_unify_NilNU t unify_ctx0 alt) cc alt  [@@inline];;
 
 let pl_unify_CONS01 (t:plTerm) cc alt =
   match pl_deref t with
@@ -6992,8 +6948,6 @@ let pl_unify_CONS01 (t:plTerm) cc alt =
      CompoundN, CompoundN__split_3, callable) hand their arguments to the
      continuation: no NU form *)
 #undef X
-
-
 
 let [@inline always] pl_unify_2CONS (es:plTerm) (fs:plTerm) cc alt =
   alt |> pl_unify_CONS es (fun x xs alt ->
@@ -7084,7 +7038,6 @@ let aux__get_list_length ~me list =
   | (_,#no_ListFront_var) -> plThrow__error__type_error__list    ~me list
   | (_,#is_var)           -> plThrow__error__instantiation_error ~me
   | (n,#is_Nil)           -> n;;
-
 
 let aux__repeat_1 ~me ~n cc alt = (* this is way better on Intel, but not on Apple M1... why?! *)
   if   n = 0
@@ -7300,9 +7253,7 @@ let already_loaded_modules_and_files = ref [];;
    pre-exist from a dependency or a builtin registration). *)
 let do_compile__loaded_files = ref [];;
 
-
 let prepackaged_libraries : ((string * (unit -> unit)) list) ref = ref []
-
 
 (* ---------------------------------------------------------------------------
    Module loading.  `ensure_loaded' loads a source (once) and returns the
@@ -7858,15 +7809,15 @@ end = struct
 
     let rec loop (t:plTerm) : is_number =
       let  t = pl_deref_maybe_marked t in
-      if   t |> plTerm_is_marked                              (* test if expression is in cache *)
+      if   t |> plTerm_is_marked                 (* test if expression is in cache *)
       then let  ix = pred (plTerm_get_mark t) in
-           if   ix = 0 || !n_cached < c_size                  (* HIT   already at top of LRU?   *)
-           then snd (Array.unsafe_get cache ix)               (*       YES already at top       *)
-           else transpose_in_cache ix                         (*       NO  move to the top by 1 *)
-      else match pl0_get_nonvar ~me t with                    (* MISS  eval and update cache    *)
+           if   ix = 0 || !n_cached < c_size     (* HIT   already at top of LRU?   *)
+           then snd (Array.unsafe_get cache ix)  (*       YES already at top       *)
+           else transpose_in_cache ix            (*       NO  move to the top by 1 *)
+      else match pl0_get_nonvar ~me t with       (* MISS  eval and update cache    *)
            | EVAL_Pair      |> store_in_cache t
            | EVAL_Compound2 |> store_in_cache t
-           | EVAL_Other_cases in                                    (* skip caching these cases *)
+           | EVAL_Other_cases in                       (* skip caching these cases *)
     eval_and_finally_unmark_pairPlTermAnyArray loop t cache Fun.id;;
 
   let eval_expr ~me (t:plTerm) =
@@ -7926,104 +7877,50 @@ end = struct
   let pl0_TEST_2 ~me p (test:(int -> int -> bool)) q =
     if plNUM_is_i p && plNUM_is_i q
     then (match p, q with                            (* two immediates: as ints *)
-          | `Int x, `Int y when both_z_fit_int x y -> test (unsafe__int_of_z x) (unsafe__int_of_z y)
-          | _ -> test (Z.compare (p |> get_Z ~me) (q |> get_Z ~me)) 0)
-    else test (Float.compare (p |> f_of_plNUM ~me) (q |> f_of_plNUM ~me)) 0   [@@inline];;
+          | `Int x, `Int y when both_z_fit_int x y ->
+             test (unsafe__int_of_z x) (unsafe__int_of_z y)
+          | ______ -> test (Z.compare (get_Z ~me p) (get_Z ~me q)) 0)
+    else test (Float.compare (f_of_plNUM ~me p) (f_of_plNUM ~me q)) 0   [@@inline];;
 
-  let pl_TEST_2 ~me p test q = pl0_TEST_2 ~me (eval_expr ~me p) test (eval_expr ~me q)  [@@inline]
+  let pl_TEST_2 ~me p test q =
+    pl0_TEST_2 ~me (eval_expr ~me p) test (eval_expr ~me q)  [@@inline];;
 
-  let pl_TEST_Expr_Num_2 ~me p test q = pl0_TEST_2 ~me (eval_expr ~me p) test q         [@@inline]
+  let pl_TEST_Expr_Num_2 ~me p test q =
+    pl0_TEST_2 ~me (eval_expr ~me p) test q  [@@inline];;
 
   let plNUM_to_IEEEfp ~me (num:is_number) =
     try  num |> f_of_plNUM ~me
     with _ -> match num with `Int i when Z.sign i < 0 -> neg_infinity
-                           | ________________________ ->     infinity
+                           | ________________________ ->     infinity;;
 
   let plTerm_to_IEEEfp ~me (t:plTerm) = plNUM_to_IEEEfp ~me (pl_get_number ~me t);;
 end;;
 
-
 (*******************)
-(* 7.4  DIRECTIVES *)
-(*******************)
-
-(**
-(*
-load_files(Fs,Os)
-
-  1)  get List of filenames (atoms)
-  2)  process load options `Os`
-
-  3)  ensure that Fs does not contain any duplicates
-
-  4)  ensure that no file F in Fs has already been loaded
-?!?!
-WDSD WWSD SICStus (file by file or all at upfront?)
-
-  2)  ensure file exists and can be opened as text with stream S
-
-  3)  for each file F with stream S
-
-                set_prolog_load_context(source, F)   file?
-                set_prolog_load_context(mode , compile / consult (inherited from point of loading) )
-
-get current_type in_module M
-                set_prolog_load_context(module, M)
-
-                set_prolog_load_context(stream, S)
-
-sicstus:
-  load_files: checks upfront, or one after the other?
-  prolog_load_context also works when compiling for user?
- *)
-
-(* prolog load context /2
-
-module x
-hidden false
-source /home/stefan/Desktop/x.pl
-stream '$stream'(2)
-directory /home/stefan/Desktop
-(mode) compile / consult
-import_set=all
-term_pointer
-term_position = '$stream_position'(126,126,7,7)
-file = /home/stefan/Desktop/x.pl
-export_set = [p/1]
-conds = [] ?
-*)
-
-type pl_load_context = {
-  stream
-  hidden
-  mode		compile/consult
-  import_set?
-  export_set
-  conds?
-};;
-*)
-
+ 
 type pl_load_context = {
     module_name : string;
     file_name   : string;
     export_set  : (string * int) list;
 };;
-let plLoadContext_AllKeys = ["module"; "file"; "export_set"]
-let plLoadContexts : pl_load_context list ref = ref [ { module_name = "dummy";
-                                                        file_name = "my_file.pl";
-                                                        export_set = [ ("foo",0); ("bar",1) ] } ]
+let plLoadContext_AllKeys = ["module"; "file"; "export_set"];;
+let plLoadContexts : pl_load_context list ref =
+  ref [ { module_name = "dummy";
+          file_name   = "my_file.pl";
+          export_set  = [ ("foo",0); ("bar",1) ] } ];;
 
 let get_top_load_context ~me =
   match !plLoadContexts with
   | []     -> plThrow__error__context_error__query__declaration ~me
-  | tos::_ -> tos
+  | tos::_ -> tos;;
 
 let get_value_opt_of_plLoadContext (lc:pl_load_context) = function
-  | "export_set" -> let exported = List.map ~f:plPredicateIndicator_of_pair lc.export_set in
+  | "export_set" -> let f = plPredicateIndicator_of_pair in
+                    let exported = List.map ~f lc.export_set in
                     Some(plList_of_list(exported))
   | "file"       -> Some(plAtom(lc.file_name))
   | "module"     -> Some(plAtom(lc.module_name))
-  | ____________ -> None
+  | ____________ -> None;;
 
 NondetPred_2(prolog_load_context,key,value)
   match !plLoadContexts with
@@ -8044,7 +7941,6 @@ DetPred_1(ensure_loaded,file_or_files) SIDE_EFFECT(loading)
   | (#is_atom | #is_Compound1) as x -> Loader.ensure_and_import ~me ~into:sm x
   | _________________________ as xs ->
      plList_iter ~me ~may_be_partial:false ~f:(Loader.ensure_and_import ~me ~into:sm) (xs :> plTerm);;
-
 
 
 (*  the clause store of interpreted predicates (type pl_interp_pred)  *)
@@ -8521,7 +8417,6 @@ let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
       | `Multifile        -> add_or pl_pp__multifile     (pl_pp__singlefile   , "singlefile"   )
       | `Private          -> add_or pl_pp__private       (pl_pp__public       , "public"       )
       | `Public           -> add_or pl_pp__public        (pl_pp__private      , "private"      )
-      (*      | `Block b          -> add ~always_add_duplicate:false b *)
       | `Meta_predicate m -> let args  = args_of_callable m in
                              let bools = Array.map ~f:(function `Atom ":" | `Int _ -> true
                                                                 | ________________ -> false) args in
@@ -8529,8 +8424,6 @@ let pl_add_property_to_predicate ~me ~sm ((f,a) as f_a) property =
                              always_add (PP_Meta_predicate(m,bools)))
   | _ -> (* builtins *) plThrow__error__permission_error__modify__static_procedure ~me (plPredicateIndicator_of_pair f_a);;
 
-
-(* erlaubt SICStus bei allen folgenden directives (dynamic,public,private,...) commalists als argumente? *)
 
 let pl_declare_property_for_skeletons ~me ~sm ~f x =
   plCommaList_to_list_si ~me x
@@ -8695,7 +8588,6 @@ NondetPred_1(call_without_side_effects,goal)
 (*  throw/1  _______________________________________________  7.8.10  *)
 DetPred_1(throw,exn)   exn |> pl_get_nonvar ~me |> plThrow;;
 
-
 (*  freeze/2  ______________________________________________________  *)
 let all_builtin_and_control_structures ~ctx =
   let rec loop x =
@@ -8741,10 +8633,11 @@ let rec freeze_var ~oldest (v:is_var) (att_goal:plTerm) (code:plNondetPred) ctx 
 let residual_goal_of ~ctx goal : plTerm =
   if   all_builtin_and_control_structures ~ctx goal
   then goal
-  else pl_Colon (plAtom ctx.source_module.name) goal
+  else pl_Colon (plAtom ctx.source_module.name) goal;;
 
 (* the residual goal of freeze(v,goal) called in ctx.source_module *)
-let freeze_att_goal ~ctx v goal : plTerm = `Compound2("freeze",v,residual_goal_of ~ctx goal)
+let freeze_att_goal ~ctx v goal : plTerm =
+  `Compound2("freeze",v,residual_goal_of ~ctx goal);;
 
 let aux__freeze_3 ~me v goal att_goal ctx cc alt =
   let p_0 = prepare_for_execution ~me ~ctx goal in
@@ -8759,13 +8652,13 @@ let aux__freeze_3 ~me v goal att_goal ctx cc alt =
 NondetPred_2(freeze,var,goal)             alt |> aux__freeze_3 ~me var goal plTerm_NULL ctx cc;;
 NondetPred_3(freezex,var,goal,att_goal)   alt |> aux__freeze_3 ~me var goal att_goal    ctx cc;;
 
-
 (*  frozen/2  ______________________________________________________  *)
 NondetPred_2(frozen,v,goal)
   alt |> plUnify goal (plCommaList_of_list ~empty:(`Atom "true")
                          (match pl_deref v with
                           | #no_AttVar -> []
-                          | `AV v      -> v.a_blocked |> List.rev_map ~f:(fun e -> e.g_goal))) cc;;
+                          | `AV v      -> v.a_blocked
+                                          |> List.rev_map ~f:(fun e -> e.g_goal))) cc;;
 
 (*  call_residue_vars/2  ___________________________________________  *)
 NondetPred_2(call_residue_vars,goal,vars)
@@ -9088,14 +8981,15 @@ let dif_step st blocked x y cc alt =
 
 NondetPred_2(dif,x,y)
   match dif_unifier_vars x y alt with
-  | None          -> alt |> cc                       (* entailed: nothing to post *)
-  | Some []       -> alt |> plFail                   (* X == Y *)
+  | None    -> alt |> cc                       (* entailed: nothing to post *)
+  | Some [] -> alt |> plFail                   (* X == Y *)
   | Some vs ->
      let st = susp_create alt.eng in
-     let rec blocked = { g_goal          = `Compound2("dif",x,y);
-                         g_source_module = ctx.source_module;
-                         g_closure       = (fun _ctx cc alt ->
-                                              dif_step st blocked x y cc alt); } in
+     let rec blocked =
+       { g_goal          = `Compound2("dif",x,y);
+         g_source_module = ctx.source_module;
+         g_closure       = (fun _ctx cc alt ->
+           dif_step st blocked x y cc alt); } in
      vs |> List.iter ~f:(fun v -> susp_attach st blocked v alt);
      alt |> cc;;
 
@@ -9189,8 +9083,6 @@ let aux__subsumes_term ~generic ~specific =
 
 SemidetPred_2(subsumes_term,generic,specific)
   aux__subsumes_term ~generic ~specific;;
-
-
 
 
 (*  TYPE TESTING  =============================================  8.3  *)
@@ -9395,7 +9287,8 @@ let aux__univ_term ~me list : plTerm =
   | []    -> plThrow__error__domain_error__non_empty_list ~me list
   | [x]   -> (pl_get_atomic ~me x :> plTerm)
   | x::xs -> let f = pl_get_atom ~me x in
-             if List.length xs > pl_max_arity then plThrow__error__representation_error__max_arity ~me;
+             if   List.length xs > pl_max_arity
+             then plThrow__error__representation_error__max_arity ~me;
              pl_callable f (Array.of_list xs);;
 
 PlainSemidetPred_2(Univ,"=..",term,list)
@@ -9426,7 +9319,7 @@ PlainNondetPred_2(DCG_arrow,"-->",_h,_b)
 let [@inline always] pl_entrail_and_overwrite_PlainVar_with_Chars (eng:pl_engine) (d:is_PlainVar) t =
   let `V id = d in
   entrail eng (fun () -> block_ununsafe_set d 0 `V;
-                     block_unsafe_set   d 1 id);
+                         block_unsafe_set   d 1 id);
   block_ununsafe_set d 0 `Chrs;
   block_unsafe_set   d 1 t;;
 
@@ -9656,23 +9549,6 @@ SemidetPred_2(is,lhs,rhs)
   (*  (>=)/2 - arithmetic greater than or equal  ____________  8.7.1  *)
   P(LEQ,<=,"=<") P(GEQ,>=,">=")
 #undef P
-
-PlainNondetPred_2(Safer_Arith_LEQ,"safer =<",a,b)
-  match (a,b) with
-  | `Int x, `Int y when both_z_fit_int x y ->
-     alt |> plSucceedIf (unsafe__int_of_z x <= unsafe__int_of_z y) cc
-  | _ -> match pl_deref (a:>plTerm), pl_deref (b:>plTerm) with
-         | `Int x, `Int y when both_z_fit_int x y ->
-            alt |> plSucceedIf (unsafe__int_of_z x <= unsafe__int_of_z y) cc
-         | fst, ((#is_var as v) as snd) ->
-            let goal = pl_Compound2 "safer =<" fst snd in
-            alt |> aux__freeze_3 ~me v goal goal ctx cc
-         | (#is_var as v) as fst, snd ->
-            let goal = pl_Compound2 "=<" fst snd in
-            alt |> aux__freeze_3 ~me v goal (`Compound2("freeze",v,goal)) ctx cc
-         | (a,b) -> let res = BasicArithmetic.pl_TEST_2 ~me:K_n(Safer_Arith_LEQ,2) a (<=) b in
-                    alt |> plSucceedIf res cc;;
-
 
 (*  CLAUSE RETRIEVAL AND INFORMATION  =========================  8.8  *)
 
@@ -10273,20 +10149,11 @@ let plCopyHead_and_mark_varUses ~n_head_vars ~mask (head:is_callable) : is_calla
     | #is_callable as c -> let (f,args) = functor_and_args_of_callable c in
                            pl_callable f (Array.map ~f:(loop j) args) in
   let (f,args) = functor_and_args_of_callable head in
-  pl_callable f (Array.mapi ~f:loop args)
-
-let call_args_to_string args =
-  let buf = Buffer.create 11 in
-  Buffer.add_string buf "[|";
-  args |> Array.iter ~f:(fun x -> let y = compile_copyterm_to_string x in
-                                  Printf.bprintf buf "%s;" y);
-  Buffer.add_string buf "|]";
-  Buffer.contents buf;;
+  pl_callable f (Array.mapi ~f:loop args);;
 
 let make_body_args args =
   let mX = compile_copyterm in
   let ix = Array.map args ~f:(fun (t:plTerm) -> match t with `V id -> unsafe__int_of_obj id | _ -> -1) in
-  (*  let args_str = call_args_to_string args in*)
   match args with
   | [||] -> fun env -> [||]
   | [|_|] when ix.(0) >= 0 -> let i = ix.(0) in fun env -> [|ARRAY_GET(env,i)|]
@@ -11587,8 +11454,6 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                           then cc alt
                                           else raise (CutTo(cp.depth,cc,cp))
          | I_NotProvable(x) ->
-            (*            Printf.printf "compiling NOT ??? %s\n" (string_of_icode n); *)
-
             (match sync_ite x (fun _ _ _ alt -> plFail alt) (fun _ _ cc alt -> cc alt) with
              | Some f -> f
              | None ->
@@ -11600,11 +11465,6 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
          (* a call with new variables that are made here, or returned by it *)
          | I_And((I_Call(sm,c) as x),y) when List.exists late ~f:(fun p -> p.lp_goal == c) ->
             call_with_late (List.find late ~f:(fun p -> p.lp_goal == c)) sm c (loop ~tail:true x) y ~tail
-
-         | I_And(I_Call _,
-                 I_And(I_Call _,y))
-              when ((* Printf.printf "aux_compile g1+g2 = %s\n" (string_of_icode (I_And(g1,g2))); *)
-                    false) -> failwith "OJE"
 
          (* a goal that wakes nothing: a test, or X is Expr with a new X *)
          | ( I_And(I_Call(sm,c),y) | I_IfThen(I_Call(sm,c),y) )
@@ -11648,7 +11508,6 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
             let if_then = (match n with I_IfThen _ -> true | _ -> false) in
 
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
-            (*            Printf.printf "compiling AND/IF-THEN(%s) semidet (%s/%d)\n" (string_of_icode n) f a;*)
             let make_body_args = make_body_args args in
 
             let f_semidet = call_semidet sm c (get_semidet sm (f,a)) make_body_args in
@@ -11685,20 +11544,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
             (fun env ctx cc alt ->
               x env ctx cc (alt |> plPushAlt (fun alt -> y env ctx cc alt)))
 
-(*       | I_IfThenElse(I_Call(_,`Compound1("nonvar",`V v_x)),y,z) as n ->
-            Printf.printf "compiling if-then-else NONVAR\n";
-            let (y,z) = (loop y,loop z) in
-            (fun env ctx cc alt ->
-              if   pl_is_nonvar (ARRAY_GET(env,unsafe__int_of_obj v_x))
-              then alt |> y env ctx cc
-              else alt |> z env ctx cc)
-            *)
-
          | I_IfThenElse(I_Call(sm,c) as x,y,z)
               when callable_is_semidet sm c
                    && (match cond_step ~last:true ~nested:false x with Some { st_quick = Some _; _ } -> false | _ -> true) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
-            (*            Printf.printf "compiling if-then-else semidet (%s/%d)\n" f a; *)
             let make_body_args = make_body_args args in
 
             let f_semidet = call_semidet sm c (get_semidet sm (f,a)) make_body_args in
@@ -11733,7 +11582,6 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                    end)
 
          | I_IfThenElse(x,y,z) ->
-            (*            Printf.printf "compiling if-then-else ??? %s\n" (string_of_icode n); *)
             let (y,z) = (loop ~tail y,loop ~tail z) in
             (match sync_ite x y z with
              | Some f -> f
@@ -11798,16 +11646,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                   depth         = (ctx:pl_context).depth + 1; fresh = 0 } in
                       if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                       alt |> plSucceedIf (f_sd env ctx alt) cc
-                 | [] -> (* let args_str = call_args_to_string args in
-                            let prof_str = Printf.sprintf "CALL(%s:%s/%d)" sm.name f a in
-                            if f = "is" && a = 2 then ADD_TO_PROFILING(Printf.sprintf "CALLING(%s/%d,%s)" f a args_str); *)
-                         (match call_mask c with
+                 | [] -> (match call_mask c with
                           | None ->
                          fun env ctx cc alt ->
-                         (* ADD_TO_PROFILING(prof_str); *)
                            let args     = make_body_args env in
-                           (*let args_str = call_args_to_string args in *)
-                           (* ADD_TO_PROFILING(Printf.sprintf "CALL(%s/%d,%s)" f a args_str);*)
                            let ctx = { cut_parent    = alt;
                                        source_module = sm;
                                        depth         = (ctx:pl_context).depth + 1; fresh = 0 } in (* execute body in the right module *)
@@ -12512,7 +12354,6 @@ DetPred_1(set_output,s_or_a)
   MARK_DID_IO;
   plCurrentOutput := pl_get_OutChannel ~alias:Maybe ~me s_or_a;;
 
-
 let map_i_o_channel ~i ~o = function
   | ReadBin(_,t) | ReadTxt(_,t) -> i t
   | Append t | Write t          -> o t;;
@@ -12566,15 +12407,10 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
        | `Append -> Append (aux__sys_open ~me ~mode:`Write source_sink file_name (fun () ->
                               open_out [Open_append;          ])) in
 
-     (* disable reposition if source_sink is not a regular file *)
-     (*     let reposition = reposition && Sys.is_regular_file s in
-
-            what if is was created above?
-      *)
-
-     let reposition = reposition &&
-                        Unix.((fstat (stream |> map_i_o_channel ~i:descr_of_in_channel
-                                                  ~o:descr_of_out_channel)).st_kind = S_REG) in
+     let reposition =
+       reposition &&
+         Unix.((fstat (stream |> map_i_o_channel ~i:descr_of_in_channel
+                                   ~o:descr_of_out_channel)).st_kind = S_REG) in
 
      let info = make_plFD stream
                   ~id:(get_int_and_incr n_all_streams_ever)
@@ -12618,13 +12454,10 @@ let aux__close ~me ~s_or_a ~options =
                 if not o_force then
                   plThrow__error ~me (`Compound1("system_error", plAtom msg)));
 
-      (* XXX is it possible to set the same stream as both current input AND current output ??? *)
       if plIdenticalTo sd.stream_term (let (x,_,_) = !plCurrentInput in x) then
-        ((* print_string "closing current input\n"; *)
-         reset_plCurrentInput ())
+        (reset_plCurrentInput ())
       else if plIdenticalTo sd.stream_term (let (x,_,_) = !plCurrentOutput in x) then
-        ((* print_string "closing current output\n"; *)
-         reset_plCurrentOutput ());
+        (reset_plCurrentOutput ());
     end
 
 DetPred_1(close,s_or_a)           aux__close ~me ~s_or_a ~options:plNIL;;
@@ -12761,13 +12594,10 @@ SemidetPred_0(at_end_of_stream)
   let (_,_,x) = !plCurrentInput in
   x.end_of_stream <> Not;;
 
-
 SemidetPred_1(at_end_of_stream,s_or_a)
   MARK_DID_IO;
   let (_,_,x) = pl_get_InChannel ~alias:Maybe ~me s_or_a in
   x.end_of_stream <> Not;;
-
-
 
 (*  set_stream_position/2  _________________________________  8.11.9  *)
 let flush_channel_buffer x =
@@ -13498,10 +13328,12 @@ let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
 
 DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
   match pl_get_atom ~me flag with
-  | "argv" | "bounded" | "char_conversion" | "debug" | "dialect" | "discontiguous_warnings"
-    | "fileerrors" | "integer_rounding_function" | "legacy_char_classification" | "max_arity"
-    | "max_integer" | "max_tagged_integer" | "min_integer" | "min_tagged_integer" | "os_argv"
-    | "quoted_charset" | "redefine_warnings" | "syntax_errors"
+  | "argv" | "bounded" | "char_conversion" | "debug" | "dialect"
+    | "discontiguous_warnings" | "fileerrors"
+    | "integer_rounding_function" | "legacy_char_classification"
+    | "max_arity" | "max_integer" | "max_tagged_integer" | "min_integer"
+    | "min_tagged_integer" | "os_argv" | "quoted_charset"
+    | "redefine_warnings" | "syntax_errors"
     -> plThrow__error__permission_error__modify__flag ~me flag
 
   | "print_write_options" ->
@@ -13560,24 +13392,7 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
 DetPred_0(halt) SIDE_EFFECT(halt)     exit 0
 DetPred_1(halt,x) SIDE_EFFECT(halt)   exit (pl_get_Int63 ~me x)
 
-
 (* end of implementation of ISO 13211-1 builtin predicates *)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 (******)
 
@@ -13681,24 +13496,7 @@ PlainNondetPred_2(Consult,".",x,xs) SIDE_EFFECT(loading)
     | y::ys -> alt |> aux__consult_one ~me y ctx (loop ys) in
   alt |> loop (x :: getList_of_plList ~me xs);;
 
-
-SemidetPred_1(eq_int0, x)
-  match x with
-  | `Int z -> z_eq_0 z
-  | x -> match pl_deref x with
-         | `Int z -> z_eq_0 z
-         | ______ -> false;;
-
 (***)
-
-(* => library(termio) *)
-(*
-NondetPred_1(read_tokens,tokens)
-  let (_,fd,_) = !plCurrentInput in
-  alt |> plUnify tokens (plList_of_list (read_tokens fd)) cc;;
-NondetPredV_of_NondetPred_1(read_tokens);;
- *)
-(* TBD variant that uses stream or alias *)
 
 (* Expands a DCG rule into a Prolog rule, when no error condition applies.
    cf. https://www.complang.tuwien.ac.at/ulrich/iso-prolog/dcgs/dcgsdraft-2015-11-10.pdf *)
@@ -13799,8 +13597,6 @@ NondetPred_3(expand_goal,goal,m,x)
   let sm = Modules.find_or_create (pl_get_atom ~me m) in
   alt |> plUnify x (aux__expand_goal_builtin ~me ~sm goal) cc;;
 
-(* TBD dcg semi-context?! *)
-
 (* get_export_list_of_module and report_lib_import now live inside `Loader'
    (as exported_indicators / report_imports). *)
 
@@ -13810,65 +13606,15 @@ DetPred_1(use_module, file) SIDE_EFFECT(loading)
     Loader.import_exports ~me ~exporter:m ~into:sm.name;;
 
 DetPred_2(use_module, file, pred_inds) SIDE_EFFECT(loading)
-    (* TBD make sure file is an atom? *)
     let sm = ctx.source_module in
     let  m = Loader.ensure_loaded ~me ~into:sm file in
     Loader.import_listed ~me ~exporter:m ~into:sm.name pred_inds;;
 
-(* at first, do not support:
-    - reloading
-     - conflict resolution (predicate already defined, etc) *)
 (***)
-
-(* 4.9.5 Load Context
-
-When a Prolog source file is being read in, some aspects of the load
-context can be accessed by the built-in predicate
-prolog_load_context/2, which accesses the value of a given key. The
-available keys are:
-
-source The absolute path name of the file being compiled. During
-loading of a PO file, the corresponding source file name is returned.
-
-file Outside included files (see Include Declarations) this is the
-same as the source key. In included files this is the absolute path
-
-name of the file being included.
-
-directory The absolute path name of the directory of the file being compiled/loaded. In included files
-this is the directory of the file being included.
-
-module The source
-module (see ref-mod-mne). This is useful for example if you are
-defining clauses for user:term_expansion/6 and need to access the
-source module at compile time.
-
-stream The stream being compiled or loaded from.
-
-term_position A term representing the stream position of the last clause read.
-*)
-
-  (***)
-(*
-THIS should help! get predicate_proeprty running again!!
-and pl_predicate = plNondetPred_N * pl_procedure_kind * pl_predicateInfo
-and pl_predicateInfo = Built_in
-                     | General of pl_g_predicate
-and pl_g_predicate = { mutable pi_interpreted          : pl_dyn_pred option;
-                       mutable pi_imported_from    :      string option;
-                       mutable pi_caml_module_name : string; }
-
-and pl_l_predicate = {
-                       imported_from (e.g., `Atom "gc") NOT an option! always the prolog name
-                       list (* block,... *)
-}
-                     *)
-
 
 (* take care of `pp_list` items like "block", "meta_predicate", etc *)
 NondetPred_2(predicate_property,pred_skel,property)
   let predprop_to_plTerm f = function
-    (*    | PP_Imported_from s -> `Compound1("imported_from",plAtom s) *)
     | PP_Determinism s -> `Compound1("determinism",plAtom s)
     | PP_Meta_predicate(c,_) -> `Compound1("meta_predicate",(c:>plTerm))
     | PP_xMeta_predicate(decl) ->
@@ -14266,10 +14012,6 @@ DetPred_0(jit_explain) SIDE_EFFECT(jit)
 
 (***)
 
-
-(*HEREEE*)
-
-
 let add_xMeta_pred_decl_for_builtin (f:string) (decl:string) =
   (* decl is a string of chars '?' | ':' | '0'..'9',
      anything different than '?' indicates module-prefixing *)
@@ -14559,27 +14301,6 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
 
   NondetPred_2(attribute_goal,v,conj)
     alt |> aux__attribute_goal_2 ~me v conj ctx cc;;
-
-  (* listing/0, listing/1   only for dynamic predicates! *)
-  (* portray hook! *)
-(* portray clause/[1,2]
-
-| ?- portray_clause((foo(X) :- ( integer(X) -> write(int(X)) ; nonvar(X) -> write(nonvar(X)) ; true))).
-foo(A) :-
-        (   integer(A) ->
-            write(int(A))
-        ;   nonvar(A) ->
-            write(nonvar(A))
-        ;   true
-        ).
-
-style? tab=3
-   (  foo
-   -> bar
-   ;  baz
-   *-> fo
-   )
- *)
 
   let get_atom_properties (s:string) =
     let open PlOperators in
@@ -15219,7 +14940,6 @@ let reprepare_callers ~me f a =
       | _ -> ()))
 
 NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
-(*print_endline "do_compile ENTER"; *)
   let file_name = pl_get_atom ~me file_name in
 
   (* a RELOAD if this file has been loaded before (see do_compile__loaded_files) *)
@@ -15425,7 +15145,6 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         atts |> List.iter ~f:(fun x ->
                     let (f,a) = pl_get_predicate_indicator ~me x in
                     let m = !plFlag__typein_module in
-                    (*Printf.printf "decl attribute %s:%s/%d\n" m f a; *)
                     if a != 1 then begin print_endline "!!! attributes with arity != 1 not supported...";
                                          exit 1;
                                    end;
@@ -15434,17 +15153,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                     | Some _ -> Printf.printf "! warning: duplicate declaration of attribute %s:%s/%d\n" m f a
                     | None   -> let n = Hashtbl.length all_attribute_indices in
                                 Hashtbl.replace all_attribute_indices (m,f,a) n;
-                                set_att_index_bit n (module_bit m)
-                              (*
-                                Printf.printf "! adding declaration of attribute %s:%s/%d  ==>  %d\n" m f a n *));
-
-(*                    (pl_writeq_to_string x));
-  let old_typein_module = !plFlag__typein_module in*)
-
-        (*     | `Compound1(":-",`Compound1("attribute",`Compound2("/",(#is_atom as f),`Int a))) -> *)
-        (*          print_endline "m2"; *)
-        (* make sure there is EXACTLY one attribute decl per file/module *)
-        (* TBD also support comma list (sicstus compatibility!) *)
+                                set_att_index_bit n (module_bit m));
 
         let nm = !plFlag__typein_module in
 
@@ -15477,7 +15186,6 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         loop ()
 
      | `Compound1(":-",`Compound1("initialization",goal)) ->
-        (* BOILER *)
         add_to_pending (fun () ->
             let s = pl_writeq_to_string goal in
             (try (match pl_run_goal goal !ctx alt with
@@ -15513,14 +15221,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
              maybe_reset := old_maybe_reset;
              plFlag__typein_module := old_typein_module)
           (fun () -> safe_loop ());
-
         loop ()
-(*        pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
 
-  let old_typein_module = !plFlag__typein_module in
-
-        loop ()
- *)
      | `Compound1(":-",`Compound1("dynamic",x)) ->
         pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
         loop ()
@@ -15566,10 +15268,6 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             | None -> false) then
           failwith (Printf.sprintf "module '%s' is already defined! skipping the rest..." module_name_string)
         else begin
-(*              Printf.printf "!!! got module name '%s'\n" module_name_string;
-              Printf.printf "!!! export list '";
-              List.iter ~f:(fun (f,a) -> Printf.printf "%s/%d " f a) pred_inds;
- *)
             ignore (Modules.add_library ~source:(File(file_name,0.0)) module_name_string);
 
             let m = get_option ~me:"do_compile (5)" (Modules.find module_name_string) in
@@ -15760,39 +15458,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
   if file_name <> "user" && not is_reload then
     do_compile__loaded_files := file_name :: !do_compile__loaded_files;
-
   alt |> cc;;
 
-    (*
-      open file
-
-      if ":- module(x,[])"  =>  set typein-module to x
-
-        read_term until eof {
-
-          show info which options&c are ignored: e.g., hidden(true|false)
-          cases
-%                :- include(x).
-                :- module(name,exports).                 => set typein-module
-%                :- module(name,exports,options).         => set typein-module
-
-%                :- if else elif endif.
-
-                :- dynamic pred/n.
-                :- discontiguous pred/n.
-
-                :- multifile pred/n.
-                :- public pred/n.
-                :- private pred/n.
-                :- initialization f/n.
-                :- meta_predicate f(...).
-                :- block f(...).
-                :- volatile (...).
-        }
-
-      CLOSE file
-      restore typein-module (if set)
-     *)
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__prolog.preds.mlh"
@@ -15814,7 +15481,7 @@ let rec main_loop () =
   plResetGlobalState ();
   let sm = get_option ~me:"main_loop" (Modules.find !plFlag__typein_module) in
 
-  (*DELit   let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in *)
+  (* let prompt = Printf.sprintf "[%s]  #%d  ?- " sm.name (get_int_and_incr global_query_counter) in *)
   let prompt = "?- " in
 
   let alt000 = make_alt000 () in
@@ -15827,9 +15494,6 @@ let rec main_loop () =
   let reply_line = ref "" in
 
   let rec cc residue_vars alt =
-(*    Printf.printf "sol%d: " !n_sols;
-    Printf.printf "\n\n#residue vars = %d\n\n\n" (List.length residue_vars); *)
-
     let r = get_option ~me:"main_loop (2)" !rt in
 
     let queryVars = r.variables  in
@@ -15842,15 +15506,7 @@ let rec main_loop () =
              (fun alt -> cc1 (queryVars @ attrVars) alt)
 
   and cc1 allVars alt =
-(*    print_string "allVars = [";
-    allVars |> List.iter ~f:(fun x -> print_string (pl_writeq_to_string x); print_string "; ");
-    print_endline "]";
-    print_string "allVars = [";
-    allVars |> List.iter ~f:(fun x -> print_int (Obj.magic x : int); print_string "; ");
-    print_endline "]";
-    *)
     let allVars = List.sort_uniq ~cmp:plTermCompare allVars in
-    (*    Printf.printf "allVars = %s\n%!" (pl_writeq_to_string (plList_of_list allVars)); *)
 
     if true then begin Hashtbl.reset (Domain.DLS.get var_to_name_key); (* false may also be useful sometimes! *)
                        Hashtbl.reset (Domain.DLS.get var_names_key);
@@ -15865,25 +15521,18 @@ let rec main_loop () =
                                let v_y = try get_var_id y with _ -> 0 in
                                compare v_x v_y) (Obj.magic queryVars_w_atts : is_var list) in
     let queryVars_w_atts = (queryVars_w_atts :> plTerm list) in
-    (*    print_endline (Printf.sprintf "h1 : len = %d" (List.length queryVars_w_atts)); *)
     let residual_goals = queryVars_w_atts
                          |> List.map ~f:(fun t ->
                                 let dst = plFreshVar alt.eng in
-                                (*                                print_endline "a0";*)
                                 (try  run_handling_cut (Lib__prolog.plNx__attribute_goal_2 t dst ctx to_unit) alt
                                  with e -> print_endline (Printf.sprintf "MYexn: %s" (Printexc.to_string e));
                                            raise e);
-                                (*                                print_endline "a2"; *)
                                 let retval = plCommaList_to_list_si ~me:k__toplevel_0 dst in
-                                (*                                print_endline "a3"; *)
                                 retval) in
-    (*    print_endline "h1"; *)
     let residual_goals = residual_goals
                          |> List.flatten in
-    (*    print_endline "h1"; *)
     let acc = ref [] in
     let sm_typein = get_option ~me:"main_loop (4)" (Modules.find !plFlag__typein_module) in
-    (*    print_endline "h1"; *)
     let rec loop sm_opt x =
       match pl_get_callable ~me:k__toplevel_0 x with
       | `Compound2(",",a,b) -> loop sm_opt a;
@@ -15905,13 +15554,11 @@ let rec main_loop () =
               | _ -> pl_compound2 ":" m c in
 
          acc := maybe_module_prefixed :: !acc in
-    (*    print_endline "h1"; *)
 
     let () = residual_goals |> List.iter ~f:(loop None) in
     let residual_goals = !acc
                          |> pl__aux_sort_raw_2 ~me:k__toplevel_0 ~uniq:true in
     let assc = ref r.variable_names in
-    (*    print_endline "h1"; *)
 
     (* bindings of named query variables are known under those names, too.
        anonymous query variables ("_") get no name here: the writer names
@@ -15947,7 +15594,6 @@ let rec main_loop () =
     r.variables
     |> List.iter
          ~f:(fun v ->
-           (*            let v = pl_deref v in *)
 	   match List.assq_opt v r_variable_names with
 	   | None -> ()
 	   | Some name when not TST_MI_FLAG(toplevel_print_anon) && name.[0] = '_' -> ()  (* ??? *)
@@ -16074,15 +15720,12 @@ let rec main_loop () =
                                  | PlEXN t -> pl_writeq_to_string t
                                  | e       -> Printexc.to_string e))
           end in
-(*    with x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
-              Printf.printf "error(system_error0,camlEXN('%s'))\n\n" (Printexc.to_string x) in *)
 
   let r =
     (try
        begin
          plResetGlobalState ();
 
-         (*         set__itimer_PROF__noerr 0.0; *)
          if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_reset; (* bold prompt, clears any prior colour *)
          puts_now prompt;
          if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in;  (* user input in blue *)
@@ -16165,9 +15808,7 @@ let rec main_loop () =
 		                   e);
                          flush_all (); print_string (tl_ansi tl_c_err); print_string "!!! uncaught exception: "; print_endline (Buffer.contents buf); print_newline ();
                          det_exit := true
-            | CutTo(_,cc,cp) ->
-               (*               print_endline "toplevel caught cutto"; *)
-               innerloop cc cp
+            | CutTo(_,cc,cp) -> innerloop cc cp
 
             | x -> print_string (tl_ansi tl_c_err); print_string "! uncaught exception: ";
                    Printf.printf "error(system_error2,camlEXN('%s'))\n" (Printexc.to_string x); print_newline ();
@@ -16246,13 +15887,11 @@ let print_welcome_message () =
 #include "bootstrap_prolog.inc.ml"
 
 let main () =
-
   let assert_active = try  assert (Sys.opaque_identity false); false
                       with _ -> true in
   if not assert_active then failwith "! ASSERTIONS NOT ACTIVE";
 
   let open Printf in
-  (* ??? *)
   (* when we get here, command line arguments have already been pre-processed! *)
 
   (* GC: space_overhead 200 (OCaml's default: 120): constraint solving keeps
