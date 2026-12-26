@@ -103,3 +103,8 @@ excluded from version control.
 ## License
 
 Released under the [MIT License](LICENSE).
+
+Files that carry their own copyright and license notice (for example
+`library/clpz.pl`, `library/lambda.pl` and some of the benchmark programs) are
+covered by that notice, not by the MIT license of this repository.
+`simple_analyzer.pl` and `unify.pl` are for non-commercial use only.
