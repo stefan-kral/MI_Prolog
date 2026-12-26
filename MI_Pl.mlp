@@ -3837,12 +3837,17 @@ and run_items items cc alt =
    goal compiled before its predicate existed, ...) each level would
    otherwise wrap the continuation once more -- memory growing with the
    depth of a tail recursion (lp :- call(lp): 47 MB per 1.5 million
-   calls).  The test: the code pointer of the closure (field 0). *)
-let flush_wrapper_code : Obj.t ref = ref (Obj.repr 0)
+   calls).  The test: the code pointer of the closure (field 0).
+   Kept as an integer, its two low bits set (code is aligned to 4 bytes or
+   more): the GC must never see a code pointer in a variable.  It would take
+   the bytes before the function for a block's header, and crash trying to
+   mark it -- or not, depending on what these bytes are. *)
+let [@inline always] code_of_closure (f : pl_alt -> unit) : int = (block_unsafe_get f 0 : int) lor 1
+let flush_wrapper_code : int ref = ref 0
 let [@inline never] flushing (cc : pl_alt -> unit) : pl_alt -> unit =
-  if Obj.field (Obj.repr cc) 0 == !flush_wrapper_code then cc
+  if code_of_closure cc = !flush_wrapper_code then cc
   else (fun alt -> flush_wakeups cc alt)
-let () = flush_wrapper_code := Obj.field (Obj.repr (flushing (fun _ -> ()))) 0
+let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()))
 
 (* PL_STEP(k,alt): a step boundary inside a NATIVE nondeterministic built-in, i.e.
    where the Prolog definition of the predicate makes its recursive call (and
