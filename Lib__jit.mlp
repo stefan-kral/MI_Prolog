@@ -861,7 +861,9 @@ type pred = { p_sm      : pl_module;
    variables, the goal let-binds them (the rest of the clause is in its
    continuation, so every later use is in scope) *)
 type fplan = { fp_form : functional_form option; fp_direct : int list;
-               fp_destr : bool }
+               fp_destr : bool; fp_ret : int }
+(* fp_ret: >= 0: a call of a predicate of the batch in its return form
+   (see "return forms"): this argument is what the continuation gets *)
 (* fp_destr: X = f(A1,...,An) (either side), X known, the Ai distinct first
    occurrences: a compound X is taken apart -- the Ai are its arguments, no
    variables are created, nothing is bound or trailed; an unbound X gets
@@ -911,7 +913,12 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
              mutable hoist : string list;
              (* clauses whose variant _k (first argument known from the
                 index) is just `cc alt': a call of it is inlined *)
-             mutable trivial_k : string list; }
+             mutable trivial_k : string list;
+             (* return forms: the arguments each predicate (p_fn) can return,
+                the forms called so far, and whether one is being generated *)
+             mutable rets : (string * int list) list;
+             mutable rets_used : (pred * int) list;
+             mutable ret_mode : bool; }
 
 (* ---- decisions ----
    Every choice that shapes the generated code is recorded as a note: which
@@ -1012,6 +1019,7 @@ let term_comment t = comment_safe (shorten (unquote_vars (pl_writeq_to_string (r
    the current predicate); the result is the comment to put before its code *)
 let decide g (goal:plTerm) (kind:plTerm) (why:string) : string =
   let ord = match Stdlib.List.assq_opt (Obj.repr goal) g.order with Some i -> i | None -> -1 in
+  if not g.ret_mode then       (* the return form: the same decisions again *)
   g.notes <- { n_pred = g.cur_key; n_clause = g.cur_clause; n_ord = ord; n_goal = rename_vars goal;
                n_kind = kind; n_why = why } :: g.notes;
   if not !plFlag__jit_comments then "" else
@@ -1371,20 +1379,240 @@ let term_size_exceeds (limit:int) (t:plTerm) : bool =
     | _                 -> () in
   try walk t; false with Exit -> true
 
+(* ---- return forms ----
+   p(Xs, R0) with R0 a first occurrence: instead of creating R0 before the
+   call for p to bind, a second version of p, its return form for that
+   argument, calls its continuation with the value: no variable, no binding,
+   no trail check, and nothing for the garbage collector to keep (see
+   late_scopes).  The clause  p(X, T) :- Body  becomes
+       p'(X) :- Body, return T
+   where T's variables that occur nowhere else in the head are variables of
+   the body now.  The argument's position stays, with a dummy: the masks of
+   fresh arguments and the indexes count positions.
+
+   The last call of a clause is not one any more, unless it returns the very
+   value to return.  So argument i of p can be returned if this costs no
+   stack: a last call of a clause of p
+   - of a predicate that may lead back to p must be a call q(..., R) of a
+     predicate that can return R, where R is argument i of the clause's head
+     and occurs nowhere else;
+   - otherwise is a built-in that calls no goals, an imported predicate that
+     is no meta-predicate, or a predicate of the batch with such last calls
+     only.
+   app([X|Xs], L, [X|Ys]) :- app(Xs, L, Ys) stays as it is; rev/2 (naive
+   reverse), or a loop with accumulators, returns its result. *)
+let return_name = "$jit_return"
+let is_return = function I_Call(_, `Compound1(f,_)) -> f == return_name | _ -> false
+let return_fn (p:pred) j = Printf.sprintf "%s_r%d" p.p_fn j
+
+let has_meta sm (f,a) =
+  match ModulePreds.find_opt sm.preds (f,a) with
+  | Some(_,_,_,(Built_in props | General(props,_))) ->
+     Stdlib.List.exists (function PP_Meta_predicate _ -> true | _ -> false) props.pp_list
+  | _ -> true
+
+(* the arguments each predicate of the batch can return *)
+let return_args (preds : pred list) : (string * int list) list =
+  if not !plFlag__jit_return then [] else
+  let tbl = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
+  let target sm (c:is_callable) =
+    let (f,_,a) = functor_and_args_and_arity_of_callable c in
+    match Stdlib.Hashtbl.find_opt tbl (sm.name,f,a) with
+    | Some p when p.p_sm == sm -> Some p | _ -> None in
+  let rec all_calls acc = function
+    | I_True | I_False | I_Cut -> acc
+    | I_NotProvable x -> all_calls acc x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> all_calls (all_calls acc x) y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> all_calls (all_calls (all_calls acc x) y) z
+    | I_Call(sm,c) -> (match target sm c with Some q -> q.p_fn :: acc | None -> acc) in
+  let rec last_calls acc = function
+    | I_True | I_False | I_Cut | I_NotProvable _ -> acc
+    | I_And(_,y) | I_IfThen(_,y) -> last_calls acc y
+    | I_Or(x,y) | I_IfThenElse(_,x,y) | I_SoftIfThenElse(_,x,y) -> last_calls (last_calls acc x) y
+    | I_Call(sm,c) -> (sm,c) :: acc in
+  let last_goal icode = match icode with
+    | I_And _ -> let rec go = function I_And(_,y) -> go y | i -> i in go icode
+    | i -> i in
+  let succ = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun p ->
+      Stdlib.Hashtbl.replace succ p.p_fn
+        (Stdlib.List.sort_uniq compare
+           (Stdlib.List.fold_left (fun acc (_,b) -> all_calls acc b) [] p.p_clauses))) preds;
+  (* what p's calls lead to (p itself only if recursive) *)
+  let reach_memo = Stdlib.Hashtbl.create 64 in
+  let reach fn = match Stdlib.Hashtbl.find_opt reach_memo fn with
+    | Some r -> r
+    | None ->
+       let seen = Stdlib.Hashtbl.create 16 in
+       let rec go = function
+         | [] -> ()
+         | v :: rest -> if Stdlib.Hashtbl.mem seen v then go rest
+                        else (Stdlib.Hashtbl.replace seen v (); go (Stdlib.Hashtbl.find succ v @ rest)) in
+       go (Stdlib.Hashtbl.find succ fn);
+       Stdlib.Hashtbl.replace reach_memo fn seen; seen in
+  let harmless sm (c:is_callable) =              (* not in the batch *)
+    let (f,_,a) = functor_and_args_and_arity_of_callable c in
+    semidet_entry sm (f,a) <> None || is_inline_builtin sm (f,a)
+    || (match ModulePreds.find_opt sm.preds (f,a) with
+        | Some(_,_,_,Built_in _) -> Stdlib.List.mem (f,a) ["append",3; "member",2; "select",3; "length",2; "between",3;
+                                                           "reverse",2; "msort",2; "sort",2; "nth0",3; "nth1",3]
+        | Some(_,_,_,General(props,_)) -> props.pp_imported_from <> None && not (has_meta sm (f,a))
+        | _ -> false) in
+  (* greatest fixpoints: assume all, remove what fails until nothing does *)
+  let closed = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace closed p.p_fn ()) preds;
+  let lasts = Stdlib.List.map (fun p ->
+                  (p, Stdlib.List.fold_left (fun acc (_,b) -> last_calls acc b) [] p.p_clauses)) preds in
+  let rec close () =
+    let again = ref false in
+    Stdlib.List.iter (fun (p, ls) ->
+        if Stdlib.Hashtbl.mem closed p.p_fn
+           && not (Stdlib.List.for_all (fun (sm,c) ->
+                       match target sm c with Some q -> Stdlib.Hashtbl.mem closed q.p_fn
+                                            | None -> harmless sm c) ls)
+        then (Stdlib.Hashtbl.remove closed p.p_fn; again := true)) lasts;
+    if !again then close () in
+  close ();
+  let can = Stdlib.Hashtbl.create 64 in          (* (p_fn, i) *)
+  Stdlib.List.iter (fun p ->
+      if Stdlib.List.length p.p_clauses <= 16 && not (has_meta p.p_sm (p.p_f, p.p_a)) then
+        for i = 0 to p.p_a - 1 do Stdlib.Hashtbl.replace can (p.p_fn, i) () done) preds;
+  let clause_ok p i ((head, body) : plTerm array * i_code) =
+    let final = last_goal body in
+    Stdlib.List.for_all (fun (sm,c) ->
+        match target sm c with
+        | None -> harmless sm c
+        | Some q when not (Stdlib.Hashtbl.mem (reach q.p_fn) p.p_fn) -> Stdlib.Hashtbl.mem closed q.p_fn
+        | Some q ->
+           (match final with I_Call(_,c') -> c' == c | _ -> false)
+           && is_var head.(i)
+           && (let v = vid head.(i) in
+               let (_,args,_) = functor_and_args_and_arity_of_callable c in
+               Stdlib.Array.fold_left (count_var v) 0 head = 1 && icode_count v body = 1
+               && Stdlib.List.exists (fun j -> is_var args.(j) && vid args.(j) = v && Stdlib.Hashtbl.mem can (q.p_fn, j))
+                    (Stdlib.List.init (Stdlib.Array.length args) Fun.id)))
+      (last_calls [] body) in
+  let rec fix () =
+    let again = ref false in
+    Stdlib.List.iter (fun p ->
+        for i = 0 to p.p_a - 1 do
+          if Stdlib.Hashtbl.mem can (p.p_fn, i) && not (Stdlib.List.for_all (clause_ok p i) p.p_clauses)
+          then (Stdlib.Hashtbl.remove can (p.p_fn, i); again := true)
+        done) preds;
+    if !again then fix () in
+  fix ();
+  (* more than 4 arguments: one form per predicate (each is code to compile,
+     the more the longer the heads): the argument that is a first occurrence
+     in most calls, of these the last *)
+  let uses = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun p ->
+      Stdlib.List.iter (fun (head, body) ->
+          (* the output itself: no head variable in p's return form *)
+          let passed_on v =
+            Stdlib.Array.fold_left (count_var v) 0 head = 1 && icode_count v body = 1
+            && Stdlib.List.exists (fun i -> Stdlib.Hashtbl.mem can (p.p_fn, i) && is_var head.(i) && vid head.(i) = v)
+                 (Stdlib.List.init p.p_a Fun.id) in
+          let rec walk seen = function
+            | I_And(x,y) -> walk (walk seen x) y
+            | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
+               let seen = walk seen x in ignore (walk seen y); walk (icode_vars seen y) z
+            | I_IfThen(x,y) -> walk (walk seen x) y
+            | I_Or(x,y) -> ignore (walk seen x); walk (icode_vars seen x) y
+            | I_Call(sm,c) as i ->
+               (match target sm c with
+                | Some q ->
+                   let (_,args,_) = functor_and_args_and_arity_of_callable c in
+                   Stdlib.Array.iteri (fun j t ->
+                       if is_var t && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1
+                          && (not (Stdlib.List.mem (vid t) seen) || passed_on (vid t)) then
+                         let k = (q.p_fn, j) in
+                         Stdlib.Hashtbl.replace uses k
+                           (1 + Stdlib.Option.value ~default:0 (Stdlib.Hashtbl.find_opt uses k))) args
+                | None -> ());
+               icode_vars seen i
+            | i -> icode_vars seen i in
+          ignore (walk (Stdlib.Array.fold_left term_vars [] head) body)) p.p_clauses) preds;
+  Stdlib.List.iter (fun p ->
+      if p.p_a > 4 then
+      let best = ref (-1) and n = ref (-1) in
+      for i = 0 to p.p_a - 1 do
+        if Stdlib.Hashtbl.mem can (p.p_fn, i) then begin
+          let u = Stdlib.Option.value ~default:0 (Stdlib.Hashtbl.find_opt uses (p.p_fn, i)) in
+          if u >= !n then (best := i; n := u)
+        end
+      done;
+      for i = 0 to p.p_a - 1 do if i <> !best then Stdlib.Hashtbl.remove can (p.p_fn, i) done) preds;
+  fix ();
+  Stdlib.List.filter_map (fun p ->
+      match Stdlib.List.filter (fun i -> Stdlib.Hashtbl.mem can (p.p_fn, i)) (Stdlib.List.init p.p_a Fun.id) with
+      | [] -> None | is -> Some (p.p_fn, is)) preds
+
+(* the argument a call of sm:f/a returns: the last one that can be returned
+   and is a first occurrence (outputs mostly come last) *)
+let returnable g sm (f,a) (first_occ : int -> bool) : int option =
+  match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
+  | Some p when p.p_sm == sm ->
+     (match Stdlib.List.assoc_opt p.p_fn g.rets with
+      | None -> None
+      | Some is -> Stdlib.List.find_opt first_occ (Stdlib.List.rev is))
+  | _ -> None
+
+(* p in its return form for argument i.  The variables get new numbers: the
+   head's come first, as everywhere *)
+let return_form (p:pred) (i:int) : pred =
+  let clause ((head, body) : plTerm array * i_code) =
+    let ren = Stdlib.Hashtbl.create 16 and n = ref 0 in
+    let next () = let v : plTerm = `V (Obj.magic !n) in incr n; v in
+    let rec tm (t:plTerm) : plTerm =
+      match pl_deref t with
+      | #is_var as v -> let id = vid (v :> plTerm) in
+                        (match Stdlib.Hashtbl.find_opt ren id with
+                         | Some v -> v
+                         | None -> let v = next () in Stdlib.Hashtbl.replace ren id v; v)
+      | `Compound1(f,x)   -> `Compound1(f, tm x)
+      | `Compound2(f,x,y) -> let x = tm x in `Compound2(f, x, tm y)
+      | `Cons(x,y)        -> let x = tm x in `Cons(x, tm y)
+      | `Pair(x,y)        -> let x = tm x in `Pair(x, tm y)
+      | `CompoundN(f,xs)  -> `CompoundN(f, Stdlib.Array.map tm xs)
+      | `List(x,xs)       -> let x = tm x in `List(x, Stdlib.List.map tm xs)
+      | t -> t in
+    let rec ic = function
+      | (I_True | I_False | I_Cut) as i -> i
+      | I_NotProvable x -> I_NotProvable (ic x)
+      | I_And(x,y) -> let x = ic x in I_And(x, ic y)
+      | I_Or(x,y) -> let x = ic x in I_Or(x, ic y)
+      | I_IfThen(x,y) -> let x = ic x in I_IfThen(x, ic y)
+      | I_IfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_IfThenElse(x, y, ic z)
+      | I_SoftIfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_SoftIfThenElse(x, y, ic z)
+      | I_Call(sm,c) -> (match tm (c :> plTerm) with
+                         | #is_callable as c -> I_Call(sm, c) | _ -> assert false) in
+    let head' = Stdlib.Array.mapi (fun j t -> if j = i then next () else tm t) head in
+    let body' = ic body in
+    let ret = I_Call(p.p_sm, `Compound1(return_name, tm head.(i))) in
+    let rec append = function
+      | I_True -> ret
+      | I_And(x,y) -> I_And(x, append y)
+      | b -> I_And(b, ret) in
+    (head', append body') in
+  { p with p_fn = return_fn p i; p_clauses = Stdlib.List.map clause p.p_clauses }
+
 (* The plans of the body and -- recursively -- of the Then and Else branches
    of its if-then-elses (not of their conditions, nor of the branches of a
    value_ite): there a variable may be computed directly only if all its
    occurrences in the clause lie in that branch, so no other path and
    nothing after the if-then-else refers to it.  (A Then branch sees the
    variables of the condition, an Else branch those, too -- conservatively.) *)
-let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
+let plan_body g ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
   let whole = icode and plans = ref [] in
   let rec plan_seq ~seen ~tail ~branch icode =
   let rec spine = function I_And(x,y) -> spine x @ spine y | i -> [i] in
   let confined ids = branch == whole
                      || Stdlib.List.for_all (fun v -> icode_count v whole = icode_count v branch) ids in
   let goals = spine icode in
-  let last = Stdlib.List.length goals - 1 in
+  (* the last goal (of a return form: before the return) *)
+  let last = Stdlib.List.length goals - 1
+             - (if Stdlib.List.exists is_return goals then 1 else 0) in
   let seen = ref seen in
   Stdlib.List.iteri (fun i goal ->
       (match goal with
@@ -1411,21 +1639,24 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                  | _ -> None in
                match (if !plFlag__jit_destructure then (pattern args.(0) args.(1), pattern args.(1) args.(0))
                       else (None, None)) with
-               | Some ids, _ | None, Some ids -> Some { fp_form = None; fp_direct = ids; fp_destr = true }
+               | Some ids, _ | None, Some ids -> Some { fp_form = None; fp_direct = ids; fp_destr = true; fp_ret = -1 }
                | None, None ->
                   (* X = T, X a first occurrence (not in T): X is only a name
                      for T -- no variable, no unification (rename) *)
-                  if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false }
-                  else if first_occ 1 then Some { fp_form = None; fp_direct = [vid args.(1)]; fp_destr = false }
+                  if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false; fp_ret = -1 }
+                  else if first_occ 1 then Some { fp_form = None; fp_direct = [vid args.(1)]; fp_destr = false; fp_ret = -1 }
                   else None)
             else if (match nondet_form sm (f,a) with
                      | Some nd -> Stdlib.List.for_all first_occ nd.nd_outs | None -> false) then
               (* member(X, L), select(X, L, R), ...: the outputs first
                  occurrences -- they name the values (nondet_forms) *)
               let nd = Option.get (nondet_form sm (f,a)) in
-              Some { fp_form = None; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) nd.nd_outs; fp_destr = false }
+              Some { fp_form = None; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) nd.nd_outs; fp_destr = false; fp_ret = -1 }
             else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
-              (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false } else None)
+              (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false; fp_ret = -1 } else None)
+            else if (g.ret_mode || not (tail && i = last)) && returnable g sm (f,a) first_occ <> None then
+              let j = Option.get (returnable g sm (f,a) first_occ) in
+              Some { fp_form = None; fp_direct = [vid args.(j)]; fp_destr = false; fp_ret = j }
             else if (tail && i = last) || not !plFlag__jit_functional then None
             else match semidet_entry sm (f,a) with
               | Some owner ->
@@ -1434,7 +1665,7 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                    let outs = Stdlib.List.filter (fun j -> ff.ff_modes.(j) = FF_out) (Stdlib.List.init a Fun.id) in
                    let direct = Stdlib.List.filter first_occ outs in
                    if ff.ff_unify_outs || Stdlib.List.length direct = Stdlib.List.length outs
-                   then Some { fp_form = Some ff; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) direct; fp_destr = false }
+                   then Some { fp_form = Some ff; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) direct; fp_destr = false; fp_ret = -1 }
                    else None in
                  Stdlib.List.find_map fits (Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)))
               | _ -> None in
@@ -1442,7 +1673,7 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
        | I_IfThenElse(x,y,z) ->
           (match value_ite ~seen:!seen x y z with
            | Some vs when confined vs ->
-              plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false }) :: !plans
+              plans := (Obj.repr goal, { fp_form = None; fp_direct = vs; fp_destr = false; fp_ret = -1 }) :: !plans
            | _ -> plan_cond ~seen:!seen x y;
                   if !plFlag__jit_branch_outputs then begin
                     let tail = tail && i = last and seen = icode_vars !seen x in
@@ -1478,7 +1709,7 @@ let plan_body ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                       else if first_occ 1 then Some (vid args.(1)) else None in
               match v with
               | Some v when icode_count v whole = icode_count v branch ->
-                 plans := (Obj.repr c, { fp_form = None; fp_direct = [v]; fp_destr = false }) :: !plans
+                 plans := (Obj.repr c, { fp_form = None; fp_direct = [v]; fp_destr = false; fp_ret = -1 }) :: !plans
               | _ -> ()
             end
          | _ -> ());
@@ -1530,6 +1761,31 @@ let branch_scopes ~(no_branch : Obj.t list) ~(cands : int list) (icode : i_code)
           | [] -> ())
       | _ -> ()) cands;
   (!scopes, !placed)
+
+(* a variable of `cands' that first occurs in a goal of the clause's
+   conjunction after a call: created just before that goal, not at clause
+   entry.  The continuation of the call then does not hold it.  (For
+   rev([X|Xs], R) :- rev(Xs, R0), app(R0, [X], R), and the like: a variable
+   held by a waiting continuation gets old, and binding an old variable to a
+   new term makes the next minor GC copy the whole term, even a dead one.) *)
+let late_scopes ~(cands : int list) (icode : i_code) : (Obj.t * int list) list * int list =
+  let rec spine = function I_And(x,y) -> spine x @ spine y | i -> [i] in
+  let waits = function
+    | I_True | I_False | I_Cut -> false
+    | I_Call(sm,c) -> let (f,_,a) = functor_and_args_and_arity_of_callable c in
+                      semidet_entry sm (f,a) = None && not (is_inline_builtin sm (f,a))
+    | _ -> true in
+  let rec go after left scopes placed = function
+    | [] -> (scopes, placed)
+    | goal :: rest ->
+       let here = icode_vars [] goal in
+       let mine, left = Stdlib.List.partition (fun v -> Stdlib.List.mem v here) left in
+       let after' = after || waits goal in
+       (match goal with
+        | I_True | I_False | I_Cut -> go after' left scopes placed rest
+        | _ when after && mine <> [] -> go after' left ((Obj.repr goal, mine) :: scopes) (mine @ placed) rest
+        | _ -> go after' left scopes placed rest) in
+  go false cands [] [] (spine icode)
 
 (* the value_ite nodes of a plan: their branches are no bodies *)
 let value_ites plans =
@@ -2206,7 +2462,7 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   | I_Cut   -> Printf.sprintf "(let cp = %s in cut_prune cp; if cp == alt then %s alt \
                                else raise (CutTo (cp.depth, %s, cp)))" cut k k
   | I_And(x,y) ->
-     body g ~var ~cut ~tail:false x
+     body g ~var ~cut ~tail:(tail && is_return y) x
        (let b = body g ~var ~cut ~tail y k in
         let lit = Printf.sprintf "(fun alt ->\n      %s)" b in
         g.k_bodies <- (lit, b) :: g.k_bodies;
@@ -2263,6 +2519,9 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
        a0 k a0 c2 (body g ~var ~cut:c2 ~tail:false x
                      (Printf.sprintf "(fun _ -> scc_prune %s; plFail %s)" a0 a0))
   | I_SoftIfThenElse _ -> reject "*->"
+  | I_Call(_, `Compound1(f, value)) when f == return_name ->
+     let v = build g var value in
+     if is_var value then Printf.sprintf "cc %s alt" v else Printf.sprintf "cc (%s) alt" v
   | I_Call(sm,c) -> call g ~var ~tail sm c k
 
 (* if-then-else with a synchronous condition: an OCaml if.  A condition
@@ -2461,8 +2720,36 @@ and call g ~var ~tail sm (c:is_callable) k =
                            \  else when_code (%s) (%s) %s %s %s alt"
              t fz fc fk (build g var args.(0)) (build g var (residual_goal_of ~ctx:goal_ctx args.(1))) fz fc fk) k in
   let fallback ~counted k = if semidet then semidet_call k else generic ~counted k in
+  (* the return form of a predicate of the batch: no variable for argument
+     j, the continuation gets its value *)
+  let returning j =
+    let p = Stdlib.Hashtbl.find g.batch_tbl (sm.name,f,a) in
+    let fn = return_fn p j in
+    g.edges <- (g.cur, fn) :: g.edges;
+    if not (Stdlib.List.exists (fun (q,i) -> q == p && i = j) g.rets_used)
+    then g.rets_used <- (p, j) :: g.rets_used;
+    let v = var (vid args.(j)) in
+    let kk = match Stdlib.List.find_opt (fun (l,_) -> l == k) g.k_bodies with
+      | Some (_, b) when g.ret_mode && b = Printf.sprintf "cc %s alt" v -> "cc"
+      | Some (_, b) when tail -> Printf.sprintf "(fun %s alt -> %s)" v b
+      | Some (_, b) ->
+         let kw = fresh g "kw" in
+         Printf.sprintf "(let rec %s = (fun %s alt ->\n      \
+                         if alt.eng.e_pending_wakeups == [] || alt.eng.e_wakeup_suppressed > 0 then (%s)\n      \
+                         else flush_wakeups (%s %s) alt) in %s)" kw v b kw v kw
+      | None when tail -> Printf.sprintf "(fun %s alt -> %s alt)" v k
+      | None -> Printf.sprintf "(fun %s alt -> flush_wakeups %s alt)" v k in
+    let fr = match hand_over g c with None -> "0" | Some fr -> fr in
+    let n = note (kind1 "return_call" p.p_fn)
+              (Printf.sprintf "argument %d is a first occurrence: returned, no variable" (j + 1)) in
+    Printf.sprintf "%s(if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then \
+                    %s %s { source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = %s } %s alt else plFail alt)"
+      n fn (Stdlib.String.concat " " (Stdlib.List.mapi (fun i s -> if i = j then "Jit.nil" else "(" ^ s ^ ")")
+                                        (Stdlib.Array.to_list (Lazy.force built))))
+      (mod_var g sm.name) fr kk in
   let plan = Stdlib.List.assq_opt (Obj.repr c) g.direct in
   match f, a with
+  | _ when (match plan with Some { fp_ret; _ } -> fp_ret >= 0 | None -> false) -> returning (Option.get plan).fp_ret
   | "true", 0 -> Printf.sprintf "%s alt" k
   | "freeze", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
                       | Some(_,_,_,Built_in _) -> true | _ -> false) ->
@@ -2719,11 +3006,13 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let params = Stdlib.String.concat " " (Stdlib.List.init n (Printf.sprintf "a%d")) in
   let hvars = Stdlib.Array.fold_left term_vars [] head |> Stdlib.List.rev in
   let all_vars = icode_vars hvars icode in
-  g.direct <- plan_body ~seen:hvars ~tail:true icode;
+  g.direct <- plan_body g ~seen:hvars ~tail:true icode;
   let dvars = direct_vars g.direct in
   let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hvars) && not (Stdlib.List.mem i dvars)) all_vars in
   let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars icode in
-  g.scoped <- scopes;
+  let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
+  let (late, placed) = late_scopes ~cands:bvars icode in
+  g.scoped <- late @ scopes;
   let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
   let var i = Printf.sprintf "v%d" i in
   (* occurs-check exemptions / hand-over, exactly as the interpreter's *)
@@ -2770,8 +3059,9 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let call_body = Printf.sprintf "%s_body %s%sctx cc alt" cname hparams (if hparams = "" then "" else " ") in
   (* a fact (body `cc alt'): both paths continue directly, no body function *)
   let trivial = body_s = "cc alt" && body_vars = "" in
-  let body_fn = if trivial then "" else body_fn
-  and call_body = if trivial then "cc alt" else call_body in
+  let returns = body_vars = "" && is_return icode in       (* a fact, return form *)
+  let body_fn = if trivial || returns then "" else body_fn
+  and call_body = if trivial then "cc alt" else if returns then body_s else call_body in
   (* fast path: one step per head argument *)
   let bound = Stdlib.Hashtbl.create 8 in
   g.var_occ <- Stdlib.Hashtbl.create 8;
@@ -2876,6 +3166,16 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
     else Printf.sprintf "if %s\n  then %s\n  else plFail alt" (Stdlib.String.concat "\n     && " conds) k in
   let hv_fresh = fresh_vars hvars in
   let slow =
+    match g.ret_mode, Stdlib.List.find_opt (fun (q,j) -> return_fn q j = p.p_fn) g.rets_used with
+    | true, Some (q, i) ->
+       (* return form: this rare path is the predicate's own, with a variable *)
+       g.edges <- (p.p_fn, q.p_fn) :: g.edges;
+       Printf.sprintf "(* slow path: the predicate's own, argument %d a new variable *)\n\
+                       and %s_slow %s (ctx:pl_context) cc alt =\n\
+                       \  let v = plFreshVar alt.eng in %s_c%d_slow %s ctx (fun alt -> cc v alt) alt\n"
+         (i + 1) cname params q.p_fn j
+         (Stdlib.String.concat " " (Stdlib.List.init n (fun k -> if k = i then "v" else Printf.sprintf "a%d" k)))
+    | _ ->
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
                     and %s_slow %s(ctx:pl_context) cc alt =\n  %s%s\n"
       cname (if params = "" then "" else params ^ " ")
@@ -2989,12 +3289,14 @@ let gen_pred g (p:pred) =
           let alias = Stdlib.String.concat "" (Stdlib.List.mapi (fun j a -> Printf.sprintf "let v%d = a%d in " (vid a) j)
                                                 (Stdlib.Array.to_list head)) in
           let hv = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
-          g.direct <- plan_body ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
+          g.direct <- plan_body g ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
           let dvars = direct_vars g.direct in
           let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i hv) && not (Stdlib.List.mem i dvars))
                         (icode_vars [] rest) in
           let (scopes, placed) = branch_scopes ~no_branch:(value_ites g.direct) ~cands:bvars rest in
-          g.scoped <- scopes;
+          let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
+          let (late, placed) = late_scopes ~cands:bvars rest in
+          g.scoped <- late @ scopes;
           let bvars = Stdlib.List.filter (fun i -> not (Stdlib.List.mem i placed)) bvars in
           let fresh_b = fresh_vars bvars in
           let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true rest "cc" in
@@ -3529,7 +3831,8 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
               batch_tbl = tbl; cur = ""; edges = []; direct = [];
               cur_key = ("", "", 0); cur_clause = -1; notes = []; order = [];
-              skip = []; calls = []; needs_mask = false; own = ("","",0); head_u = ""; head_b = 0; cur_arg = 0; var_occ = Stdlib.Hashtbl.create 8; dvars = []; pre_done = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [] } in
+              skip = []; calls = []; needs_mask = false; own = ("","",0); head_u = ""; head_b = 0; cur_arg = 0; var_occ = Stdlib.Hashtbl.create 8; dvars = []; pre_done = []; scoped = []; k_bodies = []; hoist = []; trivial_k = [];
+              rets = return_args preds; rets_used = []; ret_mode = false } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
@@ -3548,7 +3851,9 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         g.batch <- preds;
         let affected = Stdlib.List.sort_uniq compare
                          (Stdlib.List.filter_map (fun (caller, callee) ->
-                              if Stdlib.List.mem callee bad_fns then Some caller else None) g.edges) in
+                              if Stdlib.List.mem callee bad_fns || Stdlib.String.contains callee '_' then Some caller else None) g.edges) in
+        (* return forms: decided anew without the rejected predicates *)
+        g.rets <- return_args preds; g.rets_used <- [];
         g.edges <- Stdlib.List.filter (fun (caller, callee) ->
                        not (Stdlib.List.mem caller affected || Stdlib.List.mem callee bad_fns)) g.edges;
         Stdlib.List.iter (fun p ->
@@ -3558,8 +3863,22 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
               | Some (_, why) -> failwith ("jit: internal: rejected on regeneration: " ^ why)) preds;
         preds
       end in
+    (* the return forms that are called, and those they call *)
+    let ret_code = ref [] in
+    let rec forms () =
+      match Stdlib.List.find_opt (fun (p,j) -> not (Stdlib.List.mem_assoc (return_fn p j) !ret_code)) g.rets_used with
+      | None -> ()
+      | Some (p, j) ->
+         g.ret_mode <- true;
+         let c = (try gen_pred g (return_form p j)
+                  with Reject why -> failwith ("jit: internal: return form rejected: " ^ why)) in
+         g.ret_mode <- false;
+         ret_code := (return_fn p j, c) :: !ret_code;
+         forms () in
+    forms ();
     lap "gen_preds";
-    let code = Stdlib.List.map (fun p -> (p.p_fn, Stdlib.Hashtbl.find code p.p_fn)) preds in
+    let code = Stdlib.List.map (fun p -> (p.p_fn, Stdlib.Hashtbl.find code p.p_fn)) preds
+               @ Stdlib.List.rev !ret_code in
     let r = recursive_groups g code in
     lap "rec_groups";
     (preds, g, r) in
