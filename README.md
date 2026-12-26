@@ -21,8 +21,7 @@ by [zarith](https://github.com/ocaml/Zarith).
   **CLP(ℤ)** library (`library/clpz.pl`).
 - A substantial standard library split across `Lib__*.mlp` modules
   (lists, assoc, pairs, atoms, random, terms, time, I/O, …).
-- Multiple build targets: native (`MI_Pl.opt`), bytecode (`MI_Pl.byte`),
-  and JavaScript.
+- Multiple build targets: native (`MI_Pl.opt`), bytecode (`MI_Pl.byte`).
 - An ISO conformance test set under `testing/`.
 
 ## Requirements
