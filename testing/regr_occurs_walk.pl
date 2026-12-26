@@ -130,6 +130,34 @@ results(F, Rs) :-
 :- jit_explain(rw/2, Ds), memberchk(decision(_, _, guard, _), Ds).
 :- preds(Ps), all(member(P, Ps), ( P = r3/2 -> true ; jit_explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
 
+% type tests and comparisons of variables that are there once, too: the
+% predicates in another file, as the guards are made when it has been loaded
+:- ['testing/assets/guards.pl'].
+gd_goal(A, B, gd_var(A, B, _)).
+gd_goal(A, B, gd_int(A, B)).
+gd_goal(A, B, gd_mix(A, B, _)).
+gd_goal(A, _, gd_nocut(A, _)).
+gd_goal(A, B, gd_same(A, B)).
+gd_goal(A, B, gd_al(A, B)).
+gd_goal(A, _, gd_ret(A, _)).
+:- dynamic(gd_expected/2).
+gd_results(F, Rs) :-
+    set_prolog_flag(occurs_check, F),
+    findall(R, ( pair(A, B), gd_goal(A, B, G), result(G, R) ), Rs),
+    set_prolog_flag(occurs_check, false).
+:- all(gd_case(G, L), ( findall(G, G, L1), number_vars(L1), number_vars(L), L1 == L )).
+:- all(gd_error(G, E), catch(( G -> fail ; fail ), error(E1, _), E1 = E)).
+:- all(member(F, [false, true, error]), ( gd_results(F, Rs), assertz(gd_expected(F, Rs)) )).
+:- jit([gd_var/3, gd_int/2, gd_mix/3, gd_nocut/2, gd_same/2, gd_al/2, gd_ret/2, gd_use/2]).
+:- all(gd_case(G, L), ( findall(G, G, L1), number_vars(L1), number_vars(L), L1 == L )).
+:- all(gd_error(G, E), catch(( G -> fail ; fail ), error(E1, _), E1 = E)).
+:- all(member(F, [false, true, error]), ( gd_results(F, Rs), gd_expected(F, Rs) )).
+:- all(member(P, [gd_var/3, gd_int/2, gd_mix/3, gd_same/2, gd_al/2]),
+       ( jit_explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
+% many guard clauses (their code grows by the clause, not by doubling)
+:- jit([gd_many/2]).
+:- findall(Y, ( member(X, [0, 5, 13, 14, 99]), gd_many(X, Y) ), L), L == [0, 5, 13, big, big].
+
 % no choicepoint left, and none pushed that a cut has to remove
 :- rw(a, X), X == a.
 :- findall(Y, rw(f(f(a)), Y), L), L == [g(g(a))].

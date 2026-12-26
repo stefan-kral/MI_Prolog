@@ -3176,26 +3176,52 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
    (match known with `None -> `None | `Atomic -> `Atomic | `Cons _ -> `Cons), vbind)
 
 (* "guard clause": head made of distinct variables, body  Test, !, Rest
-   where Test is a conjunction of integer comparisons.  Such a clause needs
-   no choicepoint: if Test holds, commit to it; if it fails, go on with the
-   next clauses; if it cannot be decided on integers, take the normal path. *)
-let guard_form ((head, icode) : plTerm array * i_code) =
-  let distinct_vars =
-    Stdlib.Array.for_all is_var head
-    && (let ids = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
-        Stdlib.List.length (Stdlib.List.sort_uniq compare ids) = Stdlib.List.length ids) in
+   where Test is a conjunction of integer comparisons and type tests of head
+   variables.  Such a clause needs no choicepoint: if Test holds, commit to
+   it; if it fails, go on with the next clauses; if it cannot be decided on
+   integers, take the normal path.  Without the cut (None for Rest): only
+   the failure helps. *)
+let vid_opt (t:plTerm) = if is_var t then Some (vid t) else None
+let guard_tests ((head, icode) : plTerm array * i_code) =
   let is_test = function
     | I_Call(sm, `Compound2(op,_,_)) ->
        Stdlib.List.mem_assoc op cmp_ops
        && (match ModulePreds.find_opt sm.preds (op,2) with
            | Some(_,_,_,Built_in _) -> true | _ -> false)
+    | I_Call(sm, `Compound1(("var" | "nonvar" | "atom" | "atomic" | "number" | "integer" | "float"
+                             | "compound" | "callable") as t, x)) ->
+       is_var x
+       && (match ModulePreds.find_opt sm.preds (t,1) with
+           | Some(_,_,_,Built_in _) -> true | _ -> false)
     | _ -> false in
+  (* tests of the head's variables only *)
+  let known i = Stdlib.Array.exists (fun t -> vid_opt t = Some i) head in
+  let is_test t = is_test t && Stdlib.List.for_all known (icode_vars [] t) in
   let rec split acc = function
     | I_And(t, rest) when is_test t -> split (t :: acc) rest
-    | I_And(I_Cut, rest) when acc <> [] -> Some (Stdlib.List.rev acc, rest)
-    | I_Cut when acc <> [] -> Some (Stdlib.List.rev acc, I_True)
+    | I_And(I_Cut, rest) when acc <> [] -> Some (Stdlib.List.rev acc, Some rest)
+    | I_Cut when acc <> [] -> Some (Stdlib.List.rev acc, Some I_True)
+    | t when is_test t -> Some (Stdlib.List.rev (t :: acc), None)
+    | _ when acc <> [] -> Some (Stdlib.List.rev acc, None)
     | _ -> None in
-  if distinct_vars then split [] icode else None
+  split [] icode
+let distinct_vars (head:plTerm array) =
+  let ids = Stdlib.List.filter_map vid_opt (Stdlib.Array.to_list head) in
+  Stdlib.List.length (Stdlib.List.sort_uniq compare ids) = Stdlib.List.length ids
+let guard_form ((head, _) as cl : plTerm array * i_code) =
+  if Stdlib.Array.for_all is_var head && distinct_vars head then guard_tests cl else None
+
+(* the same with atomic constants among the head's arguments: these, the
+   tests, and whether a cut follows *)
+let const_guard_form ((head, _) as cl : plTerm array * i_code) =
+  let const (t:plTerm) = match pl_deref t with `Atom _ | `Nil _ | `Int _ -> true | _ -> false in
+  if Stdlib.Array.for_all is_var head || not (Stdlib.Array.for_all (fun t -> is_var t || const t) head)
+     || not (distinct_vars head) then None
+  else match guard_tests cl with
+    | None -> None
+    | Some (tests, rest) ->
+       Some (Stdlib.List.filter (fun (_,t) -> const t) (Stdlib.List.mapi (fun k t -> (k,t)) (Stdlib.Array.to_list head)),
+             tests, rest <> None)
 
 (* the same for  p(..,V,..,V,..) :- T(V), !, Rest  with T a type test that
    only atomic terms pass, all other head arguments distinct variables: see
@@ -3224,12 +3250,15 @@ let same_guard_form ((head, icode) : plTerm array * i_code) =
         Some (i, j, t, rest)
      | _ -> None
 
+let is_comparison = function I_Call(_, `Compound2 _) -> true | _ -> false
+
 let guard_code g ~var tests : string option =
   let conds = Stdlib.List.map (function
       | I_Call(_, `Compound2(op,a,b)) ->
          (match zexpr g var a, zexpr g var b with
           | Some x, Some y -> Some (Printf.sprintf "%s %s %s" (Stdlib.List.assoc op cmp_ops) x y)
           | _ -> None)
+      | I_Call(_, `Compound1(t,x)) -> Some (Printf.sprintf "pl_is_%s (%s)" t (var (vid x)))
       | _ -> None) tests in
   if Stdlib.List.mem None conds then None
   else Some (Stdlib.String.concat " && " (Stdlib.List.map Option.get conds))
@@ -3290,13 +3319,15 @@ let gen_pred g (p:pred) =
     | `Atomic, `Atomic, _ | `Cons, `Cons, _ -> Printf.sprintf "%s %s" (call_k cname vk) alt
     | _ -> Printf.sprintf "%s %s ctx cc %s" cname params alt in
   (* inline committed body of a guard clause (head vars = the arguments) *)
-  let committed ((head, icode) as cl) tests rest why =
-    let var i = Printf.sprintf "v%d" i in
+  let guard_note ((_, icode) as cl) why =
     let rec index i = function
       | [] -> -1 | (_, cl') :: _ when cl' == cl -> i | _ :: r -> index (i+1) r in
     g.cur_clause <- index 0 clauses;
     g.order <- goal_order icode;
-    let gnote = decide g (`Atom "clause") (kind0 "guard") why in
+    decide g (`Atom "clause") (kind0 "guard") why in
+  let committed ((head, _) as cl) tests rest why =
+    let var i = Printf.sprintf "v%d" i in
+    let gnote = guard_note cl why in
     let hv = Stdlib.Array.to_list (Stdlib.Array.map vid head) in
     g.direct <- plan_body g ~seen:(Stdlib.List.fold_left (fun acc t -> icode_vars acc t) hv tests) ~tail:true rest;
     let dvars = direct_vars g.direct in
@@ -3321,20 +3352,54 @@ let gen_pred g (p:pred) =
   (* the clause c, tried as `normal', with a guard before it where one is
      possible; next: the code for the clauses after it.  alt ==
      ctx.cut_parent here: no choicepoint pushed since entry *)
-  let with_guard (_, ((head, icode) as cl)) ~(next:string) (normal:string) : string =
+  let with_guard ~known ((_, ((head, icode) as cl)) as c) ~(next:string) (normal:string) : string =
     if not !plFlag__jit_guards then normal else
+    match const_guard_form cl with
+    | Some (consts, tests, cut) ->
+       (* atomic constants in the head, too: see clause_guard in MI_Pl *)
+       let place i = let rec go j = if vid_opt head.(j) = Some i then j else go (j+1) in go 0 in
+       (match guard_code g ~var:(fun i -> Printf.sprintf "a%d" (place i)) tests with
+        | None -> normal
+        | Some cond ->
+           let tested = Stdlib.List.filter_map (function
+                            | I_Call(_, `Compound1(_,x)) -> Some (place (vid x))
+                            | _ -> None) tests |> Stdlib.List.sort_uniq compare in
+           let cond = Printf.sprintf "if %s then %d else 0" cond (if cut then 1 else 2) in
+           let cond = if Stdlib.List.exists is_comparison tests
+                      then Printf.sprintf "(match %s with r -> r | exception Jit.Not_int -> 2)" cond
+                      else Printf.sprintf "(%s)" cond in
+           let looks = Stdlib.List.map (fun (k,t) ->
+                           (k, Printf.sprintf "look_atomic a%d %s" k (build g (fun _ -> assert false) t))) consts in
+           let alias = Stdlib.List.concat_map (fun (k,_) ->
+                           Stdlib.List.map (fun j -> Printf.sprintf "same_unbound a%d a%d" j k) tested) consts in
+           let code = Stdlib.List.fold_right (fun (k,l) acc ->
+                          Printf.sprintf "let l%d = %s in if l%d = 0 then 0 else %s" k l k acc) looks
+                        (Printf.sprintf "if %s then 2 else %s"
+                           (Stdlib.String.concat " || "
+                              (Stdlib.List.map (fun (k,_) -> Printf.sprintf "l%d = 2" k) looks @ alias)) cond) in
+           let note = guard_note cl (if cut then "constants and tests, then !: decided before the head is unified, without a choicepoint"
+                                     else "constants and tests: failure seen before the head is unified, without a choicepoint") in
+           if cut
+           then Printf.sprintf "(%smatch %s with\n\
+                                \    | 1 -> %s\n\
+                                \    | 0 -> %s\n\
+                                \    | _ -> %s)" note code (call_clause ~known c "alt") next normal
+           else Printf.sprintf "(%sif (%s) = 0 then %s\n    else %s)" note code next normal)
+    | None ->
     match guard_form cl with
     | Some (tests, rest) ->
        (match guard_code g ~var:(Printf.sprintf "v%d") tests with
         | None -> normal
         | Some cond ->
-           Printf.sprintf "(%s(match %s with\n\
-                           \    | true -> %s\n\
-                           \    | false -> %s\n\
-                           \    | exception Jit.Not_int -> %s))"
-             (aliases head) cond
-             (committed cl tests rest "integer tests, then !: committed without a choicepoint")
-             next normal)
+           let yes = match rest with
+             | Some rest -> committed cl tests rest "type or integer tests, then !: committed without a choicepoint"
+             | None      -> normal in
+           if Stdlib.List.exists is_comparison tests
+           then Printf.sprintf "(%s(match %s with\n\
+                                \    | true -> %s\n\
+                                \    | false -> %s\n\
+                                \    | exception Jit.Not_int -> %s))" (aliases head) cond yes next normal
+           else Printf.sprintf "(%sif %s then %s\n    else %s)" (aliases head) cond yes next)
     | None ->
     match same_guard_form cl with
     | None -> normal
@@ -3380,14 +3445,18 @@ let gen_pred g (p:pred) =
                name args name args (Stdlib.String.concat "" arms) :: !loops;
     fun cands -> Printf.sprintf "%s %s 0 %s ctx cc alt" name cands args in
   let iota l = add_const g "int array" (Printf.sprintf "Jit.iota %d" l) in
-  let guard_eligible (_, cl) = !plFlag__jit_guards && guard_form cl <> None in
+  let guard_eligible (_, cl) =
+    !plFlag__jit_guards
+    && (match guard_form cl with
+        | Some (tests, Some _) -> Stdlib.List.for_all is_comparison tests
+        | _ -> false) in
   (* the code for the clauses after a guard clause is needed twice (guard
      failed, guard not decided): a long one becomes a function of the
      recursive group, else k guard clauses would mean 2^k copies *)
   let nexts = Stdlib.Hashtbl.create 8 in
   let once ?(known=`None) (_, cl) (code:string) : string =
     if Stdlib.String.length code <= 200 || not !plFlag__jit_guards
-       || (guard_form cl = None && same_guard_form cl = None) then code
+       || (guard_form cl = None && same_guard_form cl = None && const_guard_form cl = None) then code
     else begin
       let args = (match known with `Var -> "v " | `Cons -> "ah at " | _ -> "") ^ params in
       let name = match Stdlib.Hashtbl.find_opt nexts (args, code) with
@@ -3410,7 +3479,7 @@ let gen_pred g (p:pred) =
     | c :: cs ->
        let next = once ~known c (try_ ~known cs) in
        call_clause ~known c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" next)
-       |> with_guard c ~next in
+       |> with_guard ~known c ~next in
   let cls = Stdlib.List.map (fun (((_,_,_,_),(head,_)) as c) ->
                 (c, if n = 0 then Any else classify head.(0))) clauses in
   (* the keys of the arguments after the first, per clause: Jit.clause_index *)
@@ -3572,7 +3641,7 @@ let gen_pred g (p:pred) =
       | c :: cs ->
          let next = once c (go cs) in
          call_clause c (Printf.sprintf "(plPushAlt (fun alt -> %s) alt)" next)
-         |> with_guard c ~next in
+         |> with_guard ~known:`None c ~next in
     go cs in
   let seg_why = ref "" in
   let dispatch =

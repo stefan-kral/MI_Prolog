@@ -584,7 +584,14 @@ and pl_interp_clause = { pc_head : is_callable;
                          pc_fact : bool;
                          pc_key0 : bool;    (* argument 0: its pd_key says it all *)
                          pc_recompile : unit -> ((plTerm array -> plNondetPred) * plTerm list);
-                         mutable pc_test : clause_test }
+                         mutable pc_test : clause_test;
+                         (* static predicates: a look at a call before the clause
+                            is tried (clause_guard); None: nothing to be seen *)
+                         pc_guard : unit -> clause_guard option }
+(* 0: the clause fails (nothing is bound, no error is lost); 1: it gets past
+   its first cut, leaving no choicepoint: no other clause will be tried; 2: not decided.
+   Does nothing itself. *)
+and clause_guard = plTerm array -> pl_context -> pl_alt -> int
 (* a clause whose body consists of tests only, run as a test (in a condition,
    see dyn_test): ct_run gives 0 false, 1 true, 3 not decided, and once a cut
    has been passed 4 false, 5 true.  ct_binds: it may bind something (needs a
@@ -11972,6 +11979,161 @@ let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
        aux_compile_body ~unify_head_args ~head_bits ~head_void ~make_env:make_env_l ~n_vars ~n_head_vars ~head_fresh
          ~make_env_mask:make_env_mask_l ~late ~pred_ind ~sm icode_l f a
 
+let no_guard () : clause_guard option = None
+
+(* a head argument that is an atomic constant c, against the call's: 0: does
+   not fit (so the clause fails; nothing is woken before the head is
+   unified), 1: fits; 2: not decided, unifying might wake a goal *)
+let[@inline] look_atomic (t:plTerm) (c:plTerm) : int =
+  match pl_deref t with
+  | `V _           -> 1
+  | `AV _ | `Mut _ -> 2
+  | t              -> if t == c || plIdenticalTo t c then 1 else 0
+(* unbound, and the same variable *)
+let[@inline] same_unbound (s:plTerm) (t:plTerm) : bool =
+  match pl_deref s with `V _ as s -> s == pl_deref t | _ -> false
+
+(* The first goals of a clause whose head has variables and atomic constants
+   only are type tests of these variables and comparisons of small integers:
+   they are looked at before the clause is tried (clause_chain).  If one fails, the clause is passed over
+   without a choicepoint, an environment and bindings to undo; if all hold
+   and a cut follows, the clause is committed to without a choicepoint.
+   (As the guard clauses of the JIT.)
+
+   A variable V may be there twice, as in  rewrite(V,V) :- atomic(V), !.
+   for a test that only atomic terms pass.  A compound V against an unbound
+   variable: the clause fails at the test, but before that the occurs check
+   must be done -- if the variable occurs in V, the clause is tried as it
+   stands (an error with occurs_check=error).
+
+   Goals woken before the call (only inside verify_attributes/3) run after
+   the head unification: not decided.  Nor is a type test of an unbound
+   variable that a constant of the head will be bound to: p(X,v) :- var(X)
+   called as p(A,A). *)
+let clause_guard ~sm (head_zb:is_callable) icode : clause_guard option =
+  let exception Not_simple in
+  let head = args_of_callable head_zb in
+  let n = Array.length head in
+  let is_builtin sm f_a = match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,Built_in _) -> true | _ -> false in
+  let consts = ref [] and tested = ref [] in
+  let head_id j (t:plTerm) = match pl_deref t with
+    | #is_PlainVar as v -> get_var_id v
+    | (`Atom _ | `Nil _ | `Int _) as c -> consts := (j,c) :: !consts; - 1 - j     (* no variable's *)
+    | _                 -> raise Not_simple in
+  let type_test : string -> (plTerm -> bool) option = function
+    | "var"    -> Some pl_is_var    | "nonvar"  -> Some pl_is_nonvar  | "atom"     -> Some pl_is_atom
+    | "atomic" -> Some pl_is_atomic | "number"  -> Some pl_is_number  | "integer"  -> Some pl_is_integer
+    | "float"  -> Some pl_is_float  | "compound"-> Some pl_is_compound| "callable" -> Some pl_is_callable
+    | _ -> None in
+  let only_atomic = function "atom" | "atomic" | "number" | "integer" | "float" -> true | _ -> false in
+  (* the goals before the first cut, as far as pos (a variable's place in the
+     head) knows them; whether a cut follows *)
+  let position ids v = let rec go j = if j >= n then None else if ids.(j) = v then Some j else go (j + 1) in go 0 in
+  let small ids (t:plTerm) = match pl_deref t with
+    | `Int z when Obj.is_int (Obj.repr z) -> Some (Either.Right (unsafe__int_of_z z))
+    | #is_PlainVar as v -> Option.map (fun j -> Either.Left j) (position ids (get_var_id v))
+    | _ -> None in
+  let compare_test op x y : (plTerm array -> int) option =
+    let make (cmp : int -> int -> bool) = match x, y with
+      | Either.Left i, Either.Left j ->
+         Some (fun args -> match pl_deref ARRAY_GET(args,i), pl_deref ARRAY_GET(args,j) with
+                           | `Int y, `Int z when Obj.is_int (Obj.repr y) && Obj.is_int (Obj.repr z) ->
+                              if cmp (unsafe__int_of_z y) (unsafe__int_of_z z) then 1 else 0
+                           | _ -> 2)
+      | Either.Left i, Either.Right k ->
+         Some (fun args -> match pl_deref ARRAY_GET(args,i) with
+                           | `Int z when Obj.is_int (Obj.repr z) -> if cmp (unsafe__int_of_z z) k then 1 else 0
+                           | _ -> 2)
+      | Either.Right k, Either.Left j ->
+         Some (fun args -> match pl_deref ARRAY_GET(args,j) with
+                           | `Int z when Obj.is_int (Obj.repr z) -> if cmp k (unsafe__int_of_z z) then 1 else 0
+                           | _ -> 2)
+      | _ -> None in
+    match op with
+    | "<"   -> make (fun (a:int) b -> a < b)  | ">"    -> make (fun (a:int) b -> a > b)
+    | "=<"  -> make (fun (a:int) b -> a <= b) | ">="   -> make (fun (a:int) b -> a >= b)
+    | "=:=" -> make (fun (a:int) b -> a = b)  | "=\\=" -> make (fun (a:int) b -> a <> b)
+    | _     -> None in
+  let goal ids = function
+    | I_Call(sm, (`Compound1(t,x) as c)) when is_builtin sm (functor_and_arity_of_callable c) ->
+       (match type_test t, pl_deref x with
+        | Some test, (#is_PlainVar as v) ->
+           Option.map (fun j -> tested := j :: !tested;
+                                fun args -> if test ARRAY_GET(args,j) then 1 else 0) (position ids (get_var_id v))
+        | _ -> None)
+    | I_Call(sm, (`Compound2(op,x,y) as c)) when is_builtin sm (functor_and_arity_of_callable c) ->
+       (match small ids x, small ids y with
+        | Some x, Some y -> compare_test op x y
+        | _ -> None)
+    | _ -> None in
+  let rec tests ids acc = function
+    | I_Cut | I_And(I_Cut,_) -> (List.rev acc, true)
+    | I_And(g, rest) -> (match goal ids g with Some t -> tests ids (t :: acc) rest | None -> (List.rev acc, false))
+    | g              -> (match goal ids g with Some t -> (List.rev (t :: acc), false) | None -> (List.rev acc, false)) in
+  match Array.mapi ~f:head_id head with
+  | exception Not_simple -> None
+  | ids ->
+     let distinct = List.length (List.sort_uniq ~cmp:Int.compare (Array.to_list ids)) in
+     if distinct = n then
+       match tests ids [] icode with
+       | [], _        -> None
+       | t :: ts, cut ->
+          let yes = if cut then 1 else 2 in
+          let run : plTerm array -> int = match ts with
+            | [] -> (fun args -> let r = t args in if r = 1 then yes else r)
+            | _  -> let rec all args = function
+                      | []      -> yes
+                      | t :: ts -> let r = t args in if r = 1 then all args ts else r in
+                    (fun args -> let r = t args in if r = 1 then all args ts else r) in
+          let tested = List.sort_uniq ~cmp:Int.compare !tested in
+          let rec look args known = function
+            | []           -> if known then run args else 2
+            | (k,c) :: ks  -> (match look_atomic ARRAY_GET(args,k) c with
+                               | 0 -> 0
+                               | 1 -> look args (known && not (List.exists tested
+                                                    ~f:(fun j -> same_unbound ARRAY_GET(args,j) ARRAY_GET(args,k)))) ks
+                               | _ -> look args false ks) in
+          (match List.rev !consts with
+           | [] -> Some (fun args _ alt -> match alt.eng.e_pending_wakeups with [] -> run args          | _ -> 2)
+           | ks -> Some (fun args _ alt -> match alt.eng.e_pending_wakeups with [] -> look args true ks | _ -> 2))
+     else if distinct = n - 1 && !consts = [] then
+       let first, cut = match icode with
+         | I_And(g, (I_Cut | I_And(I_Cut,_))) -> g, true
+         | I_And(g, _)                        -> g, false
+         | g                                  -> g, false in
+       match first with
+       | I_Call(sm, (`Compound1(t,x) as c)) when only_atomic t && is_builtin sm (functor_and_arity_of_callable c) ->
+          (match type_test t, pl_deref x with
+           | Some test, (#is_PlainVar as v) ->
+              let v = get_var_id v in
+              (match List.filter ~f:(fun j -> ids.(j) = v) (List.init ~len:n ~f:Fun.id) with
+               | [i;j] ->
+                  let bits = head_fresh_bits head land (if j < 20 then (1 lsl i) lor (1 lsl j) else 0) in
+                  let (f,a) = functor_and_arity_of_callable head_zb in
+                  let use = fresh_use_ref sm.name f a in
+                  let yes = if cut then 1 else 2 in
+                  Some (fun args ctx alt ->
+                         match alt.eng.e_pending_wakeups with _ :: _ -> 2 | [] ->
+                         match pl_deref ARRAY_GET(args,i) with
+                         | #is_compound as t ->
+                            (match pl_deref ARRAY_GET(args,j) with
+                             | `V _ as v ->
+                                if !plFlag__occurs_check = OC_Skip || fresh_of ctx use land bits <> 0
+                                   || occurs_walk v t occ_budget = 0
+                                then 0 else 2
+                             | _ -> 2)
+                         | #is_atomic as t ->
+                            (match pl_deref ARRAY_GET(args,j) with
+                             | `V _          -> if test t then yes else 0
+                             | `AV _ | `Mut _ -> 2
+                             | u             -> if test t && plIdenticalTo t u then yes else 0)
+                         | _ -> 2)
+               | _ -> None)
+           | _ -> None)
+       | _ -> None
+     else None
+
 (* the clause record; shown: head and body as clause/2 shows them;
    lazily: compiled when it first runs *)
 let make_clause ~sm ~lazily ~n_vars ~n_head_vars ~shown:(head0,body0) (head_zb:is_callable) icode
@@ -11998,7 +12160,8 @@ let make_clause ~sm ~lazily ~n_vars ~n_head_vars ~shown:(head0,body0) (head_zb:i
                        let out = ref CT_none in
                        (* I_True alone has no steps: a goal that does nothing *)
                        ignore (Mutex.protect clause_compile_lock (fun () -> compiler () ~test_out:(head_zb,out) ()));
-                       !out) }
+                       !out);
+    pc_guard = (fun () -> clause_guard ~sm head_zb icode) }
 
 let plAtom_true : plTerm = `Atom "true"
 
@@ -12026,7 +12189,7 @@ let assert_fact_quick ~az (term:plTerm) (sm:pl_module) : bool =
                 then { pc_head = head; pc_body = plAtom_true; pc_args; pc_fact; pc_key0;
                        pc_closure = pd_no_closure; pc_missing = [];
                        pc_recompile = (fun () -> clause_compiler ~sm ~n_vars:n ~n_head_vars:n head I_True () ?test_out:None ());
-                       pc_test = CT_none }
+                       pc_test = CT_none; pc_guard = no_guard }
                 else make_clause ~sm ~lazily:true ~n_vars:n ~n_head_vars:n
                        ~shown:(head,plAtom_true) head I_True args);
              true)
@@ -14519,12 +14682,24 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
 
 let all_loaded_clauses = ref [];;
 
-(* clauses one after the other, as alternatives: made once per bucket *)
-let rec clause_chain (cs : plNondetPred_N list) : plNondetPred_N = match cs with
+(* clauses one after the other, as alternatives: made once per bucket.  A
+   clause with a guard: alt == ctx.cut_parent where it says 1, as no
+   choicepoint has been pushed since the call *)
+type chain_item = plNondetPred_N * clause_guard option
+let chain_item (c:pl_interp_clause) : chain_item = (pd_closure c, c.pc_guard ())
+let rec clause_chain (cs : chain_item list) : plNondetPred_N = match cs with
   | []      -> plN__false_0
-  | [c]     -> c
-  | c :: cs -> let rest = clause_chain cs in
-               (fun args ctx cc alt -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+  | [(c,_)] -> c
+  | (c,None) :: cs ->
+     let rest = clause_chain cs in
+     (fun args ctx cc alt -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+  | (c,Some guard) :: cs ->
+     let rest = clause_chain cs in
+     (fun args ctx cc alt ->
+       match guard args ctx alt with
+       | 0 -> rest args ctx cc alt
+       | 1 -> c args ctx cc alt
+       | _ -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
 
 (* key -> its clauses; a key that is not there: dflt.  A few keys are compared
    one by one: cheaper than hashing *)
@@ -14565,10 +14740,11 @@ let rec compound_before (args:plTerm array) n =
 
 let add_argument_indexing ~me f a fr_nondet pd =
 
-  let sel_all = clause_chain (List.map ~f:pd_closure (pd_clauses pd)) in
+  let items = List.map ~f:(fun c -> (c, chain_item c)) (pd_clauses pd) in
+  let sel_all = clause_chain (List.map ~f:snd items) in
   fr_nondet := sel_all;
 
-  let risks = List.map (pd_clauses pd) ~f:(fun c -> (c, head_prefix_risk (args_of_callable c.pc_head))) in
+  let risks = List.map items ~f:(fun (c,item) -> (c, item, head_prefix_risk (args_of_callable c.pc_head))) in
 
   (* the index on argument i (f_nondet0: if the call's is unbound); clauses
      with a risk of min_risk or more are in every selection, as if their
@@ -14576,13 +14752,13 @@ let add_argument_indexing ~me f a fr_nondet pd =
   let index_on i ~min_risk (f_nondet0 : plNondetPred_N) : plNondetPred_N =
 
   let any = plFreeVarWithID 0 in
-  let clauses = List.map risks ~f:(fun (c,r) ->
-                    ((if r.(i) >= min_risk then any else ARRAY_GET(args_of_callable c.pc_head,i)), c)) in
+  let clauses = List.map risks ~f:(fun (c,item,r) ->
+                    ((if r.(i) >= min_risk then any else ARRAY_GET(args_of_callable c.pc_head,i)), item)) in
 
   let select_clausesX test =
     clauses |> List.filter ~f:(fun (x,_) -> test x) in
 
-  let select_clauses test = select_clausesX test |> List.map ~f:(fun (_,c) -> pd_closure c) in
+  let select_clauses test = select_clausesX test |> List.map ~f:snd in
 
   let call_selection ?(name = "") test =
     clause_chain (select_clauses test) in
@@ -14592,7 +14768,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
     let selection_var = select_clauses pl_is_var in
     match selection with
     | []  -> fun _ -> plN__false_0
-    | [c] -> fun _ -> c
+    | [(c,_)] -> fun _ -> c
     | cs  -> let uniq_functors = select_clausesX has_type
                                  |> List.map ~f:(fun (x,_) -> x
                                                           |> pl_get_callable ~me
@@ -14603,7 +14779,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
                          (s, clauses
                              |> List.filter_map ~f:(fun (x,c) ->
                                     let  x = pl_deref x in
-                                    if   pl0_is_var x || matches_f s x then Some (pd_closure c)
+                                    if   pl0_is_var x || matches_f s x then Some c
                                     else None)
                              |> clause_chain)) in
              string_buckets kvs (clause_chain selection_var) in
@@ -14613,7 +14789,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
     let selection_var = select_clauses pl_is_var           in
     match selection with
     | []  -> fun _ _ -> plN__false_0
-    | [c] -> fun _ _ -> c
+    | [(c,_)] -> fun _ _ -> c
     | cs  -> let uniq_functors =
                select_clausesX pl_is_CompoundN
                |> List.map ~f:(fun (x,_) -> match pl_get_callable ~me x with
@@ -14630,8 +14806,8 @@ let add_argument_indexing ~me f a fr_nondet pd =
                                             |> List.filter_map ~f:(fun (x,c) ->
                                                    match pl_deref x with
                                                    | `CompoundN(g,xs)
-                                                        when f = g && Array.length xs = a -> Some (pd_closure c)
-                                                   | #is_var                              -> Some (pd_closure c)
+                                                        when f = g && Array.length xs = a -> Some c
+                                                   | #is_var                              -> Some c
                                                    | ____________________________________ -> None)
                                             |> clause_chain)) in
              let finds = Array.init (max_arity+1) ~f:(fun n -> string_buckets (kvs_of n) dflt) in
@@ -14646,7 +14822,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
     let selection_var = select_clauses pl_is_var in
     match selection with
     | []  -> fun _ -> plN__false_0
-    | [c] -> fun _ -> c
+    | [(c,_)] -> fun _ -> c
     | cs  -> let keys = clauses
                         |> List.filter_map ~f:(fun (x,_) -> match pl_deref x with
                                                         | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
@@ -14656,8 +14832,8 @@ let add_argument_indexing ~me f a fr_nondet pd =
                          (k, clauses
                              |> List.filter_map ~f:(fun (x,c) ->
                                     match pl_deref x with
-                                    | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some (pd_closure c)
-                                    | #is_var -> Some (pd_closure c)
+                                    | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some c
+                                    | #is_var -> Some c
                                     | _ -> None)
                              |> clause_chain)) in
              let find = int_buckets kvs (clause_chain selection_var) and all = clause_chain cs in
@@ -14701,7 +14877,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
          let plain = index_on i ~min_risk:2 f_nondet0 in
          fr_nondet :=
            (* (a variable there: never passed over anyway) *)
-           if List.for_all risks ~f:(fun (c,r) -> r.(i) <> 1 || pl_is_var ARRAY_GET(args_of_callable c.pc_head,i)) then plain
+           if List.for_all risks ~f:(fun (c,_,r) -> r.(i) <> 1 || pl_is_var ARRAY_GET(args_of_callable c.pc_head,i)) then plain
            else let careful = index_on i ~min_risk:1 f_nondet0 in
                 (fun args ctx cc alt -> if compound_before args i then careful args ctx cc alt else plain args ctx cc alt)
   done;;
@@ -14904,7 +15080,8 @@ let () = find_return_form := fun r sm ((f,a) as f_a) js ->
                       let (closure,missing) = compile () in
                       pd_add pd' Z_to_A
                         { pc_head = head; pc_body = plAtom_true; pc_closure = closure; pc_missing = missing;
-                          pc_args = [||]; pc_fact = false; pc_key0 = false; pc_recompile = compile; pc_test = CT_none });
+                          pc_args = [||]; pc_fact = false; pc_key0 = false; pc_recompile = compile; pc_test = CT_none;
+                          pc_guard = (fun () -> clause_guard ~sm:n.rn_sm head icode) });
                   let entry = ref pd_no_entry in
                   (match pd_clauses pd' with
                    | [c] -> entry := c.pc_closure
