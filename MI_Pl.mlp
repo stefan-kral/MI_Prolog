@@ -1,17 +1,8 @@
-(*
+(* 1 indexing on other argument than the first
+   2 pl_unify_XXX with "old" calling convention (cc alt)
+*)
 
-  maybe add module?
 
-
-        gnu
-
-                list/1
-                partial_list/1
-                list_or_partial_list/1
-
-                term_hash/5
-
- *)
 
 let animation_timing_interval = 0.15 (* WAS: 0.125 *)
 
@@ -20,37 +11,6 @@ let puts_now (s:string) = print_string s; flush stdout;;
 let fail_exit () = flush_all (); exit 1;;
 
 
-(*
-2DO
-      DONE integrate setof impl into MI_Pl.mlp
- *)
-(*
-------------------------------------------------------------------------
-TBD
-
-on load: support more directives (if,else,endif,elif)
-   conditional compilation
-*)
-
-(* DOCUMENTATION GUIDELINES:
-      state what IS, not what should better be.
- *)
-
-(* naming conventions
-
-  variable names:
-    for inputs optimum length ~3 "len", "term", "lim"
-    for internal 1-2 "i", "t" "v",...
-
-   explain rationale
- *)
-(* document current limitations:
-        => stack overflows that could be avoided (catch/3,time_out/3)
- *)
-
-
-(* some quasi stdlib functions *)
-
 let failwithf f = Printf.ksprintf failwith f;;
 
 let get_option ~me = function
@@ -58,96 +18,6 @@ let get_option ~me = function
   | Some x -> x;;
 
 (****)
-
-(* support load-time goal expansion *)
-
-(* #2DO, #WIP copy_term/3 *)
-
-(* context allgemein ersetzen durhc source_module und cut_parent argumente ! *)
-(* offer module/3 that ignores third argument; sicstus style *)
-
-(*
- calling conventions:
-(pick ISO std predicates as examples that use/benefit_from this calling conv.)
-
-  R (elational)  may or may not bind vars
-    Nondet       may     bind vars ==>    general UNIFY! (variables may     get trailed)
-                 (=)/2
-    Semidet      may not bind vars ==> no general unify! (variables may not get trailed)
-                (@<)/2
-    Det          may not bind vars ==> no general unify! (variables may not get trailed)
-                put_byte/1
-
-
-  F (unctional): may not bind vars ==> no general unify! ("vars" get bound, but are NEVER trailed!)
-
-    Nondet       k "output variables" (fresh, plain-var, non-aliased, pairwise distinct)
-            alt |> plFN_... (fun v1 v2 ... vN alt -> ...)
-                example: member(X,[1,2,3]) with X being a fresh variable
-
-    Semidet      k "output variables", tuple or non-null value, NULL indicates failure
-            let retval = plFS_... ... in
-            if Obj.is_int retval then alt |> plFail
-            else let (v1,v2,...,vN) = retval in
-                 ...
-
-    Det          k "output variables", tuple or non-null value
-
-            let (v1,v2,...,vN) = plFD_... in     (* always a value or a tuple, NEVER null! *)
-                (is)/2
-
-RN RS RD
-FN FS FD
-
-RNv => uses vector (array) of arguments, primarily used for the interpreter
-
-=======================
-the calling conventions reflect what can easily be expressed in the underlying language, caml.
- *)
-
-(*
-
-ENVIRONMENT optional:
-  * abhaengig von lifespans (=> additional #arguments of ccN)
-
-ist ein environment noetig?
-
-  -> nesting von continuations
-     O(n) access time fuer variablen? oder O(1)
-
-environment unsafe_set oder ununsafe_set?
-
-simple strat!!
-
-fcfs
-
- modules w attvars that a var has
- attributes within module
-
-int popcount
-
-
-for every module:
-  note if "attribute"s are declared in said module  => module gets an index (starting w 0)
-
-make sure we have IDENTICAL strings for identifying attributes
-
-  => all uses of get_atts, put_atts need to use this!
-
-MAX 63 attributes per module
-MAX 63 modules that use attributes
-
-in AttVar:
-
-        mask which modules have atts on this var
-
-        ARRAY OF list of (string *
-
-------------------------------------------------------------------------------
-
-=> put_atts is comparatively expensive
-=> get_atts(X,dom(D)) must be FAST!
- *)
 
 #define K_n(f,a)         CONCAT(k__,CONCAT(f,CONCAT(_,a)))
 
@@ -170,49 +40,6 @@ in AttVar:
 let array_get_opt xs i = if i >= 0 && i < Array.length xs
                          then Some(Array.unsafe_get xs i)
                          else None             [@@inline]
-
-
-(*
-TBD
-<
-=> current heap layout; better alternatives?
-
-!!!! `Nil () is OK, as it allows to define #is_ListFront
-
-OFFER: copy term WITHOUT path compression (collapsing of reference chains)
-
- -*- xtruncate-lines: t -*-
-
-integrated libraries:
-
-   * can not be extended:
-        - written to
-        - added predicates to
-        - asserted clause to
-        - blackboard written to
-        - module-local counters/markers written to
-
-   * can (but need not) export a number of predicates
-
-   * has an internal table of ALL predicates
-
-   * exports some "characteristic" predicates
-       f_a_to_plN_opt
-
-HANDLE DEREFS BETTER?
-
-freshvar_with_ref_chain_length
- *)
-
-(*
-some different name resolving scheme for handling integrated libraries,
-including 'prolog', and others
-
-keep unused hashtables as small as possible
-
-allow defining modules that can not be extended
-(e.g., by asserting some facts into them; => this should make a permission_error)
- *)
 
 let miFlag__fast_start            = 1;;
 let miFlag__no_info               = 2;;
@@ -248,11 +75,14 @@ external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc];;
   X(Array) X(Bytes) X(List) X(String) X(Unix)
 #undef X
 
-(* Toplevel colours, emitted only when ANSI escapes are enabled (TERM<>dumb, see
-   w_ANSI_escs). Scheme: errors red, user input blue, comments (%-notices) green;
-   the computer's answer keeps the terminal's default foreground (white on a dark
-   background). Error colour is not reset at each of its sites -- the next prompt
-   starts with tl_reset, which clears any lingering colour. *)
+
+(* Toplevel colours, emitted only when ANSI escapes are enabled
+   (TERM<>dumb, see w_ANSI_escs).
+   Scheme: errors red, user input blue, comments (%-notices) green;
+   the computer's answer keeps the terminal's default foreground
+   (white on a dark background). Error colour is not reset at each
+   of its sites -- the next prompt starts with tl_reset, which
+   clears any lingering colour. *)
 let tl_ansi  s = if TST_MI_FLAG(w_ANSI_escs) then s else "";;
 let tl_reset   = "\x1b[m";;
 let tl_bold    = "\x1b[1m";;
@@ -273,29 +103,6 @@ let print_remark fmt =
        print_newline ())
     fmt;;
 
-(*
-let string__occurs_less_than_twice big ~small =
-  String.(let p =      caml_memmem big (length big)    0  small (length small) in
-          p < 0 || 0 > caml_memmem big (length big) (p+1) small (length small))
- *)
-
-
-
-(*
-directives
-        swi vs sicstus
-
-include
-
-if elif else endif (only within same file)
-
--------------------
-
-  => prolog:compile
-  => macros
-  => register
-  => call
- *)
 
 let mi_args__files = ref [];;    (* -l ...     *)
 let mi_args__goals = ref [];;    (* --goal ... *)
@@ -314,141 +121,9 @@ let mi_ocamlopt_flambda   = OCAMLOPT_FLAMBDA;;      (* built with a flambda ocam
    `library/` dir is found with no install step (previously hard-coded to
    /tmp/MI_Prolog/runtime/<build-date>). *)
 let mi_path_to_rts        = Filename.dirname Sys.executable_name;;
-(* ocamldoc:  let program developemnt is guided by ocamldoc!!!!!!
 
-INDEXING MIGHT BE POSSIBLE ON OTHER ARGS if the usually indexed one is a var!
-
-e.g. maplist/3
-  prolog:compile_unify_head_using_dynlink([(user:maplist(R,[],[])),(user:maplist(R,[X|Xs],[Y|Ys]) :- call(R,X,Y), maplist(R,Xs,Ys))]).
-
-  ?- maplist(atom_concat(ab), Xs,[abradacabra,abraham]).
-
-===
-
-var:
-   now : ptr (either null or actual)
-
-
-   then: if ofs >= 0 then ptr to block that "contains" this variable
-                          ofs within block
-                          if ptr.(ofs) == `V ... then selfref
-         else (*ofs < 0 *) then  if ptr is pointer then it points to data
-                                 if ptr = null then var is free
-
-         in_block     = plTerm_NULL | pointer to block
-         in_block_ofs = some int (if unused "0")
-         ptr = NULL (free) | otherint (follow in_block,in_block_ofs) | actual ptr plTerm
-
-         freshvar
-
-         => bindvar is at most one caml_modify
-
-            but another caml_modify at var creation time!
-                (can only be circumvented in asm code, or is it?)
-*)
-
-
-(*
-find MODULES module names
-description / purpose
-documentation
-&c
-
----
-
-* in compile_to_ocaml:
-        check if some condition of if-then-else is semidet before emitting code
-        => avoid code like "let alt = ... in if cond then consequence else alt |> plFail"
-
-        we know that in these cases, there is NOTHING ever to backtrack.
-
-* how to test sub_atom vs sub_atom_old systematically?
-
-einzelne clausel => liste von clauseln
-
-nrev30x1M
-
-19.19 => 18.36 => 17.93
-                        => 21.45 (fixed bindvar bug, w/o HUGEpages)
-                        => 21.44 (w/hugepages)
-hugepages?
-
-0 modernize modules
-1 allow directly recursive call
-2 allow inner plugin-module recursive call
-3 allow intra plugin-module recursive call
-*)
-
-(*
-figure out how predicates can be specialized when compiled?
-
-  ->can we  use OCaml ref  for that? => direct access to compiled code...
-
-  e.g., some bb_put/2 call uses a specific `key` in a certain module `M` ...
-
- what is the general interface for that?
-  -> try to keep redundant implementation to a minimum.
- *)
-
-
-(* (random permutation vs list permutation) + ordered check afterwards *)
-(*
-compilation of a clause;
-
-1st pass over all arguments:
-if a[i] is Var => map var to var{id=-arg_ix}
-
-otherwise map to 0..n
-
-(* on using verify_attributes
-
-pl_modules_w_verify_attributes
-  can be queried `prolog:current_verify_attribute_module/1`
-
-pre-unify SICStus style semantics
-
-if var
-(-Var,+Value,-Goals)
-
-Var is being bound to Value (maybe a var or a Prolog nonvar)
-if Value is a Prolog plain var, then it is simply bound to `V`. Verify_attribute is not called then.
-(AttVar
-
-on (AttVar V, AttVar W)
-   (AttVar V, nonvar W)
-
-mofule x y
-
-fold_over pl_modules_w_verify_attributes call
-  m:verify_attributes(V,W,Goals)
-
-  if it fails, then fail
-  if it succeeds, then add goals to non-global variable Goalss
-
-when fold is complete,
-  bindArrvar            The variable binding is redone.
-  call goalss        Any Goals are called.
-  call blocked
-
-  Any goals blocked on the variable, that has now become unblocked, are called.
-
-upon success, add link to V (delete its attributes)
-
-trail current attvar record
-
-keep a global list of all modules that implement `verify_attributes`
-
- *)
-
-Module:verify_attributes(-Var, +Value, -Goals)   hook
-verify_attributes/3 is called before Var has actually been bound to Value. If it fails, the unification is deemed to have failed. It may succeed nondeterminately, in which case the unification might backtrack to give another answer. It is expected to return, in Goals, a list of goals to be called after Var has been bound to Value. Finally, after calling Goals, goals blocked on Var may have become unblocked, in which case they are called.
-
-verify_attributes/3 may invoke arbitrary Prolog goals, but Var should not be bound by it. Binding Var will result in undefined behavior.
-(* goal expansion in call? / maplist2/ etc? *)
-  *)
-
-let obj_is_int x = Obj.(is_int (repr x));;
-let obj_is_block x = Obj.(is_block (repr x));;
+let obj_is_int   x = Obj.(x |> repr |> is_int);;
+let obj_is_block x = Obj.(x |> repr |> is_block);;
 let unsafe__int_of_obj (x:'a) : int = Obj.magic x;;
 
 let unsafe__get_polyVar_args t : 'a array = Obj.magic ARRAY_GET(Obj.magic t : int array,1)  [@@inline];;
@@ -505,51 +180,6 @@ let [@inline] string_hash (s:string) : int = caml__string_crc32c s;;
 #undef X
 
 (***)
-
-(*specialized variants of copyterm which are cheaper!
-use w/lambda
- *)
-
-(* neXT
-
-?- ensure_loaded([library(between),library(lists),library(ints),library(lambda)]).
-
-?- numlist(100,_Xs), prolog:time(count(user:(repeat(1000000), user:maplist((\X^Y^succ(X,Y)),_Xs,_Ys)),N)).
-
-        this should work
-----
-
-dynamic database predicates assert&c.
-
-better error messages when parsing (tokenizing) errors occur.
-  -> lexer error or parser error?
-  -> basic properties of prolog terms (well-formedness, spaces NOT allowed at certain points)
-
-call external C code from OCaml for utilizing SSE/AVX/SIMD.
-use-cases?
-
-predicate_property push into preds_X
- *)
-
-(* register built-ins/lib-predicates that have/are
-SEMI-DET, NO-BIND(=NO-UNIFY, as unification+coroutining is NONDET, not SEMIDET!)
-
-"register" optimization of common combinations
- *)
-(*
-SICStus IO produces errors like:
-
-   error(existence_error(source_sink,...),More_detailed_info)
-   error(permission_error(open,...),More_detailed_info)
- *)
-
-(* MAKE PROLOG MODULE (NON-LIBRARY, PRE-LOADED, INTEGRATED, BUILTIN!) *)
-
-(* TBD support at_halt at_exit ? *)
-(**
-predicate-ptrs / predicate_property tables:
-  do lookup in 2 steps: builtins are available anywhere and DONT change!
-*)
 
 let [@inline always] z_decr     : Z.t ref -> unit = fun r -> r := Z.pred !r
 
@@ -740,26 +370,6 @@ let set__itimer_VIRTUAL__noerr ?(interval = 0.0) t =
   Unix.(try  ignore(setitimer ITIMER_VIRTUAL { it_value = t; it_interval = interval })
         with | Unix_error _ -> ())
 
-(*
-get ocaml compiler details?
-        include them in prolog-flags (for infomation purposes)
-
-opam/ocaml: decent way of  handling flags (as integer bitmasks) ?
-
-prompt/2
-
-ocaml hashtbl
-  performance: clear vs reset vs create
-
-  clear vs reset:
-    reset frees some memory by shrinking the table to its initial size
-
-  add vs replace: performance difference?
-
-  register global tables and --- on OOM --- reset them if they happen to be empty
-    (=> make sure that tables that are not empty are not resetted!)
-*)
-
 let memory_limit = ref (4*1024*1024*1024) (* 4 Gb *)
 
 let do_compacting_GC () = let l = !memory_limit in
@@ -770,39 +380,6 @@ let do_compacting_GC () = let l = !memory_limit in
 (***)
 
 type a_to_z = A_to_Z | Z_to_A
-
-(*
-LIKE Prolog features
-
-  - turn off side effects  (=>error on side-effect)
-  - double_quotes chars by default
-  - occurs_check(error) by default
-  - loaded clpfd/clpb by default
-*)
-(*
-nxt:
-	trail check
-
-	last call optimization?
-
-	avoid excessive trailing
-
-	do copy_term with neg-num-id-variables (OK?)
-
-	keep store of all attvars
-	-> check if floundering occurred
-	     if so, emit equivalent goals
-		using library(atts):attribute_goal
-*)
-
-(* TBD encode in type that something has been dereffed *)
-(* 241/295 working *)
-(**
- BAD/OPEN: [183, 260, 279, 215, 248, 296, 270, 271]
-
- OK: [1,2,3,261,4,5,6,7,8,9,10,11,193,12,13,14,15,16,241,17,18,19,21,22,23,24,25,26,210,211,222,223,27,28,29,30,31,35,203,282,36,37,38,179,178,39,40,41,42,43,44,45,46,47,48,49,50,51,204,220,52,53,54,286,287,288,56,57,58,59,60,61,62,63,180,64,135,136,182,139,218,140,184,185,188,189,190,191,192,216,249,278,55,65,66,277,67,257,68,69,70,71,72,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,100,101,102,103,104,105,106,108,111,112,297,113,114,115,116,117,195,205,196,197,118,119,120,206,207,209,256,208,121,122,262,123,124,125,127,128,129,130,212,213,259,214,126,131,132,133,134,137,138,141,142,143,144,283,221,258,145,244,245,246,247,289,165,166,167,168,169,194,170,171,229,172,173,174,175,176,217,186,187,198,199,200,224,250,226,227,228,230,231,232,233,236,237,264,265,266,267,268,269,272,274,275,276,280,281,284,291,292,293,294,295,298,299,300]
- **)
-
 
 type is_Atom      = [ `Atom  of string             ]
 type is_Chars     = [ `Chrs  of string * int * int ]
@@ -843,9 +420,9 @@ type plTerm =
  | `AV        of plAttVar
  | `Mut       of plTerm plMutable
  | `Cons      of plTerm * plTerm                     (* '.'/2 *)
- | `List      of plTerm * plTerm list                (* non-empty list of plTerms *)
+ | `List      of plTerm * plTerm list                (* [_|_] *)
  | `Pair      of plTerm * plTerm                     (* (-)/2 *)
- | `CompoundN of string * plTerm array               (* arity must not be less than 3 *)
+ | `CompoundN of string * plTerm array               (* arity > 2 *)
  | `Compound1 of string * plTerm
  | `Compound2 of string * plTerm * plTerm
  ]
@@ -1178,7 +755,7 @@ and  is_compound1_N  = [ is_compound1 | is_compoundN ]
 type is_Compound1_2  = [ is_Compound1 | is_Compound2 ]
 and  is_compound1_2  = [ is_compound1 | is_compound2 ]
 
-type is_atomic    = [ is_atom | is_number ] (* | is_Chars ] *)
+type is_atomic    = [ is_atom | is_number ]
 
 type is_ListFront = [ is_CONS | is_Nil ]
 type is_nonvar    = [ is_mutable | is_number | is_callable ]
@@ -1228,15 +805,14 @@ type is_simple = is_atomic_var
 
 (***)
 
-(* pl_pp_XXX = "Prolog predicate property XXX" *)
-(* Note that not all bitmask combinations are valid: E. g., built_in+compiled+interpreted=1 *)
+(* pl_pp_XXX = "Prolog predicate property XXX"
 
-(* better? make extra module such that the following is possible:
-                Pl_PredicateProperty.(built_in + exported + public)
-*)
-#define P(x,v)  let CONCAT(pl_pp__,x) = v
-  P(block,1) P(built_in,2) P(compiled,4) P(discontiguous,8) P(static,16) P(dynamic,32)
-  P(exported,64) P(imported,128) P(interpreted,256) P(meta_predicate,512) P(singlefile,1024)
+   Note that not all bitmask combinations are valid:
+   E. g., built_in+compiled+interpreted=1 *)
+#define P(x,v)  let CONCAT(pl_pp__,x) = v;;
+  P(block,1) P(built_in,2) P(compiled,4) P(discontiguous,8)
+  P(static,16) P(dynamic,32) P(exported,64) P(imported,128)
+  P(interpreted,256) P(meta_predicate,512) P(singlefile,1024)
   P(multifile,2048) P(public,4096) P(private,8192) P(indexed,16384)
 #undef P
 
@@ -10591,7 +10167,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
                          | `CompoundN(g,us) -> Array.length us = n && same f g && go env alt us 0
                          | #is_var as v     -> var env alt v
                          | _                -> false)
-    | `AV _ | #is_mutable -> INVALID_ARG
+    | #is_mutable -> INVALID_ARG
   and var2 p m2 (mk0 : plTerm -> plTerm -> plTerm) =
     let mk = builder p in
     (fun env (alt:pl_alt) (v:is_var) -> match v, mk () with
