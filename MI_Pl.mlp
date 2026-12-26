@@ -1027,7 +1027,11 @@ and clause_test = CT_none
    ones.  Indexes (pd_index): see pd_select. *)
 and pl_interp_pred = { mutable pd_all   : pd_seq;
                        mutable pd_live  : int;
-                       mutable pd_dead  : int; }
+                       mutable pd_dead  : int;
+                       (* static: the interpreter's entry point (finish_static),
+                          and its return forms, made when first called *)
+                       mutable pd_entry_point : plNondetPred_N;
+                       mutable pd_forms : (int * plNondetPred_N) list; }
 and pd_entry = { de_clause      : pl_interp_clause;
                  de_key         : pd_key;         (* of the first argument *)
                  de_born        : int;
@@ -2065,52 +2069,78 @@ let profiling : int ref StringHashtbl.t = StringHashtbl.create 11
 #define ADD_TO_PROFILING(___expr___) ()
 
 (* Gen__make_fresh_environment_2 *)
+(* (h,0): z, not plTerm_NULL -- a literal of constants only would be copied by
+   a C call, 45 instructions *)
 let make_fresh_environment ~n_head_vars ~n_body_vars =
   match (n_head_vars,n_body_vars) with
   | (0,0) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
   | (0,1) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (0,2) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (0,3) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (1,0) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (1,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_1(z;) |]
   | (1,1) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (1,2) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (1,3) -> fun (eng:pl_engine) -> [| REPEAT_1(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (2,0) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (2,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_2(z;) |]
   | (2,1) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (2,2) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (2,3) -> fun (eng:pl_engine) -> [| REPEAT_2(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (3,0) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (3,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_3(z;) |]
   | (3,1) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (3,2) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (3,3) -> fun (eng:pl_engine) -> [| REPEAT_3(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (4,0) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (4,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_4(z;) |]
   | (4,1) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (4,2) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (4,3) -> fun (eng:pl_engine) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (5,0) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (5,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_5(z;) |]
   | (5,1) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (5,2) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (5,3) -> fun (eng:pl_engine) -> [| REPEAT_5(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (6,0) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (6,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_6(z;) |]
   | (6,1) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (6,2) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (6,3) -> fun (eng:pl_engine) -> [| REPEAT_6(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (7,0) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (7,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_7(z;) |]
   | (7,1) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (7,2) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (7,3) -> fun (eng:pl_engine) -> [| REPEAT_7(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (8,0) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (8,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_8(z;) |]
   | (8,1) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (8,2) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (8,3) -> fun (eng:pl_engine) -> [| REPEAT_8(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (9,0) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (9,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_9(z;) |]
   | (9,1) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (9,2) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (9,3) -> fun (eng:pl_engine) -> [| REPEAT_9(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | (10,0) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
+  | (10,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_10(z;) |]
   | (10,1) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (10,2) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (10,3) -> fun (eng:pl_engine) -> [| REPEAT_10(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (11,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_11(z;) |]
+  | (11,1) -> fun (eng:pl_engine) -> [| REPEAT_11(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (11,2) -> fun (eng:pl_engine) -> [| REPEAT_11(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (11,3) -> fun (eng:pl_engine) -> [| REPEAT_11(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (12,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_12(z;) |]
+  | (12,1) -> fun (eng:pl_engine) -> [| REPEAT_12(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (12,2) -> fun (eng:pl_engine) -> [| REPEAT_12(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (12,3) -> fun (eng:pl_engine) -> [| REPEAT_12(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (13,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_13(z;) |]
+  | (13,1) -> fun (eng:pl_engine) -> [| REPEAT_13(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (13,2) -> fun (eng:pl_engine) -> [| REPEAT_13(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (13,3) -> fun (eng:pl_engine) -> [| REPEAT_13(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (14,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_14(z;) |]
+  | (14,1) -> fun (eng:pl_engine) -> [| REPEAT_14(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (14,2) -> fun (eng:pl_engine) -> [| REPEAT_14(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (14,3) -> fun (eng:pl_engine) -> [| REPEAT_14(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (15,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_15(z;) |]
+  | (15,1) -> fun (eng:pl_engine) -> [| REPEAT_15(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (15,2) -> fun (eng:pl_engine) -> [| REPEAT_15(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (15,3) -> fun (eng:pl_engine) -> [| REPEAT_15(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
+  | (16,0) -> fun (eng:pl_engine) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_16(z;) |]
+  | (16,1) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
+  | (16,2) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
+  | (16,3) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
   | _ -> fun (eng:pl_engine) -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar eng in
                    Array.init (n_head_vars+n_body_vars) ~f;;
 
@@ -2122,46 +2152,70 @@ let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
   | (0,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (0,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (0,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (1,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (1,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_1(z;) (Obj.magic m : plTerm) |]
   | (1,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (1,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (1,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_1(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (2,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (2,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_2(z;) (Obj.magic m : plTerm) |]
   | (2,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (2,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (2,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_2(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (3,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (3,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_3(z;) (Obj.magic m : plTerm) |]
   | (3,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (3,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (3,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_3(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (4,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (4,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_4(z;) (Obj.magic m : plTerm) |]
   | (4,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (4,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (4,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_4(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (5,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (5,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_5(z;) (Obj.magic m : plTerm) |]
   | (5,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (5,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (5,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_5(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (6,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (6,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_6(z;) (Obj.magic m : plTerm) |]
   | (6,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (6,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (6,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_6(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (7,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (7,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_7(z;) (Obj.magic m : plTerm) |]
   | (7,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (7,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (7,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_7(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (8,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (8,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_8(z;) (Obj.magic m : plTerm) |]
   | (8,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (8,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (8,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_8(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (9,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (9,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_9(z;) (Obj.magic m : plTerm) |]
   | (9,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (9,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (9,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_9(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | (10,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (10,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_10(z;) (Obj.magic m : plTerm) |]
   | (10,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (10,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (10,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_10(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (11,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_11(z;) (Obj.magic m : plTerm) |]
+  | (11,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_11(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (11,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_11(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (11,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_11(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (12,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_12(z;) (Obj.magic m : plTerm) |]
+  | (12,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_12(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (12,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_12(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (12,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_12(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (13,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_13(z;) (Obj.magic m : plTerm) |]
+  | (13,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_13(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (13,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_13(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (13,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_13(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (14,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_14(z;) (Obj.magic m : plTerm) |]
+  | (14,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_14(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (14,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_14(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (14,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_14(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (15,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_15(z;) (Obj.magic m : plTerm) |]
+  | (15,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_15(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (15,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_15(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (15,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_15(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (16,0) -> fun (eng:pl_engine) (m:int) -> let z = Sys.opaque_identity plTerm_NULL in [| REPEAT_16(z;) (Obj.magic m : plTerm) |]
+  | (16,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (16,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
+  | (16,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | _ -> let n = n_head_vars + n_body_vars in
          fun (eng:pl_engine) (m:int) ->
            let f i = if i < n_head_vars then plTerm_NULL
@@ -8456,7 +8510,8 @@ let pd_seq_copy_alive (q:pd_seq) =
   let r = pd_seq_create () in
   pd_seq_iter q ~f:(fun e -> if e.de_died = max_int then pd_seq_push r Z_to_A e); r
 
-let pd_create () = { pd_all = pd_seq_create (); pd_live = 0; pd_dead = 0 }
+let pd_no_entry : plNondetPred_N = fun _ _ _ _ -> failwith "pd_no_entry"
+let pd_create () = { pd_all = pd_seq_create (); pd_live = 0; pd_dead = 0; pd_entry_point = pd_no_entry; pd_forms = [] }
 let pd_reset pd = pd.pd_all <- pd_seq_create (); pd.pd_live <- 0; pd.pd_dead <- 0
 
 (* the clauses alive now, in order *)
@@ -10971,6 +11026,208 @@ let number_eq_plan_vars ~n_head_vars ~n_vars icode : int * i_code =
        | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
      (k, code icode)
 
+(* ---- variables made late, and return forms ----
+   In  rev([X|Xs],R) :- rev(Xs,R0), app(R0,[X],R)  the variable R0, made on
+   entry, is old when it gets its value (the waiting continuation held it).
+   Binding an old variable to a new term makes the next minor GC keep the
+   whole term, even if nobody needs it any more.  So
+   - a new variable of a goal after a call is made just before that goal, in
+     an environment that is new itself: a copy, if the clause's has got old;
+   - a call p(..,V) with V new, p a static predicate, calls p's return form
+     if there is one (see ret_analysis): it does not bind V but hands the
+     value over to its continuation (return_to).
+   As for eq_plans, all other occurrences of such a variable are in what runs
+   only after the goal: it follows in the conjunction, up to the end of the
+   clause or branch.  (The JIT does the same: Lib__jit.mlp, "return forms".) *)
+type late_plan = { lp_goal : is_callable;           (* by identity *)
+                   lp_new  : int list;              (* the variables made for this goal *)
+                   lp_ret  : (int * int) list;      (* (j,i): argument j is the new variable i, and
+                                                       may be returned; the last first *)
+                   lp_void : int -> bool }          (* variable i occurs nowhere else *)
+let interp_return = ref (match Sys.getenv_opt "MI_INTERP_RETURN" with Some "0" -> false | _ -> true)
+
+(* In a return form the continuation cc takes the value, too.  Its type does
+   not tell: the clauses are compiled as all others, and only pass cc on --
+   each ends with the goal $return(Value), the only one that calls cc.  (An
+   extra argument and no field of the engine: that would be an old block, a
+   write barrier each time.) *)
+let [@inline always] return_to (cc:pl_cont) (v:plTerm) (alt:pl_alt) : unit =
+  (Obj.magic cc : plTerm -> pl_alt -> unit) v alt
+let [@inline always] cont_of_return (k : plTerm -> pl_alt -> unit) : pl_cont = Obj.magic k
+
+(* the goal at the end of a clause in its return form: return this term *)
+let return_name = "$return"
+
+(* the clause head :- body in return form for argument i: that argument is a
+   void variable, and the body ends with the return of what was there.  The
+   variables get new numbers, the head's first, as everywhere. *)
+let return_clause sm (i:int) ((head,body) : plTerm array * i_code) : plTerm array * i_code =
+  let ren = Hashtbl.create 16 and n = ref 0 in
+  let next () = let v = plFreeVarWithID !n in incr n; v in
+  let rec tm (t:plTerm) : plTerm =
+    match pl_deref t with
+    | #is_var as v      -> let id = get_var_id v in
+                           (match Hashtbl.find_opt ren id with
+                            | Some v -> v
+                            | None   -> let v = next () in Hashtbl.replace ren id v; v)
+    | `Compound1(f,x)   -> `Compound1(f, tm x)
+    | `Compound2(f,x,y) -> let x = tm x in `Compound2(f, x, tm y)
+    | `Cons(x,y)        -> let x = tm x in `Cons(x, tm y)
+    | `Pair(x,y)        -> let x = tm x in `Pair(x, tm y)
+    | `CompoundN(f,xs)  -> `CompoundN(f, Array.map ~f:tm xs)
+    | `List(x,xs)       -> let x = tm x in `List(x, List.rev (List.rev_map ~f:tm xs))
+    | t                 -> t in
+  let rec ic = function
+    | (I_True | I_False | I_Cut) as c -> c
+    | I_NotProvable x -> I_NotProvable (ic x)
+    | I_And(x,y)      -> let x = ic x in I_And(x, ic y)
+    | I_Or(x,y)       -> let x = ic x in I_Or(x, ic y)
+    | I_IfThen(x,y)   -> let x = ic x in I_IfThen(x, ic y)
+    | I_IfThenElse(x,y,z)     -> let x = ic x in let y = ic y in I_IfThenElse(x, y, ic z)
+    | I_SoftIfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_SoftIfThenElse(x, y, ic z)
+    | I_Call(sm,c)    -> (match tm (c :> plTerm) with #is_callable as c -> I_Call(sm,c) | _ -> assert false) in
+  let head' = Array.mapi head ~f:(fun j t -> if j = i then next () else tm t) in
+  let body' = ic body in
+  let ret = I_Call(sm, `Compound1(return_name, tm ARRAY_GET(head,i))) in
+  let rec append = function
+    | I_True     -> ret
+    | I_And(x,y) -> I_And(x, append y)
+    | b          -> I_And(b, ret) in
+  (head', append body')
+
+let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list =
+  let exception No_plan in
+  let n = max n_vars 0 in
+  let first = Array.make n max_int and last = Array.make n (-1) and total = Array.make n 0 in
+  let rec occ (g : int -> unit) (t:plTerm) = match t with
+    | `V id                     -> g (unsafe__int_of_obj id)
+    | `AV _ | `Mut _            -> raise No_plan
+    | `Compound1(_,x)           -> occ g x
+    | `Compound2(_,x,y)
+      | `Cons(x,y) | `Pair(x,y) -> occ g x; occ g y
+    | `List(x,xs)               -> occ g x; List.iter ~f:(occ g) xs
+    | `CompoundN(_,xs)          -> Array.iter ~f:(occ g) xs
+    | _                         -> () in
+  let pos = ref 0 in
+  let rec count = function
+    | I_Call(_,c) -> occ (fun i -> if i < 0 || i >= n then raise No_plan;
+                                   if !pos < first.(i) then first.(i) <- !pos;
+                                   last.(i) <- !pos; total.(i) <- total.(i) + 1) (c :> plTerm);
+                     incr pos
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> count x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> count x; count y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> count x; count y; count z in
+  let plans = ref [] in
+  let entry sm c = ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) in
+  let runs_at_once = function                        (* no continuation waits for it *)
+    | I_True | I_False | I_Cut -> true
+    | I_Call(sm,c) -> (match entry sm c with
+                       | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs
+                       | Some(_,_,Det(fd,_),_)     -> obj_is_block fd
+                       | _ -> false)
+    | _ -> false in
+  let plan ~hi ~waited sm c =
+    let here = !pos in
+    let (_,args,a) = functor_and_args_and_arity_of_callable c in
+    let is_new i = i >= n_head_vars + n_set && first.(i) = here && last.(i) <= hi in
+    let vs = let l = ref [] in
+             occ (fun i -> if is_new i && not (List.mem i ~set:!l) then l := i :: !l) (c :> plTerm); !l in
+    if vs <> [] then begin
+      let count i = let k = ref 0 in occ (fun j -> if i = j then incr k) (c :> plTerm); !k in
+      let ret = match entry sm c with
+        | Some(_,_,_,Built_in _) -> []
+        | Some(_,_,_,General(props,_))
+             when props.pp_bits land pl_pp__dynamic <> 0
+                  || List.exists props.pp_list ~f:(function PP_Meta_predicate _ -> true | _ -> false) -> []
+        | _ -> List.init ~len:a ~f:(fun j -> j) |> List.filter_map ~f:(fun j ->
+                 match ARRAY_GET(args,j) with
+                 | `V id -> let i = unsafe__int_of_obj id in
+                            if List.mem i ~set:vs && count i = 1 then Some (j,i) else None
+                 | _ -> None) |> List.rev in
+      let mine = if waited then vs else List.map ~f:snd ret in
+      if mine <> [] then plans := (c, mine, ret) :: !plans
+    end in
+  (* hi: the position of the last goal of the scope.  Goals of conditions are
+     not touched: they may run as tests (cond_step). *)
+  let rec body ~hi ~waited = function
+    | I_And((I_Call(sm,c) as x),y) ->
+       let once = runs_at_once x in
+       if not once then plan ~hi ~waited sm c;
+       incr pos;
+       body ~hi ~waited:(waited || not once) y
+    | I_And(x,y) -> inner x; body ~hi ~waited:(waited || not (runs_at_once x)) y
+    | x -> inner x
+  and scope x = body ~hi:(!pos + icode_goals x - 1) ~waited:false x
+  and skip x = pos := !pos + icode_goals x
+  and inner = function
+    | I_Call _ -> incr pos
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> skip x
+    | I_Or(x,y) -> scope x; scope y
+    | I_IfThen(x,y) -> skip x; scope y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> skip x; scope y; scope z
+    | I_And _ as x -> scope x in
+  match if not !interp_return then raise No_plan;
+        count icode;
+        let m = !pos in pos := 0; body ~hi:(m - 1) ~waited:false icode with
+  | exception No_plan -> (0, icode, [])
+  | () when !plans = [] -> (0, icode, [])
+  | () ->
+     (* they get the numbers after those of number_eq_plan_vars *)
+     let is_late = Array.make n false in
+     List.iter !plans ~f:(fun (_,vs,_) -> List.iter ~f:(fun i -> ARRAY_SET(is_late,i,true)) vs);
+     let k = Array.fold_left ~f:(fun k b -> if b then k + 1 else k) ~init:0 is_late in
+     let lo = n_head_vars + n_set in
+     let next_late = ref lo and next = ref (lo + k) in
+     let nu = Array.init n ~f:(fun i ->
+                  let take r = let j = !r in incr r; j in
+                  if i < lo then i else if ARRAY_GET(is_late,i) then take next_late else take next) in
+     let total' = Array.make n 0 in
+     Array.iteri ~f:(fun i j -> total'.(j) <- total.(i)) nu;
+     let new_plans = ref [] in
+     let rec term (t:plTerm) : plTerm = match t with
+       | `V id             -> plFreeVarWithID ARRAY_GET(nu,unsafe__int_of_obj id)
+       | `Compound1(f,x)   -> `Compound1(f,term x)
+       | `Compound2(f,x,y) -> `Compound2(f,term x,term y)
+       | `Cons(x,y)        -> `Cons(term x,term y)
+       | `Pair(x,y)        -> `Pair(term x,term y)
+       | `List(x,xs)       -> `List(term x,List.map ~f:term xs)
+       | `CompoundN(f,xs)  -> `CompoundN(f,Array.map ~f:term xs)
+       | t                 -> t in
+     let rec code = function
+       | I_Call(sm,c) ->
+          (match term (c :> plTerm) with
+           | #is_callable as c' ->
+              (match List.find_opt !plans ~f:(fun (g,_,_) -> g == c) with
+               | Some (_,vs,ret) ->
+                  let nu i = ARRAY_GET(nu,i) in
+                  new_plans := { lp_goal = c'; lp_new = List.map ~f:nu vs;
+                                 lp_ret = List.map ~f:(fun (j,i) -> (j,nu i)) ret;
+                                 lp_void = (fun i -> total'.(i) = 1) } :: !new_plans
+               | None -> ());
+              I_Call(sm,c')
+           | _ -> assert false)
+       | (I_True | I_False | I_Cut) as x -> x
+       | I_NotProvable x -> I_NotProvable (code x)
+       | I_And(x,y)      -> let x = code x in I_And(x,code y)
+       | I_Or(x,y)       -> let x = code x in I_Or(x,code y)
+       | I_IfThen(x,y)   -> let x = code x in I_IfThen(x,code y)
+       | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
+       | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
+     let icode = code icode in
+     (k, icode, !new_plans)
+
+(* the environment, or a copy if it is not young any more: what is put into an
+   old one is kept by the next minor GC, needed or not *)
+let [@inline always] young_env (eng:pl_engine) (env:plTerm array) : plTerm array =
+  if is_young eng (Obj.repr env) then env else Array.copy env
+
+(* the return form of a predicate -- its entry r, module, name/arity -- for
+   one of the arguments js: the first it has one for (set below) *)
+let find_return_form : (plNondetPred_N ref -> pl_module -> string * int -> int list -> (int * plNondetPred_N) option) ref =
+  ref (fun _ _ _ _ -> None)
+
 (* match_pattern ~void p env eng t: t against p, whose variables are new and
    occur once in it: 1 they fit (the parts are in env, variables of t are
    bound, trailed), 0 not, 2 not decided (an attributed variable, a rare
@@ -11380,7 +11637,7 @@ let static_test_make ~last sm f_a (r : plNondetPred_N ref) pd0 =
 
 let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void = false) ?test_out
                      ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
-                     ?make_env_mask ~pred_ind ~sm icode f a =
+                     ?make_env_mask ?(late = []) ~pred_ind ~sm icode f a =
   let missing = ref [] in
   (* occurs-check exemptions for unifying built-ins, fresh-argument hand-over
      to callees (see fresh_linear_args) *)
@@ -11750,6 +12007,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                                      let ctx = { ctx with fresh = 0; cut_parent = alt1 } in
                                                      alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt))
 
+         (* a call with new variables that are made here, or returned by it *)
+         | I_And((I_Call(sm,c) as x),y) when List.exists late ~f:(fun p -> p.lp_goal == c) ->
+            call_with_late (List.find late ~f:(fun p -> p.lp_goal == c)) sm c (loop ~tail:true x) y ~tail
+
          | I_And(I_Call _,
                  I_And(I_Call _,y))
               when ((* Printf.printf "aux_compile g1+g2 = %s\n" (string_of_icode (I_And(g1,g2))); *)
@@ -11901,6 +12162,13 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                    let alt1 = alt0 |> plPushAlt (fun alt -> z env ctx cc alt) in
                                    alt1 |> x env ctx (fun alt2 -> soft_commit ~alt0 ~alt1 alt2 |> y env ctx cc))
 
+         | I_Call(_,`Compound1(f,t)) when f == return_name ->
+            (match t with
+             | `V id -> let i = unsafe__int_of_obj id in
+                        (fun env _ cc alt -> return_to cc (pl_deref ARRAY_GET(env,i)) alt)
+             | _     -> let mk = compile_copyterm t in
+                        (fun env _ cc alt -> return_to cc (mk env) alt))
+
          | I_Call(sm,c) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             let make_body_args = make_body_args args in
@@ -11980,6 +12248,79 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
             if   tail
             then base
             else fun env ctx cc alt -> base env ctx (flushing cc) alt
+
+       (* the call c (x: compiled as usual) with the late variables of plan p,
+          then y *)
+       and call_with_late p sm c x y ~tail =
+         let returned = (match y with        (* the clause returns just this variable *)
+                         | I_Call(_,`Compound1(f,`V id)) when f == return_name -> unsafe__int_of_obj id
+                         | _ -> -1) in
+         let y = loop ~tail y in
+         let news = Array.of_list p.lp_new in
+         let usual = match news with
+           | [|i|] ->
+              (fun env ctx cc (alt:pl_alt) ->
+                let eng = alt.eng in
+                let env = young_env eng env in
+                let v = plFreshVar eng in            (* a GC here may make env old: *)
+                env_set eng env i v;                 (* this looks after it *)
+                x env ctx (fun alt -> match alt.eng.e_pending_wakeups with
+                                      | [] -> y env ctx cc alt
+                                      | _  -> flush_wakeups (fun alt -> y env ctx cc alt) alt) alt)
+           | _ ->
+              (fun env ctx cc (alt:pl_alt) ->
+                let eng = alt.eng in
+                let env = young_env eng env in
+                for k = 0 to Array.length news - 1 do let v = plFreshVar eng in env_set eng env (Array.unsafe_get news k) v done;
+                x env ctx (fun alt -> match alt.eng.e_pending_wakeups with
+                                      | [] -> y env ctx cc alt
+                                      | _  -> flush_wakeups (fun alt -> y env ctx cc alt) alt) alt) in
+         let (f,args,a) = functor_and_args_and_arity_of_callable c in
+         match p.lp_ret, ModulePreds.find_opt sm.preds (f,a) with
+         | _ :: _, Some(r,_,_,General _) ->
+            let js = List.map ~f:fst p.lp_ret in
+            (* per argument that can be returned: the arguments, that one a
+               dummy; its variable; the other new ones *)
+            let forms = List.map p.lp_ret ~f:(fun (j,i) ->
+                            (j, (make_body_args (Array.mapi args ~f:(fun k t -> if k = j then plNIL else t)), i,
+                                 Array.of_list (List.filter ~f:(fun k -> k <> i) p.lp_new)))) in
+            let field = match call_mask c with None -> (fun _ -> 0) | Some m -> m in
+            (* one closure per argument: j is the same call after call, mostly *)
+            let run (j,form) =
+              let (make_args, i, others) = List.assoc j forms in
+              let n_others = Array.length others in
+              let direct = i = returned and void = p.lp_void i in
+              (fun env (ctx:pl_context) cc (alt:pl_alt) ->
+                let eng = alt.eng in
+                let env = if n_others = 0 then env
+                          else begin
+                              let env = young_env eng env in
+                              for k = 0 to n_others - 1 do let v = plFreshVar eng in env_set eng env (Array.unsafe_get others k) v done;
+                              env end in
+                let args = make_args env in
+                let ctx' = { cut_parent = alt; source_module = sm; depth = ctx.depth + 1; fresh = field env } in
+                if not (call_port eng ctx'.depth) then plFail alt else
+                if direct then form args ctx' cc alt else
+                form args ctx' (cont_of_return (fun v alt ->
+                    let eng = alt.eng in
+                    match eng.e_pending_wakeups with
+                    | [] when void -> y env ctx cc alt
+                    | [] -> let env = young_env eng env in
+                            env_set eng env i v; y env ctx cc alt
+                    | _  -> flush_wakeups (fun alt ->
+                                let eng = alt.eng in
+                                let env = young_env eng env in
+                                env_set eng env i v; y env ctx cc alt) alt)) alt) in
+            let current = ref (pd_no_entry, usual) in
+            (fun env ctx cc alt ->
+              let (e, go) = !current in
+              if !r == e then go env ctx cc alt
+              else begin
+                  let e = !r in
+                  let go = match !find_return_form r sm (f,a) js with None -> usual | Some f -> run f in
+                  current := (e, go);
+                  go env ctx cc alt end)
+         | _ -> usual
 
        (* ( x -> y ; z ) with the condition run in steps, None: no step *)
        and sync_ite x y z =
@@ -12181,10 +12522,23 @@ let clause_compiler ~sm ~n_vars ~n_head_vars (head_zb:is_callable) icode () =
     let n_head_vars = n_head_vars + n_set and n_body_vars = n_body_vars - n_set in
     (make_fresh_environment ~n_head_vars ~n_body_vars,
      make_fresh_environment_mask ~n_head_vars ~n_body_vars) in
+  (* the clause proper (not as a test) also has variables made late *)
+  let (n_late, icode_l, late) = late_plans ~n_head_vars ~n_set ~n_vars icode in
+  let make_env_l, make_env_mask_l =
+    if n_late = 0 then (make_env, make_env_mask) else
+    let n_head_vars = n_head_vars + n_set + n_late and n_body_vars = n_body_vars - n_set - n_late in
+    (make_fresh_environment ~n_head_vars ~n_body_vars,
+     make_fresh_environment_mask ~n_head_vars ~n_body_vars) in
   let head_fresh = head_fresh_args head_zb in
   let pred_ind = plPredicateIndicator_of_string f a in
-  fun ?test_out () -> aux_compile_body ~unify_head_args ~head_bits ~head_void ~make_env ~n_vars ~n_head_vars ~head_fresh
-                        ~make_env_mask ?test_out ~pred_ind ~sm icode f a
+  fun ?test_out () ->
+    match test_out with
+    | Some test_out ->
+       aux_compile_body ~unify_head_args ~head_bits ~head_void ~make_env ~n_vars ~n_head_vars ~head_fresh
+         ~make_env_mask ~test_out ~pred_ind ~sm icode f a
+    | None ->
+       aux_compile_body ~unify_head_args ~head_bits ~head_void ~make_env:make_env_l ~n_vars ~n_head_vars ~head_fresh
+         ~make_env_mask:make_env_mask_l ~late ~pred_ind ~sm icode_l f a
 
 (* the clause record; shown: head and body as clause/2 shows them;
    lazily: compiled when it first runs *)
@@ -15041,12 +15395,212 @@ let add_argument_indexing ~me f a fr_nondet pd =
                 (fun args ctx cc alt -> if compound_before args i then careful args ctx cc alt else plain args ctx cc alt)
   done;;
 
+(* ---- which arguments a static predicate can return (see late_plans) ----
+   In return form the last call of a clause is no last call any more, unless
+   it returns the very value to return.  So argument i of p can be returned
+   if this costs no stack: a last call of a clause of p
+   - of a predicate that may lead back to p must be a call q(..,R,..) of a
+     predicate that can return R, where R is argument i of the clause's head
+     and occurs nowhere else;
+   - otherwise is a built-in that calls no goals, or a predicate with such
+     last calls only (closed).
+   (As return_args of the JIT, for the predicates reached from the one asked
+   for: Tarjan's algorithm, callees first.  What is known is forgotten when a
+   static predicate changes; it is about stack space only, never about the
+   answers.) *)
+type ret_node = { rn_key : string * string * int;
+                  rn_pd : pl_interp_pred; rn_sm : pl_module;
+                  rn_clauses : (plTerm array * i_code) list;
+                  mutable rn_low : int; rn_index : int; mutable rn_open : bool;
+                  mutable rn_scc : int;
+                  mutable rn_closed : bool;
+                  rn_can : bool array }
+let ret_nodes : (string * string * int, ret_node) Hashtbl.t = Hashtbl.create 64
+
+let rec term_has_mut (t:plTerm) = match pl_deref t with
+  | `Mut _            -> true
+  | #is_CONS as c     -> term_has_mut (head_of_CONS c) || term_has_mut (tail_of_CONS c)
+  | #is_compound as c -> Array.exists ~f:term_has_mut (args_of_callable (c :> is_callable))
+  | _                 -> false
+
+let ret_index = ref 0                    (* never reset: it names the components, too *)
+let ret_analysis (sm:pl_module) (f_a:string * int) : ret_node option =
+  let index = ret_index and stack = ref [] in
+  let entry (sm:pl_module) f_a = match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) when props.pp_bits land pl_pp__static <> 0 ->
+       let home = match props.pp_imported_from with
+         | Some m when m <> sm.name -> (match Modules.find m with Some sm -> sm | None -> sm)
+         | _ -> sm in
+       Some (home, pd)
+    | _ -> None in
+  let known sm c = match entry sm (functor_and_arity_of_callable c) with
+    | Some (home,_) -> let (f,a) = functor_and_arity_of_callable c in Hashtbl.find_opt ret_nodes (home.name,f,a)
+    | None -> None in
+  (* a last call of no static interpreted predicate *)
+  let harmless (sm:pl_module) c =
+    let f_a = functor_and_arity_of_callable c in
+    match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,Semidet(fs,_),_) when obj_is_block fs -> true
+    | Some(_,_,Det(fd,_),_)     when obj_is_block fd -> true
+    | Some(_,_,_,Built_in _) -> is_inline_builtin sm f_a
+                                || List.mem f_a ~set:["append",3; "member",2; "select",3; "length",2; "between",3;
+                                                      "reverse",2; "msort",2; "sort",2; "nth0",3; "nth1",3]
+    | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) when props.pp_bits land pl_pp__dynamic <> 0 ->
+       pd.pd_live > 1000 || List.for_all (pd_clauses pd) ~f:(fun c -> c.pc_fact)
+    | _ -> false in
+  let rec all_calls g = function
+    | I_True | I_False | I_Cut -> ()
+    | I_NotProvable x -> all_calls g x
+    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> all_calls g x; all_calls g y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> all_calls g x; all_calls g y; all_calls g z
+    | I_Call(sm,c) -> g sm c in
+  let rec last_calls acc = function
+    | I_True | I_False | I_Cut | I_NotProvable _ -> acc
+    | I_And(_,y) | I_IfThen(_,y) -> last_calls acc y
+    | I_Or(x,y) | I_IfThenElse(_,x,y) | I_SoftIfThenElse(_,x,y) -> last_calls (last_calls acc x) y
+    | I_Call(sm,c) -> (sm,c) :: acc in
+  let rec final = function I_And(_,y) -> final y | x -> x in
+  let rec count i acc (t:plTerm) = match pl_deref t with
+    | #is_var as v      -> if get_var_id v = i then acc + 1 else acc
+    | #is_CONS as c     -> count i (count i acc (head_of_CONS c)) (tail_of_CONS c)
+    | #is_compound as c -> Array.fold_left ~f:(count i) ~init:acc (args_of_callable (c :> is_callable))
+    | _                 -> acc in
+  let finish (scc : ret_node list) =
+    let same n q = q.rn_scc = n.rn_scc in
+    let rec until_stable g = if g () then until_stable g in
+    let lasts = List.map scc ~f:(fun n ->
+                    (n, List.fold_left ~f:(fun acc (_,b) -> last_calls acc b) ~init:[] n.rn_clauses)) in
+    until_stable (fun () ->
+        List.fold_left lasts ~init:false ~f:(fun again (n,l) ->
+            if n.rn_closed && not (List.for_all l ~f:(fun (sm,c) ->
+                                       match known sm c with Some q -> q.rn_closed | None -> harmless sm c))
+            then (n.rn_closed <- false; true) else again));
+    let clause_ok n i ((head,body) : plTerm array * i_code) =
+      let fin = final body in
+      List.for_all (last_calls [] body) ~f:(fun (sm,c) ->
+          match known sm c with
+          | None -> harmless sm c
+          | Some q when not (same n q) -> q.rn_closed
+          | Some q ->
+             (match fin with I_Call(_,c') -> c' == c | _ -> false)
+             && (match pl_deref ARRAY_GET(head,i) with
+                 | #is_var as v ->
+                    let v = get_var_id v in
+                    let in_body = ref 0 in
+                    all_calls (fun _ c -> in_body := count v !in_body (c :> plTerm)) body;
+                    let args = args_of_callable c in
+                    Array.fold_left ~f:(count v) ~init:0 head = 1 && !in_body = 1
+                    && (let ok = ref false in
+                        Array.iteri args ~f:(fun j t -> match pl_deref t with
+                                                        | #is_var as w when get_var_id w = v && q.rn_can.(j) -> ok := true
+                                                        | _ -> ());
+                        !ok)
+                 | _ -> false)) in
+    until_stable (fun () ->
+        List.fold_left scc ~init:false ~f:(fun again n ->
+            let again = ref again in
+            Array.iteri n.rn_can ~f:(fun i can ->
+                if can && not (List.for_all ~f:(clause_ok n i) n.rn_clauses)
+                then (n.rn_can.(i) <- false; again := true));
+            !again)) in
+  let rec visit (sm:pl_module) ((f,a) as f_a) : ret_node option =
+    match entry sm f_a with
+    | None -> None
+    | Some (home,pd) ->
+       let key = (home.name,f,a) in
+       match Hashtbl.find_opt ret_nodes key with
+       | Some n -> Some n
+       | None ->
+          let ok = ref true in
+          let clauses = List.map (pd_clauses pd) ~f:(fun c ->
+                            let head = args_of_callable c.pc_head in
+                            if Array.exists ~f:term_has_mut head || term_has_mut c.pc_body then ok := false;
+                            (head, (try prepare_for_execution__to_icode ~me:k__call_1 ~sm:home c.pc_body
+                                    with _ -> ok := false; I_True))) in
+          let can = !ok && List.length clauses <= 64 in
+          incr index;
+          let n = { rn_key = key; rn_pd = pd; rn_sm = home; rn_clauses = clauses; rn_low = !index; rn_index = !index;
+                    rn_open = true; rn_scc = 0; rn_closed = !ok; rn_can = Array.make a can } in
+          Hashtbl.replace ret_nodes key n;
+          stack := n :: !stack;
+          List.iter clauses ~f:(fun (_,b) ->
+              all_calls (fun sm c ->
+                  let g_b = functor_and_arity_of_callable c in
+                  match known sm c with
+                  | Some q -> if q.rn_open then n.rn_low <- min n.rn_low q.rn_index
+                  | None -> (match visit sm g_b with
+                             | Some q when q.rn_open -> n.rn_low <- min n.rn_low q.rn_low
+                             | _ -> ())) b);
+          if n.rn_low = n.rn_index then begin
+            let rec pop acc = match !stack with
+              | q :: rest -> stack := rest; q.rn_open <- false; q.rn_scc <- n.rn_index;
+                             if q == n then q :: acc else pop (q :: acc)
+              | [] -> acc in
+            finish (pop [])
+          end;
+          Some n in
+  visit sm f_a
+
 (* the entry point of a static interpreted predicate, from its clauses *)
 let finish_static ~me f a fr_nondet pd =
-  match pd_clauses pd with
-  | []  -> Printf.printf "    found no clauses!!!\n"
-  | [c] -> fr_nondet := pd_closure c
-  | _   -> add_argument_indexing ~me f a fr_nondet pd
+  (match pd_clauses pd with
+   | []  -> Printf.printf "    found no clauses!!!\n"
+   | [c] -> fr_nondet := pd_closure c
+   | _   -> add_argument_indexing ~me f a fr_nondet pd);
+  pd.pd_entry_point <- !fr_nondet;
+  pd.pd_forms <- [];
+  Hashtbl.reset ret_nodes                 (* what they may return: anew *)
+
+(* the return form of the predicate with entry r for the first of the
+   arguments js that it can return; None: call it as usual (not static, not
+   as finish_static left it -- jitted, counted by jit_auto --, or no such
+   argument) *)
+let () = find_return_form := fun r sm ((f,a) as f_a) js ->
+  match ModulePreds.find_opt sm.preds f_a with
+  | Some(r',_,_,General(props,{ pi_interpreted = Some pd; _ }))
+       when r' == r && props.pp_bits land pl_pp__static <> 0 && pd.pd_dead = 0 && !r == pd.pd_entry_point ->
+     Mutex.protect clause_compile_lock (fun () ->
+         match ret_analysis sm f_a with
+         | None -> None
+         | Some n ->
+            match List.find_opt js ~f:(fun j -> n.rn_can.(j)) with
+            | None -> None
+            | Some j ->
+               match List.assoc_opt j pd.pd_forms with
+               | Some form -> Some (j,form)
+               | None ->
+                  let pd' = pd_create () in
+                  List.iter n.rn_clauses ~f:(fun clause ->
+                      let (head,icode) = return_clause n.rn_sm j clause in
+                      let head = pl_callable f head in
+                      let vars = Hashtbl.create 16 in
+                      let rec occ (t:plTerm) = match pl_deref t with
+                        | #is_var as v      -> Hashtbl.replace vars (get_var_id v) ()
+                        | #is_CONS as c     -> occ (head_of_CONS c); occ (tail_of_CONS c)
+                        | #is_compound as c -> Array.iter ~f:occ (args_of_callable (c :> is_callable))
+                        | _                 -> () in
+                      occ (head :> plTerm);
+                      let n_head_vars = Hashtbl.length vars in
+                      let rec goals = function
+                        | I_True | I_False | I_Cut -> ()
+                        | I_NotProvable x -> goals x
+                        | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> goals x; goals y
+                        | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> goals x; goals y; goals z
+                        | I_Call(_,c) -> occ (c :> plTerm) in
+                      goals icode;
+                      let compile () = clause_compiler ~sm:n.rn_sm ~n_vars:(Hashtbl.length vars) ~n_head_vars head icode ()
+                                         ?test_out:None () in
+                      let (closure,missing) = compile () in
+                      pd_add pd' Z_to_A
+                        { pc_head = head; pc_body = plAtom_true; pc_closure = closure; pc_missing = missing;
+                          pc_args = [||]; pc_fact = false; pc_key0 = false; pc_recompile = compile; pc_test = CT_none });
+                  let entry = ref pd_no_entry in
+                  (match pd_clauses pd' with
+                   | [c] -> entry := c.pc_closure
+                   | _   -> add_argument_indexing ~me:k__call_1 f a entry pd');
+                  pd.pd_forms <- (j, !entry) :: pd.pd_forms;
+                  Some (j, !entry))
+  | _ -> None
 
 (* f/a of some module is now another predicate (another ref): a clause of the
    module's own took the place of an import.  The clauses prepared before --

@@ -1411,7 +1411,6 @@ let term_size_exceeds (limit:int) (t:plTerm) : bool =
      only.
    app([X|Xs], L, [X|Ys]) :- app(Xs, L, Ys) stays as it is; rev/2 (naive
    reverse), or a loop with accumulators, returns its result. *)
-let return_name = "$jit_return"
 let is_return = function I_Call(_, `Compound1(f,_)) -> f == return_name | _ -> false
 let return_fn (p:pred) j = Printf.sprintf "%s_r%d" p.p_fn j
 
@@ -1568,44 +1567,9 @@ let returnable g sm (f,a) (first_occ : int -> bool) : int option =
       | Some is -> Stdlib.List.find_opt first_occ (Stdlib.List.rev is))
   | _ -> None
 
-(* p in its return form for argument i.  The variables get new numbers: the
-   head's come first, as everywhere *)
+(* p in its return form for argument i *)
 let return_form (p:pred) (i:int) : pred =
-  let clause ((head, body) : plTerm array * i_code) =
-    let ren = Stdlib.Hashtbl.create 16 and n = ref 0 in
-    let next () = let v : plTerm = `V (Obj.magic !n) in incr n; v in
-    let rec tm (t:plTerm) : plTerm =
-      match pl_deref t with
-      | #is_var as v -> let id = vid (v :> plTerm) in
-                        (match Stdlib.Hashtbl.find_opt ren id with
-                         | Some v -> v
-                         | None -> let v = next () in Stdlib.Hashtbl.replace ren id v; v)
-      | `Compound1(f,x)   -> `Compound1(f, tm x)
-      | `Compound2(f,x,y) -> let x = tm x in `Compound2(f, x, tm y)
-      | `Cons(x,y)        -> let x = tm x in `Cons(x, tm y)
-      | `Pair(x,y)        -> let x = tm x in `Pair(x, tm y)
-      | `CompoundN(f,xs)  -> `CompoundN(f, Stdlib.Array.map tm xs)
-      | `List(x,xs)       -> let x = tm x in `List(x, Stdlib.List.map tm xs)
-      | t -> t in
-    let rec ic = function
-      | (I_True | I_False | I_Cut) as i -> i
-      | I_NotProvable x -> I_NotProvable (ic x)
-      | I_And(x,y) -> let x = ic x in I_And(x, ic y)
-      | I_Or(x,y) -> let x = ic x in I_Or(x, ic y)
-      | I_IfThen(x,y) -> let x = ic x in I_IfThen(x, ic y)
-      | I_IfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_IfThenElse(x, y, ic z)
-      | I_SoftIfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_SoftIfThenElse(x, y, ic z)
-      | I_Call(sm,c) -> (match tm (c :> plTerm) with
-                         | #is_callable as c -> I_Call(sm, c) | _ -> assert false) in
-    let head' = Stdlib.Array.mapi (fun j t -> if j = i then next () else tm t) head in
-    let body' = ic body in
-    let ret = I_Call(p.p_sm, `Compound1(return_name, tm head.(i))) in
-    let rec append = function
-      | I_True -> ret
-      | I_And(x,y) -> I_And(x, append y)
-      | b -> I_And(b, ret) in
-    (head', append body') in
-  { p with p_fn = return_fn p i; p_clauses = Stdlib.List.map clause p.p_clauses }
+  { p with p_fn = return_fn p i; p_clauses = Stdlib.List.map (return_clause p.p_sm i) p.p_clauses }
 
 (* The plans of the body and -- recursively -- of the Then and Else branches
    of its if-then-elses (not of their conditions, nor of the branches of a
