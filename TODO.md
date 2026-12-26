@@ -6,9 +6,6 @@ Working list of larger construction sites, grouped into three layers. The
 everything else. Sizes are rough (S/M/L), risk is about how much working code a
 change can break.
 
-> Historical note: the old one-line `TODO` (a `library(member)` + mutables bug)
-> predates the list-library rework (commit 37d6497); re-verify before acting on it.
-
 ## Foundation (cross-cutting — carries the rest)
 
 - **(1) Goal-expansion, done consistently.** ✅ DONE (cf63122). The atts rewrite

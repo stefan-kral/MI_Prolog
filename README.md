@@ -97,8 +97,7 @@ excluded from version control.
   is already optimized (see the `DetSuccess` handling in `pl__catch_3`), and an
   overflow is caught and surfaced as a recoverable
   `resource_error(runtime_stack)` rather than a crash.
-- See `TODO` for open issues (e.g. a reported `library(member)` interaction with
-  mutables).
+- See [`TODO.md`](TODO.md) for open issues.
 
 ## License
 
