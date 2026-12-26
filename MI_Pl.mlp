@@ -10578,6 +10578,35 @@ let head_fresh_bits (head:plTerm array) : int =
       walk a);
   !bits
 
+(* May a clause be passed over because argument i of its head and of the call
+   have different functors?  Unifying the arguments before i might raise an
+   occurs_check error first; that must not get lost.  It cannot if no variable
+   occurs twice in the head's arguments 0..i-1 (Apt & Pellegrini: NSTO).  For
+   each i:
+   0: none does: yes;
+   1: one does, but only as an argument itself, as in p(X,X,_): yes, unless
+      the call has a compound among the arguments before i;
+   2: one does, inside of a compound, too, as in p(X,f(X),_): no. *)
+let head_prefix_risk (args:plTerm array) : int array =
+  let n = Array.length args in
+  let risk = Array.make n 0 and seen = Hashtbl.create 8 in
+  let now = ref 0 in
+  Array.iteri args ~f:(fun i arg ->
+      risk.(i) <- !now;
+      let rec walk inner (t:plTerm) = match pl_deref t with
+        | #is_var as v      -> let id = get_var_id v in
+                               (match Hashtbl.find_opt seen id with
+                                | None -> Hashtbl.replace seen id inner
+                                | Some inner0 ->
+                                   let inner = inner || inner0 in
+                                   Hashtbl.replace seen id inner;
+                                   now := max !now (if inner then 2 else 1))
+        | #is_CONS as c     -> walk true (head_of_CONS c); walk true (tail_of_CONS c)
+        | #is_compound as c -> Array.iter ~f:(walk true) (args_of_callable (c :> is_callable))
+        | _                 -> () in
+      walk false arg);
+  risk
+
 (* the head for compile_head_arg: the first use of variable i becomes
    `AV i; a later one that needs no occurs check, given the arguments of mask
    as fresh, `Compound1(no_occ_mark, `V i) *)
@@ -14864,46 +14893,65 @@ let string_buckets (kvs : (string * plNondetPred_N) list) (dflt : plNondetPred_N
     (fun x -> match StringHashtbl.find_opt tbl x with Some v -> v | None -> dflt)
   end
 
+(* a compound among the first n arguments of a call? *)
+let rec compound_before (args:plTerm array) n =
+  n > 0 && ((match pl_deref ARRAY_GET(args,n-1) with #is_compound -> true | _ -> false)
+            || compound_before args (n - 1))
+
 let add_argument_indexing ~me f a fr_nondet pd =
 
-  let select_clausesX test =
-    (pd_clauses pd) |> List.filter_map ~f:(fun c -> if test c.pc_head then Some c else None) in
+  let sel_all = clause_chain (List.map ~f:pd_closure (pd_clauses pd)) in
+  fr_nondet := sel_all;
 
-  let select_clauses test = select_clausesX test |> List.map ~f:pd_closure in
+  let risks = List.map (pd_clauses pd) ~f:(fun c -> (c, head_prefix_risk (args_of_callable c.pc_head))) in
+
+  (* the index on argument i (f_nondet0: if the call's is unbound); clauses
+     with a risk of min_risk or more are in every selection, as if their
+     argument were a variable *)
+  let index_on i ~min_risk (f_nondet0 : plNondetPred_N) : plNondetPred_N =
+
+  let any = plFreeVarWithID 0 in
+  let clauses = List.map risks ~f:(fun (c,r) ->
+                    ((if r.(i) >= min_risk then any else ARRAY_GET(args_of_callable c.pc_head,i)), c)) in
+
+  let select_clausesX test =
+    clauses |> List.filter ~f:(fun (x,_) -> test x) in
+
+  let select_clauses test = select_clausesX test |> List.map ~f:(fun (_,c) -> pd_closure c) in
 
   let call_selection ?(name = "") test =
     clause_chain (select_clauses test) in
 
-  let call_selectionX get_arg test_arg has_type matches_f =
-    let selection     = select_clauses (test_arg (fun x -> has_type x || pl_is_var x)) in
-    let selection_var = select_clauses (test_arg pl_is_var) in
+  let call_selectionX has_type matches_f =
+    let selection     = select_clauses (fun x -> has_type x || pl_is_var x) in
+    let selection_var = select_clauses pl_is_var in
     match selection with
     | []  -> fun _ -> plN__false_0
     | [c] -> fun _ -> c
-    | cs  -> let uniq_functors = select_clausesX (test_arg has_type)
-                                 |> List.map ~f:(fun c -> get_arg c.pc_head
+    | cs  -> let uniq_functors = select_clausesX has_type
+                                 |> List.map ~f:(fun (x,_) -> x
                                                           |> pl_get_callable ~me
                                                           |> functor_and_arity_of_callable)
                                  |> List.sort_uniq ~cmp:compare in (* polymorphic comparison *)
 
              let kvs = uniq_functors |> List.map ~f:(fun (s,_) ->
-                         (s, (pd_clauses pd)
-                             |> List.filter_map ~f:(fun c ->
-                                    let  x = pl_deref (get_arg c.pc_head) in
+                         (s, clauses
+                             |> List.filter_map ~f:(fun (x,c) ->
+                                    let  x = pl_deref x in
                                     if   pl0_is_var x || matches_f s x then Some (pd_closure c)
                                     else None)
                              |> clause_chain)) in
              string_buckets kvs (clause_chain selection_var) in
 
-  let call_selectionN get_arg test_arg =
-    let selection     = select_clauses (test_arg pl_is_CompoundN_var) in
-    let selection_var = select_clauses (test_arg pl_is_var)           in
+  let call_selectionN () =
+    let selection     = select_clauses pl_is_CompoundN_var in
+    let selection_var = select_clauses pl_is_var           in
     match selection with
     | []  -> fun _ _ -> plN__false_0
     | [c] -> fun _ _ -> c
     | cs  -> let uniq_functors =
-               select_clausesX (test_arg pl_is_CompoundN)
-               |> List.map ~f:(fun c -> match pl_get_callable ~me (get_arg c.pc_head) with
+               select_clausesX pl_is_CompoundN
+               |> List.map ~f:(fun (x,_) -> match pl_get_callable ~me x with
                                         | `CompoundN(f,xs) -> (f,Array.length xs)
                                         | ________________ -> failwith "COMPOUNDN")
                |> List.sort_uniq ~cmp:compare in (* polymorphic comparison *)
@@ -14913,9 +14961,9 @@ let add_argument_indexing ~me f a fr_nondet pd =
              let dflt = clause_chain selection_var in
              let kvs_of n = uniq_functors |> List.filter_map ~f:(fun (f,a) ->
                               if a <> n then None
-                              else Some (f, (pd_clauses pd)
-                                            |> List.filter_map ~f:(fun c ->
-                                                   match pl_deref (get_arg c.pc_head) with
+                              else Some (f, clauses
+                                            |> List.filter_map ~f:(fun (x,c) ->
+                                                   match pl_deref x with
                                                    | `CompoundN(g,xs)
                                                         when f = g && Array.length xs = a -> Some (pd_closure c)
                                                    | #is_var                              -> Some (pd_closure c)
@@ -14928,21 +14976,21 @@ let add_argument_indexing ~me f a fr_nondet pd =
   (* integers: the small ones (fitting an OCaml int) by value, through a hash
      table as the atoms; a call with a big integer goes through all the
      integer and variable clauses *)
-  let call_selectionI get_arg test_arg =
-    let selection     = select_clauses (test_arg pl_is_integer_var) in
-    let selection_var = select_clauses (test_arg pl_is_var) in
+  let call_selectionI () =
+    let selection     = select_clauses pl_is_integer_var in
+    let selection_var = select_clauses pl_is_var in
     match selection with
     | []  -> fun _ -> plN__false_0
     | [c] -> fun _ -> c
-    | cs  -> let keys = (pd_clauses pd)
-                        |> List.filter_map ~f:(fun c -> match pl_deref (get_arg c.pc_head) with
+    | cs  -> let keys = clauses
+                        |> List.filter_map ~f:(fun (x,_) -> match pl_deref x with
                                                         | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
                                                         | _ -> None)
                         |> List.sort_uniq ~cmp:compare in
              let kvs = keys |> List.map ~f:(fun k ->
-                         (k, (pd_clauses pd)
-                             |> List.filter_map ~f:(fun c ->
-                                    match pl_deref (get_arg c.pc_head) with
+                         (k, clauses
+                             |> List.filter_map ~f:(fun (x,c) ->
+                                    match pl_deref x with
                                     | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some (pd_closure c)
                                     | #is_var -> Some (pd_closure c)
                                     | _ -> None)
@@ -14950,45 +14998,47 @@ let add_argument_indexing ~me f a fr_nondet pd =
              let find = int_buckets kvs (clause_chain selection_var) and all = clause_chain cs in
              fun z -> if z_fits_int z then find (unsafe__int_of_z z) else all in
 
-  let sel_all = call_selection (fun _ -> true) in
-  fr_nondet := sel_all;
+  let sel_Nil       = call_selection pl_is_Nil_var
+  and sel_Int       = call_selectionI ()
+  and sel_Float     = call_selection pl_is_float_var   (* 2DO mo' indexing *)
+  and sel_CONS      = call_selection pl_is_CONS_var
+  and sel_Pair      = call_selection pl_is_pair_var
+  and sel_Atom      = call_selectionX pl_is_Atom
+                        (fun f -> function `Atom(s) -> f = s | _ -> false)
+  and sel_Compound1 = call_selectionX pl_is_Compound1
+                        (fun f -> function `Compound1(s,_) -> f = s | _ -> false)
+  and sel_Compound2 = call_selectionX pl_is_Compound2
+                        (fun f -> function `Compound2(s,_,_) -> f = s | _ -> false)
+  and sel_CompoundN = call_selectionN () in
+
+  (* the clauses for the argument, then (a let: else OCaml makes one
+     application of more arguments of it, done one by one) their call *)
+  let f_nondet1 args ctx cc alt =
+    let sel : plNondetPred_N =
+      match pl_deref ARRAY_GET(args,i) with
+      | `Int z             -> sel_Int       z
+      | #is_CONS           -> sel_CONS
+      | #is_Nil            -> sel_Nil
+      | `Atom a            -> sel_Atom      a
+      | #is_var            -> f_nondet0                (* goto next level *)
+      | `Compound1(f,_)    -> sel_Compound1 f
+      | #is_pair           -> sel_Pair
+      | `Compound2(f,_,_)  -> sel_Compound2 f
+      | `CompoundN(f,xs)   -> sel_CompoundN f (Array.length xs)
+      | #is_float          -> sel_Float
+      | x                  -> failwithf "indexing: %s/%d" f a in
+    sel args ctx cc alt in
+  f_nondet1 in
 
   for i = a - 1 downto 0 do
     if   List.exists ~f:(fun c -> pl_is_nonvar ARRAY_GET(args_of_callable c.pc_head,i)) (pd_clauses pd)
-    then let get_arg       x = ARRAY_GET(args_of_callable x,i) in
-         let test_arg test x = test (get_arg x)         in
-         let sel_Nil       = call_selection (test_arg pl_is_Nil_var)
-         and sel_Int       = call_selectionI get_arg test_arg
-         and sel_Float     = call_selection (test_arg pl_is_float_var)   (* 2DO mo' indexing *)
-         and sel_CONS      = call_selection (test_arg pl_is_CONS_var)
-         and sel_Pair      = call_selection (test_arg pl_is_pair_var)
-         and sel_Atom      = call_selectionX get_arg test_arg pl_is_Atom
-                               (fun f -> function `Atom(s) -> f = s | _ -> false)
-         and sel_Compound1 = call_selectionX get_arg test_arg pl_is_Compound1
-                               (fun f -> function `Compound1(s,_) -> f = s | _ -> false)
-         and sel_Compound2 = call_selectionX get_arg test_arg pl_is_Compound2
-                               (fun f -> function `Compound2(s,_,_) -> f = s | _ -> false)
-         and sel_CompoundN = call_selectionN get_arg test_arg in
-
-         let f_nondet0 = !fr_nondet in
-         (* the clauses for the argument, then (a let: else OCaml makes one
-            application of more arguments of it, done one by one) their call *)
-         let f_nondet1 args ctx cc alt =
-           let sel : plNondetPred_N =
-             match pl_deref ARRAY_GET(args,i) with
-             | `Int z             -> sel_Int       z
-             | #is_CONS           -> sel_CONS
-             | #is_Nil            -> sel_Nil
-             | `Atom a            -> sel_Atom      a
-             | #is_var            -> f_nondet0                (* goto next level *)
-             | `Compound1(f,_)    -> sel_Compound1 f
-             | #is_pair           -> sel_Pair
-             | `Compound2(f,_,_)  -> sel_Compound2 f
-             | `CompoundN(f,xs)   -> sel_CompoundN f (Array.length xs)
-             | #is_float          -> sel_Float
-             | x                  -> failwithf "indexing: %s/%d" f a in
-           sel args ctx cc alt in
-         fr_nondet := f_nondet1
+    then let f_nondet0 = !fr_nondet in
+         let plain = index_on i ~min_risk:2 f_nondet0 in
+         fr_nondet :=
+           (* (a variable there: never passed over anyway) *)
+           if List.for_all risks ~f:(fun (c,r) -> r.(i) <> 1 || pl_is_var ARRAY_GET(args_of_callable c.pc_head,i)) then plain
+           else let careful = index_on i ~min_risk:1 f_nondet0 in
+                (fun args ctx cc alt -> if compound_before args i then careful args ctx cc alt else plain args ctx cc alt)
   done;;
 
 (* the entry point of a static interpreted predicate, from its clauses *)

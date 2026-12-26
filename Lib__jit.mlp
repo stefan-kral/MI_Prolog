@@ -631,16 +631,20 @@ let call_facts (t:fact_table) (dargs:plTerm array) cc alt =
    clause, the key of each argument after the first (None: a variable).
    The index of an argument position, built on first use, maps a key to
    the clauses with that key or a variable there, in clause order; a key
-   no clause has selects the variable ones (ci_var). *)
+   no clause has selects the variable ones (ci_var).  No key, too, where the
+   arguments before might raise an occurs_check error (head_prefix_risk);
+   ci_careful: the index for a call with a compound among those. *)
 type clause_index = { ci_keys  : fact_key option array array;
                       ci_all   : int array;
                       ci_index : int array FactKeyTbl.t option array;
-                      ci_var   : int array array }
+                      ci_var   : int array array;
+                      ci_careful : clause_index option }
 
-let clause_index (keys : fact_key option array array) : clause_index =
+let clause_index ?careful (keys : fact_key option array array) : clause_index =
   let w = if Stdlib.Array.length keys = 0 then 0 else Stdlib.Array.length keys.(0) in
   { ci_keys = keys; ci_all = Stdlib.Array.init (Stdlib.Array.length keys) (fun i -> i);
-    ci_index = Stdlib.Array.make w None; ci_var = Stdlib.Array.make w no_rows }
+    ci_index = Stdlib.Array.make w None; ci_var = Stdlib.Array.make w no_rows;
+    ci_careful = careful }
 
 let iota (n:int) : int array = Stdlib.Array.init n (fun i -> i)
 
@@ -664,10 +668,16 @@ let ci_index_of (t:clause_index) (j:int) =
    (dargs: those, dereferenced): the smallest selection *)
 let clause_candidates (t:clause_index) (dargs:plTerm array) : int array =
   let best = ref t.ci_all and j = ref 0 and n = Stdlib.Array.length dargs in
+  let t = ref t in
   while !j < n do
     (match fact_key (Stdlib.Array.unsafe_get dargs !j) with
      | None   -> ()
      | Some k ->
+        let t0 = !t in
+        (match k, t0.ci_careful with           (* for the arguments after it *)
+         | (FK_cons | FK_fun _), Some c -> t := c
+         | _ -> ());
+        let t = t0 in
         let h = ci_index_of t !j in
         let c = match FactKeyTbl.find_opt h k with Some c -> c | None -> t.ci_var.(!j) in
         if Stdlib.Array.length c < Stdlib.Array.length !best then best := c);
@@ -3362,13 +3372,21 @@ let gen_pred g (p:pred) =
       | #is_compound as c -> let (f, a) = functor_and_arity_of_callable (c :> is_callable) in
                              Printf.sprintf "Some (Jit.FK_fun (%S, %d))" f a
       | _ -> "None" in
-    add_const g "Jit.clause_index"
-      ~comment:(Printf.sprintf "%s:%s/%d: keys of arguments 2..%d" p.p_sm.name p.p_f p.p_a n)
-      (Printf.sprintf "Jit.clause_index [|\n%s|]"
-         (Stdlib.String.concat "" (Stdlib.List.map (fun ((_,_,_,_),(head,_)) ->
-              Printf.sprintf "  [| %s |];\n"
-                (Stdlib.String.concat "; " (Stdlib.List.map key (Stdlib.List.tl (Stdlib.Array.to_list head)))))
-            clauses)))) in
+    let risks = Stdlib.List.map (fun (_,(head,_)) -> head_prefix_risk head) clauses in
+    let table ~min_risk careful what =
+      add_const g "Jit.clause_index"
+        ~comment:(Printf.sprintf "%s:%s/%d: keys of arguments 2..%d%s" p.p_sm.name p.p_f p.p_a n what)
+        (Printf.sprintf "Jit.clause_index%s [|\n%s|]" careful
+           (Stdlib.String.concat "" (Stdlib.List.map2 (fun (_,(head,_)) risk ->
+                Printf.sprintf "  [| %s |];\n"
+                  (Stdlib.String.concat "; "
+                     (Stdlib.List.tl (Stdlib.Array.to_list (Stdlib.Array.mapi (fun i t ->
+                          if risk.(i) >= min_risk then "None" else key t) head)))))
+              clauses risks))) in
+    if Stdlib.List.exists2 (fun (_,(head,_)) risk ->
+           Stdlib.Array.exists2 (fun t r -> r = 1 && not (is_var t)) head risk) clauses risks
+    then let c = table ~min_risk:1 "" ", after a compound argument" in table ~min_risk:2 (" ~careful:" ^ c) ""
+    else table ~min_risk:2 "" "") in
   (* the entry for the clauses cls (all, or a suffix: ~full false): Ok
      dispatch on the first argument, or Error why there is none *)
   let dispatch_for ~full cls =
