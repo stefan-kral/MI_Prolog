@@ -30,7 +30,7 @@ module Lib__time : sig
     alt |> pl__call_1 ~me [|g|] ctx (fun alt ->
                let (r_0,t_0,w_0) = !t_stamp in       (* old timestamp *)
                let (r_1,t_1,w_1) =  now  () in       (* new timestamp *)
-               entrail alt.eng (fun () ->             (* upon re-execution... *)
+               entrail alt.eng (fun () ->     (* upon re-execution... *)
                    t_stamp := now ());         (* ...update timestamp *)
                let delta v_1 v_0 =
                  ((plNUM_of_f ~me (v_1 -. v_0)) :> plTerm) in
@@ -73,8 +73,8 @@ module Lib__time : sig
     alt1 |> pl__call_1 ~me [|goal|] ctx (fun alt2 ->
                 dump_time_stamp_diff ();
                 if alt1 == alt2 then alt0 |> cc        (* det success *)
-                else let () = entrail alt.eng        (* upon re-execution ... *)
-                                (fun () ->             (* ...update...*)
+                else let () = entrail alt.eng (* upon re-execution... *)
+                                (fun () ->            (* ...update... *)
                                   t_stamp := now ())  (* ...timestamp *)
                      in alt2 |> cc);;
 
