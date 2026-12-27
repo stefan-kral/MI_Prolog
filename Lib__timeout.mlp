@@ -25,7 +25,7 @@ module Lib__timeout : sig
          let rec innerloop cc2 alt2 =
            try  cc2 alt2
            with | OutOfTime  -> set_timer 0.0;
-                                scc_unwind alt.eng alt1.next_var_id;
+                                ignore (scc_unwind alt.eng alt1.next_var_id Exit);
                                 plFail0 alt1;                       (* undo the bindings of `goal` *)
                                 alt |> pl_unify_atom "time_out" result cc
                 | To_det     -> set_timer 0.0; commit_to alt; alt |> pl_unify_atom "success"  result cc

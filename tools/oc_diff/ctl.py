@@ -3,13 +3,14 @@ import random,sys
 r=random.Random(int(sys.argv[1])); n=int(sys.argv[2])
 V=['X','Y','Z']
 NS=25; calls=True
-L=sys.argv[3:]==['cleanup']    # ... cleanup: as frames, and what the Cleanups log
+BI=sys.argv[3:]==['bindings']      # ... bindings: as cleanup, with the values of the variables in the log and in the terms thrown
+L=BI or sys.argv[3:]==['cleanup']    # ... cleanup: as frames, and what the Cleanups log
 F=L or sys.argv[3:]==['frames']     # ctl.py SEED COUNT frames: also throw/1, call_cleanup/2, the limits
 nlog=0
 def log():
     global nlog
     nlog+=1
-    return f'lg({nlog})'
+    return f'lg({nlog}-X-Y-Z)' if BI else f'lg({nlog})'
 S=sys.argv[3:]==['statics']    # ... statics: as conds, and calls of static predicates made of tests
 C=S or sys.argv[3:]==['conds']      # ... conds: conditions of tests, dynamic facts and rules, arithmetic, freeze/2
 def leaf():
@@ -34,6 +35,7 @@ def g(d):
         a=g(d-1)
         return r.choice([f'catch({a},b,{g(d-1)})',f'catch({a},b(X),{g(d-1)})',f'catch({a},c,true)',f'call_cleanup({a},true)',f'call_cleanup({a},true)',
                          f'call_with_inference_limit({a},100000,_)',f'call_with_depth_limit({a},1000,_)',f'findall(X,{a},_)'])
+    if BI and d==0 and r.random()<.1: return r.choice([f'throw(b({r.choice(V)}))',f'throw(b(X-Y-Z))',f'(m({r.choice(V)}),throw(b({r.choice(V)})))'])
     if F and d==0 and r.random()<.12: return r.choice(['throw(b)','throw(c)','throw(b(1))',f'(m({r.choice(V)}),throw(b))'])
     k=r.random()
     if d==0 or k<.35:

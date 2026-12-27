@@ -125,3 +125,36 @@ lc1(6) :- ( catch(throw(x), _, true) -> true ; true ).
 lc1(7) :- call_with_inference_limit(gen(3), 1000, _).
 :- member(K, [1,2,3,4,5,6,7]), lc(100000, K), K >= 7, !.
 :- taken([]).
+
+% --- what Cleanup sees after an exception: the bindings of Goal are undone (as SWI) ---
+:- dynamic(saw/1).
+see(X) :- assertz(saw(X)).
+saw(L) :- findall(X, retract(saw(X)), L).
+sees(G, L) :- catch(G, E, true), nonvar(E), saw(L).
+
+:- sees(call_cleanup((X=1, throw(e)), see(X)), [V]), var(V).
+:- sees(setup_call_cleanup(S=1, (X=1, throw(e)), see(S-X)), [1-V]), var(V).
+:- sees(call_cleanup(call_cleanup((X=1, throw(e)), see(a-X)), see(b-X)), [a-V, b-W]), var(V), var(W).
+% the exception comes after a nondeterministic exit
+:- sees((call_cleanup(gen(X), see(X-Y)), Y=3, throw(e)), [V-W]), var(V), var(W).
+:- sees((call_cleanup(gen(X), see(X)), call_cleanup(gen(Y), see(y-X-Y)), throw(e)), [y-A-V, W]),
+   nonvar(A), var(V), var(W).
+:- sees(call_cleanup((X=1, atom_length(_, _)), see(X)), [V]), var(V).
+% a cut, an exit, a failure: as before
+:- call_cleanup(gen(X), see(X)), !, saw(L), L == [X].
+:- call_cleanup(X=1, see(X)), saw(L), L == [1].
+:- \+ call_cleanup((X=1, fail), see(X)), saw([V]), var(V).
+% the term thrown keeps its bindings, whoever undoes them
+:- catch(call_cleanup((X=1, throw(f(X, Y, Y))), true), f(A, B, C), true), A == 1, var(B), B == C, var(X).
+:- catch((call_cleanup(gen(X), true), Y=X, throw(f(Y))), f(A), true), nonvar(A), var(Y).
+:- catch(call_cleanup(true, (X=1, throw(f(X)))), f(A), true), A == 1.
+:- catch((call_cleanup(gen(_), (X=1, throw(f(X)))), !), f(A), true), A == 1.
+% pruned together: the inner Cleanup throws, so the outer one runs after an
+% exception; one before it, not around it, is just pruned
+:- sees((call_cleanup(call_cleanup(gen(X), (see(i-X), throw(b))), see(o-X)), !), [i-A, o-V]), nonvar(A), var(V).
+:- sees((call_cleanup(gen(X), see(1-X)), call_cleanup(gen(Y), (see(2-Y), throw(b))), !), [2-A, 1-B]), nonvar(A), nonvar(B).
+% attributed variables, a long trail
+:- sees((freeze(X, true), call_cleanup((X=1, throw(e)), see(X))), [V]), var(V).
+long(0, _) :- !.
+long(N, [N|T]) :- N1 is N-1, long(N1, T).
+:- sees((call_cleanup((gen(_), long(3000, L)), (var(L) -> see(var) ; see(bound))), long(3000, _), throw(e)), S), S == [var].

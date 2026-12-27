@@ -3515,31 +3515,51 @@ let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
    then -- unless it has been pruned, and then the frame is gone already.  So
    nobody may go back to an older choicepoint directly (plFail alt after a
    success) without scc_prune or scc_unwind.                                  *)
+(* exn with a copy of its term: bindings that the term shares with the goal
+   are about to be undone *)
+let exn_keep_term = function
+  | PlEXN t -> PlEXN (pl_copy_term_and_intern_strings t)
+  | e       -> e
+
 (* the order: newest sentinel first, i.e. the inner one of two nested frames
    (which became pending before the outer one) first, as SWI *)
 let scc_in_order frames =
   List.sort frames ~cmp:(fun f g -> compare g.f_sentinel.next_var_id f.f_sentinel.next_var_id)
 let scc_prune (alt:pl_alt) =
-  commit_to alt;
   match alt.eng.e_scc_pending with
-  | []     -> ()
-  | f :: _ when f.f_max <= alt.next_var_id -> ()          (* all alive *)
+  | []     -> commit_to alt
+  | f :: _ when f.f_max <= alt.next_var_id -> commit_to alt          (* all alive *)
   | frames ->
      let dead = List.filter frames ~f:(fun f ->
                     not f.f_done && f.f_sentinel.next_var_id > alt.next_var_id) in
-     if dead <> [] then begin
+     if dead = [] then commit_to alt
+     else begin
          alt.eng.e_scc_pending <- List.filter frames ~f:(fun f -> not (List.memq f ~set:dead));
          (* every dead frame gets its Cleanup; then the first exception (if
-            any) is raised here, as if from the pruning construct (as SWI) *)
-         let first_exn = ref None in
+            any) is raised here, as if from the pruning construct (as SWI).
+            An exception of a Cleanup goes through the frames around it, so
+            those run theirs as in scc_unwind, with the bindings of their
+            Goals undone: hence commit_to, which drops trail entries, comes
+            last.  A frame around another one became pending after it, i.e.
+            is before it in the list. *)
+         let first_exn = ref None and raised = ref [] in
+         let around f = !raised <> [] &&
+                          let rec loop = function
+                            | []      -> false
+                            | g :: gs -> if g == f then List.exists gs ~f:(fun g -> List.memq g ~set:!raised)
+                                         else loop gs in
+                          loop dead in
          scc_in_order dead |> List.iter ~f:(fun f ->
                      if not f.f_done then begin
                          f.f_done <- true;
-                         match f.f_run true, !first_exn with
-                         | Some e, None -> first_exn := Some e
-                         | _            -> ()
+                         let undo = around f in
+                         if undo then plFail0 f.f_sentinel;
+                         match f.f_run (not undo) with
+                         | None   -> ()
+                         | Some e -> raised := f :: !raised;
+                                     if Option.is_none !first_exn then first_exn := Some e
                        end);
-         match !first_exn with Some e -> raise e | None -> ()
+         match !first_exn with Some e -> raise e | None -> commit_to alt
        end
 
 (* of a cut: inline as long as no frame is pending *)
@@ -3548,18 +3568,27 @@ let [@inline always] cut_prune (cp:pl_alt) =
   | [] -> commit_to cp
   | _  -> scc_prune cp
 
-(* an exception stops here, the bindings since the choicepoint number id are
-   about to be undone: the Cleanups of the frames pending since then.  Their
-   bindings are undone and their exceptions ignored (the one that is on its
-   way wins). *)
-let scc_unwind (eng:pl_engine) (id:int) =
+(* an exception, exn, stops here, or the bindings since the choicepoint
+   number id are about to be undone: the Cleanups of the frames pending since
+   then.  Each runs after the bindings of its Goal, and all later ones, have
+   been undone (as SWI); its own bindings are undone and its exceptions
+   ignored (the one that is on its way wins).  Returns exn, to be used from
+   here on: its term is a copy if anything has been undone. *)
+let scc_unwind (eng:pl_engine) (id:int) (exn:exn) : exn =
   match eng.e_scc_pending with
-  | []     -> ()
+  | []     -> exn
   | frames ->
      let (dead, alive) = List.partition frames ~f:(fun f -> f.f_sentinel.next_var_id >= id) in
-     if dead <> [] then begin
+     if dead = [] then exn
+     else begin
+         let exn = exn_keep_term exn in
          eng.e_scc_pending <- alive;
-         List.iter (scc_in_order dead) ~f:(fun f -> if not f.f_done then begin f.f_done <- true; ignore (f.f_run false) end)
+         List.iter (scc_in_order dead) ~f:(fun f ->
+             if not f.f_done then begin
+                 f.f_done <- true;
+                 plFail0 f.f_sentinel;
+                 ignore (f.f_run false) end);
+         exn
        end
 
 (* end of a toplevel query: whatever is still pending is pruned.  The answer
@@ -6289,8 +6318,9 @@ let pl_run_goal goal ctx alt = (* => exn *)
                                                           scc_prune alt)))
            alt;
          if not !result then `Failure else if !is_det then `Success1 else `SuccessN
-    with | PlEXN e -> scc_unwind alt.eng alt.next_var_id; `EXN e
-         | e       -> scc_unwind alt.eng alt.next_var_id; raise e in
+    with e -> match scc_unwind alt.eng alt.next_var_id e with
+              | PlEXN e -> `EXN e
+              | e       -> raise e in
   x;;
 
 (***)
@@ -8588,7 +8618,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        unbound variables where values were thrown (breaks e.g. clpz's
        with_local_attributes, which throws a result term). *)
     let t = pl_copy_term_and_intern_strings t in
-    scc_unwind alt.eng old__next_var_id;
+    ignore (scc_unwind alt.eng old__next_var_id Exit);     (* t is a copy already *)
     backtrack_to alt.eng old__top_of_trail;
     attvar_backtrack alt.eng old__next_var_id;
 
@@ -8797,7 +8827,8 @@ NondetPred_2(call_residue_vars,goal,vars)
        once/1 (scc_prune), an exception from the continuation (scc_unwind),
        or the end of a toplevel query / directive.
    In the last three cases Cleanup runs synchronously: its bindings are undone
-   and its failure / exceptions are ignored.  The frame follows catch/3: a
+   and its failure / exceptions are ignored.  After an exception it runs with
+   the bindings of Goal undone (as SWI), when pruned with them.  The frame follows catch/3: a
    sentinel choicepoint plus activation-local exceptions to unwind the OCaml
    stack back here once Goal is finished.                                    *)
 let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
@@ -8824,9 +8855,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
                (fun _ -> scc_prune cp; if not keep then plFail cp))   (* keep: just return *)
             cp;
           None
-      with OutOfTime -> scc_unwind alt.eng cp.next_var_id; plFail0 cp; alt.eng.e_only_trail_lt <- saved_only_trail_lt;
+      with OutOfTime -> ignore (scc_unwind alt.eng cp.next_var_id Exit); plFail0 cp; alt.eng.e_only_trail_lt <- saved_only_trail_lt;
                         restore_limits (); raise OutOfTime
-         | e         -> scc_unwind alt.eng cp.next_var_id; plFail0 cp; Some e in
+         | e         -> let e = exn_keep_term e in
+                        ignore (scc_unwind alt.eng cp.next_var_id Exit); plFail0 cp; Some e in
     alt.eng.e_only_trail_lt <- saved_only_trail_lt;
     restore_limits ();
     exn in
@@ -8878,8 +8910,10 @@ let pl__setup_call_cleanup_3 ~me setup goal cleanup ctx cc alt =
          if   lvl < alt1.depth                 (* prunes our sentinel *)
          then (match finish_sync true with Some ce -> raise ce | None -> raise e)
          else innerloop ccn altn
-      | e -> scc_unwind eng alt1.next_var_id;         (* those inside of Goal first *)
-             ignore (finish_sync false); raise e in   (* Goal's exception wins *)
+      | e -> let e = exn_keep_term e in
+             ignore (scc_unwind eng alt1.next_var_id Exit);    (* those inside of Goal first *)
+             if not frame.f_done then plFail0 alt1;            (* undo Goal's bindings *)
+             ignore (finish_sync false); raise e in            (* Goal's exception wins *)
 
     innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1);;
 
@@ -8933,7 +8967,7 @@ let pl__call_with_inference_limit_3 ~me goal limit result ctx cc alt =
     | Il_fail -> disarm ();
                  plFail alt0
     | PlEXN (`Atom "inference_limit_exceeded") ->
-       scc_unwind alt.eng alt1.next_var_id;
+       ignore (scc_unwind alt.eng alt1.next_var_id Exit);
        plFail0 alt1;                           (* undo Goal's bindings, drop its CPs *)
        disarm (); commit_to alt0;
        alt0 |> plUnify result (`Atom "inference_limit_exceeded") cc
@@ -16105,7 +16139,7 @@ let rec main_loop () =
      let read_term = pl_copy_term_and_intern_strings r.read_term in
      let rec innerloop cc (alt:pl_alt) =
        try  (try cc alt with | CutTo _ as e -> raise e
-                             | e            -> scc_unwind alt.eng alt000.next_var_id; raise e)
+                             | e            -> raise (scc_unwind alt.eng alt000.next_var_id e))
        with | Stack_overflow -> plFail0 alt000;
                                 do_compacting_GC ();
 			        print_string (tl_ansi tl_c_err); print_string "! uncaught exception: "; print_endline "error(resource_error(runtime_stack),toplevel/0))"; print_newline ();
