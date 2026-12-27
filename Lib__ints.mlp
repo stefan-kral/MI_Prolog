@@ -194,18 +194,23 @@ module Lib__ints : sig
   NondetPred_2(n_log2up,n,x)
     alt |> aux__n_FUN_2 ~me ~z_to_i:Z.log2up n x cc;;
 
-  (* SLOW? *)
-  let [@inline always] rec plInt_is_evenOdd ~me ~even x cc alt =
+  let rec aux__enum_evenOdd i0 x cc alt =
+    alt
+    |> plPushAlt (aux__enum_evenOdd (i0+2) x cc)
+    |> pl_unify_int63 i0 x cc;;
+  NondetPred_1(even,x)
     match pl_deref_integer ~me x with
-    | `Int i  -> alt |> plSucceedIf (even = Z.is_even i) cc
-    | #is_var -> let cc = plInt_is_evenOdd ~me ~even x cc in
-                 alt |> aux__gen_int ~me x cc;;
-  NondetPred_1(even,x)   alt |> plInt_is_evenOdd ~me ~even: true x cc;;
-  NondetPred_1(odd ,x)   alt |> plInt_is_evenOdd ~me ~even:false x cc;;
+    | `Int i       -> alt |> plSucceedIf (Z.is_even i) cc
+    | #is_var as x -> alt |> aux__enum_evenOdd 0 x cc;;
+  NondetPred_1(odd,x)
+    match pl_deref_integer ~me x with
+    | `Int i       -> alt |> plSucceedIf (Z.is_odd i) cc
+    | #is_var as x -> alt |> aux__enum_evenOdd 1 x cc;;
 
   SemidetPred_1(is_even,x)
     let  z = pl_get_Z ~me x in
-    if   z |> z_fits_int then unsafe__int_of_z z land 1 = 0
+    if   z |> z_fits_int
+    then unsafe__int_of_z z land 1 = 0
     else z |> Z.is_even;;
 
   let log2n_times n = if n < 2.0 then 1.0 else n *. Float.log2 n
