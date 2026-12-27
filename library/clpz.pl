@@ -178,7 +178,7 @@ safe_queens([Q|Qs], Q0, D0) :-
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 list_itype(L, Where) :-
-   prolog:'$list_info'(L,_,R),
+   prolog:'$skip_list'(_,L,R),
    (   nonvar(R)
    ->  R == []
    ;   instantiation_error(L, Where)
