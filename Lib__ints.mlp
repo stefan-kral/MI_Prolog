@@ -117,16 +117,16 @@ module Lib__ints : sig
            then bool_of_bit0 ((unsafe__int_of_z v) asr n)
            else Z.testbit v n;;
 
-  (* z_succ(?Z0, ?Z): Z = Z0 + 1, z_pred(?Z1, ?Z): Z = Z1 - 1 -- succ/2 for
-     all integers (clpz: domain bounds can be negative).  One argument
-     must be bound; a bound one must be an integer. *)
+  (* z_succ(?Z0, ?Z): Z = Z0 + 1, z_pred(?Z1, ?Z): Z = Z1 - 1
+     Unlike succ/2, z_succ/z_pred also work with negative integers.
+     One argument must be bound; a bound one must be an integer. *)
   let fn__z_succ_2_io ~me z0 (_:pl_context) (_:pl_alt) : plTerm =
     plIntTerm_of_z (Z.succ (pl_get_Z ~me z0));;
   let fn__z_succ_2_oi ~me z1 (_:pl_context) (_:pl_alt) : plTerm =
     plIntTerm_of_z (Z.pred (pl_get_Z ~me z1));;
   let fn__z_pred_2_io = fn__z_succ_2_oi;;
   let fn__z_pred_2_oi = fn__z_succ_2_io;;
-
+------------------------------------------------------------------------
   SemidetPred_2(z_succ,z0,z)
     match pl_deref_integer ~me z0 with
     | #is_var as v -> pl_unify v (fn__z_succ_2_oi ~me z ctx alt) ctx alt
