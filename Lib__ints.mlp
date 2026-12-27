@@ -126,7 +126,7 @@ module Lib__ints : sig
     plIntTerm_of_z (Z.pred (pl_get_Z ~me z1));;
   let fn__z_pred_2_io = fn__z_succ_2_oi;;
   let fn__z_pred_2_oi = fn__z_succ_2_io;;
-------------------------------------------------------------------------
+
   SemidetPred_2(z_succ,z0,z)
     match pl_deref_integer ~me z0 with
     | #is_var as v -> pl_unify v (fn__z_succ_2_oi ~me z ctx alt) ctx alt
