@@ -50,6 +50,7 @@ module Lib__engines : sig
 
   (* a copy of t whose variables are new variables of engine eng *)
   let copy_into (eng : pl_engine) (t : plTerm) : plTerm =
+    plCopyTerm__start ();
     let c = pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng)) t in
     IntHashtbl.reset (plCopyTerm__tbl ());
     c
@@ -172,7 +173,7 @@ module Lib__engines : sig
                     let r = run_prepared sm ~mh p () in
                     Atomic.set slots.(i) (Some r))) in
       let seen = Array.make n false and pending = ref n in
-      let stopping = ref false and timed_out = ref false in
+      let stopping = ref false and timed_out = ref false and alarm = ref false in
       let stop_rest () = Array.iteri engs ~f:(fun i e -> if not seen.(i) then stop_engine e) in
       let pause = ref 0.0002 in
       while !pending > 0 do
@@ -186,6 +187,7 @@ module Lib__engines : sig
         done;
         if not !stopping && Unix.gettimeofday () >= deadline then begin
           stopping := true; timed_out := true end;
+        if alarm_take () then begin stopping := true; alarm := true end;   (* time_out/3 around it *)
         if !stopping then stop_rest ();     (* again each round: see stop_engine *)
         if !pending > 0 then begin
           if !progress then pause := 0.0002;
@@ -194,6 +196,7 @@ module Lib__engines : sig
         end
       done;
       List.iter ds ~f:(fun d -> try Domain.join d with _ -> ());
+      if !alarm then raise OutOfTime;
       (Array.map slots ~f:(fun a -> match Atomic.get a with Some r -> r | None -> `Error "no result"),
        !timed_out))
 
@@ -318,17 +321,29 @@ module Lib__engines : sig
          with Stdlib.Failure _ -> if !ds = [] then too_many_domains ());
         (* monitor (interval, f): f () every interval seconds while the
            workers run (in the calling domain) *)
+        let started = List.length !ds and alarm = ref false in
         (match monitor with
          | None -> ()
          | Some (iv, f) ->
-            let started = List.length !ds in
             let next_t = ref (Unix.gettimeofday () +. iv) in
-            while Atomic.get finished < started do
+            while not !alarm && Atomic.get finished < started do
               Unix.sleepf (Float.min 0.01 iv);
-              if Unix.gettimeofday () >= !next_t then begin
-                f (); next_t := Unix.gettimeofday () +. iv end
+              if alarm_take () then alarm := true
+              else if Unix.gettimeofday () >= !next_t then begin
+                f (); next_t := Unix.gettimeofday () +. iv;
+                if !alarm_state = Alarm_done then alarm := true end   (* f has ignored it *)
             done);
-        List.iter !ds ~f:(fun d -> try Domain.join d with _ -> ()))
+        (* inside of time_out/3: watch its alarm meanwhile *)
+        let pause = ref 0.0002 in
+        if TST_MI_FLAG(out_of_time__active) then
+          while Atomic.get finished < started do
+            if alarm_take () then alarm := true;
+            if !alarm then begin Atomic.set abort true; stop_all () end;     (* again each round: see stop_engine *)
+            Unix.sleepf !pause;
+            pause := Float.min 0.005 (2.0 *. !pause)
+          done;
+        List.iter !ds ~f:(fun d -> try Domain.join d with _ -> ());
+        if !alarm then raise OutOfTime)
     end;
     results
 
@@ -593,7 +608,16 @@ module Lib__engines : sig
   let ae_next ae =
     with_lock ae (fun () ->
       ae.ae_requested <- ae.ae_requested + 1;
-      Condition.broadcast ae.ae_cond;
+      Condition.broadcast ae.ae_cond);
+    (* inside of time_out/3: watch its alarm meanwhile *)
+    if TST_MI_FLAG(out_of_time__active) then
+      while with_lock ae (fun () -> Queue.is_empty ae.ae_answers) do
+        if alarm_take () then begin
+            with_lock ae (fun () -> ae.ae_requested <- ae.ae_requested - 1);
+            raise OutOfTime end;
+        Unix.sleepf 0.0005
+      done;
+    with_lock ae (fun () ->
       while Queue.is_empty ae.ae_answers do Condition.wait ae.ae_cond ae.ae_lock done;
       match Queue.peek ae.ae_answers with
       | AE_answer _ as a -> ignore (Queue.pop ae.ae_answers); a

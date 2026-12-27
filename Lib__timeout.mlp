@@ -8,9 +8,8 @@ module Lib__timeout : sig
     (* interval timer management (pt.1): ensure that calls to `time_out/3` are not nested. ******)
     if TST_MI_FLAG(out_of_time__active) then plThrow__error__resource_error__interval_timers ~me;
 
-    (* interval timer management (pt.2): start up / stop non-periodic `VIRTUAL` interval timers *)
-    let set_timer t = SET_MI_FLAG_TO(out_of_time__active, t > 0.0);
-		      set__itimer_VIRTUAL__noerr t in
+    (* interval timer management (pt.2): start up / stop `VIRTUAL` interval timers *)
+    let set_timer = alarm_set in
 
     (* permit sub-millisecond `time_ms` values: this leaves headroom for future faster machines *)
     let t = 0.001 *. (BasicArithmetic.plTerm_to_IEEEfp ~me time_ms) in

@@ -717,6 +717,17 @@ let mods_of_atts (atts : (int * 'a) list) : int =
 
 let out_of_time__active = ref false
 exception OutOfTime
+(* The alarm of time_out/3.  The signal arrives anywhere, also in the middle
+   of an update of the engine or of the clause database, and in any domain.
+   So its handler only asks for the exception (alarm_due); the main engine
+   raises it at its next call port or redo (alarm_check).  Only if neither
+   comes for alarm_ticks intervals -- one long step of a built-in -- does the
+   handler raise it itself.  Then it is alarm_done: once per time limit. *)
+type alarm = Alarm_none | Alarm_due | Alarm_done
+let alarm_state          = ref Alarm_none
+let alarm_ticks          = ref 0
+let alarm_interval       = 0.02    (* seconds *)
+let alarm_ticks_max      = 5
 exception Failure
 exception CutTo of int * pl_cont * pl_alt
 
@@ -2306,16 +2317,25 @@ let pl_copy_term_var_mapper ~nu_var v =
 
 let pl_copy_term_default_var_mapper (eng:pl_engine) = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng);;
 
+(* The table is emptied after a copy.  An exception may have ended the last
+   one (stack overflow, no memory, a signal): its variables must not turn up
+   in this copy. *)
+let plCopyTerm__start () =
+  let tbl = plCopyTerm__tbl () in
+  if IntHashtbl.length tbl <> 0 then IntHashtbl.reset tbl;;
+
 let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
   | `Atom a      -> `Atom a
   | `Int x       -> `Int x                                   (* perform actual copy here *)
   | `Float f     -> `Float f
   | `Nil ()      -> `Nil ()
-  | term         -> let copy = term |> pl_copy_term ~map:(pl_copy_term_default_var_mapper eng) in
+  | term         -> plCopyTerm__start ();
+                    let copy = term |> pl_copy_term ~map:(pl_copy_term_default_var_mapper eng) in
                     IntHashtbl.reset (plCopyTerm__tbl ());
                     copy;;
 
 let plCopyTerm2 (eng:pl_engine) ?(nu_var = fun _ -> plFreshVar eng) l r =
+  plCopyTerm__start ();
   let x = l |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   let y = r |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
   IntHashtbl.reset (plCopyTerm__tbl ());
@@ -3560,8 +3580,16 @@ let limits_overrun (eng:pl_engine) =
    exception, so catch/3 cannot intercept it *)
 exception Engine_stopped
 
+(* the alarm of time_out/3 is due (see alarm_state): true once per alarm *)
+let alarm_take () =
+  !alarm_state = Alarm_due && TST_MI_FLAG(out_of_time__active) && begin alarm_state := Alarm_done; true end
+
+let [@inline] alarm_check (eng:pl_engine) =
+  if !alarm_state = Alarm_due && eng == main_engine && alarm_take () then raise OutOfTime
+
 let limits_check (eng:pl_engine) depth =
   if Atomic.get eng.e_stop then raise Engine_stopped;
+  alarm_check eng;
   eng.e_infer_count <- eng.e_infer_count + 1;
   if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng;
   match eng.e_depth_frame with
@@ -3575,6 +3603,7 @@ let [@inline always] call_port (eng:pl_engine) depth = not eng.e_limits_active |
 let () = limits_redo_hook := (fun eng ->
     if eng.e_limits_suppressed = 0 then begin
         if Atomic.get eng.e_stop then raise Engine_stopped;
+        alarm_check eng;
         eng.e_infer_count <- eng.e_infer_count + 1;
         if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng
       end)
@@ -3651,7 +3680,20 @@ let depth_port (eng:pl_engine) depth =
 let update_limits_active (eng:pl_engine) =
   eng.e_limits_active <- (eng.e_infer_deadline <> max_int
                     || (match eng.e_depth_frame with None -> false | Some _ -> true)
-                    || Atomic.get eng.e_stop)
+                    || Atomic.get eng.e_stop
+                    || (!alarm_state = Alarm_due && eng == main_engine))
+
+(* time_out/3: start (t > 0.0) or stop the alarm *)
+let alarm_set t =
+  CLR_MI_FLAG(out_of_time__active);
+  set__itimer_VIRTUAL__noerr 0.0;
+  alarm_state := Alarm_none;
+  alarm_ticks := 0;
+  update_limits_active main_engine;
+  if t > 0.0 then begin
+      SET_MI_FLAG(out_of_time__active);
+      set__itimer_VIRTUAL__noerr ~interval:alarm_interval t
+    end
 
 (* ask engine eng (running in another domain) to stop: at its next call
    port it raises Engine_stopped.  e_limits_active is a plain field the
@@ -16067,8 +16109,14 @@ let rec main_loop () =
 
 (* signal handling *)
 let mi_signal_handler__sigvtalrm _ =
-  if   TST_MI_FLAG(out_of_time__active)
-  then raise OutOfTime;;
+  if TST_MI_FLAG(out_of_time__active) then
+    match !alarm_state with
+    | Alarm_done -> ()
+    | Alarm_none -> alarm_state := Alarm_due; main_engine.e_limits_active <- true
+    | Alarm_due  -> main_engine.e_limits_active <- true;
+                    incr alarm_ticks;
+                    if !alarm_ticks >= alarm_ticks_max && current_engine () == main_engine
+                       && alarm_take () then raise OutOfTime;;
 
 let mi_signal_handler__sigprof _ =
   let           diff  = get_UNIX_runtime () -. !itimer_PROF__t_start in
