@@ -9221,7 +9221,7 @@ let aux__functor_of_nonvar ~me (n:is_nonvar) : plTerm * plTerm =
   | #is_CONS          -> (`Atom ".", plIntTerm__2)
   | `Compound2(v,_,_) -> (plAtom v , plIntTerm__2)
   | `CompoundN(v,xs)  -> (plAtom v , plIntTerm (Array.length xs))
-  | #is_mutable       -> plThrow__error__type_error__compound ~me (n :> plTerm);;
+  | #is_mutable       -> plThrow__error__type_error__compound ~me n;;
 
 (* functor(-T,+N,+A): the term *)
 let aux__functor_construct (eng:pl_engine) ~me funktor arity : plTerm =
@@ -9243,13 +9243,17 @@ SemidetPred_3(functor,term,funktor,arity)
      let (f,a) = aux__functor_of_nonvar ~me n in
      pl_unify funktor f ctx alt && pl_unify arity a ctx alt
   | #is_var as v ->
-     pl_unify (aux__functor_construct alt.eng ~me funktor arity) v ctx alt;;
+     let f = aux__functor_construct alt.eng ~me funktor arity in
+     pl_unify f v ctx alt;;
 
 (* functor(+,-,-); a variable: the built-in's error (the outputs are fresh) *)
 let fn__functor_3_ioo ~me t (_:pl_context) (alt:pl_alt) : plTerm * plTerm =
   match pl_deref t with
   | #is_nonvar as n -> aux__functor_of_nonvar ~me n
-  | _ -> ignore (aux__functor_construct alt.eng ~me (plFreshVar alt.eng) (plFreshVar alt.eng)); pl_null2
+  | __________ -> let v1 = plFreshVar alt.eng in
+                  let v2 = plFreshVar alt.eng in
+                  ignore (aux__functor_construct alt.eng ~me v1 v2);
+                  pl_null2;;
 
 (* functor(-,+,+): construct; never fails (wrong N/A: errors) *)
 let fn__functor_3_oii ~me name arity (_:pl_context) (alt:pl_alt) : plTerm =
@@ -9274,11 +9278,12 @@ SemidetPred_2(succ,x,s)
   match pl_deref_UInt ~me x with
   | #is_var as v ->
      let p = fn__succ_2_oi ~me s ctx alt in
-     p != pl_null && pl_unify (v :> plTerm) p ctx alt
+     p != pl_null && pl_unify v p ctx alt
   | `Int z ->
-     (match pl_deref_UInt ~me s with             (* a bound S is checked, too *)
-      | `Int t -> Z.equal t (Z.succ z)
-      | #is_var as v -> pl_unify (v :> plTerm) (plIntTerm_of_z (Z.succ z)) ctx alt);;
+     match pl_deref_UInt ~me s with             (* a bound S is checked, too *)
+     | `Int t       -> Z.equal t (Z.succ z)
+     | #is_var as v -> pl_unify_integerNU (Z.succ z) v ctx alt;;
+(* DELit      pl_unify (v :> plTerm) (plIntTerm_of_z (Z.succ z)) ctx alt);; *)
 
 (*  arg/3  __________________________________________________  8.5.2  *)
 let aux__arg_3_any ~me index cmpnd : plTerm =
@@ -9313,7 +9318,7 @@ let aux__arg_3 ~me index cmpnd : plTerm =
       | `CompoundN(_,xs) -> if i <= Array.length xs then Array.unsafe_get xs (i-1) else plTerm_NULL
       | `Compound1(_,x)  -> if i = 1 then x else plTerm_NULL
       | t                -> aux__arg_3_any ~me index t)
-  | _ -> aux__arg_3_any ~me index cmpnd
+  | _____ -> aux__arg_3_any ~me index cmpnd
 
 SemidetPred_3(arg,index,cmpnd,subterm)
   let x = aux__arg_3 ~me index cmpnd in
@@ -9328,10 +9333,9 @@ let aux__univ_list ~me (n:is_nonvar) : plTerm =
   match n with
   | #is_mutable  as m -> plThrow__error__type_error__compound ~me m
   | #is_atomic   as a -> `List(a,[])
-  | #is_compound as c ->
-     let f    = c |> functor_of_compound |> plAtom
-     and args = c |> argList_of_compound in
-     `List(f, args);;
+  | #is_compound as c -> let f    = c |> functor_of_compound |> plAtom
+                         and args = c |> argList_of_compound in
+                         `List(f,args);;
 
 let aux__univ_term ~me list : plTerm =
   match getList_of_plList ~me list with
@@ -9346,8 +9350,8 @@ PlainSemidetPred_2(Univ,"=..",term,list)
   match pl_deref term with
   | #is_nonvar as n -> pl_ensure__is_list_or_partial_list ~me list;
                        pl_unify list (aux__univ_list ~me n) ctx alt
-  | #is_var as var ->
-     pl_unify (var :> plTerm) (aux__univ_term ~me list) ctx alt;;
+  | #is_var  as var -> let list = aux__univ_term ~me list in
+                       pl_unify var list ctx alt;;
 
 
 (* +T =.. -L;  a variable T: the built-in's own error *)
@@ -9383,27 +9387,29 @@ PlainNondetPred_2(DCG_dotdotdot,"...",xs0,xs)
      let t = (str,ofs,len) in
      pl_entrail_and_overwrite_PlainVar_with_Chars alt.eng v t;
 
-     let step alt1 = let  len = block_unsafe_get t 2 in
-                     if   len < 2
-                     then begin block_ununsafe_set v 0 `Nil;
-                                block_unsafe_set   v 1 ();
-                                cc alt
-                          end
-                     else begin let str = block_unsafe_get t 0     in
-                                let ofs = block_unsafe_get t 1 + 1 in
-                                let len = len - 1 in
-                                let ofs = if   len + len > String.length str
-                                          then ofs
-                                          else let str = String.sub str ~pos:ofs ~len in
-                                               begin block_unsafe_set t 0 str; 0  end in
-                                block_ununsafe_set t 1 ofs;
-                                block_ununsafe_set t 2 len;
-                                cc alt1
-                          end in
+     let step alt1 =
+       let  len = block_unsafe_get t 2 in
+       if   len < 2
+       then begin block_ununsafe_set v 0 `Nil;
+                  block_unsafe_set   v 1 ();
+                  cc alt
+            end
+       else begin let str = block_unsafe_get t 0     in
+                  let ofs = block_unsafe_get t 1 + 1 in
+                  let len = len - 1 in
+                  let ofs = if   len + len > String.length str
+                            then ofs
+                            else let str = String.sub str ~pos:ofs ~len in
+                                 begin block_unsafe_set t 0 str; 0  end in
+                  block_ununsafe_set t 1 ofs;
+                  block_ununsafe_set t 2 len;
+                  cc alt1
+            end in
      alt |> plLoopAlt step |> cc
   | #is_var as v, xs ->
      alt
-     |> plPushAlt (pl_unify_CONS v (fun _ xs0 alt -> PL_STEP(plNx__DCG_dotdotdot_2 xs0 xs ctx cc,alt)))
+     |> plPushAlt (pl_unify_CONS v (fun _ xs0 alt ->
+                       PL_STEP(plNx__DCG_dotdotdot_2 xs0 xs ctx cc,alt)))
      |> plUnify v xs cc
   | _ -> alt |> plFail;;
 
@@ -9484,8 +9490,6 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
   alt |> loop [] !all_modules_with_attributes;;
 
 let aux__copy_term_3 ~me ~ctx x alt =
-(*  let get_blocked v e = let goal = pl_Colon (plAtom e.g_source_module.name) e.g_goal in
-                        `Compound2("freeze",v,goal) in *)
   let goals_of v =
     let also = (match v with
                 | `AV a -> a.a_blocked |> List.map ~f:(fun e -> e.g_goal)
@@ -9580,12 +9584,12 @@ SemidetPred_2(is,lhs,rhs)
 
 
 (*  ARITHMETIC COMPARISON  ====================================  8.7  *)
-#define P(f,rel,pl)                                                    \
-    PlainSemidetPred_2(CONCAT(Arith_,f),pl,a,b)                        \
-      match (a,b) with                                                 \
-      | `Int x, `Int y when both_z_fit_int x y ->                      \
-          unsafe__int_of_z x rel unsafe__int_of_z y                    \
-      | _ -> let me = K_n(CONCAT(Arith_,f),2) in                       \
+#define P(f,rel,pl)                                  \
+    PlainSemidetPred_2(CONCAT(Arith_,f),pl,a,b)      \
+      match (a,b) with                               \
+      | `Int x, `Int y when both_z_fit_int x y ->    \
+          unsafe__int_of_z x rel unsafe__int_of_z y  \
+      | _ -> let me = K_n(CONCAT(Arith_,f),2) in     \
              BasicArithmetic.pl_TEST_2 ~me a (rel) b;;
 
   (*  (=:=)/2 - arithmetic equal  ___________________________  8.7.1  *)
