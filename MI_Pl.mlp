@@ -3380,7 +3380,9 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
         | _____________________ -> loop2 ~sm x   z |> make__I_Or)
 
     | #is_var           -> I_Call(sm,`Compound1("call",x))
-    | #no_callable_var  -> plThrow__error__type_error__callable ~me x0
+    | #no_callable_var  -> (* the culprit: the whole body, without M: (SWI, ISO) *)
+                           let (_,culprit) = ModulePreds.strip_module None x0 in
+                           plThrow__error__type_error__callable ~me culprit
     | #is_callable as c -> I_Call(sm,c) in
   loop ~sm x0;;
 
@@ -9434,6 +9436,49 @@ PlainNondetPred_3(DCG_seq,"seq",list,xs0,xs)
                                          pl_unify_CONS xs0 (fun x xs0 ->
                                              plUnify x e (fun alt -> PL_STEP(plNx__DCG_seq_3 es xs0 xs ctx cc,alt)))))
                        |> pl0_unify_Nil list (plUnify xs0 xs cc);;
+
+(*  '$variant'/2  ___________________________________________________  *)
+(* equal up to a renaming of variables, attributes not looked at: groups the
+   solutions of bagof/3 and setof/3 (bagof_setof.pl).  The pairs of
+   variables met: a list, tables once there are many. *)
+let pl_variant (a:plTerm) (b:plTerm) : bool =
+  let pairs = ref [] and n = ref 0 in
+  let ab = lazy (IntHashtbl.create 64) and ba = lazy (IntHashtbl.create 64) in
+  let limit = 16 in
+  let same_vars (x:int) (y:int) : bool =
+    if !n < limit then begin
+      let rec look = function
+        | []             -> pairs := (x,y) :: !pairs;
+                            incr n;
+                            if !n = limit then
+                              List.iter !pairs ~f:(fun (x,y) -> IntHashtbl.replace (Lazy.force ab) x y;
+                                                                IntHashtbl.replace (Lazy.force ba) y x);
+                            true
+        | (x',y') :: ps  -> if x' = x then y' = y else y' <> y && look ps in
+      look !pairs
+    end
+    else match IntHashtbl.find_opt (Lazy.force ab) x, IntHashtbl.find_opt (Lazy.force ba) y with
+         | None, None      -> IntHashtbl.replace (Lazy.force ab) x y;
+                              IntHashtbl.replace (Lazy.force ba) y x;
+                              true
+         | Some y', Some _ -> y' = y
+         | _               -> false in
+  let rec go (a:plTerm) (b:plTerm) : bool =
+    match pl_deref a, pl_deref b with
+    | (#is_var as x), (#is_var as y)   -> same_vars (get_var_id x) (get_var_id y)
+    | #is_var, _ | _, #is_var          -> false
+    | (#is_CONS as x), (#is_CONS as y) ->
+       let (x,xs) = args_of_CONS x and (y,ys) = args_of_CONS y in
+       go x y && go xs ys
+    | (#is_compound as x), (#is_compound as y) ->
+       functor_and_arity_of_callable x = functor_and_arity_of_callable y
+       && (let xs = args_of_callable x and ys = args_of_callable y in
+           let rec args i = i >= Array.length xs || (go xs.(i) ys.(i) && args (i + 1)) in
+           args 0)
+    | x, y                             -> plIdenticalTo x y in
+  go a b;;
+PlainSemidetPred_2(Variant,"$variant",x,y)
+  pl_variant x y;;
 
 (*  copy_term_nat/2  ________________________________________________  *)
 (* a copy without attributes: attributed variables become plain fresh

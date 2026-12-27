@@ -18,17 +18,81 @@ set_difference([X|Xs], [Y|Ys], Zs)     :- X @> Y, !, set_difference([X|Xs], Ys, 
 set_difference([], _, []) :- !.
 set_difference(Xs, [], Xs).
 
-% group_by_variant and group_by_variants are modified
-% in order to reduce overhead when occurs_check is enabled
-group_by_variant([V-S|Pairs], V, [S|Solution], Solutions) :-
-    !,
-    group_by_variant(Pairs, V, Solution, Solutions).
-group_by_variant(Pairs, _, [], Solutions) :-
-    group_by_variants(Pairs, Solutions).
+% ISO 8.10.2.1: the solutions whose witnesses are variants of each other make
+% one group.  (Their witnesses must not just be unified: that made one group
+% of the witnesses V and 1, and bagof(X,(X=Y;X=Z;Y=1),S) lost a solution.)
+% Pairs is sorted by the witnesses, so variants are neighbours -- always if
+% they are ground, else nearly always: f(A,b), f(B,a), f(C,b) in the order
+% of the variables' age.  So neighbours first; then, if two or more of these
+% groups have a witness with variables, the groups that belong together.
+group_by_variants(Pairs, Groups) :-
+    group_neighbours(Pairs, Groups0),
+    (  two_with_variables(Groups0)
+    -> number_witnesses(Groups0, 0, KeyedGroups),
+       keysort(KeyedGroups, SortedGroups),
+       join_groups(SortedGroups, NumberedGroups0),
+       keysort(NumberedGroups0, NumberedGroups),    % as the witnesses were
+       strip_keys(NumberedGroups, Groups)
+    ;  Groups = Groups0
+    ).
 
-group_by_variants([], []).
-group_by_variants([V-S|Pairs], [V-[S|Solution]|Solutions]) :-
-    group_by_variant(Pairs, V, Solution, Solutions).
+group_neighbours([], []).
+group_neighbours([V-S|Pairs], [V-[S|Solution]|Groups]) :-
+    rest_of_group(Pairs, V, Solution, Groups).
+
+rest_of_group([V0-S|Pairs], V, [S|Solution], Groups) :-
+    prolog:'$variant'(V0, V),
+    !,
+    V0 = V,
+    rest_of_group(Pairs, V, Solution, Groups).
+rest_of_group(Pairs, _, [], Groups) :-
+    group_neighbours(Pairs, Groups).
+
+two_with_variables([V-_|Groups]) :-
+    (  ground(V)
+    -> two_with_variables(Groups)
+    ;  one_with_variables(Groups)
+    ).
+
+one_with_variables([V-_|Groups]) :-
+    (  ground(V)
+    -> one_with_variables(Groups)
+    ;  true
+    ).
+
+% variants have the same key: a copy with the variables numbered.
+% N: the place among the groups
+number_witnesses([], _, []).
+number_witnesses([V-Solution|Groups], N, [Key-(N-(V-Solution))|KeyedGroups]) :-
+    copy_term_nat(V, Key),
+    term_variables(Key, KeyVars),
+    number_variables(KeyVars, 0),
+    N1 is N+1,
+    number_witnesses(Groups, N1, KeyedGroups).
+
+number_variables([], _).
+number_variables(['$bagof_var'(N)|Vars], N) :-
+    N1 is N+1,
+    number_variables(Vars, N1).
+
+join_groups([], []).
+join_groups([Key-(N-(V-Solution0))|KeyedGroups], [N-(V-Solution)|Groups]) :-
+    join_rest(KeyedGroups, Key, V, Solutions, Groups),
+    (  Solutions == []
+    -> Solution = Solution0
+    ;  lists:append([Solution0|Solutions], Solution)
+    ).
+
+join_rest([Key0-(_-(V0-Solution))|KeyedGroups], Key, V, [Solution|Solutions], Groups) :-
+    Key0 == Key,
+    !,
+    V0 = V,
+    join_rest(KeyedGroups, Key, V, Solutions, Groups).
+join_rest(KeyedGroups, _, _, [], Groups) :-
+    join_groups(KeyedGroups, Groups).
+
+strip_keys([], []).
+strip_keys([_-X|KXs], [X|Xs]) :- strip_keys(KXs, Xs).
 
 iterate_variants([V-Solution|GroupSolutions], V, Solution) :-
     (  GroupSolutions == []
