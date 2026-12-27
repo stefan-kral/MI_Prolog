@@ -9725,8 +9725,9 @@ let aux__lower_atts_spec ~me:_ ~(m:string) ~op v spec =
   let me = pl_compound2 "/" (plAtom (match op with `Get -> "get_atts" | `Put -> "put_atts")) (plIntTerm 2) in
   (* an attribute that is not declared: existence_error(attribute, M:F/A) *)
   let undeclared f a =
+    let f_a = pl_compound2 "/" (plAtom f) (plIntTerm a) in
     plThrow__error__existence_error__attribute ~me
-      (pl_compound2 ":" (plAtom m) (pl_compound2 "/" (plAtom f) (plIntTerm a))) in
+      (pl_compound2 ":" (plAtom m) f_a) in
   let lookup_index f a =
     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
     | Some ix -> ix
@@ -9750,12 +9751,13 @@ let aux__lower_atts_spec ~me:_ ~(m:string) ~op v spec =
     | g :: gs -> pl_Comma g (conj_list gs) in
   let rec lower spec =
     match pl_deref spec with
-    | #is_var                        -> plThrow__error__instantiation_error ~me
-    | #is_Nil                        -> `Atom "true"
-    | (`List(_,_) | `Cons(_,_)) as l -> conj_list (List.map ~f:lower (getList_of_plList ~me l))
-    | `Compound1("+", inner)         -> leaf ~add:true  inner
-    | `Compound1("-", inner)         -> leaf ~add:false inner
-    | inner                          -> leaf ~add:true  inner in
+    | #is_var               -> plThrow__error__instantiation_error ~me
+    | #is_Nil               -> `Atom "true"
+    | #is_CONS         as l -> let  list = getList_of_plList ~me l in
+                               conj_list (List.map ~f:lower list)
+    | `Compound1("+",inner) -> leaf ~add:true  inner
+    | `Compound1("-",inner) -> leaf ~add:false inner
+    | inner                 -> leaf ~add:true  inner in
   lower spec;;
 
 
@@ -9767,12 +9769,12 @@ let aux__lower_atts_spec ~me:_ ~(m:string) ~op v spec =
    library-agnostic. *)
 let builtin_goal_expanders
     : (string, me:plTerm -> sm:pl_module -> plTerm -> plTerm) Hashtbl.t =
-  Hashtbl.create 8
+  Hashtbl.create 8;;
 
 (* internal signal of goal expansion: a subterm where a goal was expected is
    not callable.  Carries the offending term; translated into the ISO
    type_error(callable, _) once, at the boundary (aux__expand_goal). *)
-exception Not_callable of plTerm
+exception Not_callable of plTerm;;
 
 (* Call predicate f_arity(args) in a throw-away barrier whose bindings are
    discarded afterwards; on its first solution return `Result with a deep copy
@@ -9792,7 +9794,7 @@ let call_hook_capturing ?(accept = fun () -> true) ~me ~sm f_arity args ~result 
        { source_module = sm; cut_parent = alt1; depth = 0; fresh = 0 }
        (fun _ -> rc := if accept () then `Result (pl_deep_copy result) else `Rejected))
     alt1;
-  !rc
+  !rc;;
 
 (* Where the clause being compiled comes from (file, first and last line),
    while a consult compiles it; None otherwise (assertz, expand_goal).  For
@@ -9805,9 +9807,10 @@ let expansion_location : (string * int * int) option ref = ref None
 (* does m have a goal_expansion/5 that could succeed? *)
 let has_goal_expansion (m:pl_module) =
   match ModulePreds.find_opt m.preds ("goal_expansion",5) with
-  | None                                                 -> false
-  | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) -> pd.pd_live > 0
-  | Some _                                               -> true
+  | None -> false
+  | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
+     pd.pd_live > 0
+  | Some _____ -> true;;
 
 let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_callable) : plTerm option =
   if not (has_goal_expansion hook_module) then None else
@@ -9831,7 +9834,7 @@ let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_calla
         | Some (file, l0, l1) ->
            if l0 = l1 then Printf.sprintf " on line %d of %s" l1 file
            else Printf.sprintf " between lines %d and %d of %s" l0 l1 file);
-     None
+     None;;
 
 let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
@@ -9946,44 +9949,45 @@ let compile_copyterm_to_string term =
 let compile_copyterm =
   let rec loop = function
      | t when pl_is_ground t ->
-       if not (pl_is_varfree t) then print_endline "compile_copyterm: ground, but not varfree!";
-       fun env -> t (* assumption: `t` _stays_ ground upon backtracking *)
-    | `V id                 -> fun env -> ARRAY_GET(env,unsafe__int_of_obj id)
-    | `Compound1(f,x)       -> let mk_x  = loop x  in fun env -> `Compound1(f,mk_x env)
-    | `Compound2(f,x,y)     -> let mk_x  = loop x
-                               and mk_y  = loop y  in fun env -> `Compound2(f,mk_x env,mk_y env)
-    | `Cons(x,xs)           -> let mk_x  = loop x
-                               and mk_xs = loop xs in fun env -> let x = mk_x env in
-                                                                 (match mk_xs env with
-                                                                  | #is_Nil     -> `List(x,[])
-                                                                  | `List(y,ys) -> `List(x,y::ys)
-                                                                  | _____ as xs -> `Cons(x,xs))
-    | `Pair(x,y)            -> let mk_x  = loop x
-                               and mk_y  = loop y  in fun env -> `Pair(mk_x env,mk_y env)
-    | `List(x,[])           -> let mk_x  = loop x  in fun env -> `List(mk_x env,[])
-    | `List(x,xs)           -> let mk_x  = loop x  in
-                               let mk_xs = List.map ~f:loop xs in
-                               fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
-    | `CompoundN(f,xs)      -> let mk_xs = Array.map ~f:loop xs in
-                               fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs)
-    | `Mut m                -> (* a mutable in a stored clause: an independent
-                                  copy for every execution (as SICStus) *)
-                               let mk = loop m.m_dat in
-                               fun env -> pl_new_mutable_copy (THE_ENGINE) (mk env)
+        if   not (pl_is_varfree t)
+        then print_endline "compile_copyterm: ground, but not varfree!";
+        fun env -> t   (* assume `t` _stays_ ground upon backtracking *)
+    | `V id             -> fun env -> ARRAY_GET(env,unsafe__int_of_obj id)
+    | `Compound1(f,x)   -> let mk_x  = loop x  in fun env -> `Compound1(f,mk_x env)
+    | `Compound2(f,x,y) -> let mk_x  = loop x
+                           and mk_y  = loop y  in fun env -> `Compound2(f,mk_x env,mk_y env)
+    | `Cons(x,xs)       -> let mk_x  = loop x
+                           and mk_xs = loop xs in fun env -> let x = mk_x env in
+                                                             (match mk_xs env with
+                                                              | #is_Nil     -> `List(x,[])
+                                                              | `List(y,ys) -> `List(x,y::ys)
+                                                              | _____ as xs -> `Cons(x,xs))
+    | `Pair(x,y)        -> let mk_x  = loop x
+                           and mk_y  = loop y  in fun env -> `Pair(mk_x env,mk_y env)
+    | `List(x,[])       -> let mk_x  = loop x  in fun env -> `List(mk_x env,[])
+    | `List(x,xs)       -> let mk_x  = loop x  in
+                           let mk_xs = List.map ~f:loop xs in
+                           fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
+    | `CompoundN(f,xs)  -> let mk_xs = Array.map ~f:loop xs in
+                           fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs)
+    | `Mut m            -> (* a mutable in a stored clause: an independent
+                              copy for every execution (as SICStus) *)
+                           let mk = loop m.m_dat in
+                           fun env -> pl_new_mutable_copy (THE_ENGINE) (mk env)
     | #is_Chars | #is_atomic | #is_AttVar -> INVALID_ARG in
   loop;;
 
 
 (* marks a variable of a head whose unification needs no occurs check
    (compared by identity: no functor of a program is this string) *)
-let no_occ_mark : string = Bytes.to_string (Bytes.of_string "no occurs check")
+let no_occ_mark : string = Bytes.to_string (Bytes.of_string "no occurs check");;
 
 (* env.(i) <- t.  env, just made, is in the minor heap most of the time: no
    write barrier then (caml_modify: 17 instructions and a call) *)
 let [@inline always] env_set (eng:pl_engine) (env:plTerm array) (i:int) (t:plTerm) =
   if   is_young eng (Obj.repr env)
   then block_ununsafe_set env i t
-  else Array.unsafe_set env i t
+  else Array.unsafe_set env i t;;
 
 (* the unification of a head argument p (marked by plCopyHead_and_mark_varUses)
    with an argument t: true, or false (what has been bound is on the trail).
@@ -9996,7 +10000,7 @@ let [@inline always] env_set (eng:pl_engine) (env:plTerm array) (i:int) (t:plTer
    same terms at any place. *)
 let [@inline always] bind_PlainVar_to_term (eng:pl_engine) (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar eng v;
-  pl_link eng v t
+  pl_link eng v t;;
 let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -> plTerm -> bool) =
   let is_void (p:plTerm) = match p with `AV id -> void (unsafe__int_of_obj id) | _ -> false in
   let rec buildable (p:plTerm) = match p with
@@ -10128,7 +10132,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | false, false, None, Some j   -> let mx = arg x in (fun env alt u v -> mx env alt u && (env_set alt.eng env j v; true))
     | false, false, None, None     -> let mx = arg x in let my = arg y in
                                       (fun env alt u v -> mx env alt u && my env alt v) in
-  arg
+  arg;;
 
 (* Occurs checks in head unification.  Only a repeated variable can need one.
    None is needed when a part of argument j is unified, if the caller hands j
@@ -10152,7 +10156,7 @@ let head_fresh_bits (head:plTerm array) : int =
         | #is_compound as c -> Array.iter ~f:walk (args_of_callable (c :> is_callable))
         | _                 -> () in
       walk a);
-  !bits
+  !bits;;
 
 (* May a clause be passed over because argument i of its head and of the call
    have different functors?  Unifying the arguments before i might raise an
@@ -10181,7 +10185,7 @@ let head_prefix_risk (args:plTerm array) : int array =
         | #is_compound as c -> Array.iter ~f:(walk true) (args_of_callable (c :> is_callable))
         | _                 -> () in
       walk false arg);
-  risk
+  risk;;
 
 (* the head for compile_head_arg: the first use of variable i becomes
    `AV i; a later one that needs no occurs check, given the arguments of mask
@@ -10270,7 +10274,7 @@ let compile_head ~void (head_args:plTerm array) : plTerm array -> plTerm array -
      (fun args env alt ->
        let eng = alt.eng in
        for h = 0 to n - 1 do env_set eng env (Array.unsafe_get si h) (Array.unsafe_get args (Array.unsafe_get sa h)) done;
-       go args env alt 0)
+       go args env alt 0);;
 
 (* fresh_linear_args ~n_head_vars ~n_vars icode: for each call of a unifying
    built-in in the body (in textual order), the variables that may be bound
@@ -10373,7 +10377,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
     branch ();
     Array.iteri ~f:(fun i b -> if b then seen.(i) <- true) s1 in
   pre icode;
-  (!table, !calls)
+  (!table, !calls);;
 
 (* head_fresh head: (variable index, argument position) for each variable that
    occurs exactly once in the head *)
@@ -10391,7 +10395,7 @@ let head_fresh_args (head:is_callable) =
       IntHashtbl.replace count i (1 + match IntHashtbl.find_opt count i with Some n -> n | None -> 0))) per_arg;
   let res = ref [] in
   Array.iteri ~f:(fun j is -> List.iter ~f:(fun i -> if IntHashtbl.find count i = 1 then res := (i,j) :: !res) is) per_arg;
-  !res
+  !res;;
 
 (* ---- X = Pattern in a body, without building Pattern ----
    The variables of a clause live in one array, env, shared by all
@@ -10415,8 +10419,10 @@ let rec icode_goals = function                   (* number of goals *)
   | I_Call _ -> 1
   | I_True | I_False | I_Cut -> 0
   | I_NotProvable x -> icode_goals x
-  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_goals x + icode_goals y
-  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_goals x + icode_goals y + icode_goals z
+  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) ->
+     icode_goals x + icode_goals y
+  | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
+     icode_goals x + icode_goals y + icode_goals z;;
 
 let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
   let exception No_plan in
@@ -10497,7 +10503,7 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
     count icode;
     if !eqs = 0 then []
     else begin let m = !pos in pos := 0; walk (m - 1) icode; !plans end
-  with No_plan -> []
+  with No_plan -> [];;
 
 (* The variables that such a goal sets need no unbound variable on entry.
    They get the numbers after the head's; result: their number, the icode with
@@ -10536,7 +10542,7 @@ let number_eq_plan_vars ~n_head_vars ~n_vars icode : int * i_code =
        | I_IfThen(x,y)   -> let x = code x in I_IfThen(x,code y)
        | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
        | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
-     (k, code icode)
+     (k, code icode);;
 
 (* ---- variables made late, and return forms ----
    In  rev([X|Xs],R) :- rev(Xs,R0), app(R0,[X],R)  the variable R0, made on
@@ -10564,11 +10570,11 @@ let interp_return = ref (match Sys.getenv_opt "MI_INTERP_RETURN" with Some "0" -
    extra argument and no field of the engine: that would be an old block, a
    write barrier each time.) *)
 let [@inline always] return_to (cc:pl_cont) (v:plTerm) (alt:pl_alt) : unit =
-  (Obj.magic cc : plTerm -> pl_alt -> unit) v alt
-let [@inline always] cont_of_return (k : plTerm -> pl_alt -> unit) : pl_cont = Obj.magic k
+  (Obj.magic cc : plTerm -> pl_alt -> unit) v alt;;
+let [@inline always] cont_of_return (k : plTerm -> pl_alt -> unit) : pl_cont = Obj.magic k;;
 
 (* the goal at the end of a clause in its return form: return this term *)
-let return_name = "$return"
+let return_name = "$return";;
 
 (* the clause head :- body in return form for argument i: that argument is a
    void variable, and the body ends with the return of what was there.  The
@@ -10605,7 +10611,7 @@ let return_clause sm (i:int) ((head,body) : plTerm array * i_code) : plTerm arra
     | I_True     -> ret
     | I_And(x,y) -> I_And(x, append y)
     | b          -> I_And(b, ret) in
-  (head', append body')
+  (head', append body');;
 
 let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list =
   let exception No_plan in
@@ -10728,17 +10734,17 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
        | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
        | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
      let icode = code icode in
-     (k, icode, !new_plans)
+     (k, icode, !new_plans);;
 
 (* the environment, or a copy if it is not young any more: what is put into an
    old one is kept by the next minor GC, needed or not *)
 let [@inline always] young_env (eng:pl_engine) (env:plTerm array) : plTerm array =
-  if is_young eng (Obj.repr env) then env else Array.copy env
+  if is_young eng (Obj.repr env) then env else Array.copy env;;
 
 (* the return form of a predicate -- its entry r, module, name/arity -- for
    one of the arguments js: the first it has one for (set below) *)
 let find_return_form : (plNondetPred_N ref -> pl_module -> string * int -> int list -> (int * plNondetPred_N) option) ref =
-  ref (fun _ _ _ _ -> None)
+  ref (fun _ _ _ _ -> None);;
 
 (* match_pattern ~void p env eng t: t against p, whose variables are new and
    occur once in it: 1 they fit (the parts are in env, variables of t are
@@ -10839,7 +10845,7 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
          let y = loop y in
          (fun env eng u v -> let r = x env eng u in
                              if r = 1 then y env eng v else r) in
-  loop p
+  loop p;;
 
 (* unify_head_args mask: the head unification if the caller hands over the
    arguments of mask as fresh; head_bits: those that make a difference *)
@@ -10848,13 +10854,13 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
    ints -- the term need not be built and taken apart.  no_int: not decided
    (a big integer, a float, an unbound variable, a division by zero, ...):
    then the built-in is called as before, for the value or the error. *)
-let no_int = min_int
+let no_int = min_int;;
 let int_leaf_deref (t:plTerm) = match pl_deref t with
   | `Int z when z_fits_int z -> unsafe__int_of_z z
-  | _                        -> no_int
+  | ________________________ -> no_int;;
 let [@inline always] int_leaf (t:plTerm) = match t with
   | `Int z when z_fits_int z -> unsafe__int_of_z z
-  | _                        -> int_leaf_deref t
+  | ________________________ -> int_leaf_deref t;;
 #define BIN(e) (fun env -> let a = f env in if a = no_int then no_int else \
                            let b = g env in if b = no_int then no_int else e)
 let int_op2 op (f : plTerm array -> int) (g : plTerm array -> int) : (plTerm array -> int) option =
@@ -10876,7 +10882,7 @@ let int_op2 op (f : plTerm array -> int) (g : plTerm array -> int) : (plTerm arr
   | "<<"   -> Some BIN(if b < 0 || b > 30 || not (small a) then no_int else a lsl b)
   | "min"  -> Some BIN(if a <= b then a else b)
   | "max"  -> Some BIN(if a >= b then a else b)
-  | _      -> None
+  | _      -> None;;
 #undef BIN
 let rec int_expr (t:plTerm) : (plTerm array -> int) option =
   let small x = x < 0x4000_0000 && x > -0x4000_0000 in
@@ -10899,7 +10905,7 @@ let rec int_expr (t:plTerm) : (plTerm array -> int) option =
   | `Pair(x,`Int z)          when z_fits_int z && small (unsafe__int_of_z z) -> plus x (- (unsafe__int_of_z z))
   | `Pair(x,y)          -> op2 "-" x y
   | `Compound2(op,x,y)  -> op2 op x y
-  | _                   -> None
+  | _                   -> None;;
 (* a comparison: 1, 0, or 2: not decided *)
 #define CMP(rel) Some (fun env -> let a = f env in if a = no_int then 2 else \
                                   let b = g env in if b = no_int then 2 else if a rel b then 1 else 0)
@@ -10915,12 +10921,12 @@ let int_cmp op (x:plTerm) (y:plTerm) : (plTerm array -> int) option =
       | _ -> (match op with
               | "<"    -> CMP(<)  | ">"     -> CMP(>)  | "=<" -> CMP(<=) | ">=" -> CMP(>=)
               | "=:="  -> CMP(=)  | "=\\="  -> CMP(<>) | _ -> None))
-  | _ -> None
+  | _ -> None;;
 #undef CMP
 #undef CMPK
 let is_arith_call = function
   | (("is"|"<"|">"|"=<"|">="|"=:="|"=\\="), 2) -> true
-  | _                                          -> false
+  | _                                          -> false;;
 
 (* ===== conditions without a choicepoint =====
    The condition of ->, or the goal of \+, as steps that run one after the
@@ -10935,7 +10941,7 @@ type cond_step = { st_run   : plTerm array -> pl_context -> pl_alt -> int;
                                                     (* before a trail mark: 0 false, 1 true (nothing to bind),
                                                        2: run it *)
                    st_binds : bool;
-                   st_clean : bool }                (* unless true, it leaves no bindings; no woken goals *)
+                   st_clean : bool };;              (* unless true, it leaves no bindings; no woken goals *)
 
 (* X = T for a T with a functor: a look at X alone *)
 let eq_quick (t:plTerm) : (plTerm -> int) option =
@@ -10966,11 +10972,11 @@ let eq_quick (t:plTerm) : (plTerm -> int) option =
   | `Cons _ | `List _ -> Some (fun x -> match pl_deref x with
                               | `Atom _ | `Int _ | `Compound1 _ | `Compound2 _ | `CompoundN _ | `Pair _ -> 0
                               | _ -> 2)
-  | _ -> None
+  | _ -> None;;
 
 (* steps i..n-1: cond_true; -1: false; 2*j: step j is not decided; 2*j+1:
    step j is true and has woken goals *)
-let cond_true = max_int
+let cond_true = max_int;;
 let rec run_cond_steps (fs : (plTerm array -> pl_context -> pl_alt -> int) array) n env ctx (alt:pl_alt) i =
   if i >= n then cond_true
   else match (Array.unsafe_get fs i) env ctx alt with
@@ -10978,12 +10984,12 @@ let rec run_cond_steps (fs : (plTerm array -> pl_context -> pl_alt -> int) array
             | [] -> run_cond_steps fs n env ctx alt (i + 1)
             | _  -> 2*i + 1)
     | 0 -> -1
-    | _ -> 2*i
+    | _ -> 2*i;;
 
 (* f under a trail mark: unless true (without woken goals), nothing is bound *)
 let with_quick quick f = match quick with
   | None   -> f
-  | Some q -> (fun env ctx alt -> match q env with 2 -> f env ctx alt | r -> r)
+  | Some q -> (fun env ctx alt -> match q env with 2 -> f env ctx alt | r -> r);;
 let cond_guard quick f = with_quick quick @@ fun env ctx (alt:pl_alt) ->
   let eng = alt.eng in
   let tr = eng.e_tr_top and lt = eng.e_only_trail_lt and la = eng.e_last_attvar
@@ -10993,7 +10999,7 @@ let cond_guard quick f = with_quick quick @@ fun env ctx (alt:pl_alt) ->
   | 1 -> (match eng.e_pending_wakeups with
           | [] -> pl_commit_to3 eng tr lt fl ft; 1
           | _  -> pl_undo_to3 eng tr lt la fl ft; 3)
-  | r -> pl_undo_to3 eng tr lt la fl ft; r
+  | r -> pl_undo_to3 eng tr lt la fl ft; r;;
 (* \+ f *)
 let cond_not binds quick f =
   let quick = Option.map (fun q env -> match q env with 0 -> 1 | 1 -> 0 | r -> r) quick in
@@ -11009,18 +11015,18 @@ let cond_not binds quick f =
              | 1, _  -> 3
              | 0, _  -> 1
              | _     -> 3) in
-    pl_undo_to3 eng tr lt la fl ft; r
+    pl_undo_to3 eng tr lt la fl ft; r;;
 
 (* built-ins that bind nothing and wake nothing *)
 let cond_is_test = function
   | (("var"|"nonvar"|"atom"|"number"|"integer"|"float"|"atomic"|"compound"|"callable"|"ground"), 1)
   | (("=="|"\\=="|"@<"|"@>"|"@=<"|"@>="|"\\="|"<"|">"|"=<"|">="|"=:="|"=\\="), 2) -> true
-  | _ -> false
+  | _ -> false;;
 (* and those that may run again when a disjunction or \+ turns out not to be
    decided: no side effects *)
 let cond_is_pure = function
   | (("="|"is"|"functor"|"arg"|"=.."|"compare"), (2|3)) -> true
-  | f_a -> cond_is_test f_a
+  | f_a -> cond_is_test f_a;;
 
 (* may the clause become a test (clause_test)?  A look only, no compiling: the
    goals are pure built-ins, facts of dynamic predicates and control
