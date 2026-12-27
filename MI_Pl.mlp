@@ -188,7 +188,7 @@ let [@inline always] z_neq_0    : Z.t -> bool = fun z -> z != (Z.of_int   0 )
 let [@inline always] z_eq_1     : Z.t -> bool = fun z -> z == (Z.of_int   1 )
 let [@inline always] z_neq_1    : Z.t -> bool = fun z -> z != (Z.of_int   1 )
 let [@inline always] z_eq_mone  : Z.t -> bool = fun z -> z == (Z.of_int (-1))
-let [@inline always] z_neq_mone : Z.t -> bool = fun z -> z != (Z.of_int (-1))
+let [@inline always] z_neq_mone (z:Z.t) : bool = z != (Z.of_int (-1));;
 
 let [@inline always] int_is_uint : int -> bool = fun i -> 0 <= i
 let [@inline always] int_is_byte : int -> bool = fun i -> 0 == i land -256
@@ -2772,7 +2772,7 @@ let plList_fold_left ~me ~f ~init list =
 
 (* SEC PL_GET_... STARTS *)
 let pl0_get_float_opt = function `Float x  -> Some x
-                               | #no_float -> None
+                               | #no_float -> None;;
 
 let pl0_get_Z_opt = function `Int z      -> Some z
                            | #no_integer -> None;;
@@ -2795,9 +2795,9 @@ let pl0_get_nonvar ~me = function
   | #no_nonvar      -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl0_get_Z ~me = function
-  | `Int z                -> z
-  | #is_var               -> plThrow__error__instantiation_error ~me
-  | #no_integer_var as t  -> plThrow__error__type_error__integer ~me (t :> plTerm)   [@@inline];;
+  | `Int z               -> z
+  | #is_var              -> plThrow__error__instantiation_error ~me
+  | #no_integer_var as t -> plThrow__error__type_error__integer ~me (t :> plTerm)   [@@inline];;
 
 let pl0_get_Int63   ~me x =
   let z = pl0_get_Z ~me x in
@@ -3046,8 +3046,6 @@ end = struct
     let m_src = sm in (* ctx.source_module in *)
     let (f,arity) as f_a = pl_get_predicate_indicator ~me predInd in
 
-    (*  let s_dst = pl_get_atom ~me dst in *)
-
     let rec ensure_compatible _s_predicate d_predicate =
       (* The destination module already has f/arity.  The normal reason is a
          harmless repeated import from the SAME module.  But it may also already
@@ -3080,16 +3078,9 @@ end = struct
       Some () in
 
     match Modules.find s_dst with
-    | None   -> (*print_endline "N1"; *)
-                None
+    | None   -> None
     | Some m -> match find_opt m_src.preds f_a with
-                | None         -> (* print_string "N2 ";
-                                  let list = to_list m_src.preds in
-                                  list |> List.iter ~f:(fun ((f,a),_) -> Printf.printf "%s/%d " f a);
-                                  print_newline ();
-                                  Printf.printf "present? %s\n" (if List.exists ~f:(fun ((g,b),_) -> Printf.printf "{%s/%d  vs   %s/%d}" g b f arity; f=g && arity=b) list then "YES" else "no");
-                                   *)
-                                  None
+                | None         -> None
                 | Some s_predi -> match find_opt m.preds f_a with
                                   | None         -> export_new        s_predi m
                                   | Some d_predi -> ensure_compatible s_predi d_predi;;
@@ -4414,15 +4405,6 @@ module PlTermHash =
     let equal (i:t) (j:t) = plTermCompare i j = 0
   end;;
 module PlTermHashtbl = Hashtbl.Make(PlTermHash);;
-
-(***)
-
-let plDumpGlobalState () =
-  Printf.printf "---\nGLOBAL STATE\n---\n";
-  (*  Printf.printf "|plPredicateProperties_builtins| = %d\n" (Hashtbl.length plPredicateProperties_builtins); *)
-(*  Printf.fprintf stderr "n_trail_stack_els  = %d\n"   !n_trail_stack_els; *)
-  Printf.printf "plOnlyTrailLT      = %d\n"   (THE_ENGINE).e_only_trail_lt;
-  Printf.printf "plNextVarID        = %d\n"   (THE_ENGINE).e_next_var_id;;
 
 (***)
 
@@ -9207,6 +9189,11 @@ SemidetPred_2(sort,xs0,xs)
   pl_ensure__is_list_or_partial_list ~me xs;
   pl_unify xs (pl__aux_sort_2 ~me ~uniq:true xs0) ctx alt;;
 
+(*  msort/2  _______________________________________________________  *)
+SemidetPred_2(msort,xs0,xs)
+  pl_ensure__is_list_or_partial_list ~me xs;
+  pl_unify xs (pl__aux_sort_2 ~me ~uniq:false xs0) ctx alt;;
+
 (*  keysort/2  _____________________________________  [Cor.2]  8.4.4  *)
 let aux__keysort_2 ~me kvs0 =
   kvs0
@@ -12439,7 +12426,6 @@ NondetPred_3(findall,template,goal,insts)
                              else acc := plCopyTerm alt.eng template :: !acc);
                             plFail alt);;
 
-
 let aux__e_n_repeated ~me elem n xs cc alt =
   match pl_get_UInt63 ~me n with
   | 0 -> alt |> pl_unify_Nil xs cc
@@ -14630,17 +14616,6 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
       | #is_compound as c -> Array.fold_right ~f:loop (args_of_callable c) ~init:acc in
     List.sort_uniq ~cmp:plTermCompare (loop term acc);;
 
-  DetPred_0(dump_info)
-    plDumpGlobalState ();
-    Gc.print_stat stdout;;
-
-  (* SICStus Prolog internal predicate `prolog:'$list_info'/3` *)
-  PlainNondetPred_3(List_info,"$list_info",list,len,rem)
-    let n,t = list |> pl_skip_list_n
-    and rem = rem  |> pl_get_var ~me
-    and len = len  |> pl_get_var ~me in
-    alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
-
   PlainNondetPred_3(Skip_list,"$skip_list",len,list,rem)
     let n,t = list |> pl_skip_list_n
     and rem = rem  |> pl_get_var ~me
@@ -14712,28 +14687,6 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
   NondetPred_2(call_det,goal,det)
     alt |> pl__call_1 ~me [|goal|] ctx (fun alt1 ->
                alt1 |> pl_unify_atom (string_of_bool (alt == alt1)) det cc);;
-
-  (***)
-
-  DetPred_0(det_nop)                    let v = ARRAY_GET([|1;2;3;4|],2) in
-                                            ignore (Sys.opaque_identity (to_unit v));;
-
-  DetPred_0(trail_nop)                  entrail alt.eng to_unit;;
-
-  NondetPred_1(meta_nop,goal)           let sm = ctx.source_module in
-                                        let _ : plTerm -> pl_cont -> pl_alt -> unit =
-                                          prepare_1 ~me ~sm goal in
-                                        cc alt;;
-
-  NondetPred_1(meta_call0_nop,goal)     let sm = ctx.source_module in
-                                        let p_0 = prepare_0 ~me ~sm goal in
-                                        alt |> p_0 cc;;
-
-  SemidetPred_0(semidet_nop)            ignore (Sys.opaque_identity (to_unit ()));
-                                        true;;
-
-  NondetPred_0(nondet_nop)              ignore (Sys.opaque_identity (to_unit ()));
-                                        cc alt;;
 
 (***)
 
@@ -16255,10 +16208,7 @@ let main () =
    | "" -> mi_maybe_show_info (fun () -> print_remark "  found no .miplrc file")
    | nm -> try let alt000 = make_alt000 () in
                let ctx000 = { source_module = pl_module__user; cut_parent = alt000; depth = 0; fresh = 0 } in
-               (*print_endline "before run..."; *)
-               Lib__prolog.plDx__run_1 (plAtom nm) ctx000 alt000;
-               (*print_endline "after run..." *)
-               ()
+               Lib__prolog.plDx__run_1 (plAtom nm) ctx000 alt000
            with e -> prerr_endline (Printf.sprintf "got exn(%s) while loading / running .miplrc !!   moving on..." (Printexc.to_string e)));
 
     run_with_memory_limit main_loop;;
