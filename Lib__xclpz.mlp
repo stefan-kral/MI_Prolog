@@ -2110,10 +2110,10 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
 
   (* as Lib__mutable.aux__update_mutable *)
   let tp_update (m : plTerm plMutable) (v : plTerm) (alt : pl_alt) =
-    if m.m_alt_time != alt then begin
-      entrail_mutable alt.eng (Obj.repr m) m.m_time (Obj.repr m.m_alt_time) (Obj.repr m.m_dat);
-      m.m_time <- alt.eng.e_only_trail_lt;
-      m.m_alt_time <- alt
+    let lt = alt.eng.e_only_trail_lt in
+    if m.m_time != lt && m.m_id < lt then begin
+      entrail_mutable alt.eng (Obj.repr m) m.m_time (Obj.repr m.m_dat);
+      m.m_time <- lt
     end;
     m.m_dat <- v
 
@@ -2302,7 +2302,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   (* a new mutable *)
   let pit_new_mut alt (v : plTerm) : plTerm plMutable =
     { m_id = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
-      m_dat = v; m_time = alt.eng.e_only_trail_lt; m_alt_time = alt }
+      m_dat = v; m_time = alt.eng.e_only_trail_lt }
 
   (* ---- fd_var/1, fd_get/3, fd_getXDom/2, fd_getD/2 ----------------------
      Reading a variable's clpz state; natively always (also with fd_native
@@ -2528,7 +2528,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
         | Some ix ->
            if Stdlib.List.mem_assoc ix a.a_atts then begin
              let ts = alt.eng.e_only_trail_lt and ts0 = a.a_time in
-             if ts0 != ts then begin
+             if ts0 != ts && a.a_born < ts then begin
                let old_atts = a.a_atts in
                let old_mods = a.a_mods in
                entrail alt.eng (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);

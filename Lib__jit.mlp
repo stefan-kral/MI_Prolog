@@ -749,8 +749,9 @@ let find_ref (m:string) (f:string) (a:int) : plNondetPred_N ref =
    ( p(X) -> A ; B ) and \+ p(X), p a dynamic predicate made of facts, need
    its first solution only: dyn_first finds it in a loop over the clauses,
    as an OCaml bool, without a choicepoint.  true: the solution's bindings
-   stay (trailed); false: nothing is bound.  So the caller needs no trail
-   mark, and there is one only for a fact that may bind something.  Goals
+   stay (trailed as far as the caller's horizon asks for it: who wants to
+   undo them needs a mark of its own); false: nothing is bound.  There is a
+   mark here only for a fact that may bind something.  Goals
    woken by the bindings run at once; if they fail the next fact is tried.
    Clauses that are not simple facts (rules asserted later) run from there
    on as a goal of their own, up to the first solution. *)
@@ -809,13 +810,19 @@ let dyn_first (d:dyn_pred) (args:plTerm array) (ctx:pl_context) (alt:pl_alt) : b
      end
   | _ -> dyn_once (fun ctx cc alt -> !(d.dp_ref) args ctx cc alt) ctx alt
 
-(* \+: also the bindings of a solution undone *)
+(* \+: also the bindings of a solution undone.  The mark before is needed:
+   without it a variable younger than the last choicepoint is bound without a
+   trail entry, and stays bound:  ( \+ p(X) -> A ; B ), B with X. *)
 let dyn_none (d:dyn_pred) (args:plTerm array) (ctx:pl_context) (alt:pl_alt) : bool =
-  let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar
-  and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
-  if dyn_first d args ctx alt
-  then (if alt.eng.e_tr_top != tr then pl_undo_to3 alt.eng tr lt la fl ft; false)
-  else true
+  if Stdlib.Array.length args = 0 then not (dyn_first d args ctx alt)
+  else begin
+    let tr = alt.eng.e_tr_top and lt = alt.eng.e_only_trail_lt and la = alt.eng.e_last_attvar
+    and fl = alt.eng.e_trail_floor and ft = alt.eng.e_floor_tr in
+    pl_mark_horizon alt.eng;
+    let found = dyn_first d args ctx alt in
+    pl_undo_to3 alt.eng tr lt la fl ft;
+    not found
+  end
 
 (* every jitted predicate: its ref, the engine's implementation it replaced,
    the jitted one, and its batch (members call each other directly, so a

@@ -8,16 +8,22 @@ module Lib__lists : sig
   (*  correspond/4  __________________________________________________________________________  *)
   let get_unify_for (x:plTerm) =     (*  pick proper unify-procedure, based on the type of `x`  *)
     match pl_deref x with                          (*  TBD more cases ... =>  general routine!  *)
-    | `V id as v ->
+    | `V _ as v ->
        (* trail EVERY binding: a choicepoint pushed between two calls (e.g. by
           member/2's loop) must undo the previous one -- trailing only once,
           up front, left v linked to the last atomic element on backtracking,
           so a following compound element failed to unify with it. *)
-       (fun t cc alt -> match pl_deref t with
-                        | #is_atomic as t -> pl_maybe_entrail_PlainVar alt.eng v;
+       (* v may have been bound since, through another argument that holds it:
+          select(X,[a,X,b],[X,b]), nth0(X,[0,1],X).  Linking it again would
+          overwrite that binding, and what the trail knows about v.  Its tag
+          is read again, too: binding to an atomic term overwrites that. *)
+       let x = (v :> plTerm) in
+       (fun t cc alt -> match pl_deref t, Sys.opaque_identity x with
+                        | (#is_atomic as t), (`V id as v) when obj_is_int id ->
+                                             pl_maybe_entrail_PlainVar alt.eng v;
                                              pl_link_PlainVar v t;
                                              alt |> cc
-                        | term -> alt |> plUnify v term cc)
+                        | term, x -> alt |> plUnify x term cc)
     | `Int z -> if   z_fits_int z
                 then fun t cc alt -> alt |> pl_unify_int63 (unsafe__int_of_z z) t cc
                 else fun t cc alt -> alt |> pl_unify_integer                 z  t cc

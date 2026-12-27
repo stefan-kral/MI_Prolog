@@ -12,8 +12,7 @@ module Lib__mutable : sig
   let fn__create_mutable_2_io ~me s (* [v] *) ctx alt =  (* mode(+,-) *)
     `Mut { m_id       = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
            m_dat      = pl_deref s;
-           m_time     = alt.eng.e_only_trail_lt;
-           m_alt_time = alt; };;
+           m_time     = alt.eng.e_only_trail_lt; };;
 
   SemidetPred_2(create_mutable,s,v)
     let v = pl_get_var ~me v in
@@ -45,17 +44,16 @@ module Lib__mutable : sig
     x != plTerm_NULL && pl_unify v x ctx alt;;
 
   (*  update_mutable/2  ____________________________________________  *)
+  (* Trailed once per trail horizon, as attributes are by a_time, and only a
+     mutable made before the newest choicepoint / trail mark.  Not by
+     choicepoint (as it was): a condition without a choicepoint,
+     ( update_mutable(b,M), fail -> .. ; .. ) or \+, has a trail mark only,
+     and the update was not undone. *)
   let aux__update_mutable ~me v ~m ~alt =
-    let ts     = alt.eng.e_only_trail_lt
-    and ts0    = m.m_time
-    and alt_t  = alt
-    and alt_t0 = m.m_alt_time in
-
-    if  alt_t0 != alt_t then (* ts0 != ts then *)
-      begin (* INCR_N_UPDATE_MUTABLE_TRAILED_AFTER_CHECK; *)
-            entrail_mutable alt.eng (Obj.repr m) ts0 (Obj.repr alt_t0) (Obj.repr m.m_dat);
-            m.m_time     <- ts;
-            m.m_alt_time <- alt_t;
+    let lt = alt.eng.e_only_trail_lt in
+    if  m.m_time != lt && m.m_id < lt then
+      begin entrail_mutable alt.eng (Obj.repr m) m.m_time (Obj.repr m.m_dat);
+            m.m_time <- lt
       end;
     m.m_dat <- pl_deref v;;
 

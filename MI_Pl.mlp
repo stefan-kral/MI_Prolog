@@ -431,7 +431,6 @@ and plAttVar = { mutable a_ptr      : plTerm;
                  mutable a_prev     : is_AttVar option;
                  mutable a_blocked  : pl_BlockedGoal list;
                  mutable a_time     : int;
-                 mutable a_alt_time : pl_alt;
                  (* the modules with an attribute on this variable: bit
                     att_index_bit.(i) for every (i,_) in a_atts (see
                     mods_of_atts); kept in step with a_atts *)
@@ -443,7 +442,6 @@ and plAttVar = { mutable a_ptr      : plTerm;
                  a_born             : int; }
 and 'a plMutable = { m_id               : int;
                      mutable m_time     : int;
-                     mutable m_alt_time : pl_alt;
                      mutable m_dat      : 'a; }
 and pl_BlockedGoal = { g_goal          : plTerm;
                        g_source_module : pl_module;
@@ -480,7 +478,13 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   mutable e_only_trail_lt     : int;
                   mutable e_next_var_id       : int;
                   mutable e_tr_top            : pl_trail;
+                  (* the chain of the attributed variables, newest first, while
+                     call_residue_vars/2 runs (e_residue); None otherwise *)
                   mutable e_last_attvar       : is_AttVar option;
+                  mutable e_residue           : bool;
+                  (* a_born of the oldest attributed variable of this branch,
+                     max_int: there is none (attvar_backtrack) *)
+                  mutable e_attvar_first      : int;
                   (* attvar_prune: attributed variables made so far, and
                      the count at which to prune the chain next *)
                   mutable e_attvar_n          : int;
@@ -537,8 +541,8 @@ and pl_trail = TNil
              | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
              | TFun of (unit -> unit) * pl_trail    (* anything else: undo = call it *)
              | TAtt of is_AttVar option * pl_trail  (* last_attvar before an attvar was made *)
-             | TMut of Obj.t * int * Obj.t * Obj.t * pl_trail
-                     (* a mutable, its old m_time, m_alt_time, m_dat *)
+             | TMut of Obj.t * int * Obj.t * pl_trail
+                     (* a mutable, its old m_time and m_dat *)
 and pl_context = { source_module : pl_module; (* sm cp *)
                    cut_parent    : pl_alt;
                    depth         : int;      (* call depth: for call_with_depth_limit/3.
@@ -904,7 +908,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_sync_budget = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_scc_pending = []; e_depth_frame = None;
+    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
@@ -1376,6 +1380,8 @@ let plResetGlobalState () =
   CLR_MI_FLAG(out_of_time__active);
   (THE_ENGINE).e_only_trail_lt  <- 0;
   (THE_ENGINE).e_last_attvar    <- None;
+  (THE_ENGINE).e_residue        <- false;
+  (THE_ENGINE).e_attvar_first   <- max_int;
   (THE_ENGINE).e_next_var_id    <- 1;
   (THE_ENGINE).e_tr_top         <- TNil;;
 
@@ -1438,10 +1444,9 @@ let backtrack_to_slow (eng:pl_engine) target =
       | TVar(v, id, r) -> var_reset eng v id; loop r
       | TFun(f, r) -> f (); loop r
       | TAtt(a, r) -> eng.e_last_attvar <- a; loop r
-      | TMut(m, t0, alt, dat, r) ->           (* plMutable: m_id, m_time, m_alt_time, m_dat *)
+      | TMut(m, t0, dat, r) ->                (* plMutable: m_id, m_time, m_dat *)
          Obj.set_field m 1 (Obj.repr t0);
-         Obj.set_field m 2 alt;
-         Obj.set_field m 3 dat;
+         Obj.set_field m 2 dat;
          loop r in
   loop eng.e_tr_top;
   set_tr_top eng target;;
@@ -1482,11 +1487,11 @@ let [@inline always] entrail (eng:pl_engine) (el : unit -> unit) =
   eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TFun(el, eng.e_tr_top));;
 
-(* a mutable m about to be updated: its m_time t, m_alt_time alt, m_dat dat *)
-let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (alt : Obj.t) (dat : Obj.t) =
+(* a mutable m about to be updated: its m_time t, m_dat dat *)
+let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (dat : Obj.t) =
   INCR_N_TRAILED;
   eng.e_tr_n <- eng.e_tr_n + 1;
-  set_tr_top eng (TMut(m, t, alt, dat, eng.e_tr_top));;
+  set_tr_top eng (TMut(m, t, dat, eng.e_tr_top));;
 
 (* a variable block v with id `id', about to be bound or overwritten *)
 let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
@@ -1495,7 +1500,15 @@ let [@inline always] entrail_var (eng:pl_engine) (v : Obj.t) (id : int) =
   set_tr_top eng (TVar(v, id, eng.e_tr_top));;
 
 (* ===== the chain of attributed variables (e_last_attvar, newest first,
-   through a_prev).  No trail entry per attributed variable: backtracking to
+   through a_prev).  Only call_residue_vars/2 needs it, so it is kept only
+   while one runs (e_residue): it would keep every unbound attributed
+   variable alive, also those nothing else refers to -- a deterministic loop
+   with freeze(_,G) or dif(_,a) grew without bound.  Whether there is an
+   attributed variable in this branch at all (findall/3 and copy_term/2 can
+   do without looking for them then): e_attvar_first, the stamp of the
+   oldest one; backtracking to before it was made takes all of them away.
+
+   The chain, while there is one:  No trail entry per attributed variable: backtracking to
    a choicepoint cuts the chain back to the variables made before it
    (attvar_backtrack: a_born < cp.next_var_id).  A deterministic loop that
    makes attributed variables and binds them (freeze(X,G), X = 1, ...: the
@@ -1509,6 +1522,7 @@ let attvar_backtrack (eng:pl_engine) (nv:int) =
   let rec pop = function
     | Some (`AV a) when a.a_born >= nv -> pop a.a_prev
     | x -> x in
+  if eng.e_attvar_first >= nv then eng.e_attvar_first <- max_int;
   match eng.e_last_attvar with
   | Some (`AV a) when a.a_born >= nv -> eng.e_last_attvar <- pop a.a_prev
   | _ -> ();;
@@ -1536,7 +1550,7 @@ let attvar_prune (eng:pl_engine) =
 let [@inline always] plFail0 alt =
   INCR_N_BACKTRACKS;
   backtrack_to alt.eng alt.top_of_trail;
-  (match alt.eng.e_last_attvar with None -> () | Some _ -> attvar_backtrack alt.eng alt.next_var_id);
+  if alt.eng.e_attvar_first <> max_int then attvar_backtrack alt.eng alt.next_var_id;
   alt.eng.e_only_trail_lt <- alt.alt.next_var_id;;
 
 let [@inline always] plFail alt =
@@ -1599,15 +1613,17 @@ let plFreshAttVar ~id blocked ~time ~atts alt =
   eng.e_next_var_id <- born + 1;
   let a = `AV { a_ptr      = Obj.magic id;
                 a_atts     = atts;
-                a_prev     = eng.e_last_attvar;
+                a_prev     = eng.e_last_attvar;        (* None but for call_residue_vars/2 *)
                 a_blocked  = blocked;
-                a_alt_time = alt;
                 a_time     = time;
                 a_mods     = mods_of_atts atts;
                 a_born     = born } in
-  eng.e_last_attvar <- Some a;
-  eng.e_attvar_n <- eng.e_attvar_n + 1;
-  if eng.e_attvar_n >= eng.e_attvar_prune_at then attvar_prune eng;
+  if eng.e_attvar_first = max_int then eng.e_attvar_first <- born;
+  if eng.e_residue then begin
+    eng.e_last_attvar <- Some a;
+    eng.e_attvar_n <- eng.e_attvar_n + 1;
+    if eng.e_attvar_n >= eng.e_attvar_prune_at then attvar_prune eng
+  end;
   a;;
 
 
@@ -1975,16 +1991,10 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 (*************************************************************************************************)
 (* DAG term operations *)
 
-(* a choicepoint that is never current: the m_alt_time of a mutable made by a
-   copy, so its first update_mutable/2 always trails the old value *)
-let mutable_copy_alt : pl_alt =
-  let rec a = { alt = a; eng = (THE_ENGINE); depth = -2; top_of_trail = TNil;
-                next_var_id = 0; tr_n = 0; cont = (fun _ -> ()) } in a
-
 (* a new mutable term with value dat (an independent copy of a mutable) *)
 let pl_new_mutable_copy (eng:pl_engine) (dat:plTerm) : plTerm =
   `Mut { m_id = (let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i); m_time = eng.e_only_trail_lt;
-         m_alt_time = mutable_copy_alt; m_dat = dat }
+         m_dat = dat }
 
 (* Mutable terms: as in SICStus, a copy (copy_term/2, findall/3, assert, ...)
    gets an independent NEW mutable with a copy of the current value; a
@@ -3164,12 +3174,13 @@ let [@inline always] barrier_set (eng:pl_engine) (tr:pl_trail) (lt:int) =
    a deterministic loop that commits (no backtracking) grew without bound.
    1. the horizon goes down to cp's (not below the innermost trail mark's);
    2. no trail mark active: the entries above cp.top_of_trail for variables
-      newer than cp are dropped (backtracking to cp will not need them);
-      of the TAtt entries there only the oldest is needed (it restores
-      e_last_attvar as of cp); TFun and TMut entries stay.  Only once at
+      and mutables newer than cp are dropped (backtracking to cp will not
+      need them); of the TAtt entries there only the oldest is needed (it
+      restores e_last_attvar as of cp); TFun entries stay.  Only once at
       least 256 entries were pushed above cp, and again when the segment
       has grown past twice what the last trimming kept: amortized O(1)
       per entry.  ===== *)
+let mutable_id (m : Obj.t) : int = (Obj.obj m : plTerm plMutable).m_id      (* of a TMut entry *)
 let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
   let stop0 = cp.top_of_trail and fl = eng.e_floor_tr in
   let has_floor = eng.e_trail_floor > 0 in
@@ -3180,7 +3191,7 @@ let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
     if t == stop0 || (has_floor && t == fl) then (stop := t; Some (acc, n_att))
     else match t with
          | TNil -> None
-         | TVar(_, _, r) | TFun(_, r) | TMut(_, _, _, _, r) -> walk r (t :: acc) n_att
+         | TVar(_, _, r) | TFun(_, r) | TMut(_, _, _, r) -> walk r (t :: acc) n_att
          | TAtt(_, r) -> walk r (t :: acc) (n_att + 1) in
   match walk eng.e_tr_top [] 0 with
   | None -> ()
@@ -3192,7 +3203,7 @@ let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
          | TVar(v, id, _) -> if id >= lt then r else (incr kept; TVar(v, id, r))
          | TAtt(a, _)     -> if !seen_att then r else (seen_att := true; incr kept; TAtt(a, r))
          | TFun(f, _)     -> incr kept; TFun(f, r)
-         | TMut(m, t0, al, d, _) -> incr kept; TMut(m, t0, al, d, r)
+         | TMut(m, t0, d, _) -> if mutable_id m >= lt then r else (incr kept; TMut(m, t0, d, r))
          | TNil           -> r) !stop oldest_first in
      ignore n_att;
      set_tr_top eng top;
@@ -3920,12 +3931,12 @@ let pl_run_hook_once (g : pl_cont -> pl_alt -> unit) (alt:pl_alt) : bool =
 (* run the verify_attributes/3 hook of module m once, for x about to be
    bound to y: None = it failed, Some goals = the goals it returned.  The
    hook runs with wakeups suppressed: we are still mid-unification
-   (restored right after the hook; trailed for backtracking/exceptions). *)
+   (restored right after the hook, however it ends: it runs to its first
+   solution behind a barrier of its own, so nothing to trail). *)
 let verify_hook_once ~me ((m:pl_module), (verify_atts:plNondetPred_N ref)) x (y:plTerm) (ctx:pl_context) (alt:pl_alt) =
   let nu  = plFreshVar alt.eng in
   let saved = alt.eng.e_wakeup_suppressed in
   alt.eng.e_wakeup_suppressed <- saved + 1;
-  entrail alt.eng (fun () -> alt.eng.e_wakeup_suppressed <- saved);
   let ok =
     try pl_run_hook_once (fun cc cp ->
             cp |> !verify_atts [| x;y; nu |] { ctx with fresh = 0; source_module = m; cut_parent = cp } cc) alt
@@ -6161,14 +6172,28 @@ let mask_of_predicateInfo = function
 let pl__call_residue_vars ~me goal ctx cc alt =
   (* the attributed variables made by goal (a_born: not identity -- the
      chain head at the start may have been pruned since), still unbound *)
-  let nv0 = alt.eng.e_next_var_id in
-  alt |> pl__call_1 ~me [|goal|] ctx (fun alt ->
+  let eng = alt.eng in
+  let nv0 = eng.e_next_var_id in
+  (* the chain is kept from here on, until goal is left; again when it is
+     entered by backtracking *)
+  let outer = eng.e_residue in
+  if not outer then begin
+    entrail eng (fun () -> eng.e_residue <- false; eng.e_last_attvar <- None);
+    eng.e_residue <- true
+  end;
+  alt |> pl__call_1 ~me [|goal|] ctx (fun alt1 ->
              let rec loop acc = function
                | Some ((`AV v) as a) when v.a_born >= nv0 ->
                   loop (if obj_is_int v.a_ptr then a :: acc else acc) v.a_prev
                | _ -> acc in
-             let all_attvars = loop [] alt.eng.e_last_attvar in
-             alt |> cc all_attvars);;
+             let la = eng.e_last_attvar in
+             let all_attvars = loop [] la in
+             if not outer then begin
+               if alt1 != alt then entrail eng (fun () -> eng.e_residue <- true; eng.e_last_attvar <- la);
+               eng.e_residue <- false;
+               eng.e_last_attvar <- None
+             end;
+             alt1 |> cc all_attvars);;
 
 (***)
 
@@ -6518,7 +6543,8 @@ let trail_drop_newer (eng:pl_engine) (t:pl_trail) lt =
                                      if id >= lt then r' else if r' == r then top else TVar(v, id, r')
          | TAtt(a, r)             -> let r' = go (n-1) r in if r' == r then top else TAtt(a, r')
          | TFun(f, r)             -> let r' = go (n-1) r in if r' == r then top else TFun(f, r')
-         | TMut(m, t0, al, d, r)  -> let r' = go (n-1) r in if r' == r then top else TMut(m, t0, al, d, r')
+         | TMut(m, t0, d, r)      -> let r' = go (n-1) r in
+                                     if mutable_id m >= lt then r' else if r' == r then top else TMut(m, t0, d, r')
          | TNil                   -> raise_notrace Exit in
   match eng.e_tr_top with
   | TVar(_, id, r) when r == t -> if id >= lt then set_tr_top eng t
@@ -9485,7 +9511,7 @@ SemidetPred_3(copy_term,x,y,residue)
    attributed variables (the common case) it is a plain structure copy. *)
 SemidetPred_2(copy_term,s,d)
   let has_attvars t =
-    alt.eng.e_last_attvar <> None &&
+    alt.eng.e_attvar_first <> max_int &&
     List.exists ~f:(function `AV _ -> true | _ -> false)
       ((pl_term_variables_rev t) :> plTerm list) in
   if not (has_attvars s) then pl_unify d (plCopyTerm alt.eng s) ctx alt
@@ -12361,7 +12387,7 @@ NondetPred_3(findall,template,goal,insts)
                    SWI and Scryer do; plCopyTerm alt.eng alone dropped them). *)
                 let residues = ref [] in
                 let has_attvars t =     (* none exists in this branch: skip the scan *)
-                  alt.eng.e_last_attvar <> None &&
+                  alt.eng.e_attvar_first <> max_int &&
                   List.exists ~f:(function `AV _ -> true | _ -> false)
                     ((pl_term_variables_rev t) :> plTerm list) in
                 let deliver alt =
