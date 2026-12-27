@@ -4,9 +4,9 @@ module Lib__floats : sig
 
   DEFINE_MODULE_NAMEx(floats);;
 
-  #define K(f,num)                                                     \
-      NondetPred_1(f,x)   let x = pl_get_var ~me x in                  \
-                          let n = `Float(Float.(num)) in               \
+  #define K(f,num)                                             \
+      NondetPred_1(f,x)   let x = pl_get_var ~me x in          \
+                          let n = `Float(Float.(num)) in       \
                           alt |> pl_bind_var_to_varfree x n cc;;
 
     K(e,exp 1.0) K(epsilon,epsilon)
