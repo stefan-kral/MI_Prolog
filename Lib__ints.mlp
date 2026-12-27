@@ -8,9 +8,10 @@ module Lib__ints : sig
     match pl_deref_integer ~me x with
     | `Int z     -> plSucceedIf (z_fits_int z && 0 = unsafe__int_of_z z land -2) cc alt
     | `AV _ as v -> alt |> plPushAlt (pl_bind_var_to_varfree v plInt__1 cc) |> pl_bind_var_to_varfree v plInt__0 cc
-    | `V  _ as v -> pl_maybe_entrail_PlainVar alt.eng(v);
-                    pl_overwrite_var v (`Int Z.zero);
-                    alt |> plPushAlt (fun alt -> pl_overwrite_var v (`Int Z.one); cc alt) |> cc;;
+    | `V  _ as v ->
+       pl_maybe_entrail_PlainVar alt.eng(v);
+       pl_overwrite_var v (`Int Z.zero);
+       alt |> plPushAlt (fun alt -> pl_overwrite_var v (`Int Z.one); cc alt) |> cc;;
 
   let rec aux__in01s ~me x cc alt =
     match pl_get_nonvar ~me x with
@@ -69,11 +70,10 @@ module Lib__ints : sig
     match n with
     | `Int z when z_fits_int z -> let  i = unsafe__int_of_z z in
                                   i land (i-1) = 0
-    | ______ ->
-       let  z = pl_get_Z ~me n in (* deref + type check *)
-       if   z_fits_int z
-       then let i = unsafe__int_of_z z in i land (i-1) = 0
-       else Z.popcount z = 1;;
+    | ______ -> let  z = pl_get_Z ~me n in (* deref + type check *)
+                if   z_fits_int z
+                then let i = unsafe__int_of_z z in i land (i-1) = 0
+                else Z.popcount z = 1;;
 
   SemidetPred_2(n0_bits,z,bits)
     let ps = ref []
@@ -185,7 +185,7 @@ module Lib__ints : sig
     | ______ -> z_fits_int (pl_get_Z ~me x);;
 
   (***)
-------------------------------------------------------------------------
+
   let aux__n_FUN_2 ~me ~z_to_i n x cc alt =
     alt |> aux__gen_nat ~me ~start:1 n (fun alt ->
                alt |> pl_unify_int63 (z_to_i (pl_get_Z ~me n)) x cc);;
@@ -198,7 +198,8 @@ module Lib__ints : sig
   let [@inline always] rec plInt_is_evenOdd ~me ~even x cc alt =
     match pl_deref_integer ~me x with
     | `Int i  -> alt |> plSucceedIf (even = Z.is_even i) cc
-    | #is_var -> alt |> aux__gen_int ~me x (plInt_is_evenOdd ~me ~even x cc);;
+    | #is_var -> let cc = plInt_is_evenOdd ~me ~even x cc in
+                 alt |> aux__gen_int ~me x cc;;
   NondetPred_1(even,x)   alt |> plInt_is_evenOdd ~me ~even: true x cc;;
   NondetPred_1(odd ,x)   alt |> plInt_is_evenOdd ~me ~even:false x cc;;
 
