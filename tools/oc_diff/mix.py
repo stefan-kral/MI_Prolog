@@ -107,7 +107,7 @@ err(E,E).
 one(K) :- q(K,T,G), retractall(left(_)),
     catch(( firsts(12,T,G,_), E = none ), E0, err(E0,E)),
     findall(S,sol(S),L), findall(I-X,lgd(I,X),Lg), findall(A-B,db(A,B),Db), findall(K1-x,lcd(K1),Lc0), keysort(Lc0,Lc),
-    write(K), write(' '), show(E), write(' '), show(L), write(' '), show(Lg), write(' '), show(Db), write(' '), show(Lc), nl, fail.
+    write(K), write(' '), show(E), write(' '), show(L), write(' '), show(Lg), write(' '), show(Db), write(' '), show(Lc), nl, flush_output, fail.
 one(_).
 run :- q(K,_,_), one(K), fail.
 run.''')

@@ -95,6 +95,11 @@ step(5) :- X #= Y+Z, use(X-Y-Z).
 step(6) :- X #< Y, use(X-Y).
 step(7) :- create_mutable(a, M), ( two(X), update_mutable(X, M) -> true ; true ).
 step(8) :- X in 1..5, X = 3.
+% ... also with a choicepoint inside that is cut: the entries it asked for go
+step(9) :- X in 1..3, Y in 1..3, X #< Y, once((X = 2 ; X = 1)).
+step(10) :- L = [A,B,C], L ins 1..3, all_distinct(L), A #< B, once(label(L)), use(C).
+step(11) :- freeze(X, true), dif(X, b), when(nonvar(X), true), once(member(X, [b,a])).
+step(12) :- freeze(X, true), ( X = 1 -> true ; true ), freeze(Y, true), \+ \+ Y = 2, catch(Y = 3, _, true).
 use(_).
 % live words after a full collection
 live(W) :- do_full_major_collection, get_stats(S), member(live_words-W, S).
@@ -102,10 +107,10 @@ constant(K, N) :-
     loop(200, K),                   % what is made once
     live(W0), loop(N, K), live(W1),
     ( W1-W0 < 10*N -> true ; write(grows(K, words_per_turn is (W1-W0)//N)), nl, fail ).
-:- \+ ( between(1, 8, K), \+ constant(K, 5000) ).
+:- \+ ( between(1, 12, K), \+ constant(K, 3000) ).
 
 :- jit([n1/1, n2/1, n3/1, n4/1, n5/1, n6/1, n7/1, unb/1, upd/2, upf/1, m1/1, m2/1, m3/1, m4/1, m5/1, m6/1, m7/1, m8/1, m9/1,
         m10/1, m11/1, m12/1, undone/0, residue/0, loop/2, step/1, use/1]).
 :- undone.
 :- residue.
-:- \+ ( between(1, 8, K), \+ constant(K, 5000) ).
+:- \+ ( between(1, 12, K), \+ constant(K, 3000) ).

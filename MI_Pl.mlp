@@ -540,6 +540,11 @@ and depth_frame = { df_base             : int;    (* (ctx:pl_context).depth of t
 and pl_trail = TNil
              | TVar of Obj.t * int * pl_trail       (* a variable block and its id *)
              | TFun of (unit -> unit) * pl_trail    (* anything else: undo = call it *)
+             | TBorn of int * (unit -> unit) * pl_trail
+                     (* the same for a change of something made at that stamp
+                        (a_born, d_born): not needed by an older choicepoint *)
+             | TWake of (pl_cont -> pl_alt -> unit) list * int * pl_trail
+                     (* e_pending_wakeups, e_wq_time before a change *)
              | TAtt of is_AttVar option * pl_trail  (* last_attvar before an attvar was made *)
              | TMut of Obj.t * int * Obj.t * pl_trail
                      (* a mutable, its old m_time and m_dat *)
@@ -1442,7 +1447,8 @@ let backtrack_to_slow (eng:pl_engine) target =
       match t with
       | TNil -> ()
       | TVar(v, id, r) -> var_reset eng v id; loop r
-      | TFun(f, r) -> f (); loop r
+      | TFun(f, r) | TBorn(_, f, r) -> f (); loop r
+      | TWake(old, t0, r) -> eng.e_pending_wakeups <- old; eng.e_wq_time <- t0; loop r
       | TAtt(a, r) -> eng.e_last_attvar <- a; loop r
       | TMut(m, t0, dat, r) ->                (* plMutable: m_id, m_time, m_dat *)
          Obj.set_field m 1 (Obj.repr t0);
@@ -1486,6 +1492,12 @@ let [@inline always] entrail (eng:pl_engine) (el : unit -> unit) =
   INCR_N_TRAILED;
   eng.e_tr_n <- eng.e_tr_n + 1;
   set_tr_top eng (TFun(el, eng.e_tr_top));;
+
+(* the same for a change of something made at stamp born *)
+let [@inline always] entrail_born (eng:pl_engine) (born:int) (el : unit -> unit) =
+  INCR_N_TRAILED;
+  eng.e_tr_n <- eng.e_tr_n + 1;
+  set_tr_top eng (TBorn(born, el, eng.e_tr_top));;
 
 (* a mutable m about to be updated: its m_time t, m_dat dat *)
 let [@inline always] entrail_mutable (eng:pl_engine) (m : Obj.t) (t : int) (dat : Obj.t) =
@@ -3176,11 +3188,20 @@ let [@inline always] barrier_set (eng:pl_engine) (tr:pl_trail) (lt:int) =
    2. no trail mark active: the entries above cp.top_of_trail for variables
       and mutables newer than cp are dropped (backtracking to cp will not
       need them); of the TAtt entries there only the oldest is needed (it
-      restores e_last_attvar as of cp); TFun entries stay.  Only once at
+      restores e_last_attvar as of cp), the same for TWake; TBorn goes by
+      its stamp; TFun entries stay.  Only once at
       least 256 entries were pushed above cp, and again when the segment
       has grown past twice what the last trimming kept: amortized O(1)
       per entry.  ===== *)
 let mutable_id (m : Obj.t) : int = (Obj.obj m : plTerm plMutable).m_id      (* of a TMut entry *)
+(* a TWake entry met going up (oldest first) from the position of horizon lt,
+   which is in force again: only the oldest one is needed, and that only if
+   there is none for lt already (t0 = lt).  From now on there is one for lt. *)
+let wake_needed (eng:pl_engine) (seen:bool ref) (t0:int) (lt:int) : bool =
+  let first = not !seen in
+  seen := true;
+  eng.e_wq_time <- lt;
+  first && t0 <> lt
 let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
   let stop0 = cp.top_of_trail and fl = eng.e_floor_tr in
   let has_floor = eng.e_trail_floor > 0 in
@@ -3191,18 +3212,20 @@ let commit_trim (eng:pl_engine) (cp:pl_alt) (lt:int) =
     if t == stop0 || (has_floor && t == fl) then (stop := t; Some (acc, n_att))
     else match t with
          | TNil -> None
-         | TVar(_, _, r) | TFun(_, r) | TMut(_, _, _, r) -> walk r (t :: acc) n_att
+         | TVar(_, _, r) | TFun(_, r) | TBorn(_, _, r) | TWake(_, _, r) | TMut(_, _, _, r) -> walk r (t :: acc) n_att
          | TAtt(_, r) -> walk r (t :: acc) (n_att + 1) in
   match walk eng.e_tr_top [] 0 with
   | None -> ()
   | Some (oldest_first, n_att) ->
      (* rebuild on stop, oldest first, without the entries not needed *)
-     let kept = ref 0 and seen_att = ref false in
+     let kept = ref 0 and seen_att = ref false and seen_wake = ref false in
      let top = Stdlib.List.fold_left (fun r t ->
          match t with
          | TVar(v, id, _) -> if id >= lt then r else (incr kept; TVar(v, id, r))
          | TAtt(a, _)     -> if !seen_att then r else (seen_att := true; incr kept; TAtt(a, r))
          | TFun(f, _)     -> incr kept; TFun(f, r)
+         | TBorn(b, f, _) -> if b >= lt then r else (incr kept; TBorn(b, f, r))
+         | TWake(o, t0, _) -> if wake_needed eng seen_wake t0 lt then (incr kept; TWake(o, t0, r)) else r
          | TMut(m, t0, d, _) -> if mutable_id m >= lt then r else (incr kept; TMut(m, t0, d, r))
          | TNil           -> r) !stop oldest_first in
      ignore n_att;
@@ -3397,7 +3420,9 @@ let [@inline always] wq_entrail (eng:pl_engine) =
   let lt = eng.e_only_trail_lt in
   if eng.e_wq_time <> lt then begin
     let old = eng.e_pending_wakeups and t0 = eng.e_wq_time in
-    entrail eng (fun () -> eng.e_pending_wakeups <- old; eng.e_wq_time <- t0);
+    INCR_N_TRAILED;
+    eng.e_tr_n <- eng.e_tr_n + 1;
+    set_tr_top eng (TWake(old, t0, eng.e_tr_top));
     eng.e_wq_time <- lt
   end;;
 
@@ -4012,7 +4037,7 @@ let pl_verify_attributes_sd (`AV v as x) (y:plTerm) (ctx:pl_context) (alt:pl_alt
      let old_ptr     = v.a_ptr     in
      let old_blocked = v.a_blocked in
      if v.a_born < alt.eng.e_only_trail_lt then
-       entrail alt.eng (fun () -> v.a_blocked <- old_blocked;
+       entrail_born alt.eng v.a_born (fun () -> v.a_blocked <- old_blocked;
                           v.a_ptr     <- old_ptr);
      v.a_ptr     <- y;
      v.a_blocked <- [];
@@ -6449,13 +6474,13 @@ let [@inline always] plUnify_AttVar_with_atomic__only_blocked (`AV v) n cc alt =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             if v.a_born < alt.eng.e_only_trail_lt then entrail alt.eng (fun () -> v.a_ptr <- old_ptr);
+             if v.a_born < alt.eng.e_only_trail_lt then entrail_born alt.eng v.a_born (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n;
              cc alt
        end
   else begin let old_ptr = v.a_ptr in
              if v.a_born < alt.eng.e_only_trail_lt then
-               entrail alt.eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+               entrail_born alt.eng v.a_born (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
              enqueue_wakeup alt.eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc);  (* DEFER *)
@@ -6535,6 +6560,7 @@ let [@inline always] pl_undo_to (eng:pl_engine) m =
    turn.  (No choicepoint made since the mark is alive.)  More than 1000
    entries: left as they are, for commit_to. *)
 let trail_drop_newer (eng:pl_engine) (t:pl_trail) lt =
+  let seen_wake = ref false in
   let rec go n top =
     if top == t then t
     else if n = 0 then raise_notrace Exit
@@ -6543,6 +6569,11 @@ let trail_drop_newer (eng:pl_engine) (t:pl_trail) lt =
                                      if id >= lt then r' else if r' == r then top else TVar(v, id, r')
          | TAtt(a, r)             -> let r' = go (n-1) r in if r' == r then top else TAtt(a, r')
          | TFun(f, r)             -> let r' = go (n-1) r in if r' == r then top else TFun(f, r')
+         | TBorn(b, f, r)         -> let r' = go (n-1) r in
+                                     if b >= lt then r' else if r' == r then top else TBorn(b, f, r')
+         | TWake(o, t0, r)        -> let r' = go (n-1) r in
+                                     if not (wake_needed eng seen_wake t0 lt) then r'
+                                     else if r' == r then top else TWake(o, t0, r')
          | TMut(m, t0, d, r)      -> let r' = go (n-1) r in
                                      if mutable_id m >= lt then r' else if r' == r then top else TMut(m, t0, d, r')
          | TNil                   -> raise_notrace Exit in
@@ -6591,12 +6622,12 @@ let [@inline always] pl_bind_AttVar_only_blocked (eng:pl_engine) (`AV v) n =
   let blocked = v.a_blocked in
   if  blocked = []
   then begin let old_ptr = v.a_ptr in
-             if v.a_born < eng.e_only_trail_lt then entrail eng (fun () -> v.a_ptr <- old_ptr);
+             if v.a_born < eng.e_only_trail_lt then entrail_born eng v.a_born (fun () -> v.a_ptr <- old_ptr);
              v.a_ptr <- n
        end
   else begin let old_ptr = v.a_ptr in
              if v.a_born < eng.e_only_trail_lt then
-               entrail eng (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
+               entrail_born eng v.a_born (fun () -> v.a_ptr <- old_ptr; v.a_blocked <- blocked);
              v.a_blocked <- [];
              v.a_ptr     <- n;
              enqueue_wakeup eng (fun cc alt -> alt |> pl_wakeup_delayed blocked cc)  (* DEFER *)
@@ -8652,7 +8683,7 @@ let rec freeze_var ~oldest (v:is_var) (att_goal:plTerm) (code:plNondetPred) ctx 
                   g_closure       = wake; } in
   match v with
   | `AV a -> let old_blocked = a.a_blocked in
-             if a.a_born < alt.eng.e_only_trail_lt then entrail alt.eng (fun () -> a.a_blocked <- old_blocked);
+             if a.a_born < alt.eng.e_only_trail_lt then entrail_born alt.eng a.a_born (fun () -> a.a_blocked <- old_blocked);
              (* re-frozen after X = Y: X's goals were there first *)
              a.a_blocked <- (if oldest then old_blocked @ [blocked] else blocked :: old_blocked);
              alt |> cc
@@ -8980,7 +9011,7 @@ let susp_attach st blocked (v:plTerm) alt =
      if not (List.memq blocked ~set:a.a_blocked) then begin
          let old_blocked = a.a_blocked and old_attached = st.d_attached in
          if a.a_born < alt.eng.e_only_trail_lt || susp_old alt.eng st then
-           entrail alt.eng (fun () -> a.a_blocked <- old_blocked;
+           entrail_born alt.eng (Stdlib.min a.a_born st.d_born) (fun () -> a.a_blocked <- old_blocked;
                               st.d_attached <- old_attached);
          a.a_blocked   <- blocked :: old_blocked;
          st.d_attached <- av :: old_attached
@@ -8990,17 +9021,17 @@ let susp_attach st blocked (v:plTerm) alt =
      pl_maybe_entrail_PlainVar alt.eng v;
      pl_link_PlainVar v a_var;
      let old_attached = st.d_attached in
-     if susp_old alt.eng st then entrail alt.eng (fun () -> st.d_attached <- old_attached);
+     if susp_old alt.eng st then entrail_born alt.eng st.d_born (fun () -> st.d_attached <- old_attached);
      st.d_attached <- a_var :: old_attached
   | _ -> ();;
 
 let susp_resolve (eng:pl_engine) st blocked =
-  if susp_old eng st then entrail eng (fun () -> st.d_resolved <- false);
+  if susp_old eng st then entrail_born eng st.d_born (fun () -> st.d_resolved <- false);
   st.d_resolved <- true;
   st.d_attached |> List.iter ~f:(function
       | `AV a when List.memq blocked ~set:a.a_blocked ->
          let old_blocked = a.a_blocked in
-         if a.a_born < eng.e_only_trail_lt then entrail eng (fun () -> a.a_blocked <- old_blocked);
+         if a.a_born < eng.e_only_trail_lt then entrail_born eng a.a_born (fun () -> a.a_blocked <- old_blocked);
          a.a_blocked <- List.filter old_blocked ~f:(fun e -> e != blocked)
       | _ -> ());;
 

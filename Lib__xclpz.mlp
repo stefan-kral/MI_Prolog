@@ -2531,7 +2531,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
              if ts0 != ts && a.a_born < ts then begin
                let old_atts = a.a_atts in
                let old_mods = a.a_mods in
-               entrail alt.eng (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);
+               entrail_born alt.eng a.a_born (fun () -> a.a_atts <- old_atts; a.a_mods <- old_mods; a.a_time <- ts0);
                a.a_time <- ts
              end;
              a.a_atts <- Stdlib.List.filter (fun (i, _) -> i <> ix) a.a_atts;

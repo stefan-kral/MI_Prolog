@@ -92,7 +92,7 @@ maintain a mask of all modules being used for attvars (int63)
     (* made after the newest choicepoint and trail mark: nothing to undo *)
     if  ts0 != ts && a.a_born < ts then
                        begin let old_atts = a.a_atts and old_mods = a.a_mods in
-                             entrail eng (fun () -> a.a_atts <- old_atts;
+                             entrail_born eng a.a_born (fun () -> a.a_atts <- old_atts;
                                                 a.a_mods <- old_mods;
                                                 a.a_time <- ts0);
                              a.a_time <- ts
