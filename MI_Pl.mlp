@@ -370,6 +370,10 @@ let set__itimer_VIRTUAL__noerr ?(interval = 0.0) t =
   Unix.(try  ignore(setitimer ITIMER_VIRTUAL { it_value = t; it_interval = interval })
         with | Unix_error _ -> ())
 
+let set__itimer_REAL__noerr t =
+  Unix.(try  ignore(setitimer ITIMER_REAL { it_value = t; it_interval = t })
+        with | Unix_error _ -> ())
+
 let memory_limit = ref (4*1024*1024*1024) (* 4 Gb *)
 
 let do_compacting_GC () = let l = !memory_limit in
@@ -720,7 +724,7 @@ exception OutOfTime
 (* The alarm of time_out/3.  The signal arrives anywhere, also in the middle
    of an update of the engine or of the clause database, and in any domain.
    So its handler only asks for the exception (alarm_due); the main engine
-   raises it at its next call port or redo (alarm_check).  Only if neither
+   raises it at its next call port or redo (interrupt_check).  Only if neither
    comes for alarm_ticks intervals -- one long step of a built-in -- does the
    handler raise it itself.  Then it is alarm_done: once per time limit. *)
 type alarm = Alarm_none | Alarm_due | Alarm_done
@@ -728,6 +732,12 @@ let alarm_state          = ref Alarm_none
 let alarm_ticks          = ref 0
 let alarm_interval       = 0.02    (* seconds *)
 let alarm_ticks_max      = 5
+(* The same for the signals of the user and the system (Ctrl-C, ...): the
+   exception for the signal that has come.  Without a call port or a redo --
+   also when MI waits for input at the prompt -- ticks of the REAL interval
+   timer (sigalrm) make the handler raise it. *)
+let signal_due : exn option ref = ref None
+let signal_ticks                = ref 0
 exception Failure
 exception CutTo of int * pl_cont * pl_alt
 
@@ -3584,12 +3594,29 @@ exception Engine_stopped
 let alarm_take () =
   !alarm_state = Alarm_due && TST_MI_FLAG(out_of_time__active) && begin alarm_state := Alarm_done; true end
 
-let [@inline] alarm_check (eng:pl_engine) =
-  if !alarm_state = Alarm_due && eng == main_engine && alarm_take () then raise OutOfTime
+(* what the running goal of the main engine has to be interrupted with, if
+   anything; true once per signal *)
+let interrupt_take () : exn option =
+  match !signal_due with
+  | Some _ as e -> signal_due := None; set__itimer_REAL__noerr 0.0; e
+  | None        -> if alarm_take () then Some OutOfTime else None
+
+(* exceptions that are not about what is being done, but come from outside *)
+let is_interrupt = function
+  | OutOfTime | Engine_stopped | Out_of_memory -> true
+  | PlEXN (`Compound2("error", e, _))          -> (match pl_deref e with
+                                                   | `Compound2("unix_signal",_,_) -> true
+                                                   | _ -> false)
+  | _ -> false
+
+let interrupt_check (eng:pl_engine) =
+  if eng == main_engine then match interrupt_take () with
+                             | Some e -> raise e
+                             | None   -> ()
 
 let limits_check (eng:pl_engine) depth =
   if Atomic.get eng.e_stop then raise Engine_stopped;
-  alarm_check eng;
+  interrupt_check eng;
   eng.e_infer_count <- eng.e_infer_count + 1;
   if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng;
   match eng.e_depth_frame with
@@ -3603,7 +3630,7 @@ let [@inline always] call_port (eng:pl_engine) depth = not eng.e_limits_active |
 let () = limits_redo_hook := (fun eng ->
     if eng.e_limits_suppressed = 0 then begin
         if Atomic.get eng.e_stop then raise Engine_stopped;
-        alarm_check eng;
+        interrupt_check eng;
         eng.e_infer_count <- eng.e_infer_count + 1;
         if eng.e_infer_count > eng.e_infer_deadline then limits_overrun eng
       end)
@@ -3681,7 +3708,9 @@ let update_limits_active (eng:pl_engine) =
   eng.e_limits_active <- (eng.e_infer_deadline <> max_int
                     || (match eng.e_depth_frame with None -> false | Some _ -> true)
                     || Atomic.get eng.e_stop
-                    || (!alarm_state = Alarm_due && eng == main_engine))
+                    || (eng == main_engine
+                        && (!alarm_state = Alarm_due
+                            || (match !signal_due with None -> false | Some _ -> true))))
 
 (* time_out/3: start (t > 0.0) or stop the alarm *)
 let alarm_set t =
@@ -4911,7 +4940,8 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
       let prev_token = ref None in
       while not !quit do
         (* print_endline "before read_token"; *)
-        let token = try read_token ~me src with exn -> T_bad_token(exn) in
+        let token = try  read_token ~me src
+                    with exn when not (is_interrupt exn) -> T_bad_token(exn) in
 
         (* correct "open_ct" to "open" token if it immediately follows some layout token *)
         let token = if   token = T_open_ct
@@ -16143,10 +16173,26 @@ let mi_signal_handler__sigprof _ =
   flush_all ();
   print_string "\r\027[K";;
 
+(* signals that throw error(unix_signal(_,_),_): see signal_due.  With
+   exn0 = None: a tick while one is due.  (exn0 is made beforehand: making it
+   uses the tables of copy_term/2, and the signal may have come amid a copy.) *)
+let mi_signal_handler__throw exn0 =
+  (match exn0 with
+   | Some _ -> signal_due := exn0; signal_ticks := 0; set__itimer_REAL__noerr alarm_interval
+   | None   -> incr signal_ticks);
+  match !signal_due with
+  | None   -> set__itimer_REAL__noerr 0.0
+  | Some _ -> main_engine.e_limits_active <- true;
+              if !signal_ticks >= alarm_ticks_max && current_engine () == main_engine then
+                match interrupt_take () with
+                | Some e -> raise e
+                | None   -> ();;
+
 (*  setup UNIX signal handlers  ***************************************)
 #define X(id)                                                          \
-  let f _ = CONCAT(plThrow__error__unix_signal__,id) ~me in            \
-  set_signal id (Signal_handle f);
+  let e = (try  CONCAT(plThrow__error__unix_signal__,id) ~me           \
+           with PlEXN _ as e -> Some e) in                             \
+  set_signal id (Signal_handle (fun _ -> mi_signal_handler__throw e));
 #define Y(id)                                                          \
   if   not TST_MI_FLAG(use_less_OS_signals)                            \
   then set_signal id (Signal_handle CONCAT(mi_signal_handler__,id));
@@ -16154,6 +16200,7 @@ let mi_signal_handler__sigprof _ =
     let me = k__toplevel_0
     in  Sys.(begin X(sigint) X(sighup) X(sigquit) X(sigterm)
                    Y(sigprof) Y(sigvtalrm)
+                   set_signal sigalrm (Signal_handle (fun _ -> mi_signal_handler__throw None))
              end);;
 #undef X
 #undef Y
