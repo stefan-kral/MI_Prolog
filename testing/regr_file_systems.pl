@@ -12,12 +12,16 @@ subset_([X|Xs], Ys) :- memberchk(X, Ys), subset_(Xs, Ys).
 keys_([], []).
 keys_([K-_|Ps], [K|Ks]) :- keys_(Ps, Ks).
 
-fs_dir('/tmp/mi_regr_file_systems').
+:- dynamic(fs_dir/1).
+% the directory as the system names it: /tmp may be a link (macOS: to
+% /private/tmp); set below
 
 fs_write(F, Text) :- open(F, write, S), write(S, Text), close(S).
 
-:- fs_dir(D), ( directory_exists(D) -> delete_directory(D, [if_nonempty(delete)]) ; true ),
-   make_directory(D), current_directory(_, D).
+:- D = '/tmp/mi_regr_file_systems',
+   ( directory_exists(D) -> delete_directory(D, [if_nonempty(delete)]) ; true ),
+   make_directory(D), current_directory(_, D),
+   current_directory(D1), atom_concat(_, '/mi_regr_file_systems', D1), assertz(fs_dir(D1)).
 :- make_directory(sub1), make_directory(sub2), fs_write('a.txt', hello), fs_write('b.pl', x).
 
 % existence
