@@ -97,16 +97,19 @@ module Lib__ints : sig
   NondetPred_2(n0_bit,z,bit)
     let bit = bit |> pl_get_var  ~me in
     let z   = z   |> pl_get_UInt ~me in
-    alt |> aux__n0_bit_2 ~me z (fun p alt -> alt |> pl_bind_var_to_varfree bit p cc)
+    alt |> aux__n0_bit_2 ~me z (fun p alt ->
+               alt |> pl_bind_var_to_varfree bit p cc);;
 
   NondetPred_2(bits_combined,bits,x)
     let f z pos = Z.(z lor (one lsl (pl_get_UInt63 ~me pos))) in
-    let z = plIntTerm_of_z (plList_fold_left ~me ~f ~init:Z.zero bits) in
+    let acc = plList_fold_left ~me ~f ~init:Z.zero bits in
+    let z = plIntTerm_of_z acc in
     alt |> pl_bind_var_to_varfree (pl_get_var ~me x) z cc;;
 
   SemidetPred_2(test_bit,v,n)
     match (v,n) with
-    | (`Int v,`Int n) when both_z_fit_int v n && unsafe__int_of_z n >= 0 ->
+    | (`Int v,`Int n)
+         when both_z_fit_int v n && unsafe__int_of_z n >= 0 ->
        let n = unsafe__int_of_z n in
        let v = unsafe__int_of_z v in
        bool_of_bit0 (v asr n)
@@ -147,7 +150,9 @@ module Lib__ints : sig
   NondetPred_1(byte,x) (* also is_byte/1 *)
     match pl_deref_integer x ~me with
     | `Int z  -> alt |> plSucceedIf (z_fits_byte z) cc
-    | #is_var -> alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:plIntTerm__255 x cc;;
+    | #is_var -> let lb = plIntTerm__0
+                 and ub = plIntTerm__255 in
+                 alt |> aux__between ~me ~lb ~ub x cc;;
   NondetPred_1(n0,x)   alt |> aux__gen_nat ~me ~start:0 x cc;;
   NondetPred_1(n ,x)   alt |> aux__gen_nat ~me ~start:1 x cc;;
   NondetPred_1(z ,x)   alt |> aux__gen_int ~me          x cc;;
@@ -162,13 +167,16 @@ module Lib__ints : sig
 
   NondetPred_2(n_msb,n,msb)
     match pl_deref_integer ~me n with
-    | `Int z -> alt |> pl_unify_int63 (Z.numbits z - 1) (pl_deref_integer ~me msb) cc
+    | `Int z -> let msb = pl_deref_integer ~me msb in
+                alt |> pl_unify_int63 (Z.numbits z - 1) msb cc
     | #is_var as n -> let msb = pl_get_UInt ~me msb in
                       if  msb |> z_fits_int
                       then Z.(let msb = unsafe__int_of_z msb in
                               let l   = shift_left one msb   in
                               let u   = pred (add l l)       in
-                              alt |> aux__between ~me ~lb:(plIntTerm_of_z l) ~ub:(plIntTerm_of_z u) n cc)
+                              let lb  = plIntTerm_of_z l
+                              and ub  = plIntTerm_of_z u in
+                              alt |> aux__between ~me ~lb ~ub n cc)
                       else plThrow__error__resource_error__memory ~me;;
 
   SemidetPred_1(is_small,x)
@@ -177,12 +185,14 @@ module Lib__ints : sig
     | ______ -> z_fits_int (pl_get_Z ~me x);;
 
   (***)
-
+------------------------------------------------------------------------
   let aux__n_FUN_2 ~me ~z_to_i n x cc alt =
-    alt |> aux__gen_nat ~me ~start:1 n
-      (fun alt -> alt |> pl_unify_int63 (n |> pl_get_Z ~me |> z_to_i) x cc);;
-  NondetPred_2(n_log2  ,n,x)   alt |> aux__n_FUN_2 ~me ~z_to_i:Z.log2   n x cc;;
-  NondetPred_2(n_log2up,n,x)   alt |> aux__n_FUN_2 ~me ~z_to_i:Z.log2up n x cc;;
+    alt |> aux__gen_nat ~me ~start:1 n (fun alt ->
+               alt |> pl_unify_int63 (z_to_i (pl_get_Z ~me n)) x cc);;
+  NondetPred_2(n_log2  ,n,x)
+    alt |> aux__n_FUN_2 ~me ~z_to_i:Z.log2   n x cc;;
+  NondetPred_2(n_log2up,n,x)
+    alt |> aux__n_FUN_2 ~me ~z_to_i:Z.log2up n x cc;;
 
   (* SLOW? *)
   let [@inline always] rec plInt_is_evenOdd ~me ~even x cc alt =
