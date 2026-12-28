@@ -465,7 +465,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       | _          -> raise Dom_fail in
     let rec go acc t = match pl_deref t with
       | `Nil ()     -> Stdlib.List.rev acc
-      | `Cons(i,tl) -> go (iv i :: acc) tl
+      | `Cons(i,tl) -> break_point (); go (iv i :: acc) tl
       | `List(i,is) -> Stdlib.List.rev_append acc (Stdlib.List.map iv (i :: is))
       | #is_var     -> plThrow__error__instantiation_error ~me
       | _           -> raise Dom_fail in
@@ -872,7 +872,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       then None
       else Some (Stdlib.List.concat_map (fun (l,u) -> match l, u with
                    | `Int a, `Int b ->
-                      let rec up z acc = if Z.lt z a then acc else up (Z.pred z) (z :: acc) in
+                      let rec up z acc = break_point (); if Z.lt z a then acc else up (Z.pred z) (z :: acc) in
                       up b []
                    | _ -> []) ivs) in
     let left = Stdlib.List.filter_map (fun v -> match pl_deref v with
@@ -919,6 +919,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let matchL = Stdlib.Array.make n (-1) and matchR = Stdlib.Array.make m (-1) in
     let seen = Stdlib.Array.make m (-1) in
     let rec augment stamp i =
+      break_point ();
       let a = adj.(i) in
       let rec loop k =
         if k >= Stdlib.Array.length a then false
@@ -937,11 +938,13 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     (* reverse adjacency: right j -> left i over unmatched edges *)
     let radj = Stdlib.Array.make m [] in
     for i = n - 1 downto 0 do
+      break_point ();
       Stdlib.Array.iter (fun j -> if matchL.(i) <> j then radj.(j) <- i :: radj.(j)) adj.(i)
     done;
     (* edges on alternating paths from free values are "used" *)
     let reachR = Stdlib.Array.make m false and reachL = Stdlib.Array.make n false in
     let rec from_right j =
+      break_point ();
       if not reachR.(j) then begin
         reachR.(j) <- true;
         Stdlib.List.iter (fun i -> if not reachL.(i) then (reachL.(i) <- true; from_right matchL.(i))) radj.(j)
@@ -954,6 +957,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let stack = ref [] and counter = ref 0 and ncomp = ref 0 in
     let succs v = if v < n then [n + matchL.(v)] else radj.(v - n) in
     let rec strong v =
+      break_point ();
       idx.(v) <- !counter; low.(v) <- !counter; incr counter;
       stack := v :: !stack; onst.(v) <- true;
       Stdlib.List.iter (fun w ->
@@ -970,6 +974,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     (* removals *)
     let res = ref [] in
     for i = n - 1 downto 0 do
+      break_point ();
       let a = adj.(i) in
       for k = Stdlib.Array.length a - 1 downto 0 do
         let j = a.(k) in
@@ -991,7 +996,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   let ls_items ~me (t : plTerm) : plTerm list =
     let rec go acc t = match pl_deref t with
       | `Nil () -> Stdlib.List.rev acc
-      | `Cons(x,tl) -> go (x :: acc) tl
+      | `Cons(x,tl) -> break_point (); go (x :: acc) tl
       | `List(x,xs) -> Stdlib.List.rev_append acc (x :: xs)
       | #is_var -> plThrow__error__instantiation_error ~me
       | _ -> raise Dom_fail in
@@ -1175,7 +1180,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
                Stdlib.List.concat_map (fun (l, u) ->
                    match l, u with
                    | `Int a, `Int b ->
-                      let rec go z acc = if Z.lt z a then acc else go (Z.pred z) (node z :: acc) in
+                      let rec go z acc = break_point (); if Z.lt z a then acc else go (Z.pred z) (node z :: acc) in
                       go b []
                    | _ -> raise Dom_fail) (dom_ivs ~me d)
         | _ -> raise Dom_fail) items in
@@ -1183,7 +1188,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     Stdlib.Array.iteri (fun i js -> Stdlib.List.iter (fun j -> pred.(j) <- i :: pred.(j)) js) succ;
     let reach adj =
       let seen = Stdlib.Array.make n false in
-      let rec visit i = if not seen.(i) then (seen.(i) <- true; Stdlib.List.iter visit adj.(i)) in
+      let rec visit i = break_point (); if not seen.(i) then (seen.(i) <- true; Stdlib.List.iter visit adj.(i)) in
       visit 0;
       Stdlib.Array.for_all (fun b -> b) seen in
     n = 0 || (reach succ && reach pred);;
@@ -1666,6 +1671,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let kc = Stdlib.Array.make nv 0 in
     let keys = Stdlib.List.map (fun (key, l, u, kvs) ->
         let order = ref [] in
+        break_point ();
         Stdlib.List.iter (fun v -> match pl_deref v with
             | #is_var as v ->
                let i = index_of (v :> plTerm) in
@@ -1714,6 +1720,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       queue.(0) <- src;
       let qh = ref 0 and qt = ref 1 and found = ref false in
       while not !found && !qh < !qt do
+        break_point ();
         let x = queue.(!qh) in incr qh;
         let a = adj.(x) in
         let j = ref 0 in
@@ -1772,6 +1779,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     and on_st = Stdlib.Array.make n false and comp = Stdlib.Array.make n (-1) in
     let st = ref [] and counter = ref 0 and ncomp = ref 0 in
     let rec strong x =
+      break_point ();
       idx.(x) <- !counter; low.(x) <- !counter; incr counter;
       st := x :: !st; on_st.(x) <- true;
       Stdlib.Array.iter (fun e ->
@@ -1895,7 +1903,8 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     let big, small = Stdlib.List.partition (fun ivs -> Z.geq (size ivs) nz) doms in
     let small = Stdlib.Array.of_list (Stdlib.List.map (fun ivs ->
         Stdlib.List.concat_map (fun (a, b) ->
-            let rec go z acc = if Z.lt z a then acc
+            let rec go z acc = break_point ();
+                               if Z.lt z a then acc
                                else go (Z.pred z) (if ZTbl.mem fixed z then acc else z :: acc) in
             go b []) ivs) small) in
     let owner : int ZTbl.t = ZTbl.create 64 in
@@ -1903,6 +1912,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     Stdlib.Array.iteri (fun i _ ->
         let visited : unit ZTbl.t = ZTbl.create 16 in
         let rec try_var j =
+          break_point ();
           Stdlib.List.exists (fun z ->
               if ZTbl.mem visited z then false
               else begin
@@ -2008,6 +2018,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       and dur = Stdlib.Array.map Z.to_int dur in
       (* two fixed tasks must not overlap *)
       for i = 0 to n - 1 do
+        break_point ();
         if fixed.(i) then
           for j = i + 1 to n - 1 do
             if fixed.(j) && est.(i) + dur.(i) > est.(j) && est.(j) + dur.(j) > est.(i) then raise Dom_fail
@@ -2022,6 +2033,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       while !changed do
         changed := false;
         for i = 0 to n - 1 do
+          break_point ();
           if not fixed.(i) then begin
             let di = dur.(i) in
             for j = 0 to n - 1 do
@@ -2047,7 +2059,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
     end else begin
       let est i = match dom.(i) with (`Int z, _) :: _ -> Some z | _ -> None in
       let lst i = match last dom.(i) with `Int z -> Some z | _ -> None in
-      for i = 0 to n - 1 do for j = i + 1 to n - 1 do
+      for i = 0 to n - 1 do break_point (); for j = i + 1 to n - 1 do
         if fixed.(i) && fixed.(j) then
           match est i, est j with
           | Some si, Some sj ->
@@ -2058,6 +2070,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
       while !changed do
         changed := false;
         for i = 0 to n - 1 do
+          break_point ();
           if not fixed.(i) then
             for j = 0 to n - 1 do
               if j <> i then begin
@@ -2149,7 +2162,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   let rec tp_list qs alt (l : plTerm) =
     match pl_deref l with
     | `Nil () -> ()
-    | `Cons(x, t) -> tp_one qs alt x; tp_list qs alt t
+    | `Cons(x, t) -> break_point (); tp_one qs alt x; tp_list qs alt t
     | `List(x, xs) -> tp_one qs alt x; Stdlib.List.iter (tp_one qs alt) xs
     | _ -> raise Tp_fallback
 
@@ -3578,10 +3591,10 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
           else begin
             (* earliest start: past the last conflict in the window; an
                infinite lower bound stays (the profile is finite) *)
-            let rec up s = (match smax with Some m when Z.gt s m -> raise Dom_fail | _ -> ());
+            let rec up s = break_point (); (match smax with Some m when Z.gt s m -> raise Dom_fail | _ -> ());
                            match conflict s with None -> s | Some t -> up (Z.succ t) in
             let lo = (match smin with Some s -> Some (up s) | None -> None) in
-            let rec down s = (match lo with Some l when Z.lt s l -> raise Dom_fail | _ -> ());
+            let rec down s = break_point (); (match lo with Some l when Z.lt s l -> raise Dom_fail | _ -> ());
                              match first_conflict s with None -> s | Some t -> down (Z.sub t dmin) in
             let hi = (match smax with Some s -> Some (down s) | None -> None) in
             (lo, hi)

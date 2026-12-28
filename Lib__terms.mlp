@@ -73,6 +73,7 @@ module Lib__terms : sig
   (*  sub_term/2  __________________________________________________  *)
   NondetPred_2(sub_term,sub,term)
     let rec loop t alt =
+      break_point ();
       let    t = t |> pl_deref in
       (match t with
        | #no_compound      -> alt
@@ -102,6 +103,7 @@ module Lib__terms : sig
     and stack = Stack.create () in              (* use explicit stack *)
     Stack.push (Obj.repr x) stack;
     while not (Stack.is_empty stack) do
+      break_point ();
       let v = Stack.pop stack in
       if Obj.is_block v && not (Seen.mem seen v) then
         begin
@@ -153,6 +155,7 @@ module Lib__terms : sig
          | #is_Nil -> alt |> cc
          | #is_var ->
             let rec loop n xs alt =
+              break_point ();
               (if   n <= 0
                then alt
                else alt |> plPushAlt (fun alt ->

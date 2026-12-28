@@ -54,13 +54,15 @@ module Lib__pairs : sig
          let rec loop_Chrs str ofs len ps alt =
            if   len < 1
            then alt |> cc ps
-           else let x = plCharTerm_of_char (String.unsafe_get str ofs) in
+           else let () = break_point () in
+                let x = plCharTerm_of_char (String.unsafe_get str ofs) in
                 let y = plFreshVar alt.eng in
                 alt |> p_2 x y (fun alt -> alt |> loop_Chrs str (ofs+1) (len-1) (add_1 x y ps)) in
          let rec loop_H xs ps alt =
            match xs with
            | []    -> alt |> cc ps
-           | x::xs -> let y = plFreshVar alt.eng in
+           | x::xs -> break_point ();
+                      let y = plFreshVar alt.eng in
                       alt |> p_2 x y (fun alt -> alt |> loop_H xs (add_1 x y ps)) in
          let rec loop_I xs ps alt =
            match pl_get_ListFront ~me ~entire:list xs with
@@ -112,7 +114,7 @@ module Lib__pairs : sig
     let rec loop_H acc ps =
       match ps with
       | []    -> acc
-      | p::ps -> loop_H (add_1 p acc) ps
+      | p::ps -> break_point (); loop_H (add_1 p acc) ps
     and loop_I acc ps =
       match ps |> pl_get_ListFront ~me ~entire:kvs with
       | #is_Nil      -> acc
@@ -130,7 +132,8 @@ module Lib__pairs : sig
   SemidetPred_3(pairs_to_keys_and_values,pairs,keys,values)
     let rec loop_H ks vs = function
       | []      -> (ks,vs)
-      | kv::kvs -> let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
+      | kv::kvs -> break_point ();
+                   let `Pair(k,v) = pl_get_pair ~me kv in loop_H (k::ks) (v::vs) kvs
     and loop_I ks vs kvs =
       match pl_get_ListFront ~me ~entire:pairs kvs with
       | #is_Nil -> (ks,vs)

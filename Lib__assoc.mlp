@@ -88,6 +88,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     else a_node k v l r;;
 
   let rec a_insert key value t =   (* functional AVL insert / replace *)
+    break_point ();
     match pl_deref t with
     | #is_Nil -> a_node0 key value
     | `CompoundN("a",[|k;v;_;l;r|]) ->
@@ -98,6 +99,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     | x -> error_assoc__unbound_or_badnode x;;
 
   let rec a_size acc assoc =
+    break_point ();
     match pl_deref assoc with
     | #is_Nil -> acc
     | `CompoundN("a",[|_;_;_;l;r|]) -> a_size (a_size (acc + 1) l) r
@@ -119,6 +121,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   (*  assoc_to_list/2, assoc_to_keys/2, assoc_to_values/2  __________ *)
   let aux__assoc_to_X ~map ~me assoc list cc alt =
     let rec loop acc x =
+      break_point ();
       match pl_get_nonvar ~me x with
       | `CompoundN("a",[| k;v;_;l;r |]) -> let kvs = loop acc r in
                                            loop ((map k v)::kvs) l
@@ -138,6 +141,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   (*  gen_assoc/3, rev_gen_assoc/3  _________________________________ *)
   let aux__gen_assoc_3 ~me ~rev key assoc value cc alt =
     let rec loop assoc alt =
+      break_point ();
       match pl_get_nonvar ~me assoc with
       | `CompoundN("a",[| k;v;_;l;r |]) ->
          alt
@@ -203,6 +207,7 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   (*  is_assoc/1  ___________________________________________________ *)
   SemidetPred_1(is_assoc,assoc)
     let rec loop x =
+      break_point ();
       match pl_deref x with
       | `CompoundN("a",[|_;_;_;l;r|]) -> loop l && loop r
       | x                             -> x = plNIL in
@@ -237,11 +242,13 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
   NondetPred_2(ord_list_to_assoc,list,assoc)   (* build balanced tree *)
     let rev_array = Array.of_list (getRevPairs_of_plList ~me list) in
     for i = Array.length rev_array - 1 downto 1 do  (* ensure ordered *)
+      break_point ();
       let ((x0,_), (x1,_)) = (rev_array.(i), rev_array.(i-1)) in
       if   plTermCompare x0 x1 >= 0
       then plThrow__error__domain_error__ordered_kv_list ~me list
     done;
     let rec loop lb ub =
+      break_point ();
       if   lb > ub
       then plNIL
       else let  mid   = (lb + ub) / 2   in

@@ -3780,6 +3780,22 @@ let all_positionals () =
   Stdlib.Hashtbl.fold (fun _ p acc -> p :: acc) seen []
   |> Stdlib.List.sort (fun p q -> Stdlib.compare p.pos_name q.pos_name)
 
+(* a shell command in the directory dir; its exit status.  An interruption
+   (Ctrl-C, a signal) ends it, and is raised here: not taken for a failure of
+   the command (Ctrl-C goes to the command, too). *)
+let run_command ~dir cmd =
+  break_point ();
+  let cmd = Printf.sprintf "cd %s && { %s & p=$!; trap 'kill $p; exit 130' INT TERM; wait $p; }" (Filename.quote dir) cmd in
+  let pid = Unix.create_process ~prog:"/bin/sh" ~args:[| "/bin/sh"; "-c"; cmd |] ~stdin:Unix.stdin ~stdout:Unix.stdout ~stderr:Unix.stderr in
+  let rec wait () = match Unix.waitpid ~mode:[] pid with
+    | r -> snd r
+    | exception Unix.Unix_error(Unix.EINTR,_,_) -> wait () in
+  match while_waiting wait () with
+  | Unix.WEXITED n when n < 128 -> break_point (); n
+  | _ -> (* ended by a signal: MI may get the same one a little later *)
+         while_waiting Unix.sleepf 0.05; break_point (); 255
+  | exception e -> (try Unix.kill ~pid ~signal:Sys.sigterm; ignore (wait ()) with Unix.Unix_error _ -> ()); raise e
+
 let check_positional () =
   if not !positional_loaded then begin
     positional_loaded := true;
@@ -3802,11 +3818,11 @@ let check_positional () =
         output_string oc "open MI_Pl\n";
         Stdlib.List.iter (fun p -> Printf.fprintf oc "let _ = (%s : %s)\n" p.pos_name p.pos_type) ps;
         close_out oc;
-        let cmd = Printf.sprintf "cd %s && %s -c -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    (Filename.quote dir) (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
+        let cmd = Printf.sprintf "%s -c -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
+                    (Filename.quote mi_path_to_ocamlopt) (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml)
                     (Filename.quote (Filename.concat dir "positional_check.cmx")) (Filename.quote log) in
-        let ok = Sys.command cmd = 0 in
+        let ok = run_command ~dir cmd = 0 in
         Stdlib.List.iter (fun ext -> try Sys.remove (Filename.concat dir ("positional_check" ^ ext)) with Sys_error _ -> ())
           [".o"; ".cmx"; ".cmi"];
         if ok then ps
@@ -3976,6 +3992,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
               rets = return_args preds; rets_used = []; ret_mode = false } in
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
+      break_point ();
       g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
       match gen_pred g p with
       | c                    -> Stdlib.Hashtbl.replace code p.p_fn c; None
@@ -4053,18 +4070,20 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
       let dir = cache_dir () in
       let ml = Filename.concat dir (unit_name ^ ".ml")
       and cmxs = Filename.concat dir (unit_name ^ ".cmxs")
+      and part = Filename.concat dir (unit_name ^ ".part.cmxs")     (* until it is complete *)
       and log = Filename.concat dir (unit_name ^ ".log") in
       if not (Sys.file_exists cmxs) then begin
         let oc = open_out ml in output_string oc src; close_out oc;
         let path_prefix = if align then "" else as_without_label_alignment dir in
-        let cmd = Printf.sprintf "cd %s && %s%s -shared -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    (Filename.quote dir) path_prefix (Filename.quote mi_path_to_ocamlopt) (jit_ocamlopt_flags ())
+        let cmd = Printf.sprintf "%s%s -shared -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
+                    path_prefix (Filename.quote mi_path_to_ocamlopt) (jit_ocamlopt_flags ())
                     (Filename.quote mi_path_to_lib_zarith)
-                    (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote cmxs)
+                    (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote part)
                     (Filename.quote log) in
         if !verbose then Printf.printf "%% jit: %s\n%!" cmd;
-        if Sys.command cmd <> 0 then
+        if run_command ~dir cmd <> 0 then
           failwith (Printf.sprintf "jit: ocamlopt failed, see %s" log);
+        Sys.rename part cmxs;
         (* only the .cmxs is loaded; .ml and .log stay for inspection *)
         Stdlib.List.iter (fun ext -> try Sys.remove (Filename.concat dir (unit_name ^ ext)) with Sys_error _ -> ())
           [".o"; ".cmx"; ".cmi"]
@@ -4114,6 +4133,8 @@ let auto_off why =
   unwrap_all ();
   Printf.printf "%% jit: auto mode off: %s\n%!" why
 
+let wrap_again : (pl_module -> string * int -> unit) ref = ref (fun _ _ -> ())      (* wrap, below *)
+
 let trigger (sm:pl_module) =
   let hot = Stdlib.Hashtbl.fold (fun key c acc ->
                 if c.c_sm == sm && !(c.c_n) > 0 then key :: acc else acc) counters [] in
@@ -4129,6 +4150,7 @@ let trigger (sm:pl_module) =
        Printf.printf "%% jit: auto: compiled %d predicates of module %s\n%!"
          (Stdlib.List.length want - Stdlib.List.length rejected) sm.name
   | exception Stdlib.Failure msg -> auto_off msg
+  | exception e -> Stdlib.List.iter (fun (_,f,a) -> !wrap_again sm (f,a)) hot; raise e      (* interrupted *)
 
 let wrap (sm:pl_module) ((f,a) as fa) =
   let key = (sm.name,f,a) in
@@ -4149,6 +4171,8 @@ let wrap (sm:pl_module) ((f,a) as fa) =
        Stdlib.Hashtbl.replace counters key { c_ref = r; c_orig = orig; c_wrap = counting; c_n = n; c_sm = sm };
        r := counting
     | _ -> ()
+
+let () = wrap_again := wrap
 
 (* user modules: `user' and modules consulted from outside the library dir *)
 let user_module (sm:pl_module) =

@@ -32,6 +32,7 @@ module Lib__lists : sig
     | x -> plUnify (x :> plTerm);;   (* ALL ELSE *)
 
   let rec aux__list_rev_vars_opt ~me ~acc xs =
+    break_point ();
     match pl_deref xs with
     | `Nil ()       -> Some(acc)
     | #is_CONS as c -> let  (hd,tl) = args_of_CONS c in
@@ -51,6 +52,7 @@ module Lib__lists : sig
      broke ties of the smallest domain at the wrong end. *)
 
   let rec aux__delete_eq xs x =
+    break_point ();
     match pl_deref xs with
     | #is_CONS as c -> let  (hd,tl) = args_of_CONS c in
                        if   pl_is_nonvar hd
@@ -124,6 +126,7 @@ module Lib__lists : sig
     | #is_Nil -> alt |> pl_unify_Nil sublist cc
     | xs -> let p_1 = prepare_1 ~me ~sm:ctx.source_module p in
             let rec loop_H xs sublist alt =
+              break_point ();
               match xs with
               | []    -> alt |> pl_unify_Nil sublist cc
               | x::xs -> let add  _ = alt |> pl_unify_CONS_hd sublist x (loop_H xs)
@@ -131,6 +134,7 @@ module Lib__lists : sig
                          let (case1,case2) = if incl then (skip,add) else (add,skip) in
                          alt |> plPushAlt case1 |> p_1 x case2
             and loop xs sublist alt =
+              break_point ();
               match pl_get_nonvar ~me xs with
               | #is_Nil           -> alt |> pl_unify_Nil sublist cc
               | #no_ListFront_var -> alt |> plFail
@@ -152,7 +156,8 @@ module Lib__lists : sig
             let rec loop xs ys alt =
               match xs with
               | []    -> alt |> pl_unify_Nil ys cc
-              | x::xs -> let y = plFreshVar alt.eng in
+              | x::xs -> break_point ();
+                         let y = plFreshVar alt.eng in
                          alt
                          |> plPushAlt (fun _ -> alt |> loop xs ys)
                          |> p_2 x y   (fun _ -> alt |> pl_unify_CONS_hd ys y (loop xs)) in
@@ -170,7 +175,8 @@ module Lib__lists : sig
          | x::xs -> let rec loop_y ys0 zs alt =
                       match ys0 with
                       | []     -> alt |> loop_x xs ys zs
-                      | y::ys0 -> let z = plFreshVar alt.eng in
+                      | y::ys0 -> break_point ();
+                                  let z = plFreshVar alt.eng in
                                   alt |> p_3 x y z (pl_unify_CONS_hd zs z (loop_y ys0)) in
                     alt |> loop_y ys zs in
        alt |> loop_x xs ys zs;;
@@ -178,7 +184,8 @@ module Lib__lists : sig
   (*  max_member/2, min_member/2  ____________________________________________________________  *)
   let rec aux__get_min_max_member ~sign x0 = function
     | []    -> x0
-    | x::xs -> aux__get_min_max_member ~sign (if plTermCompare x x0 * sign > 0 then x else x0) xs
+    | x::xs -> break_point ();
+               aux__get_min_max_member ~sign (if plTermCompare x x0 * sign > 0 then x else x0) xs
 
   let aux__min_max_member_2 ~me ~sign x xs cc alt =
     match getList_of_plList ~me xs with
@@ -203,12 +210,12 @@ module Lib__lists : sig
   (*  this serves the purpose of comparing performance vs `maplist(integer)` *)
   let aux__is_integers_1 =
     let rec loop_H = function []    -> true
-                            | x::xs -> pl_is_integer x && loop_H xs
+                            | x::xs -> break_point (); pl_is_integer x && loop_H xs
     and loop_I ~me xs = pl_get_nonvar ~me xs
                         |> function #is_Nil           -> true
                                   | #no_ListFront_var -> false
                                   | #is_Chars         -> false
-                                  | `Cons(x,xs)       -> pl_is_integer x && (loop_I xs ~me)
+                                  | `Cons(x,xs)       -> break_point (); pl_is_integer x && (loop_I xs ~me)
                                   | `List(x,xs)       -> pl_is_integer x &&  loop_H xs   in
     fun ~me xs -> loop_I ~me xs;;
   SemidetPred_1(is_integers,xs)   aux__is_integers_1 ~me xs;;
@@ -222,9 +229,10 @@ module Lib__lists : sig
   let rec aux__maplist_call__loop_H ~me xs ctx cc alt =
     match xs with
     | []    -> alt |> cc
-    | x::xs -> alt |> aux__call ~me x ctx (aux__maplist_call__loop_H ~me xs ctx cc);;
+    | x::xs -> break_point (); alt |> aux__call ~me x ctx (aux__maplist_call__loop_H ~me xs ctx cc);;
 
   let rec aux__maplist_call__loop_I ~me xs ctx cc alt =
+    break_point ();
     match pl_get_nonvar ~me xs with
     | #no_ListFront_var -> alt |> plFail
     | #is_Nil           -> alt |> cc
@@ -236,7 +244,8 @@ module Lib__lists : sig
   let aux__maplist_2__loop_H = let rec loop p_1 xs cc alt =
                                  match xs with
                                  | []    -> alt |> cc
-                                 | x::xs -> alt |> p_1 x (fun alt -> loop p_1 xs cc alt) in
+                                 | x::xs -> break_point ();
+                                            alt |> p_1 x (fun alt -> loop p_1 xs cc alt) in
                                loop;;
 
   let aux__maplist_2__loop_I =
@@ -348,7 +357,7 @@ module Lib__lists : sig
     | [] | [_] -> true
     | x::xs    -> let rec loop x0 = function
                     | []     -> true
-                    | x1::xs -> plTermCompare x0 x1 <= 0 && loop x1 xs in
+                    | x1::xs -> break_point (); plTermCompare x0 x1 <= 0 && loop x1 xs in
                   loop x xs;;
 
   NondetPred_2(ordered,goal,xs)
@@ -361,6 +370,7 @@ module Lib__lists : sig
                         | #is_Nil -> alt |> cc
                         | xs -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
                                 let rec loop x0 xs alt =
+                                  break_point ();
                                   match pl_deref xs with
                                   | #no_ListFront_var -> alt |> plFail
                                   | #is_Nil           -> alt |> cc
@@ -372,6 +382,7 @@ module Lib__lists : sig
   (*  member/2, memberchk/2  _________________________________________________________________  *)
   let aux__member_2 =
     let rec loop_H unify_x e es cc alt =          (*  homogeneous ML-style list, lagged by one  *)
+      break_point ();
       (match es with
        | []    -> alt
        | f::fs -> alt |> plPushAlt (if fs <> [] then fun alt -> alt |> loop_H  unify_x f fs cc
@@ -379,6 +390,7 @@ module Lib__lists : sig
       |> unify_x e cc
 
     and loop_I unify_x e es cc alt =                     (*  inhomogeneous list, lagged by one  *)
+      break_point ();
       (match pl_deref es with
        | `List(e,es)  -> alt |> plPushAlt (fun alt -> alt |> loop_H unify_x e es cc)
        | #is_CONS as c -> let (e,es) = args_of_CONS c in
@@ -438,10 +450,12 @@ module Lib__lists : sig
 
   let rec next_cand_ml d x = function
     | [] -> M_end
-    | e::es -> let r = quick d x e in
+    | e::es -> break_point ();
+               let r = quick d x e in
                if r = q_fail then next_cand_ml d x es else M_cand_ml(r, e, es)
 
   let rec next_cand d x t =
+    break_point ();
     match pl_deref t with
     | `List(e,es)   -> let r = quick d x e in
                        if r = q_fail then next_cand_ml d x es else M_cand_ml(r, e, es)
@@ -507,7 +521,8 @@ module Lib__lists : sig
              | (j,(#is_var as v)) ->
                 (* a partial list: extend it to [_,...,X|_] (as SWI) *)
                 let eng = alt.eng in
-                let rec build k tl = if k = 0 then tl
+                let rec build k tl = break_point ();
+                                     if k = 0 then tl
                                      else build (k-1) (`Cons(plFreshVar eng, tl) :> plTerm) in
                 let tail = build (i-j) (`Cons(x, plFreshVar eng) :> plTerm) in
                 alt |> plUnify (v :> plTerm) tail cc
@@ -517,10 +532,12 @@ module Lib__lists : sig
     | #is_var ->
        let u_x = get_unify_for x in
        let rec loop_H i e es alt =
+         break_point ();
          let alt = match es with []    -> alt
                                | e::es -> alt |> plPushAlt (loop_H (i+1) e es) in
          pl_unify_int63 i n (u_x e cc) alt
        and loop_I i e es alt =
+         break_point ();
          let alt =
            match pl_deref es with
            | #no_CONS_var  -> alt
@@ -611,6 +628,7 @@ module Lib__lists : sig
   (*  rev_append/3  __________________________________________________________________________  *)
   NondetPred_3(rev_append,xs,ys,zs)        (* CHK termination properties; could this be better? *)
     let rec loop_I_H xs ys alt =
+      break_point ();
       match pl_deref xs with
       | #no_ListFront_var -> alt |> plFail
       | #is_Nil           -> alt |> plUnify zs (plList_of_list ys) cc
@@ -619,6 +637,7 @@ module Lib__lists : sig
                              alt |> loop_I_H xs (x::ys)
       | #is_var      as x -> alt |> aux__nil_or_cons_1 x (loop_I_H x ys)
     and loop_I_I xs ys alt =
+      break_point ();
       match pl_deref xs with
       | #no_ListFront_var -> alt |> plFail
       | #is_Nil           -> alt |> plUnify zs ys cc
@@ -659,11 +678,13 @@ module Lib__lists : sig
     | #is_Nil -> alt |> plFail
     | list    -> let p_1 = prepare_1 ~me ~sm:ctx.source_module goal in
                  let rec loop_H e es alt =
+                   break_point ();
                    (match es with
                     | []    -> alt
                     | e::es -> alt |> plPushAlt (fun alt -> alt |> loop_H e es))
                    |> p_1 e cc in
                  let rec loop_I e es alt =
+                   break_point ();
                    (match pl_deref es with
                     | #no_CONS_var  -> alt
                     | #is_var  as v -> alt |> plPushAlt (pl_unify_CONS v loop_I)
@@ -685,12 +706,14 @@ module Lib__lists : sig
     | (#no_CONS_var,_) | (_,#no_CONS_var) -> alt |> plFail
     | (xs,ys) -> let p_2 = prepare_2 ~me ~sm:ctx.source_module goal in
                  let rec loop_H_H e es f fs alt =
+                   break_point ();
                    (match (es,fs) with
                     | ([],_) | (_,[]) -> alt
                     | (e::es,f::fs)   -> alt |> plPushAlt (fun alt ->
                                                     alt |> loop_H_H e es f fs))
                    |> p_2 e f cc in
                  let rec loop_I_I e es f fs alt =
+                   break_point ();
                    alt
                    |> plPushAlt (fun alt -> alt |> pl_unify_2CONS es fs loop_I_I)
                    |> p_2 e f cc in
@@ -705,12 +728,14 @@ module Lib__lists : sig
     | (#no_CONS_var,_,_) | (_,#no_CONS_var,_) | (_,_,#no_CONS_var) -> alt |> plFail
     | (xs,ys,zs) -> let p_3 = prepare_3 ~me ~sm:ctx.source_module goal in
                     let rec loop_H_H_H e es f fs g gs alt =
+                      break_point ();
                       (match (es,fs,gs) with
                        | ([],_,_) | (_,[],_) | (_,_,[]) -> alt
                        | (e::es,f::fs,g::gs) -> alt |> plPushAlt (fun alt ->
                                                            alt |> loop_H_H_H e es f fs g gs))
                       |> p_3 e f g cc in
                     let rec loop_I_I_I e es f fs g gs alt =
+                      break_point ();
                       alt
                       |> plPushAlt (fun alt -> alt |> pl_unify_3CONS es fs gs loop_I_I_I)
                       |> p_3 e f g cc in
@@ -751,7 +776,8 @@ module Lib__lists : sig
             let rec loop_H xs v0 v alt =
               match xs with
               | []    -> alt |> plUnify v0 v cc
-              | x::xs -> let v1 = plFreshVar alt.eng in
+              | x::xs -> break_point ();
+                         let v1 = plFreshVar alt.eng in
                          alt |> p_3 x v0 v1 (loop_H xs v1 v) in
             let rec loop_I xs v0 v alt =
               match pl_deref xs with
@@ -770,7 +796,8 @@ module Lib__lists : sig
             let rec loop_H xs ys v0 v alt =
               match xs with
               | []    -> alt |> pl_unify_Nil ys (plUnify v0 v cc)
-              | x::xs -> alt |> pl_unify_CONS ys (fun y ys alt ->
+              | x::xs -> break_point ();
+                         alt |> pl_unify_CONS ys (fun y ys alt ->
                                     let v1 = plFreshVar alt.eng in
   	  	                    alt |> p_4 x y v0 v1 (loop_H xs ys v1 v))
             and loop_I xs ys v0 v alt =

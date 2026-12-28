@@ -15,7 +15,7 @@ module Lib__system : sig
   DetPred_1(sleep,(t_secs:plTerm))
     let  t = BasicArithmetic.plTerm_to_IEEEfp ~me t_secs in
     if   t >= 0.0
-    then Unix.sleepf t
+    then while_waiting Unix.sleepf t
     else plThrow__error__domain_error__not_less_than_zero ~me t_secs;;
 
   (*  environ/2  ____________________________________________________ *)

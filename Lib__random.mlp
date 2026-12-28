@@ -101,7 +101,7 @@ module Lib__random : sig
   (*  random_select/3  _____________________________________________  *)
   let rec aux__random_select pre i = function
     | []               -> invalid_arg "random_select"
-    | x::xs when i > 0 -> aux__random_select (x::pre) (i-1) xs
+    | x::xs when i > 0 -> break_point (); aux__random_select (x::pre) (i-1) xs
     | x::xs            -> (x,plList_of_list (List.rev_append pre xs));;
 
   (* random_select(?X, +List, ?Rest): X a random element of List, Rest the
@@ -125,11 +125,13 @@ module Lib__random : sig
          let  nums = ref [] in
          if   z_fits_uint lo && z_fits_uint hi
          then for i = unsafe__int_of_z hi downto unsafe__int_of_z lo do
+                break_point ();
                 if   random_float () < p
                 then nums := (plIntTerm i) :: !nums
               done
          else (let hi = hi |> ref in
                while Z.leq lo !hi do
+                 break_point ();
                  if   random_float () < p
                  then nums := (plIntTerm_of_z !hi) :: !nums;
                  hi := Z.pred !hi
@@ -144,7 +146,8 @@ module Lib__random : sig
   (*  random_permutation/2  ________________________________________  *)
   let aux__permute_to ~me ~src ~n ~dst cc alt =     (* random shuffle *)
     let tmp = Array.make n plNIL in       (* Fisher-Yates, inside-out *)
-    let f i x = let j = random_int (i+1) in
+    let f i x = break_point ();
+                let j = random_int (i+1) in
                 ARRAY_SET(tmp,i,ARRAY_GET(tmp,j));
 		ARRAY_SET(tmp,j,x) in
     plList_iteri ~start:0 ~f src ~may_be_partial:false ~me;
@@ -170,7 +173,8 @@ module Lib__random : sig
   (*  random_subseq/3  _____________________________________________  *)
   let rec aux__random_subseq l1 l2 = function
     | []    -> (plList_of_list l1, plList_of_list l2)
-    | x::xs -> if   random_bool ()
+    | x::xs -> break_point ();
+               if   random_bool ()
                then aux__random_subseq (x::l1)     l2  xs
                else aux__random_subseq     l1  (x::l2) xs;;
 

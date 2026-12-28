@@ -15,7 +15,7 @@ module Lib__ordsets : sig
 
   DEFINE_MODULE_NAMEx(ordsets);;
 
-  let [@inline always] cmp x y = plTermCompare x y;;
+  let [@inline always] cmp x y = break_point (); plTermCompare x y;;
 
   (* a cursor into an input list: a term, or the rest of a `List's elements.
      Inputs are walked, not converted: an operation stops as soon as it
@@ -37,7 +37,7 @@ module Lib__ordsets : sig
   let [@inline always] build acc tail = List.fold_left acc ~init:tail ~f:(fun t x -> `Cons(x,t));;
   let [@inline always] cur t = T t;;
   let rest_list ~me c =   (* all elements of c, dereferenced *)
-    let rec go acc c = match uncons ~me c with None -> List.rev acc | Some (x,c) -> go (x::acc) c in
+    let rec go acc c = break_point (); match uncons ~me c with None -> List.rev acc | Some (x,c) -> go (x::acc) c in
     go [] c;;
 
   let union ~me cx cy =

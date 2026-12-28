@@ -72,8 +72,88 @@ external caml_memneq : string -> int -> string -> int -> bool = "caml__memneq" [
 external mi__terminal_width : unit -> int = "mi__terminal_width" [@@noalloc];;
 
 #define X(x) module x = CONCAT(x,Labels);;
-  X(Array) X(Bytes) X(List) X(String) X(Unix)
+  X(Array) X(Bytes) X(String) X(Unix)
 #undef X
+
+(* a break point: a place in a built-in that may run for long where it can be
+   interrupted (see "interruptions from outside" below) *)
+let break_due = ref false                                  (* something of this kind may be due: look *)
+let break_slow : (unit -> unit) ref = ref (fun () -> ())
+let [@inline always] break_point () = if !break_due then !break_slow ()
+
+(* List: the functions that go through a list as in Stdlib, with a break point
+   every 1024 elements -- a list shorter than that is never left half way, so
+   those that change something for each element (iter, fold_left) stay whole
+   on the short lists of the engine's own tables *)
+module List = struct
+  let step = 1024
+  let rec iter_ n ~f = function
+    | []     -> ()
+    | x :: l -> f x; if n = 0 then begin break_point (); iter_ step ~f l end else iter_ (n-1) ~f l
+  let rec iteri_ n i ~f = function
+    | []     -> ()
+    | x :: l -> f i x; if n = 0 then begin break_point (); iteri_ step (i+1) ~f l end else iteri_ (n-1) (i+1) ~f l
+  let rec fold_left_ n ~f acc = function
+    | []     -> acc
+    | x :: l -> let acc = f acc x in
+                if n = 0 then begin break_point (); fold_left_ step ~f acc l end else fold_left_ (n-1) ~f acc l
+  let rec for_all_ n ~f = function
+    | []     -> true
+    | x :: l -> f x && if n = 0 then begin break_point (); for_all_ step ~f l end else for_all_ (n-1) ~f l
+  let rec exists_ n ~f = function
+    | []     -> false
+    | x :: l -> f x || if n = 0 then begin break_point (); exists_ step ~f l end else exists_ (n-1) ~f l
+  let rec rev_append_ n l acc = match l with
+    | []     -> acc
+    | x :: l -> if n = 0 then begin break_point (); rev_append_ step l (x::acc) end else rev_append_ (n-1) l (x::acc)
+  let rec rev_map_ n ~f acc = function
+    | []     -> acc
+    | x :: l -> let y = f x in
+                if n = 0 then begin break_point (); rev_map_ step ~f (y::acc) l end else rev_map_ (n-1) ~f (y::acc) l
+  let next n = if n = 0 then begin break_point (); step end else n-1
+  let rec map_ n ~f = function
+    | []     -> []
+    | x :: l -> let y = f x in let n = next n in y :: map_ n ~f l
+  [@@tail_mod_cons]
+  let rec append_ n l m = match l with
+    | []     -> m
+    | x :: l -> let n = next n in x :: append_ n l m
+  [@@tail_mod_cons]
+  let rec mapi_ n i ~f = function
+    | []     -> []
+    | x :: l -> let y = f i x in let n = next n in y :: mapi_ n (i+1) ~f l
+  [@@tail_mod_cons]
+  let rec filter_ n ~f = function
+    | []     -> []
+    | x :: l -> let n = next n in if f x then x :: filter_ n ~f l else filter_ n ~f l
+  [@@tail_mod_cons]
+  let rec filter_map_ n ~f = function
+    | []     -> []
+    | x :: l -> (match f x with
+                 | None   -> let n = next n in filter_map_ n ~f l
+                 | Some y -> let n = next n in y :: filter_map_ n ~f l)
+  [@@tail_mod_cons]
+  include ListLabels
+  let iter       ~f l       = iter_ step ~f l
+  let iteri      ~f l       = iteri_ step 0 ~f l
+  let fold_left  ~f ~init l = fold_left_ step ~f init l
+  let for_all    ~f l       = for_all_ step ~f l
+  let exists     ~f l       = exists_ step ~f l
+  let rev_append l acc      = rev_append_ step l acc
+  let rev        l          = rev_append_ step l []
+  let rev_map    ~f l       = rev_map_ step ~f [] l
+  let map        ~f l       = map_ step ~f l
+  let append     l m        = match m with [] -> l | _ -> append_ step l m
+  let mapi       ~f l       = mapi_ step 0 ~f l
+  let filter     ~f l       = filter_ step ~f l
+  let filter_map ~f l       = filter_map_ step ~f l
+  let long l = compare_length_with l ~len:step > 0
+  let breaking cmp x y = break_point (); cmp x y
+  let sort        ~cmp l = if long l then sort        ~cmp:(breaking cmp) l else sort        ~cmp l
+  let stable_sort ~cmp l = if long l then stable_sort ~cmp:(breaking cmp) l else stable_sort ~cmp l
+  let sort_uniq   ~cmp l = if long l then sort_uniq   ~cmp:(breaking cmp) l else sort_uniq   ~cmp l
+end
+let (@) = List.append
 
 
 (* Toplevel colours, emitted only when ANSI escapes are enabled
@@ -721,23 +801,48 @@ let mods_of_atts (atts : (int * 'a) list) : int =
 
 let out_of_time__active = ref false
 exception OutOfTime
-(* The alarm of time_out/3.  The signal arrives anywhere, also in the middle
-   of an update of the engine or of the clause database, and in any domain.
-   So its handler only asks for the exception (alarm_due); the main engine
-   raises it at its next call port or redo (interrupt_check).  Only if neither
-   comes for alarm_ticks intervals -- one long step of a built-in -- does the
-   handler raise it itself.  Then it is alarm_done: once per time limit. *)
-type alarm = Alarm_none | Alarm_due | Alarm_done
+(* ===== interruptions from outside: time_out/3, Ctrl-C and other signals,
+   engines stopped by another domain =====
+   A signal arrives anywhere, also in the middle of an update of the engine or
+   of the clause database, and in any domain.  So its handler only asks for
+   the exception (alarm_due, signal_due); the main engine raises it where
+   nothing is half done:
+   - at its next call port or redo (interrupt_check);
+   - in a built-in that may run for long, at a break point: every loop over a
+     term, list, text or table of any size calls break_point () at a place
+     where an exception does no harm;
+   - while MI waits for input, or sleeps (interrupt_waiting), at once, by the
+     handler itself.
+   If none of these comes, a loop has been forgotten (or C code runs: that
+   cannot be interrupted anyway).  The handler looks again every
+   alarm_interval, and only after ticks_forced intervals, or if Ctrl-C is
+   pressed again, it raises the exception itself, wherever that is.
+   MI_BREAK_LOG=1 in the environment: a line on stderr for each time it has
+   looked in vain (see tools/sigint/late.sh). *)
+type alarm = Alarm_none | Alarm_due | Alarm_done     (* Alarm_done: raised, once per time limit *)
 let alarm_state          = ref Alarm_none
 let alarm_ticks          = ref 0
 let alarm_interval       = 0.02    (* seconds *)
-let alarm_ticks_max      = 5
-(* The same for the signals of the user and the system (Ctrl-C, ...): the
-   exception for the signal that has come.  Without a call port or a redo --
-   also when MI waits for input at the prompt -- ticks of the REAL interval
-   timer (sigalrm) make the handler raise it. *)
+let ticks_forced         = 100
+(* the exception for the signal that has come; the ticks come from the REAL
+   interval timer (sigalrm), for the alarm from the VIRTUAL one *)
 let signal_due : exn option ref = ref None
 let signal_ticks                = ref 0
+let interrupt_waiting = ref false
+let while_waiting f x =
+  interrupt_waiting := true;
+  match f x with
+  | y           -> interrupt_waiting := false; y
+  | exception e -> interrupt_waiting := false; raise e
+let break_log = Option.is_some (Sys.getenv_opt "MI_BREAK_LOG")
+let log_late what ticks =
+  if break_log then
+    Printf.eprintf "late %s %d: %s\n%!" what ticks
+      (Printexc.get_callstack 12 |> Printexc.raw_backtrace_to_string |> String.split_on_char ~sep:'\n'
+       |> List.filter_map ~f:(fun l -> match String.index_opt l '"' with
+              | None   -> None
+              | Some _ -> (try Some (Scanf.sscanf l "%s@\"%s@\"%s@ line%s@ %d" (fun _ _ _ _ n -> string_of_int n)) with _ -> None))
+       |> String.concat ~sep:" ")
 (* while the loader brings its tables up to date an interruption waits (at
    most hold_ticks_max intervals), see without_interrupts *)
 let interrupt_hold = ref false
@@ -1393,13 +1498,22 @@ let limits_redo_hook : (pl_engine -> unit) ref = ref (fun _ -> ())
 (* > 0 while an internal helper uses a throw-away choicepoint only to undo a
    trial unification (plUnifiable, dif/2's trial, compile-time hooks): those
    plFail's are not Prolog redos, and must not raise mid-helper. *)
-let with_limits_suppressed (eng:pl_engine) f =
+(* breakable: an interruption at a break point (not at a redo) does no harm:
+   nothing is lost with it, and the bindings are undone by whoever handles it *)
+let suppressed_breakable = ref false                (* of the innermost frame, main engine *)
+let with_limits_suppressed ?(breakable = false) (eng:pl_engine) f =
+  let old = !suppressed_breakable in
+  let main = eng == main_engine in
+  if main then suppressed_breakable := breakable && (old || eng.e_limits_suppressed = 0);
   eng.e_limits_suppressed <- eng.e_limits_suppressed + 1;
   match f () with
-  | v               -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1; v
-  | exception e     -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1; raise e
+  | v               -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1;
+                       if main then suppressed_breakable := old; v
+  | exception e     -> eng.e_limits_suppressed <- eng.e_limits_suppressed - 1;
+                       if main then suppressed_breakable := old; raise e
 
 let plResetGlobalState () =
+  suppressed_breakable := false;
   (THE_ENGINE).e_scc_pending       <- [];
   (THE_ENGINE).e_limits_suppressed <- 0;
   (THE_ENGINE).e_no_side_effects   <- 0;
@@ -2022,6 +2136,7 @@ let pl_copy_term_and_intern_strings : plTerm -> plTerm =
 	              | None   -> let v = ((`Atom s),s) in
                                   StringHashtbl.replace interned s v; v in
   let rec f term =
+    break_point ();
     match pl_deref term with
     | #is_var as v      -> v
     | `Mut m            -> `Mut m (* perform actual copy of heap-cell *)
@@ -2074,6 +2189,7 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
      original record -> its copy, by physical equality *)
   let muts = ref [] in
   let rec f x =
+    break_point ();
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
                                    Array.unsafe_get !terms index0
@@ -2112,6 +2228,7 @@ let pl_is_ground (x:plTerm) : bool =
   let ok = marks_allowed () in
   let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let rec f x =
+    break_point ();
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> true
     | #is_atomic                -> true
@@ -2132,6 +2249,7 @@ let pl_term_dagsize (x:plTerm) : int =
   let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let n_nodes = ref 0 in
   let rec f x =
+    break_point ();
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> ()
     | t -> incr n_nodes; (* this includes mutables and variables, too *)
@@ -2172,6 +2290,7 @@ let aux__term_variables_rev (x:plTerm) : is_var list =
   let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let acc = ref [] in
   let rec f x =
+    break_point ();
     match pl_deref_maybe_marked x with
     | t when plTerm_is_marked t -> ()
     | #is_atomic_mutable        -> ()
@@ -2235,6 +2354,7 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
     if ZHashtbl.maybe_add      z_tbl z () then add (`Int   z) 0 in
 
   let rec f t =
+    break_point ();
     match pl_deref_maybe_marked t with
     | t when plTerm_is_marked t -> ()
     | #is_mutable_var   -> ()
@@ -2257,7 +2377,8 @@ let pl_term_depth (x:plTerm) : int =
                    end;
                  v in
 
-  let rec f t = match pl_deref_maybe_marked t with
+  let rec f t = break_point ();
+                match pl_deref_maybe_marked t with
                 | t when plTerm_is_marked t -> plTerm_get_mark t
                 | #is_atomic_mutable_var    -> 0
                 | #is_compound         as c -> let xs = args_of_compound c in
@@ -2282,7 +2403,8 @@ let pl_term_size (x:plTerm) : Z.t =
                  plTerm_mark x v;
                  z in
 
-  let rec f t = let  t = pl_deref_maybe_marked t in
+  let rec f t = break_point ();
+                let  t = pl_deref_maybe_marked t in
                 if   plTerm_is_marked t
                 then ARRAY_GET(!sizes,plTerm_get_mark t)
                 else match t with
@@ -2311,7 +2433,8 @@ let pl_term_size32_opt (x:plTerm) : int option =
   let ok = marks_allowed () in
   let mark x z = if ok then begin marked := x :: !marked; plTerm_mark x z end; z in
 
-  let rec f t = let  t = pl_deref_maybe_marked t in
+  let rec f t = break_point ();
+                let  t = pl_deref_maybe_marked t in
                 if   t |> plTerm_is_marked
                 then t |> plTerm_get_mark
                 else match t with
@@ -2393,6 +2516,14 @@ let pl_deep_copy term = pl_copy_term ~share_mutables:true ~map:(fun v -> (v :> p
 
 (* SEC errors STARTS *)
 exception PlEXN of plTerm
+exception Engine_stopped        (* raised in an engine that is to stop (library(engines)) *)
+(* exceptions that are not about what is being done, but come from outside *)
+let is_interrupt = function
+  | OutOfTime | Engine_stopped | Out_of_memory -> true
+  | PlEXN (`Compound2("error", e, _))          -> (match pl_deref e with
+                                                   | `Compound2("unix_signal",_,_) -> true
+                                                   | _ -> false)
+  | _ -> false
 
 #define LET   let [@inline never]
 
@@ -2555,6 +2686,7 @@ let pl0_is_bigint = function #no_integer -> false | `Int z -> not (z_fits_int z)
 let pl_is_cyclic_term_nomark (x:plTerm) : bool =
   let exception Found_cycle in
   let rec f anc t =
+    break_point ();
     match pl_deref t with
     | #is_atomic_mutable | #is_Chars | #is_var -> ()
     | t when List.memq ~set:anc t -> raise Found_cycle
@@ -2571,6 +2703,7 @@ let pl_is_cyclic_term (x:plTerm) : bool =
   let grey  x = marked := x :: !marked; plTerm_mark x 1 in
   let black x = plTerm_set_mark x 2 in
   let rec f t =
+    break_point ();
     let t = pl_deref_maybe_marked t in
     if   plTerm_is_marked t
     then (if plTerm_get_mark t = 1 then raise Found_cycle)   (* grey -> back edge *)
@@ -2718,12 +2851,12 @@ let pl_limited_skip_list_n =
     | []    -> (len,plNIL)
     | x::xs -> if   len >= lim
                then (len,`List(x,xs))
-               else loop_H ~lim (len+1) xs in
+               else begin break_point (); loop_H ~lim (len+1) xs end in
   let rec loop_I ~lim len term =
     match pl_deref term with
     | t when len >= lim -> (len,t)
     | #no_CONS     as t -> (len,t)
-    | `Cons(_,xs)       -> loop_I ~lim (len+1) xs
+    | `Cons(_,xs)       -> break_point (); loop_I ~lim (len+1) xs
     | `List(_,xs)       -> loop_H ~lim (len+1) xs
     | `Chrs(s,ofs,l)    -> let  length = l + len in
                            if   length > lim
@@ -2739,14 +2872,14 @@ let pl_skip_list_n =
     | #no_CONS  as t -> (len,t)
     | `List(_,xs)    -> (len + 1 + List.length xs, plNIL)
     | `Chrs(_,_,l)   -> (len + l,                  plNIL)
-    | `Cons(_,xs)    -> loop (len+1) xs in
+    | `Cons(_,xs)    -> break_point (); loop (len+1) xs in
   fun t : (int * no_CONS) -> loop 0 t;;
 
 let pl_skip_list = let rec loop_I term =
                      match pl_deref term with
                      | #no_CONS as t -> t
                      | #is_LIST      -> plNIL
-                     | `Cons(_,xs)   -> loop_I xs in
+                     | `Cons(_,xs)   -> break_point (); loop_I xs in
                    fun t : no_CONS -> loop_I t;;
 
 (***)
@@ -2769,17 +2902,18 @@ let pl_ensure__is_list_or_partial_list ~me list =
 
 let rec plList_rev_append xs ys =
   xs |> function []    -> (ys:plTerm)
-               | x::xs -> plList_rev_append xs (`Cons(x,ys));;
+               | x::xs -> break_point (); plList_rev_append xs (`Cons(x,ys));;
 
 let plList_iter ~may_be_partial ~me ~f list =
   let rec loop_I term =
     match pl_deref_ListFront ~me ~entire:list term with
     | #is_Nil     -> ()
-    | `Cons(x,xs) -> f (pl_deref x); xs |> loop_I
+    | `Cons(x,xs) -> break_point (); f (pl_deref x); xs |> loop_I
     | `List(x,xs) -> let f x = f (pl_deref x) in
                      f x; xs |> List.iter ~f
     | `Chrs(str,ofs,len) ->
        for i = 0 to len - 1 do
+         break_point ();
          f (plCharTerm_of_char (String.unsafe_get str (ofs+i)))
        done
     | #is_var     -> if   not may_be_partial
@@ -2792,9 +2926,10 @@ let plList_iteri ~start ~may_be_partial ~me ~f list =
     | #is_Nil     -> ()
     | `List(x,xs) -> f i (pl_deref x);
                      xs |> List.iteri ~f:(fun j x -> f (i+j+1) (pl_deref x))
-    | `Cons(x,xs) -> f i (pl_deref x); xs |> loop_I (i+1)
+    | `Cons(x,xs) -> break_point (); f i (pl_deref x); xs |> loop_I (i+1)
     | `Chrs(str,ofs,len) ->
        for j = 0 to len - 1 do
+         break_point ();
          f (i+j) (plCharTerm_of_char (String.unsafe_get str (ofs+j)))
        done
     | #is_var     -> if   not may_be_partial
@@ -2809,11 +2944,12 @@ let plList_fold_left ~me ~f ~init list =
     | `Chrs(str,ofs,len) ->
        let acc = ref acc in
        for j = 0 to len - 1 do
+         break_point ();
          acc := f !acc (plCharTerm_of_char (String.unsafe_get str (ofs+j)))
        done;
        !acc
     | `List(x,xs) -> xs |> List.fold_left ~f:(fun acc x -> f acc (pl_deref x)) ~init:(f acc (pl_deref x))
-    | `Cons(x,xs) -> xs |> loop_I (f acc (pl_deref x)) in
+    | `Cons(x,xs) -> break_point (); xs |> loop_I (f acc (pl_deref x)) in
   loop_I init (list:>plTerm);;
 
 (* SEC LIST BASICS ENDS *)
@@ -2902,6 +3038,7 @@ let pl_get_UInt ~me t : Z.t =
   | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_ListFront ~me ~entire list : is_ListFront =
+  break_point ();
   match pl_deref_ListFront ~me ~entire:(entire :> plTerm) (list :> plTerm) with
   | #is_ListFront as x -> x
   | #is_var            -> plThrow__error__instantiation_error ~me    [@@inline];;
@@ -2995,13 +3132,14 @@ let rec aux__getRevList_of_plList ~me ~entire acc term =
   | #is_Nil      -> acc
   | `Chrs(s,o,l) -> let acc = ref acc in
                     for i = 0 to l - 1 do
+                      break_point ();
                       let c = String.unsafe_get s (o+i) in
                       acc := (plCharTerm_of_char c) :: !acc
                     done;
                     !acc
   | `List(x,[])  -> x::acc
   | `List(x,xs)  -> List.rev xs @ (x::acc)
-  | `Cons(x,xs)  -> aux__getRevList_of_plList ~me ~entire (x::acc) xs;;
+  | `Cons(x,xs)  -> break_point (); aux__getRevList_of_plList ~me ~entire (x::acc) xs;;
 
 let getRevList_of_plList ~me xs =
   aux__getRevList_of_plList ~me ~entire:xs [] xs;;
@@ -3028,7 +3166,8 @@ let array2D_of_lists_opt xss =
 let transpose_array2D xss =
   let m = Array.length xss              in
   let n = Array.length ARRAY_GET(xss,0) in
-  Array.init n ~f:(fun i -> let f j = ARRAY_GET(ARRAY_GET(xss,j),i) in
+  Array.init n ~f:(fun i -> break_point ();
+                            let f j = ARRAY_GET(ARRAY_GET(xss,j),i) in
                             Array.init m ~f);;
 
 (* SEC LIST BASICS2 ENDS *)
@@ -3415,9 +3554,9 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
     | `Compound1("call",x) when pl_call_is_transparent x -> loop ~sm x
 
     | `Compound1("once",x) as c -> (try  make__I_IfThen (loop ~sm x,I_True)
-                                    with _ -> I_Call(sm,c))  (* map only if safe *)
+                                    with e when not (is_interrupt e) -> I_Call(sm,c))  (* map only if safe *)
     | `Compound1("\\+",x)  as c -> (try  make__I_NotProvable (loop ~sm x)
-                                    with _ -> I_Call(sm,c))  (* map only if safe *)
+                                    with e when not (is_interrupt e) -> I_Call(sm,c))  (* map only if safe *)
 
     | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
     | `Compound2(  ",",x,y) -> loop2 ~sm x y |> make__I_And
@@ -3516,7 +3655,7 @@ let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
    and with an infinite search space no termination (freeze(T,fail),
    L=[a|T], length(L,N)).  Not after every unification: f(X,Y) = f(1,2) must be
    complete before X's goal runs.  Continuations that lead to `cc` need none.  *)
-#define PL_STEP(k,alt) (match (alt).eng.e_pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
+#define PL_STEP(k,alt) (break_point (); match (alt).eng.e_pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
 (* a macro, not a function: `k' is a partial application (loop xs ys zs); as a
    function argument it would be allocated as a closure on every step, also when
    the queue is empty (append/length on bound lists: +5.5 % instructions) *)
@@ -3569,7 +3708,7 @@ let scc_prune (alt:pl_alt) =
                             | g :: gs -> if g == f then List.exists gs ~f:(fun g -> List.memq g ~set:!raised)
                                          else loop gs in
                           loop dead in
-         scc_in_order dead |> List.iter ~f:(fun f ->
+         scc_in_order dead |> ListLabels.iter ~f:(fun f ->        (* all of them: no break point *)
                      if not f.f_done then begin
                          f.f_done <- true;
                          let undo = around f in
@@ -3610,7 +3749,7 @@ let scc_unwind (eng:pl_engine) (id:int) (exn:exn) : exn =
      else begin
          let exn = exn_keep_term exn in
          eng.e_scc_pending <- alive;
-         List.iter (scc_in_order dead) ~f:(fun f ->
+         ListLabels.iter (scc_in_order dead) ~f:(fun f ->         (* no break point *)
              if not f.f_done then begin
                  f.f_done <- true;
                  plFail0 f.f_sentinel;
@@ -3644,7 +3783,8 @@ let limits_overrun (eng:pl_engine) =
 
 (* an engine stopped from another domain (library(engines)): not a Prolog
    exception, so catch/3 cannot intercept it *)
-exception Engine_stopped
+(* engines have been asked to stop (stop_engine), some may still be running *)
+let engines_stopping = ref false
 
 (* the alarm of time_out/3 is due (see alarm_state): true once per alarm *)
 let alarm_take () =
@@ -3652,19 +3792,16 @@ let alarm_take () =
 
 (* what the running goal of the main engine has to be interrupted with, if
    anything; true once per signal *)
+let update_break_due () =
+  if !engines_stopping && Atomic.get engines_running = 0 then engines_stopping := false;
+  break_due := ((!alarm_state = Alarm_due && TST_MI_FLAG(out_of_time__active)) || (match !signal_due with None -> false | Some _ -> true)
+                || !engines_stopping)
+
 let interrupt_take () : exn option =
   if !interrupt_hold && (if !signal_due <> None then !signal_ticks else !alarm_ticks) < hold_ticks_max then None else
   match !signal_due with
-  | Some _ as e -> signal_due := None; set__itimer_REAL__noerr 0.0; e
-  | None        -> if alarm_take () then Some OutOfTime else None
-
-(* exceptions that are not about what is being done, but come from outside *)
-let is_interrupt = function
-  | OutOfTime | Engine_stopped | Out_of_memory -> true
-  | PlEXN (`Compound2("error", e, _))          -> (match pl_deref e with
-                                                   | `Compound2("unix_signal",_,_) -> true
-                                                   | _ -> false)
-  | _ -> false
+  | Some _ as e -> signal_due := None; set__itimer_REAL__noerr 0.0; update_break_due (); e
+  | None        -> if alarm_take () then begin update_break_due (); Some OutOfTime end else None
 
 (* those that end the loading of a file (memory running out in a directive
    does not) *)
@@ -3682,6 +3819,14 @@ let interrupt_check (eng:pl_engine) =
   if eng == main_engine then match interrupt_take () with
                              | Some e -> raise e
                              | None   -> ()
+
+let () = break_slow := (fun () ->
+    let eng = THE_ENGINE in
+    if eng.e_limits_suppressed = 0 || (eng == main_engine && !suppressed_breakable) then begin
+        if Atomic.get eng.e_stop then raise Engine_stopped;
+        if eng == main_engine then begin
+            interrupt_check eng;
+            if not !interrupt_hold then update_break_due () end end)
 
 let limits_check (eng:pl_engine) depth =
   if Atomic.get eng.e_stop then raise Engine_stopped;
@@ -3787,6 +3932,7 @@ let alarm_set t =
   set__itimer_VIRTUAL__noerr 0.0;
   alarm_state := Alarm_none;
   alarm_ticks := 0;
+  update_break_due ();
   update_limits_active main_engine;
   if t > 0.0 then begin
       SET_MI_FLAG(out_of_time__active);
@@ -3799,6 +3945,8 @@ let alarm_set t =
    may clear it again: the caller repeats this until the engine is done. *)
 let stop_engine (eng:pl_engine) =
   Atomic.set eng.e_stop true;
+  engines_stopping := true;
+  break_due := true;
   eng.e_limits_active <- true
 
 let prepare_icode_for_execution =
@@ -4362,11 +4510,13 @@ let rec plTermCompare p q =
 
   (* comparison of two compound terms of some arity N > 2 *)
   | `CompoundN(f,xs), `CompoundN(g,ys) ->
+     break_point ();
      let (n,m) = Array.(length xs,length ys) in
      if      n <> m then Int.compare    n m
      else if f <> g then String.compare f g
      else plTermCompare_N__unsafe xs ys 0 n
-and plTermCompare2 (x,y) (u,v) = let  t = plTermCompare x u in
+and plTermCompare2 (x,y) (u,v) = break_point ();
+                                 let  t = plTermCompare x u in
                                  if   t <> 0 then t
                                  else plTermCompare y v
 and plTermCompare_N__unsafe xs ys i n =
@@ -4411,20 +4561,22 @@ let rec plIdenticalTo p q =
      String.equal f g && plIdenticalTo x u
 
   | `Compound2(f,x,y), `Compound2(g,u,v) ->
+     break_point ();
      String.equal f g && plIdenticalTo x u && plIdenticalTo y v
 
-  | `Pair(x,y), `Pair(u,v) -> plIdenticalTo x u && plIdenticalTo y v
+  | `Pair(x,y), `Pair(u,v) -> break_point (); plIdenticalTo x u && plIdenticalTo y v
 
   (* comparisons of two compound2 w/special internal representation:
      walked without building tails (tail_of_CONS allocates a `List per
      step, and a `Chrs tail may copy its string) *)
-  | `Cons(x,t), `Cons(y,u) -> plIdenticalTo x y && plIdenticalTo t u
+  | `Cons(x,t), `Cons(y,u) -> break_point (); plIdenticalTo x y && plIdenticalTo t u
   | `List(x,xs), r -> ident_x_xs x xs (r :> plTerm)
   | `Chrs(s,o,n), r -> ident_chrs s o n (r :> plTerm)
   | (`Cons _ as l), ((`List _ | `Chrs _) as r) -> plIdenticalTo r l
 
   (* comparison of two compound terms of some arity N > 2 *)
   | `CompoundN(f,xs), `CompoundN(g,ys) ->
+     break_point ();
      let (n,m) = Array.(length xs,length ys) in
      Int.equal n m
      && String.equal f g
@@ -4436,6 +4588,7 @@ and plIdenticalTo_N__unsafe xs ys i n =
 
 (* the list [x|xs] (an OCaml list, then []) against the term t *)
 and ident_x_xs x xs (t:plTerm) =
+  break_point ();
   match pl_deref t with
   | `Cons(y,u)      -> plIdenticalTo x y && ident_xs xs u
   | `List(y,ys)     -> plIdenticalTo x y && ident_xs_ys xs ys
@@ -4448,10 +4601,11 @@ and ident_xs xs (t:plTerm) =
 and ident_xs_ys xs ys =
   match xs, ys with
   | [], []           -> true
-  | x :: xs, y :: ys -> plIdenticalTo x y && ident_xs_ys xs ys
+  | x :: xs, y :: ys -> break_point (); plIdenticalTo x y && ident_xs_ys xs ys
   | _                -> false
 (* the characters s[o..o+n) (then []) against the term t *)
 and ident_chrs s o n (t:plTerm) =
+  break_point ();
   if n < 1 then (match pl_deref t with `Nil () -> true | _ -> false)
   else match pl_deref t with
   | `Cons(y,u)      -> ident_char s o y && ident_chrs s (o+1) (n-1) u
@@ -4521,6 +4675,7 @@ module PlTermHash =
                      z in
 
       let rec f t =
+        break_point ();
         let  t = pl_deref_maybe_marked t in
         if   plTerm_is_marked t
         then ARRAY_GET(!hashes,plTerm_get_mark t)
@@ -4703,7 +4858,7 @@ module InputStreamFromChannel =
     type s = Stdlib.in_channel
     type t = Stdlib.in_channel
     let create x = x
-    let [@inline always] input_char x = Stdlib.input_char x  (* TBD: is this fast? rather buf? *)
+    let input_char x = while_waiting Stdlib.input_char x     (* TBD: is this fast? rather buf? *)
   end
 
 module InputStreamFromString =
@@ -4737,7 +4892,7 @@ module MakeInputStreamWithUngetType =
 
     let [@inline always] get me =
       let x = me.put_back in
-      let ch = if  x = 0 then S.input_char me.source
+      let ch = if  x = 0 then begin break_point (); S.input_char me.source end
                else begin let n = x land 255 in
                           let ch = (x lsr 8) land 255 in
                           me.put_back <- ((x lsr 16) lsl 8) lor (n - 1);
@@ -5415,12 +5570,14 @@ let reduce_compound stack =
 
 let plCodes_of_string s = let xs = ref [] in
                           String.(for i = length s - 1 downto 0 do
+                                    break_point ();
                                     xs := (plCode_of_char (unsafe_get s i)) :: !xs
                                   done);
                           plList_of_list !xs;;
 
 let plChars_of_string s = let xs = ref [] in
                           String.(for i = length s - 1 downto 0 do
+                                    break_point ();
                                     xs := (plChar_of_char (unsafe_get s i)) :: !xs
                                   done);
                           plList_of_list !xs;;
@@ -5460,7 +5617,7 @@ let rec shift_token ~me next_tokens tok stack =
                              then plThrow__error__representation_error__max_arity ~me;
                              stack
                           | stack -> stack
-		          | exception _ -> (* Printf.printf "reduce_compound fails\n"; *) reduce_brackets stack)
+		          | exception e when not (is_interrupt e) -> reduce_brackets stack)      (* reduce_compound fails *)
   | T_layout _ -> stack
   | T_comma  -> stack |> reduce 1000 |> shift_any tok (`Atom ",") (*???None*) 1000 PlOpXSpec.xfy
   | T_ht_sep ->
@@ -5882,6 +6039,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
 	   putc_solo ')'
 
   and write_term ?(is_lterm = false) ?(term_pri = 1000) ?(atom_pri = 1201) term =
+    break_point ();
     match pl_deref term with
     | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"
     | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string)
@@ -6365,7 +6523,8 @@ let pl_run_goal goal ctx alt = (* => exn *)
 
 (***)
 
-let gen_n_freshVars = let rec loop n i xs = if   n < 1
+let gen_n_freshVars = let rec loop n i xs = if n land 1023 = 0 then break_point ();
+                                            if   n < 1
                                             then xs
                                             else loop (n-1) (i-1) (plFreeVarWithID i :: xs) in
                       fun (eng:pl_engine) n -> let i1 = eng.e_next_var_id + n in
@@ -6492,7 +6651,8 @@ let pl_varterm_not_occurs_in =
     let ok = marks_allowed () in
     let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
 
-    let rec f t = let t = pl_deref_maybe_marked t in
+    let rec f t = break_point ();
+                  let t = pl_deref_maybe_marked t in
                   plTerm_is_marked t
                   || match t with
                      | #is_atomic_mutable        -> true
@@ -6822,17 +6982,21 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
     | `CompoundN(f,_),   `CompoundN(g,_)   when f <> g -> false
 
   | `Compound1(_,x1), `Compound1(_,y1) ->
+     break_point ();
      pl_unify_gen ~occ_chk ctx alt x1 y1
 
   | (#is_CONS as x, (#is_CONS as y)) ->                  (* the tail: a tail call *)
+     break_point ();
      pl_unify_gen ~occ_chk ctx alt (head_of_CONS x) (head_of_CONS y)
      && pl_unify_gen ~occ_chk ctx alt (tail_of_CONS x) (tail_of_CONS y)
 
   | `Compound2(_,x1,x2), `Compound2(_,y1,y2)
     | `Pair(x1,x2), `Pair(y1,y2) ->
+     break_point ();
      pl_unify_gen ~occ_chk ctx alt x1 y1 && pl_unify_gen ~occ_chk ctx alt x2 y2
 
   | `CompoundN(_,xs), `CompoundN(_,ys) ->
+     break_point ();
      let n  = Array.length xs in
      n = Array.length ys && pl_unify_gen_arr ~occ_chk ctx alt xs ys 0 n
 
@@ -6847,7 +7011,8 @@ and pl_unify_gen_arr ~occ_chk ctx alt (xs:plTerm array) (ys:plTerm array) i n =
 and pl_unify_gen_list ~occ_chk ctx alt (xs:plTerm list) (ys:plTerm list) =
   match xs, ys with
   | [], [] -> true
-  | x :: xs, y :: ys -> pl_unify_gen ~occ_chk ctx alt x y && pl_unify_gen_list ~occ_chk ctx alt xs ys
+  | x :: xs, y :: ys -> break_point ();
+                        pl_unify_gen ~occ_chk ctx alt x y && pl_unify_gen_list ~occ_chk ctx alt xs ys
   | _ -> false
 
 (* the common cases inline, the rest out of line *)
@@ -6996,7 +7161,7 @@ let plUnifyN_generic ~occ_chk xys cc alt =
   let rec loop xys alt =
     match xys with
     | []         -> cc alt
-    | (x,y)::xys -> plUnify_generic ~occ_chk x y (loop xys) alt in
+    | (x,y)::xys -> break_point (); plUnify_generic ~occ_chk x y (loop xys) alt in
   loop xys alt;;
 
 let plUnifyN pairs cc alt = plUnifyN_generic ~occ_chk:OC_Error pairs cc alt    [@@inline];;
@@ -7151,6 +7316,7 @@ let [@inline always] pl_unify_3CONS (es:plTerm) (fs:plTerm) (gs:plTerm) cc alt =
                                    alt |> cc x xs y ys g gs)));;
 
 let pl_unify_CONS_hd xs x cc alt =
+  break_point ();
   alt |> pl_unify_CONS xs (fun y ys alt ->
              alt |> plUnify x y (fun alt ->
                         alt |> cc ys))
@@ -8053,6 +8219,7 @@ end = struct
       v1 in
 
     let rec loop (t:plTerm) : is_number =
+      break_point ();
       let  t = pl_deref_maybe_marked t in
       if   t |> plTerm_is_marked                 (* test if expression is in cache *)
       then let  ix = pred (plTerm_get_mark t) in
@@ -8297,6 +8464,7 @@ let pd_index_min = 8
 let pd_build_index q path =
   let keys = PdKeyTbl.create 16 and n = ref 0 and n_var = ref 0 in
   pd_seq_iter q ~f:(fun e ->
+      break_point ();
       if e.de_died = max_int then begin
         incr n;
         match pd_clause_key e.de_clause path with
@@ -8307,7 +8475,7 @@ let pd_build_index q path =
   let ix = { ix_path = path; ix_n = q.sq_nfr + q.sq_nbk;
              ix_good = (n_keys >= 2 || n_keys = 1 && !n_var = 0 && path = 0) && n_keys * !n_var <= 4 * !n + 64;
              ix_tbl = PdKeyTbl.create 16; ix_var = pd_seq_create () } in
-  if ix.ix_good then pd_seq_iter q ~f:(fun e -> if e.de_died = max_int then pd_index_add ix Z_to_A e);
+  if ix.ix_good then pd_seq_iter q ~f:(fun e -> break_point (); if e.de_died = max_int then pd_index_add ix Z_to_A e);
   let others = List.filter q.sq_idx ~f:(fun ix -> ix.ix_path <> path) in
   q.sq_idx <- (if path = 0 then ix :: others else others @ [ix]);      (* path 0 first: pd_select *)
   ix
@@ -9205,12 +9373,13 @@ let dif_unifier_vars x y alt : plTerm list option =
   let occ_chk = if !plFlag__occurs_check = OC_Skip then OC_Skip else OC_Fail in
   let result = ref None in
   let cp = alt |> plPushAlt (fun _ -> ()) in       (* unify fails -> just return *)
-  with_limits_suppressed alt.eng @@ fun () ->
+  with_limits_suppressed ~breakable:true alt.eng @@ fun () ->
   cp |> plUnify_generic ~occ_chk x y (fun _ ->
       let add v acc = if List.memq v ~set:acc then acc else v :: acc in
       (* NB: binding a PlainVar to a constant may overwrite it IN PLACE, so
          "bound" is "no longer an unbound variable", not "deref moved". *)
       let bound = List.fold_left vars ~init:[] ~f:(fun acc v ->
+                      break_point ();
                       match pl_deref v with
                       | #is_var as d when d == v -> acc
                       | #is_var as d             -> add d (add v acc)
@@ -9721,6 +9890,7 @@ let pl_variant (a:plTerm) (b:plTerm) : bool =
          | Some y', Some _ -> y' = y
          | _               -> false in
   let rec go (a:plTerm) (b:plTerm) : bool =
+    break_point ();
     match pl_deref a, pl_deref b with
     | (#is_var as x), (#is_var as y)   -> same_vars (get_var_id x) (get_var_id y)
     | #is_var, _ | _, #is_var          -> false
@@ -9804,21 +9974,25 @@ let aux__copy_term_3 ~me ~ctx x alt =
      their goals belong to the residue too (SWI: term_attvars/2 follows
      attribute values).  Without them the copy lost constraints. *)
   let is_attvar w = (match w with `AV _ -> true | _ -> false) in
-  let seen_in seen w = List.exists ~f:(fun s -> plIdenticalTo s w) seen in
-  let rec collect seen todo acc =
+  let seen = IntHashtbl.create 64 in                      (* the ids of the variables met *)
+  let id_of (w:plTerm) = match w with #is_var as v -> get_var_id v | _ -> assert false in
+  let rec collect todo acc =
+    break_point ();
     match todo with
     | []        -> acc
     | v :: rest ->
        let gs = goals_of v in
-       let (seen, fresh) =
+       let fresh =
          gs |> List.concat_map ~f:(fun g -> ((pl_term_variables_rev g) :> plTerm list))
-            |> List.fold_left ~init:(seen, [])
-                 ~f:(fun (seen, fresh) w ->
-                     if is_attvar w && not (seen_in seen w) then (w :: seen, w :: fresh)
-                     else (seen, fresh)) in
-       collect seen (rest @ List.rev fresh) (List.rev_append gs acc) in
+            |> List.fold_left ~init:[]
+                 ~f:(fun fresh w ->
+                     if is_attvar w && not (IntHashtbl.mem seen (id_of w))
+                     then begin IntHashtbl.replace seen (id_of w) (); w :: fresh end
+                     else fresh) in
+       collect (if fresh = [] then rest else rest @ List.rev fresh) (List.rev_append gs acc) in
   let vs0 = ((pl_term_variables_rev x) :> plTerm list) in
-  let x_residue = collect vs0 vs0 []
+  List.iter vs0 ~f:(fun w -> IntHashtbl.replace seen (id_of w) ());
+  let x_residue = collect vs0 []
                   |> List.filter ~f:(fun x -> not (plIdenticalTo x (`Atom "true")))
                   |> pl__aux_sort_raw_2 ~me ~uniq:true
                   |> plCommaList_of_list ~empty:(`Atom "true") in
@@ -12429,6 +12603,7 @@ let copy_interned (st:clause_copy) ~(nu:int -> plTerm) =
                                 let t = nu st.cc_n in
                                 st.cc_n <- st.cc_n + 1; st.cc_vars <- (id,t) :: st.cc_vars; t in
   let rec f (term:plTerm) : plTerm =
+    break_point ();
     match pl_deref term with
     | #is_var as v      -> st.cc_occ <- st.cc_occ + 1; var (get_var_id v) st.cc_vars
     | `Mut _            -> raise Copy_slow
@@ -12852,11 +13027,12 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
      let dead = ref [] in
      let (q,k) = pd_select pd (args_of_callable head) k in
      pd_seq_iter q ~f:(fun e ->
+         break_point ();
          if e.de_died = max_int
             && (match k, e.de_key with KVar, _ | _, KVar -> true | _, ke -> pd_key_equal ke k)
             && plUnifiable alt.eng e.de_clause.pc_head head
          then dead := e :: !dead);
-     List.iter (List.rev !dead) ~f:(pd_kill pd)
+     ListLabels.iter (List.rev !dead) ~f:(pd_kill pd)      (* all or none: no break point *)
   | None | Some _ -> ()
 ;;
 
@@ -13865,6 +14041,7 @@ let pl_get_number_of_string ~me s =
             | (([]|["-"] as sign), (T_EOF::(T_float s)::ts), []) when test ts ->
                `Float (finiteFloat_of_IEEEfp ~me (let f = float_of_string s in
                                                   if sign = [] then f else -. f))
+            | exception e when is_interrupt e -> raise e
             | exception _ | _ -> plThrow__error__syntax_error ~me (`Atom "bad_number_format");;
 
 let aux__NUMBER_CharsOrCodes_2 ~me ~chars ~n ~xs ctx alt =
@@ -14799,9 +14976,11 @@ let aux__numlist ~me ~lb ~ub ~list cc alt =
                   let es = ref [] in
                   if z_fits_int ub && z_fits_int lb
                   then for i = unsafe__int_of_z ub downto unsafe__int_of_z lb do
+                         break_point ();
                          es := (plIntTerm i) :: !es
                        done
                   else for i = 0 to unsafe__int_of_z (Z.sub m Z.one) do
+                         break_point ();
                          es := (plIntTerm_of_z (Z.sub ub (Z.of_int i))) :: !es
                        done;
                   alt |> plUnify_no_occ_chk list (!es |> plList_of_list) cc;;
@@ -15489,7 +15668,7 @@ let ret_analysis (sm:pl_module) (f_a:string * int) : ret_node option =
                             let head = args_of_callable c.pc_head in
                             if Array.exists ~f:term_has_mut head || term_has_mut c.pc_body then ok := false;
                             (head, (try prepare_for_execution__to_icode ~me:k__call_1 ~sm:home c.pc_body
-                                    with _ -> ok := false; I_True))) in
+                                    with e when not (is_interrupt e) -> ok := false; I_True))) in
           let can = !ok && List.length clauses <= 64 in
           incr index;
           let n = { rn_key = key; rn_pd = pd; rn_sm = home; rn_clauses = clauses; rn_low = !index; rn_index = !index;
@@ -16532,7 +16711,7 @@ let rec main_loop () =
                 String.make 1 !ch in
               reply_line := raw;                  (* ignore blanks etc *)
               *)
-              let raw = input_line stdin in
+              let raw = while_waiting input_line stdin in
               reply_line := String.trim raw;                  (* ignore blanks etc *)
 
               if TST_MI_FLAG(w_ANSI_escs) then begin
@@ -16684,11 +16863,14 @@ let mi_signal_handler__sigvtalrm _ =
   if TST_MI_FLAG(out_of_time__active) then
     match !alarm_state with
     | Alarm_done -> ()
-    | Alarm_none -> alarm_state := Alarm_due; main_engine.e_limits_active <- true
-    | Alarm_due  -> main_engine.e_limits_active <- true;
+    | Alarm_none -> alarm_state := Alarm_due; break_due := true; main_engine.e_limits_active <- true
+    | Alarm_due  -> break_due := true; main_engine.e_limits_active <- true;
                     incr alarm_ticks;
-                    if !alarm_ticks >= alarm_ticks_max && current_engine () == main_engine
-                       && alarm_take () then raise OutOfTime;;
+                    log_late "time_out" !alarm_ticks;
+                    if !alarm_ticks >= ticks_forced && current_engine () == main_engine then
+                      match interrupt_take () with
+                      | Some e -> raise e
+                      | None   -> ();;
 
 let mi_signal_handler__sigprof _ =
   let           diff  = get_UNIX_runtime () -. !itimer_PROF__t_start in
@@ -16719,15 +16901,18 @@ let mi_signal_handler__sigprof _ =
    exn0 = None: a tick while one is due.  (exn0 is made beforehand: making it
    uses the tables of copy_term/2, and the signal may have come amid a copy.) *)
 let mi_signal_handler__throw exn0 =
-  (match exn0 with
-   | Some _ -> signal_due := exn0; signal_ticks := 0; set__itimer_REAL__noerr alarm_interval
-   | None   -> incr signal_ticks);
+  let force = (match exn0, !signal_due with
+    | Some _, Some _ when !signal_ticks >= 5 -> signal_due := exn0; true     (* pressed again *)
+    | Some _, _ -> signal_due := exn0; signal_ticks := 0; set__itimer_REAL__noerr alarm_interval; false
+    | None, _   -> incr signal_ticks; false) in
   match !signal_due with
   | None   -> set__itimer_REAL__noerr 0.0
-  | Some _ -> main_engine.e_limits_active <- true;
-              if !signal_ticks >= alarm_ticks_max && current_engine () == main_engine then
+  | Some _ -> break_due := true;
+              main_engine.e_limits_active <- true;
+              if exn0 = None && not !interrupt_waiting then log_late "signal" !signal_ticks;
+              if (!interrupt_waiting || force || !signal_ticks >= ticks_forced) && current_engine () == main_engine then
                 match interrupt_take () with
-                | Some e -> raise e
+                | Some e -> interrupt_waiting := false; raise e
                 | None   -> ();;
 
 (*  setup UNIX signal handlers  ***************************************)
