@@ -34,6 +34,14 @@ eq(X, Y) :- X = Y.
 :- findall(X, (dif(X, 1), somechk(=(X), [1,2,3])), L), L == [2].
 :- findall(X, (dif(X, 1), somechk(=, [X,X], [1,2])), L), L == [2].
 
+% --- some/4, somechk/4 ---
+sum3(X, Y, Z) :- Z is X+Y.
+:- findall(Z, (member(Z, [11,12,22]), some(sum3, [1,2], [10,20], [Z,Z])), L), L == [11,22].
+:- length(Zs, 2), findall(Zs, some(sum3, [1,2,3], [1,1,1], Zs), L), L = [[2,A],[B,3]], var(A), var(B).
+:- findall(A-B, somechk(sum3, [1,2], [10,20], [A,B]), L), L = [11-V], var(V).
+:- findall(Z, (dif(Z, 11), somechk(sum3, [1,2], [10,20], [Z,Z])), L), L == [22].
+:- \+ some(sum3, [], [], _), \+ somechk(sum3, [1], [1], [3]).
+
 % --- Cleanups ---
 :- dynamic(log/1).
 cl(X) :- call_cleanup(member(X, [1,2]), assertz(log(cleanup))).
