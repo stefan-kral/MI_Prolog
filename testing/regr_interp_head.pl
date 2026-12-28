@@ -128,3 +128,35 @@ ih_longs :- ih_long(L, []), length(L, 40), last(L, 40), ih_long(L, T), T == [], 
 :- ih_atts.
 :- ih_sel.
 :- ih_longs.
+
+% heads with a term of two variables, compiled as one function: read and
+% written, with first, repeated and void variables in all places
+two_c([X|Y], X, Y).   two_d(X, Y, [X|Y]).   two_e([X|X], X).     two_f(X, [X|X]).
+two_g([_|Y], Y).      two_h([X|_], X).      two_i(Y, [X|Y], X).  two_j([_|_]).
+two_k(X-Y, X, Y).     two_l(X, Y, X-Y).     two_m(X-X, X).       two_n(_-Y, Y).    two_o(Y, X-Y, X).
+two_p(f(X,Y), X, Y).  two_q(X, Y, f(X,Y)).  two_r(f(X,X), X).    two_s(f(X,_), X).  two_t(Y, f(X,Y), X).
+two_new :-
+    two_c(A, 1, 2), A == [1|2], two_d(3, 4, B), B == [3|4], two_e(C, 5), C == [5|5], two_e(D, E), D == [E|E],
+    two_f(6, F), F == [6|6], two_g(G, 7), G = [G1|G2], var(G1), G2 == 7, two_h(H, 8), H = [H1|H2], H1 == 8, var(H2),
+    two_i(9, I, J), I == [J|9], var(J), two_j(K), K = [K1|K2], K1 \== K2,
+    two_k(L, 1, 2), L == 1-2, two_l(3, 4, M), M == 3-4, two_m(N, O), N == O-O, two_n(P, 5), P = _-P1, P1 == 5,
+    two_o(6, Q, R), Q == R-6,
+    two_p(S, 1, 2), S == f(1,2), two_q(3, 4, T), T == f(3,4), two_r(U, V), U == f(V,V), two_s(W, 5), W = f(W1,_), W1 == 5,
+    two_t(6, X, Y), X == f(Y,6).
+two_read :-
+    two_c([1,2,3], A, B), A-B == 1-[2,3], two_d(1, [2], [1,2]), \+ two_d(1, [3], [1,2]), two_e([[]], C), C == [],
+    two_g([1,2], D), D == [2], two_h([1,2], E), E == 1, two_i([2], [1,2], F), F == 1, two_c([x|y], G, H), G-H == x-y,
+    \+ two_c([], _, _), \+ two_c(f(1,2), _, _), \+ two_c(1-2, _, _),
+    two_k(1-2, I, J), I/J == 1/2, two_l(1, 2, 1-2), \+ two_l(1, 3, 1-2), two_m(4-4, K), K == 4, \+ two_m(4-5, _),
+    \+ two_k(f(1,2), _, _), \+ two_k([1|2], _, _),
+    two_p(f(1,2), L, M), L/M == 1/2, \+ two_p(g(1,2), _, _), \+ two_p(1-2, _, _), two_r(f(5,5), N), N == 5, \+ two_r(f(5,6), _),
+    two_t(2, f(1,2), O), O == 1, \+ two_t(3, f(1,2), _).
+two_attributed :-
+    freeze(A, true), two_c(A, 1, 2), A == [1|2], freeze(B, fail), \+ two_d(1, 2, B),
+    freeze(C, C = f(1,_)), two_q(X, Y, C), X == 1, var(Y).
+two_occurs :-
+    catch((two_d(X, _, X), fail), error(E, _), true), nonvar(E), E = occurs_check(_, _),
+    catch((two_e([Y|f(Y)], _), fail), error(E2, _), true), nonvar(E2), E2 = occurs_check(_, _).
+:- two_new, two_read.
+:- two_attributed.
+:- two_occurs.

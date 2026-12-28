@@ -10287,6 +10287,77 @@ let [@inline always] env_set (eng:pl_engine) (env:plTerm array) (i:int) (t:plTer
 let [@inline always] bind_PlainVar_to_term (eng:pl_engine) (v:is_PlainVar) (t:plTerm) =
   pl_maybe_entrail_PlainVar eng v;
   pl_link eng v t;;
+(* env.(i) <- t, env.(j) <- u *)
+let [@inline always] env_set2 (eng:pl_engine) (env:plTerm array) i (t:plTerm) j (u:plTerm) =
+  if   is_young eng (Obj.repr env)
+  then begin block_ununsafe_set env i t; block_ununsafe_set env j u end
+  else begin Array.unsafe_set env i t; Array.unsafe_set env j u end;;
+
+(* a pattern of two arguments, each a variable: its first occurrence (NEW),
+   a later one without occurs check (OLD), or the only one (VOID), as in
+   app([X|L1], L2, [X|L3]).  The pattern as one function instead of one for
+   each part; what is not a plain variable or the same constructor is left
+   to `slow', the general function for this pattern.  C: the constructor. *)
+#define OLD(u,i)   pl_unify_gen ~occ_chk:OC_Skip unify_ctx0 alt u ARRAY_GET(env,i)
+(* the arguments u, v of a term; the new term C(u,v) for an unbound variable w *)
+#define READ_NEW_NEW    (env_set2 alt.eng env i u j v; true)
+#define READ_OLD_NEW    (OLD(u,i) && (env_set alt.eng env j v; true))
+#define READ_NEW_OLD    (env_set alt.eng env i u; OLD(v,j))
+#define READ_OLD_OLD    (OLD(u,i) && OLD(v,j))
+#define READ_VOID_NEW   (ignore u; env_set alt.eng env j v; true)
+#define READ_NEW_VOID   (ignore v; env_set alt.eng env i u; true)
+#define NEW             plFreshVar eng
+#define MAKE_NEW_NEW(C)  let u = NEW in let v = NEW in let c = C in env_set2 eng env i u j v
+#define MAKE_OLD_NEW(C)  let u = ARRAY_GET(env,i) in let v = NEW in let c = C in env_set eng env j v
+#define MAKE_NEW_OLD(C)  let u = NEW in let v = ARRAY_GET(env,j) in let c = C in env_set eng env i u
+#define MAKE_OLD_OLD(C)  let u = ARRAY_GET(env,i) in let v = ARRAY_GET(env,j) in let c = C in ()
+#define MAKE_VOID_NEW(C) let u = NEW in let v = NEW in let c = C in env_set eng env j v
+#define MAKE_NEW_VOID(C) let u = NEW in let v = NEW in let c = C in env_set eng env i u
+#define TO_VAR(MAKE)     `V _ as w -> let eng = alt.eng in MAKE; bind_PlainVar_to_term eng w c; true
+#define CONS(READ,MAKE) (fun env (alt:pl_alt) t -> match pl_deref t with                            \
+    | `Cons(u,v)    -> READ                                                                         \
+    | TO_VAR(MAKE)                                                                                  \
+    | #is_CONS as l -> let u = head_of_CONS l in let v = tail_of_CONS l in READ                     \
+    | t             -> slow env alt t)
+let pattern2_Cons p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p with
+  | (`New i, `New j) -> CONS(READ_NEW_NEW, MAKE_NEW_NEW(`Cons(u,v)))
+  | (`Old i, `New j) -> CONS(READ_OLD_NEW, MAKE_OLD_NEW(`Cons(u,v)))
+  | (`New i, `Old j) -> CONS(READ_NEW_OLD, MAKE_NEW_OLD(`Cons(u,v)))
+  | (`Old i, `Old j) -> CONS(READ_OLD_OLD, MAKE_OLD_OLD(`Cons(u,v)))
+  | (`Void,  `New j) -> CONS(READ_VOID_NEW,MAKE_VOID_NEW(`Cons(u,v)))
+  | (`New i, `Void)  -> CONS(READ_NEW_VOID,MAKE_NEW_VOID(`Cons(u,v)))
+  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+#define PAIR(READ,MAKE) (fun env (alt:pl_alt) t -> match pl_deref t with                            \
+    | `Pair(u,v)    -> READ                                                                         \
+    | TO_VAR(MAKE)                                                                                  \
+    | t             -> slow env alt t)
+let pattern2_Pair p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p with
+  | (`New i, `New j) -> PAIR(READ_NEW_NEW, MAKE_NEW_NEW(`Pair(u,v)))
+  | (`Old i, `New j) -> PAIR(READ_OLD_NEW, MAKE_OLD_NEW(`Pair(u,v)))
+  | (`New i, `Old j) -> PAIR(READ_NEW_OLD, MAKE_NEW_OLD(`Pair(u,v)))
+  | (`Old i, `Old j) -> PAIR(READ_OLD_OLD, MAKE_OLD_OLD(`Pair(u,v)))
+  | (`Void,  `New j) -> PAIR(READ_VOID_NEW,MAKE_VOID_NEW(`Pair(u,v)))
+  | (`New i, `Void)  -> PAIR(READ_NEW_VOID,MAKE_NEW_VOID(`Pair(u,v)))
+  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+#define COMP(READ,MAKE) (fun env (alt:pl_alt) t -> match pl_deref t with                            \
+    | `Compound2(g,u,v) -> (g == f || String.equal g f) && READ                                     \
+    | TO_VAR(MAKE)                                                                                  \
+    | t             -> slow env alt t)
+let pattern2_Compound2 (f:string) p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p with
+  | (`New i, `New j) -> COMP(READ_NEW_NEW, MAKE_NEW_NEW(`Compound2(f,u,v)))
+  | (`Old i, `New j) -> COMP(READ_OLD_NEW, MAKE_OLD_NEW(`Compound2(f,u,v)))
+  | (`New i, `Old j) -> COMP(READ_NEW_OLD, MAKE_NEW_OLD(`Compound2(f,u,v)))
+  | (`Old i, `Old j) -> COMP(READ_OLD_OLD, MAKE_OLD_OLD(`Compound2(f,u,v)))
+  | (`Void,  `New j) -> COMP(READ_VOID_NEW,MAKE_VOID_NEW(`Compound2(f,u,v)))
+  | (`New i, `Void)  -> COMP(READ_NEW_VOID,MAKE_NEW_VOID(`Compound2(f,u,v)))
+  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+#undef OLD
+#undef NEW
+#undef TO_VAR
+#undef CONS
+#undef PAIR
+#undef COMP
+
 let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -> plTerm -> bool) =
   let is_void (p:plTerm) = match p with `AV id -> void (unsafe__int_of_obj id) | _ -> false in
   let rec buildable (p:plTerm) = match p with
@@ -10329,6 +10400,15 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
        | Some b -> b
        | None   -> let b = if buildable p then Some (build p) else None in cell := Some b; b) in
   let same (f:string) g = f == g || String.equal f g in
+  let quick2 (x:plTerm) (y:plTerm) =
+    let kind (p:plTerm) = match p with
+      | `AV id                                    -> let i = unsafe__int_of_obj id in Some (if void i then `Void else `New i)
+      | `Compound1(f,`V id) when f == no_occ_mark -> Some (`Old (unsafe__int_of_obj id))
+      | _                                         -> None in
+    match kind x, kind y with
+    | Some (`New i), Some (`Old j) when i = j -> None      (* f(X,X): not yet in env *)
+    | Some x, Some y -> Some (x,y)
+    | _              -> None in
   let rec arg (p:plTerm) : plTerm array -> pl_alt -> plTerm -> bool = match p with
     | `AV _ when is_void p -> (fun _ _ _ -> true)
     | `AV id  -> (* no attributed variable: marks the first occurrence *)
@@ -10358,6 +10438,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | `Compound2(f,x,y) ->
        let m2 = two x y in
        let var = var2 p m2 (fun x y -> `Compound2(f,x,y)) in
+       (match quick2 x y with Some q -> pattern2_Compound2 f q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Compound2(g,u,v) -> same f g && m2 env alt u v
                          | #is_var as v      -> var env alt v
@@ -10365,6 +10446,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | `Pair(x,y) ->
        let m2 = two x y in
        let var = var2 p m2 (fun x y -> `Pair(x,y)) in
+       (match quick2 x y with Some q -> pattern2_Pair q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Pair(u,v)   -> m2 env alt u v
                          | #is_var as v -> var env alt v
@@ -10372,6 +10454,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | `Cons(x,y) ->
        let m2 = two x y in
        let var = var2 p m2 (fun x y -> `Cons(x,y)) in
+       (match quick2 x y with Some q -> pattern2_Cons q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Cons(u,v)    -> m2 env alt u v
                          | #is_var as v  -> var env alt v
@@ -11463,7 +11546,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
   let needs_mask = make_env_mask <> None && use_bits <> 0 in
   (* the entry mask lives in the extra environment slot n_vars, present only
      when a non-zero mask came in *)
-  let entry_mask env : int =
+  let entry_mask (env:plTerm array) : int =
     if needs_mask && Array.length env > n_vars then (Obj.magic ARRAY_GET(env,n_vars) : int) else 0 in
   let eq_plans = if n_head_vars = max_int then [] else eq_plans ~n_head_vars ~n_vars icode in
   let call_semidet_ c (f_semidet : plSemidetPred_N) make_args =
@@ -11526,7 +11609,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                 general env ctx alt) in
   (* the field `fresh' of the context for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
-  let call_mask c : (plTerm array -> int) option =
+  let call_mask_ c =
     match List.find_opt ~f:(fun (c',_) -> c' == c) call_table with
     | None -> None
     | Some (_,(csm,g,b,fa)) ->
@@ -11542,13 +11625,18 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
        (* (the entry mask is the whole field `fresh', the tag included: a
           recursion passes it on as it is) *)
        let keep = lnot fresh_bits lor in_place in
-       Some (if in_place = 0 && others = [] then (fun _ -> fresh_tag use (const land !use land fresh_bits))
-             else if others = [] && const = 0 && use == my_use then (fun env -> entry_mask env land keep)
-             else if others = [] then (fun env -> fresh_tag use ((const lor (entry_mask env land in_place)) land !use land fresh_bits))
+       Some (if in_place = 0 && others = [] then `Mask (fun _ -> fresh_tag use (const land !use land fresh_bits))
+             else if others = [] && const = 0 && use == my_use then `Keep (if needs_mask then keep else 0)
+             else `Mask (if others = [] then (fun env -> fresh_tag use ((const lor (entry_mask env land in_place)) land !use land fresh_bits))
              else (fun env -> let u = !use land fresh_bits in
                               if u = 0 then 0 else
                               let m = entry_mask env in
-                              fresh_tag use (add (const lor (m land in_place)) m others land u))) in
+                              fresh_tag use (add (const lor (m land in_place)) m others land u)))) in
+  let call_mask c : (plTerm array -> int) option =
+    match call_mask_ c with
+    | None           -> None
+    | Some (`Mask m) -> Some m
+    | Some (`Keep k) -> Some (fun env -> entry_mask env land k) in
   (* the version of the head unification for an entry mask m, each compiled
      when it is first needed (mostly one or two) *)
   let unify_head_checked = unify_head_args 0 in
@@ -11993,24 +12081,35 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                   depth         = (ctx:pl_context).depth + 1; fresh = 0 } in
                       if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
                       alt |> plSucceedIf (f_sd env ctx alt) cc
-                 | [] -> (match call_mask c with
-                          | None ->
-                         fun env ctx cc alt ->
-                           let args     = make_body_args env in
-                           let ctx = { cut_parent    = alt;
-                                       source_module = sm;
-                                       depth         = (ctx:pl_context).depth + 1; fresh = 0 } in (* execute body in the right module *)
-                           if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
-                           alt |> !f_nondet args ctx cc
-                          | Some fresh_field ->
-                         fun env ctx cc alt ->
-                           let args     = make_body_args env in
-                           let ctx = { cut_parent    = alt;
-                                       source_module = sm;
-                                       depth         = (ctx:pl_context).depth + 1;
-                                       fresh         = fresh_field env } in
-                           if counted && not (call_port alt.eng (ctx:pl_context).depth) then plFail alt else
-                           alt |> !f_nondet args ctx cc))
+                 | [] ->
+                    (* by the arguments (plain variables: no function of their
+                       own to make them) and the field fresh *)
+#define CALL(ARGS,FRESH)                                                        \
+                    (fun (env:plTerm array) ctx cc alt ->                       \
+                      let args = ARGS in                                        \
+                      let ctx = { cut_parent    = alt;                          \
+                                  source_module = sm;     (* the right module for the body *) \
+                                  depth         = (ctx:pl_context).depth + 1;   \
+                                  fresh         = FRESH } in                    \
+                      if counted && not (call_port alt.eng ctx.depth) then plFail alt else \
+                      alt |> !f_nondet args ctx cc)
+#define CALLS(FRESH)                                                            \
+                    (match vars with                                            \
+                    | [|i|]     when i >= 0 -> CALL([|ARRAY_GET(env,i)|],FRESH) \
+                    | [|i;j|]   when i >= 0 && j >= 0 ->                        \
+                       CALL([|ARRAY_GET(env,i);ARRAY_GET(env,j)|],FRESH)        \
+                    | [|i;j;k|] when i >= 0 && j >= 0 && k >= 0 ->              \
+                       CALL([|ARRAY_GET(env,i);ARRAY_GET(env,j);ARRAY_GET(env,k)|],FRESH) \
+                    | _         -> CALL(make_body_args env,FRESH))
+                    let vars = Array.map args ~f:(fun (t:plTerm) ->
+                                   match t with `V id -> unsafe__int_of_obj id | _ -> -1) in
+                    (match call_mask_ c with
+                     | None              -> CALLS(0)
+                     | Some (`Keep keep) -> CALLS((if Array.length env > n_vars
+                                                   then (Obj.magic ARRAY_GET(env,n_vars) : int) land keep else 0))
+                     | Some (`Mask mask) -> CALLS((mask env))))
+#undef CALLS
+#undef CALL
              | _ ->
                 missing := (plModPfxPredIndicator_of_string (plAtom sm.name) f a) :: !missing;
                 let make_body = compile_copyterm (c:>plTerm) in
@@ -12163,12 +12262,23 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
         Wakeup point after head unification, before the body -- so a head that
         binds an attvar (head more instantiated than the call) wakes before the
         first body goal / a leading cut. *)
+     let rec calls_only = function         (* of ctx they use only the depth, a cut the choicepoint *)
+       | I_Cut      -> true
+       | I_Call(_,`Compound1(f,_)) when f == return_name -> true
+       | I_Call(csm,c) -> not (callable_is_semidet csm c)
+                          && (match ModulePreds.find_opt csm.preds (functor_and_arity_of_callable c) with
+                              | Some(_,_,_,General _) -> true
+                              | _ -> false)
+       | I_And(x,y) -> calls_only x && calls_only y
+       | _          -> false in
+     let ctx_as_is = calls_only icode in
      let [@inline always] body env (ctx:pl_context) cc (alt:pl_alt) =
-       let ctx = if ctx.fresh = 0 && ctx.source_module == sm then ctx
+       let ctx = if ctx_as_is || ctx.fresh = 0 && ctx.source_module == sm then ctx
                  else { ctx with fresh = 0; source_module = sm } in
        match alt.eng.e_pending_wakeups with
        | [] -> body_compiled env ctx cc alt
        | _  -> alt |> flush_wakeups (fun alt -> body_compiled env ctx cc alt) in
+     let make_env_mask1 = match make_env_mask with Some mk -> mk | None -> (fun eng _ -> make_env eng) in
      if needs_mask || head_bits <> 0
      then (fun args ctx cc alt ->
             let m = fresh_of ctx my_use in
@@ -12178,7 +12288,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                             | (m',u) :: _ when m' = m -> u
                             | l                       -> find_unify_head m l in
             let env = if   needs_mask && m <> 0
-                      then (match make_env_mask with Some mk -> mk alt.eng ctx.fresh | None -> assert false)
+                      then make_env_mask1 alt.eng ctx.fresh
                       else make_env alt.eng in
             if head args env alt then body env ctx cc alt else plFail alt)
      else (fun args ctx cc alt ->
