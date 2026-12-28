@@ -5,7 +5,7 @@ gen.py SEED COUNT  ->  writes cases.pl (one fact case(Id, Vars, Goal, Mode)).
 Mode = label: all solutions of labeling the vars (sorted);
        prop:  post only, report the domains (fd_dom/2) or failure.
 """
-import random, sys
+import random, re, sys
 
 BIG = 2**62            # 4611686018427387904 = max_int+1 on 64-bit OCaml
 
@@ -401,12 +401,167 @@ def case5(r, i):
     allv = a_L(vs + extra)
     return f"case({i}, {allv}, {allv}, [], ({goal}), {mode})."
 
+# ---- v6 ------------------------------------------------------------------
+def expr6(r, vs, depth):
+    if depth <= 0 or r.random() < 0.3:
+        return r.choice(vs) if r.random() < 0.75 else str(r.randint(-3, 5))
+    a = expr6(r, vs, depth - 1); b = expr6(r, vs, depth - 1)
+    return r.choice([f"({a}) + ({b})", f"({a}) - ({b})", f"({a}) * ({b})", f"abs({a})", f"max({a},{b})",
+                     f"({a}) / ({b})", f"({a}) / ({b})", f"({a}) ^ ({b})", f"({a}) mod ({b})", f"({a}) div ({b})",
+                     f"({a}) /\\ ({b})", f"({a}) \\/ ({b})", f"xor({a},{b})", f"\\ ({a})",
+                     f"({a}) << {r.randint(0, 3)}", f"({a}) >> {r.randint(0, 3)}",
+                     f"msb({a})", f"lsb({a})", f"popcount({a})"])
+
+def drep6(r):
+    lo = r.randint(-2, 2); hi = lo + r.randint(0, 2)
+    return f"{lo} .. {hi}" + (f" \\/ {hi + 2} .. {hi + r.randint(2, 4)}" if r.random() < 0.4 else "")
+
+def con6(r, vs):
+    L = lambda lo, hi: a_lst(r, vs, lo, hi)
+    x, y, z = (r.choice(vs) for _ in range(3))
+    vi = lambda lo, hi: r.choice(vs) if r.random() < 0.4 else str(r.randint(lo, hi))
+    xs = vs if r.random() < 0.6 else L(2, 4)
+    k = r.choice(['arith', 'arith', 'arith', 'nvalue', 'extremum', 'extremum', 'gcccost', 'gccval', 'gcc', 'counter', 'count2',
+                  'cumulative', 'cumulative', 'serialized', 'disjoint2', 'reiftuples', 'reifin', 'reifin', 'tuples',
+                  'scalarv', 'sume', 'alldist', 'circuit', 'lex3', 'chain', 'element', 'reif', 'reif', 'zcmp'])
+    if k == 'arith':
+        return f"{expr6(r, vs, 2)} {r.choice(RELS)} {expr6(r, vs, 1)}"
+    if k == 'nvalue':
+        return f"nvalue({x}, {a_L(xs)})"
+    if k == 'extremum':
+        return f"{r.choice(['maximum', 'minimum'])}({x}, {a_L(L(1, 4))})"
+    if k in ('gcccost', 'gccval', 'gcc'):
+        ks = sorted(set(r.randint(-1, 3) for _ in range(r.randint(2, 4))))
+        ps = ",".join(f"{q}-{vi(0, 2)}" for q in ks)
+        if k == 'gcc':
+            return f"global_cardinality({a_L(xs)}, [{ps}])"
+        o = []
+        if k == 'gccval' or r.random() < 0.3:
+            o.append("consistency(value)")
+        if k == 'gcccost':
+            m = ",".join(a_L([str(r.randint(0, 3)) for _ in ks]) for _ in xs)
+            o.append(f"cost({x}, [{m}])")
+        return f"global_cardinality({a_L(xs)}, [{ps}], [{','.join(o)}])"
+    if k == 'counter':      # C counts the arcs of one label
+        return (f"automaton({a_L(xs)}, T, {a_L(xs)}, [source(a),sink(a),sink(b)], "
+                f"[arc(a,0,a),arc(a,1,b,[C+1]),arc(b,0,a),arc(b,1,b,[C+1]),arc(b,2,a,[C+2])], [C], [0], [{x}])")
+    if k == 'count2':       # template variable in the counter expression
+        return (f"automaton({a_L(xs)}, T, {a_L(xs)}, [source(s),sink(s)], "
+                f"[arc(s,{r.randint(0, 1)},s,[C+T]),arc(s,2,s,[C]),arc(s,-1,s,[C-T])], [C], [{r.randint(0, 2)}], [{x}])")
+    if k == 'cumulative':
+        ts = [f"task({v},{vi(1, 2)},_,{vi(0, 2)},{j})" for j, v in enumerate(xs[:3])]
+        return f"cumulative([{','.join(ts)}], [limit({r.randint(1, 3)})])"
+    if k == 'serialized':
+        return f"serialized({a_L(xs)}, {a_L([str(r.randint(0, 2)) for _ in xs])})"
+    if k == 'disjoint2':
+        rs = [(r.choice(vs), vi(1, 2), vi(0, 2), r.randint(1, 2)) for _ in range(r.randint(2, 3))]
+        return "disjoint2([" + ",".join(f"r({a},{b},{c},{d})" for a, b, c, d in rs) + "])" + "".join(f", {b} #> 0" for _, b, _, _ in rs if b in vs)
+    if k in ('reiftuples', 'tuples'):
+        n = r.randint(1, 3)
+        rel_ = ",".join(a_L([str(r.randint(-1, 3)) for _ in range(n)]) for _ in range(r.randint(1, 4)))
+        ts = [a_L(L(n, n)) for _ in range(1 if k == 'reiftuples' else r.randint(1, 3))]
+        t = f"tuples_in([{','.join(ts)}], [{rel_}])"
+        return t if k == 'tuples' else r.choice([f"(B #<==> {t})", f"({t}) #\\/ ({x} #= {y})", f"#\\ ({t})"])
+    if k == 'reifin':
+        return r.choice([f"(B #<==> ({x} in {drep6(r)}))", f"({x} in {drep6(r)}) #==> ({y} in {drep6(r)})",
+                         f"#\\ ({x} in {drep6(r)})", f"({x} in {drep6(r)}) #\\ ({y} #> {z})"])
+    if k == 'scalarv':
+        cs = [str(r.randint(-3, 3)) for _ in xs]
+        return f"scalar_product({a_L(cs)}, {a_L(xs)}, {r.choice(RELS)}, {expr6(r, vs, 1)})"
+    if k == 'sume':
+        return f"sum({a_L(xs)}, {r.choice(RELS)}, {expr6(r, vs, 1)})"
+    if k == 'alldist':
+        return f"{r.choice(['all_distinct', 'all_different'])}({a_L(xs)})"
+    if k == 'circuit':
+        return f"circuit({a_L(vs)})"
+    if k == 'lex3':
+        n = r.randint(1, 3)
+        return f"lex_chain([{','.join(a_L([vi(-1, 2) for _ in range(n)]) for _ in range(3))}])"
+    if k == 'chain':
+        return f"xchain({a_L(xs)}, {r.choice(['#<', '#=<', '#>', '#>='])})"
+    if k == 'element':
+        return f"element({x}, {a_L([vi(-2, 4) for _ in range(r.randint(1, 5))])}, {y})"
+    if k == 'zcmp':
+        return f"zcompare(O, {x}, {y})"
+    e = lambda: r.choice([f"({expr6(r, vs, 1)} {r.choice(RELS)} {expr6(r, vs, 1)})", f"({x} in {drep6(r)})", "B"])
+    return r.choice([f"({e()} {r.choice(['#<==>', '#==>', '#<==', '#BSB/', '#/BSB', '#BSB']).replace('BSB', chr(92))} {e()})",
+                     f"(B #<==> {e()})", f"(#\\ {e()})"])
+
+def case6(r, i):
+    """Mix v6: what the others leave out (bit operations, /, ^ with a variable
+    exponent, nvalue, maximum/minimum, gcc with costs, automata with counters,
+    variable durations and sizes, reified tuples_in and in, ...).  For truth.sh:
+    SWI's clpfd does not have all of it."""
+    n = r.randint(2, 5)
+    vs = ["X", "Y", "Z", "W", "V"][:n]
+    mode = r.choice(['label', 'label', 'label', 'resid', 'fcopy', 'opt', 'prop'])
+    doms, parts = [], []
+    for v in vs:
+        lo = r.choice([-2, -1, 0, 0, 1, 1]); hi = lo + r.randint(1, 4)
+        doms.append(f"{v} in {lo} .. {hi}" + (f" \\/ {hi + 2} .. {hi + 3}" if r.random() < 0.15 else ""))
+    for _ in range(r.randint(1, 3)):
+        parts.append(con6(r, vs))
+    for _ in range(r.choice([0, 0, 1, 2])):
+        a, b = r.sample(vs, 2)
+        parts.insert(r.randint(0, len(parts)), r.choice([f"{a} = {b}", f"{a} = {r.randint(-1, 3)}", f"{a} #\\= {r.randint(-1, 3)}",
+                     f"{a} in {drep6(r)}", f"freeze({a}, {b} #\\= {a})", f"dif({a}, {b})"]))
+    if r.random() < 0.7:
+        parts = doms + parts
+    else:
+        parts = parts + doms; r.shuffle(parts)
+    if any('B' in p for p in parts):
+        parts.insert(r.randint(0, len(parts)), "B in 0 .. 1")
+    goal = ", ".join(parts)
+    extra = ["B"] if 'B' in goal else []
+    lab = a_L(vs + extra)
+    if "zcompare(O" in goal:
+        extra = extra + ["O"]
+    if mode == 'opt':
+        opt = "[" + r.choice(['min', 'max']) + f"({obj_expr(r, vs)})" + r.choice(['', ',ff', ',down', ',bisect']) + "]"
+    else:
+        opt = r.choice(['[]', '[ff]', '[ffc]', '[min]', '[max]', '[down]', '[bisect]', '[leftmost,up,step]', '[enum]', '[ff,bisect,down]'])
+    return f"case({i}, {a_L(vs + extra)}, {lab}, {opt}, ({goal}), {mode})."
+
+def case7(r, i):
+    """Mix v7: v6's constraints on large numbers.  Narrow domains (labeled), or
+    wide ones (propagation only): a bound that moves in steps of one never
+    ends.  slow_all (state.pl) runs the cases with a time limit."""
+    n = r.randint(1, 3)
+    vs = ["X", "Y", "Z"][:n]
+    wide = r.random() < 0.5
+    scale = r.choice([10**5, 10**7, 10**9, 2**31, BIG, 2**64, 10**25])
+    doms = []
+    for v in vs:
+        c = r.choice([0, 0, 1, scale, scale, -scale, scale // 3, -(scale // 7)]) + r.randint(-3, 3)
+        w = r.choice([3, 10, 1000, scale, 5 * scale]) if wide else r.randint(0, 4)
+        doms.append(f"{v} in {c} .. {c + w}")
+    def big(e):             # some constants become large
+        return re.sub(r'(?<![A-Za-z0-9_^])(?<!\^ )([2-5])(?![0-9])', lambda m: str(scale + r.randint(-4, 4)) if r.random() < 0.35 else m.group(1), e)
+    def ex(d):
+        if d <= 0 or r.random() < 0.3:
+            return r.choice(vs) if r.random() < 0.75 else str(r.randint(-3, 5))
+        a, b = ex(d - 1), ex(d - 1)
+        return r.choice([f"({a}) + ({b})", f"({a}) - ({b})", f"({a}) * ({b})", f"abs({a})", f"max({a},{b})", f"min({a},{b})",
+                         f"({a}) / ({b})", f"({a}) // ({b})", f"({a}) div ({b})", f"({a}) mod ({b})", f"({a}) rem ({b})",
+                         f"({a}) mod ({b})", f"({a}) rem ({b})", f"({a}) ^ {r.randint(1, 3)}"])
+    parts = []
+    for _ in range(r.randint(1, 3)):
+        c = big(f"{ex(2)} {r.choice(RELS)} {ex(1)}")
+        k = r.random()
+        if k < 0.6: parts.append(c)
+        elif k < 0.8: parts.append(f"(B #<==> ({c}))")
+        else: parts.append(f"(({c}) {r.choice(['#==>', '#<==>'])} ({big(ex(1) + ' ' + r.choice(RELS) + ' ' + ex(1))}))")
+    goal = ", ".join(doms + parts)
+    extra = ["B"] if "B #<==>" in goal else []
+    allv = a_L(vs + extra)
+    return f"case({i}, {allv}, {allv}, {r.choice(['[]', '[ff]', '[down]', '[bisect]'])}, ({goal}), {'prop' if wide else 'label'})."
+
 def main():
     seed, count = int(sys.argv[1]), int(sys.argv[2])
     mix = sys.argv[4] if len(sys.argv) > 4 else 'v1'
     r = random.Random(seed)
     with open(sys.argv[3] if len(sys.argv) > 3 else "cases.pl", "w") as f:
         for i in range(count):
-            f.write({'v2': case2, 'v3': case3, 'v4': case4, 'v5': case5}.get(mix, case)(r, i) + "\n")
+            f.write({'v2': case2, 'v3': case3, 'v4': case4, 'v5': case5, 'v6': case6, 'v7': case7}.get(mix, case)(r, i) + "\n")
 
 main()

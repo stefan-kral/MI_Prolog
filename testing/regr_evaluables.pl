@@ -32,6 +32,10 @@ ev_lsb   :- ok(_ is lsb(8), 3), ok(_ is lsb(1), 0), ok(_ is lsb(12), 2),
             er(_ is lsb(0), domain_error(not_less_than_one, 0)),
             er(_ is lsb(-4), domain_error(not_less_than_one, -4)),
             er(_ is lsb(1.0), type_error(integer, 1.0)).
+ev_msb   :- ok(_ is msb(8), 3), ok(_ is msb(1), 0), ok(_ is msb(15), 3), ok(_ is msb(2^100), 100),
+            er(_ is msb(0), domain_error(not_less_than_one, 0)),
+            er(_ is msb(-4), domain_error(not_less_than_one, -4)),
+            er(_ is msb(1.0), type_error(integer, 1.0)).
 ev_popcount :-
             ok(_ is popcount(7), 3), ok(_ is popcount(0), 0), ok(_ is popcount(255), 8),
             ok(_ is popcount(2^100 - 1), 100), ok(_ is popcount(2^100), 1),
@@ -65,7 +69,7 @@ ev_log_2 :- ok(_ is log(2, 8), 3.0), ok(_ is log(10, 1000), 3.0),
             er(_ is log(2, -8), evaluation_error(undefined)),
             er(_ is log(-2, 8), evaluation_error(undefined)).
 
-ev_all :- ev_e, ev_log2, ev_lsb, ev_popcount, ev_hyp, ev_copysign, ev_log, ev_log_2.
+ev_all :- ev_e, ev_log2, ev_lsb, ev_msb, ev_popcount, ev_hyp, ev_copysign, ev_log, ev_log_2.
 
 :- ev_all.
 :- jit_all, ev_all.

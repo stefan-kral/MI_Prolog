@@ -1888,8 +1888,7 @@ label([], _, Selection, Order, Choice, Optim0, Consistency, Vars) :-
             label(Vars, S, O, C, Consistency)
         ;   reverse(Optim0, Optim),
             exprs_singlevars(Optim, SVs),
-            call_cleanup(optimise(Vars, [S,O,C], SVs),
-                         retractall(extremum(_)))
+            optimise(Vars, [S,O,C], SVs)
         ).
 
 % Introduce new variables for each min/max expression to avoid
@@ -2424,58 +2423,48 @@ fds_sespsize([V|Vs], S0, S) :-
         fds_sespsize(Vs, S2, S).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Optimisation uses destructive assignment to save the computed
-   extremum over backtracking. Failure is used to get rid of copies of
-   attributed variables that are created in intermediate steps.
+   Optimisation: find a solution, then a better one, until there is none.
+   Each is left by an exception that takes the value of the expression with
+   it, so nothing of the search remains.
+   [SK] The original keeps the best value in the clause database.  Then an
+   optimisation within another one (by a goal woken while labeling) removed
+   the value of the outer one, and engines could not optimise at all (no
+   side effects).
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-:- dynamic(extremum/1).
 
 optimise(Vars, Options, Whats) :-
         Whats = [What|WhatsRest],
-        asserta(extremum(mark)),
-        (   catch(store_extremum(Vars, Options, What),
-                  time_limit_exceeded,
-                  false)
-        ;   once(extremum(Val0)),
-            retract_until_mark,
-            integer(Val0),
-            Val0 = Val,
-            arg(1, What, Expr),
-            append(WhatsRest, Options, Options1),
-            (   Expr #= Val,
-                labeling(Options1, Vars)
-            ;   Expr #\= Val,
-                optimise(Vars, Options, Whats)
-            )
+        best_value(Vars, Options, What, Val),
+        arg(1, What, Expr),
+        append(WhatsRest, Options, Options1),
+        (   Expr #= Val,
+            labeling(Options1, Vars)
+        ;   Expr #\= Val,
+            optimise(Vars, Options, Whats)
         ).
 
-retract_until_mark :-
-        (   retract(extremum(E)), E == mark -> true
-        ;   retract_until_mark
-        ).
-
-store_extremum(Vars, Options, What) :-
-        catch((labeling(Options, Vars), throw(w(What))), w(What1), true),
+best_value(Vars, Options, What, Val) :-
         functor(What, Direction, _),
-        maplist(arg(1), [What,What1], [Expr,Expr1]),
-        optimise(Direction, Options, Vars, Expr1, Expr).
+        arg(1, What, Expr),
+        solution_value(true, Vars, Options, Expr, Val0),
+        must_be(ground, Val0),
+        better_value(Direction, Vars, Options, Expr, Val0, Val).
 
-optimise(Direction, Options, Vars, Expr0, Expr) :-
-        must_be(ground, Expr0),
-        update_extremum(Expr0),
-        catch((tighten(Direction, Expr, Expr0),
-               labeling(Options, Vars),
-               throw(v(Expr))), v(Expr1), true),
-        optimise(Direction, Options, Vars, Expr1, Expr).
+better_value(Direction, Vars, Options, Expr, Val0, Val) :-
+        (   solution_value(tighten(Direction,Expr,Val0), Vars, Options, Expr, Val1) ->
+            better_value(Direction, Vars, Options, Expr, Val1, Val)
+        ;   Val = Val0
+        ).
 
-update_extremum(Expr) :-
-        (   once(extremum(Prev)),
-            integer(Prev) ->
-            once(retract(extremum(_)))
-        ;   true
-        ),
-        asserta(extremum(Expr)).
+% Out of time (time_limit_exceeded): as if there was no other solution, so
+% the best one until then is taken.
+solution_value(Goal, Vars, Options, Expr, Val) :-
+        catch((call(Goal), labeling(Options, Vars), throw(solution_value(Expr))),
+              Ball,
+              (   Ball = solution_value(Val0) -> Val0 = Val
+              ;   Ball == time_limit_exceeded -> false
+              ;   throw(Ball)
+              )).
 
 tighten(min, E, V) :- E #< V.
 tighten(max, E, V) :- E #> V.
@@ -2854,9 +2843,9 @@ parse_clpz(E, R,
              m(A^B)            => [p(pexp(A, B, R))],
              % bitwise operations
              m(\A)             => [p(pfunction(\, A, R))],
-             m(msb(A))         => [p(pfunction(msb, A, R))],
-             m(lsb(A))         => [p(pfunction(lsb, A, R))],
-             m(popcount(A))    => [p(pfunction(popcount, A, R))],
+             m(msb(A))         => [g(#A #>= 1), p(pfunction(msb, A, R))],
+             m(lsb(A))         => [g(#A #>= 1), p(pfunction(lsb, A, R))],
+             m(popcount(A))    => [g(#A #>= 0), p(pfunction(popcount, A, R))],
              m(A<<B)           => [p(pfunction(<<, A, B, R))],
              m(A>>B)           => [p(pfunction(>>, A, B, R))],
              m(A/\B)           => [p(pfunction(/\, A, B, R))],
@@ -3266,9 +3255,9 @@ expr_conds(A0>>B0, A>>B) --> expr_conds(A0, A), expr_conds(B0, B).
 expr_conds(A0/\B0, A/\B) --> expr_conds(A0, A), expr_conds(B0, B).
 expr_conds(A0\/B0, A\/B) --> expr_conds(A0, A), expr_conds(B0, B).
 expr_conds(xor(A0,B0), xor(A,B)) --> expr_conds(A0, A), expr_conds(B0, B).
-expr_conds(lsb(A0), lsb(A)) --> expr_conds(A0, A).
-expr_conds(msb(A0), msb(A)) --> expr_conds(A0, A).
-expr_conds(popcount(A0), popcount(A)) --> expr_conds(A0, A).
+expr_conds(lsb(A0), lsb(A)) --> expr_conds(A0, A), [A >= 1].
+expr_conds(msb(A0), msb(A)) --> expr_conds(A0, A), [A >= 1].
+expr_conds(popcount(A0), popcount(A)) --> expr_conds(A0, A), [A >= 0].
 
 clpz_expandable(_ in _).
 clpz_expandable(_ #= _).
@@ -3480,8 +3469,11 @@ integer_kth_root(N, K, R) :-
             )
         ;   (   N < 0 ->
                 odd(K),
-                integer_kroot(N, 0, N, K, R)
-            ;   integer_kroot(0, N, N, K, R)
+                kroot_bound(N, K, B),
+                L is -B,
+                integer_kroot(L, 0, N, K, R)
+            ;   kroot_bound(N, K, B),
+                integer_kroot(0, B, N, K, R)
             )
         ).
 
@@ -3529,8 +3521,20 @@ integer_kth_root_leq(N, K, R) :-
         ),
         (   N < 0 ->
             odd(K),
-            integer_kroot_leq(N, 0, N, K, R)
-        ;   integer_kroot_leq(0, N, N, K, R)
+            kroot_bound(N, K, B),
+            L is -B,
+            integer_kroot_leq(L, 0, N, K, R)
+        ;   kroot_bound(N, K, B),
+            integer_kroot_leq(0, B, N, K, R)
+        ).
+
+% B^K >= abs(N), and B is not much more than needed: the bisections start
+% with it.  (From abs(N) on they computed powers far beyond N, for K = 4096
+% until no memory was left.)
+kroot_bound(N, K, B) :-
+        A is abs(N),
+        (   A =< 1 -> B = A
+        ;   B is min(A, 1 << (msb(A)//K + 1))
         ).
 
 integer_kroot_leq(L, U, N, K, R) :-
@@ -3900,12 +3904,12 @@ parse_reified(E, R, D,
                m(A div B)    => [skeleton(A,B,D,R,pdiv)],
                m(A mod B)    => [skeleton(A,B,D,R,pmod)],
                m(A rem B)    => [skeleton(A,B,D,R,prem)],
-               m(A^B)        => [d(D), p(pexp(A,B,R)), a(A,B,R)],
+               m(A^B)        => [power(A,B,D,R)],
                % bitwise operations
                m(\A)         => [function(D,\,A,R)],
-               m(msb(A))     => [function(D,msb,A,R)],
-               m(lsb(A))     => [function(D,lsb,A,R)],
-               m(popcount(A)) => [function(D,popcount,A,R)],
+               m(msb(A))     => [pfunction(D,msb,1,A,R)],
+               m(lsb(A))     => [pfunction(D,lsb,1,A,R)],
+               m(popcount(A)) => [pfunction(D,popcount,0,A,R)],
                m(A<<B)       => [function(D,<<,A,B,R)],
                m(A>>B)       => [function(D,>>,A,B,R)],
                m(A/\B)       => [function(D,/\,A,B,R)],
@@ -3978,10 +3982,20 @@ reified_goal(function(D,Op,A,B,R), Ds) -->
         reified_goals([d(D),p(pfunction(Op,A,B,R)),a(A,B,R)], Ds).
 reified_goal(function(D,Op,A,R), Ds) -->
         reified_goals([d(D),p(pfunction(Op,A,R)),a(A,R)], Ds).
+% Op(A) is defined only if A >= Min
+reified_goal(pfunction(D,Op,Min,A,R), Ds) -->
+        reified_goals([d(D1),p([A,D2,R], pfunction_from(Op,Min,A,D2,R)),
+                       p(reified_and(D1,[],D2,[],D)),a(D2),a(A,R)], Ds).
 reified_goal(skeleton(A,B,D,R,F), Ds) -->
         { Prop =.. [F,X,Y,Z] },
         reified_goals([d(D1),l(p(P)),g(make_propagator(Prop, P)),
                        p([A,B,D2,R], pskeleton(A,B,D2,[X,Y,Z]-P,R,F)),
+                       p(reified_and(D1,[],D2,[],D)),a(D2),a(A,B,R)], Ds).
+% like skeleton, but A^B is undefined if B < 0, unless A is 1 or -1
+reified_goal(power(A,B,D,R), Ds) -->
+        { Prop = pexp(X,Y,Z) },
+        reified_goals([d(D1),l(p(P)),g(make_propagator(Prop, P)),
+                       p([A,B,D2,R], preified_exp(A,B,D2,[X,Y,Z]-P,R)),
                        p(reified_and(D1,[],D2,[],D)),a(D2),a(A,B,R)], Ds).
 reified_goal(a(V), _)     --> [a(V)].
 reified_goal(a(X,V), _)   --> [a(X,V)].
@@ -6237,6 +6251,96 @@ run_propagator(ptzdiv(X,Y,Z), MState, Q) :-
     ).
 
 
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   Z = X mod Y and Z = X rem Y, Y an integer: the bounds of X move to the
+   next numbers with a residue in the domain ZD of Z, in one step.  [SK] The
+   original removes one number after the other from X unless Y > 0 (rem: and
+   X > 0): endless for large numbers.
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+residue_bounds(X, Op, Y, ZD, Q) :-
+    (  fd_get(X, XD, XPs)
+    -> domain_infimum(XD, Min),
+       domain_supremum(XD, Max),
+       (  integer(Min)
+       -> residue_next(ZD, Op, Y, Min, Next),
+          domain_remove_smaller_than(XD, Next, XD1)
+       ;  XD1 = XD
+       ),
+       (  integer(Max)
+       -> residue_prev(ZD, Op, Y, Max, Prev),
+          domain_remove_greater_than(XD1, Prev, XD2)
+       ;  XD2 = XD1
+       ),
+       fd_put_q(X, XD2, XPs, Q)
+    ;  true
+    ).
+
+% Next: the smallest X >= Min such that X Op Y is in the domain
+residue_next([L-H|ZD], Op, Y, Min, Next) :-
+    (  residue_up(Op, Y, L, H, Min, N1)
+    -> (  N1 =:= Min -> Next = N1
+       ;  residue_next(ZD, Op, Y, Min, N2) -> Next is min(N1, N2)
+       ;  Next = N1
+       )
+    ;  residue_next(ZD, Op, Y, Min, Next)
+    ).
+
+residue_prev([L-H|ZD], Op, Y, Max, Prev) :-
+    (  residue_down(Op, Y, L, H, Max, N1)
+    -> (  N1 =:= Max -> Prev = N1
+       ;  residue_prev(ZD, Op, Y, Max, N2) -> Prev is max(N1, N2)
+       ;  Prev = N1
+       )
+    ;  residue_prev(ZD, Op, Y, Max, Prev)
+    ).
+
+% the same for the residues L..H
+residue_up(mod, Y, L, H, Min, Next) :-
+    (  Y > 0
+    -> modulo_up(Min, Y, L, H, Next)
+    ;  Y1 is -Y, L1 is -H, H1 is -L, Max1 is -Min,
+       modulo_down(Max1, Y1, L1, H1, Prev1),
+       Next is -Prev1
+    ).
+residue_up(rem, Y, L, H, Min, Next) :-
+    A is abs(Y),
+    (  Min < 0,
+       L1 is max(-H, 0), H1 is -L, L1 =< H1,
+       Max1 is -Min,
+       modulo_down(Max1, A, L1, H1, Prev1),
+       Prev1 > 0
+    -> Next is -Prev1
+    ;  Min1 is max(Min, 0),
+       L2 is max(L, 0), L2 =< H,
+       modulo_up(Min1, A, L2, H, Next)
+    ).
+
+residue_down(Op, Y, L, H, Max, Prev) :-         % (-X) rem Y =:= -(X rem Y)
+    (  Op == (mod), Y > 0
+    -> modulo_down(Max, Y, L, H, Prev)
+    ;  Op == (mod)
+    -> Y1 is -Y, L1 is -H, H1 is -L, Min1 is -Max,
+       modulo_up(Min1, Y1, L1, H1, Next1),
+       Prev is -Next1
+    ;  L1 is -H, H1 is -L, Min1 is -Max,
+       residue_up(rem, Y, L1, H1, Min1, Next1),
+       Prev is -Next1
+    ).
+
+% the smallest N >= Min (greatest N =< Max) with N mod M in L..H; 0 =< L =< H < M
+modulo_up(Min, M, L, H, N) :-
+    R is Min mod M,
+    (  R >= L, R =< H -> N = Min
+    ;  N is ((Min - L + M - 1) div M)*M + L
+    ).
+
+modulo_down(Max, M, L, H, N) :-
+    R is Max mod M,
+    (  R >= L, R =< H -> N = Max
+    ;  N is ((Max - L) div M)*M + H
+    ).
+
 %% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% % Z = X mod Y
 
@@ -6260,59 +6364,13 @@ run_propagator(pmod(X,Y,Z), MState, Q) :-
                 ),
                 (  fd_get(Z, ZD, ZPs)
                 -> domains_intersection(ZD, [ZL-ZU], ZD1),
-                   domain_infimum(ZD1, ZMin),
-                   domain_supremum(ZD1, ZMax),
                    fd_put_q(Z, ZD1, ZPs, Q)
-                ;  ZMin = Z, ZMax = Z
+                ;  ZD1 = [Z-Z]
                 ),
-                (  fd_get(X, XD, XPs), domain_infimum(XD, XMin), integer(XMin)
-                -> Z1 is XMin mod Y,
-                   (  between(ZMin, ZMax, Z1)
-                   -> true
-                   ;  Y > 0
-                   -> Next is ((XMin - ZMin + Y - 1) div Y)*Y + ZMin,
-                      domain_remove_smaller_than(XD, Next, XD1),
-                      fd_put_q(X, XD1, XPs, Q)
-                   ;  neq_num_q(X, XMin, Q)
-                   )
-                ;  true
-                ),
-                (   fd_get(X, XD2, XPs2), domain_supremum(XD2, XMax), integer(XMax) ->
-                    Z2 is XMax mod Y,
-                    (   between(ZMin, ZMax, Z2) -> true
-                    ;   Y > 0 ->
-                        Prev is ((XMax - ZMin) div Y)*Y + ZMax,
-                        domain_remove_greater_than(XD2, Prev, XD3),
-                        fd_put_q(X, XD3, XPs2, Q)
-                    ;   neq_num_q(X, XMax, Q)
-                    )
-                ;   true
-                )
-            ;   fd_get(X, XD, XPs),
-                % if possible, propagate at the boundaries
-                (   domain_infimum(XD, Min), integer(Min) ->
-                    (   Min mod Y =:= Z -> true
-                    ;   Y > 0 ->
-                        Next is ((Min - Z + Y - 1) div Y)*Y + Z,
-                        domain_remove_smaller_than(XD, Next, XD1),
-                        fd_put_q(X, XD1, XPs, Q)
-                    ;   neq_num_q(X, Min, Q)
-                    )
-                ;   true
-                ),
-                (   fd_get(X, XD2, XPs2) ->
-                    (   domain_supremum(XD2, Max), integer(Max) ->
-                        (   Max mod Y =:= Z -> true
-                        ;   Y > 0 ->
-                            Prev is ((Max - Z) div Y)*Y + Z,
-                            domain_remove_greater_than(XD2, Prev, XD3),
-                            fd_put_q(X, XD3, XPs2, Q)
-                        ;   neq_num_q(X, Max, Q)
-                        )
-                    ;   true
-                    )
-                ;   true
-                )
+                residue_bounds(X, mod, Y, ZD1, Q)
+            ;   % if possible, propagate at the boundaries
+                abs(Z) < abs(Y),
+                residue_bounds(X, mod, Y, [Z-Z], Q)
             )
         ;   X == Y -> kill(MState), Z = 0
         ;   fd_get(Y, YD, _),
@@ -6373,45 +6431,10 @@ run_propagator(prem(X,Y,Z), MState, Q) :-
              fd_put_q(Z, ZD1, ZPs, Q)
           ;  ZD1 = [Z-Z]
           ),
-          (  fd_get(X, XD, _), domain_infimum(XD, Min), integer(Min)
-          -> Z1 is Min rem Y,
-             ( domain_contains(ZD1, Z1) -> true ; neq_num_q(X, Min, Q) )
-          ;  true
-          ),
-          (  fd_get(X, XD1, _), domain_supremum(XD1, Max), integer(Max)
-          -> Z2 is Max rem Y,
-             ( domain_contains(ZD1, Z2) -> true ; neq_num_q(X, Max, Q) )
-          ;  true
-          )
-       ;  fd_get(X, XD1, XPs1),
-          % if possible, propagate at the boundaries
-          (  domain_infimum(XD1, Min), integer(Min)
-          -> (  Min rem Y =:= Z
-             -> true
-             ;  Y > 0, Min > 0
-             -> Next is ((Min - Z + Y - 1) div Y)*Y + Z,
-                domain_remove_smaller_than(XD1, Next, XD2),
-                fd_put_q(X, XD2, XPs1, Q)
-             ;  % TODO: bigger steps in other cases as well
-                neq_num_q(X, Min, Q)
-             )
-          ;  true
-          ),
-          (  fd_get(X, XD3, XPs3)
-          -> (  domain_supremum(XD3, Max), integer(Max)
-             -> (  Max rem Y =:= Z
-                -> true
-                ;  Y > 0, Max > 0
-                -> Prev is ((Max - Z) div Y)*Y + Z,
-                   domain_remove_greater_than(XD3, Prev, XD4),
-                   fd_put_q(X, XD4, XPs3, Q)
-                ;  % TODO: bigger steps in other cases as well
-                   neq_num_q(X, Max, Q)
-                )
-             ;  true
-             )
-          ;  true
-          )
+          residue_bounds(X, rem, Y, ZD1, Q)
+       ;  % if possible, propagate at the boundaries
+          abs(Z) < abs(Y),
+          residue_bounds(X, rem, Y, [Z-Z], Q)
        )
     ;  X == Y -> kill(MState), Z = 0
     ;  fd_get(Z, ZD, ZPs)
@@ -6719,6 +6742,33 @@ run_propagator(pskeleton(X,Y,D,Skel,Z,_), MState, Q) :-
     ;  true
     ).
 
+% D is 1 iff X^Y is defined, i.e., Y >= 0 or X is 1 or -1, and then Z is X^Y
+run_propagator(preified_exp(X,Y,D,Skel,Z), MState, Q) :-
+    (  D == 1
+    -> kill(MState), skeleton([X,Y,Z], Skel),
+       (  integer(Y), Y >= 0 -> true
+       ;  integer(X), abs(X) =:= 1 -> true
+       ;  integer(Y) -> queue_goal(X in -1\/1, Q)
+       ;  integer(X) -> queue_goal(#Y #>= 0, Q)
+       ;  true                          % pexp fails as soon as both are known
+       )
+    ;  D == 0
+    -> kill(MState), queue_goal((#Y #< 0, #X #\= 1, #X #\= -1), Q)
+    ;  domain_inf_from(Y, 0)
+    -> kill(MState), D = 1, skeleton([X,Y,Z], Skel)
+    ;  integer(X), abs(X) =:= 1
+    -> kill(MState), D = 1, skeleton([X,Y,Z], Skel)
+    ;  integer(Y), Y < 0, (  integer(X) -> true
+                          ;  fd_get(X, XD, _), \+ domain_contains(XD, 1), \+ domain_contains(XD, -1) )
+    -> kill(MState), D = 0
+    ;  true
+    ).
+
+domain_inf_from(Y, Min) :-
+    (  integer(Y) -> Y >= Min
+    ;  fd_get(Y, _, YL, _, _), YL cis_geq Min
+    ).
+
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Propagators for arithmetic functions that only propagate
    functionally. These are currently the bitwise operations.
@@ -6737,6 +6787,26 @@ run_propagator(pfunction(Op,A,R), MState, _Q) :-
        Expr =.. [Op,A],
        R is Expr
     ;  true
+    ).
+% reified: D is 1 iff Op(A) is defined, i.e., A >= Min, and then R is Op(A)
+run_propagator(pfunction_from(Op,Min,A,D,R), MState, Q) :-
+    (  integer(A)
+    -> kill(MState),
+       (  A >= Min
+       -> D = 1,
+          Expr =.. [Op,A],
+          R is Expr
+       ;  D = 0
+       )
+    ;  D == 0
+    -> kill(MState),
+       queue_goal(#A #< Min, Q)
+    ;  fd_get(A, _, AL, AU, _),
+       (  AL cis_geq Min -> D = 1
+       ;  AU cis_geq Min -> ( D == 1 -> queue_goal(#A #>= Min, Q) ; true )
+       ;  kill(MState),
+          D = 0
+       )
     ).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -7598,6 +7668,7 @@ each_edge([VP|VPs], V) -->
     each_edge(VPs, V).
 
 state(S0,S1,[S0|Xs],[S1|Xs]).   % state//2
+state(S,    [S |Xs],[S |Xs]).   % state//1
 
 % v_in_stack(V) :- var(V), get_atts(V,in_stack(true)).
 
@@ -7652,7 +7723,6 @@ propagate_nvalue(N, Vars0) :-
         include(integer, Vars, Ints),
         length(Ints, Distinct),
         vars_num_infinite(Vars, NumInfinite),
-        N #>= Distinct,
         % [SK] the maximum matching: nvalue_matching/2 (library(xclpz));
         % the former one on attributed auxiliary variables while the flag
         % nvalue_prolog/0 holds
@@ -7665,6 +7735,8 @@ propagate_nvalue(N, Vars0) :-
                 MaxFurther)
         ;   nvalue_matching(Vars, MaxFurther)
         ),
+        % only now: this may bind variables of Vars, also N may be one
+        N #>= Distinct,
         N #=< NumInfinite + Distinct + MaxFurther.
 
 :- dynamic(nvalue_prolog/0).
@@ -8016,7 +8088,9 @@ global_cardinality(Xs, Pairs, Options) :-
         % propagators
         propagator_init_trigger(Xs, pgcc_check(Xs, Pairs1)),
         propagator_init_trigger(Nums, pgcc_check_single(Xs, Pairs1)),
-        (   member(OD, Options), OD == consistency(value) -> true
+        (   member(OD, Options), OD == consistency(value) ->
+            % the propagators above project to no goal, pgcc does
+            propagator_init_trigger(Xs, presidual(global_cardinality(Xs,Pairs,[OD])))
         ;   propagator_init_trigger(Nums, pgcc_single(Xs, Pairs1)),
             propagator_init_trigger(Xs, pgcc(Xs, Pairs, Pairs1))
         ),
@@ -8932,6 +9006,9 @@ automaton(Sigs, Ns, As) :- automaton(_, _, Sigs, Ns, As, [], [], _).
 
 template_var_path(V, Var, []) :- var(V), !, V == Var.
 template_var_path(T, Var, [N|Ns]) :-
+        nonvar(T),
+        functor(T, _, A),
+        between(1, A, N),       % arg/3 does not enumerate
         arg(N, T, Arg),
         template_var_path(Arg, Var, Ns).
 
@@ -9140,6 +9217,14 @@ chain(Relation, X, Prev, X) :- call(Relation, #Prev, #X).
    Reflection predicates
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+% as fd_get/3, but X does not become a finite domain variable
+fd_peek(X, Dom, Ps) :-
+        var(X),
+        (   fd_var(X) -> fd_get(X, Dom, Ps)
+        ;   default_domain(Dom),
+            Ps = fd_props([],[],[])
+        ).
+
 %% fd_var(+Var)
 %
 %  True iff Var is a CLP(Z) variable.
@@ -9151,7 +9236,7 @@ chain(Relation, X, Prev, X) :- call(Relation, #Prev, #X).
 %  Inf is the infimum of the current domain of Var.
 
 fd_inf(X, Inf) :-
-        (   fd_get(X, XD, _) ->
+        (   fd_peek(X, XD, _) ->
             domain_infimum(XD, Inf0),
             bound_portray(Inf0, Inf)
         ;   must_be(integer, X),
@@ -9163,7 +9248,7 @@ fd_inf(X, Inf) :-
 %  Sup is the supremum of the current domain of Var.
 
 fd_sup(X, Sup) :-
-        (   fd_get(X, XD, _) ->
+        (   fd_peek(X, XD, _) ->
             domain_supremum(XD, Sup0),
             bound_portray(Sup0, Sup)
         ;   must_be(integer, X),
@@ -9176,7 +9261,7 @@ fd_sup(X, Sup) :-
 %  atom *sup* if the domain is unbounded.
 
 fd_size(X, S) :-
-        (   fd_get(X, XD, _) ->
+        (   fd_peek(X, XD, _) ->
             domain_num_elements(XD, S0),
             bound_portray(S0, S)
         ;   must_be(integer, X),
@@ -9188,7 +9273,7 @@ fd_size(X, S) :-
 %  Degree is the number of constraints that are attached to Var (0..n)
 
 fd_degree(Var, Degree) :-
-    (  fd_get(Var, _, Ps),
+    (  fd_peek(Var, _, Ps),
        Ps = fd_props(Gs,Bs,Os)
     -> append([Gs,Bs,Os], GBOs),
        length(GBOs, Degree)
@@ -9227,7 +9312,7 @@ fd_degree(Var, Degree) :-
 %  ==
 
 fd_dom(X, Drep) :-
-        (   fd_get(X, XD, _) ->
+        (   fd_peek(X, XD, _) ->
             domain_to_drep(XD, Drep)
         ;   must_be(integer, X),
             Drep = X..X
@@ -9581,6 +9666,8 @@ attribute_goal_(pskeleton(X,Y,D,_,Z,F)) -->
         { Prop =.. [F,X,Y,Z],
           phrase(attribute_goal_(Prop), Goals), list_goal(Goals, Goal) },
         [#D #= 1 #==> Goal, #Y #\= 0 #==> #D #= 1].
+attribute_goal_(preified_exp(X,Y,D,_,Z)) -->
+        [#D #= 1 #==> #X ^ #Y #= #Z, (#Y #>= 0 #\/ #X #= 1 #\/ #X #= -1) #<==> #D].
 attribute_goal_(reified_neq(DX,X,DY,Y,_,B)) -->
         conjunction(DX, DY, #X #\= #Y, B).
 attribute_goal_(reified_eq(DX,X,DY,Y,_,B))  -->
@@ -9590,7 +9677,8 @@ attribute_goal_(reified_geq(DX,X,DY,Y,_,B)) -->
 attribute_goal_(reified_and(X,_,Y,_,B))     --> [#X #/\ #Y #<==> #B].
 attribute_goal_(reified_or(X, _, Y, _, B))  --> [#X #\/ #Y #<==> #B].
 attribute_goal_(reified_not(X, Y))          --> [#\ #X #<==> #Y].
-attribute_goal_(preified_slash(X, Y, _, R)) --> [#X/ #Y #= R].
+attribute_goal_(preified_slash(X, Y, D, R)) -->         % D: Y divides X
+        [#D #= 1 #==> #X/ #Y #= #R, #X mod #Y #= 0 #<==> #D].
 attribute_goal_(pimpl(X, Y, _))             --> [#X #==> #Y].
 attribute_goal_(pfunction(Op, A, B, R)) -->
         { Expr =.. [Op,#A,#B] },
@@ -9598,6 +9686,9 @@ attribute_goal_(pfunction(Op, A, B, R)) -->
 attribute_goal_(pfunction(Op, A, R)) -->
         { Expr =.. [Op,#A] },
         [#R #= Expr].
+attribute_goal_(pfunction_from(Op, Min, A, D, R)) -->
+        { Expr =.. [Op,#A] },
+        [#D #= 1 #==> #R #= Expr, #A #>= Min #<==> #D].
 
 conjunction(A, B, G, D) -->
         (   { A == 1, B == 1 } -> [G #<==> #D]

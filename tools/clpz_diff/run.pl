@@ -39,7 +39,7 @@ result(prop, All, _, _, G, R) :-
     ).
 
 doms([], []).
-doms([V|Vs], [D|Ds]) :- ( integer(V) -> D = V ; fd_dom(V, D) ), doms(Vs, Ds).
+doms([V|Vs], [D|Ds]) :- ( atomic(V) -> D = V ; fd_dom(V, D) ), doms(Vs, Ds).
 
 err_result(error(F, _), error(F1)) :- !, norm_err(F, F1).
 err_result(E, ball(E)).

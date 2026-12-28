@@ -7599,6 +7599,11 @@ end = struct
     then Z.of_int (Z.trailing_zeros x)
     else plThrow__error__domain_error__not_less_than_one ~me value;;
 
+  let z_msb value x ~me =
+    if   Z.sign x > 0
+    then Z.of_int (Z.numbits x - 1)
+    else plThrow__error__domain_error__not_less_than_one ~me value;;
+
   let z_popcount value x ~me =
     if   Z.sign x >= 0
     then Z.of_int (Z.popcount x)
@@ -7810,6 +7815,7 @@ end = struct
     | "log"                   -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
     | "log2"                  -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
     | "lsb"                   -> (fun ~me x -> plArithFun_integer ~me (z_lsb      x (get_Z ~me x)))
+    | "msb"                   -> (fun ~me x -> plArithFun_integer ~me (z_msb      x (get_Z ~me x)))
     | "popcount"              -> (fun ~me x -> plArithFun_integer ~me (z_popcount x (get_Z ~me x)))
     | "round"                 -> (fun ~me x -> F_I(Float.round))
     | "sign"                  -> (fun ~me x -> X_X(z_sign,f_sign))
@@ -7888,7 +7894,8 @@ end = struct
                     "float_fractional_part"; "truncate";
                     "float_integer_part"; "sin"; "tan";
                     "log"; "sign"; "sqrt";
-                    "cosh"; "log2"; "lsb"; "popcount"; "sinh"; "tanh" ];;
+                    "cosh"; "log2"; "lsb"; "msb"; "popcount";
+                    "sinh"; "tanh" ];;
   let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min";
                     "//"; "div"; "gcd"; "lcm"; "mod"; "rem"; "*";
                     "<<"; ">>"; "/\\"; "\\/"; "^"; "copysign"; "log" ];;
