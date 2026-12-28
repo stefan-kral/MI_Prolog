@@ -9251,8 +9251,33 @@ let aux__subsumes_term ~generic ~specific =
   specific |> pl_term_variables_rev |> List.iter ~f:mark_as_invalid;
   plSubsumesTerm ~tbl ~generic ~specific
 
-SemidetPred_2(subsumes_term,generic,specific)
-  aux__subsumes_term ~generic ~specific;;
+(* Goals waiting on variables of General (dif/2, freeze/2, constraints) have a
+   say, too, as in the definition of 8.2.4.1 (and in SWI, Scryer, Trealla):
+     \+ \+ ( term_variables(Specific, Vs1), unify_with_occurs_check(General, Specific),
+             term_variables(Vs1, Vs2), Vs1 == Vs2 ).
+   This way only if there are attributed variables and the terms alone match. *)
+NondetPred_2(subsumes_term,generic,specific)
+  if not (aux__subsumes_term ~generic ~specific) then alt |> plFail
+  else if alt.eng.e_attvar_first = max_int
+          || not (List.exists (pl_term_variables generic)
+                    ~f:(function `AV _ -> true | `V _ -> false))
+  then alt |> cc
+  else begin
+      let vars = pl_term_variables specific in
+      let rec unchanged seen = function                           (* still variables, and different ones *)
+        | []      -> true
+        | v :: vs -> match pl_deref (v:>plTerm) with
+                     | #is_var as v -> let id = get_var_id v in
+                                       not (List.mem id ~set:seen) && unchanged (id :: seen) vs
+                     | _            -> false in
+      let alt1 = alt |> plPushAlt cc in
+      alt1
+      |> plPushAlt (first_solution alt plFail)                    (* \+ holds: subsumes_term/2 fails *)
+      |> plUnify_generic generic specific ~occ_chk:OC_Fail
+           (flush_wakeups (fun alt2 ->
+                if unchanged [] vars then alt2 |> first_solution alt1 plFail      (* undo all, then cc *)
+                else plFail alt2))
+    end;;
 
 
 (*  TYPE TESTING  =============================================  8.3  *)

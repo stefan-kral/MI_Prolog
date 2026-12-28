@@ -40,6 +40,32 @@ conds :- findall(L, (member(K, [1,2,3,4,5,6,7,8]), runs(K, L)), Ls),
     Ls == [[a], [a], [a,b], [a], [a], [a], [a], [a]].
 :- conds.
 :- findall(K, (member(K, [1,2,3,4,5,6,7,8]), dif(X, a), c(K, X)), L), L == [1,2,3,4,5,6,7,8].
+
+% --- subsumes_term/2: waiting goals have a say as well ------------------------------
+su(1, X, Y) :- subsumes_term(X, Y).
+su(2, X, Y) :- ( subsumes_term(X, Y) -> true ; fail ).
+su(3, X, Y) :- \+ \+ subsumes_term(X, Y).
+su(4, X, Y) :- G = subsumes_term(X, Y), call(G).
+all_su(X, Y)  :- \+ ( member(K, [1,2,3,4]), \+ su(K, X, Y) ).
+none_su(X, Y) :- \+ ( member(K, [1,2,3,4]), su(K, X, Y) ).
+sus :-
+    \+ \+ ( dif(X1, a), none_su(X1, a), all_su(X1, b), all_su(X1, _), all_su(X1, X1), var(X1), X1 = c ),
+    \+ \+ ( dif(X2, Y2), none_su(f(X2,Y2), f(1,1)), all_su(f(X2,Y2), f(1,2)), none_su(X2, Y2) ),
+    \+ \+ ( freeze(X3, X3 == b), none_su(f(X3), f(a)), all_su(f(X3), f(b)) ),
+    % Specific must stay as it is
+    \+ \+ ( freeze(X4, Z4=1), none_su(X4, f(Z4)), all_su(X4, f(_)), var(Z4) ),
+    \+ \+ ( freeze(X5, Z5=W5), none_su(X5, f(Z5,W5)), Z5 \== W5 ),
+    % the first solution of the goals, once; variables of Specific wake nothing
+    \+ \+ ( freeze(X6, (l(1) ; l(2))), su(2, X6, a), logged(L6), L6 == [1] ),
+    \+ \+ ( freeze(X7, (l(1), fail ; l(2))), findall(x, su(1, X7, a), L7), L7 == [x], logged(M7), M7 == [1,2] ),
+    \+ \+ ( freeze(X8, l(1)), all_su(_, X8), logged(L8), L8 == [] ),
+    \+ \+ ( freeze(X9, call_cleanup((true ; true), l(cleanup))), su(1, X9, a), logged(L9), L9 == [cleanup] ).
+plain :- all_su(f(_), f(_)), all_su(g(A,A), g(b,b)), none_su(g(B,B), g(b,c)), none_su(f(C), f(f(C))), none_su(a, _), all_su(D, D),
+    none_su(f(E,F), f(F,E)).
+:- sus, plain.
+
+% the same compiled
 :- jit_all.
 :- conds.
 :- findall(K, (member(K, [1,2,3,4,5,6,7,8]), dif(X, a), c(K, X)), L), L == [1,2,3,4,5,6,7,8].
+:- sus, plain.

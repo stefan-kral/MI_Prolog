@@ -266,7 +266,7 @@ SEMIDET(callable,1)
 
 SEMIDET(current_char_conversion,2)
 
-SEMIDET(subsumes_term,2)
+NONDET(subsumes_term,2)
 
 SEMIDET_AS(Term_LT,"@<",2)
 SEMIDET_AS(Term_LEQ,"@=<",2)
