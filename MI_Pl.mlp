@@ -738,6 +738,10 @@ let alarm_ticks_max      = 5
    timer (sigalrm) make the handler raise it. *)
 let signal_due : exn option ref = ref None
 let signal_ticks                = ref 0
+(* while the loader brings its tables up to date an interruption waits (at
+   most hold_ticks_max intervals), see without_interrupts *)
+let interrupt_hold = ref false
+let hold_ticks_max = 100
 exception Failure
 exception CutTo of int * pl_cont * pl_alt
 
@@ -3633,6 +3637,7 @@ let alarm_take () =
 (* what the running goal of the main engine has to be interrupted with, if
    anything; true once per signal *)
 let interrupt_take () : exn option =
+  if !interrupt_hold && (if !signal_due <> None then !signal_ticks else !alarm_ticks) < hold_ticks_max then None else
   match !signal_due with
   | Some _ as e -> signal_due := None; set__itimer_REAL__noerr 0.0; e
   | None        -> if alarm_take () then Some OutOfTime else None
@@ -3644,6 +3649,18 @@ let is_interrupt = function
                                                    | `Compound2("unix_signal",_,_) -> true
                                                    | _ -> false)
   | _ -> false
+
+(* those that end the loading of a file (memory running out in a directive
+   does not) *)
+let is_stop = function
+  | Out_of_memory -> false
+  | e             -> is_interrupt e
+let raise_if_stop e = if is_stop e then raise e
+
+let without_interrupts f =
+  let old = !interrupt_hold in
+  interrupt_hold := true;
+  Fun.protect ~finally:(fun () -> interrupt_hold := old) f
 
 let interrupt_check (eng:pl_engine) =
   if eng == main_engine then match interrupt_take () with
@@ -7476,6 +7493,25 @@ end = struct
     let ctx0 = { source_module = into; cut_parent = alt0; depth = 0; fresh = 0 } in
     !plRef__compile_1 (`Atom path) ctx0 (fun _ -> ()) alt0
 
+  (* a prepackaged library's Prolog part, if any: <rts>/library/<name>_extra.pl,
+     consulted INTO the library's module m (no module declaration of its own)
+     -- e.g. goal_expansion/5 rules for the library's callers *)
+  let extras_missing : string list ref = ref []     (* loading was interrupted *)
+  let load_extra name m =
+    let extra = Printf.sprintf "%s/library/%s_extra.pl" mi_path_to_rts name in
+    if Sys.file_exists extra then begin
+      if TST_MI_FLAG(trace_lib_loading) then
+        Printf.printf "consulting %s into library %s\n" extra name;
+      extras_missing := name :: !extras_missing;
+      (* do_compile puts a file without module declaration into the
+         typein module: make that the library's for this file *)
+      let old_typein = !plFlag__typein_module in
+      plFlag__typein_module := name;
+      Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein)
+        (fun () -> consult_into ~into:m extra);
+      extras_missing := List.filter !extras_missing ~f:(fun n -> n <> name)
+    end
+
   let ensure_loaded ~me ~into spec =
     let key = pl_writeq_to_string spec in
     if List.mem key ~set:!already_loaded_modules_and_files
@@ -7487,7 +7523,9 @@ end = struct
               when (match Modules.find name with
                     | Some m -> m.source <> Mentioned    (* only referenced: load it *)
                     | None -> false) ->
-            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
+            let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
+            if List.mem name ~set:!extras_missing then load_extra name m;
+            m
          (* a prepackaged (compiled-in) library: run its registration. *)
          | Some("library", `Atom name)
               when List.exists ~f:(fun (pkg,_) -> pkg = name) !prepackaged_libraries ->
@@ -7495,20 +7533,7 @@ end = struct
               Printf.printf "registering prepackaged library %s\n" name;
             (List.assoc name !prepackaged_libraries) ();
             let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
-            (* its Prolog part, if any: <rts>/library/<name>_extra.pl, consulted
-               INTO the library's module (no module declaration of its own) --
-               e.g. goal_expansion/5 rules for the library's callers *)
-            let extra = Printf.sprintf "%s/library/%s_extra.pl" mi_path_to_rts name in
-            if Sys.file_exists extra then begin
-              if TST_MI_FLAG(trace_lib_loading) then
-                Printf.printf "consulting %s into library %s\n" extra name;
-              (* do_compile puts a file without module declaration into the
-                 typein module: make that the library's for this file *)
-              let old_typein = !plFlag__typein_module in
-              plFlag__typein_module := name;
-              Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein)
-                (fun () -> consult_into ~into:m extra)
-            end;
+            load_extra name m;
             m
 (*       | Some("library", `Atom name)   (* a compiled .cmxs plugin -- disabled *)
             when (let get_lib_name n =
@@ -14772,8 +14797,10 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
           (try (match pl_run_goal goal ctx alt with
                 | `Success1 | `SuccessN -> ()
                 | `Failure  -> printf "! goal FAILED: %s\n" s
-                | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
-           with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn));
+                | `EXN exn  -> raise_if_stop (PlEXN exn);
+                               printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
+           with | e when is_stop e -> raise e
+                | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn));
           loop ()
        | unknown -> printf "! ignoring unknown `%s`\n" (pl_writeq_to_string unknown); loop ()) in
     loop ();;
@@ -15343,12 +15370,24 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
   let module_decl_allowed = ref true in
 
-  let pending = ref [] in
-  let add_to_pending f = pending := f :: !pending in
+  let pending = ref [] in                     (* to be done at the end of the file; init: a goal of the user *)
+  let add_to_pending ?(init = false) f = pending := (init,f) :: !pending in
+  let run_pending l =
+    let loaders_part = List.iter ~f:(fun (init,f) -> if not init then without_interrupts f) in
+    let rec go = function
+      | []            -> ()
+      | (true,f) :: l -> (try f () with e when is_stop e -> loaders_part l; raise e);
+                         go l
+      | x        :: l -> loaders_part [x]; go l in
+    go l in
 
   let last_defined_predicate = ref "" in
 
   let maybe_recompile = PlTermHashtbl.create 11 in
+
+  (* the module this file declares, and its predicates before *)
+  let own_module : (pl_module * (string * int) list) option ref = ref None in
+  let complete = ref false in                 (* all of the file is loaded, but maybe initialization goals *)
 
   let c_taken = ref [] in
 
@@ -15424,7 +15463,44 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                       @ !expanded;
           next_term () in
 
+  let finish_predicates () =
+    (* JIT auto mode: (re)attach call counters once this file's
+       predicates are complete (after this recompile) *)
+    (Fun.protect ~finally:(fun () -> Jit.after_consult ()) @@ fun () ->
+    maybe_recompile
+    |> PlTermHashtbl.iter (fun what () ->
+           match what with
+           | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
+              let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
+              let (f,a) = (functor_of_atom f, Z.to_int a) in
+              (match ModulePreds.find_opt m.preds (f,a) with
+               | None -> ()      (* abolished by a directive of this file *)
+               | Some(fr_nondet,_,_,General(props,i)) ->
+                  pd_clauses (get_option ~me:"do_compile (3)" i.pi_interpreted)
+                  |> List.iter ~f:(fun clause ->
+                         if clause.pc_missing <> []
+                         then begin let (closure,missing) = clause.pc_recompile () in
+                                    clause.pc_closure <- closure;
+                                    clause.pc_missing <- missing;
+                              end
+                       );
+
+                  if props.pp_bits land (pl_pp__static lor pl_pp__dynamic) = 0
+                  then begin
+                      (* Printf.printf "  neither static nor dynamic  => setting to static !!\n"; *)
+                      props.pp_bits <- props.pp_bits lor pl_pp__static;
+
+                      match i.pi_interpreted with
+                      | Some pd -> finish_static ~me f a fr_nondet pd
+                      | None    -> Printf.printf "    found no clauses!!!\n"
+                    end;
+                  props.pp_bits <- props.pp_bits lor pl_pp__exported
+
+               | _ -> failwith "maybe_recompile: idk")
+           | _ -> failwith "maybe_recompile: idk2")) in
+
   let rec loop () =
+    interrupt_check alt.eng;
     let (term, result, start_line_number, end_line_number) = next_term () in
     (match term with
      | `Atom "end_of_file" ->
@@ -15434,42 +15510,9 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
          | [] -> ()
          | _::_ -> printf "! unbalanced conditionals!\n");
 
-        (* JIT auto mode: (re)attach call counters once this file's
-           predicates are complete (after this recompile) *)
-        (Fun.protect ~finally:(fun () -> Jit.after_consult ()) @@ fun () ->
-        maybe_recompile
-        |> PlTermHashtbl.iter (fun what () ->
-               match what with
-               | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
-                  let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
-                  let (f,a) = (functor_of_atom f, Z.to_int a) in
-                  (match ModulePreds.find_opt m.preds (f,a) with
-                   | None -> ()      (* abolished by a directive of this file *)
-                   | Some(fr_nondet,_,_,General(props,i)) ->
-                      pd_clauses (get_option ~me:"do_compile (3)" i.pi_interpreted)
-                      |> List.iter ~f:(fun clause ->
-                             if clause.pc_missing <> []
-                             then begin let (closure,missing) = clause.pc_recompile () in
-                                        clause.pc_closure <- closure;
-                                        clause.pc_missing <- missing;
-                                  end
-                           );
-
-                      if props.pp_bits land (pl_pp__static lor pl_pp__dynamic) = 0
-                      then begin
-                          (* Printf.printf "  neither static nor dynamic  => setting to static !!\n"; *)
-                          props.pp_bits <- props.pp_bits lor pl_pp__static;
-
-                          match i.pi_interpreted with
-                          | Some pd -> finish_static ~me f a fr_nondet pd
-                          | None    -> Printf.printf "    found no clauses!!!\n"
-                        end;
-                      props.pp_bits <- props.pp_bits lor pl_pp__exported
-
-                   | _ -> failwith "maybe_recompile: idk")
-               | _ -> failwith "maybe_recompile: idk2"));
-
-        !pending |> List.rev |> List.iter ~f:(fun f -> f ())
+        without_interrupts finish_predicates;
+        complete := true;
+        !pending |> List.rev |> run_pending
 
      | `Compound1(":-",`Compound1("if",cond)) ->
         let nu = (match !c_taken with
@@ -15479,7 +15522,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                       | `Success1
                         | `SuccessN -> `Taken
                       | `Failure    -> `NotTaken
-                      | `EXN exn    -> printf "! if cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
+                      | `EXN exn    -> raise_if_stop (PlEXN exn); printf "! if cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
         c_taken := nu :: !c_taken;
         loop ()
 
@@ -15491,7 +15534,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                      (match pl_run_goal cond !ctx alt with
                       | `Success1 | `SuccessN -> `Taken
                       | `Failure -> `NotTaken
-                      | `EXN exn -> printf "! elif cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
+                      | `EXN exn -> raise_if_stop (PlEXN exn); printf "! elif cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
         c_taken := nu :: (List.tl !c_taken);
         loop ()
 
@@ -15520,6 +15563,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                                    end;
 
                     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
+                    | Some _ when is_reload -> ()           (* loading was interrupted: the number stays *)
                     | Some _ -> Printf.printf "! warning: duplicate declaration of attribute %s:%s/%d\n" m f a
                     | None   -> let n = Hashtbl.length all_attribute_indices in
                                 Hashtbl.replace all_attribute_indices (m,f,a) n;
@@ -15556,13 +15600,15 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         loop ()
 
      | `Compound1(":-",`Compound1("initialization",goal)) ->
-        add_to_pending (fun () ->
+        add_to_pending ~init:true (fun () ->
             let s = pl_writeq_to_string goal in
             (try (match pl_run_goal goal !ctx alt with
                   | `Success1 | `SuccessN -> ()
                   | `Failure  -> printf "! initialization  goal FAILED: %s\n" s
-                  | `EXN exn  -> printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
-             with | PlEXN exn -> printf "! initialization  bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
+                  | `EXN exn  -> raise_if_stop (PlEXN exn);
+                                 printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
+             with | e when is_stop e -> raise e
+                  | PlEXN exn -> printf "! initialization  bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
                   | x  -> Printf.printf "! initialization  camlEXN('%s')\n\n" (Printexc.to_string x)));
         loop ()
 
@@ -15638,7 +15684,10 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             | None -> false) then
           failwith (Printf.sprintf "module '%s' is already defined! skipping the rest..." module_name_string)
         else begin
-            ignore (Modules.add_library ~source:(File(file_name,0.0)) module_name_string);
+            let before = match Modules.find module_name_string with
+              | None   -> []
+              | Some m -> PredIndHashtbl.fold (fun f_a _ l -> f_a :: l) m.preds.r_w [] in
+            own_module := Some (Modules.add_library ~source:(File(file_name,0.0)) module_name_string, before);
 
             let m = get_option ~me:"do_compile (5)" (Modules.find module_name_string) in
             m.export_set <- `Some (PredIndHashtbl.of_seq (List.to_seq (List.map ~f:(fun pi -> (pi,())) pred_inds)));
@@ -15663,8 +15712,10 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         (try (match pl_run_goal goal !ctx alt with
               | `Success1 | `SuccessN -> ()
               | `Failure  -> printf "! goal FAILED: %s\n" s
-              | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
-         with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
+              | `EXN exn  -> raise_if_stop (PlEXN exn);
+                             printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
+         with | e when is_stop e -> raise e
+              | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
               | x -> Printf.printf "! camlEXN('%s')\n\n" (Printexc.to_string x));
 
         loop ()
@@ -15797,7 +15848,9 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
      same term errors twice in a row. *)
   and safe_loop () =
     try loop ()
-    with e ->
+    with
+    | e when is_stop e -> raise e            (* Ctrl-C, time_out/3: loading ends *)
+    | e ->
       let msg = (match e with
                  | PlEXN exn ->
                     (* a syntax_error's internal context (toplevel/0) is noise here
@@ -15822,12 +15875,39 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
        | None   -> ()
        | Some _ -> safe_loop ()) in
 
-  (* Always restore the typein module, even if loading escaped abnormally. *)
-  Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein_module)
-    (fun () -> safe_loop ());
+  (* Loading has been interrupted.  A file without module declaration: what
+     has been read stays, loading it again replaces it (is_reload).  A module:
+     it would count as loaded, but with parts missing -- so its predicates go
+     and it is as if only mentioned: the next use_module/1 loads it. *)
+  let interrupted () =
+    Printf.printf "! loading %s interrupted, line %d\n%!" file_name !err_line;
+    match !own_module with
+    | None -> finish_predicates ()
+    | Some (m,before) ->
+       let old = PredIndHashtbl.create 11 in
+       List.iter before ~f:(fun f_a -> PredIndHashtbl.replace old f_a ());
+       PredIndHashtbl.fold (fun f_a _ l -> f_a :: l) m.preds.r_w []
+       |> List.iter ~f:(fun ((f,a) as f_a) ->
+              if not (PredIndHashtbl.mem old f_a) then begin
+                  !jit_invalidate_hook m.name f a;
+                  PredIndHashtbl.remove m.preds.r_w f_a end);
+       m.source     <- Mentioned;
+       m.export_set <- `All;
+       let others l = List.filter l ~f:(fun n -> n <> m.name) in
+       already_loaded_modules_and_files := others !already_loaded_modules_and_files;
+       if List.mem m.name ~set:!all_module_names_with_attributes then begin
+           all_module_names_with_attributes := others !all_module_names_with_attributes;
+           all_modules_with_attributes := List.filter !all_modules_with_attributes ~f:(fun (m',_) -> m' != m);
+           reset_verify_chains () end in
 
-  if file_name <> "user" && not is_reload then
-    do_compile__loaded_files := file_name :: !do_compile__loaded_files;
+  (* Always restore the typein module, even if loading escaped abnormally. *)
+  Fun.protect
+    ~finally:(fun () ->
+      plFlag__typein_module := old_typein_module;
+      if file_name <> "user" && not is_reload then
+        do_compile__loaded_files := file_name :: !do_compile__loaded_files)
+    (fun () -> try safe_loop ()
+               with e when is_stop e && not !complete -> without_interrupts interrupted; raise e);
   alt |> cc;;
 
 
@@ -16376,8 +16456,10 @@ let main () =
          let cp  = make_alt000 () in
          let ctx = { source_module = pl_module__user; cut_parent = cp; depth = 0; fresh = 0 } in
          !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) cp
-       with e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
-                   (Printexc.to_string e));
+       with | e when is_stop e -> (try Sys.remove tmp with _ -> ());   (* Ctrl-C while starting *)
+                                  exit 130
+            | e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
+                     (Printexc.to_string e));
       (try Sys.remove tmp with _ -> ()))
     bootstrap_prolog_units;
   plFlag__trace_lib_imports := saved_trace_lib_imports;

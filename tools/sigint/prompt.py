@@ -18,6 +18,18 @@ answer()
 send('\x03'); show('prompt', answer())
 send('foo(X'); time.sleep(.2); send('\x03'); show('half a line', answer())
 send('foo(X,\n'); time.sleep(.2); send('\x03'); show('2nd line', answer())
+# loading a file: Ctrl-C ends all of it, also a file that loads another one, and [user]
+import tempfile
+d = tempfile.mkdtemp()
+open(d + '/a.pl', 'w').write('la(1).\n:- repeat, fail.\n:- write(further), nl.\nla(2).\n')
+open(d + '/b.pl', 'w').write("lb(1).\n:- consult('%s/a').\n:- write(further), nl.\nlb(2).\n" % d)
+open(d + '/c.pl', 'w').write(''.join('lc(%d,X) :- X = f(Y), Y = %d.\n' % (i, i) for i in range(200000)))
+for name, g, more in [('load', "consult('%s/b')" % d, ''), ('load long', "consult('%s/c')" % d, ''),
+                      ('[user]', '[user]', 'lu(1).\nlu(2)'), ('after load', 'findall(A,(la(A);lb(A);lu(A)),L)', None)]:
+    send(g + '.\n'); time.sleep(0.4)
+    if more: send(more); time.sleep(0.2)
+    if more is not None: send('\x03')
+    show(name, answer())
 send('use_module(library(engines)), use_module(library(between)), use_module(library(system),[sleep/1]), use_module(library(timeout)).\n'); answer()
 L = '(repeat,fail)'
 for name, g in [('loop', L), ('sleep', 'sleep(3)'), ('read', 'read(X)'), ('built-in', '(repeat, numlist(1,3000000,L), L = [])'),
