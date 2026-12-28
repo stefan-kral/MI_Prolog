@@ -6521,6 +6521,15 @@ let pl_run_goal goal ctx alt = (* => exn *)
               | e       -> raise e in
   x;;
 
+(* of a directive: its bindings are undone at the end (after an exception they
+   stay: the exception's term may refer to them).  Without that the trail kept
+   the terms of all directives of a file until the loading was over. *)
+let pl_run_directive goal ctx alt =
+  let alt = alt |> plPushAlt (fun _ -> ()) in
+  match pl_run_goal goal ctx alt with
+  | `EXN _ as r -> r
+  | r           -> plFail0 alt; r
+
 (***)
 
 let gen_n_freshVars = let rec loop n i xs = if n land 1023 = 0 then break_point ();
@@ -13223,11 +13232,13 @@ let fn__current_output_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
 (*  set_input/1, set_output/1  _____________________  8.11.3, 8.11.4  *)
 DetPred_1(set_input ,s_or_a)
   MARK_DID_IO;
-  plCurrentInput := pl_get_InChannel  ~alias:Maybe ~me s_or_a;;
+  let (_,channel,info) = pl_get_InChannel ~alias:Maybe ~me s_or_a in      (* s_or_a may be a bound variable, or an alias *)
+  plCurrentInput := (info.stream_term, channel, info);;
 
 DetPred_1(set_output,s_or_a)
   MARK_DID_IO;
-  plCurrentOutput := pl_get_OutChannel ~alias:Maybe ~me s_or_a;;
+  let (_,channel,info) = pl_get_OutChannel ~alias:Maybe ~me s_or_a in      (* s_or_a may be a bound variable, or an alias *)
+  plCurrentOutput := (info.stream_term, channel, info);;
 
 let map_i_o_channel ~i ~o = function
   | ReadBin(_,t) | ReadTxt(_,t) -> i t
@@ -15239,7 +15250,7 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
        | `Atom "end_of_file" -> ()
        | `Compound1(":-",goal) ->
           let s = pl_writeq_to_string goal in
-          (try (match pl_run_goal goal ctx alt with
+          (try (match pl_run_directive goal ctx alt with
                 | `Success1 | `SuccessN -> ()
                 | `Failure  -> printf "! goal FAILED: %s\n" s
                 | `EXN exn  -> raise_if_stop (PlEXN exn);
@@ -16083,7 +16094,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         let nu = (match !c_taken with
                   | (`NotTaken | `TakenB4) :: _ -> `TakenB4
                   | [] | `Taken :: _ ->
-                     (match pl_run_goal cond !ctx alt with
+                     (match pl_run_directive cond !ctx alt with
                       | `Success1
                         | `SuccessN -> `Taken
                       | `Failure    -> `NotTaken
@@ -16096,7 +16107,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         let nu = (match List.hd !c_taken with
                   | (`Taken | `TakenB4) -> `TakenB4
                   | `NotTaken ->
-                     (match pl_run_goal cond !ctx alt with
+                     (match pl_run_directive cond !ctx alt with
                       | `Success1 | `SuccessN -> `Taken
                       | `Failure -> `NotTaken
                       | `EXN exn -> raise_if_stop (PlEXN exn); printf "! elif cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
@@ -16167,7 +16178,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
      | `Compound1(":-",`Compound1("initialization",goal)) ->
         add_to_pending ~init:true (fun () ->
             let s = pl_writeq_to_string goal in
-            (try (match pl_run_goal goal !ctx alt with
+            (try (match pl_run_directive goal !ctx alt with
                   | `Success1 | `SuccessN -> ()
                   | `Failure  -> printf "! initialization  goal FAILED: %s\n" s
                   | `EXN exn  -> raise_if_stop (PlEXN exn);
@@ -16307,7 +16318,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
      | `Compound1(":-",goal) ->
         let s = pl_writeq_to_string goal in
-        (try (match pl_run_goal goal !ctx alt with
+        (try (match pl_run_directive goal !ctx alt with
               | `Success1 | `SuccessN -> ()
               | `Failure  -> printf "! goal FAILED: %s\n" s
               | `EXN exn  -> raise_if_stop (PlEXN exn);
