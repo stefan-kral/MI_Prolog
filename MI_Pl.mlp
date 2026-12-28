@@ -9239,8 +9239,10 @@ NondetPred_2(unify_with_occurs_check,x,y)
   alt |> plUnify_generic x y ~occ_chk:OC_Fail cc;;
 
 (*  (\=)/2 – not Prolog unifiable  __________________________  8.2.3  *)
+(* as \+ X = Y: the goals waiting on variables of X, Y (dif/2, freeze/2,
+   constraints) have a say, too: dif(X,a), X \= a *)
 PlainNondetPred_2(Not_Unifiable,"\\=",x,y)
-  alt |> plPushAlt cc |> plUnify x y (fun _ -> plFail alt)
+  alt |> plPushAlt cc |> plUnify x y (first_solution alt plFail)
 
 (*  subsumes_term/2  _______________________________  [Cor.2]  8.2.4  *)
 let aux__subsumes_term ~generic ~specific =
