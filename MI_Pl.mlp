@@ -7434,6 +7434,15 @@ let source_file name =
   |> Option.map (fun xt -> name ^ xt)
 let canonical_file f = try Unix.realpath f with Unix.Unix_error _ -> f
 
+(* what the last load of a file has defined: for each predicate its clause
+   store and, if it is dynamic, the entries of the file's clauses *)
+type pred_key = string * string * int                 (* module, name, arity *)
+type defined_pred = { dp_pd              : pl_interp_pred;
+                      mutable dp_entries : pd_entry list }                 (* last first *)
+let file_preds : (string, (pred_key, defined_pred) Hashtbl.t) Hashtbl.t = Hashtbl.create 16   (* canonical_file *)
+(* the file that has defined a predicate last *)
+let pred_file : (pred_key, string) Hashtbl.t = Hashtbl.create 64
+
 (* the files with a module declaration, and their modules *)
 type module_file = { mf_file          : string;            (* canonical_file *)
                      mf_module        : string;
@@ -8308,6 +8317,35 @@ let pd_kill pd e =
       pd.pd_dead  <- 0
     end
   end
+
+(* the entry added last by assertz *)
+let pd_last pd = let q = pd.pd_all in if q.sq_nbk = 0 then None else Some q.sq_bk.(q.sq_nbk - 1)
+
+(* (those of the entries es, in order, that are alive, the others alive after
+   the first of them) *)
+let pd_split pd es =
+  let es = ref (List.filter es ~f:(fun e -> e.de_died = max_int)) and mine = ref [] and after = ref [] in
+  pd_seq_iter pd.pd_all ~f:(fun e ->
+      if e.de_died = max_int then
+        match !es with
+        | e' :: rest when e' == e -> mine := e :: !mine; es := rest
+        | _ -> if !mine <> [] then after := e :: !after);
+  (List.rev !mine, List.rev !after)
+
+(* the entries es (in order) come last from now on *)
+let pd_move_to_end pd es =
+  let es = List.filter es ~f:(fun e -> e.de_died = max_int) in
+  let rest = ref es and q = pd_seq_create () in
+  pd_seq_iter pd.pd_all ~f:(fun e ->
+      if e.de_died = max_int then
+        match !rest with
+        | e' :: l when e' == e -> rest := l
+        | _ -> pd_seq_push q Z_to_A e);
+  if !rest = [] && es <> [] then begin
+      List.iter es ~f:(pd_seq_push q Z_to_A);
+      incr pd_generation;
+      pd.pd_all  <- q;
+      pd.pd_dead <- 0 end
 
 (* the entries that a call with these arguments needs to look at (k: the key
    of the first one), and the key still to check on them (KVar: none) *)
@@ -12577,25 +12615,28 @@ NondetPred_1(retract,x) SIDE_EFFECT(database)
   | Some _ | None -> alt |> plFail;;
 
 (*  abolish/1  ______________________________________________  8.9.4  *)
+let remove_predicate (sm:pl_module) ((f,a) as f_a) (r,p) =
+  !jit_invalidate_hook sm.name f a;
+  PredIndHashtbl.remove sm.preds.r_w f_a;
+  (* clauses prepared earlier (and jitted code) hold the ref r, not the
+     table's entry: from now on r looks the predicate up at each call --
+     unknown, or the one a later assertz/1 or consult/1 creates -- so they
+     see what call/N sees.  Not for an imported predicate: its ref belongs
+     to the module that defines it. *)
+  match p with
+  | General({ pp_imported_from = Some m; _ },_) when m <> sm.name -> ()
+  | _ -> r := (fun args ctx cc alt ->
+                match ModulePreds.find_opt sm.preds f_a with
+                | Some(r',_,_,_) when r' != r -> alt |> !r' args ctx cc
+                | _ -> alt |> pl__UnknownPredicate ~me:(plPredicateIndicator_of_string f a) f a ctx cc)
+
 DetPred_1(abolish,pred_ind) SIDE_EFFECT(database)
   let  sm           = ctx.source_module in
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
   let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
   match ModulePreds.find_opt sm.preds f_a with
   | Some(r,_,_,p) when not (pl_predicate_is_static p) ->
-     !jit_invalidate_hook sm.name f a;
-     PredIndHashtbl.remove sm.preds.r_w f_a;
-     (* clauses prepared earlier (and jitted code) hold the ref r, not the
-        table's entry: from now on r looks the predicate up at each call --
-        unknown, or the one a later assertz/1 or consult/1 creates -- so they
-        see what call/N sees.  Not for an imported predicate: its ref belongs
-        to the module that defines it. *)
-     (match p with
-      | General({ pp_imported_from = Some m; _ },_) when m <> sm.name -> ()
-      | _ -> r := (fun args ctx cc alt ->
-                    match ModulePreds.find_opt sm.preds f_a with
-                    | Some(r',_,_,_) when r' != r -> alt |> !r' args ctx cc
-                    | _ -> alt |> pl__UnknownPredicate ~me:(plPredicateIndicator_of_string f a) f a ctx cc))
+     remove_predicate sm f_a (r,p)
   | Some _ ->
      pred_ind
      |> plThrow__error__permission_error__modify__static_procedure ~me
@@ -15545,6 +15586,89 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                | _ -> failwith "maybe_recompile: idk")
            | _ -> failwith "maybe_recompile: idk2")) in
 
+  (* ---- loading a file again: what it has defined the last time goes ----
+     A static predicate is emptied when its first clause is read (renew); of
+     a dynamic one the clauses that came from the file go, the others stay,
+     and the new clauses take the place of the old (as SWI).  At the end of
+     the file the predicates go that are not in it any more. *)
+  let earlier = match Hashtbl.find_opt file_preds canonical with
+    | Some t when is_reload -> t
+    | _ -> Hashtbl.create 1 in
+  let defined : (pred_key, defined_pred) Hashtbl.t = Hashtbl.create 16 in
+  let to_the_end = ref [] in         (* (clause store, entries that were after the file's) *)
+
+  let imported (sm:pl_module) props = match props.pp_imported_from with
+    | Some m -> m <> sm.name && m <> "prolog" && m <> "system"
+    | None   -> false in
+
+  (* The old definition is emptied IN PLACE (same entry, same ref):
+     callers compiled earlier -- other files, or clauses of this file
+     read before this predicate -- hold that ref, so they must see the
+     new clauses.  (Removing the entry and creating a new one left them
+     calling the old code.)  Not an imported predicate: that is the other
+     module's.  Built-ins are left untouched. *)
+  let renew (sm:pl_module) ((f,a) as f_a) =
+    match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,General(props,_)) when imported sm props -> ()
+    | Some(fr_nondet,_,_,General(props,{ pi_interpreted = Some pd; _ }))
+         when props.pp_bits land pl_pp__dynamic = 0 ->
+       !jit_invalidate_hook sm.name f a;
+       props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
+       pd_reset pd;
+       fr_nondet     := pl_dyn_call pd
+    | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
+       (match Hashtbl.find_opt earlier (sm.name,f,a) with
+        | Some d when d.dp_pd == pd ->
+           let (mine,after) = pd_split pd (List.rev d.dp_entries) in
+           if mine <> [] then begin
+               !jit_invalidate_hook sm.name f a;
+               List.iter mine ~f:(pd_kill pd);
+               if after <> [] then to_the_end := (pd,after) :: !to_the_end end
+        | _ -> ())
+    | Some(_,_,_,General(props,_)) when props.pp_bits land pl_pp__dynamic = 0 ->
+       !jit_invalidate_hook sm.name f a;
+       PredIndHashtbl.remove sm.preds.r_w f_a
+    | _ -> () in
+
+  (* the clause just added to a predicate of this file *)
+  let record_clause (sm:pl_module) ((f,a) as f_a) =
+    match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) when canonical <> "" ->
+       let key = (sm.name,f,a) in
+       let d = match Hashtbl.find_opt defined key with
+         | Some d when d.dp_pd == pd -> d
+         | _ -> let d = { dp_pd = pd; dp_entries = [] } in
+                Hashtbl.replace defined key d;
+                Hashtbl.replace pred_file key canonical; d in
+       (match pd_last pd with Some e -> d.dp_entries <- e :: d.dp_entries | None -> ())
+    | _ -> () in
+
+  let record_predicates ~complete =
+    List.iter !to_the_end ~f:(fun (pd,after) -> pd_move_to_end pd after);
+    let info (m,f,a) d = match Modules.find m with
+      | None    -> None
+      | Some sm -> match ModulePreds.find_opt sm.preds (f,a) with
+                   | Some(r,_,_,(General(props,{ pi_interpreted = Some pd; _ }) as p)) when pd == d.dp_pd ->
+                      Some (sm,r,p,props.pp_bits land pl_pp__dynamic <> 0)
+                   | _ -> None in
+    Hashtbl.iter (fun ((_,f,a) as key) d ->
+        if not (Hashtbl.mem defined key) then
+          if not complete then Hashtbl.replace defined key d         (* interrupted: still there *)
+          else match info key d with
+               | Some (sm,_,_,true) -> let (mine,_) = pd_split d.dp_pd (List.rev d.dp_entries) in
+                                       if mine <> [] then !jit_invalidate_hook sm.name f a;
+                                       List.iter mine ~f:(pd_kill d.dp_pd)
+               | Some (sm,r,p,false) when Hashtbl.find_opt pred_file key = Some canonical ->
+                  Hashtbl.remove pred_file key;
+                  pd_reset d.dp_pd;
+                  remove_predicate sm (f,a) (r,p)
+               | _ -> ()) earlier;
+    (* the clauses of static predicates need not be known *)
+    Hashtbl.iter (fun key d -> match info key d with
+                               | Some (_,_,_,true) -> ()
+                               | _ -> d.dp_entries <- []) defined;
+    if canonical <> "" then Hashtbl.replace file_preds canonical defined in
+
   let rec loop () =
     interrupt_check alt.eng;
     let (term, result, start_line_number, end_line_number) = next_term () in
@@ -15556,7 +15680,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
          | [] -> ()
          | _::_ -> printf "! unbalanced conditionals!\n");
 
-        without_interrupts (fun () -> finish_predicates (); own_module_loaded ());
+        without_interrupts (fun () ->
+            finish_predicates (); record_predicates ~complete:true; own_module_loaded ());
         complete := true;
         !pending |> List.rev |> run_pending
 
@@ -15686,6 +15811,17 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         loop ()
 
      | `Compound1(":-",`Compound1("dynamic",x)) ->
+        (* static when the file was loaded the last time *)
+        if is_reload then
+          plCommaList_to_list_si ~me x |> List.iter ~f:(fun x ->
+            let (sm,x)        = ModulePreds.resolve_source ~me ~sm:!ctx.source_module x in
+            let (f,a) as f_a  = pl_get_predicate_indicator ~me x in
+            match ModulePreds.find_opt sm.preds f_a with
+            | Some(_,_,_,General(props,{ pi_interpreted = Some _; _ }))
+                 when props.pp_bits land pl_pp__static <> 0
+                      && not (PlTermHashtbl.mem maybe_recompile (plModPfxPredIndicator_of_string (plAtom sm.name) f a)) ->
+               renew sm f_a
+            | _ -> ());
         pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
         loop ()
 
@@ -15831,29 +15967,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            load) retracts that old definition first, so re-consulting a file
            UPDATES it instead of appending or raising a static_procedure
            permission error. Later clauses this consult (already in
-           maybe_recompile) append as usual. Dynamic predicates and builtins are
-           left untouched -- their runtime clauses must survive a reconsult. *)
-        (* The old definition is emptied IN PLACE (same entry, same ref):
-           callers compiled earlier -- other files, or clauses of this file
-           read before this predicate -- hold that ref, so they must see the
-           new clauses.  (Removing the entry and creating a new one left them
-           calling the old code.) *)
-        (match ModulePreds.find_opt sm.preds (f,a) with
-         | Some(fr_nondet,_,_,General(props,{ pi_interpreted = Some pd; _ }))
-              when is_reload
-                   && props.pp_bits land pl_pp__dynamic = 0
-                   && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
-            !jit_invalidate_hook sm.name f a;
-            props.pp_bits <- props.pp_bits land (lnot pl_pp__static);
-            pd_reset pd;
-            fr_nondet     := pl_dyn_call pd
-         | Some(_,_,_,General(props,_))
-              when is_reload
-                   && props.pp_bits land pl_pp__dynamic = 0
-                   && not (PlTermHashtbl.mem maybe_recompile m_f_a) ->
-            !jit_invalidate_hook sm.name f a;
-            PredIndHashtbl.remove sm.preds.r_w (f,a)
-         | _ -> ());
+           maybe_recompile) append as usual. *)
+        if is_reload && not (PlTermHashtbl.mem maybe_recompile m_f_a) then renew sm (f,a);
 
         (* Assert first, then record for the end-of-consult recompile: if the
            assert fails (e.g. the clause tries to redefine a builtin), the
@@ -15903,6 +16018,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         Fun.protect ~finally:(fun () -> expansion_location := None)
           (fun () -> plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
         PlTermHashtbl.replace maybe_recompile m_f_a ();
+        record_clause sm (f,a);
         if overrides_import then reprepare_callers ~me f a;
 
         loop ()
@@ -15953,10 +16069,10 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   let interrupted () =
     Printf.printf "! loading %s interrupted, line %d\n%!" file_name !err_line;
     match !own_module with
-    | None -> finish_predicates ()
+    | None -> finish_predicates (); record_predicates ~complete:false
     | Some (_,_,Some mf) when !reloading ->
        mf.mf_state <- `Interrupted; mf.mf_after <- [];
-       finish_predicates ()
+       finish_predicates (); record_predicates ~complete:false
     | Some (m,before,mf) ->
        Option.iter (fun mf -> module_files := List.filter !module_files ~f:(fun x -> x != mf)) mf;
        let old = PredIndHashtbl.create 11 in
