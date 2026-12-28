@@ -7425,7 +7425,24 @@ let already_loaded_modules_and_files = ref [];;
    the same file is recognised as a RELOAD (and replaces its predicates' old
    clauses) rather than a first load (where a predicate may legitimately
    pre-exist from a dependency or a builtin registration). *)
-let do_compile__loaded_files = ref [];;
+let do_compile__loaded_files = ref [];;     (* canonical_file of each *)
+
+(* the file that consult/1, use_module/1, ... read for a file name *)
+let source_file name =
+  [ ".pl"; ".pro"; "" ]                     (* extensions used by various prolog systems *)
+  |> List.find_opt ~f:(fun xt -> Sys.file_exists (name ^ xt))
+  |> Option.map (fun xt -> name ^ xt)
+let canonical_file f = try Unix.realpath f with Unix.Unix_error _ -> f
+
+(* the files with a module declaration, and their modules *)
+type module_file = { mf_file          : string;            (* canonical_file *)
+                     mf_module        : string;
+                     mutable mf_state : [`Loading | `Loaded | `Interrupted];
+                     mutable mf_after : (unit -> unit) list }     (* to be done when it is loaded; last first *)
+let module_files : module_file list ref = ref []
+(* the rest of a file is not to be read, because of ... *)
+exception Skip_rest of string
+let module_file_of name = List.find_opt !module_files ~f:(fun mf -> mf.mf_module = name)
 
 let prepackaged_libraries : ((string * (unit -> unit)) list) ref = ref []
 
@@ -7553,15 +7570,27 @@ end = struct
                `into'.  Otherwise the source does not exist. *)
             (* the same file names as consult/1 (do_compile): name.pl,
                name.pro, name *)
-            (match pl_deref spec with
-             | `Atom path when List.exists [".pl"; ".pro"; ""] ~f:(fun xt -> Sys.file_exists (path ^ xt)) ->
-                consult_into ~into path; into
-             | _ -> plThrow__error__existence_error__source_sink ~me (spec :> plTerm))
+            let file = match pl_deref spec with
+              | `Atom path -> Option.map (fun f -> (path,canonical_file f)) (source_file path)
+              | _          -> None in
+            (match file with
+             | None          -> plThrow__error__existence_error__source_sink ~me (spec :> plTerm)
+             | Some (path,f) ->
+                match List.find_opt !module_files ~f:(fun mf -> mf.mf_file = f && mf.mf_state <> `Interrupted) with
+                | Some mf -> get_option ~me:(pl_writeq_to_string me) (Modules.find mf.mf_module)     (* a module: once *)
+                | None    -> consult_into ~into path; into)
+
+  (* two files that use each other: what the exporter defines is imported
+     when all of it has been read *)
+  let when_loaded (exporter:pl_module) f =
+    match module_file_of exporter.name with
+    | Some ({ mf_state = `Loading; _ } as mf) -> mf.mf_after <- f :: mf.mf_after
+    | _ -> f ()
 
   (* importing a module's predicates into ITSELF is always a no-op (they are
      already there) -- e.g. a plain file consulted straight into `into'. *)
   let import_exports ~me ~exporter ~into =
-    if exporter.name <> into then
+    if exporter.name <> into then when_loaded exporter @@ fun () ->
       ModulePreds.exported_indicators exporter
       |> List.filter_map ~f:(fun (f,a) ->
              let pi = plPredicateIndicator_of_string f a in
@@ -7572,6 +7601,8 @@ end = struct
 
   let import_listed ~me ~exporter ~into pred_inds =
     if exporter.name <> into then begin
+      let pred_inds = plCopyTerm (THE_ENGINE) pred_inds in
+      when_loaded exporter @@ fun () ->
       let imported = ref [] in
       pred_inds |> plList_iter ~me ~may_be_partial:false ~f:(fun pi ->
         let (f,a) = pl_get_predicate_indicator ~me pi in
@@ -15340,22 +15371,23 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   let file_name = pl_get_atom ~me file_name in
 
   (* a RELOAD if this file has been loaded before (see do_compile__loaded_files) *)
-  let is_reload = file_name <> "user" && List.mem file_name ~set:!do_compile__loaded_files in
+  let canonical = if file_name = "user" then "" else
+                    match source_file file_name with
+                    | Some f -> canonical_file f
+                    | None   -> plThrow__error__existence_error__source_sink ~me (plAtom file_name) in
+  let is_reload = file_name <> "user" && List.mem canonical ~set:!do_compile__loaded_files in
 
   let old_typein_module = !plFlag__typein_module in
 
-  (* file extensions used by various prolog systems *)
   let do_load file_name =
     if file_name = "user" then
       let (_,_,info) = !plCurrentInput in
       let src = match info.stream with ReadTxt(src,_) -> src | _ -> failwith "do_compile" in
       (src, fun () -> if info.eof_action = ResetOnEOF then aux__Reset_InStream info)
     else
-      let file_name =
-        let extensions = [ ".pl"; ".pro"; "" ] in
-        match List.find_opt ~f:(fun xt -> Sys.file_exists (file_name ^ xt)) extensions with
-        | None    -> plThrow__error__existence_error__source_sink ~me (plAtom file_name)
-        | Some xt -> file_name ^ xt in
+      let file_name = match source_file file_name with
+        | None   -> plThrow__error__existence_error__source_sink ~me (plAtom file_name)
+        | Some f -> f in
 
       let in_channel = aux__sys_open ~me ~mode:`Read (plAtom file_name) file_name
                          (fun () -> open_in file_name) in
@@ -15385,8 +15417,22 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
   let maybe_recompile = PlTermHashtbl.create 11 in
 
-  (* the module this file declares, and its predicates before *)
-  let own_module : (pl_module * (string * int) list) option ref = ref None in
+  (* the module this file declares, its predicates before, its entry in module_files *)
+  let own_module : (pl_module * (string * int) list * module_file option) option ref = ref None in
+  let own_module_loaded () =
+    match !own_module with
+    | Some (_,_,Some ({ mf_state = `Loading; _ } as mf)) ->
+       mf.mf_state <- `Loaded;
+       let after = List.rev mf.mf_after in
+       mf.mf_after <- [];
+       List.iter after ~f:(fun f -> f ())
+    | _ -> () in
+  let reloading = ref false in                (* own_module had been loaded before *)
+  let forget_attributes (m:pl_module) =
+    if List.mem m.name ~set:!all_module_names_with_attributes then begin
+        all_module_names_with_attributes := List.filter !all_module_names_with_attributes ~f:(fun n -> n <> m.name);
+        all_modules_with_attributes := List.filter !all_modules_with_attributes ~f:(fun (m',_) -> m' != m);
+        reset_verify_chains () end in
   let complete = ref false in                 (* all of the file is loaded, but maybe initialization goals *)
 
   let c_taken = ref [] in
@@ -15510,7 +15556,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
          | [] -> ()
          | _::_ -> printf "! unbalanced conditionals!\n");
 
-        without_interrupts finish_predicates;
+        without_interrupts (fun () -> finish_predicates (); own_module_loaded ());
         complete := true;
         !pending |> List.rev |> run_pending
 
@@ -15563,7 +15609,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                                    end;
 
                     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
-                    | Some _ when is_reload -> ()           (* loading was interrupted: the number stays *)
+                    | Some _ when is_reload -> ()           (* the number stays *)
                     | Some _ -> Printf.printf "! warning: duplicate declaration of attribute %s:%s/%d\n" m f a
                     | None   -> let n = Hashtbl.length all_attribute_indices in
                                 Hashtbl.replace all_attribute_indices (m,f,a) n;
@@ -15679,17 +15725,38 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             | `EXN e   -> raise (PlEXN e));
         let pred_inds = List.map ~f:(pl_get_predicate_indicator ~me) export_list in
 
-        if (match Modules.find module_name_string with
-            | Some m -> m.source <> Mentioned           (* only referenced: take it over *)
-            | None -> false) then
-          failwith (Printf.sprintf "module '%s' is already defined! skipping the rest..." module_name_string)
+        let defined = match Modules.find module_name_string with
+          | Some m -> m.source <> Mentioned             (* only referenced: take it over *)
+          | None   -> false in
+        let mf = if file_name = "user" then None else module_file_of module_name_string in
+        let reload = match mf with                      (* this file again: it replaces what it has defined *)
+          | Some mf -> defined && mf.mf_file = canonical && mf.mf_state <> `Loading
+          | None    -> false in
+        if defined && not reload then begin
+          if file_name = "user" then failwith (sprintf "module '%s' is already defined!" module_name_string);
+          raise (Skip_rest (sprintf "module '%s' is already %s! skipping the rest..." module_name_string
+                              (match mf with
+                               | Some mf when mf.mf_file = canonical -> "being loaded"
+                               | Some mf -> "defined by " ^ mf.mf_file
+                               | None    -> "defined")))
+          end
         else begin
+            let mf = if file_name = "user" then None else
+                       match mf with
+                       | Some mf when mf.mf_file = canonical -> mf.mf_state <- `Loading; Some mf
+                       | _ -> let mf = { mf_file = canonical; mf_module = module_name_string;
+                                         mf_state = `Loading; mf_after = [] } in
+                              module_files := mf :: List.filter !module_files ~f:(fun mf -> mf.mf_module <> module_name_string);
+                              Some mf in
             let before = match Modules.find module_name_string with
               | None   -> []
               | Some m -> PredIndHashtbl.fold (fun f_a _ l -> f_a :: l) m.preds.r_w [] in
-            own_module := Some (Modules.add_library ~source:(File(file_name,0.0)) module_name_string, before);
+            let m = if reload then get_option ~me:"do_compile (7)" (Modules.find module_name_string)
+                    else Modules.add_library ~source:(File(file_name,0.0)) module_name_string in
+            own_module := Some (m, before, mf);
+            reloading := reload;
+            if reload then forget_attributes m;         (* they are declared again *)
 
-            let m = get_option ~me:"do_compile (5)" (Modules.find module_name_string) in
             m.export_set <- `Some (PredIndHashtbl.of_seq (List.to_seq (List.map ~f:(fun pi -> (pi,())) pred_inds)));
 
             add_to_pending (fun () ->
@@ -15702,7 +15769,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             plFlag__typein_module := module_name_string;
             ctx :=  { !ctx with fresh = 0; source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
 
-            already_loaded_modules_and_files := module_name_string :: !already_loaded_modules_and_files;
+            if not (List.mem module_name_string ~set:!already_loaded_modules_and_files) then
+              already_loaded_modules_and_files := module_name_string :: !already_loaded_modules_and_files;
 
             loop ()
           end
@@ -15850,6 +15918,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
     try loop ()
     with
     | e when is_stop e -> raise e            (* Ctrl-C, time_out/3: loading ends *)
+    | Skip_rest msg -> printf "! load error in %s, line %d: %s\n%!" file_name !err_line msg
     | e ->
       let msg = (match e with
                  | PlEXN exn ->
@@ -15878,12 +15947,18 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   (* Loading has been interrupted.  A file without module declaration: what
      has been read stays, loading it again replaces it (is_reload).  A module:
      it would count as loaded, but with parts missing -- so its predicates go
-     and it is as if only mentioned: the next use_module/1 loads it. *)
+     and it is as if only mentioned: the next use_module/1 loads it.  A module
+     that is being loaded again: as a file without module declaration, but the
+     next use_module/1 loads it. *)
   let interrupted () =
     Printf.printf "! loading %s interrupted, line %d\n%!" file_name !err_line;
     match !own_module with
     | None -> finish_predicates ()
-    | Some (m,before) ->
+    | Some (_,_,Some mf) when !reloading ->
+       mf.mf_state <- `Interrupted; mf.mf_after <- [];
+       finish_predicates ()
+    | Some (m,before,mf) ->
+       Option.iter (fun mf -> module_files := List.filter !module_files ~f:(fun x -> x != mf)) mf;
        let old = PredIndHashtbl.create 11 in
        List.iter before ~f:(fun f_a -> PredIndHashtbl.replace old f_a ());
        PredIndHashtbl.fold (fun f_a _ l -> f_a :: l) m.preds.r_w []
@@ -15895,19 +15970,17 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
        m.export_set <- `All;
        let others l = List.filter l ~f:(fun n -> n <> m.name) in
        already_loaded_modules_and_files := others !already_loaded_modules_and_files;
-       if List.mem m.name ~set:!all_module_names_with_attributes then begin
-           all_module_names_with_attributes := others !all_module_names_with_attributes;
-           all_modules_with_attributes := List.filter !all_modules_with_attributes ~f:(fun (m',_) -> m' != m);
-           reset_verify_chains () end in
+       forget_attributes m in
 
   (* Always restore the typein module, even if loading escaped abnormally. *)
   Fun.protect
     ~finally:(fun () ->
       plFlag__typein_module := old_typein_module;
       if file_name <> "user" && not is_reload then
-        do_compile__loaded_files := file_name :: !do_compile__loaded_files)
+        do_compile__loaded_files := canonical :: !do_compile__loaded_files)
     (fun () -> try safe_loop ()
                with e when is_stop e && not !complete -> without_interrupts interrupted; raise e);
+  own_module_loaded ();                       (* if an error kept it from the end of the file *)
   alt |> cc;;
 
 
@@ -16113,7 +16186,7 @@ let rec main_loop () =
             puts_now (if !reply_line = "" then " " else "\n");
 
             while !reply_line = "" do
-              (*              set__itimer_PROF__noerr 0.0; *)
+              set__itimer_PROF__noerr 0.0;      (* nothing over the input, also if engines are running *)
               if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in; (* input blue *)
 
               (*
@@ -16177,6 +16250,7 @@ let rec main_loop () =
          plResetGlobalState ();
 
          if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_reset; (* bold prompt, clears any prior colour *)
+         set__itimer_PROF__noerr 0.0;          (* nothing over the input, also if engines are running *)
          puts_now prompt;
          if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in;  (* user input in blue *)
 
@@ -16490,7 +16564,8 @@ let main () =
           | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn); fail_exit ())
        with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn);
                            fail_exit ()))
-    !mi_args__goals;
+    (List.map !mi_args__files ~f:(fun f -> pl_writeq_to_string (pl_compound1 "ensure_loaded" (plAtom f)))
+     @ !mi_args__goals);
 
   (match !mi_env__miplrc with
    | "" -> mi_maybe_show_info (fun () -> print_remark "  found no .miplrc file")

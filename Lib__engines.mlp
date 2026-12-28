@@ -609,7 +609,26 @@ module Lib__engines : sig
        plThrow__error__resource_error ~me (`Atom "engines"));
     ae_term ae
 
-  (* the caller: the next item, waiting for it (a terminal one stays) *)
+  (* stop the engine and forget it; wait at most `patience' seconds until it
+     has stopped (one long step of a built-in may take longer) *)
+  let ae_destroy ?(patience = infinity) ae =
+    with_lock ae (fun () -> ae.ae_destroy <- true; Condition.broadcast ae.ae_cond);
+    let t0 = Unix.gettimeofday () in
+    let finished () = ae.ae_dom = None || with_lock ae (fun () -> ae.ae_finished) in
+    stop_engine ae.ae_eng;
+    while not (finished ()) && Unix.gettimeofday () -. t0 < patience do
+      stop_engine ae.ae_eng;                           (* again each round: see stop_engine *)
+      (match interrupt_take () with None -> () | Some e -> raise e);
+      Unix.sleepf 0.0002
+    done;
+    if finished () then (match ae.ae_dom with Some d -> (try Domain.join d with _ -> ()) | None -> ());
+    ae.ae_dom <- None;
+    Hashtbl.remove ae_registry ae.ae_id
+
+  (* the caller: the next item, waiting for it (a terminal one stays).
+     time_out/3 ends only the waiting: the engine goes on, the answer can be
+     asked for again.  Ctrl-C is meant for the engine's goal, too: as in SWI
+     the engine is gone then. *)
   let ae_next ae =
     with_lock ae (fun () ->
       ae.ae_requested <- ae.ae_requested + 1;
@@ -621,7 +640,9 @@ module Lib__engines : sig
     while with_lock ae (fun () -> Queue.is_empty ae.ae_answers) do
       (match interrupt_take () with
        | None   -> ()
-       | Some e -> with_lock ae (fun () -> ae.ae_requested <- ae.ae_requested - 1);
+       | Some OutOfTime -> with_lock ae (fun () -> ae.ae_requested <- ae.ae_requested - 1);
+                           raise OutOfTime
+       | Some e -> ae_destroy ~patience:0.05 ae;
                    raise e);
       Unix.sleepf (Float.max 0.00005 (Float.min 0.005 (0.1 *. (Unix.gettimeofday () -. t0))))
     done;
@@ -629,13 +650,6 @@ module Lib__engines : sig
       match Queue.peek ae.ae_answers with
       | AE_answer _ as a -> ignore (Queue.pop ae.ae_answers); a
       | terminal -> ae.ae_requested <- ae.ae_requested - 1; terminal)
-
-  let ae_destroy ae =
-    with_lock ae (fun () -> ae.ae_destroy <- true; Condition.broadcast ae.ae_cond);
-    stop_engine ae.ae_eng;
-    (match ae.ae_dom with Some d -> (try Domain.join d with _ -> ()) | None -> ());
-    ae.ae_dom <- None;
-    Hashtbl.remove ae_registry ae.ae_id
 
   SemidetPred_3(engine_create,tmpl,goal,e)
     pl_unify e (ae_create ~me ctx alt tmpl goal (`Nil ())) ctx alt;;
