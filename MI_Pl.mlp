@@ -14913,6 +14913,26 @@ let rec clause_chain (cs : chain_item list) : plNondetPred_N = match cs with
        | 1 -> c args ctx cc alt
        | _ -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
 
+(* the clauses for each key: those with this key and those with a variable, in
+   their order.  One pass over the clauses, not one for each key: a file of
+   20000 facts took seconds to load *)
+let clauses_by_key (key : plTerm -> 'k option) (clauses : (plTerm * chain_item) list) : ('k * plNondetPred_N) list =
+  let tbl = Hashtbl.create 16 in
+  let (_,vars) =
+    List.fold_left (List.rev clauses) ~init:(0,[]) ~f:(fun (i,vars) (x,item) ->
+        let x = pl_deref x in
+        if pl_is_var x then (i - 1, (i,item) :: vars)
+        else begin (match key x with
+                    | None   -> ()
+                    | Some k -> let l = (match Hashtbl.find_opt tbl k with Some l -> l | None -> []) in
+                                Hashtbl.replace tbl k ((i,item) :: l));
+                   (i - 1, vars) end) in
+  Hashtbl.fold (fun k l acc -> (k,l) :: acc) tbl []
+  |> List.sort ~cmp:(fun (k,_) (k2,_) -> compare k k2)
+  |> List.map ~f:(fun (k,l) ->
+         let l = if vars = [] then l else List.merge l vars ~cmp:(fun (i,_) (j,_) -> Int.compare i j) in
+         (k, clause_chain (List.map l ~f:snd)))
+
 (* key -> its clauses; a key that is not there: dflt.  A few keys are compared
    one by one: cheaper than hashing *)
 let int_buckets (kvs : (int * plNondetPred_N) list) (dflt : plNondetPred_N) : int -> plNondetPred_N =
@@ -14975,26 +14995,13 @@ let add_argument_indexing ~me f a fr_nondet pd =
   let call_selection ?(name = "") test =
     clause_chain (select_clauses test) in
 
-  let call_selectionX has_type matches_f =
+  let call_selectionX has_type key =
     let selection     = select_clauses (fun x -> has_type x || pl_is_var x) in
     let selection_var = select_clauses pl_is_var in
     match selection with
     | []  -> fun _ -> plN__false_0
     | [(c,_)] -> fun _ -> c
-    | cs  -> let uniq_functors = select_clausesX has_type
-                                 |> List.map ~f:(fun (x,_) -> x
-                                                          |> pl_get_callable ~me
-                                                          |> functor_and_arity_of_callable)
-                                 |> List.sort_uniq ~cmp:compare in (* polymorphic comparison *)
-
-             let kvs = uniq_functors |> List.map ~f:(fun (s,_) ->
-                         (s, clauses
-                             |> List.filter_map ~f:(fun (x,c) ->
-                                    let  x = pl_deref x in
-                                    if   pl0_is_var x || matches_f s x then Some c
-                                    else None)
-                             |> clause_chain)) in
-             string_buckets kvs (clause_chain selection_var) in
+    | _   -> string_buckets (clauses_by_key key clauses) (clause_chain selection_var) in
 
   let call_selectionN () =
     let selection     = select_clauses pl_is_CompoundN_var in
@@ -15002,26 +15009,10 @@ let add_argument_indexing ~me f a fr_nondet pd =
     match selection with
     | []  -> fun _ _ -> plN__false_0
     | [(c,_)] -> fun _ _ -> c
-    | cs  -> let uniq_functors =
-               select_clausesX pl_is_CompoundN
-               |> List.map ~f:(fun (x,_) -> match pl_get_callable ~me x with
-                                        | `CompoundN(f,xs) -> (f,Array.length xs)
-                                        | ________________ -> failwith "COMPOUNDN")
-               |> List.sort_uniq ~cmp:compare in (* polymorphic comparison *)
-
-             let max_arity = List.fold_left ~f:(fun m (_,a) -> max m a) ~init:0 uniq_functors in
-
+    | _   -> let kvs = clauses |> clauses_by_key (function `CompoundN(f,xs) -> Some (f,Array.length xs) | _ -> None) in
+             let max_arity = List.fold_left ~f:(fun m ((_,a),_) -> max m a) ~init:0 kvs in
              let dflt = clause_chain selection_var in
-             let kvs_of n = uniq_functors |> List.filter_map ~f:(fun (f,a) ->
-                              if a <> n then None
-                              else Some (f, clauses
-                                            |> List.filter_map ~f:(fun (x,c) ->
-                                                   match pl_deref x with
-                                                   | `CompoundN(g,xs)
-                                                        when f = g && Array.length xs = a -> Some c
-                                                   | #is_var                              -> Some c
-                                                   | ____________________________________ -> None)
-                                            |> clause_chain)) in
+             let kvs_of n = kvs |> List.filter_map ~f:(fun ((f,a),v) -> if a = n then Some (f,v) else None) in
              let finds = Array.init (max_arity+1) ~f:(fun n -> string_buckets (kvs_of n) dflt) in
 
              fun f a -> if a > max_arity then dflt else ARRAY_GET(finds,a) f in
@@ -15035,19 +15026,9 @@ let add_argument_indexing ~me f a fr_nondet pd =
     match selection with
     | []  -> fun _ -> plN__false_0
     | [(c,_)] -> fun _ -> c
-    | cs  -> let keys = clauses
-                        |> List.filter_map ~f:(fun (x,_) -> match pl_deref x with
-                                                        | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
-                                                        | _ -> None)
-                        |> List.sort_uniq ~cmp:compare in
-             let kvs = keys |> List.map ~f:(fun k ->
-                         (k, clauses
-                             |> List.filter_map ~f:(fun (x,c) ->
-                                    match pl_deref x with
-                                    | `Int z when z_fits_int z && unsafe__int_of_z z = k -> Some c
-                                    | #is_var -> Some c
-                                    | _ -> None)
-                             |> clause_chain)) in
+    | cs  -> let kvs = clauses |> clauses_by_key (function
+                                      | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
+                                      | _ -> None) in
              let find = int_buckets kvs (clause_chain selection_var) and all = clause_chain cs in
              fun z -> if z_fits_int z then find (unsafe__int_of_z z) else all in
 
@@ -15057,11 +15038,11 @@ let add_argument_indexing ~me f a fr_nondet pd =
   and sel_CONS      = call_selection pl_is_CONS_var
   and sel_Pair      = call_selection pl_is_pair_var
   and sel_Atom      = call_selectionX pl_is_Atom
-                        (fun f -> function `Atom(s) -> f = s | _ -> false)
+                        (function `Atom(s) -> Some s | _ -> None)
   and sel_Compound1 = call_selectionX pl_is_Compound1
-                        (fun f -> function `Compound1(s,_) -> f = s | _ -> false)
+                        (function `Compound1(s,_) -> Some s | _ -> None)
   and sel_Compound2 = call_selectionX pl_is_Compound2
-                        (fun f -> function `Compound2(s,_,_) -> f = s | _ -> false)
+                        (function `Compound2(s,_,_) -> Some s | _ -> None)
   and sel_CompoundN = call_selectionN () in
 
   (* the clauses for the argument, then (a let: else OCaml makes one
