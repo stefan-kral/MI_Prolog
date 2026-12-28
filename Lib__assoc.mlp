@@ -189,12 +189,16 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     loop assoc;;
 
   (*  get_next_assoc/4, get_prev_assoc/4  ___________________________ *)
+  (* the next key, whatever K_next and V_next are: they are unified last *)
+  let aux__get_neib_assoc_4 ~me ~rev key assoc k_next v_next cc alt =
+    let k = plFreshVar alt.eng in
+    let v = plFreshVar alt.eng in
+    alt |> aux__gen_neib_assoc_4 ~me ~rev key assoc k v
+             (first_solution alt (plUnify k_next k (plUnify v_next v cc)));;
   NondetPred_4(get_next_assoc,key,assoc,k_next,v_next)
-    alt |> aux__gen_neib_assoc_4 ~me ~rev:false key assoc k_next v_next
-                                 (fun _ -> cc alt);;
+    alt |> aux__get_neib_assoc_4 ~me ~rev:false key assoc k_next v_next cc;;
   NondetPred_4(get_prev_assoc,key,assoc,k_next,v_next)
-    alt |> aux__gen_neib_assoc_4 ~me ~rev:true  key assoc k_next v_next
-                                 (fun _ -> cc alt);;
+    alt |> aux__get_neib_assoc_4 ~me ~rev:true  key assoc k_next v_next cc;;
 
   (*  is_assoc/1  ___________________________________________________ *)
   SemidetPred_1(is_assoc,assoc)

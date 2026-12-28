@@ -3568,6 +3568,13 @@ let [@inline always] cut_prune (cp:pl_alt) =
   | [] -> commit_to cp
   | _  -> scc_prune cp
 
+(* the continuation of a goal of which only the first solution counts
+   (memberchk/2, selectchk/3, somechk/N, ...); alt: the choicepoint at its
+   start.  As `Goal, !': the woken goals first -- if they fail, the next
+   solution is tried -- then the choicepoints of the goal are gone. *)
+let first_solution (alt:pl_alt) (cc:pl_alt -> unit) : pl_alt -> unit =
+  fun alt1 -> alt1 |> flush_wakeups (fun _ -> scc_prune alt; cc alt);;
+
 (* an exception, exn, stops here, or the bindings since the choicepoint
    number id are about to be undone: the Cleanups of the frames pending since
    then.  Each runs after the bindings of its Goal, and all later ones, have

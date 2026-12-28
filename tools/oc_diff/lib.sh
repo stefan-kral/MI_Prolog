@@ -1,6 +1,7 @@
 # sh tools/oc_diff/lib.sh FROM TO [COUNT]: random calls of builtins (lib.py) in MI and swipl, occurs_check=true:
 # the number of queries with different solutions; with KEEP=FILE these are appended to FILE.  Queries where one
 # of the two raises an error are counted apart (the errors differ in many harmless ways).
+# ONLY=NAME: only queries with that predicate; COR=1: with dif/2 and freeze/2 on some variables.
 B=${B:-./MI_Pl.opt}; D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; T=${T:-300}
 printf ':- use_module(library(%s)).\n' lists between ordsets assoc pairs terms timeout > $D/mi.pl
 cat >> $D/mi.pl <<'X'

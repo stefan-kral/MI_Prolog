@@ -1,6 +1,7 @@
 # lib.py SEED COUNT: random calls of builtins and library predicates that MI and SWI have in common, with few
 # variables that are there several times (select(X,[a,X,b],[X,b])) and partial lists; run/0 prints one line each
-import random, sys
+# With COR=1 in the environment some variables have goals waiting on them (dif/2, freeze/2).
+import os, random, sys
 r = random.Random(int(sys.argv[1])); N = int(sys.argv[2]); V = ['A','A','B','B','C']
 def at(): return r.choice(['a','a','b','c','0','1','1','2','3','-1','[]','1.0','x1','ab','4611686018427387904'])
 def T(d=1):
@@ -51,11 +52,17 @@ G = [lambda: 'member(%s,%s)' % (T(),L()), lambda: 'member(%s,%s)' % (T(),L()), l
  lambda: '(list_to_assoc([a-%s,b-%s],S),assoc_to_keys(S,%s),assoc_to_values(S,%s))' % (T(),T(),L(),L()), lambda: '(list_to_assoc([a-%s,b-%s],S),max_assoc(S,%s,%s))' % (T(),T(),T(0),T()),
  lambda: 'dif(%s,%s)' % (T(2),T(2)), lambda: 'freeze(%s,%s=%s)' % (r.choice(V),T(),T()), lambda: '%s is %s+%s' % (I(),r.choice('123'),r.choice('123'))]
 one = sys.argv[3:] and sys.argv[3]
+cor = os.environ.get('COR')
+def W():
+    v = r.choice('ABC')
+    return r.choice(['dif(%s,%s)' % (v, at()), 'dif(%s,%s)' % (v, at()), 'dif(%s,%s)' % (v, T()), 'freeze(%s,%s\\==%s)' % (v, v, at()),
+                     'freeze(%s,%s=%s)' % (v, r.choice('ABC'), T(0)), 'freeze(%s,(%s=%s;%s=%s))' % (v, w := r.choice('ABC'), at(), w, at()), 'freeze(%s,atom(%s))' % (v, v)])
 print(':- dynamic(sol/1). :- dynamic(left/1).')
 for k in range(N):
     while True:
         gs = [r.choice(G)() for _ in range(r.choice([1,1,1,2,2,3]))]
         if not one or any(one in g for g in gs): break
+    if cor: gs = [W() for _ in range(r.choice([1,1,2]))] + gs
     print('q(%d,[A,B,C],(%s)).' % (k, ', '.join(gs)))
 print(r'''nvs([],_).
 nvs(['$v'(N)|Vs],N) :- N1 is N+1, nvs(Vs,N1).

@@ -477,7 +477,7 @@ module Lib__lists : sig
   let rec memberchk_from d x cand ctx cc alt =
     match cand with
     | M_end    -> alt |> plFail
-    | M_open t -> alt |> aux__member_2 x t (fun _ -> cc alt)
+    | M_open t -> alt |> aux__member_2 x t (first_solution alt cc)
     | M_cand(_,e,_) | M_cand_ml(_,e,_) ->
        let m = pl_trail_mark alt.eng in
        if   pl_unify x e ctx alt
@@ -486,7 +486,7 @@ module Lib__lists : sig
              | _  -> pl_undo_to alt.eng m;
                      let alt1 = alt |> plPushAlt (fun alt1 -> alt1 |> memberchk_from d x (cand_after d x cand) ctx cc) in
                      if   pl_unify x e ctx alt1
-                     then alt1 |> flush_wakeups (fun _ -> alt |> cc)
+                     then alt1 |> first_solution alt cc
                      else alt1 |> plFail)
        else begin pl_undo_to alt.eng m; alt |> memberchk_from d x (cand_after d x cand) ctx cc end
 
@@ -577,14 +577,18 @@ module Lib__lists : sig
        solution binds a fresh variable of the growing prefix of R to the
        rest of L -- no occurs check needed there (it walked the rest of L
        for every solution: quadratic with occurs_check=error) *)
-    fun e xs xs0 cc alt ->
-      let unify_r = match pl_deref xs0 with
+    fun ?(fresh = false) e xs xs0 cc alt ->
+      let unify_r = if fresh then plUnify_no_occ_chk else match pl_deref xs0 with
         | #is_var as r when pl_varterm_not_occurs_in (r:>plTerm) xs
                             && pl_varterm_not_occurs_in (r:>plTerm) e -> plUnify_no_occ_chk
         | _ -> plUnify in
       alt |> loop_I unify_r (get_unify_for e) xs xs0 cc;;
   NondetPred_3(select   ,e,xs,xs0)   alt |> aux__select_3 e xs xs0 cc;;
-  NondetPred_3(selectchk,e,xs,xs0)   alt |> aux__select_3 e xs xs0 (fun _ -> cc alt);;
+  (* the first element that unifies with E, whatever the rest: that is
+     unified last (steadfast, as SICStus, SWI) *)
+  NondetPred_3(selectchk,e,xs,xs0)
+    let r = plFreshVar alt.eng in
+    alt |> aux__select_3 ~fresh:true e xs r (first_solution alt (plUnify xs0 r cc));;
 
   (*  reverse/2  _____________________________________________________________________________  *)
   let strrev s ~ofs ~len =
@@ -674,7 +678,7 @@ module Lib__lists : sig
                  | #is_var  as v -> let `Cons(hd,tl) as t = plFreshCons alt.eng in
                                    alt |> pl_bind_var_to_varfree v t (loop_I hd tl);;
   NondetPred_2(some   ,goal,es)    alt |> aux__some_2 ~me goal es ctx cc;;
-  NondetPred_2(somechk,goal,es)    alt |> aux__some_2 ~me goal es ctx (fun _ -> cc alt);;
+  NondetPred_2(somechk,goal,es)    alt |> aux__some_2 ~me goal es ctx (first_solution alt cc);;
 
   let aux__some_3 ~me goal xs ys ctx cc alt =
     match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm) with
@@ -694,7 +698,7 @@ module Lib__lists : sig
                  | (`List(e,es), `List(f,fs)) -> alt |> loop_H_H e es f fs  (* go homogeneous *)
                  | (xs,ys) -> alt |> pl_unify_2CONS xs ys loop_I_I;; (* general case *)
   NondetPred_3(some   ,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx cc;;
-  NondetPred_3(somechk,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx (fun _ -> cc alt);;
+  NondetPred_3(somechk,goal,es,fs)    alt |> aux__some_3 ~me goal es fs ctx (first_solution alt cc);;
 
   let aux__some_4 ~me goal xs ys zs ctx cc alt =
     match pl_deref (xs:>plTerm), pl_deref (ys:>plTerm), pl_deref (zs:>plTerm) with
@@ -714,7 +718,7 @@ module Lib__lists : sig
                     | (`List(e,es), `List(f,fs), `List(g,gs)) -> alt |> loop_H_H_H e es f fs g gs (* go homogeneous *)
                     | (xs,ys,zs) -> alt |> pl_unify_3CONS xs ys zs loop_I_I_I;; (* general case *)
   NondetPred_4(some   ,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx cc;;
-  NondetPred_4(somechk,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx (fun _ -> cc alt);;
+  NondetPred_4(somechk,goal,es,fs,gs)    alt |> aux__some_4 ~me goal es fs gs ctx (first_solution alt cc);;
 
   (*  append/3  ______________________________________________________________________________  *)
   let append_fresh_use = fresh_use_ref "lists" "append" 3;;
