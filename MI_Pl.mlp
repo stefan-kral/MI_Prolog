@@ -1683,7 +1683,7 @@ let profiling : int ref StringHashtbl.t = StringHashtbl.create 11;;
 (* Gen__make_fresh_environment_2 *)
 (* (h,0): z, not plTerm_NULL -- a literal of constants only would be copied by
    a C call, 45 instructions *)
-let make_fresh_environment ~n_head_vars ~n_body_vars =
+let rec make_fresh_environment ~n_head_vars ~n_body_vars =
   match (n_head_vars,n_body_vars) with
   | (0,0) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar eng;) |]
   | (0,1) -> fun (eng:pl_engine) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
@@ -1753,12 +1753,22 @@ let make_fresh_environment ~n_head_vars ~n_body_vars =
   | (16,1) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_1(plFreshVar eng;) |]
   | (16,2) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_2(plFreshVar eng;) |]
   | (16,3) -> fun (eng:pl_engine) -> [| REPEAT_16(plTerm_NULL;) REPEAT_3(plFreshVar eng;) |]
-  | _ -> fun (eng:pl_engine) -> let f i = if i < n_head_vars then plTerm_NULL else plFreshVar eng in
-                   Array.init (n_head_vars+n_body_vars) ~f;;
+  | _ ->
+     (* (Array.init: a C call for the array, a write barrier for each element) *)
+     let n = n_head_vars + n_body_vars in
+     let empty = if n <= 16 then make_fresh_environment ~n_head_vars:n ~n_body_vars:0
+                 else (fun _ -> Array.make n plTerm_NULL) in
+     fun (eng:pl_engine) ->
+       let env = empty eng in
+       for i = n_head_vars to n - 1 do
+         let v = plFreshVar eng in                      (* (a GC here may make env old) *)
+         if is_young eng (Obj.repr env) then block_ununsafe_set env i v else Array.unsafe_set env i v
+       done;
+       env;;
 
 (* the same with one more slot at the end, for the entry mask m (an int; see
    entry_mask in aux_compile_body) *)
-let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
+let rec make_fresh_environment_mask ~n_head_vars ~n_body_vars =
   match (n_head_vars,n_body_vars) with
   | (0,0) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_0(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (0,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_0(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
@@ -1828,12 +1838,18 @@ let make_fresh_environment_mask ~n_head_vars ~n_body_vars =
   | (16,1) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_1(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (16,2) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_2(plFreshVar eng;) (Obj.magic m : plTerm) |]
   | (16,3) -> fun (eng:pl_engine) (m:int) -> [| REPEAT_16(plTerm_NULL;) REPEAT_3(plFreshVar eng;) (Obj.magic m : plTerm) |]
-  | _ -> let n = n_head_vars + n_body_vars in
-         fun (eng:pl_engine) (m:int) ->
-           let f i = if i < n_head_vars then plTerm_NULL
-                     else if i = n then (Obj.magic m : plTerm)
-                     else plFreshVar eng in
-           Array.init (n+1) ~f;;
+  | _ ->
+     let n = n_head_vars + n_body_vars in
+     let empty = if n <= 16 then make_fresh_environment_mask ~n_head_vars:n ~n_body_vars:0
+                 else (fun _ m -> let env = Array.make (n+1) plTerm_NULL in
+                                  block_ununsafe_set env n m; env) in            (* an int: no barrier *)
+     fun (eng:pl_engine) (m:int) ->
+       let env = empty eng m in
+       for i = n_head_vars to n - 1 do
+         let v = plFreshVar eng in
+         if is_young eng (Obj.repr env) then block_ununsafe_set env i v else Array.unsafe_set env i v
+       done;
+       env;;
 
 (* ALLOCATE VARIABLES ENDS *)
 
@@ -10255,7 +10271,11 @@ let compile_copyterm =
                            let mk_xs = List.map ~f:loop xs in
                            fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
     | `CompoundN(f,xs)  -> let mk_xs = Array.map ~f:loop xs in
-                           fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs)
+                           (match mk_xs with            (* (Array.map: C call, write barriers) *)
+                            | [|x;y;z|]     -> fun env -> `CompoundN(f,[|x env;y env;z env|])
+                            | [|x;y;z;u|]   -> fun env -> `CompoundN(f,[|x env;y env;z env;u env|])
+                            | [|x;y;z;u;v|] -> fun env -> `CompoundN(f,[|x env;y env;z env;u env;v env|])
+                            | _ -> fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs))
     | `Mut m            -> (* a mutable in a stored clause: an independent
                               copy for every execution (as SICStus) *)
                            let mk = loop m.m_dat in
@@ -10326,7 +10346,20 @@ let pattern2_Cons p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p 
   | (`Old i, `Old j) -> CONS(READ_OLD_OLD, MAKE_OLD_OLD(`Cons(u,v)))
   | (`Void,  `New j) -> CONS(READ_VOID_NEW,MAKE_VOID_NEW(`Cons(u,v)))
   | (`New i, `Void)  -> CONS(READ_NEW_VOID,MAKE_NEW_VOID(`Cons(u,v)))
-  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+  (* X in [X|L1] with an occurs check: done as usual if a list is there; if
+     not, and X is atomic, there is nothing to check *)
+  | (`Check i, `New j) -> (fun env (alt:pl_alt) t -> match pl_deref t with
+      | `Cons(u,v)    -> pl_unify u ARRAY_GET(env,i) unify_ctx0 alt && (env_set alt.eng env j v; true)
+      | `V _ as w     -> (match pl_deref ARRAY_GET(env,i) with
+                          | `Atom _ | `Int _ | `Nil _ | `Float _ as u ->
+                             let eng = alt.eng in
+                             let v = NEW in let c = `Cons(u,v) in
+                             env_set eng env j v; bind_PlainVar_to_term eng w c; true
+                          | _ -> slow env alt t)
+      | #is_CONS as l -> pl_unify (head_of_CONS l) ARRAY_GET(env,i) unify_ctx0 alt
+                         && (env_set alt.eng env j (tail_of_CONS l); true)
+      | t             -> slow env alt t)
+  | _ -> slow
 #define PAIR(READ,MAKE) (fun env (alt:pl_alt) t -> match pl_deref t with                            \
     | `Pair(u,v)    -> READ                                                                         \
     | TO_VAR(MAKE)                                                                                  \
@@ -10338,7 +10371,7 @@ let pattern2_Pair p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p 
   | (`Old i, `Old j) -> PAIR(READ_OLD_OLD, MAKE_OLD_OLD(`Pair(u,v)))
   | (`Void,  `New j) -> PAIR(READ_VOID_NEW,MAKE_VOID_NEW(`Pair(u,v)))
   | (`New i, `Void)  -> PAIR(READ_NEW_VOID,MAKE_NEW_VOID(`Pair(u,v)))
-  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+  | _ -> slow
 #define COMP(READ,MAKE) (fun env (alt:pl_alt) t -> match pl_deref t with                            \
     | `Compound2(g,u,v) -> (g == f || String.equal g f) && READ                                     \
     | TO_VAR(MAKE)                                                                                  \
@@ -10350,7 +10383,7 @@ let pattern2_Compound2 (f:string) p slow : (plTerm array -> pl_alt -> plTerm -> 
   | (`Old i, `Old j) -> COMP(READ_OLD_OLD, MAKE_OLD_OLD(`Compound2(f,u,v)))
   | (`Void,  `New j) -> COMP(READ_VOID_NEW,MAKE_VOID_NEW(`Compound2(f,u,v)))
   | (`New i, `Void)  -> COMP(READ_NEW_VOID,MAKE_NEW_VOID(`Compound2(f,u,v)))
-  | ((`Old _ | `Void), (`Old _ | `Void)) -> slow
+  | _ -> slow
 #undef OLD
 #undef NEW
 #undef TO_VAR
@@ -10385,6 +10418,15 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | `List(x,xs)       -> build (`Cons(x,plList_of_list xs))
     | `CompoundN(f,xs)  -> let xs = Array.map ~f:build xs in
                            let n = Array.length xs in
+                           if n = 3 then
+                             let x = xs.(0) and y = xs.(1) and z = xs.(2) in
+                             (fun env eng -> let x = x env eng in let y = y env eng in let z = z env eng in
+                                             `CompoundN(f,[|x;y;z|]))
+                           else if n = 4 then
+                             let x = xs.(0) and y = xs.(1) and z = xs.(2) and w = xs.(3) in
+                             (fun env eng -> let x = x env eng in let y = y env eng in let z = z env eng in
+                                             let w = w env eng in `CompoundN(f,[|x;y;z;w|]))
+                           else
                            (fun env eng ->
                              let ys = Array.make n plNIL in
                              for i = 0 to n - 1 do Array.unsafe_set ys i ((Array.unsafe_get xs i) env eng) done;
@@ -10404,6 +10446,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     let kind (p:plTerm) = match p with
       | `AV id                                    -> let i = unsafe__int_of_obj id in Some (if void i then `Void else `New i)
       | `Compound1(f,`V id) when f == no_occ_mark -> Some (`Old (unsafe__int_of_obj id))
+      | `V id                                     -> Some (`Check (unsafe__int_of_obj id))
       | _                                         -> None in
     match kind x, kind y with
     | Some (`New i), Some (`Old j) when i = j -> None      (* f(X,X): not yet in env *)
@@ -10602,6 +10645,22 @@ let make_body_args args =
                        fun env -> [|m1 env;m2 env;m3 env;m4 env|]
   | [|a1;a2;a3;a4;a5|] -> let (m1,m2,m3,m4,m5) = (mX a1,mX a2,mX a3,mX a4,mX a5) in
                           fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env|]
+  (* (Array.map: a C call for the array, a write barrier for each element) *)
+  | [|a1;a2;a3;a4;a5;a6|] ->
+     let (m1,m2,m3,m4,m5,m6) = (mX a1,mX a2,mX a3,mX a4,mX a5,mX a6) in
+     fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env;m6 env|]
+  | [|a1;a2;a3;a4;a5;a6;a7|] ->
+     let (m1,m2,m3,m4,m5,m6,m7) = (mX a1,mX a2,mX a3,mX a4,mX a5,mX a6,mX a7) in
+     fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env;m6 env;m7 env|]
+  | [|a1;a2;a3;a4;a5;a6;a7;a8|] ->
+     let (m1,m2,m3,m4,m5,m6,m7,m8) = (mX a1,mX a2,mX a3,mX a4,mX a5,mX a6,mX a7,mX a8) in
+     fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env;m6 env;m7 env;m8 env|]
+  | [|a1;a2;a3;a4;a5;a6;a7;a8;a9|] ->
+     let (m1,m2,m3,m4,m5,m6,m7,m8,m9) = (mX a1,mX a2,mX a3,mX a4,mX a5,mX a6,mX a7,mX a8,mX a9) in
+     fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env;m6 env;m7 env;m8 env;m9 env|]
+  | [|a1;a2;a3;a4;a5;a6;a7;a8;a9;a10|] ->
+     let (m1,m2,m3,m4,m5,m6,m7,m8,m9,m10) = (mX a1,mX a2,mX a3,mX a4,mX a5,mX a6,mX a7,mX a8,mX a9,mX a10) in
+     fun env -> [|m1 env;m2 env;m3 env;m4 env;m5 env;m6 env;m7 env;m8 env;m9 env;m10 env|]
   | args -> let make_ai = Array.map ~f:mX args in
             fun env -> Array.map ~f:(fun f -> f env) make_ai;;
 
@@ -10612,38 +10671,53 @@ let compile_head ~void (head_args:plTerm array) : plTerm array -> plTerm array -
   let sets = List.filter_map l ~f:(function (j, `AV id) when not (void (unsafe__int_of_obj id)) -> Some (j, unsafe__int_of_obj id)
                                           | _ -> None) in
   let ms   = List.filter_map l ~f:(function (_, `AV _) -> None | (j, p) -> Some (j, compile_head_arg ~void p)) in
-  match sets, ms with
-  | [], []               -> (fun _ _ _ -> true)
-  | [(a,i)], []          -> (fun args env alt -> env_set alt.eng env i ARRAY_GET(args,a); true)
-  | [(a,i);(b,j)], []    -> (fun args env alt -> let eng = alt.eng in
-                                                 env_set eng env i ARRAY_GET(args,a);
-                                                 env_set eng env j ARRAY_GET(args,b); true)
-  | [(a,i);(b,j);(c,k)], [] ->
-                            (fun args env alt -> let eng = alt.eng in
-                                                 env_set eng env i ARRAY_GET(args,a);
-                                                 env_set eng env j ARRAY_GET(args,b);
-                                                 env_set eng env k ARRAY_GET(args,c); true)
-  | [], [(j,m)]          -> (fun args env alt -> m env alt ARRAY_GET(args,j))
-  | [], [(j,m);(j2,m2)]  -> (fun args env alt -> m env alt ARRAY_GET(args,j) && m2 env alt ARRAY_GET(args,j2))
-  | [(a,i)], [(j,m)]     -> (fun args env alt -> env_set alt.eng env i ARRAY_GET(args,a); m env alt ARRAY_GET(args,j))
-  | [(a,i)], [(j,m);(j2,m2)] ->
-                            (fun args env alt -> env_set alt.eng env i ARRAY_GET(args,a);
-                                                 m env alt ARRAY_GET(args,j) && m2 env alt ARRAY_GET(args,j2))
-  | [(a,i);(b,i2)], [(j,m)] ->
-                            (fun args env alt -> let eng = alt.eng in
-                                                 env_set eng env i ARRAY_GET(args,a);
-                                                 env_set eng env i2 ARRAY_GET(args,b);
-                                                 m env alt ARRAY_GET(args,j))
+  (* one function for up to 4 of each kind; env, just made, is young most of
+     the time: asked once for all the first occurrences *)
+#define SET(a,i)  block_ununsafe_set env i ARRAY_GET(args,a)
+#define SETM(a,i) Array.unsafe_set   env i ARRAY_GET(args,a)
+#define YOUNG(FAST,SLOW) (if is_young alt.eng (Obj.repr env) then begin FAST end else begin SLOW end)
+#define S0  ()
+#define S1  YOUNG(SET(a,i), SETM(a,i))
+#define S2  YOUNG(SET(a,i); SET(b,j), SETM(a,i); SETM(b,j))
+#define S3  YOUNG(SET(a,i); SET(b,j); SET(c,k), SETM(a,i); SETM(b,j); SETM(c,k))
+#define S4  YOUNG(SET(a,i); SET(b,j); SET(c,k); SET(d,l), SETM(a,i); SETM(b,j); SETM(c,k); SETM(d,l))
+#define SN  YOUNG(for h = 0 to n_sets - 1 do block_ununsafe_set env (Array.unsafe_get si h) (Array.unsafe_get args (Array.unsafe_get sa h)) done, \
+                  for h = 0 to n_sets - 1 do Array.unsafe_set   env (Array.unsafe_get si h) (Array.unsafe_get args (Array.unsafe_get sa h)) done)
+#define M(m,p) m env alt ARRAY_GET(args,p)
+#define HEADS(SETS)                                                                                         \
+    (match ms with                                                                                          \
+     | []                              -> (fun args env alt -> SETS; true)                                  \
+     | [(p,m)]                         -> (fun args env alt -> SETS; M(m,p))                                \
+     | [(p,m);(p2,m2)]                 -> (fun args env alt -> SETS; M(m,p) && M(m2,p2))                    \
+     | [(p,m);(p2,m2);(p3,m3)]         -> (fun args env alt -> SETS; M(m,p) && M(m2,p2) && M(m3,p3))        \
+     | [(p,m);(p2,m2);(p3,m3);(p4,m4)] -> (fun args env alt -> SETS; M(m,p) && M(m2,p2) && M(m3,p3) && M(m4,p4)) \
+     | _ ->                                                                                                 \
+        let mj = Array.of_list (List.map ~f:fst ms) and mm = Array.of_list (List.map ~f:snd ms) in          \
+        let n_ms = Array.length mj in                   (* (no name of the sets) *)                         \
+        let rec go args env alt j =                                                                         \
+          j >= n_ms || ((Array.unsafe_get mm j) env alt (Array.unsafe_get args (Array.unsafe_get mj j)) && go args env alt (j + 1)) in \
+        (fun args env alt -> SETS; go args env alt 0))
+  match sets with
+  | []                        -> (match ms with [] -> (fun _ _ _ -> true) | _ -> HEADS(S0))
+  | [(a,i)]                   -> HEADS(S1)
+  | [(a,i);(b,j)]             -> HEADS(S2)
+  | [(a,i);(b,j);(c,k)]       -> HEADS(S3)
+  | [(a,i);(b,j);(c,k);(d,l)] -> HEADS(S4)
   | _ ->
      let sa = Array.of_list (List.map ~f:fst sets) and si = Array.of_list (List.map ~f:snd sets) in
-     let mj = Array.of_list (List.map ~f:fst ms) and mm = Array.of_list (List.map ~f:snd ms) in
-     let n = Array.length sa and k = Array.length mj in
-     let rec go args env alt j =
-       j >= k || ((Array.unsafe_get mm j) env alt (Array.unsafe_get args (Array.unsafe_get mj j)) && go args env alt (j + 1)) in
-     (fun args env alt ->
-       let eng = alt.eng in
-       for h = 0 to n - 1 do env_set eng env (Array.unsafe_get si h) (Array.unsafe_get args (Array.unsafe_get sa h)) done;
-       go args env alt 0);;
+     let n_sets = Array.length sa in
+     HEADS(SN);;
+#undef SET
+#undef SETM
+#undef YOUNG
+#undef S0
+#undef S1
+#undef S2
+#undef S3
+#undef S4
+#undef SN
+#undef M
+#undef HEADS
 
 (* fresh_linear_args ~n_head_vars ~n_vars icode: for each call of a unifying
    built-in in the body (in textual order), the variables that may be bound
@@ -11522,6 +11596,13 @@ let static_test_make ~last sm f_a (r : plNondetPred_N ref) pd0 =
      make pd (Some (static_test_run ~last pd))
   | _ -> make pd0 None
 
+(* A clause passes its mask of fresh arguments on only if the predicates it
+   calls have a use for it, as far as known when it is compiled -- clauses
+   further on in the file, also of the same predicate, may add to that.  Here
+   the uses that a clause compiled just now would have liked to see: (cell,
+   bit).  The loader compiles it again if one has come (finish_predicates). *)
+let uses_not_yet : (int ref * int) list ref = ref []
+
 let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void = false) ?test_out
                      ~make_env ~n_vars ?(n_head_vars = max_int) ?(head_fresh = [])
                      ?make_env_mask ?(late = []) ~pred_ind ~sm icode f a =
@@ -11540,7 +11621,10 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                      List.fold_left ~f:(fun acc (_,r) -> acc lor r) ~init:acc l) ~init:0 skip_table in
     List.fold_left ~f:(fun acc (_,(csm,g,b,fa)) ->
         let u = !(fresh_use_ref csm.name g b) in
-        List.fold_left ~f:(fun acc (j,r) -> if r <> 0 && u land (1 lsl j) <> 0 then acc lor r else acc)
+        List.fold_left ~f:(fun acc (j,r) ->
+            if r = 0 then acc
+            else if u land (1 lsl j) <> 0 then acc lor r
+            else begin uses_not_yet := (fresh_use_ref csm.name g b, 1 lsl j) :: !uses_not_yet; acc end)
           ~init:acc fa) ~init:direct call_table in
   (if use_bits lor head_bits <> 0 then let r = fresh_use_ref sm.name f a in r := !r lor use_bits lor head_bits);
   let needs_mask = make_env_mask <> None && use_bits <> 0 in
@@ -15660,41 +15744,58 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                       @ !expanded;
           next_term () in
 
+  (* the clauses that wait for uses of fresh arguments (see uses_not_yet) *)
+  let waiting : (pl_interp_clause * (int ref * int) list) list ref = ref [] in
+  let compile_clause clause compile =
+    uses_not_yet := [];
+    compile ();
+    if !uses_not_yet <> [] then waiting := (clause, !uses_not_yet) :: !waiting;
+    uses_not_yet := [] in
+
   let finish_predicates () =
     (* JIT auto mode: (re)attach call counters once this file's
        predicates are complete (after this recompile) *)
-    (Fun.protect ~finally:(fun () -> Jit.after_consult ()) @@ fun () ->
-    maybe_recompile
-    |> PlTermHashtbl.iter (fun what () ->
-           match what with
-           | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
-              let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
-              let (f,a) = (functor_of_atom f, Z.to_int a) in
-              (match ModulePreds.find_opt m.preds (f,a) with
-               | None -> ()      (* abolished by a directive of this file *)
-               | Some(fr_nondet,_,_,General(props,i)) ->
-                  pd_clauses (get_option ~me:"do_compile (3)" i.pi_interpreted)
-                  |> List.iter ~f:(fun clause ->
-                         if clause.pc_missing <> []
-                         then begin let (closure,missing) = clause.pc_recompile () in
-                                    clause.pc_closure <- closure;
-                                    clause.pc_missing <- missing;
-                              end
-                       );
+    Fun.protect ~finally:(fun () -> Jit.after_consult ()) @@ fun () ->
+    let preds = ref [] in
+    maybe_recompile |> PlTermHashtbl.iter (fun what () ->
+        match what with
+        | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
+           let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
+           let (f,a) = (functor_of_atom f, Z.to_int a) in
+           (match ModulePreds.find_opt m.preds (f,a) with
+            | None -> ()      (* abolished by a directive of this file *)
+            | Some(fr_nondet,_,_,General(props,i)) ->
+               preds := (f,a,fr_nondet,props,get_option ~me:"do_compile (3)" i.pi_interpreted) :: !preds
+            | _ -> failwith "maybe_recompile: idk")
+        | _ -> failwith "maybe_recompile: idk2");
 
-                  if props.pp_bits land (pl_pp__static lor pl_pp__dynamic) = 0
-                  then begin
-                      (* Printf.printf "  neither static nor dynamic  => setting to static !!\n"; *)
-                      props.pp_bits <- props.pp_bits lor pl_pp__static;
+    let recompile clause = compile_clause clause (fun () ->
+        let (closure,missing) = clause.pc_recompile () in
+        clause.pc_closure <- closure;
+        clause.pc_missing <- missing) in
+    List.iter !preds ~f:(fun (_,_,_,_,pd) ->
+        List.iter (pd_clauses pd) ~f:(fun clause -> if clause.pc_missing <> [] then recompile clause));
 
-                      match i.pi_interpreted with
-                      | Some pd -> finish_static ~me f a fr_nondet pd
-                      | None    -> Printf.printf "    found no clauses!!!\n"
-                    end;
-                  props.pp_bits <- props.pp_bits lor pl_pp__exported
+    (* those that can pass on fresh arguments after all; this may give the
+       clauses that call them a reason, too *)
+    let rec again () =
+      let not_yet = List.for_all ~f:(fun ((u : int ref),bit) -> !u land bit = 0) in
+      let (wait, now) = List.partition !waiting ~f:(fun (_,uses) -> not_yet uses) in
+      if now <> [] then begin
+          waiting := wait;
+          List.iter now ~f:(fun (clause,_) -> recompile clause);
+          again () end in
+    again ();
+    waiting := [];
 
-               | _ -> failwith "maybe_recompile: idk")
-           | _ -> failwith "maybe_recompile: idk2")) in
+    List.iter !preds ~f:(fun (f,a,fr_nondet,props,pd) ->
+        if props.pp_bits land (pl_pp__static lor pl_pp__dynamic) = 0
+        then begin
+            (* Printf.printf "  neither static nor dynamic  => setting to static !!\n"; *)
+            props.pp_bits <- props.pp_bits lor pl_pp__static;
+            finish_static ~me f a fr_nondet pd
+          end;
+        props.pp_bits <- props.pp_bits lor pl_pp__exported) in
 
   (* ---- loading a file again: what it has defined the last time goes ----
      A static predicate is emptied when its first clause is read (renew); of
@@ -15750,7 +15851,11 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
          | _ -> let d = { dp_pd = pd; dp_entries = [] } in
                 Hashtbl.replace defined key d;
                 Hashtbl.replace pred_file key canonical; d in
-       (match pd_last pd with Some e -> d.dp_entries <- e :: d.dp_entries | None -> ())
+       (match pd_last pd with
+        | Some e -> d.dp_entries <- e :: d.dp_entries;
+                    if !uses_not_yet <> [] then waiting := (e.de_clause, !uses_not_yet) :: !waiting;
+                    uses_not_yet := []
+        | None   -> ())
     | _ -> () in
 
   let record_predicates ~complete =
@@ -16126,7 +16231,8 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            | _ -> false) in
         expansion_location := Some (file_name, start_line_number, end_line_number);
         Fun.protect ~finally:(fun () -> expansion_location := None)
-          (fun () -> plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
+          (fun () -> uses_not_yet := [];
+                     plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
         PlTermHashtbl.replace maybe_recompile m_f_a ();
         record_clause sm (f,a);
         if overrides_import then reprepare_callers ~me f a;
