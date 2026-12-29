@@ -889,7 +889,8 @@ type pred = { p_sm      : pl_module;
               p_fn      : string;                          (* OCaml name *)
               p_clauses : (plTerm array * i_code) list;    (* head args, body *)
               p_src     : (plTerm * plTerm) list;          (* head, body: for comments *)
-              p_wide    : bool; }                          (* see wide_clause *)
+              p_wide    : bool;                            (* see wide_clause *)
+              p_many    : bool; }                          (* see many_clauses *)
 
 (* a goal on the clause's top-level conjunction that computes some of its
    arguments: by a functional form of a built-in (fp_form) or is/2 (None).
@@ -1512,7 +1513,7 @@ let return_args (preds : pred list) : (string * int list) list =
   let can = Stdlib.Hashtbl.create 64 in          (* (p_fn, i) *)
   Stdlib.List.iter (fun p ->
       if Stdlib.List.length p.p_clauses <= 16 && not (has_meta p.p_sm (p.p_f, p.p_a)) then
-        for i = 0 to p.p_a - 1 do Stdlib.Hashtbl.replace can (p.p_fn, i) () done) preds;
+        if not p.p_many then for i = 0 to p.p_a - 1 do Stdlib.Hashtbl.replace can (p.p_fn, i) () done) preds;
   let clause_ok p i ((head, body) : plTerm array * i_code) =
     let final = last_goal body in
     Stdlib.List.for_all (fun (sm,c) ->
@@ -2594,7 +2595,7 @@ and call g ~var ~tail sm (c:is_callable) k =
     let ctx' = Printf.sprintf "{ source_module = %s; cut_parent = alt; depth = ctx.depth + 1; fresh = 0 }"
                  (mod_var g sm.name) in
     let target = match Stdlib.Hashtbl.find_opt g.batch_tbl (sm.name,f,a) with
-      | Some p when p.p_sm == sm -> Some p
+      | Some p when p.p_sm == sm && not p.p_many -> Some p
       | _ -> None in
     (match target with Some p -> g.edges <- (g.cur, p.p_fn) :: g.edges | None -> ());
     let why = if tail && semidet_entry sm (f,a) <> None
@@ -3718,6 +3719,14 @@ let gen_pred g (p:pred) =
    is better, by up to 30 %) *)
 let max_clause = 400 and wide_clause = 100
 
+(* Many clauses that are not a table of facts: a predicate's functions (up to
+   four for a clause) are normally one recursive group, and ocamlopt's time
+   grows with the square of its size.  From many_clauses on every function is
+   defined by itself (recursive_groups).  For this nothing may lead back to
+   the predicate: calls of it, also its own, go through its reference, and it
+   has no return form. *)
+let many_clauses = 200
+
 let eligible (sm:pl_module) (f,a) : pred =
   match PredIndHashtbl.find_opt sm.preds.r_w (f,a) with
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) ->
@@ -3734,7 +3743,8 @@ let eligible (sm:pl_module) (f,a) : pred =
                       max n (Stdlib.List.length (pl_term_variables_rev (`Pair(head,body))))) 0 src in
      if n_vars > max_clause || Stdlib.List.exists (fun (_,icode) -> icode_goals icode > max_clause) clauses
      then reject "a clause with more than %d variables or goals" max_clause;
-     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src; p_wide = n_vars > wide_clause }
+     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src; p_wide = n_vars > wide_clause;
+       p_many = false }
   | _ -> reject "not a consulted (interpreted) predicate"
 
 (* ------------------------- compile & load ------------------------- *)
@@ -3884,16 +3894,8 @@ let positional_bad () =
 let source_file : string option ref = ref None
 let source_begun = ref false                      (* (it may have two parts: compile_batch) *)
 
-(* one `let rec' per strongly connected component of the batch's direct-call
-   graph, callees first: ocamlopt is slow on one huge recursive group *)
-let recursive_groups g (code : (string * string) list) : string =
-  let names = Stdlib.List.map fst code in
-  let adj = Stdlib.Hashtbl.create 64 in
-  Stdlib.List.iter (fun (a,b) -> Stdlib.Hashtbl.add adj a b) g.edges;
-  let succ v = Stdlib.List.sort_uniq compare (Stdlib.Hashtbl.find_all adj v) in
-  let code_tbl = Stdlib.Hashtbl.create 64 in
-  Stdlib.List.iter (fun (v, c) -> Stdlib.Hashtbl.replace code_tbl v c) code;
-  (* Tarjan; components come out callees-first *)
+(* the strongly connected components of a graph (Tarjan), callees first *)
+let components (names : string list) (succ : string -> string list) : string list list =
   let index = Stdlib.Hashtbl.create 64 and low = Stdlib.Hashtbl.create 64
   and on_stack = Stdlib.Hashtbl.create 64 and stack = ref [] and counter = ref 0
   and comps = ref [] in
@@ -3916,15 +3918,89 @@ let recursive_groups g (code : (string * string) list) : string =
     end in
   Stdlib.List.iter (fun v -> if not (Stdlib.Hashtbl.mem index v) then strong v) names;
   Stdlib.List.rev !comps
+
+(* s from i on starts with t *)
+let looking_at s i t =
+  let n = Stdlib.String.length t in
+  i >= 0 && i + n <= Stdlib.String.length s
+  && (let rec go k = k = n || (Stdlib.String.unsafe_get s (i+k) = Stdlib.String.unsafe_get t k && go (k+1)) in go 0)
+
+(* The code of the predicate fn (see many_clauses), a chain of `and'
+   definitions of fn and functions fn_..., as definitions in groups of their
+   own, callees first.  A name in a comment or a string counts as a use: that
+   makes a group larger at worst.  Not to be inlined: ocamlopt would put the
+   small ones -- all, that is -- into each of their callers now. *)
+let split_functions fn (code : string) : string =
+  let len = Stdlib.String.length code in
+  let is_id c = match c with 'a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '\'' -> true | _ -> false in
+  let rec id_end i = if i < len && is_id code.[i] then id_end (i+1) else i in
+  let start = "\nand " ^ fn in
+  (* where each definition starts, with the comment lines before it *)
+  let rec with_comments i =                                  (* i: at a newline *)
+    if i <= 0 then i
+    else match Stdlib.String.rindex_from_opt code (i-1) '\n' with
+         | Some j when looking_at code (j+1) "(* " && looking_at code (i-2) "*)" -> with_comments j
+         | _ -> i in
+  let rec defs acc i = match Stdlib.String.index_from_opt code i '\n' with
+    | None -> Stdlib.List.rev acc
+    | Some i when looking_at code i start -> defs ((with_comments i, i + 5) :: acc) (i + 5)
+    | Some i -> defs acc (i + 1) in
+  let defs = defs [] 0 in
+  let tbl = Stdlib.Hashtbl.create 1024 in
+  let rec cut = function
+    | [] -> []
+    | (from, name) :: rest ->
+       let upto = match rest with (i,_) :: _ -> i | [] -> len in
+       let v = Stdlib.String.sub code name (id_end name - name) in
+       Stdlib.Hashtbl.replace tbl v (Stdlib.String.sub code from (name - 5 - from),
+                                     Stdlib.String.sub code name (upto - name));
+       v :: cut rest in
+  let names = cut defs in
+  let uses v =
+    let (_, text) = Stdlib.Hashtbl.find tbl v in
+    let n = Stdlib.String.length text and seen = Stdlib.Hashtbl.create 8 in
+    let rec go acc i = match Stdlib.String.index_from_opt text i fn.[0] with
+      | None -> Stdlib.List.rev acc
+      | Some i when (i = 0 || not (is_id text.[i-1])) && looking_at text i fn ->
+         let rec stop j = if j < n && is_id text.[j] then stop (j+1) else j in
+         let w = Stdlib.String.sub text i (stop i - i) in
+         if Stdlib.Hashtbl.mem tbl w && not (Stdlib.Hashtbl.mem seen w)
+         then (Stdlib.Hashtbl.replace seen w (); go (w :: acc) (stop i)) else go acc (stop i)
+      | Some i -> go acc (i + 1) in
+    (* (the first name is that of the definition) *)
+    go [] (Stdlib.String.length v) in
+  let head = match defs with (i,_) :: _ -> Stdlib.String.sub code 0 i | [] -> code in
+  let groups = components names uses in
+  let attr v = if v = fn then " " else "[@inline never] " in
+  head ^ Stdlib.String.concat "" (Stdlib.List.concat_map (fun comp ->
+      let recursive = match comp with [v] -> Stdlib.List.mem v (uses v) | _ -> true in
+      Stdlib.List.mapi (fun i v ->
+          let (comments, text) = Stdlib.Hashtbl.find tbl v in
+          Printf.sprintf "%s\n%s%s%s%s" comments (if i = 0 then "let" else "and") (attr v)
+            (if i = 0 && recursive then "rec " else "") text) comp) groups)
+
+(* one `let rec' per strongly connected component of the batch's direct-call
+   graph, callees first: ocamlopt is slow on one huge recursive group *)
+let recursive_groups g (code : (string * string) list) : string =
+  let names = Stdlib.List.map fst code in
+  let adj = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun (a,b) -> Stdlib.Hashtbl.add adj a b) g.edges;
+  let succ v = Stdlib.List.sort_uniq compare (Stdlib.Hashtbl.find_all adj v) in
+  let code_tbl = Stdlib.Hashtbl.create 64 in
+  Stdlib.List.iter (fun (v, c) -> Stdlib.Hashtbl.replace code_tbl v c) code;
+  let many = Stdlib.List.filter_map (fun p -> if p.p_many then Some p.p_fn else None) g.batch in
+  components names succ
   |> Stdlib.List.map (fun comp ->
+         match comp with
+         | [v] when Stdlib.List.mem v many -> split_functions v (Stdlib.Hashtbl.find code_tbl v)
+         | _ ->
          (* every predicate's code is a chain of `and' definitions: the
             group's first one becomes `let rec' *)
          let s = Stdlib.String.concat "" (Stdlib.List.map (fun v -> Stdlib.Hashtbl.find code_tbl v) comp) in
-         let n = Stdlib.String.length s in
-         let rec find i = if i + 5 > n then None
-                          else if s.[i] = '\n' && s.[i+1] = 'a' && s.[i+2] = 'n' && s.[i+3] = 'd'
-                                  && s.[i+4] = ' ' then Some i
-                          else find (i+1) in
+         let rec find i = match Stdlib.String.index_from_opt s i '\n' with
+           | Some i when looking_at s i "\nand " -> Some i
+           | Some i -> find (i+1)
+           | None   -> None in
          match find 0 with
          | Some i -> "\n" ^ Stdlib.String.sub s 0 i ^ "\nlet rec " ^ Stdlib.String.sub s (i+5) (Stdlib.String.length s - i - 5)
          | None   -> s)
@@ -3987,7 +4063,10 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     if Sys.getenv_opt "MI_JIT_TIMING" <> None then
       Printf.eprintf "JITTIME %-12s %7.1f ms\n%!" what (1000. *. (now -. !last));
     last := now in
-  let preds = Stdlib.List.mapi (fun i p -> { p with p_fn = Printf.sprintf "p%d" i }) preds in
+  let preds = Stdlib.List.mapi (fun i p ->
+                  { p with p_fn   = Printf.sprintf "p%d" i;
+                           p_many = Stdlib.List.compare_length_with p.p_clauses many_clauses >= 0
+                                    && fact_table_of p = None }) preds in
   (* the head use bits of all predicates first: a caller generated before
      its callee then hands over to it, too *)
   Stdlib.List.iter (fun p ->
