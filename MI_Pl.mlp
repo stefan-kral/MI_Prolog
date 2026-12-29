@@ -5950,7 +5950,19 @@ let alphanum_of_id ~prefix (i:int) =
 let var_to_name_key = Domain.DLS.new_key (fun () -> Hashtbl.create 7)
 let var_names_key   = Domain.DLS.new_key (fun () -> Hashtbl.create 7) (* inverted table: which names are actually being used? *)
 
-let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+type write_rest =                               (* see write_termX *)
+  | W_done
+  | W_close   of char * int * write_rest                       (* this bracket, n times *)
+  | W_functor of string * write_rest                           (* a postfix operator *)
+  | W_infix   of string * plTerm * int * bool * write_rest     (* an infix operator, its right argument *)
+  | W_args    of plTerm array * int * write_rest               (* the arguments from the i-th on *)
+  | W_list    of plTerm list * write_rest                      (* more elements *)
+  | W_tail    of plTerm * write_rest                           (* the tail of a list *)
+
+(* flush: called to empty buf whenever it holds more than 64 KB (output to a
+   stream), so the text of a large term need not fit into memory *)
+let write_flush_limit = 65536
+let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
   let var_to_name = Domain.DLS.get var_to_name_key
   and var_names   = Domain.DLS.get var_names_key in
   if do_reset then begin
@@ -5996,6 +6008,11 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
   let prefix_op_end = ref (-1) in
   let open_bracket () = if Buffer.length buf = !prefix_op_end then putc ' ';
                         putc_solo '(' in
+  let maybe_flush () =
+    if Buffer.length buf > write_flush_limit then match flush with
+      | None   -> ()
+      | Some f -> if Buffer.length buf = !prefix_op_end then prefix_op_end := 0 else prefix_op_end := -1;
+                  f () in
 
   let write_quoted_char ~quote ch =
     match ch with
@@ -6045,28 +6062,24 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
                             last := Num;
                             if needs_brackets then putc_solo ')' in
 
-  let rec write_compound_in_functional_notation c = (* 6.3.3 *)
-    let (f,args) = functor_and_args_of_callable c in
-    match (f, Array.map ~f:pl_deref args) with
-    | ("$VAR", [| `Int z |]) when flags.numbervars && Z.sign z >= 0 ->
-       if !last = Ident then putc ' ';
-       let k26 = Z.of_int 26 in
-       putc (char_of_int ((unsafe__int_of_z (Z.rem z k26)) + int_of_char 'A'));
-       if Z.geq z k26 then write_num ~is_neg:false (Z.to_string (Z.div z k26));
-       last := Ident (* TBD why not numeric? *)
-    | _ -> write_functor f;
-           assert (Array.length args > 0); (* compounds only, NO atoms *)
-	   putc_solo '(';
-	   write_term ARRAY_GET(args,0);
-	   for i = 1 to Array.length args - 1 do putc_solo ','; write_term ARRAY_GET(args,i) done;
-	   putc_solo ')'
+  (* what is still to be written after the term in hand: a list on the heap,
+     not frames on the OCaml stack.  The last argument (of a compound, an
+     operator, a list) is written by a tail call, only the bracket to close
+     after it is noted down; brackets of the same kind in a row are counted.
+     So a term that is deep on the right needs constant space if it is of one
+     kind (f(a,f(a,...)), a+(b+(...)), {{...}}) or needs no brackets (a,b,...),
+     and one that is deep on the left does not need the stack. *)
+  let close c rest = match rest with
+    | W_close(c',n,rest) when c' = c -> W_close(c,n+1,rest)
+    | rest                           -> W_close(c,1,rest) in
 
-  and write_term ?(is_lterm = false) ?(term_pri = 1000) ?(atom_pri = 1201) term =
+  let rec write ~is_lterm ~term_pri ~atom_pri term rest : unit =
     break_point ();
+    maybe_flush ();
     match pl_deref term with
-    | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"
-    | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string)
-    | `Float f -> write_num ~is_neg:(Float.sign_bit f) (f |> my_string_of_float)
+    | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"; go rest
+    | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string); go rest
+    | `Float f -> write_num ~is_neg:(Float.sign_bit f) (f |> my_string_of_float); go rest
 
     | #is_var as v -> let id = get_var_id v in
                       if !last = Ident then putc ' ';
@@ -6077,7 +6090,8 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
                                         Hashtbl.replace var_to_name id s;
     			                Hashtbl.replace var_names   s (); s);
 
-                      last := Ident (* TBD does that depend on the actual string? *)
+                      last := Ident; (* TBD does that depend on the actual string? *)
+                      go rest
 
     | `Atom s ->
        let needs_brackets =
@@ -6089,17 +6103,17 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     	      atom_pri <= (max pre_pri post_pri) || in_pri >= atom_pri || s = ";" in
 
        if not needs_brackets then write_functor s
-       else  begin open_bracket (); write_functor s; putc_solo ')' end
+       else  begin open_bracket (); write_functor s; putc_solo ')' end;
+       go rest
 
-    | #is_Nil -> putc '['; putc_solo ']'
+    | #is_Nil -> putc '['; putc_solo ']'; go rest
 
     | `Compound1("{}",x) when not flags.ignore_ops ->  (* 7.10.5 e3 *)
        putc_solo '{';
-       write_term ~term_pri:1201 x;
-       putc_solo '}'
+       write ~is_lterm:false ~term_pri:1201 ~atom_pri:1201 x (close '}' rest)
 
     | ( #is_Compound1 | #is_compound2 ) as c when flags.ignore_ops ->
-       write_compound_in_functional_notation c
+       write_functional c rest
 
     | #is_CONS as c when flags.portrayed
                          && !plFlag__double_quotes = DQ_Chars
@@ -6110,20 +6124,11 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
               ~f:(fun t -> let s = pl_get_atom ~me:(`Atom "somewrite") t in
                            write_quoted_char ~quote:'"' (String.unsafe_get s 0));
        putc '"';
-       last := Quoted
+       last := Quoted;
+       go rest
 
-    | `List(x,xs) -> let f x = putc_solo ','; write_term x in
-                     putc_solo '['; write_term x; List.iter ~f xs; putc_solo ']'
-
-    | `Cons(hd,tl) ->
-       let rec loop term =
-         match pl_deref term with
-         | #is_Nil            -> putc_solo ']'
-         | #is_CONS      as x -> putc_solo ','; write_term (head_of_CONS x); loop (tail_of_CONS x)
-         | #no_ListFront as x -> putc_solo '|'; write_term x; putc_solo ']' in
-       putc_solo '[';
-       write_term hd;
-       loop tl
+    | `List(x,xs)  -> putc_solo '['; write_arg x (W_list(xs,rest))
+    | `Cons(hd,tl) -> putc_solo '['; write_arg hd (W_tail(tl,rest))
 
     | `Compound1(f,arg) as c
          when PlOperators.(is_prefix_op f || is_postfix_op f) ->
@@ -6140,6 +6145,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     	 let needs_brackets = pre_pri >= term_pri ||
                                 (is_lterm && PlOpXSpec.is_FY spec && pre_pri+1 = term_pri) in
     	 let pre_pri1 = pre_pri + Bool.to_int (PlOpXSpec.is_FY spec) in
+         let rest = if needs_brackets then close ')' rest else rest in
          begin if needs_brackets then begin
                  (* a space only where "(" would otherwise turn the token
                     before it into a functor: f (- a), not at the start *)
@@ -6152,23 +6158,20 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
                  (* "- 1" and "- 1^2" read as the number -1 (6.3.4.1):
                     -(1) is written "- (1)", -(1^2) "- (1^2)" *)
                  putc ' '; putc_solo '(';
-                 write_term ~term_pri:1201 arg;
-                 putc_solo ')'
+                 write ~is_lterm:false ~term_pri:1201 ~atom_pri:1201 arg (close ')' rest)
                end else begin
     	         if need_space pre_pri1 arg then putc ' ';
-    	         write_term ~is_lterm ~term_pri:pre_pri1 ~atom_pri:0 arg
-               end;
-               if needs_brackets then putc_solo ')'
+    	         write ~is_lterm ~term_pri:pre_pri1 ~atom_pri:0 arg rest
+               end
     	 end
        else if PlOpXSpec.is_POSTFIX spec && post_pri >= 0 then
     	 let needs_brackets = (post_pri >= term_pri) in
          begin if needs_brackets then open_bracket ();
     	       let term_pri = post_pri + Bool.to_int (PlOpXSpec.is_YF spec) in
-               write_term ~is_lterm:(PlOpXSpec.is_YF spec || is_lterm) ~term_pri ~atom_pri:0 arg;
-    	       write_functor f;
-    	       if needs_brackets then putc_solo ')'
+               write ~is_lterm:(PlOpXSpec.is_YF spec || is_lterm) ~term_pri ~atom_pri:0 arg
+                 (W_functor(f, if needs_brackets then close ')' rest else rest))
     	 end
-       else write_compound_in_functional_notation c   (* TBD ever needed? *)
+       else write_functional c rest   (* TBD ever needed? *)
 
     | #is_compound2 as c when PlOperators.is_infix_op (functor_of_compound c) ->
        let (f,(arg1,arg2)) = (functor_of_compound c, args_of_compound2 c) in
@@ -6176,27 +6179,69 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
        let needs_brackets = in_pri >= term_pri ||
                               (is_lterm && PlOpXSpec.is_XFY spec && in_pri+1 == term_pri) in
        if needs_brackets then open_bracket ();
-       let term_pri = in_pri + Bool.to_int (PlOpXSpec.is_YFX spec) in
-       write_term ~is_lterm:(PlOpXSpec.is_YFX spec) ~term_pri ~atom_pri:0 arg1;
-       if f = "," then putc_solo ',' else write_functor f;
-       write_term ~is_lterm ~term_pri:(in_pri + Bool.to_int (PlOpXSpec.is_XFY spec)) ~atom_pri:0 arg2;
-       if needs_brackets then putc_solo ')'
+       let rest  = if needs_brackets then close ')' rest else rest
+       and l_pri = in_pri + Bool.to_int (PlOpXSpec.is_YFX spec)
+       and r_pri = in_pri + Bool.to_int (PlOpXSpec.is_XFY spec) in
+       write ~is_lterm:(PlOpXSpec.is_YFX spec) ~term_pri:l_pri ~atom_pri:0 arg1
+         (W_infix(f,arg2,r_pri,is_lterm,rest))
 
-    | #is_compound as c -> write_compound_in_functional_notation c
+    | #is_compound as c -> write_functional c rest
+
+  and write_arg term rest = write ~is_lterm:false ~term_pri:1000 ~atom_pri:1201 term rest
+
+  and write_functional c rest = (* 6.3.3 *)
+    let (f,args) = functor_and_args_of_callable c in
+    match f with
+    | "$VAR" when flags.numbervars && Array.length args = 1
+                  && (match pl_deref ARRAY_GET(args,0) with `Int z -> Z.sign z >= 0 | _ -> false) ->
+       let z = (match pl_deref ARRAY_GET(args,0) with `Int z -> z | _ -> assert false) in
+       if !last = Ident then putc ' ';
+       let k26 = Z.of_int 26 in
+       putc (char_of_int ((unsafe__int_of_z (Z.rem z k26)) + int_of_char 'A'));
+       if Z.geq z k26 then write_num ~is_neg:false (Z.to_string (Z.div z k26));
+       last := Ident; (* TBD why not numeric? *)
+       go rest
+    | _ -> write_functor f;
+           assert (Array.length args > 0); (* compounds only, NO atoms *)
+	   putc_solo '(';
+           write_args args 0 rest
+
+  and write_args args i rest =
+    if   i = Array.length args - 1
+    then write_arg ARRAY_GET(args,i) (close ')' rest)
+    else write_arg ARRAY_GET(args,i) (W_args(args,i+1,rest))
+
+  (* the first of what is left *)
+  and go = function
+    | W_done                                -> ()
+    | W_close(c,n,rest)                     -> for _ = 1 to n do break_point (); maybe_flush (); putc_solo c done;
+                                               go rest
+    | W_functor(f,rest)                     -> write_functor f; go rest
+    | W_infix(f,arg2,term_pri,is_lterm,rest) -> if f = "," then putc_solo ',' else write_functor f;
+                                               write ~is_lterm ~term_pri ~atom_pri:0 arg2 rest
+    | W_args(args,i,rest)                   -> putc_solo ','; write_args args i rest
+    | W_list([],rest)                       -> putc_solo ']'; go rest
+    | W_list(x::xs,rest)                    -> putc_solo ','; write_arg x (W_list(xs,rest))
+    | W_tail(tl,rest)                       ->
+       match pl_deref tl with
+       | #is_Nil            -> putc_solo ']'; go rest
+       | `List(x,xs)        -> putc_solo ','; write_arg x (W_list(xs,rest))
+       | #is_CONS      as x -> putc_solo ','; write_arg (head_of_CONS x) (W_tail(tail_of_CONS x,rest))
+       | #no_ListFront as x -> putc_solo '|'; write_arg x (close ']' rest)
 
   in begin
-    write_term ~term_pri:1201 term;
+    write ~is_lterm:false ~term_pri:1201 ~atom_pri:1201 term W_done;
     !last
   end;;
 
 
-let write_term ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+let write_term ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
   match pl_deref term with
   | `Int i                        -> Buffer.add_string buf (Z.to_string i)
   | `Float f                      -> Buffer.add_string buf (my_string_of_float f)
   | #is_Nil                       -> Buffer.add_string buf "[]"
   | `Atom s when not flags.quoted -> Buffer.add_string buf s
-  | ________________________ as t -> ignore (write_termX ~do_reset ~flags ~var_name_assoc ~buf t);;
+  | ________________________ as t -> ignore (write_termX ~do_reset ?flush ~flags ~var_name_assoc ~buf t);;
 
 let write_term_to_buffer ?(buf = Buffer.create 11) ?(var_name_assoc = []) ?(flags = PlWriteTermFlags.writeq) term =
   ignore (write_term ~var_name_assoc ~flags ~buf term);
@@ -6435,7 +6480,10 @@ let array_nondet_member es cc alt =
          alt |> plLoopAlt step |> step;;
 
 let plWriteTermToChannel ~me:_ ~flags ?(var_name_assoc = []) ~fd x =
-  Buffer.output_buffer fd (write_term_to_buffer ~var_name_assoc ~flags x)   [@@inline];;
+  let buf = Buffer.create 11 in
+  let flush () = Buffer.output_buffer fd buf; Buffer.clear buf in
+  write_term ~flush ~var_name_assoc ~flags ~buf x;
+  Buffer.output_buffer fd buf;;
 
 let dump_term x =
   Buffer.output_buffer stdout (write_term_to_buffer ~flags:PlWriteTermFlags.writeq x);;

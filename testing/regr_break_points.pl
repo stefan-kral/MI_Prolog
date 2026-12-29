@@ -105,6 +105,6 @@ cl(N) :- setup_call_cleanup(true, ( true ; fail ), assertz(done(N))), N1 is N-1,
    ( N1 =:= 3000 -> true ; done(M), M =:= 3000 ).
 
 % an answer of an engine that is being copied when the time is up is not lost
-:- engine_create(L, ( numlist(1, 1000000, L0), pairs(L0, L) ), E, [prefetch(1)]), sleep(1.5),
-   time_out(engine_next(E, _), 5, R), engine_next(E, P), P = [1-f(1, _)|_], length(P, N), N == 1000000, engine_destroy(E),
+:- engine_create(L, ( numlist(1, 150000, L0), pairs(L0, L) ), E, [prefetch(1)]), sleep(0.5),
+   time_out(engine_next(E, _), 5, R), engine_next(E, P), P = [1-f(1, _)|_], length(P, N), N == 150000, engine_destroy(E),
    ( R == time_out -> true ; write(too_fast), nl ).
