@@ -55,7 +55,7 @@ rounds(N) :-
 :- time_out(engine_run(member(X, [a, b]), R), 5000, S), S == success, R = the(_).
 :- to(loop), intact.
 % waiting for an engine: only the waiting ends, the answer can be asked for again
-:- engine_create(X, (between(1, 3000000, Y), Y >= 3000000, X = Y), E), to(engine_next(E, _)), engine_next(E, A),
-   engine_destroy(E), A == 3000000.
+:- engine_create(X, (between(1, 15000000, Y), Y >= 15000000, X = Y), E), to(engine_next(E, _)), engine_next(E, A),
+   engine_destroy(E), A == 15000000.
 :- engine_create(x, loop, E), to(engine_next(E, _)), engine_destroy(E), \+ is_engine(E).
 :- findall(x, (between(1, 50, _), engine_create(x, loop, E), engine_destroy(E)), L), length(L, 50).

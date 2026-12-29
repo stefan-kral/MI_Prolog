@@ -97,3 +97,11 @@ ji_all :-
           eq-eq, ne-ne], T == f(7).
 :- ji_all.
 :- jit_all, ji_all.
+
+% number_codes/2, number_chars/2 (8.16.7, 8.16.8): "-", "0x" and the like are no numbers (they gave 0)
+no_num(A) :- atom_codes(A, Cs), catch((number_codes(_, Cs), fail), error(syntax_error(_), _), true),
+             atom_chars(A, Ch), catch((number_chars(_, Ch), fail), error(syntax_error(_), _), true).
+:- no_num(-), no_num('0x'), no_num('0b'), no_num('0o'), no_num('-0x'), no_num('-+'), no_num('--1'), no_num('1_'), no_num('0X1'), no_num(' ').
+num(A, N) :- atom_codes(A, Cs), number_codes(M, Cs), M == N, atom_chars(A, Ch), number_chars(K, Ch), K == N.
+:- num('0', 0), num('007', 7), num('-12', -12), num(' 12', 12), num('0x1F', 31), num('-0b101', -5), num('0\'a', 97), num('-1.5', -1.5),
+   num('99999999999999999999', 99999999999999999999), num('-99999999999999999999', -99999999999999999999).

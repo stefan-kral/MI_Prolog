@@ -170,3 +170,8 @@ t_cp_cycle_bound :- with_oc_skip((
 :- t_cp_acyclic_res.
 :- t_cp_dag_skip.
 :- t_cp_cycle_bound.
+
+% copy_term(T, C), C instantiated: the goals waiting on the copy run with all their solutions
+t_cp_wake_all(L) :- findall(X, ( freeze(C, (B = 1 ; B = 2)), copy_term(C-B, 1-X) ), L).
+:- t_cp_wake_all(L), L == [1,2].
+:- dif(C, 1), \+ copy_term(C, 1), copy_term(C, 2).

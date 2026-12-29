@@ -10048,12 +10048,14 @@ SemidetPred_2(copy_term,s,d)
   if not (has_attvars s) then pl_unify d (plCopyTerm alt.eng s) ctx alt
   else
     let (c, r) = alt |> aux__copy_term_3 ~me ~ctx s in
-    pl_unify d c ctx alt &&
+    (* the goals on the copy first (they only wait), then the unification: what
+       it wakes runs as after any unification, with all its solutions *)
     (plIdenticalTo r (`Atom "true") ||
      match pl_run_goal r ctx alt with
      | `Success1 | `SuccessN -> true
      | `Failure              -> false
-     | `EXN e                -> raise (PlEXN e));;
+     | `EXN e                -> raise (PlEXN e)) &&
+    pl_unify d c ctx alt;;
 
 (*  strip_module/3  ___________________________________________________  *)
 (* strip_module(+Term, ?Module, ?Plain): Plain is Term without its M:
@@ -14065,8 +14067,12 @@ let fn__char_code_2_oi ~me code (_:pl_context) (_:pl_alt) : plTerm =
 let pl_get_number_of_string ~me s =
   if s = "" || String.unsafe_get s 0 = '+' then
     plThrow__error__syntax_error ~me (`Atom "bad_number_format");
-  try  `Int (Z.of_string s)          (* fast path: non-negative integers in canonical form *)
-  with _ -> let test xs = List.for_all ~f:token_is_layout_or_name xs in
+  let n = String.length s in
+  let rec digits i = i >= n || (match String.unsafe_get s i with '0'..'9' -> digits (i+1) | _ -> false) in
+  let start = if String.unsafe_get s 0 = '-' then 1 else 0 in
+  if n > start && digits start
+  then `Int (Z.of_string s)               (* decimal integers; Z.of_string takes "-", "0x", "-+" for 0, too *)
+  else let test xs = List.for_all ~f:token_is_layout_or_name xs in
             match let s = InputStreamWithUngetFromString.create
                             (InputStreamFromString.create s) in
                   let info = PlTokenizerFromString.read_tokens ~me s in
