@@ -1,6 +1,7 @@
 % -*- prolog -*-
 % Text is UTF-8, a character is a code: comments, quoted items, 0'c, escape
-% sequences, atom builtins, character I/O, writeq, format.  Umlaute: ä ö ü ß.
+% sequences, atom builtins, character I/O, writeq, format, names and variables
+% without quotes.  Umlaute: ä ö ü ß.
 /* also here: Käse € 😀 中文 */
 
 :- use_module(library(lists)).
@@ -25,7 +26,7 @@ uc_out(G, A) :- with_output_to(atom(A), G).
 :- atom_codes('\0\\x7f\\x80\\x7ff\\x800\\xffff\\x10000\\x10ffff\', L), L == [0,127,128,2047,2048,65535,65536,1114111].
 :- uc_err(read_from_atom('\'\\xd800\\\'.', _), syntax_error(_)) -> true ; uc_err(read_from_atom('\'\\xd800\\\'.', _), representation_error(_)).
 :- uc_err(read_from_atom('\'\\x110000\\\'.', _), _).
-:- uc_err(read_from_atom('a \x20AC\ b.', _), syntax_error(_)).           % not without quotes
+:- uc_err(read_from_atom('a \x20AC\ b.', _), syntax_error(_)).           % no letter: not without quotes
 :- read_from_atom('\'ä\'(\'€\') .', T), T =.. [F,A], F == 'ä', A == '€'.
 :- set_prolog_flag(double_quotes, codes), read_from_atom('"ä€" .', T), T == [228,8364], set_prolog_flag(double_quotes, chars).
 :- set_prolog_flag(double_quotes, atom), read_from_atom('"ä€" .', T), T == 'ä€', set_prolog_flag(double_quotes, chars).
@@ -79,7 +80,11 @@ uc_check(N, S) :-
 :- \+ ( between(1, 1000, S), N is S mod 9, \+ uc_check(N, S) ).
 
 % ---- writing
-:- writeq_to_atom(A, ['ä','Ä','€',f('ß')]), A == '[\'ä\',\'Ä\',\'€\',f(\'ß\')]'.
+:- writeq_to_atom(A, ['ä','Ä','€',f('ß')]), A == '[ä,\'Ä\',\'€\',f(ß)]'.
+:- uc_all(A, (member(X, [αβγ,'Γβα',中文,'äb','ab中','x²','ǅx','a b','αβ γ','Äb','α-β','α€','²a','€','a\xb7\','a\x301\','\x301\a','_ä','1ä']), writeq_to_atom(A, X)),
+     [αβγ,'\'Γβα\'',中文,äb,ab中,x²,'\'ǅx\'','\'a b\'','\'αβ γ\'','\'Äb\'','\'α-β\'','\'α€\'','\'²a\'','\'€\'','\'a\xb7\\'','a\x301\','\'\x301\a\'','\'_ä\'','\'1ä\'']).
+% what cannot be seen: control and format characters, spaces
+:- writeq_to_atom(A, 'a\xa0\\xad\\x200b\\x202e\\x3000\b'), A == '\'a\\xa0\\\\xad\\\\x200b\\\\x202e\\\\x3000\\b\''.
 :- writeq_to_atom(A, 'x\x85\y\xfeff\\n'), A == '\'x\\x85\\y\\xfeff\\\\n\''.
 :- write_to_atom(A, ['ä',- 'ä',1-'€']), A == '[ä,-ä,1-€]'.
 :- op(700, xfx, 'größer'), write_to_atom(A, 'größer'(a,'ä')), A == 'a größer ä', read_from_atom('x \'größer\' y .', T), T == 'größer'(x,y), op(0, xfx, 'größer').
@@ -89,6 +94,24 @@ uc_check(N, S) :-
 :- uc_out((put_char('ä'), put_code(8364), put_char('😀')), A), A == 'ä€😀'.
 :- uc_out((write('äöü'), format("~t~w~6|", [x])), A), A == 'äöü  x'.
 :- uc_err(put_char('ää'), type_error(character,_)), uc_err(put_code(0xd800), representation_error(character_code)).
+
+% ---- names and variables without quotes
+:- op(700, xfx, größer).
+:- op(200, fy, γ).
+käse(emmentaler, 'Schweiz').
+käse(gorgonzola, italien).
+größer(X, Y) :- X > Y.
+längster([], Länge, Länge).
+längster([Wort|Wörter], L0, Länge) :- atom_length(Wort, L1), ( L1 größer L0 -> Neu = L1 ; Neu = L0 ), längster(Wörter, Neu, Länge).
+地址(東京, 日本).
+всё(Мир, Мир).
+:- findall(Käse, käse(Käse,_), Sorten), Sorten == [emmentaler,gorgonzola], längster([äöü,x,straße], 0, Länge), Länge == 6.
+:- 地址(X, 日本), X == '東京', всё(мир, Y), Y == 'мир', atom(中), atom(ª), var(_ä), var(Ä), var(Straße2ß_).
+:- read_from_atom('f(Ä, ä, Äb, _ß, Ä, \x1c5\x) .', f(A,B,C,D,E,F)), var(A), B == 'ä', var(C), var(D), A == E, A \== C, var(F).
+:- uc_all(A, (member(T, [größer(x,δ), γ(δ), γ(γ(1)), mod(δ,ε), -(δ), 1-ä, [ä|ö], {ü}, ä:b, größer(1,2), γ('Ä'), \+ ä]), writeq_to_atom(A, T)),
+     ['x größer δ','γ δ','γ γ 1','δ mod ε','-δ','1-ä','[ä|ö]','{ü}','ä:b','1 größer 2','γ\'Ä\'','\\+ä']).
+:- \+ ( member(T, ['€', 'a€', '→', '²', 'x\xa0\y', '\x301\', '\x200b\']), atom_concat(T, ' .', T1), \+ uc_err(read_from_atom(T1, _), syntax_error(_)) ).
+:- op(0, xfx, größer), op(0, fy, γ).
 
 % ---- files
 uc_file('/tmp/mi_regr_unicode_ä€.tmp').

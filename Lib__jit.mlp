@@ -1028,7 +1028,7 @@ let unquote_vars (s:string) =             (* 'V12' -> V12 *)
       if !j < n && s.[!j] = '\'' then begin
         (* writeq needs no space next to a quote ('V4'is'V2'): add one
            where the unquoted name would run into a neighbouring name *)
-        let alnum c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c = '_' in
+        let alnum c = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c = '_' || c >= '\x80' in
         let lb = Stdlib.Buffer.length b in
         if lb > 0 && alnum (Stdlib.Buffer.nth b (lb - 1)) then Stdlib.Buffer.add_char b ' ';
         Stdlib.Buffer.add_string b (Stdlib.String.sub s (i+1) (!j-i-1));

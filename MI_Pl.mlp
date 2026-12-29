@@ -1280,6 +1280,27 @@ let utf8_of_code i = let buf = Buffer.create 4 in
                      Buffer.add_utf_8_uchar buf (Uchar.unsafe_of_int i);
                      Buffer.contents buf;;
 
+#include "MI_Pl__unicode.mlh"
+
+(* the entry (from, to, k) of a table that has i between from and to *)
+let unicode_not_found = (0,0,-1);;
+let unicode_lookup table i =
+  let rec go lo hi =
+    if lo > hi then unicode_not_found
+    else let m = (lo + hi) / 2 in
+         let (a,b,_) as entry = Array.unsafe_get table m in
+         if      i < a then go lo (m-1)
+         else if i > b then go (m+1) hi
+         else entry in
+  go 0 (Array.length table - 1);;
+
+(* classes of characters beyond ASCII (codes from 128 on) *)
+let unicode_in_name      i = let (_,_,k) = unicode_lookup unicode_names      i in k >= 0;;
+let unicode_is_letter    i = let (_,_,k) = unicode_lookup unicode_names      i in k = 1;;
+let unicode_is_invisible i = let (_,_,k) = unicode_lookup unicode_invisibles i in k >= 0;;
+let unicode_is_capital   i =                                             (* begins a variable *)
+  let (a,_,step) = unicode_lookup unicode_capitals i in step > 0 && (i - a) mod step = 0;;
+
 let [@inline] charStr_of_code i =
   if i < 128 then Array.unsafe_get charStrs_LUT256 i else utf8_of_code i;;
 let [@inline] plChar_of_code i : is_Atom =
@@ -5260,6 +5281,20 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
       ungets s str;
       str
 
+    let is_alphanum_char = function '_' | '0'..'9' | 'A'..'Z' | 'a'..'z'    -> true | _ -> false
+
+    (* the rest of a name or variable *)
+    let rec add_name_rest s buf =
+      add_chars_while s buf is_alphanum_char;
+      if peek_does s (fun c -> c >= '\x80') then begin
+        let str = peek_character s in
+        if String.is_valid_utf_8 str && unicode_in_name (utf8_code_at str 0) then begin
+          String.iter ~f:(fun _ -> skip s) str;
+          Buffer.add_string buf str;
+          add_name_rest s buf
+        end
+      end
+
     let is_bin_digit = function '0'..'1'                       -> true | _ -> false
     let is_oct_digit = function '0'..'7'                       -> true | _ -> false
     let is_dec_digit = function '0'..'9'                       -> true | _ -> false
@@ -5340,7 +5375,6 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
 
     let is_meta_char     = function '"' | '`' | '\\' | '\''                 -> true | _ -> false
     let is_escape_char   = function 'a' | 'b' | 'r' | 'f' | 't' | 'n' | 'v' -> true | _ -> false
-    let is_alphanum_char = function '_' | '0'..'9' | 'A'..'Z' | 'a'..'z'    -> true | _ -> false
 
     let get__is_digit__of_char = function 'b' -> is_bin_digit
                                         | 'o' -> is_oct_digit
@@ -5398,7 +5432,7 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
       | Some('.')  when add_2chars_if_2nd_does s buf is_dec_digit -> read_float_token s buf
       | Some(_) | None -> T_int(Buffer.contents buf)
 
-    let read_unquoted_name_token s buf = add_chars_while s buf is_alphanum_char;
+    let read_unquoted_name_token s buf = add_name_rest s buf;
                                          T_name(Buffer.contents buf)
 
     let read_quoted_token ~me c s buf = let  str = read_quoted_raw ~quote:c s buf in
@@ -5407,7 +5441,7 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                                         if   c = '\'' then T_name(t)
                                         else T_double_quoted_list(t)
 
-    let read_variable_token s buf = add_chars_while s buf is_alphanum_char;
+    let read_variable_token s buf = add_name_rest s buf;
                                     Buffer.contents buf |> function "_" -> T_anon_var
                                                                   | str -> T_var(str)
 
@@ -5454,9 +5488,13 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
 
                               | '\'' | '"' -> read_quoted_token ~me c s buf
 
-                              | '\x80'..'\xff' when add_utf8_rest s buf c
-                                                    && Buffer.contents buf = "\xef\xbb\xbf" ->
-                                 T_layout(Buffer.contents buf)                  (* byte order mark *)
+                              | '\x80'..'\xff' when add_utf8_rest s buf c ->
+                                 let str  = Buffer.contents buf in
+                                 let code = utf8_code_at str 0  in
+                                 if      code = 0xfeff           then T_layout(str)     (* byte order mark *)
+                                 else if unicode_is_capital code then read_variable_token s buf
+                                 else if unicode_is_letter  code then read_unquoted_name_token s buf
+                                 else raise (Lex_error (plAtom "illegal_character"))
 
                               | _ -> raise (Lex_error (plAtom "illegal_character"))
 
@@ -6152,15 +6190,18 @@ let is_graphicToken_char c = c |> String.contains graphicToken_chars;;
 
 (***)
 
-(* these are written as escape sequences in quotes, too: the control
-   characters 0x80 to 0x9F (terminals obey them) and the byte order mark.
-   Length in bytes of the one at i; 0: there is none *)
-let utf8_control_at s i =
-  let is j c = j < String.length s && String.unsafe_get s j = c in
-  match String.unsafe_get s i with
-  | '\xc2' when i + 1 < String.length s && String.unsafe_get s (i+1) <= '\x9f' -> 2
-  | '\xef' when is (i+1) '\xbb' && is (i+2) '\xbf'                            -> 3
-  | _                                                                         -> 0;;
+(* a name of letters, as the reader takes it without quotes *)
+let atom_is_name s =
+  let n = String.length s in
+  let rec rest i =
+    i >= n || let c = String.unsafe_get s i in
+              if   c < '\x80'
+              then is_alphaNum_char c && rest (i+1)
+              else unicode_in_name (utf8_code_at s i) && rest (i + utf8_len_at s i) in
+  n > 0 && if   String.unsafe_get s 0 < '\x80'
+           then is_smallLetter_char (String.unsafe_get s 0) && rest 1
+           else let code = utf8_code_at s 0 in
+                unicode_is_letter code && not (unicode_is_capital code) && rest 0;;
 
 let atom_needs_scan s =
   String.for_all ~f:(fun ch -> ch <> '\\' && ch <> '\'' && ch >= ' ') s;;
@@ -6178,7 +6219,7 @@ let atom_needs_quotes (s:string) =
 	     | _____________________________ -> true)
      | 2 when s = "[]" || s = "{}"     -> false
      | _ when s_0 = '/' && s.[1] = '*' -> true
-     | _ when  is_smallLetter_char s_0 -> not (s |> String.for_all ~f:is_alphaNum_char)
+     | _ when s_0 >= '\x80' || is_smallLetter_char s_0 -> not (atom_is_name s)
      | _ when is_graphicToken_char s_0 -> not (s |> String.for_all ~f:is_graphicToken_char)
      | _________________________________ -> true;;
 
@@ -6360,9 +6401,15 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
     let i = ref 0 in
     while !i < String.length s do
       let ch = String.unsafe_get s !i in
-      match if ch < '\x80' then 0 else utf8_control_at s !i with
-      | 0 -> write_quoted_char ~quote ch; incr i
-      | n -> puts (Printf.sprintf "\\x%x\\" (utf8_code_at s !i)); i := !i + n
+      if ch < '\x80' then begin write_quoted_char ~quote ch; incr i end
+      else begin
+        let len = utf8_len_at s !i and code = utf8_code_at s !i in
+        (* what cannot be seen, or steers the terminal: as an escape sequence *)
+        puts (if   unicode_is_invisible code
+              then Printf.sprintf "\\x%x\\" code
+              else String.sub s ~pos:!i ~len);
+        i := !i + len
+      end
     done in
 
   let write_unquoted_functor = function
