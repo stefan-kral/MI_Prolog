@@ -15320,6 +15320,7 @@ let aux__numlist ~me ~lb ~ub ~zs cc alt =
     (* 2DO maybe skip AT MOST m before failing *)
     match pl_skip_list_n zs with
     | (_,#no_ListFront_var) -> plThrow__error__type_error__list ~me zs
+    | _________________ when Z.sign m <= 0 -> alt |> pl_unify_Nil zs cc
     | (n,_)       when Z.gt (Z.of_int n) m -> alt |> plFail
     | (n,#is_Nil) when Z.lt (Z.of_int n) m -> alt |> plFail
     | __________________ when not (Z.fits_int m) ->

@@ -14,10 +14,10 @@ module Lib__between : sig
   NondetPred_1(gen_int ,x)       alt |> aux__gen_int ~me          x cc;;
   NondetPred_3(between ,lb,ub,x) alt |> aux__between ~me  ~lb ~ub x cc;;
 
-  NondetPred_2(numlist,ub,xs)
-    alt |> aux__numlist ~me ~list:xs cc ~ub ~lb:plIntTerm__1;;
-  NondetPred_3(numlist,lb,ub,xs)
-    alt |> aux__numlist ~me ~list:xs cc ~ub ~lb;;
+  NondetPred_2(numlist,ub,zs)
+    alt |> aux__numlist ~me ~zs cc ~ub ~lb:plIntTerm__1;;
+  NondetPred_3(numlist,lb,ub,zs)
+    alt |> aux__numlist ~me ~zs cc ~ub ~lb;;
 
   (****)
 
