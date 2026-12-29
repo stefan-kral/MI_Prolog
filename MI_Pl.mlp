@@ -5002,12 +5002,57 @@ module type InputStreamWithUngetType =  (* use for both text/binary mode *)
     val add_chars_while : t -> Buffer.t -> (char -> bool) -> unit
   end;;
 
+(* The column in which an output channel is, for the columns of format/2.  It is
+   read from the channel's buffer when asked for.  Only when the buffer is about
+   to be emptied it is noted: the output predicates write by out_string and
+   out_char, and flush by out_flush.  (What else is flushed -- messages, the
+   prompt -- has ended with a newline, or the user has given one.) *)
+external column_after : string -> (int[@untagged]) -> (int[@untagged]) = "mi__column_after_byte" "mi__column_after" [@@noalloc]
+external out_column   : out_channel -> (int[@untagged]) -> (int[@untagged]) -> (int[@untagged]) = "mi__out_column_byte" "mi__out_column" [@@noalloc]
+external out_room     : out_channel -> (int[@untagged]) = "mi__out_room_byte" "mi__out_room" [@@noalloc]
+
+type out_pos = { op_ch          : out_channel;
+                 mutable op_col : int;                (* the column ... *)
+                 mutable op_at  : int; }              (* ... at this position of the channel *)
+let out_poss : out_pos list ref = ref []              (* those that have been flushed amid a line *)
+let out_find ch = List.find_opt !out_poss ~f:(fun p -> p.op_ch == ch)
+let out_col ch = match out_find ch with
+  | Some p -> out_column ch p.op_at p.op_col
+  | None   -> out_column ch 0 0
+let out_note ch col = match out_find ch with
+  | Some p -> p.op_col <- col; p.op_at <- pos_out ch
+  | None   -> if col > 0 then out_poss := { op_ch = ch; op_col = col; op_at = pos_out ch } :: !out_poss
+let out_forget ch = out_poss := List.filter !out_poss ~f:(fun p -> p.op_ch != ch)       (* it is closed *)
+
+let out_flush ch = out_note ch (out_col ch); flush ch
+let out_string ch s =
+  if String.length s < out_room ch then output_string ch s
+  else begin
+    let col = column_after s (out_col ch) in
+    output_string ch s;
+    out_note ch col
+  end
+let out_char ch c = if out_room ch > 1 then output_char ch c else out_string ch (String.make 1 c)
+let out_buffer ch buf =
+  if Buffer.length buf < out_room ch then Buffer.output_buffer ch buf else out_string ch (Buffer.contents buf)
+(* input from the terminal: what has been written (a question, say) has to be
+   there before; and with the newline that the user gives the line is over *)
+let at_terminal = lazy (Unix.(try isatty stdin && isatty stdout with Unix_error _ -> false))
+let out_user_newline () =
+  if Lazy.force at_terminal then begin out_note stdout 1; out_note stdout 0 end      (* (1: there is an entry) *)
+let input_char_stdin () =
+  if Lazy.force at_terminal then out_flush stdout;
+  let c = while_waiting input_char stdin in
+  if c = '\n' then out_user_newline ();
+  c
+
 module InputStreamFromChannel =
   struct
     type s = Stdlib.in_channel
     type t = Stdlib.in_channel
     let create x = x
-    let input_char x = while_waiting Stdlib.input_char x     (* TBD: is this fast? rather buf? *)
+    let input_char x = if x == stdin then input_char_stdin ()
+                       else while_waiting Stdlib.input_char x     (* TBD: is this fast? rather buf? *)
   end
 
 module InputStreamFromString =
@@ -6647,9 +6692,9 @@ let array_nondet_member es cc alt =
 
 let plWriteTermToChannel ~me:_ ~flags ?(var_name_assoc = []) ~fd x =
   let buf = Buffer.create 11 in
-  let flush () = Buffer.output_buffer fd buf; Buffer.clear buf in
+  let flush () = out_buffer fd buf; Buffer.clear buf in
   write_term ~flush ~var_name_assoc ~flags ~buf x;
-  Buffer.output_buffer fd buf;;
+  out_buffer fd buf;;
 
 let dump_term x =
   Buffer.output_buffer stdout (write_term_to_buffer ~flags:PlWriteTermFlags.writeq x);;
@@ -13613,6 +13658,7 @@ let aux__close ~me ~s_or_a ~options =
 
       ARRAY_SET(pl_FDs,sd.index,pl_FD_invalid);
 
+      map_i_o_channel ~i:ignore ~o:out_forget sd.stream;
       (try  map_i_o_channel ~i:close_in ~o:close_out sd.stream
        with | Sys_error msg ->      (* e.g. flushing output failed: disk full *)
                 if not o_force then
@@ -13631,11 +13677,11 @@ DetPred_2(close,s_or_a,options)   aux__close ~me ~s_or_a ~options;;
 (*  flush_output/0, flush_output/1  ________________  8.11.7, 8.11.8  *)
 DetPred_0(flush_output)
   MARK_DID_IO;
-  !plCurrentOutput |> fun (_,fd,_) -> flush fd;;
+  !plCurrentOutput |> fun (_,fd,_) -> out_flush fd;;
 
 DetPred_1(flush_output,s_or_a)
   MARK_DID_IO;
-  pl_get_OutChannel ~alias:Maybe ~me s_or_a |> fun (_,fd,_) -> flush fd;;
+  pl_get_OutChannel ~alias:Maybe ~me s_or_a |> fun (_,fd,_) -> out_flush fd;;
 
 
 (*  stream_property/2  _____________________________________  8.11.8  *)
@@ -13912,7 +13958,7 @@ let [@inline always] pl_Out_Char_on_CurOut ~me x =
   MARK_DID_IO;
   let (stream,fd,info) = !plCurrentOutput in
   if   info.is_text
-  then output_char fd x
+  then out_char fd x
   else stream
        |> plThrow__error__permission_error__output__binary_stream ~me;;
 
@@ -13933,7 +13979,7 @@ DetPred_1(put_code,v)
 let pl_Out_Char_on_S_or_A ~me ~s_or_a x =
   MARK_DID_IO;
   let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
-  x |> output_char fd;;
+  x |> out_char fd;;
 
 DetPred_2(put_char,s_or_a,v)
   pl_Out_Char_on_S_or_A ~me ~s_or_a (pl_get_character ~me v);;
@@ -14956,7 +15002,7 @@ NondetPred_2(statistics,key,value)
           | #is_callable       as fact -> write fact
     end;
     puts ".\n";
-    Buffer.output_buffer fd buf;
+    out_buffer fd buf;
     flush fd;;
 
   DetPred_2(portray_clause,s_or_a,term)   MARK_DID_IO; pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a
@@ -17016,6 +17062,7 @@ let rec main_loop () =
               reply_line := raw;                  (* ignore blanks etc *)
               *)
               let raw = while_waiting input_line stdin in
+              out_user_newline ();
               reply_line := String.trim raw;                  (* ignore blanks etc *)
 
               if TST_MI_FLAG(w_ANSI_escs) then begin

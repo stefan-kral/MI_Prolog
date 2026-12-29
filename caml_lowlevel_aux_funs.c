@@ -2,12 +2,16 @@
 #include <string.h>
 
 #define CAML_NAME_SPACE
+#ifndef CAML_INTERNALS
+#define CAML_INTERNALS      /* struct channel of caml/io.h */
+#endif
 #include "caml/mlvalues.h"
 #include "caml/fail.h"
 #include "caml/alloc.h"
 
 #include "caml/signals.h"
 #include "caml/memory.h"
+#include "caml/io.h"
 
 
 //////////////////////////////////////////////////////////////////////////////
@@ -289,4 +293,58 @@ CAMLprim value mi__perf_cores(value unit) {
     return Val_int(n);
 #endif
   return Val_int(-1);
+}
+
+
+//////////////////////////////////////////////////////////////////////////////
+// the column of the cursor after some output (for format/2).  No allocation.
+//////////////////////////////////////////////////////////////////////////////
+
+// after the n bytes at s, if it was col before: as on a terminal (tab: to the
+// next multiple of 8); an UTF-8 sequence counts as one character
+static intnat column_after(const unsigned char *s, intnat n, intnat col) {
+  intnat i = n;
+  while (i > 0 && s[i-1] != '\n') i--;
+  if (i > 0) col = 0;                                   // behind the last newline
+  for (; i < n; i++) {
+    const unsigned char c = s[i];
+    if      (c >= 0x20)  { if ((c & 0xC0) != 0x80) col++; }
+    else if (c == '\t')  col = (col | 7) + 1;
+    else if (c == '\r')  col = 0;
+    else if (c == '\b')  { if (col > 0) col--; }
+    else                 col++;
+  }
+  return col;
+}
+
+CAMLprim intnat mi__column_after(value v_s, intnat col) {
+  return column_after((const unsigned char *) String_val(v_s), caml_string_length(v_s), col);
+}
+
+CAMLprim value mi__column_after_byte(value v_s, value v_col) {
+  return Val_long(mi__column_after(v_s, Long_val(v_col)));
+}
+
+// the column of an output channel, given that it was col at position pos: from
+// what is still in the channel's buffer.  0 if more has been flushed since.
+CAMLprim intnat mi__out_column(value v_ch, intnat pos, intnat col) {
+  const struct channel *ch = Channel(v_ch);
+  const intnat n = ch->curr - ch->buff;
+  intnat from = pos - (intnat) ch->offset;
+  if (from < 0 || from > n) { from = 0; col = 0; }
+  return column_after((const unsigned char *) ch->buff + from, n - from, col);
+}
+
+CAMLprim value mi__out_column_byte(value v_ch, value v_pos, value v_col) {
+  return Val_long(mi__out_column(v_ch, Long_val(v_pos), Long_val(v_col)));
+}
+
+// how much fits into the buffer of an output channel without flushing it
+CAMLprim intnat mi__out_room(value v_ch) {
+  const struct channel *ch = Channel(v_ch);
+  return ch->end - ch->curr;
+}
+
+CAMLprim value mi__out_room_byte(value v_ch) {
+  return Val_long(mi__out_room(v_ch));
 }

@@ -84,53 +84,60 @@ let bx_float_of ~me (x:plTerm) : float =
   | #is_var  -> plThrow__error__instantiation_error ~me
   | t        -> bx_type_error ~me "evaluable" t
 
-let bx_format_to_string ~me (fmt:plTerm) (args:plTerm) : string =
+(* col0: the column in which the output starts (not for a sink like atom(A)) *)
+let bx_format_to_string ?(col0 = 0) ~me (fmt:plTerm) (args:plTerm) : string =
   let f = bx_text ~me fmt in
   let args = ref (if pl_is_list args then getList_of_plList ~me args else [args]) in
   let next_arg () = match !args with
     | []      -> bx_format_error ~me "not enough arguments"
     | x :: xs -> args := xs; x in
   let out = Stdlib.Buffer.create 64 in
-  (* column bookkeeping: start of the current line and of the current
-     column segment, fill points (buffer position, char), last column stop *)
-  let line_start = ref 0 and seg_start = ref 0 and fills = ref [] and last_stop = ref 0 in
+  (* column bookkeeping: the column; start of the current segment (buffer
+     position) and its fill points (buffer position, char); the last column
+     stop.  ~N| counts from the start of the line, ~N+ from the last stop, at
+     first the column where the output starts (as PrologEx and Trealla; SWI
+     and SICStus: the start of the line). *)
+  let col = ref col0 and seg_start = ref 0 and fills = ref [] and last_stop = ref col0 in
   let emit s =
     Stdlib.Buffer.add_string out s;
+    col := column_after s !col;
     match Stdlib.String.rindex_opt s '\n' with
-    | Some i -> line_start := Stdlib.Buffer.length out - (Stdlib.String.length s - i - 1);
-                seg_start := !line_start; fills := []; last_stop := 0
+    | Some i -> seg_start := Stdlib.Buffer.length out - (Stdlib.String.length s - i - 1);
+                fills := []; last_stop := 0
     | None   -> () in
   let column_stop target =
-    let len = Stdlib.Buffer.length out in
-    let col = len - !line_start in
-    let pad = target - col in
+    let pad = target - !col in
     if pad > 0 then begin
-      let seg = Stdlib.Buffer.sub out !seg_start (len - !seg_start) in
+      let seg = Stdlib.Buffer.sub out !seg_start (Stdlib.Buffer.length out - !seg_start) in
       let fills = Stdlib.List.rev !fills in
       Stdlib.Buffer.truncate out !seg_start;
       (match fills with
        | [] -> Stdlib.Buffer.add_string out seg;
                Stdlib.Buffer.add_string out (Stdlib.String.make pad ' ')
        | _  ->
+          (* the same for each, one more for the last ones *)
           let k = Stdlib.List.length fills in
           let pos = ref 0 in
           Stdlib.List.iteri (fun i (p, c) ->
               let p = p - !seg_start in
               Stdlib.Buffer.add_string out (Stdlib.String.sub seg !pos (p - !pos));
-              let n = pad / k + (if i = k - 1 then pad mod k else 0) in
+              let n = pad / k + (if i >= k - pad mod k then 1 else 0) in
               Stdlib.Buffer.add_string out (Stdlib.String.make n c);
               pos := p) fills;
           Stdlib.Buffer.add_string out
-            (Stdlib.String.sub seg !pos (Stdlib.String.length seg - !pos)))
+            (Stdlib.String.sub seg !pos (Stdlib.String.length seg - !pos)));
+      col := target
     end;
-    last_stop := (if pad > 0 then target else Stdlib.Buffer.length out - !line_start);
+    last_stop := !col;
     seg_start := Stdlib.Buffer.length out;
     fills := [] in
   let n = Stdlib.String.length f in
   let i = ref 0 in
   while !i < n do
     let c = f.[!i] in
-    if c <> '~' then begin emit (Stdlib.String.make 1 c); incr i end
+    if c <> '~' then begin
+      let j = match Stdlib.String.index_from_opt f !i '~' with Some j -> j | None -> n in
+      emit (Stdlib.String.sub f !i (j - !i)); i := j end
     else begin
       incr i;
       if !i >= n then bx_format_error ~me "truncated format specification";
@@ -177,6 +184,7 @@ let bx_format_to_string ~me (fmt:plTerm) (args:plTerm) : string =
                            | 'e' -> Printf.sprintf "%.*e" p x
                            | _   -> Printf.sprintf "%.*g" p x)
        | 'n' -> for _ = 1 to numd 1 do emit "\n" done
+       | 'N' -> if !col > 0 then emit "\n"
        | 'c' -> (match pl_deref (next_arg ()) with
                  | `Int z when Z.fits_int z && Z.sign z >= 0 ->
                     let b = Stdlib.Buffer.create 4 in
@@ -201,7 +209,7 @@ let bx_format_to_string ~me (fmt:plTerm) (args:plTerm) : string =
                 fills := (Stdlib.Buffer.length out, ch) :: !fills
        | '|' -> column_stop (match !num with
                              | Some k -> k
-                             | None   -> Stdlib.Buffer.length out - !line_start)
+                             | None   -> !col)
        | '+' -> column_stop (!last_stop + numd 8)
        | _   -> bx_error ~me (`Compound2("existence_error", `Atom "format_character",
                                            `Atom (Stdlib.String.make 1 d))))
@@ -213,7 +221,7 @@ let bx_format_to_string ~me (fmt:plTerm) (args:plTerm) : string =
 let bx_write_current_output ~me (s:string) =
   MARK_DID_IO;
   let (term,fd,info) = !plCurrentOutput in
-  if info.is_text then output_string fd s
+  if info.is_text then out_string fd s
   else plThrow__error__permission_error__output__binary_stream ~me term
 
 (* unify a sink atom(A) / string(S) / codes(Cs) / codes(Cs,T) / chars(Cs) /
@@ -243,21 +251,22 @@ DetPred_1(print,x)
 DetPred_2(print,s_or_a,x)
   MARK_DID_IO;
   let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
-  output_string fd (write_term_to_string ~flags:!PlWriteTermFlags.print x);;
+  out_string fd (write_term_to_string ~flags:!PlWriteTermFlags.print x);;
+
+let bx_current_col () = let (_,fd,_) = !plCurrentOutput in out_col fd
 
 DetPred_1(format,f)
-  bx_write_current_output ~me (bx_format_to_string ~me f plNIL);;
+  bx_write_current_output ~me (bx_format_to_string ~col0:(bx_current_col ()) ~me f plNIL);;
 
 DetPred_2(format,f,args)
-  bx_write_current_output ~me (bx_format_to_string ~me f args);;
+  bx_write_current_output ~me (bx_format_to_string ~col0:(bx_current_col ()) ~me f args);;
 
 NondetPred_3(format,sink,f,args)
-  let s = bx_format_to_string ~me f args in
-  if bx_is_sink sink then ignore (bx_unify_sink sink s cc alt)
+  if bx_is_sink sink then ignore (bx_unify_sink sink (bx_format_to_string ~me f args) cc alt)
   else begin
     MARK_DID_IO;
     let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me sink in
-    output_string fd s;
+    out_string fd (bx_format_to_string ~col0:(out_col fd) ~me f args);
     cc alt
   end;;
 
