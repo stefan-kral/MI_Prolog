@@ -50,10 +50,7 @@ module Lib__engines : sig
 
   (* a copy of t whose variables are new variables of engine eng *)
   let copy_into (eng : pl_engine) (t : plTerm) : plTerm =
-    plCopyTerm__start ();
-    let c = pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng)) t in
-    IntHashtbl.reset (plCopyTerm__tbl ());
-    c
+    pl_copy_term ~map:(fun _ -> plFreshVar eng) t
 
   (* a new engine with a copy of goal in it (made by the calling domain, so
      that no two domains copy at the same time) *)

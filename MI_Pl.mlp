@@ -2127,32 +2127,147 @@ let k__Unify_2    = PRED_IND_W_STR("=",2);;
 
 #define INVALID_ARG   (invalid_arg __FUNCTION__)
 
-let pl_copy_term_and_intern_strings__key = Domain.DLS.new_key (fun () -> StringHashtbl.create 11)
-let pl_copy_term_and_intern_strings : plTerm -> plTerm =
-  fun term ->
-  let interned = Domain.DLS.get pl_copy_term_and_intern_strings__key in   (* per domain *)
-  let m s = StringHashtbl.find_opt interned s
-            |> function Some x -> x
-	              | None   -> let v = ((`Atom s),s) in
-                                  StringHashtbl.replace interned s v; v in
-  let rec f term =
+(* The copying of a term, for copy_term/2, findall/3, assert, exceptions, ...
+
+   No recursion: every minor GC scans the whole stack, which makes a deep
+   recursion slow.  A new block is made at once, with copy_pending in the place
+   of each argument that is to be copied itself, and stored where it belongs;
+   then its arguments are filled in.  What is left to do is a list on the heap
+   -- and nothing for the last argument: a list or f(a,f(a,f(a,...))) takes no
+   space beside the copy.
+
+   leaf x:   the copy of x, or copy_pending if that is a compound (or a
+             mutable, whose value is to be copied, too: mut m is the new one)
+   name s:   the functor's name in the copy
+   mark x c: x is a compound and c its copy (still incomplete)
+
+   Arguments are taken from left to right: the copy's fresh variables are
+   made in the order of their first occurrence, so the standard order of the
+   copies' variables is that of the original's. *)
+let copy_pending : plTerm = `Atom (String.concat ~sep:"_" ["copy";"pending"])      (* known by its address *)
+
+type copy_rest =
+  | C_done
+  | C_arg   of plTerm * Obj.t * int * copy_rest            (* this one, to that field of that block *)
+  | C_args  of plTerm array * int * Obj.t * copy_rest      (* the arguments from the i-th on *)
+  | C_elems of plTerm list * Obj.t * copy_rest             (* the elements that follow that cell *)
+
+let [@inline always] copy_store (dst:Obj.t) i (x:plTerm) = Array.unsafe_set (Obj.obj dst : plTerm array) i x
+let [@inline always] copy_store_tail (dst:Obj.t) (l:plTerm list) = Array.unsafe_set (Obj.obj dst : plTerm list array) 1 l
+
+let copy_walk ~(leaf : plTerm -> plTerm) ~(name : string -> string) ~(mark : plTerm -> plTerm -> unit)
+              ~(mut : plTerm plMutable -> plTerm plMutable) (x:plTerm) : plTerm =
+  let rec go x dst i k =                                   (* copy x to dst's i-th field, then k *)
+    let c = leaf x in
+    if c != copy_pending then begin copy_store dst i c; next k end
+    else build (pl_deref x) dst i k
+  (* the same just after leaf x = copy_pending: only the block that has been
+     marked since then may be marked (a cyclic term) *)
+  and again x dst i k =
+    let x' = pl_deref_maybe_marked x in
+    if plTerm_is_marked x' then go x' dst i k else build x' dst i k
+  and build x dst i k =                                    (* x: dereferenced, and leaf x = copy_pending *)
     break_point ();
-    match pl_deref term with
+    match x with
+      | `Compound2(s,y,z) ->
+         let c = leaf y in
+         let d = if c == copy_pending then c else leaf z in
+         let t = (name s,c,d) in
+         let new_ = `Compound2 t in
+         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 1 k
+      | `Cons(y,z) ->
+         let c = leaf y in
+         let d = if c == copy_pending then c else leaf z in
+         let t = (c,d) in
+         let new_ = `Cons t in
+         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 0 k
+      | `Pair(y,z) ->
+         let c = leaf y in
+         let d = if c == copy_pending then c else leaf z in
+         let t = (c,d) in
+         let new_ = `Pair t in
+         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 0 k
+      | `Compound1(s,y) ->
+         let c = leaf y in
+         let t = (name s,c) in
+         let new_ = `Compound1 t in
+         copy_store dst i new_; mark x new_;
+         if c == copy_pending then again y (Obj.repr t) 1 k else next k
+      | `CompoundN(s,ys) ->
+         let cs = Array.make (Array.length ys) copy_pending in
+         let new_ = `CompoundN(name s,cs) in
+         copy_store dst i new_; mark x new_; args ys 0 (Obj.repr cs) k
+      | `List(y,ys) ->
+         let c = leaf y in
+         let t = (c,[]) in
+         let new_ = `List t in
+         copy_store dst i new_; mark x new_;
+         if c == copy_pending then again y (Obj.repr t) 0 (elems_rest ys (Obj.repr t) k)
+         else elems ys (Obj.repr t) k
+      | `Mut m ->
+         let m' = mut m in
+         copy_store dst i (`Mut m'); go m.m_dat (Obj.repr m') 2 k                (* 2: m_dat *)
+      | _ -> failwith __FUNCTION__
+  (* y and z, whose copies are c and d if not pending, to dst's fields i and i+1 *)
+  and two y c z d dst i k =
+    if      c == copy_pending then again y dst i (C_arg(z,dst,i+1,k))
+    else if d == copy_pending then again z dst (i+1) k
+    else next k
+  and args ys i dst k =
+    if i = Array.length ys then next k
+    else let y = Array.unsafe_get ys i in
+         let c = leaf y in
+         if      c != copy_pending       then begin copy_store dst i c; args ys (i+1) dst k end
+         else if i+1 = Array.length ys   then again y dst i k
+         else again y dst i (C_args(ys,i+1,dst,k))
+  and elems ys dst k = match ys with
+    | []       -> next k
+    | y :: ys  -> break_point ();
+                  let c = leaf y in
+                  let l = [c] in
+                  copy_store_tail dst l;
+                  if c == copy_pending then again y (Obj.repr l) 0 (elems_rest ys (Obj.repr l) k)
+                  else elems ys (Obj.repr l) k
+  and elems_rest ys dst k = match ys with [] -> k | _ -> C_elems(ys,dst,k)
+  and next = function
+    | C_done            -> ()
+    | C_arg(x,dst,i,k)  -> go x dst i k
+    | C_args(ys,i,dst,k)-> args ys i dst k
+    | C_elems(ys,dst,k) -> elems ys dst k in
+  let c = leaf x in
+  if c != copy_pending then c
+  else begin
+    let root = [|copy_pending|] in
+    build (pl_deref x) (Obj.repr root) 0 C_done;
+    Array.unsafe_get root 0
+  end
+
+let pl_copy_term_and_intern_strings__key = Domain.DLS.new_key (fun () -> StringHashtbl.create 11)
+(* s -> the one atom and the one string of that name (per domain) *)
+let string_interner () : string -> plTerm * string =
+  let interned = Domain.DLS.get pl_copy_term_and_intern_strings__key in
+  fun s -> match StringHashtbl.find_opt interned s with
+           | Some x -> x
+           | None   -> let v = ((`Atom s : plTerm),s) in StringHashtbl.replace interned s v; v
+
+let copy_impossible _ = failwith __FUNCTION__
+
+(* the variables and mutables stay; Exit: more than max compounds (one that
+   occurs several times is counted -- and copied -- each time) *)
+let pl_copy_term_and_intern_strings ?(max = max_int) (term:plTerm) : plTerm =
+  let left = ref max in
+  let m = string_interner () in
+  let leaf x = match pl_deref x with
     | #is_var as v      -> v
     | `Mut m            -> `Mut m (* perform actual copy of heap-cell *)
     | `Nil ()           -> `Nil ()
     | `Float f          -> `Float f
     | `Int x            -> `Int x
-    | `Atom s           -> let (atom,str) = m s in atom
-    | `Chrs(s,ofs,len)  -> let (   _,str) = m s in mk_chrs ~str ~ofs ~len
-
-    | `Compound1(s,x)   -> let (atom,str) = m s in `Compound1(str,f x)
-    | `Compound2(s,x,y) -> let (atom,str) = m s in `Compound2(str,f x,f y)
-    | `CompoundN(s,xs)  -> let (atom,str) = m s in `CompoundN(str,Array.map ~f xs)
-    | `List(x,xs)       -> `List(f x,xs |> List.rev_map ~f |> List.rev)
-    | `Cons(x,xs)       -> `Cons(f x,f xs)
-    | `Pair(x,y)        -> `Pair(f x,f y) in
-  f term
+    | `Atom s           -> fst (m s)
+    | `Chrs(s,ofs,len)  -> mk_chrs ~str:(snd (m s)) ~ofs ~len
+    | #is_compound      -> copy_pending in
+  copy_walk ~leaf ~name:(fun s -> snd (m s)) ~mut:copy_impossible term
+            ~mark:(fun _ _ -> if !left = 0 then raise Exit; decr left)
 
 (* SEC copy_term ENDS *)
 
@@ -2169,13 +2284,13 @@ let pl_new_mutable_copy (eng:pl_engine) (dat:plTerm) : plTerm =
    mutable occurring several times stays shared in the copy (also cyclic
    through its value).  ~share_mutables: keep the same mutable instead
    (pl_deep_copy: a structure copy that stays connected). *)
-let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
+let pl_copy_term ?(share_mutables = false) ?(intern = false) ~map x : plTerm =
   (* the copies, by mark: a local array doubled when full (no Dynarray,
      which needs OCaml >= 5.2) *)
   let terms  = ref [||] and n_terms = ref 0 in
   let marked = ref [] in
   let ok = marks_allowed () in
-  let mark original copy = if not ok then copy else let () = marked := original :: !marked in
+  let mark original copy = if ok then begin marked := original :: !marked;
                            if !n_terms = Array.length !terms then begin
                              let a = Array.make (max 8 (2 * !n_terms)) plNIL in
                              Array.blit ~src:!terms ~src_pos:0 ~dst:a ~dst_pos:0 ~len:!n_terms;
@@ -2183,104 +2298,154 @@ let pl_copy_term ?(share_mutables = false) ~map x : plTerm =
                            end;
                            Array.unsafe_set !terms !n_terms copy;
                            incr n_terms;
-                           plTerm_mark original !n_terms;
-                           copy in
+                           plTerm_mark original !n_terms end in
+  (* map is asked once for each variable: its block is marked then; without
+     marks a table does it (a list while there are few) *)
+  let map = if ok then map
+            else let few = ref [] and n = ref 0 and many = ref None in
+                 fun v -> let id = get_var_id v in
+                          match !many with
+                          | Some tbl -> (match IntHashtbl.find_opt tbl id with
+                                         | Some c -> c
+                                         | None   -> let c = map v in IntHashtbl.replace tbl id c; c)
+                          | None -> match List.assoc_opt id !few with
+                                    | Some c -> c
+                                    | None   -> let c = map v in
+                                                few := (id,c) :: !few;
+                                                incr n;
+                                                if !n = 16 then begin
+                                                  let tbl = IntHashtbl.create 64 in
+                                                  List.iter !few ~f:(fun (id,c) -> IntHashtbl.replace tbl id c);
+                                                  many := Some tbl
+                                                end;
+                                                c in
   (* mutables cannot be marked (their block holds the record pointer):
      original record -> its copy, by physical equality *)
   let muts = ref [] in
-  let rec f x =
-    break_point ();
-    match pl_deref_maybe_marked x with
-    | t when plTerm_is_marked t -> let index0 = plTerm_get_mark t - 1 in
-                                   Array.unsafe_get !terms index0
+  let mut m = let r = { m_id   = (let eng = THE_ENGINE in
+                                  let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i);
+                        m_time = (THE_ENGINE).e_only_trail_lt;
+                        m_dat  = copy_pending } in
+              muts := (m, (`Mut r : plTerm)) :: !muts; r in
+  let strings = if intern then string_interner () else copy_impossible in
+  let leaf x = match pl_deref_maybe_marked x with
+    | t when plTerm_is_marked t -> Array.unsafe_get !terms (plTerm_get_mark t - 1)
     | `Int x       -> `Int x                (* perform actual copy... *)
     | `Nil ()      -> `Nil ()                   (* ...but do not mark *)
-    | `Chrs(s,o,l) -> `Chrs(s,o,l)
-    | `Atom s      -> `Atom s
+    | `Chrs(s,o,l) -> `Chrs((if intern then snd (strings s) else s),o,l)
+    | `Atom s      -> if intern then fst (strings s) else `Atom s
     | `Float f     -> `Float f
-    | `Mut m as t when share_mutables -> t
-    | `Mut m       -> (match List.assq_opt m !muts with
-                       | Some c -> c
-                       | None   -> let c = pl_new_mutable_copy (THE_ENGINE) plNIL in
-                                   muts := (m, c) :: !muts;
-                                   (match c with `Mut r -> r.m_dat <- f m.m_dat | _ -> ());
-                                   c)
-    (* left before right (OCaml evaluates constructor arguments right to
-       left): the copy's fresh variables are created in the order of their
-       first occurrence, so the standard order of the copies' variables is
-       that of the original's (copy_term/2, findall/3, ...) *)
-    | original -> (match original with
-                   | #is_var      as v -> map v
-                   | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
-                   | `Cons(x,y)        -> let x = f x in `Cons(x,f y)
-                   | `List(x,xs)       -> let x = f x in `List(x,List.map ~f xs)
-                   | `Compound1(s,x)   -> `Compound1(s,f x)
-                   | `Compound2(s,x,y) -> let x = f x in `Compound2(s,x,f y)
-                   | `CompoundN(s,xs)  -> `CompoundN(s,Array.map ~f xs)
-                   | _________________ -> failwith "pl_copy_term"
-                  )|> mark original in
+    | `Mut m       -> if share_mutables then `Mut m
+                      else (match List.assq_opt m !muts with
+                            | Some c -> c
+                            | None   -> copy_pending)
+    | #is_var as v -> let c = map v in mark (v :> plTerm) c; c
+    | #is_compound -> copy_pending in
+  let name = if intern then fun s -> snd (strings s) else Fun.id in
+  let f x = copy_walk ~leaf ~name ~mark ~mut x in
   eval_and_finally_unmark_plTermList f (x:>plTerm) marked Fun.id;;
 
 (***)
+
+(* A walk through the subterms of x, from left to right, without recursion (as
+   copy_walk).  visit t: t dereferenced, if its arguments are to be visited,
+   too -- otherwise anything that is not compound.
+   ok:      mark each such t (with 1), and add it to marked
+   leave t: called when all arguments of t have been visited. *)
+type walk_rest =
+  | V_end
+  | V_term  of plTerm * walk_rest
+  | V_args  of plTerm array * int * walk_rest              (* the arguments from the i-th on *)
+  | V_elems of plTerm list * walk_rest
+  | V_leave of plTerm * walk_rest
+
+let term_walk ?leave ~marked ~ok ~(visit : plTerm -> plTerm) (x:plTerm) : unit =
+  let [@inline] mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
+  let after x k = match leave with None -> k | Some _ -> V_leave(x,k) in
+  let rec go x k = args_of (visit x) k
+  and args_of x k = match x with
+    | `Compound2(_,y,z) | `Cons(y,z) | `Pair(y,z) ->
+       break_point ();
+       mark x;
+       let k = after x k in
+       (match visit y with
+        | #is_compound as y -> args_of (y :> plTerm) (V_term(z,k))
+        | _                 -> go z k)
+    | `Compound1(_,y)  -> break_point (); mark x; go y (after x k)
+    | `CompoundN(_,ys) -> break_point (); mark x; args ys 0 (after x k)
+    | `List(y,ys)      -> mark x; elems y ys (after x k)
+    | _                -> next k
+  and args ys i k =
+    if i+1 >= Array.length ys then go (Array.unsafe_get ys i) k
+    else match visit (Array.unsafe_get ys i) with
+         | #is_compound as y -> args_of (y :> plTerm) (V_args(ys,i+1,k))
+         | _                 -> args ys (i+1) k
+  and elems y ys k = match ys with
+    | []      -> go y k
+    | z :: zs -> break_point ();
+                 match visit y with
+                 | #is_compound as y -> args_of (y :> plTerm) (V_elems(ys,k))
+                 | _                 -> elems z zs k
+  and next = function
+    | V_end            -> ()
+    | V_term(x,k)      -> go x k
+    | V_args(ys,i,k)   -> args ys i k
+    | V_elems([],k)    -> next k
+    | V_elems(y::ys,k) -> elems y ys k
+    | V_leave(x,k)     -> (match leave with Some f -> f x | None -> ()); next k in
+  go x V_end
 
 let pl_is_ground (x:plTerm) : bool =
   let marked = ref [] in
   let ok = marks_allowed () in
   let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
-  let rec f x =
+  let rec f x k =                                          (* x, then k *)
     break_point ();
     match pl_deref_maybe_marked x with
-    | t when plTerm_is_marked t -> true
-    | #is_atomic                -> true
-    | #is_Chars                 -> true
-    | #is_mutable_var           -> false
-    | `List(x,xs)          as t -> mark t; f x && List.for_all ~f xs
-    | `Compound1(_,x)      as t -> mark t; f x
-    | `Cons(x,y)           as t -> mark t; f x && f y
-    | `Pair(x,y)           as t -> mark t; f x && f y
-    | `Compound2(_,x,y)    as t -> mark t; f x && f y
-    | `CompoundN(_,xs)     as t -> mark t; Array.for_all ~f xs in
-  eval_and_finally_unmark_plTermList f x marked Fun.id;;
+    | t when plTerm_is_marked t       -> next k
+    | #is_atomic                      -> next k
+    | #is_Chars                       -> next k
+    | #is_mutable_var                 -> false
+    | `List(x,xs)                as t -> mark t; f x (V_elems(xs,k))
+    | `Compound1(_,x)            as t -> mark t; f x k
+    | `Compound2(_,x,y)
+      | `Cons(x,y) | `Pair(x,y)  as t -> mark t; f x (V_term(y,k))
+    | `CompoundN(_,xs)           as t -> mark t; f ARRAY_GET(xs,0) (V_args(xs,1,k))
+  and next = function
+    | V_end                                       -> true
+    | V_term(x,k)                                 -> f x k
+    | V_args(xs,i,k) when i+1 = Array.length xs   -> f ARRAY_GET(xs,i) k
+    | V_args(xs,i,k)                              -> f ARRAY_GET(xs,i) (V_args(xs,i+1,k))
+    | V_elems([],k)                               -> next k
+    | V_elems(x::xs,k)                            -> f x (V_elems(xs,k))
+    | V_leave(_,k)                                -> next k in
+  eval_and_finally_unmark_plTermList (fun x -> f x V_end) x marked Fun.id;;
 
 (* A.K.A. term_nodecount *)
 let pl_term_dagsize (x:plTerm) : int =
   let marked = ref [] in
   let ok = marks_allowed () in
-  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let n_nodes = ref 0 in
-  let rec f x =
-    break_point ();
-    match pl_deref_maybe_marked x with
-    | t when plTerm_is_marked t -> ()
+  let visit x = match pl_deref_maybe_marked x with
+    | t when plTerm_is_marked t -> plNIL
     | t -> incr n_nodes; (* this includes mutables and variables, too *)
            match t with
-           | #is_atomic        -> ()
-           | #is_Chars         -> ()
-           | #is_mutable_var   -> ()
-           | `Compound1(_,x)   -> mark t; f x
-           | `Compound2(_,x,y) -> mark t; f x; f y
-           | `Pair(x,y)        -> mark t; f x; f y
-           | `Cons(x,y)        -> mark t; f x; f y
-           | `List(x,xs)       -> mark t;  List.iter ~f (x::xs)
-           | `CompoundN(_,xs)  -> mark t; Array.iter ~f xs in
+           | #is_atomic_mutable_var | #is_Chars -> plNIL
+           | #is_compound                  as t -> (t :> plTerm) in
+  let f x = term_walk ~marked ~ok ~visit x in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_nodes);;
 
 let pl_term_refcount (x:plTerm) : int =
   let marked = ref [] in
   let ok = marks_allowed () in
-  let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let n_refs = ref 0 in
-  let rec f = function
-    | t when plTerm_is_marked t       -> ()
-    | `V  v when obj_is_block v       -> incr n_refs; f v
-    | `AV a when obj_is_block a.a_ptr -> incr n_refs; f a.a_ptr
-    | #is_atomic_mutable_var          -> ()
-    | #is_Chars                       -> ()
-    | `Compound1(_,x)            as t -> mark t; f x
-    | `Pair(x,y) | `Cons(x,y)    as t -> mark t; f x; f y
-    | `Compound2(_,x,y)          as t -> mark t; f x; f y
-    | `List(x,xs)                as t -> mark t;  List.iter ~f (x::xs)
-    | `CompoundN(_,xs)           as t -> mark t; Array.iter ~f xs in
+  let rec visit = function
+    | t when plTerm_is_marked t           -> plNIL
+    | `V  v when obj_is_block v           -> incr n_refs; visit v
+    | `AV a when obj_is_block a.a_ptr     -> incr n_refs; visit a.a_ptr
+    | #is_atomic_mutable_var | #is_Chars  -> plNIL
+    | #is_compound                   as t -> (t :> plTerm) in
+  let f x = term_walk ~marked ~ok ~visit x in
   eval_and_finally_unmark_plTermList f x marked (fun () -> !n_refs);;
 
 let aux__term_variables_rev (x:plTerm) : is_var list =
@@ -2289,20 +2454,27 @@ let aux__term_variables_rev (x:plTerm) : is_var list =
   let mark_var x = marked := x :: !marked; plTerm_mark x 1 in
   let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
   let acc = ref [] in
-  let rec f x =
+  let rec f x k =                                          (* x, then k *)
     break_point ();
     match pl_deref_maybe_marked x with
-    | t when plTerm_is_marked t -> ()
-    | #is_atomic_mutable        -> ()
-    | #is_Chars                 -> ()
-    | #is_var              as t -> mark_var t; acc := t :: !acc
-    | `Compound1(_,x)      as t -> mark t; f x
-    | `Pair(x,y)           as t -> mark t; f x; f y
-    | `Cons(x,y)           as t -> mark t; f x; f y
-    | `Compound2(_,x,y)    as t -> mark t; f x; f y
-    | `List(x,xs)          as t -> mark t;  List.iter ~f (x::xs)
-    | `CompoundN(_,xs)     as t -> mark t; Array.iter ~f xs in
-  eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
+    | t when plTerm_is_marked t       -> next k
+    | #is_atomic_mutable              -> next k
+    | #is_Chars                       -> next k
+    | #is_var                    as t -> mark_var t; acc := t :: !acc; next k
+    | `List(x,xs)                as t -> mark t; f x (V_elems(xs,k))
+    | `Compound1(_,x)            as t -> mark t; f x k
+    | `Compound2(_,x,y)
+      | `Cons(x,y) | `Pair(x,y)  as t -> mark t; f x (V_term(y,k))
+    | `CompoundN(_,xs)           as t -> mark t; f ARRAY_GET(xs,0) (V_args(xs,1,k))
+  and next = function
+    | V_end                                       -> ()
+    | V_term(x,k)                                 -> f x k
+    | V_args(xs,i,k) when i+1 = Array.length xs   -> f ARRAY_GET(xs,i) k
+    | V_args(xs,i,k)                              -> f ARRAY_GET(xs,i) (V_args(xs,i+1,k))
+    | V_elems([],k)                               -> next k
+    | V_elems(x::xs,k)                            -> f x (V_elems(xs,k))
+    | V_leave(_,k)                                -> next k in
+  eval_and_finally_unmark_plTermList (fun x -> f x V_end) x marked (fun _ -> !acc);;
 
 let pl_term_variables_rev (x:plTerm) : is_var list =
   match pl_deref x with
@@ -2360,10 +2532,13 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
     | #is_mutable_var   -> ()
     | `Int z            -> add_z z
     | `Float f          -> add_f f
-    | #is_callable as t -> functor_and_args_and_arity_of_callable t
-                           |> fun (s,args,n) -> add_s s n;
-                                                t |> mark;
-                                                Array.iter ~f args in
+    | #is_callable as t -> let (s,args,n) = functor_and_args_and_arity_of_callable t in
+                           add_s s n;
+                           t |> mark;
+                           if n > 0 then begin
+                             for i = 0 to n-2 do f ARRAY_GET(args,i) done;
+                             f ARRAY_GET(args,n-1)                             (* a tail call *)
+                           end in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
@@ -2457,42 +2632,18 @@ let pl_term_size32_opt (x:plTerm) : int option =
 
 (***)
 
-(* the scratch table of the copy (original variable id -> copy), one per
-   domain: engines in other domains copy at the same time *)
-let plCopyTerm__tbl_key = Domain.DLS.new_key (fun () -> IntHashtbl.create 11)
-let [@inline] plCopyTerm__tbl () = Domain.DLS.get plCopyTerm__tbl_key
-
-let pl_copy_term_var_mapper ~nu_var v =
-  let id = get_var_id v in
-  match IntHashtbl.find_opt (plCopyTerm__tbl ()) id with
-  | Some x -> x
-  | None   -> let d = nu_var v in IntHashtbl.replace (plCopyTerm__tbl ()) id d; d;;
-
-let pl_copy_term_default_var_mapper (eng:pl_engine) = pl_copy_term_var_mapper ~nu_var:(fun _ -> plFreshVar eng);;
-
-(* The table is emptied after a copy.  An exception may have ended the last
-   one (stack overflow, no memory, a signal): its variables must not turn up
-   in this copy. *)
-let plCopyTerm__start () =
-  let tbl = plCopyTerm__tbl () in
-  if IntHashtbl.length tbl <> 0 then IntHashtbl.reset tbl;;
-
 let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
   | `Atom a      -> `Atom a
   | `Int x       -> `Int x                                   (* perform actual copy here *)
   | `Float f     -> `Float f
   | `Nil ()      -> `Nil ()
-  | term         -> plCopyTerm__start ();
-                    let copy = term |> pl_copy_term ~map:(pl_copy_term_default_var_mapper eng) in
-                    IntHashtbl.reset (plCopyTerm__tbl ());
-                    copy;;
+  | term         -> pl_copy_term ~map:(fun _ -> plFreshVar eng) term;;
 
+(* l and r with the variables they have in common *)
 let plCopyTerm2 (eng:pl_engine) ?(nu_var = fun _ -> plFreshVar eng) l r =
-  plCopyTerm__start ();
-  let x = l |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
-  let y = r |> pl_copy_term ~map:(pl_copy_term_var_mapper ~nu_var) in
-  IntHashtbl.reset (plCopyTerm__tbl ());
-  (x,y)
+  match pl_copy_term ~map:nu_var (`Pair((l :> plTerm),(r :> plTerm))) with
+  | `Pair(x,y) -> (x,y)
+  | _          -> failwith __FUNCTION__
 
 let plCopyTerm2_w_zero_based_varIDs (eng:pl_engine) l r =
   plCopyTerm2 eng ~nu_var:(let i = ref 0 in fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r
@@ -2508,9 +2659,14 @@ let plCopyTerm2_w_zero_based_varIDs' (eng:pl_engine) l r =
    goal_expansion result) out of a throw-away barrier while staying connected to
    the surrounding (clause) variables.  This is pl_copy_term with the identity
    variable map; pl_copy_term's own marking preserves sharing and tolerates
-   cyclic terms.  (It must NOT use pl_copy_term_var_mapper -- that writes the
-   shared plCopyTerm__tbl, which only plCopyTerm eng/plCopyTerm2 eng reset.) *)
+   cyclic terms. *)
 let pl_deep_copy term = pl_copy_term ~share_mutables:true ~map:(fun v -> (v :> plTerm)) term
+
+(* the same for the term of an exception, its strings interned; the usual small
+   one is copied without marking *)
+let pl_copy_ball term =
+  try pl_copy_term_and_intern_strings ~max:100 term
+  with Exit -> pl_copy_term ~share_mutables:true ~intern:true ~map:(fun v -> (v :> plTerm)) term
 
 (***)
 
@@ -2700,22 +2856,15 @@ let pl_is_cyclic_term (x:plTerm) : bool =
   if not (marks_allowed ()) then pl_is_cyclic_term_nomark x else
   let exception Found_cycle in
   let marked  = ref [] in
-  let grey  x = marked := x :: !marked; plTerm_mark x 1 in
   let black x = plTerm_set_mark x 2 in
-  let rec f t =
-    break_point ();
+  let visit t =
     let t = pl_deref_maybe_marked t in
     if   plTerm_is_marked t
-    then (if plTerm_get_mark t = 1 then raise Found_cycle)   (* grey -> back edge *)
+    then (if plTerm_get_mark t = 1 then raise Found_cycle; plNIL)   (* grey -> back edge *)
     else match t with
-         | #is_atomic_mutable  -> ()
-         | #is_Chars           -> ()
-         | #is_var             -> ()
-         | `Compound1(_,a)     -> grey t; f a;                     black t
-         | `Pair(a,b) | `Cons(a,b)
-           | `Compound2(_,a,b) -> grey t; f a; f b;                black t
-         | `List(a,xs)         -> grey t; List.iter ~f (a::xs);    black t
-         | `CompoundN(_,xs)    -> grey t; Array.iter ~f xs;        black t in
+         | #is_atomic_mutable_var | #is_Chars -> plNIL
+         | #is_compound                  as t -> (t :> plTerm) in
+  let f x = term_walk ~marked ~ok:true ~visit ~leave:black x in
   eval_and_finally_unmark_plTermList
     (fun x -> try f x; false with Found_cycle -> true) (x:>plTerm) marked Fun.id;;
 
@@ -3677,7 +3826,7 @@ let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
 (* exn with a copy of its term: bindings that the term shares with the goal
    are about to be undone *)
 let exn_keep_term = function
-  | PlEXN t -> PlEXN (pl_copy_term_and_intern_strings t)
+  | PlEXN t -> PlEXN (pl_copy_ball t)
   | e       -> e
 
 (* the order: newest sentinel first, i.e. the inner one of two nested frames
@@ -6730,20 +6879,13 @@ let pl_varterm_not_occurs_in =
   let check_deeper (e:plTerm) (x:plTerm) : bool =
     let marked = ref [] in
     let ok = marks_allowed () in
-    let mark x = if ok then begin marked := x :: !marked; plTerm_mark x 1 end in
 
-    let rec f t = break_point ();
-                  let t = pl_deref_maybe_marked t in
-                  plTerm_is_marked t
-                  || match t with
-                     | #is_atomic_mutable        -> true
-                     | #is_Chars                 -> true
-                     | #is_var                   -> t != e
-                     | `List(x,xs)               -> t |> mark; f x && List.for_all ~f xs
-                     | `Compound1(_,x)           -> t |> mark; f x
-                     | `Compound2(_,x,y)
-                       | `Cons(x,y) | `Pair(x,y) -> t |> mark; f x && f y
-                     | `CompoundN(_,xs)          -> t |> mark; Array.for_all ~f xs in
+    let visit t = match pl_deref_maybe_marked t with
+      | t when plTerm_is_marked t       -> plNIL
+      | #is_atomic_mutable | #is_Chars  -> plNIL
+      | #is_var                    as t -> if (t :> plTerm) == e then raise_notrace Exit; plNIL
+      | #is_compound               as t -> (t :> plTerm) in
+    let f x = try term_walk ~marked ~ok ~visit x; true with Exit -> false in
     eval_and_finally_unmark_plTermList f x marked Fun.id in
   fun (e:plTerm) (x:plTerm) -> let  x = pl_deref x in
                                INCR_N_OCCURS_CHECKS;
@@ -8990,7 +9132,7 @@ let pl__catch_3 ~me goal catcher recovery ctx cc alt =
        bindings the ball still shares with the goal, so the catcher would receive
        unbound variables where values were thrown (breaks e.g. clpz's
        with_local_attributes, which throws a result term). *)
-    let t = pl_copy_term_and_intern_strings t in
+    let t = pl_copy_ball t in
     ignore (scc_unwind alt.eng old__next_var_id Exit);     (* t is a copy already *)
     backtrack_to alt.eng old__top_of_trail;
     attvar_backtrack alt.eng old__next_var_id;
@@ -9624,18 +9766,20 @@ NondetPred_2(subsumes_term,generic,specific)
   then alt |> cc
   else begin
       let vars = pl_term_variables specific in
-      let rec unchanged seen = function                           (* still variables, and different ones *)
+      let seen = IntHashtbl.create 11 in
+      let rec unchanged = function                                (* still variables, and different ones *)
         | []      -> true
         | v :: vs -> match pl_deref (v:>plTerm) with
                      | #is_var as v -> let id = get_var_id v in
-                                       not (List.mem id ~set:seen) && unchanged (id :: seen) vs
+                                       not (IntHashtbl.mem seen id)
+                                       && begin IntHashtbl.replace seen id (); unchanged vs end
                      | _            -> false in
       let alt1 = alt |> plPushAlt cc in
       alt1
       |> plPushAlt (first_solution alt plFail)                    (* \+ holds: subsumes_term/2 fails *)
       |> plUnify_generic generic specific ~occ_chk:OC_Fail
            (flush_wakeups (fun alt2 ->
-                if unchanged [] vars then alt2 |> first_solution alt1 plFail      (* undo all, then cc *)
+                if unchanged vars then alt2 |> first_solution alt1 plFail      (* undo all, then cc *)
                 else plFail alt2))
     end;;
 
@@ -10650,15 +10794,6 @@ let pattern2_Compound2 (f:string) p slow : (plTerm array -> pl_alt -> plTerm -> 
 
 let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -> plTerm -> bool) =
   let is_void (p:plTerm) = match p with `AV id -> void (unsafe__int_of_obj id) | _ -> false in
-  let rec buildable (p:plTerm) = match p with
-    | `V _                                        -> false
-    | `Compound1(f,`V _) when f == no_occ_mark    -> true
-    | `AV _                                       -> true
-    | `Compound1(_,x)                             -> buildable x
-    | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> buildable x && buildable y
-    | `List(x,xs)                                 -> buildable x && List.for_all ~f:buildable xs
-    | `CompoundN(_,xs)                            -> Array.for_all ~f:buildable xs
-    | _                                           -> true in
   let rec build (p:plTerm) : plTerm array -> pl_engine -> plTerm = match p with
     | `AV id when is_void p -> (fun _ eng -> plFreshVar eng)
     | `AV id -> let i = unsafe__int_of_obj id in
@@ -10691,13 +10826,18 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | p                 -> let mk = compile_copyterm p in (fun env _ -> mk env) in
   let [@inline always] bind (alt:pl_alt) (v:is_PlainVar) (t:plTerm) =
     bind_PlainVar_to_term alt.eng v t; true in
-  (* p built, if possible: asked when it is first needed (there is one of these
+  (* whether what arg or two has just gone through can be built (then nothing
+     in it needs an occurs check): found on the way, so that a deep head does
+     not take quadratic time *)
+  let buildable = ref true in
+  (* p built, if possible: made when it is first needed (there is one of these
      for every subterm: a long list in a head) *)
   let builder (p:plTerm) : unit -> (plTerm array -> pl_engine -> plTerm) option =
-    let cell = ref None in
-    (fun () -> match !cell with
-       | Some b -> b
-       | None   -> let b = if buildable p then Some (build p) else None in cell := Some b; b) in
+    if not !buildable then (fun () -> None)
+    else let cell = ref None in
+         (fun () -> match !cell with
+            | None -> let b = Some (build p) in cell := b; b
+            | b    -> b) in
   let same (f:string) g = f == g || String.equal f g in
   let quick2 (x:plTerm) (y:plTerm) =
     let kind (p:plTerm) = match p with
@@ -10709,12 +10849,13 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | Some (`New i), Some (`Old j) when i = j -> None      (* f(X,X): not yet in env *)
     | Some x, Some y -> Some (x,y)
     | _              -> None in
-  let rec arg (p:plTerm) : plTerm array -> pl_alt -> plTerm -> bool = match p with
+  let rec arg (p:plTerm) : plTerm array -> pl_alt -> plTerm -> bool = buildable := true; match p with
     | `AV _ when is_void p -> (fun _ _ _ -> true)
     | `AV id  -> (* no attributed variable: marks the first occurrence *)
                  let i = unsafe__int_of_obj id in
                  (fun env alt t -> env_set alt.eng env i t; true)
     | `V id   -> let i = unsafe__int_of_obj id in
+                 buildable := false;
                  (fun env alt t -> pl_unify t ARRAY_GET(env,i) unify_ctx0 alt)
     | `Compound1(f,`V id) when f == no_occ_mark ->
                  let i = unsafe__int_of_obj id in
@@ -10726,7 +10867,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | `Float f -> (fun _ alt t -> pl_unify_floatNU f t unify_ctx0 alt)
     | #is_Nil  -> (fun _ alt t -> pl_unify_NilNU t unify_ctx0 alt)
     | `Compound1(f,x) ->
-       let mx = arg x and mk = builder p in
+       let mx = arg x in let mk = builder p in
        let var env (alt:pl_alt) (v:is_var) = match v, mk () with
          | (`V _ as v), Some mk -> bind alt v (mk env alt.eng)
          | _ -> let x = plFreshVar alt.eng in
@@ -10764,7 +10905,9 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | #is_Chars as x -> arg (`Cons(head_of_Chars x,tail_of_Chars x))
     | `CompoundN(f,xs) ->
        let n = Array.length xs in
-       let ms = Array.map ~f:arg xs in
+       let ok = ref true in
+       let ms = Array.map xs ~f:(fun x -> let m = arg x in if not !buildable then ok := false; m) in
+       buildable := !ok;
        (* those that do something *)
        let ix = Array.of_list (List.filter ~f:(fun i -> not (is_void xs.(i))) (List.init ~len:n ~f:Fun.id)) in
        let ms = Array.map ~f:(fun i -> ms.(i)) ix in
@@ -10790,6 +10933,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
              pl_bind_var_to_varfreeNU v (mk0 x y) unify_ctx0 alt && m2 env alt x y)
   and two (x:plTerm) (y:plTerm) : plTerm array -> pl_alt -> plTerm -> plTerm -> bool =
     let first (p:plTerm) = match p with `AV id -> Some (unsafe__int_of_obj id) | _ -> None in
+    buildable := true;
     match is_void x, is_void y, first x, first y with
     | true,  true,  _, _           -> (fun _ _ _ _ -> true)
     | true,  false, _, Some j      -> (fun env alt _ v -> env_set alt.eng env j v; true)
@@ -10799,7 +10943,8 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | false, true,  _, _           -> let mx = arg x in (fun env alt u _ -> mx env alt u)
     | false, false, Some i, None   -> let my = arg y in (fun env alt u v -> env_set alt.eng env i u; my env alt v)
     | false, false, None, Some j   -> let mx = arg x in (fun env alt u v -> mx env alt u && (env_set alt.eng env j v; true))
-    | false, false, None, None     -> let mx = arg x in let my = arg y in
+    | false, false, None, None     -> let mx = arg x in let bx = !buildable in
+                                      let my = arg y in buildable := bx && !buildable;
                                       (fun env alt u v -> mx env alt u && my env alt v) in
   arg;;
 
@@ -11018,6 +11163,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
       | _                         -> acc
     and loop_list acc = function [] -> acc | x::xs -> loop_list (loop acc x) xs in
     try Some (loop [] t) with Unknown -> None in
+  let count = Array.make (max n_vars 0) 0 in               (* how often a variable is in the goal at hand *)
   let table = ref [] in
   let calls = ref [] in
   let rec pre = function
@@ -11026,9 +11172,9 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
        let per_arg = Array.map ~f:(fun x -> vars_of (x:>plTerm)) args in
        let all = Array.fold_left ~f:(fun acc vs -> match vs with Some vs -> vs @ acc | None -> acc)
                    ~init:[] per_arg in
+       List.iter ~f:(fun i -> if i >= 0 && i < n_vars then count.(i) <- count.(i) + 1) all;
+       let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count.(i) = 1 in
        if unifying (f,a) && Array.for_all ~f:(fun vs -> vs <> None) per_arg then begin
-         let count i = List.length (List.filter ~f:(fun j -> j = i) all) in
-         let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
          let safe = Array.fold_left ~f:(fun acc vs ->
                         match vs with
                         | Some (_::_ as vs) when List.for_all ~f:fresh1 vs ->
@@ -11039,8 +11185,6 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
        end
        else begin
          (* any other call: hand fresh singleton arguments over to the callee *)
-         let count i = List.length (List.filter ~f:(fun j -> j = i) all) in
-         let fresh1 i = i >= 0 && i < n_vars && not seen.(i) && count i = 1 in
          let fa = ref [] in
          Array.iteri ~f:(fun j vs -> match vs with
                                      | Some (_::_ as vs) when j < 20 && List.for_all ~f:fresh1 vs ->
@@ -11050,7 +11194,7 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
        end;
        (* every variable of the goal counts as seen afterwards; an argument we
           could not analyse (None) forbids exemptions in this clause from here on *)
-       List.iter ~f:(fun i -> if i >= 0 && i < n_vars then seen.(i) <- true) all;
+       List.iter ~f:(fun i -> if i >= 0 && i < n_vars then begin seen.(i) <- true; count.(i) <- 0 end) all;
        if Array.exists ~f:(fun vs -> vs = None) per_arg then Array.fill seen ~pos:0 ~len:(Array.length seen) true
     (* Alternatives: an Else branch / the right branch of a disjunction runs
        only after the condition / the left branch failed, i.e. with all its
@@ -11752,10 +11896,11 @@ let clause_may_test (head:is_callable) icode =
     | I_And(x,y) -> body (body n x) y
     | I_Cut      -> n
     | i          -> goal n i in
-  let seen = ref [] in
+  let seen = ref [] and n_seen = ref 0 in
   let rec pat (t:plTerm) = match t with
     | `V id -> let i = unsafe__int_of_obj id in
-               if List.mem i ~set:!seen then raise No else seen := i :: !seen
+               if !n_seen = 100 || List.mem i ~set:!seen then raise No;
+               seen := i :: !seen; incr n_seen
     | `Atom _ | `Int _ | `Nil _               -> ()
     | `Compound1(_,x)                         -> pat x
     | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y) -> pat x; pat y
@@ -12675,19 +12820,14 @@ type clause_copy = { mutable cc_vars : (int * plTerm) list;
                      mutable cc_n    : int;       (* distinct variables so far *)
                      mutable cc_occ  : int; }     (* occurrences so far *)
 let copy_interned (st:clause_copy) ~(nu:int -> plTerm) =
-  let interned = Domain.DLS.get pl_copy_term_and_intern_strings__key in   (* per domain *)
-  let m s = match StringHashtbl.find_opt interned s with
-    | Some x -> x
-    | None   -> let v = ((`Atom s : plTerm),s) in StringHashtbl.replace interned s v; v in
+  let m = string_interner () in
   let rec var id = function
     | (i,t) :: _ when i = id -> t
     | _ :: l                 -> var id l
     | []                     -> if st.cc_n >= 40 then raise Copy_slow;
                                 let t = nu st.cc_n in
                                 st.cc_n <- st.cc_n + 1; st.cc_vars <- (id,t) :: st.cc_vars; t in
-  let rec f (term:plTerm) : plTerm =
-    break_point ();
-    match pl_deref term with
+  let leaf (term:plTerm) : plTerm = match pl_deref term with
     | #is_var as v      -> st.cc_occ <- st.cc_occ + 1; var (get_var_id v) st.cc_vars
     | `Mut _            -> raise Copy_slow
     (* new blocks: this one may be a variable, bound by overwriting it, and be
@@ -12697,17 +12837,8 @@ let copy_interned (st:clause_copy) ~(nu:int -> plTerm) =
     | `Float x          -> `Float x
     | `Atom s           -> fst (m s)
     | `Chrs(s,ofs,len)  -> mk_chrs ~str:(snd (m s)) ~ofs ~len
-    | `Compound1(s,x)   -> `Compound1(snd (m s),f x)
-    | `Compound2(s,x,y) -> let x = f x in let y = f y in `Compound2(snd (m s),x,y)
-    | `CompoundN(s,xs)  -> `CompoundN(snd (m s),args xs)
-    | `List(x,xs)       -> let x = f x in `List(x,List.rev (List.rev_map ~f xs))
-    | `Cons(x,xs)       -> let x = f x in `Cons(x,f xs)
-    | `Pair(x,y)        -> let x = f x in `Pair(x,f y)
-  and args xs =
-    let n = Array.length xs in
-    let ys = Array.make n plNIL in
-    for i = 0 to n-1 do Array.unsafe_set ys i (f (Array.unsafe_get xs i)) done; ys in
-  f
+    | #is_compound      -> copy_pending in
+  copy_walk ~leaf ~name:(fun s -> snd (m s)) ~mark:(fun _ _ -> ()) ~mut:copy_impossible
 
 (* clauses are compiled when they first run (assert) -- maybe by an engine in
    another domain, and compiling uses global tables: one at a time *)
