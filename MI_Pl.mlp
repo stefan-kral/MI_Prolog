@@ -13343,6 +13343,9 @@ let clause_guard ~sm (head_zb:is_callable) icode : clause_guard option =
        | _ -> None
      else None
 
+(* clauses made that call predicates which are not there yet (for the loader) *)
+let unlinked_clauses : pl_interp_clause list ref = ref []
+
 (* the clause record; shown: head and body as clause/2 shows them;
    lazily: compiled when it first runs *)
 let make_clause ~sm ~lazily ~n_vars ~n_head_vars ~shown:(head0,body0) (head_zb:is_callable) icode
@@ -13440,6 +13443,7 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
   let icode = prepare_for_execution__to_icode ~me ~sm (body:>plTerm) in
   let args = pd_clause_args ~n_head_vars head_zb (icode = I_True) in
   let new_clause = make_clause ~sm ~lazily:make_dynamic ~n_vars ~n_head_vars ~shown head_zb icode args in
+  if new_clause.pc_missing <> [] then unlinked_clauses := new_clause :: !unlinked_clauses;
 
   match ModulePreds.find_opt sm.preds f_a with
   | None -> let pd = pd_create () in
@@ -16489,6 +16493,32 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
     compile ();
     if !uses_not_yet <> [] then waiting := (clause, !uses_not_yet) :: !waiting;
     uses_not_yet := [] in
+  let recompile clause = compile_clause clause (fun () ->
+      let (closure,missing) = clause.pc_recompile () in
+      clause.pc_closure <- closure;
+      clause.pc_missing <- missing) in
+
+  (* A clause that calls a predicate which comes later in the file: until it is
+     compiled again (finish_predicates) such calls go by the name, and the
+     callee does not get to know which arguments are fresh -- it may take
+     quadratic time for its occurs checks.  A directive gets the clauses that
+     can do without: those calling predicates that have come since the last one. *)
+  let callers_of_missing : pl_interp_clause list PlTermHashtbl.t = PlTermHashtbl.create 11 in
+  let new_predicates = ref [] in
+  let note_unlinked () =
+    List.iter !unlinked_clauses ~f:(fun clause ->
+        List.iter clause.pc_missing ~f:(fun p ->
+            let l = Option.value ~default:[] (PlTermHashtbl.find_opt callers_of_missing p) in
+            PlTermHashtbl.replace callers_of_missing p (clause :: l)));
+    unlinked_clauses := [] in
+  let link_clauses () = if !new_predicates <> [] then without_interrupts (fun () ->
+    List.iter !new_predicates ~f:(fun p ->
+        match PlTermHashtbl.find_opt callers_of_missing p with
+        | None    -> ()
+        | Some cs -> PlTermHashtbl.remove callers_of_missing p;
+                     List.iter (List.rev cs) ~f:(fun clause ->
+                         if List.exists clause.pc_missing ~f:(fun p' -> plIdenticalTo p p') then recompile clause));
+    new_predicates := []) in
 
   let finish_predicates () =
     (* JIT auto mode: (re)attach call counters once this file's
@@ -16507,10 +16537,6 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             | _ -> failwith "maybe_recompile: idk")
         | _ -> failwith "maybe_recompile: idk2");
 
-    let recompile clause = compile_clause clause (fun () ->
-        let (closure,missing) = clause.pc_recompile () in
-        clause.pc_closure <- closure;
-        clause.pc_missing <- missing) in
     List.iter !preds ~f:(fun (_,_,_,_,pd) ->
         List.iter (pd_clauses pd) ~f:(fun clause -> if clause.pc_missing <> [] then recompile clause));
 
@@ -16865,6 +16891,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
           end
 
      | `Compound1(":-",goal) ->
+        link_clauses ();
         let s = pl_writeq_to_string goal in
         (try (match pl_run_directive goal !ctx alt with
               | `Success1 | `SuccessN -> ()
@@ -16969,8 +16996,10 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            | _ -> false) in
         expansion_location := Some (file_name, start_line_number, end_line_number);
         Fun.protect ~finally:(fun () -> expansion_location := None)
-          (fun () -> uses_not_yet := [];
+          (fun () -> uses_not_yet := []; unlinked_clauses := [];
                      plAssertAZ ~me ~az:Z_to_A ~make_dynamic:false c !ctx);
+        note_unlinked ();
+        if not (PlTermHashtbl.mem maybe_recompile m_f_a) then new_predicates := m_f_a :: !new_predicates;
         PlTermHashtbl.replace maybe_recompile m_f_a ();
         record_clause sm (f,a);
         if overrides_import then reprepare_callers ~me f a;

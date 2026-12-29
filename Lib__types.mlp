@@ -53,7 +53,7 @@ module Lib__types : sig
     | `Atom "number"          -> need (function `Int _ | `Float _ -> true | _ -> false) "number"
     | `Atom "callable"        -> need (function #is_callable -> true | _ -> false) "callable"
     | `Atom "compound"        -> need (function #is_compound -> true | _ -> false) "compound"
-    | `Atom "pair"            -> need (function `Compound2("-",_,_) -> true | _ -> false) "pair"
+    | `Atom "pair"            -> need (function `Pair _ -> true | _ -> false) "pair"
     | `Atom "boolean"         -> (match cul with #is_var -> inst () | `Atom ("true"|"false") -> () | _ -> dom (`Atom "boolean"))
     | `Atom "order"           -> (match cul with #is_var -> inst () | `Atom ("<"|"="|">") -> () | _ -> dom (`Atom "order"))
     | `Atom ("list"|"proper_list") -> if is_var then inst () else if not (pl_is_list culprit) then type_err "list"
