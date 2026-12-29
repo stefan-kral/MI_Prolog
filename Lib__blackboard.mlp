@@ -34,17 +34,24 @@ module Lib__blackboard : sig
   DetPred_2(bb_put,k,v) SIDE_EFFECT(global_variable)
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
     let v = plCopyTerm (THE_ENGINE) v in
+    let v = (v, pl_is_ground v) in
     match StringHashtbl.find_opt dict k with
     | None       -> StringHashtbl.replace dict k (ref v)
     | Some v_ref -> v_ref := v;;
 
   (*  bb_get/2, bb_delete/2  _______________________________________  *)
+  (* bb_get/2 hands out a copy (SICStus), or its bindings would be bindings of
+     the stored term, also after the query; not of a ground term: that costs
+     nothing, however large it is *)
   let aux__bb_access ~me ~delete ~k ~v ~ctx alt =
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
     match StringHashtbl.find_opt dict k with
     | None       -> false
-    | Some v_ref -> if delete then StringHashtbl.remove dict k;
-                    pl_unify v !v_ref ctx alt;;
+    | Some v_ref -> let (t,ground) = !v_ref in
+                    let t = if ground || delete then t else plCopyTerm alt.eng t in
+                    let r = pl_unify v t ctx alt in           (* first: it may be interrupted *)
+                    if delete then StringHashtbl.remove dict k;
+                    r;;
 
   SemidetPred_2(bb_delete,k,v) SIDE_EFFECT(global_variable)
     aux__bb_access ~me ~delete:true  ~k ~v ~ctx alt;;
@@ -55,8 +62,8 @@ module Lib__blackboard : sig
   DetPred_1(bb_inc,k) SIDE_EFFECT(global_variable)
     let (k,dict) = get_key_and_dict ~me ~sm:ctx.source_module k in
     match StringHashtbl.find_opt dict k with
-    | Some v_ref -> v_ref := !v_ref |> pl0_get_Z ~me |> Z.succ |> plIntTerm_of_z
-    | None       -> StringHashtbl.replace dict k (ref (`Int Z.one));;
+    | Some v_ref -> v_ref := (fst !v_ref |> pl0_get_Z ~me |> Z.succ |> plIntTerm_of_z, true)
+    | None       -> StringHashtbl.replace dict k (ref (`Int Z.one, true));;
 
   registering_actions := (fun () ->
       add_xMeta_pred_decl_for "blackboard" "bb_get"      ":?";

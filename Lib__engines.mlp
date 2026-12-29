@@ -628,8 +628,11 @@ module Lib__engines : sig
   (* the caller: the next item, waiting for it (a terminal one stays).
      time_out/3 ends only the waiting: the engine goes on, the answer can be
      asked for again.  Ctrl-C is meant for the engine's goal, too: as in SWI
-     the engine is gone then. *)
-  let ae_next ae =
+     the engine is gone then.
+     use: what to do with the item (copy it into the caller's engine, unify);
+     it is taken from the queue only after that: an interruption meanwhile
+     must not lose it. *)
+  let ae_next ae ~use =
     with_lock ae (fun () ->
       ae.ae_requested <- ae.ae_requested + 1;
       Condition.broadcast ae.ae_cond);
@@ -646,10 +649,17 @@ module Lib__engines : sig
                    raise e);
       Unix.sleepf (Float.max 0.00005 (Float.min 0.005 (0.1 *. (Unix.gettimeofday () -. t0))))
     done;
-    with_lock ae (fun () ->
-      match Queue.peek ae.ae_answers with
-      | AE_answer _ as a -> ignore (Queue.pop ae.ae_answers); a
-      | terminal -> ae.ae_requested <- ae.ae_requested - 1; terminal)
+    let item = with_lock ae (fun () -> Queue.peek ae.ae_answers) in      (* only the caller takes items *)
+    let not_taken () = with_lock ae (fun () -> ae.ae_requested <- ae.ae_requested - 1) in
+    match use item with
+    | r           -> (match item with
+                      | AE_answer _ -> with_lock ae (fun () -> ignore (Queue.pop ae.ae_answers))
+                      | _           -> not_taken ());
+                     r
+    | exception e -> (match item with
+                      | AE_answer _ when not (is_interrupt e) -> with_lock ae (fun () -> ignore (Queue.pop ae.ae_answers))
+                      | _                                     -> not_taken ());
+                     raise e
 
   SemidetPred_3(engine_create,tmpl,goal,e)
     pl_unify e (ae_create ~me ctx alt tmpl goal (`Nil ())) ctx alt;;
@@ -659,21 +669,22 @@ module Lib__engines : sig
 
   SemidetPred_2(engine_next,e,t)
     let ae = get_ae ~me e in
-    match ae_next ae with
-    | AE_answer a -> pl_unify t (copy_into alt.eng a) ctx alt
-    | AE_no       -> false
-    | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
-    | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m)));;
+    ae_next ae ~use:(function
+        | AE_answer a -> pl_unify t (copy_into alt.eng a) ctx alt
+        | AE_no       -> false
+        | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
+        | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m))));;
 
   (* engine_next_reified(E, T): T = the(Answer), no or exception(Error) *)
   SemidetPred_2(engine_next_reified,e,t)
     let ae = get_ae ~me e in
-    let r = match ae_next ae with
-      | AE_answer a -> pl_compound1 "the" (copy_into alt.eng a)
-      | AE_no       -> `Atom "no"
-      | AE_exn x    -> pl_compound1 "exception" (copy_into alt.eng x)
-      | AE_error m  -> pl_compound1 "exception" (pl_compound1 "engine_error" (`Atom m)) in
-    pl_unify t r ctx alt;;
+    ae_next ae ~use:(fun item ->
+        let r = match item with
+          | AE_answer a -> pl_compound1 "the" (copy_into alt.eng a)
+          | AE_no       -> `Atom "no"
+          | AE_exn x    -> pl_compound1 "exception" (copy_into alt.eng x)
+          | AE_error m  -> pl_compound1 "exception" (pl_compound1 "engine_error" (`Atom m)) in
+        pl_unify t r ctx alt);;
 
   SemidetPred_2(engine_post,e,t)
     let ae = get_ae ~me e in
@@ -686,11 +697,11 @@ module Lib__engines : sig
     let ae = get_ae ~me e in
     let c = copy_into alt.eng (pl_deref t) in
     with_lock ae (fun () -> Queue.push c ae.ae_mailbox; Condition.broadcast ae.ae_cond);
-    (match ae_next ae with
-     | AE_answer a -> pl_unify reply (copy_into alt.eng a) ctx alt
-     | AE_no       -> false
-     | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
-     | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m))));;
+    ae_next ae ~use:(function
+        | AE_answer a -> pl_unify reply (copy_into alt.eng a) ctx alt
+        | AE_no       -> false
+        | AE_exn x    -> raise (PlEXN (copy_into alt.eng x))
+        | AE_error m  -> raise (PlEXN (pl_compound1 "engine_error" (`Atom m))));;
 
   SemidetPred_1(engine_destroy,e)
     ae_destroy (get_ae ~me e); true;;

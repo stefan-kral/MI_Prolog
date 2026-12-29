@@ -541,7 +541,7 @@ and pl_module = { name                    : string;
 		  mutable   aux_preds     : (is_callable * plTerm array * plNondetPred_N) list;
                   mutable export_set      : pl_export_set;
                   mutable source          : pl_module_source;
-                  mutable blackboard      : plTerm ref StringHashtbl.t;
+                  mutable blackboard      : (plTerm * bool) ref StringHashtbl.t;   (* ground? *)
                   mutable preds           : predicateTbl; }
 and pl_alt = { mutable alt            : pl_alt;
                eng                    : pl_engine;   (* the engine this choicepoint belongs to *)
