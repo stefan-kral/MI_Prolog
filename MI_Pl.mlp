@@ -4988,13 +4988,22 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
     let is_dec_digit = function '0'..'9'                       -> true | _ -> false
     let is_hex_digit = function '0'..'9' | 'A'..'F' | 'a'..'f' -> true | _ -> false
 
+    (* a bad character or escape sequence is reported at the closing quote:
+       reading goes on after the item, not in the middle of it (the closing
+       quote would open another one, and the clauses up to the next quote
+       would be lost) *)
     let read_quoted_raw ~quote s buf =
+      let bad = ref None in
+      let note e = if Option.is_none !bad then bad := Some e in
       let rec eat_digit_slash_and_loop is_digit = add_chars_while s buf is_digit;
-                                                  expect s ((=)'\\') "read_quoted";
-                                                  loop (Buffer.add_char buf (get s))
+                                                  match expect s ((=)'\\') "read_quoted" with
+                                                  | ()                      -> loop (Buffer.add_char buf (get s))
+                                                  | exception Lex_error e -> loop (note e)
       and loop () =
         match add_char s buf with
-        | c when c = quote -> if peek_does s ((<>)quote) then Buffer.contents buf
+        | c when c = quote -> if peek_does s ((<>)quote) then match !bad with
+                                                              | None   -> Buffer.contents buf
+                                                              | Some e -> raise (Lex_error e)
                               else loop (Buffer.add_char buf (get s))
         | c when is_non_quote_single_char c || c = '`' -> loop ()
         | '\'' | '"' as c when quote <> c              -> loop ()
@@ -5004,10 +5013,16 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                    | '0'..'7'                          -> eat_digit_slash_and_loop is_oct_digit
                    | 'x' when peek_does s is_hex_digit -> eat_digit_slash_and_loop is_hex_digit
                    | c -> unget s c;
-                          raise (Lex_error (`Compound1("undefined_char_escape", plAtom (String.make 1 c)))))
-        | '\n'         -> unget s '\n'; raise (Lex_error (plAtom "newline_in_quoted"))
-        | c            -> unget s c; raise (Lex_error (plAtom "illegal_character_in_quoted")) in
-      loop ()
+                          loop (note (`Compound1("undefined_char_escape", plAtom (String.make 1 c)))))
+        | '\n'         -> unget s '\n';
+                          (* the closing quote is missing: a full stop at the end of the line ends the clause *)
+                          let n = Buffer.length buf in
+                          if n >= 2 && Buffer.nth buf (n-2) = '.' then unget s '.';
+                          note (plAtom "newline_in_quoted"); raise (Lex_error (Option.get !bad))
+        | _            -> loop (note (plAtom "illegal_character_in_quoted")) in
+      match loop () with
+      | str                                                 -> str
+      | exception End_of_file when Option.is_some !bad -> raise (Lex_error (Option.get !bad))
 
     let is_graphic_token_char = function
       | '/' | '*' | '#' | '$' | '&' | '+' | '-' | '.' | ':' -> true
@@ -5758,8 +5773,10 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
          let stack = loop [] all in
          let stack = reduce 1400 stack in
          let () = if List.length stack <> 1 then parse_error stack in
-         let (_,term,_,_) = List.hd stack in
-         term
+         (match List.hd stack with
+          | ((T_open | T_open_ct | T_open_list | T_open_curly | T_comma | T_ht_sep), `Atom _, _, _) ->
+             parse_error stack                                      (* a delimiter alone: "(." *)
+          | (_,term,_,_) -> term)
        with PlEXN e when (match pl_deref e with
                           | `Compound2("error", d, c) ->
                              plIdenticalTo c k__toplevel_0 &&
@@ -5974,6 +5991,12 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
 
   let putc_solo c = putc c; last := Solo  [@@inline] in
 
+  (* a bracket opened right after a prefix operator: a space between, or the
+     operator would be read as the functor of a compound: - (a:-b)*c *)
+  let prefix_op_end = ref (-1) in
+  let open_bracket () = if Buffer.length buf = !prefix_op_end then putc ' ';
+                        putc_solo '(' in
+
   let write_quoted_char ~quote ch =
     match ch with
     | '"' | '\'' -> if ch = quote then putc '\\'; putc ch
@@ -6043,7 +6066,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     match pl_deref term with
     | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"
     | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string)
-    | `Float f -> write_num ~is_neg:(f < 0.0)    (f |> my_string_of_float)
+    | `Float f -> write_num ~is_neg:(Float.sign_bit f) (f |> my_string_of_float)
 
     | #is_var as v -> let id = get_var_id v in
                       if !last = Ident then putc ' ';
@@ -6066,7 +6089,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     	      atom_pri <= (max pre_pri post_pri) || in_pri >= atom_pri || s = ";" in
 
        if not needs_brackets then write_functor s
-       else  begin putc_solo '('; write_functor s; putc_solo ')' end
+       else  begin open_bracket (); write_functor s; putc_solo ')' end
 
     | #is_Nil -> putc '['; putc_solo ']'
 
@@ -6120,10 +6143,11 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
          begin if needs_brackets then begin
                  (* a space only where "(" would otherwise turn the token
                     before it into a functor: f (- a), not at the start *)
-                 (match !last with Solo | Num -> () | _ -> putc ' ');
+                 (match !last with Solo | Num -> () | _ -> if !last_char <> ' ' then putc ' ');
                  putc_solo '('
                end;
   	       write_functor f;
+               prefix_op_end := Buffer.length buf;
                if f = "-" && starts_with_nonneg_number arg then begin
                  (* "- 1" and "- 1^2" read as the number -1 (6.3.4.1):
                     -(1) is written "- (1)", -(1^2) "- (1^2)" *)
@@ -6138,7 +6162,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
     	 end
        else if PlOpXSpec.is_POSTFIX spec && post_pri >= 0 then
     	 let needs_brackets = (post_pri >= term_pri) in
-         begin if needs_brackets then putc_solo '(';
+         begin if needs_brackets then open_bracket ();
     	       let term_pri = post_pri + Bool.to_int (PlOpXSpec.is_YF spec) in
                write_term ~is_lterm:(PlOpXSpec.is_YF spec || is_lterm) ~term_pri ~atom_pri:0 arg;
     	       write_functor f;
@@ -6151,7 +6175,7 @@ let write_termX ?(do_reset = true) ~(flags:PlWriteTermFlags.t) ?(var_name_assoc 
        let (_,in_pri,_,spec) = PlOperators.(kdb_vec_of_int (find f)) in
        let needs_brackets = in_pri >= term_pri ||
                               (is_lterm && PlOpXSpec.is_XFY spec && in_pri+1 == term_pri) in
-       if needs_brackets then putc_solo '(';
+       if needs_brackets then open_bracket ();
        let term_pri = in_pri + Bool.to_int (PlOpXSpec.is_YFX spec) in
        write_term ~is_lterm:(PlOpXSpec.is_YFX spec) ~term_pri ~atom_pri:0 arg1;
        if f = "," then putc_solo ',' else write_functor f;
@@ -14620,44 +14644,55 @@ NondetPred_2(statistics,key,value)
     let puts  s  = Buffer.add_string buf s  in
     let putc  ch = Buffer.add_char   buf ch in
     let puti ~i0 ~i = for _ = i0 to i-1 do putc ' ' done in
-    let rec loop ~i0 ~i term =
+    (* the priority of a goal that is written as it is (6.3.4) *)
+    let priority term =
+      let prio f sel = match PlOperators.find_opt f with
+        | None   -> 0
+        | Some i -> let (pre,inf,post,_) = PlOperators.kdb_vec_of_int i in sel pre inf post in
       match pl_deref term with
-      | `Compound2(",",x,y) -> loop ~i0 ~i x;
+      | `Atom f            -> if prio f (fun a b c -> max a (max b c)) > 0 then 1201 else 0
+      | `Compound1("-",x) when (match pl_deref x with #is_number -> true | _ -> false) -> 0
+      | `Compound1(f,_)    -> prio f (fun pre _ post -> max pre post)
+      | #is_CONS           -> 0
+      | #is_compound2 as c -> prio (functor_of_compound c) (fun _ inf _ -> inf)
+      | _                  -> 0 in
+    (* a goal in column i (the cursor in column i0), its priority at most pri;
+       if-then without else is written as a disjunction of one branch: as an
+       argument of (,)/2 it needs the brackets *)
+    let rec loop ?(pri = 1199) ~i0 ~i term =
+      match pl_deref term with
+      | `Compound2(",",x,y) -> loop ~pri:999 ~i0 ~i x;
                                puts ",\n";
-                               loop ~i0:0 ~i y
-      | `Compound2(";",x,z) -> puti ~i0 ~i;
+                               loop ~pri:999 ~i0:0 ~i y
+      | `Compound2((";" | "->" | "*->"),_,_) as t ->
+                               puti ~i0 ~i;
                                puts "(  ";
-                               (match pl_deref x with
-                                | `Compound2("->",x,y) -> loop ~i0:(i+3) ~i:(i+3) x;
-                                                          putc '\n';
-                                                          puti ~i0 ~i;
-                                                          puts "->";
-                                                          loop ~i0:(i+2) ~i:(i+3) y;
-                                | x -> loop ~i0:(i+3) ~i:(i+3) x);
+                               branches ~i t;
                                putc '\n';
-                               else_branch ~i z
+                               puti ~i0:0 ~i;
+                               putc ')'
       | x -> puti ~i0 ~i;
-             write x
-    and else_branch ~i z =
-      puti ~i0:0 ~i;
-      puts ";  ";
-      match z with
-      | `Compound2(";",x,z) -> (match pl_deref x with
-                                | `Compound2("->",x,y) -> loop ~i0:(i+3) ~i:(i+3) x;
-                                                          putc '\n';
-                                                          puti ~i0:0 ~i;
-                                                          puts "->";
-                                                          loop ~i0:(i+2) ~i:(i+3) y
-                                | x -> loop ~i0:(i+3) ~i:(i+3) x);
+             if priority x > pri then begin putc '('; write x; putc ')' end else write x
+    and branches ~i t =
+      match pl_deref t with
+      | `Compound2(";",x,z) -> branch ~i x;
                                putc '\n';
-                               else_branch ~i z
-      | x -> loop ~i0:(i+3) ~i:(i+3) x;
-             putc '\n';
-             puti ~i0:0 ~i;
-             putc ')'
+                               puti ~i0:0 ~i;
+                               puts ";  ";
+                               branches ~i z
+      | x -> branch ~i x
+    and branch ~i x =
+      match pl_deref x with
+      | `Compound2(("->" | "*->") as f,x,y) -> loop ~pri:999 ~i0:(i+3) ~i:(i+3) x;
+                                               putc '\n';
+                                               puti ~i0:0 ~i;
+                                               puts f; if f = "*->" then putc ' ';
+                                               loop ~pri:999 ~i0:(i + if f = "->" then 2 else 4) ~i:(i+3) y
+      | x -> loop ~pri:999 ~i0:(i+3) ~i:(i+3) x
     in
     begin match pl_get_callable ~me term with
-          | `Compound2(":-",head,body) -> write head;
+          | `Compound2(":-",head,body) -> if priority head > 1199 then begin putc '('; write head; putc ')' end
+                                          else write head;
                                           Buffer.add_string buf " :-\n";
                                           loop ~i0:0 ~i:3 body;
           | #is_callable       as fact -> write fact

@@ -61,3 +61,13 @@ ops :- op(700, xfx, wq_in), op(500, yfx, wq_xor).
 :- wq_rt(-(-(1)-2)).
 :- wq_rt(1 - (-(-(1)))).
 :- wq_rt((- (1))^ - (1)).
+% -0.0 is written with a minus sign, too: "--0.0" cannot be read
+:- wq_ok(-(-0.0), '- -0.0').
+:- wq_ok(a-(-0.0), 'a- -0.0').
+% a bracket that opens right after a prefix operator needs a space before it:
+% "-(->)**a" reads as (-(->))**a
+:- wq_ok(-((->)**a), '- (->)**a').
+:- wq_ok(-((a:-b)*c), '- ((a:-b)*c)').
+:- wq_ok(-((a:-b)**c), '- (a:-b)**c').
+:- wq_ok(\ ((mod)**(-)), '\\ (mod)**(-)').
+:- wq_ok(-(-), '- (-)').

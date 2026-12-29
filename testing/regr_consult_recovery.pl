@@ -28,3 +28,16 @@ t_reload_no_dup    :- findall(X, rfoo(X), L), L == [1,2].   % static: replaced, 
 t_reload_dyn_keeps :- rdyn(kept).                           % dynamic: runtime clause survives
 :- t_reload_no_dup.
 :- t_reload_dyn_keeps.
+
+% --- a bad character or escape sequence in a quoted item, a missing closing quote:
+% the clause is lost, the next ones are not (the closing quote used to open another
+% item, up to the next quote somewhere below)
+:- ['testing/assets/recov_quoted'].
+t_quoted_lost_nothing :- findall(X, rq(X), L), L == [1,2,3,4,5,6,7,8,9,10,11,12,13].
+t_quoted_good_ones    :- findall(X, rx(X), L), L == [abcd].
+:- t_quoted_lost_nothing.
+:- t_quoted_good_ones.
+% a delimiter alone is no term
+no_term(A) :- atom_concat(A, ' .', B), catch(( read_from_atom(B, _), fail ), error(syntax_error(_), _), true).
+:- use_module(library(termio)).
+:- no_term('('), no_term('['), no_term('{'), no_term(','), no_term(' (').

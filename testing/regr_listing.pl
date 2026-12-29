@@ -21,3 +21,21 @@ rl_g --> [hello].
 :- catch(listing(_), error(instantiation_error, _), true).
 :- catch(call_without_side_effects(listing(rl_d)), error(permission_error(side_effect, io, _), _), true).
 :- catch(call_without_side_effects(portray_clause(x)), error(permission_error(side_effect, io, _), _), true).
+% if-then as an argument of (,)/2, (->)/2 and the like: with its brackets
+:- dynamic(rl_i/1).
+rl_i(1) :- a, (b -> c), d.
+rl_i(2) :- (b -> c).
+rl_i(3) :- (a ; b), (b *-> c), d.
+rl_i(4) :- ((a -> b) -> c ; d).
+rl_i(5) :- ((a -> b ; c) -> d).
+rl_i(6) :- (a ; b -> c ; d, (e -> f)).
+rl_i(7) :- ((a -> b), c ; d).
+rl_i(8) :- ((a ; b) ; c).
+rl_i(9) :- ((a :- b), c).
+rl_i(10) :- (a, b -> (d -> e) ; f), (-), [], (-) - 1, \+ (a -> b), -(1).
+rl_i(X) :- (X > 1 -> (- (a)) ; X = (:-)), (a -> b ; c ; d).
+:- use_module(library(lists)).
+rl_file('/tmp/mi_regr_listing.tmp').
+:- findall(H-B, clause(rl_i(H), B), L), rl_file(F), with_output_to(atom(A), listing(rl_i/1)),
+   open(F, write, S), write(S, A), close(S), abolish(rl_i/1), consult(F),
+   findall(H-B, clause(rl_i(H), B), L1), length(L, 11), subsumes_term(L, L1), subsumes_term(L1, L).
