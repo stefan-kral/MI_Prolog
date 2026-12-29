@@ -161,6 +161,17 @@ CAMLprim value caml__memmem(value v_haystack, value v_haystack_len,
   return Val_long(searchresult == NULL ? -1 : searchresult - haystack);
 }
 
+/* a string fills whole words; the bytes behind its end are 0 to 7 */
+CAMLprim value mi__str_is_ascii(value v_str) {
+  const uintnat *p = (const uintnat *) String_val(v_str);
+  const uintnat *e = p + Wosize_val(v_str);
+  const uintnat  h = (uintnat) 0x8080808080808080ULL;
+  for (; e - p >= 8; p += 8)
+    if ((p[0] | p[1] | p[2] | p[3] | p[4] | p[5] | p[6] | p[7]) & h) return Val_false;
+  for (; p < e; p++) if (*p & h) return Val_false;
+  return Val_true;
+}
+
 CAMLprim value caml__memneq(value v_str, value v_pos, value v_sub, value v_sub_len) {
   const char *str     = String_val(v_str);
   const long  pos     = Long_val  (v_pos);

@@ -34,7 +34,7 @@ t_reload_dyn_keeps :- rdyn(kept).                           % dynamic: runtime c
 % item, up to the next quote somewhere below)
 :- ['testing/assets/recov_quoted'].
 t_quoted_lost_nothing :- findall(X, rq(X), L), L == [1,2,3,4,5,6,7,8,9,10,11,12,13].
-t_quoted_good_ones    :- findall(X, rx(X), L), L == [abcd].
+t_quoted_good_ones    :- findall(X, rx(X), L), L == [abcd,'é',0'é].
 :- t_quoted_lost_nothing.
 :- t_quoted_good_ones.
 % a delimiter alone is no term

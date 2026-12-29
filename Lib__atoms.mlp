@@ -28,9 +28,10 @@ module Lib__atoms : sig
          | #is_var as a1 ->
             let lr = ref 0 in                             (* generate *)
             let step alt1 =
-              let l1 = get_int_and_incr lr in
+              let l1 = !lr in
               if l12 > l1
-              then let s1 = String.sub s12 ~pos:0 ~len:l1 in
+              then let () = lr := l1 + utf8_len_at s12 l1 in
+                   let s1 = String.sub s12 ~pos:0 ~len:l1 in
                    alt1 |> pl_bind_var_to_varfree a1 (plAtom s1) cc
               else alt  |> pl_bind_var_to_varfree a1        a12  cc in
             alt |> plLoopAlt step |> step;;
@@ -45,11 +46,14 @@ module Lib__atoms : sig
        let l2 = s2 |> String.length   in
        alt |> plFailIf (l2 > l12 || caml_memneq s12 (l12 - l2) s2 l2) cc
     | #is_var as a2 ->
-       let lr = ref 0 in                                  (* generate *)
+       let ofs = if str_is_ascii s12 then [| |] else utf8_offsets s12 in
+       let lr  = ref 0 and k = ref (Array.length ofs - 1) in  (* generate *)
        let step alt1 =
-         let l2 = get_int_and_incr lr in
+         let l2 = !lr in
          if l12 > l2
-         then let s2 = String.sub s12 ~pos:(l12 - l2) ~len:l2 in
+         then let () = if ofs = [| |] then incr lr
+                       else begin decr k; lr := l12 - ARRAY_GET(ofs,!k) end in
+              let s2 = String.sub s12 ~pos:(l12 - l2) ~len:l2 in
               alt1 |> pl_bind_var_to_varfree a2 (plAtom s2) cc
          else alt  |> pl_bind_var_to_varfree a2        a12  cc in
        alt |> plLoopAlt step |> step;;

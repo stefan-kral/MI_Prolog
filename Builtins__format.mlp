@@ -122,7 +122,7 @@ let bx_format_to_string ?(col0 = 0) ~me (fmt:plTerm) (args:plTerm) : string =
               let p = p - !seg_start in
               Stdlib.Buffer.add_string out (Stdlib.String.sub seg !pos (p - !pos));
               let n = pad / k + (if i >= k - pad mod k then 1 else 0) in
-              Stdlib.Buffer.add_string out (Stdlib.String.make n c);
+              for _ = 1 to n do Stdlib.Buffer.add_string out c done;
               pos := p) fills;
           Stdlib.Buffer.add_string out
             (Stdlib.String.sub seg !pos (Stdlib.String.length seg - !pos)));
@@ -150,8 +150,9 @@ let bx_format_to_string ?(col0 = 0) ~me (fmt:plTerm) (args:plTerm) : string =
         incr i
       end else if f.[!i] = '`' then begin
         if !i + 1 >= n then bx_format_error ~me "truncated format specification";
-        fill_char := Some f.[!i + 1];
-        i := !i + 2
+        let len = utf8_len_at f (!i + 1) in
+        fill_char := Some (Stdlib.String.sub f (!i + 1) len);
+        i := !i + 1 + len
       end else begin
         let j = !i in
         while !i < n && f.[!i] >= '0' && f.[!i] <= '9' do incr i done;
@@ -204,15 +205,15 @@ let bx_format_to_string ?(col0 = 0) ~me (fmt:plTerm) (args:plTerm) : string =
        | 'i' -> ignore (next_arg ())
        | 't' -> let ch = match !fill_char, !num with
                   | Some ch, _ -> ch
-                  | None, Some k when k > 0 && k < 256 -> Char.chr k
-                  | _ -> ' ' in
+                  | None, Some k when k > 0 && code_is_valid k -> charStr_of_code k
+                  | _ -> " " in
                 fills := (Stdlib.Buffer.length out, ch) :: !fills
        | '|' -> column_stop (match !num with
                              | Some k -> k
                              | None   -> !col)
        | '+' -> column_stop (!last_stop + numd 8)
        | _   -> bx_error ~me (`Compound2("existence_error", `Atom "format_character",
-                                           `Atom (Stdlib.String.make 1 d))))
+                                           `Atom (Stdlib.String.sub f (!i-1) (utf8_len_at f (!i-1))))))
     end
   done;
   if !args <> [] then bx_format_error ~me "too many arguments";
@@ -228,9 +229,9 @@ let bx_write_current_output ~me (s:string) =
    chars(Cs,T) with text; None if sink is no such term *)
 let bx_unify_sink (sink:plTerm) (s:string) cc alt : bool =
   let with_tail ~chars tail =
-    let rec go i acc = if i < 0 then acc
-      else go (i-1) (`Cons ((if chars then plCharTerm_of_char s.[i] else plIntTerm (Char.code s.[i])), acc) : plTerm) in
-    go (Stdlib.String.length s - 1) tail in
+    let me = plAtom "format" in
+    getRevList_of_plList ~me (if chars then plChars_of_string s else plCodes_of_string s)
+    |> List.fold_left ~init:tail ~f:(fun acc x -> (`Cons (x, acc) : plTerm)) in
   match pl_deref sink with
   | `Compound1("atom", a)     -> plUnify a (plAtom s) cc alt; true
   | `Compound1("string", x)   -> plUnify x (plChars_of_string s) cc alt; true

@@ -65,6 +65,7 @@ let plFlag__trace_lib_imports = ref TI_Brief;;
 let to_unit = fun _ -> ();;
 
 external caml_memmem : string -> int -> int -> string -> int -> int = "caml__memmem" [@@noalloc];;
+external str_is_ascii : string -> bool = "mi__str_is_ascii" [@@noalloc];;
 external caml_memneq : string -> int -> string -> int -> bool = "caml__memneq" [@@noalloc];;
 
 (* number of columns of the terminal on stdout (TIOCGWINSZ); 0 if stdout is
@@ -1240,6 +1241,53 @@ let [@inline always] plChar_of_char     c : is_Atom = c |> int_of_char |> Array.
 let [@inline always] plCharTerm_of_char c : plTerm  = ((plChar_of_char c) :> plTerm);;
 
 let [@inline always] charStr_of_char c = Array.unsafe_get charStrs_LUT256 (int_of_char c);;
+
+(* Text is UTF-8: the name of an atom is the OCaml string of its bytes (whose
+   order is the order of the codes).  A character is a code from 0 to 0x10FFFF
+   without the surrogates.  A byte that belongs to no well-formed sequence
+   (names from the operating system may have such) counts as one character.
+   What is pure ASCII is recognized first: there characters are bytes.  A
+   compact list `Chrs is always ASCII. *)
+let [@inline always] code_is_valid i = i >= 0 && i < 0x110000 && i land -0x800 <> 0xD800;;
+
+let [@inline always] utf8_len_at s i =                (* bytes of the character that starts at i *)
+  if   String.unsafe_get s i < '\x80' then 1
+  else Uchar.utf_decode_length (String.get_utf_8_uchar s i);;
+
+let utf8_code_at s i = Uchar.to_int (Uchar.utf_decode_uchar (String.get_utf_8_uchar s i));;
+
+let utf8_length s =                                                       (* in characters *)
+  let n = String.length s in
+  if str_is_ascii s then n
+  else let k = ref 0 and i = ref 0 in
+       while !i < n do i := !i + utf8_len_at s !i; incr k done;
+       !k;;
+
+(* the byte offsets of the characters of s and, last, the length of s *)
+let utf8_offsets s : int array =
+  let k   = utf8_length s in
+  let ofs = Array.make (k+1) 0 and i = ref 0 in
+  for j = 1 to k do i := !i + utf8_len_at s !i; Array.unsafe_set ofs j !i done;
+  ofs;;
+
+let str_is_char s = let n = String.length s in n = 1 || n > 1 && n <= 4 && utf8_len_at s 0 = n;;
+
+let code_of_charStr s =                                             (* s is a character *)
+  let c = String.unsafe_get s 0 in
+  if c < '\x80' then int_of_char c else utf8_code_at s 0;;
+
+let utf8_of_code i = let buf = Buffer.create 4 in
+                     Buffer.add_utf_8_uchar buf (Uchar.unsafe_of_int i);
+                     Buffer.contents buf;;
+
+let [@inline] charStr_of_code i =
+  if i < 128 then Array.unsafe_get charStrs_LUT256 i else utf8_of_code i;;
+let [@inline] plChar_of_code i : is_Atom =
+  if i < 128 then Array.unsafe_get plChars_LUT256 i else `Atom (utf8_of_code i);;
+let [@inline] plChar_of_charStr s : is_Atom =
+  if   String.length s = 1
+  then Array.unsafe_get plChars_LUT256 (int_of_char (String.unsafe_get s 0))
+  else `Atom s;;
 
 (***)
 
@@ -2870,7 +2918,7 @@ let pl_is_cyclic_term (x:plTerm) : bool =
 
 let pl_is_acyclic_term (x:plTerm) : bool = not (pl_is_cyclic_term x)
 
-let pl0_is_char = function `Atom s  -> String.length s = 1
+let pl0_is_char = function `Atom s  -> str_is_char s
                          | #no_Atom -> false
 
 let pl_is_char t = pl0_is_char (pl_deref t)
@@ -2893,12 +2941,13 @@ let pl_is_char t = pl0_is_char (pl_deref t)
     | #is_var as x -> x \
     | ____________ -> CONCAT4(plThrow__error__,error_kind,__,what) ~me err_arg [@@inline];;
 
-  let strlen (s:string) = String.length s;;
+  let [@inline always] z_fits_code z =
+    z_fits_byte z || Z.fits_int z && code_is_valid (unsafe__int_of_z z);;
 
-  X(character        , is_Atom_var   , `Atom s as x when strlen s = 1  -> x, type_error, t)
-  X(in_character     , is_Atom_var   , `Atom s as x when strlen s = 1  -> x, type_error, t)
-  X(character_code   , is_integer_var, `Int  z as x when z_fits_byte z -> x, representation_error,)
-  X(in_character_code, is_integer_var, `Int  z as x when z_fits_byte z || Z.equal z Z.minus_one -> x, representation_error,)
+  X(character        , is_Atom_var   , `Atom s as x when str_is_char s -> x, type_error, t)
+  X(in_character     , is_Atom_var   , `Atom s as x when str_is_char s || s = "end_of_file" -> x, type_error, t)
+  X(character_code   , is_integer_var, `Int  z as x when z_fits_code z -> x, representation_error,)
+  X(in_character_code, is_integer_var, `Int  z as x when z_fits_code z || Z.equal z Z.minus_one -> x, representation_error,)
   X(byte             , is_integer_var, `Int  z as x when z_fits_byte z -> x, type_error, t)
   X(in_byte          , is_integer_var, `Int  z as x when z_fits_byte z || Z.equal z Z.minus_one -> x, type_error, t)  (* ISO: a byte or -1 *)
 #undef X
@@ -3160,14 +3209,14 @@ let pl_get_Int63  ~me x : int    = pl0_get_Int63  ~me (pl_deref x)   [@@inline];
 let pl_get_var    ~me x : is_var = pl0_get_var    ~me (pl_deref x)   [@@inline];;
 let pl_get_atom   ~me x : string = pl0_get_atom   ~me (pl_deref x)   [@@inline];;
 
-let pl_get_character ~me t =
+let pl_get_character ~me t : string =
   match pl_deref_character ~me (t :> plTerm) with
-  | `Atom s -> String.unsafe_get s 0
+  | `Atom s -> s
   | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
-let pl_get_character_code ~me t : char =
+let pl_get_character_code ~me t : int =
   match pl_deref_character_code ~me t with
-  | `Int z  -> unsafe__char_of_int (unsafe__int_of_z z)
+  | `Int z  -> unsafe__int_of_z z
   | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_byte  ~me x : int =
@@ -3225,7 +3274,8 @@ let try_Get_Chars_or_Codes ~me ~chars list =
   | (0,#is_Nil) -> Ground("")
   | (0,#is_var) -> NonGround_w_len((>=),0)
   | (n,(#is_Nil_var as rest)) ->
-     let get1 x = if chars then pl_get_character ~me x else pl_get_character_code ~me x in
+     let get1 x : string = if chars then pl_get_character ~me x
+                           else charStr_of_code (pl_get_character_code ~me x) in
      let ground = ref true in
      match rest with
      | #is_var -> let f x = if   pl0_is_var x
@@ -3235,12 +3285,23 @@ let try_Get_Chars_or_Codes ~me ~chars list =
                   (* all non-var items were OK, there were some variables. *)
                   NonGround_w_len((>=),n)
      | #is_Nil -> let buf = Bytes.create n in
+                  let big = ref None in                (* from the first character of more bytes on *)
                   let f i x = if   pl0_is_var x
                               then ground := false
-                              else Bytes.unsafe_set buf i (get1 x) in
+                              else let s = get1 x in
+                                   match !big with
+                                   | Some b -> Buffer.add_string b s
+                                   | None   -> if   String.length s = 1
+                                               then Bytes.unsafe_set buf i (String.unsafe_get s 0)
+                                               else let b = Buffer.create (n + n / 4 + 8) in
+                                                    Buffer.add_subbytes b buf 0 i;
+                                                    Buffer.add_string b s;
+                                                    big := Some b in
                   plList_iteri ~me ~start:0 ~may_be_partial:true ~f list;
                   if   ground.contents
-                  then Ground(Bytes.to_string buf)
+                  then Ground(match !big with
+                              | None   -> Bytes.unsafe_to_string buf
+                              | Some b -> Buffer.contents b)
                   else NonGround_w_len((=),n);;
 
 let pl_get_string_of_number ~me t =
@@ -4943,9 +5004,11 @@ let read_quoted ~me ~quote ~pos ~len (s:string) : string =
                 	            let j = String.index_from s i '\\' in
 	                            let s = String.sub s ~pos:i ~len:(j - i) in
                 		    let pfx = if ch = 'x' then "0x" else "0o" in
-		                    let in_char = try char_of_int (int_of_string (pfx ^ s))
-                                                  with _ -> plThrow__error__representation_error__character ~me in
-		                    putc_and_loop in_char (j+1)
+                                    let code = Option.value ~default:(-1) (int_of_string_opt (pfx ^ s)) in
+                                    if not (code_is_valid code) then
+                                      plThrow__error__representation_error__character ~me;
+                                    Buffer.add_string buf (charStr_of_code code);
+                                    loop (j+1)
  	        | _ -> failwith "read_quoted" in
        begin loop pos;
              Buffer.contents buf
@@ -4963,7 +5026,7 @@ let int_of_stringX ~me (s:string) =
              Z.of_string (Buffer.contents buf)
        end
   else let t = read_quoted ~me ~quote:'\'' ~pos:2 ~len:n s in
-       if String.length t = 1 then Z.of_int (int_of_char (String.unsafe_get t 0))
+       if str_is_char t then Z.of_int (code_of_charStr t)
        else failwith "int_of_stringX"
 
 
@@ -5177,6 +5240,26 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
       | ',' | ';' | '!' | '(' | ')' | '[' | ']' | '{' | '}' | '%' | 'a'..'z' -> true
       | ____________________________________________________________________ -> false
 
+    let is_utf8_rest = function '\x80'..'\xbf' -> true | _ -> false
+
+    (* the rest of the UTF-8 sequence that begins with c (>= '\x80', in buf
+       already).  false: it is not well-formed (what cannot belong to it is
+       still to be read) *)
+    let add_utf8_rest s buf c =
+      let start = Buffer.length buf - 1 in
+      let n     = match c with '\xc2'..'\xdf' -> 1 | '\xe0'..'\xef' -> 2 | '\xf0'..'\xf4' -> 3 | _ -> 0 in
+      let rec go k = k = 0 || peek_does s is_utf8_rest && begin ignore (add_char s buf); go (k-1) end in
+      n > 0 && go n && String.is_valid_utf_8 (Buffer.sub buf start (n+1))
+
+    (* the next character, still to be read *)
+    let peek_character s =
+      let buf = Buffer.create 4 in
+      let c   = add_char s buf in
+      if c >= '\x80' then ignore (add_utf8_rest s buf c);
+      let str = Buffer.contents buf in
+      ungets s str;
+      str
+
     let is_bin_digit = function '0'..'1'                       -> true | _ -> false
     let is_oct_digit = function '0'..'7'                       -> true | _ -> false
     let is_dec_digit = function '0'..'9'                       -> true | _ -> false
@@ -5207,12 +5290,13 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                    | '0'..'7'                          -> eat_digit_slash_and_loop is_oct_digit
                    | 'x' when peek_does s is_hex_digit -> eat_digit_slash_and_loop is_hex_digit
                    | c -> unget s c;
-                          loop (note (`Compound1("undefined_char_escape", plAtom (String.make 1 c)))))
+                          loop (note (`Compound1("undefined_char_escape", plAtom (peek_character s)))))
         | '\n'         -> unget s '\n';
                           (* the closing quote is missing: a full stop at the end of the line ends the clause *)
                           let n = Buffer.length buf in
                           if n >= 2 && Buffer.nth buf (n-2) = '.' then unget s '.';
                           note (plAtom "newline_in_quoted"); raise (Lex_error (Option.get !bad))
+        | '\x80'..'\xff' as c when add_utf8_rest s buf c -> loop ()
         | _            -> loop (note (plAtom "illegal_character_in_quoted")) in
       match loop () with
       | str                                                 -> str
@@ -5287,6 +5371,12 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                                                    add_chars_while s buf is_oct_digit;
                                                    add_expected_char s buf '\\' "oct"
                                | Some(_) | None -> ungets s "'\\")
+      | Some('\x80'..'\xff') -> let str = peek_character s in
+                                if   String.is_valid_utf_8 str
+                                then begin Buffer.add_char buf '\'';
+                                           String.iter ~f:(fun _ -> ignore (add_char s buf)) str
+                                     end
+                                else unget s '\''
       | Some(_) | None -> unget s '\'';;
 
     let read_number_token s buf =                                  (* could be FP-num / integer *)
@@ -5363,6 +5453,10 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                               | '/' | '%' -> read_comment c s buf
 
                               | '\'' | '"' -> read_quoted_token ~me c s buf
+
+                              | '\x80'..'\xff' when add_utf8_rest s buf c
+                                                    && Buffer.contents buf = "\xef\xbb\xbf" ->
+                                 T_layout(Buffer.contents buf)                  (* byte order mark *)
 
                               | _ -> raise (Lex_error (plAtom "illegal_character"))
 
@@ -5786,19 +5880,32 @@ let reduce_compound stack =
 
 (***)
 
-let plCodes_of_string s = let xs = ref [] in
-                          String.(for i = length s - 1 downto 0 do
-                                    break_point ();
-                                    xs := (plCode_of_char (unsafe_get s i)) :: !xs
-                                  done);
-                          plList_of_list !xs;;
+(* f_byte for each byte of an ASCII string, f_char s pos len for each character of another *)
+let [@inline always] aux__plList_of_string ~f_byte ~f_char s =
+  let n = String.length s in
+  let xs = ref [] in
+  if str_is_ascii s then begin
+    for i = n - 1 downto 0 do
+      break_point ();
+      xs := f_byte (String.unsafe_get s i) :: !xs
+    done;
+    plList_of_list !xs
+  end else begin
+    let i = ref 0 in
+    while !i < n do
+      break_point ();
+      let len = utf8_len_at s !i in
+      xs := f_char s !i len :: !xs;
+      i  := !i + len
+    done;
+    plList_of_list (List.rev !xs)
+  end;;
 
-let plChars_of_string s = let xs = ref [] in
-                          String.(for i = length s - 1 downto 0 do
-                                    break_point ();
-                                    xs := (plChar_of_char (unsafe_get s i)) :: !xs
-                                  done);
-                          plList_of_list !xs;;
+let plCodes_of_string s = aux__plList_of_string s ~f_byte:plCode_of_char
+                            ~f_char:(fun s i _ -> plInt_of_i (utf8_code_at s i));;
+
+let plChars_of_string s = aux__plList_of_string s ~f_byte:plChar_of_char
+                            ~f_char:(fun s i len -> plChar_of_charStr (String.sub s ~pos:i ~len));;
 
 let plTerm_of_double_quoted_list (s:string) =
   !plFlag__double_quotes |> function DQ_Chars -> s |> plChars_of_string
@@ -6045,6 +6152,16 @@ let is_graphicToken_char c = c |> String.contains graphicToken_chars;;
 
 (***)
 
+(* these are written as escape sequences in quotes, too: the control
+   characters 0x80 to 0x9F (terminals obey them) and the byte order mark.
+   Length in bytes of the one at i; 0: there is none *)
+let utf8_control_at s i =
+  let is j c = j < String.length s && String.unsafe_get s j = c in
+  match String.unsafe_get s i with
+  | '\xc2' when i + 1 < String.length s && String.unsafe_get s (i+1) <= '\x9f' -> 2
+  | '\xef' when is (i+1) '\xbb' && is (i+2) '\xbf'                            -> 3
+  | _                                                                         -> 0;;
+
 let atom_needs_scan s =
   String.for_all ~f:(fun ch -> ch <> '\\' && ch <> '\'' && ch >= ' ') s;;
 
@@ -6239,10 +6356,18 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
     | __________ -> if   ch >= ' '
                     then putc ch
                     else puts (Printf.sprintf "\\%o\\" (int_of_char ch)) in
+  let write_quoted_string ~quote s =
+    let i = ref 0 in
+    while !i < String.length s do
+      let ch = String.unsafe_get s !i in
+      match if ch < '\x80' then 0 else utf8_control_at s !i with
+      | 0 -> write_quoted_char ~quote ch; incr i
+      | n -> puts (Printf.sprintf "\\x%x\\" (utf8_code_at s !i)); i := !i + n
+    done in
 
   let write_unquoted_functor = function
     | "" -> ()
-    | s  -> if   (if is_alphaNum_char s.[0] then !last = Ident || !last = Num
+    | s  -> if   (if is_alphaNum_char s.[0] || s.[0] >= '\x80' then !last = Ident || !last = Num
                   else is_graphicToken_char s.[0] && is_graphicLastChar !last)
             then putc ' ';
             puts s;
@@ -6253,9 +6378,7 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
 
   let write_quoted_functor s = if !last_char = '0' || !last = Quoted then putc ' ';
                                putc '\'';
-                               for i = 0 to String.length s - 1 do
-                                 write_quoted_char ~quote:'\'' (String.unsafe_get s i)
-                               done;
+                               write_quoted_string ~quote:'\'' s;
                                putc '\'';
                                last := Quoted in
 
@@ -6333,7 +6456,7 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
        putc '"';
        c |> plList_iter ~me:k__toplevel_0 ~may_be_partial:true
               ~f:(fun t -> let s = pl_get_atom ~me:(`Atom "somewrite") t in
-                           write_quoted_char ~quote:'"' (String.unsafe_get s 0));
+                           write_quoted_string ~quote:'"' s);
        putc '"';
        last := Quoted;
        go rest
@@ -6659,12 +6782,13 @@ let  pl_get_io_mode ~me x =
 
 (***)
 
-let string_nondet_split_on_char (s:string) (ch:char) cc alt = (* this is surprisingly slow! *)
+let string_nondet_split_on_char (s:string) (ch:string) cc alt = (* this is surprisingly slow! *)
+  let n = String.length ch in
   let i = ref 0 in
   let step alt1 = let i0 = !i in
-                  match String.index_from_opt s i0 ch with
-                  | None   ->           alt  |> cc String.(sub ~pos:i0 ~len:(length s - i0) s)
-                  | Some j -> i := j+1; alt1 |> cc String.(sub ~pos:i0 ~len:(j        - i0) s) in
+                  match caml_memmem s (String.length s) i0 ch n with
+                  | -1 ->           alt  |> cc String.(sub ~pos:i0 ~len:(length s - i0) s)
+                  | j  -> i := j+n; alt1 |> cc String.(sub ~pos:i0 ~len:(j        - i0) s) in
   alt |> plLoopAlt step |> step;;
 
 let rec non_empty_list_nondet_member e es cc alt =
@@ -7473,7 +7597,7 @@ let [@inline always] pl0_unify_AtomNU (s:string) t ctx alt =
   | #is_var  as v -> pl_bind_var_to_varfreeNU v (s |> plAtom) ctx alt
   | `Atom a       -> String.equal a s;;
 
-let [@inline always] pl0_unify_charNU (c:char) t ctx alt =
+let [@inline always] pl0_unify_charNU (c:char) t ctx alt =                      (* (ASCII) *)
   pl0_unify_AtomNU (Array.unsafe_get charStrs_LUT256 (int_of_char c)) t ctx alt;;
 
 let pl0_unify_number (n:is_number) x cc alt =
@@ -8287,9 +8411,8 @@ end = struct
   let eval_cons ~me (x,xs) : is_number =
     match pl_get_nonvar ~me x with
     | ____ when xs |> pl_is_Nil |> not -> eval_error ~me "." 2
-    | `Int z as int when z_fits_byte z -> int
-    | `Atom a when String.length a = 1 -> String.unsafe_get a 0
-                                          |> int_of_char |> plNUM_of_i
+    | `Int z as int when z_fits_code z -> int
+    | `Atom a when str_is_char a       -> plNUM_of_i (code_of_charStr a)
     | ________________________________ -> eval_error ~me "." 2;;
 
   #define X_X(zFUN,fFUN)  plArithFun_1_x_to_x  ~me (zFUN) (fFUN) x
@@ -13832,19 +13955,39 @@ DetPred_2(set_stream_position,s_or_a,pos) SIDE_EFFECT(io)
 (*  CHARACTER INPUT / OUTPUT  ================================  8.12  *)
 type get_peek = GP_get | GP_peek
 
-let [@inline always] aux__Try_GetPeek_Code ~me gp (stream,fd,info) : is_integer =
-  try  plInt_of_char (if gp = GP_peek
-                      then InputStreamWithUngetFromChannel.peek fd
-                      else InputStreamWithUngetFromChannel.get  fd)
+(* the character that begins with byte c (>= '\x80', read already) and, for
+   peek, is still to be read afterwards.  Bytes that are no well-formed UTF-8
+   are an error (7.12.2 f); get reads past them *)
+let get_peek_multibyte ~me gp fd c : string =
+  let module S = InputStreamWithUngetFromChannel in
+  let n   = match c with '\xc2'..'\xdf' -> 1 | '\xe0'..'\xef' -> 2 | '\xf0'..'\xf4' -> 3 | _ -> 0 in
+  let buf = Buffer.create 4 in
+  Buffer.add_char buf c;
+  let rec go k =
+    if k > 0 && S.peek_does fd (function '\x80'..'\xbf' -> true | _ -> false)
+    then begin ignore (S.add_char fd buf); go (k-1) end in
+  go n;
+  let s = Buffer.contents buf in
+  if gp = GP_peek then S.ungets fd s;
+  if   n > 0 && String.length s = n + 1 && String.is_valid_utf_8 s
+  then s
+  else plThrow__error__representation_error__character ~me;;
+
+let [@inline always] aux__Try_GetPeek ~me ~byte gp fd ~f_byte ~f_str =
+  let module S = InputStreamWithUngetFromChannel in
+  let c = if gp = GP_peek then S.peek fd else S.get fd in
+  if   byte || c < '\x80' then f_byte c
+  else f_str (get_peek_multibyte ~me gp fd (if gp = GP_peek then S.get fd else c));;
+
+let [@inline always] aux__Try_GetPeek_Code ~me ~byte gp (stream,fd,info) : is_integer =
+  try  aux__Try_GetPeek ~me ~byte gp fd ~f_byte:plInt_of_char ~f_str:(fun s -> plInt_of_i (utf8_code_at s 0))
   with End_of_file -> info.end_of_stream <- if   gp = GP_get
                                             then Past
                                             else At;
                       plInt__minus_one;;
 
 let [@inline always] aux__Try_GetPeek_Char ~me gp (stream,fd,info) : is_Atom =
-  try  plChar_of_char (if gp = GP_peek
-                       then InputStreamWithUngetFromChannel.peek fd
-                       else InputStreamWithUngetFromChannel.get  fd)
+  try  aux__Try_GetPeek ~me ~byte:false gp fd ~f_byte:plChar_of_char ~f_str:(fun s -> `Atom s)
   with End_of_file -> info.end_of_stream <- if   gp = GP_get
                                             then Past
                                             else At;
@@ -13870,10 +14013,10 @@ let [@inline always] aux__GetPeek_Char ~me gp ((stream,fd,info) as stream_fd_inf
      | ResetOnEOF -> aux__Reset_InStream info;
                      aux__Try_GetPeek_Char ~me gp stream_fd_info;;
 
-let [@inline always] aux__GetPeek_Code ~me gp ((stream,fd,info) as stream_fd_info) : is_integer =
+let [@inline always] aux__GetPeek_Code_or_Byte ~me ~byte gp ((stream,fd,info) as stream_fd_info) : is_integer =
   MARK_DID_IO;
   match info.end_of_stream with
-  | Not -> aux__Try_GetPeek_Code ~me gp stream_fd_info
+  | Not -> aux__Try_GetPeek_Code ~me ~byte gp stream_fd_info
   | At -> if gp = GP_get then info.end_of_stream <- Past;
           plInt__minus_one
   | Past ->
@@ -13881,7 +14024,9 @@ let [@inline always] aux__GetPeek_Code ~me gp ((stream,fd,info) as stream_fd_inf
      | CodeOnEOF  -> plInt__minus_one
      | ErrorOnEOF -> aux__Error_PastEndOfStream ~me stream
      | ResetOnEOF -> aux__Reset_InStream info;
-                     aux__Try_GetPeek_Code ~me gp stream_fd_info;;
+                     aux__Try_GetPeek_Code ~me ~byte gp stream_fd_info;;
+
+let [@inline always] aux__GetPeek_Code ~me gp x = aux__GetPeek_Code_or_Byte ~me ~byte:false gp x;;
 
 let [@inline always] pl_get_StdInTxtChannel ~me =
   let (stream,_,info) as stream_fd_info = !plCurrentInput in
@@ -13954,11 +14099,14 @@ let [@inline always] pl_get_StdInTxtChannel ~me =
 #undef X
 
 (*  put_char/1, put_code/1  ________________________________  8.12.3  *)
+let [@inline always] out_charStr fd s =
+  if String.length s = 1 then out_char fd (String.unsafe_get s 0) else out_string fd s;;
+
 let [@inline always] pl_Out_Char_on_CurOut ~me x =
   MARK_DID_IO;
   let (stream,fd,info) = !plCurrentOutput in
   if   info.is_text
-  then out_char fd x
+  then out_charStr fd x
   else stream
        |> plThrow__error__permission_error__output__binary_stream ~me;;
 
@@ -13973,27 +14121,27 @@ let [@inline always] pl_Out_Byte_on_CurOut ~me x =
 DetPred_1(put_char,v)
   pl_Out_Char_on_CurOut ~me (pl_get_character ~me v);;
 DetPred_1(put_code,v)
-  pl_Out_Char_on_CurOut ~me (pl_get_character_code ~me v);;
+  pl_Out_Char_on_CurOut ~me (charStr_of_code (pl_get_character_code ~me v));;
 
 (*  put_char/2, put_code/2  ________________________________  8.12.3  *)
 let pl_Out_Char_on_S_or_A ~me ~s_or_a x =
   MARK_DID_IO;
   let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
-  x |> out_char fd;;
+  x |> out_charStr fd;;
 
 DetPred_2(put_char,s_or_a,v)
   pl_Out_Char_on_S_or_A ~me ~s_or_a (pl_get_character ~me v);;
 DetPred_2(put_code,s_or_a,v)
-  pl_Out_Char_on_S_or_A ~me ~s_or_a (pl_get_character_code ~me v);;
+  pl_Out_Char_on_S_or_A ~me ~s_or_a (charStr_of_code (pl_get_character_code ~me v));;
 
 (*  nl/0, nl/1  ____________________________________________  8.12.4  *)
-DetPred_0(nl)          pl_Out_Char_on_CurOut '\n' ~me;;
-DetPred_1(nl,s_or_a)   pl_Out_Char_on_S_or_A '\n' ~me ~s_or_a;;
+DetPred_0(nl)          pl_Out_Char_on_CurOut "\n" ~me;;
+DetPred_1(nl,s_or_a)   pl_Out_Char_on_S_or_A "\n" ~me ~s_or_a;;
 
 
 (*  BYTE INPUT / OUTPUT  =====================================  8.13  *)
 
-let aux__GetPeek_Byte = aux__GetPeek_Code;;
+let aux__GetPeek_Byte ~me gp x = aux__GetPeek_Code_or_Byte ~me ~byte:true gp x;;
 
 (*  get_byte/1, peek_byte/1 ________________________________  8.13.1  *)
 let [@inline always] pl_get_StdInBinChannel ~me =
@@ -14169,7 +14317,7 @@ NondetPred_3(current_op,pre,fix,op)
 DetPred_2(char_conversion,x,y) SIDE_EFFECT(operator)
   match (pl_get_nonvar ~me x, pl_get_nonvar ~me y) with
   | (`Atom a, `Atom b)
-       when String.(length a = 1 && length b = 1) && a <> b ->
+       when str_is_char a && str_is_char b && a <> b ->
      plThrow__error__system_error ~me:(`Compound1("not_supported",me))
   | _ -> plThrow__error__representation_error__character ~me;;
 
@@ -14201,13 +14349,13 @@ NondetPred_0(repeat)
 
 (*  atom_length/2  _________________________________________  8.16.1  *)
 SemidetPred_2(atom_length,atom,len)
-  let l = String.length (pl_get_atom ~me atom) in
+  let l = utf8_length (pl_get_atom ~me atom) in
   let len = pl_deref_UInt ~me len in
   pl_unify (len :> plTerm) (plIntTerm l) ctx alt;;
 
 (* atom_length(+,-) *)
 let fn__atom_length_2_io ~me atom (_:pl_context) (_:pl_alt) : plTerm =
-  plIntTerm (String.length (pl_get_atom ~me atom))
+  plIntTerm (utf8_length (pl_get_atom ~me atom))
 
 (*  atom_concat/3  _________________________________________  8.16.2  *)
 NondetPred_3(atom_concat,a1,a2,a12)
@@ -14249,7 +14397,7 @@ NondetPred_3(atom_concat,a1,a2,a12)
           match l12 - l1 with
           | 0  -> alt |> pl_bind_var_to_varfree a2 (`Atom "")
                            (fun alt -> alt |> pl_unify_atom s12 a1 cc)
-          | l2 -> lr := l1 + 1;
+          | l2 -> lr := l1 + utf8_len_at s12 l1;
                   let s1 = String.sub s12 ~pos:0  ~len:l1
                   and s2 = String.sub s12 ~pos:l1 ~len:l2 in
                   alt1 |> pl_bind_var_to_varfree a1 (plAtom s1)
@@ -14260,32 +14408,44 @@ NondetPred_3(atom_concat,a1,a2,a12)
 NondetPred_5(sub_atom,a123,pre,len,post,a2)
   let i_of_z = unsafe__int_of_z        in
   let  s123  = a123 |> pl_get_atom ~me in
-  let  l123  = s123 |> String.length
+  (* pre, len, post, l...: in characters; b..., ofs i (where character i starts): in bytes *)
+  let  b123  = s123 |> String.length   in
+  let  ascii = s123 |> str_is_ascii    in
+  let  ofss  = if ascii then [| |] else utf8_offsets s123 in
+  let  l123  = if ascii then b123 else Array.length ofss - 1 in
+  let  ofs i = if ascii then i else ARRAY_GET(ofss,i) in
+  let  sub l1 l2 = let b1 = ofs l1 in String.sub s123 ~pos:b1 ~len:(ofs (l1 + l2) - b1)
   and (pre,len,post) = (pl_deref_UInt ~me pre, pl_deref_UInt ~me len, pl_deref_UInt ~me post) in
   match a2 |> pl_deref_atom ~me with        (* check argument `a2` before `alt |> plFail` below *)
   | _ when pl0_is_bigint pre || pl0_is_bigint len || pl0_is_bigint post || (* chk length bounds *)
              let f = function `Int z -> i_of_z z | #is_var -> 0 in l123 < f pre + f len + f post
     -> alt |> plFail
   | #is_atom as a2 ->                                                    (* search for sub-atom *)
-     let (s2,l2) = a2 |> functor_and_length_of_atom in
+     let (s2,b2) = a2 |> functor_and_length_of_atom in
+     let l2 = utf8_length s2 in
+     let differs_at b1 = b1 < 0 || b1 + b2 > b123 || caml_memneq s123 b1 s2 b2 in
      alt |> pl0_unify_int63 l2 len (fun alt ->                                 (*=> single loop *)
                 let l13 = l123 - l2 in
                 match (pre,post) with
-                | (`Int pre,_) -> if caml_memneq s123 (i_of_z pre) s2 l2
+                | (`Int pre,_) -> if differs_at (ofs (i_of_z pre))
                                   then alt |> plFail
                                   else alt |> pl_unify_int63 (l13 - i_of_z pre) post cc
-                | (_, `Int post) -> if caml_memneq s123 (l13 - i_of_z post) s2 l2
+                | (_, `Int post) -> if differs_at (ofs (l123 - i_of_z post) - b2)
                                     then alt |> plFail
                                     else alt |> pl_unify_int63 (l13 - i_of_z post) pre cc
+                | _ when l13 < 0 -> alt |> plFail
                 | _ -> if l2 = 0
                        then alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:(plIntTerm l13) pre (fun alt ->
                                        let l1 = pl_get_UInt63 ~me (pre:>plTerm) in
                                        alt |> pl_unify_int63 (l13 - l1) post cc)
-                       else let pos0 = ref 0 in
+                       else let pos0 = ref 0 and l1 = ref 0 in
                             let step alt1 =
-                              let l1 = caml_memmem s123 l123 !pos0 s2 l2 in
-                              if  l1 < 0 then alt |> plFail
-                              else (pos0 := l1 + 1; if l1 = l13 then alt else alt1)
+                              let b1 = caml_memmem s123 b123 !pos0 s2 b2 in
+                              if  b1 < 0 then alt |> plFail
+                              else let () = if ascii then l1 := b1
+                                            else while ofs !l1 < b1 do incr l1 done in
+                                   let l1 = !l1 in
+                                   (pos0 := b1 + 1; if b1 = b123 - b2 then alt else alt1)
                                    |> pl_unify_int63 l1 pre (fun alt ->
                                           alt |> pl_unify_int63 (l13 - l1) post cc) in
                             alt |> plLoopAlt step |> step)
@@ -14298,8 +14458,7 @@ NondetPred_5(sub_atom,a123,pre,len,post,a2)
                    alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:(plIntTerm l23) len (fun alt ->
                               let l2 = pl_get_UInt63 ~me (len:>plTerm) in
   	                      alt |> pl_unify_int63 (l23 - l2) post (fun alt ->
-                                         let s2 = String.sub s123 ~pos:l1 ~len:l2 in
-                                         alt |> pl_unify_atom s2 a2 cc)))
+                                         alt |> pl_unify_atom (sub l1 l2) a2 cc)))
      | `Int l2 ->
         let l13 = l123 - i_of_z l2 in
         match i_of_z l2 with
@@ -14310,13 +14469,14 @@ NondetPred_5(sub_atom,a123,pre,len,post,a2)
         | 1 -> alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:(plIntTerm l13) pre (fun alt ->
                           let l1 = pl_get_UInt63 ~me (pre:>plTerm) in
                           alt |> pl_unify_int63 (l13 - l1) post (fun alt ->
-                                     let ch = plChar_of_char (String.unsafe_get s123 l1) in
-                                     alt |> pl_unify_Atom (functor_of_Atom ch) a2 cc))
+                                     let ch = if   ascii
+                                              then charStr_of_char (String.unsafe_get s123 l1)
+                                              else sub l1 1 in
+                                     alt |> pl_unify_Atom ch a2 cc))
         | l2 -> alt |> aux__between ~me ~lb:plIntTerm__0 ~ub:(plIntTerm l13) pre (fun alt ->
                            let l1 = pl_get_UInt63 ~me (pre:>plTerm) in
                            alt |> pl_unify_int63 (l13 - l1) post (fun alt ->
-                                      let s2 = String.sub s123 ~pos:l1 ~len:l2 in
-                                      alt |> pl_unify_atom s2 a2 cc))
+                                      alt |> pl_unify_atom (sub l1 l2) a2 cc))
 
 (*  atom_chars/2, atom_codes/2  ____________________  8.16.4, 8.16.5  *)
 let pl_string_as_list ~chars str = if chars then plChars_of_string str else plCodes_of_string str;;
@@ -14326,7 +14486,7 @@ let aux__atom_Chars_or_Codes_2 ~me ~chars ~atom ~xs ctx alt =
   match try_Get_Chars_or_Codes ~me ~chars xs with
   | Ground(s)              -> pl0_unify_atomNU s atom ctx alt
   | NonGround_w_len(p_1,l) -> let s   = pl0_get_atom ~me (atom :> plTerm) in
-                              let len = String.length s in
+                              let len = utf8_length s in
                               p_1 len l &&
                               pl_unify ~occ_chk:OC_Skip xs (pl_string_as_list ~chars s) ctx alt
 
@@ -14350,16 +14510,16 @@ let fn__atom_codes_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
 (*  char_code/2  ___________________________________________  8.16.6  *)
 SemidetPred_2(char_code,char,code)
   match pl_deref_character ~me char with
-  | #is_var  as char -> pl_unify (char :> plTerm) (plChar_of_char (pl_get_character_code ~me code) :> plTerm) ctx alt
-  | #is_Atom as char -> pl_unify_int63NU (int_of_char (pl_get_character char ~me)) code ctx alt;;
+  | #is_var  as char -> pl_unify (char :> plTerm) (plChar_of_code (pl_get_character_code ~me code) :> plTerm) ctx alt
+  | #is_Atom as char -> pl_unify_int63NU (code_of_charStr (pl_get_character char ~me)) code ctx alt;;
 
 (* char_code(+,-), char_code(-,+) *)
 let fn__char_code_2_io ~me char (_:pl_context) (_:pl_alt) : plTerm =
   match pl_deref_character ~me char with
   | #is_var          -> plThrow__error__instantiation_error ~me
-  | #is_Atom as char -> plIntTerm (int_of_char (pl_get_character char ~me));;
+  | #is_Atom as char -> plIntTerm (code_of_charStr (pl_get_character char ~me));;
 let fn__char_code_2_oi ~me code (_:pl_context) (_:pl_alt) : plTerm =
-  (plChar_of_char (pl_get_character_code ~me code) :> plTerm);;
+  (plChar_of_code (pl_get_character_code ~me code) :> plTerm);;
 
 (*  number_chars/2, number_codes/2  ________________  8.16.7, 8.16.8  *)
 let pl_get_number_of_string ~me s =
@@ -14526,7 +14686,7 @@ NondetPred_2(current_prolog_flag,flag,value)
   | #is_Nil      -> plThrow__error__domain_error__prolog_flag ~me flag
   | `Atom s      -> alt |> aux__get_prolog_flag s ~me flag value cc
   | #is_var as v ->
-     alt |> string_nondet_split_on_char plFlags_all ',' (fun s alt ->
+     alt |> string_nondet_split_on_char plFlags_all "," (fun s alt ->
                 alt |> pl_bind_var_to_varfree v (plAtom s)
                          (aux__get_prolog_flag ~me s flag value cc));;
 
@@ -17078,10 +17238,9 @@ let rec main_loop () =
                      TIOCGWINSZ), clearing each, so no wrapped remnant is left
                      behind -- the old fixed `up one line' doubled a line that
                      filled the terminal width exactly.  Width 0 (not a tty) falls
-                     back to 1.  (Byte length: a multi-byte UTF-8 solution may
-                     over-count and clear one row too many.)                      *)
+                     back to 1.  (A character counts as one column.)              *)
                   let w     = mi__terminal_width () in
-                  let shown = 3 + Buffer.length outbuf + 1 + String.length raw in
+                  let shown = 3 + utf8_length (Buffer.contents outbuf) + 1 + utf8_length raw in
                   let rows  = if w <= 0 then 1 else max 1 ((shown + w - 1) / w) in
                   for _ = 1 to rows do puts_now "\x1b[1F\x1b[2K" done;
                   puts_now (";  " ^ (Buffer.contents outbuf) ^ "\n");

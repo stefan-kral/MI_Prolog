@@ -31,8 +31,8 @@ fc_out(G, A) :- with_output_to(atom(A), G).
 :- format(atom(A), "~`-ta~`+tb~`*t~13|", []), A == '---a++++b****'.
 % not for a sink
 :- fc_out((write(abc), format(atom(B), "~t~w~5|", [x]), write(B)), A), A == 'abc    x'.
-% an UTF-8 sequence is one character
-:- fc_out(format("~c~t~w~5||", [0xe4, x]), A), atom_codes(A, Cs), length(Cs, N), N =:= 7.
+% a character of several bytes is one column
+:- fc_out(format("~c~t~w~5||", [0xe4, x]), A), atom_codes(A, Cs), length(Cs, N), N =:= 6.
 
 % to a file, flushed amid a line, two streams at the same time
 fc_file('/tmp/mi_regr_format_columns.tmp').

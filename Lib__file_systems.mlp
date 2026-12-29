@@ -234,31 +234,34 @@ module Lib__file_systems : sig
 
   (* glob matching of a base name *)
   let glob_match (pat : string) (s : string) : bool =
-    let pn = Stdlib.String.length pat and sn = Stdlib.String.length s in
-    (* a class at pat.[i] (just after `['): Some (matches c, index after `]') *)
+    let chars s = let ofs = utf8_offsets s in                 (* the characters, as strings *)
+                  Stdlib.Array.init (Stdlib.Array.length ofs - 1) (fun i -> Stdlib.String.sub s ofs.(i) (ofs.(i+1) - ofs.(i))) in
+    let pat = chars pat and s = chars s in
+    let pn = Stdlib.Array.length pat and sn = Stdlib.Array.length s in
+    (* a class at pat.(i) (just after `['): Some (matches c, index after `]') *)
     let cls i c =
-      let neg, i = if i < pn && (pat.[i] = '!' || pat.[i] = '^') then true, i + 1 else false, i in
+      let neg, i = if i < pn && (pat.(i) = "!" || pat.(i) = "^") then true, i + 1 else false, i in
       let rec go i first hit =
         if i >= pn then None
-        else if pat.[i] = ']' && not first then Some ((hit <> neg), i + 1)
+        else if pat.(i) = "]" && not first then Some ((hit <> neg), i + 1)
         else
-          let lo, i = if pat.[i] = '\\' && i + 1 < pn then pat.[i+1], i + 2 else pat.[i], i + 1 in
-          if i + 1 < pn && pat.[i] = '-' && pat.[i+1] <> ']' then
-            let hi, i = if pat.[i+1] = '\\' && i + 2 < pn then pat.[i+2], i + 3 else pat.[i+1], i + 2 in
+          let lo, i = if pat.(i) = "\\" && i + 1 < pn then pat.(i+1), i + 2 else pat.(i), i + 1 in
+          if i + 1 < pn && pat.(i) = "-" && pat.(i+1) <> "]" then
+            let hi, i = if pat.(i+1) = "\\" && i + 2 < pn then pat.(i+2), i + 3 else pat.(i+1), i + 2 in
             go i false (hit || (lo <= c && c <= hi))
           else go i false (hit || lo = c) in
       go i true false in
     let rec m i j =
       if i >= pn then j >= sn
-      else match pat.[i] with
-        | '*' -> m (i + 1) j || (j < sn && m i (j + 1))
-        | '?' -> j < sn && m (i + 1) (j + 1)
-        | '[' -> j < sn && (match cls (i + 1) s.[j] with
+      else match pat.(i) with
+        | "*" -> m (i + 1) j || (j < sn && m i (j + 1))
+        | "?" -> j < sn && m (i + 1) (j + 1)
+        | "[" -> j < sn && (match cls (i + 1) s.(j) with
                             | Some (true, i') -> m i' (j + 1)
                             | Some (false, _) -> false
-                            | None -> pat.[i] = s.[j] && m (i + 1) (j + 1))   (* no `]': a plain `[' *)
-        | '\\' when i + 1 < pn -> j < sn && pat.[i+1] = s.[j] && m (i + 2) (j + 1)
-        | c -> j < sn && c = s.[j] && m (i + 1) (j + 1) in
+                            | None -> pat.(i) = s.(j) && m (i + 1) (j + 1))   (* no `]': a plain `[' *)
+        | "\\" when i + 1 < pn -> j < sn && pat.(i+1) = s.(j) && m (i + 2) (j + 1)
+        | c -> j < sn && c = s.(j) && m (i + 1) (j + 1) in
     m 0 0
 
   (* BaseName-FullName of the members of directory `dir' (an atom, or the
