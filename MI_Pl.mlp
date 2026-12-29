@@ -2594,110 +2594,125 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
   and add_z z =
     if ZHashtbl.maybe_add      z_tbl z () then add (`Int   z) 0 in
 
-  let rec f t =
+  let rec f x k =                                          (* x, then k *)
     break_point ();
-    match pl_deref_maybe_marked t with
-    | t when plTerm_is_marked t -> ()
-    | #is_mutable_var   -> ()
-    | `Int z            -> add_z z
-    | `Float f          -> add_f f
-    | #is_callable as t -> let (s,args,n) = functor_and_args_and_arity_of_callable t in
-                           add_s s n;
-                           t |> mark;
-                           if n > 0 then begin
-                             for i = 0 to n-2 do f ARRAY_GET(args,i) done;
-                             f ARRAY_GET(args,n-1)                             (* a tail call *)
-                           end in
+    match pl_deref_maybe_marked x with
+    | t when plTerm_is_marked t    -> next k
+    | #is_mutable_var              -> next k
+    | `Int z                       -> add_z z; next k
+    | `Float d                     -> add_f d; next k
+    | `List(x,xs)             as t -> add_s "." 2; mark t; f x (V_elems(xs,k))
+    | `Cons(x,y)              as t -> add_s "." 2; mark t; f x (V_term(y,k))
+    | `Pair(x,y)              as t -> add_s "-" 2; mark t; f x (V_term(y,k))
+    | `Compound1(s,x)         as t -> add_s s   1; mark t; f x k
+    | `Compound2(s,x,y)       as t -> add_s s   2; mark t; f x (V_term(y,k))
+    | `CompoundN(s,xs)        as t -> add_s s (Array.length xs); mark t; f ARRAY_GET(xs,0) (V_args(xs,1,k))
+    | `Chrs(str,ofs,len)           -> add_s "." 2;
+                                      String.iter ~f:(fun c -> add_s (charStr_of_char c) 0) (String.sub str ~pos:ofs ~len);
+                                      add_s "[]" 0; next k
+    | #is_atom                as a -> add_s (functor_of_atom a) 0; next k
+  and next = function
+    | V_end                                     -> ()
+    | V_term(x,k)                               -> f x k
+    | V_args(xs,i,k) when i+1 = Array.length xs -> f ARRAY_GET(xs,i) k
+    | V_args(xs,i,k)                            -> f ARRAY_GET(xs,i) (V_args(xs,i+1,k))
+    | V_elems([],k)                             -> add_s "[]" 0; next k
+    | V_elems(x::xs,k)                          -> f x (V_elems(xs,k))
+    | V_leave(_,k)                              -> next k in
+  let f x = f x V_end in
   eval_and_finally_unmark_plTermList f x marked (fun _ -> !acc);;
 
 (***)
 
-let pl_term_depth (x:plTerm) : int =
-  let marked   = ref [] in
+(* without in-place marks (marks_allowed () = false: engines running in
+   other domains): a cycle is a compound that is its own ancestor *)
+let pl_is_cyclic_term_nomark (x:plTerm) : bool =
+  let exception Found_cycle in
+  let rec f anc t =
+    break_point ();
+    match pl_deref t with
+    | #is_atomic_mutable | #is_Chars | #is_var -> ()
+    | t when List.memq ~set:anc t -> raise Found_cycle
+    | `Compound1(_,a)     as t -> f (t::anc) a
+    | (`Pair(a,b) | `Cons(a,b) | `Compound2(_,a,b)) as t -> let anc = t::anc in f anc a; f anc b
+    | `List(a,xs)         as t -> let anc = t::anc in List.iter ~f:(f anc) (a::xs)
+    | `CompoundN(_,xs)    as t -> let anc = t::anc in Array.iter ~f:(f anc) xs in
+  try f [] (x:>plTerm); false with Found_cycle -> true
+
+(* The value of a term from the values of its arguments, without recursion (as
+   copy_walk): what waits for the value of an argument is a list on the heap.
+     leaf t:       of what has no arguments
+     start s:      of a compound with functor s, to begin with
+     arg a v:      ... and with the value of the next argument
+     elem a w v, tail a w v:  the same for lists, begun with nil0; w: the weight
+                   of the place, one of the first element, then next_w w.  [a,b]
+                   may be there as `Cons's or as a `List: the value is the same.
+   Each compound is looked at once, however often it occurs: its mark is the
+   index of its value in a table.  A cyclic term (there may be some if the
+   flag occurs_check is not `error') ends as a deep recursion does.
+   pending: no value of a term *)
+type 'a fold_rest =
+  | F_end
+  | F_last  of int * 'a * 'a fold_rest                      (* the last argument of that node *)
+  | F_two   of int * plTerm * 'a * 'a fold_rest             (* another one is that term *)
+  | F_args  of int * plTerm array * int * 'a * 'a fold_rest (* the others are from the i-th on *)
+  | F_cons  of int * plTerm * 'a fold_rest                  (* the head of a `Cons *)
+  | F_tail  of int * 'a * 'a fold_rest                      (* its tail *)
+  | F_elems of int * plTerm list * 'a * int * 'a fold_rest
+
+let term_fold (type a) ~(pending : a) ~(leaf : plTerm -> a) ~(start : string -> a) ~(arg : a -> a -> a)
+              ~(nil0 : a) ~one ~(next_w : int -> int) ~(elem : a -> int -> a -> a) ~(tail : a -> int -> a -> a)
+              (x:plTerm) : a =
+  let marked = ref [] in
   let ok = marks_allowed () in
-  let mark x v = if ok then begin
-                     marked := x :: !marked;
-                     plTerm_mark x v
-                   end;
-                 v in
+  if not ok && !plFlag__occurs_check = OC_Skip && pl_is_cyclic_term_nomark x then raise Stack_overflow;
+  let vals = ref (Array.make 16 pending) and n = ref 0 in
+  let node t = if not ok then 0 else begin
+                 let i = !n + 1 in
+                 if i >= Array.length !vals then vals := Array.append !vals (Array.make (Array.length !vals) pending);
+                 n := i;
+                 marked := t :: !marked;
+                 plTerm_mark t i;
+                 i
+               end in
+  let rec go x k =
+    break_point ();
+    match pl_deref_maybe_marked x with
+    | t when plTerm_is_marked t -> let v = Array.unsafe_get !vals (plTerm_get_mark t) in
+                                   if v == pending then raise Stack_overflow;
+                                   next v k
+    | `Compound1(s,y)      as t -> let i = node t in go y (F_last(i,start s,k))
+    | `Compound2(s,y,z)    as t -> let i = node t in go y (F_two(i,z,start s,k))
+    | `Pair(y,z)           as t -> let i = node t in go y (F_two(i,z,start "-",k))
+    | `CompoundN(s,ys)     as t -> let i = node t in go ARRAY_GET(ys,0) (F_args(i,ys,1,start s,k))
+    | `Cons(y,z)           as t -> let i = node t in go y (F_cons(i,z,k))
+    | `List(y,ys)          as t -> let i = node t in go y (F_elems(i,ys,nil0,one,k))
+    | t                         -> next (leaf t) k
+  and next v = function
+    | F_end                -> v
+    | F_last(i,a,k)        -> finish i (arg a v) k
+    | F_two(i,z,a,k)       -> go z (F_last(i,arg a v,k))
+    | F_args(i,ys,j,a,k)   -> let a = arg a v in
+                              go ARRAY_GET(ys,j) (if j+1 = Array.length ys then F_last(i,a,k) else F_args(i,ys,j+1,a,k))
+    | F_cons(i,z,k)        -> go z (F_tail(i,elem nil0 one v,k))
+    | F_tail(i,a,k)        -> finish i (tail a (next_w one) v) k
+    | F_elems(i,ys,a,w,k)  -> let a = elem a w v and w = next_w w in
+                              match ys with
+                              | []    -> finish i (tail a w (leaf plNIL)) k
+                              | y::ys -> go y (F_elems(i,ys,a,w,k))
+  and finish i v k = if ok then Array.unsafe_set !vals i v; next v k in
+  eval_and_finally_unmark_plTermList (fun x -> go x F_end) x marked Fun.id;;
 
-  let rec f t = break_point ();
-                match pl_deref_maybe_marked t with
-                | t when plTerm_is_marked t -> plTerm_get_mark t
-                | #is_atomic_mutable_var    -> 0
-                | #is_compound         as c -> let xs = args_of_compound c in
-                                               let f d x = max d (f x) in
-                                               (1 + Array.fold_left ~f ~init:0 xs)
-                                               |> mark t in
-  eval_and_finally_unmark_plTermList f x marked Fun.id;;
-
-(***)
+let pl_term_depth (x:plTerm) : int =
+  let deeper a v = max a (v+1) in
+  term_fold x ~pending:(-1) ~start:(fun _ -> 0) ~arg:deeper
+    ~leaf:(function `Chrs(_,_,len) -> len | _ -> 0)
+    ~nil0:0 ~one:1 ~next_w:succ ~elem:(fun a w v -> max a (w+v)) ~tail:(fun a w v -> max a (w-1+v));;
 
 let pl_term_size (x:plTerm) : Z.t =
-  let (sizes,n_sizes) = (ref [| Z.zero |], ref 0) in
-
-  let marked   = ref [] in
-  let ok = marks_allowed () in
-  let mark x z = if not ok then z else
-                 let () = marked := x :: !marked in
-                 let v = incr_and_get_int n_sizes in
-                 Array.(if   v >= length !sizes
-                        then sizes := append !sizes !sizes);
-                 array_set !sizes v z;
-                 plTerm_mark x v;
-                 z in
-
-  let rec f t = break_point ();
-                let  t = pl_deref_maybe_marked t in
-                if   plTerm_is_marked t
-                then ARRAY_GET(!sizes,plTerm_get_mark t)
-                else match t with
-                     | #is_atomic        -> Z.one
-                     | #is_mutable_var   -> Z.zero
-                     | `List(x,xs)       -> let r = 2 + List.length xs |> Z.of_int |> ref in
-                                            let f x = r := Z.add !r (f x) in
-                                            List.iter ~f (x::xs);
-                                            mark t !r
-                     | #is_compound as c -> let args = args_of_compound c in
-                                            let r = ref Z.one in
-                                            for i = 0 to Array.length args - 1 do
-                                              r := Z.add !r (f (ARRAY_GET(args,i)))
-                                            done;
-                                            mark t !r in
-  eval_and_finally_unmark_plTermList f x marked Fun.id;;
-
-let int_fits_int32 x = x land -4294967296 = 0;;
-
-let add_to_i32ref_or_Exit r addend =
-  let r1 = !r + addend in
-  if  int_fits_int32 r1 then r := r1 else raise Exit;;
-
-let pl_term_size32_opt (x:plTerm) : int option =
-  let marked   = ref [] in
-  let ok = marks_allowed () in
-  let mark x z = if ok then begin marked := x :: !marked; plTerm_mark x z end; z in
-
-  let rec f t = break_point ();
-                let  t = pl_deref_maybe_marked t in
-                if   t |> plTerm_is_marked
-                then t |> plTerm_get_mark
-                else match t with
-                     | #is_atomic        -> 1
-                     | #is_mutable_var   -> 0
-                     | `Chrs(_,_,len)    -> len
-                     | `List(x,xs)       -> let r = ref (List.length xs + 2) in
-                                            let f x = add_to_i32ref_or_Exit r (f x) in
-                                            List.iter ~f (x::xs);
-                                            mark t !r
-                     | #is_compound as c -> let xs = args_of_compound c in
-                                            let r = ref 1 in
-                                            for i = 0 to Array.length xs - 1 do
-                                              add_to_i32ref_or_Exit r (f ARRAY_GET(xs,i))
-                                            done;
-                                            mark t !r in
-
-  try  eval_and_finally_unmark_plTermList f x marked (fun x -> Some x)
-  with Exit -> None;;
+  term_fold x ~pending:Z.minus_one ~start:(fun _ -> Z.one) ~arg:Z.add
+    ~leaf:(function `Chrs(_,_,len) -> Z.of_int (2*len+1) | #is_mutable_var -> Z.zero | _ -> Z.one)
+    ~nil0:Z.zero ~one:1 ~next_w:Fun.id ~elem:(fun a _ v -> Z.succ (Z.add a v)) ~tail:(fun a _ v -> Z.add a v);;
 
 (***)
 
@@ -2906,21 +2921,6 @@ let pl0_is_bigint = function #no_integer -> false | `Int z -> not (z_fits_int z)
    created, so this always returns false (acyclic_term always true). It only does
    anything once occurs_check is set to `skip' (experimental -- see
    set_prolog_flag, where that flag is documented as such). *)
-(* without in-place marks (marks_allowed () = false: engines running in
-   other domains): a cycle is a compound that is its own ancestor *)
-let pl_is_cyclic_term_nomark (x:plTerm) : bool =
-  let exception Found_cycle in
-  let rec f anc t =
-    break_point ();
-    match pl_deref t with
-    | #is_atomic_mutable | #is_Chars | #is_var -> ()
-    | t when List.memq ~set:anc t -> raise Found_cycle
-    | `Compound1(_,a)     as t -> f (t::anc) a
-    | (`Pair(a,b) | `Cons(a,b) | `Compound2(_,a,b)) as t -> let anc = t::anc in f anc a; f anc b
-    | `List(a,xs)         as t -> let anc = t::anc in List.iter ~f:(f anc) (a::xs)
-    | `CompoundN(_,xs)    as t -> let anc = t::anc in Array.iter ~f:(f anc) xs in
-  try f [] (x:>plTerm); false with Found_cycle -> true
-
 let pl_is_cyclic_term (x:plTerm) : bool =
   if not (marks_allowed ()) then pl_is_cyclic_term_nomark x else
   let exception Found_cycle in
@@ -4604,65 +4604,75 @@ let [@inline] pl_bind_var_to_varfree (var_term:is_var) other (cc:pl_cont) (alt:p
 
 let plCountVariables (x:plTerm) = (* obsolete? superseded by? *)
   let tbl = IntHashtbl.create 13 in
-  let rec f init term =
-    match pl_deref term with
-    | #is_atomic_mutable ->      init
-    | `Compound1(_,x)    ->    f init x
-    | `Compound2(_,x,y)  -> f (f init x) y
-    | `Cons(x,y)         -> f (f init x) y
-    | `Pair(x,y)         -> f (f init x) y
-    | `List(x,xs)        -> xs |> List.fold_left ~f ~init:(f init x)
-    | #is_compound  as x -> args_of_callable x
-                            |> Array.fold_left ~f ~init
-    | #is_var       as v -> let id = get_var_id v in
-                            let opt = IntHashtbl.find_opt tbl id in
-                            let (_,c) = Option.value ~default:(v,0) opt in
-                            IntHashtbl.replace tbl id (v,(c+1));
-                            if c > 0 then init else v::init in
-  (x |> f [] |> List.rev, tbl);;
+  let vars = ref [] in
+  let visit x = match pl_deref x with
+    | #is_var as v -> let id = get_var_id v in
+                      (match IntHashtbl.find_opt tbl id with
+                       | None       -> IntHashtbl.replace tbl id (v,1); vars := v :: !vars
+                       | Some (_,c) -> IntHashtbl.replace tbl id (v,c+1));
+                      plNIL
+    | t            -> t in
+  term_walk ~marked:(ref []) ~ok:false ~visit x;                 (* every occurrence counts *)
+  (List.rev !vars, tbl);;
 
 (***)
 
+type subsumes_rest =
+  | S_end
+  | S_two   of plTerm * plTerm * subsumes_rest
+  | S_args  of plTerm array * plTerm array * int * subsumes_rest
+  | S_elems of plTerm list * plTerm list * subsumes_rest
+
+(* from left to right, without recursion (as copy_walk): a pair of terms, then k *)
 let plSubsumesTerm ~tbl ~generic ~specific =
-  let rec dfs p q =
+  let rec dfs p q k =
+    break_point ();
     match pl_deref (p:>plTerm), pl_deref (q:>plTerm) with
-    | (p,q) when p == q -> true
+    | (p,q) when p == q -> next k
 
     | #is_compound, #no_compound -> false
     | #is_mutable , _            -> false
 
     | #is_Nil , y -> (match y with #no_Nil     -> false
-                                 | #is_Nil     -> true)
+                                 | #is_Nil     -> next k)
     | `Atom  x, y -> (match y with #no_Atom    -> false
-                                 | `Atom  y    -> String.equal x y)
+                                 | `Atom  y    -> String.equal x y && next k)
     | `Int   x, y -> (match y with #no_integer -> false
-                                 | `Int   y    -> Z.equal x y)
+                                 | `Int   y    -> Z.equal x y && next k)
     | `Float x, y -> (match y with #no_float   -> false
-                                 | `Float y    -> Float.equal x y)
+                                 | `Float y    -> Float.equal x y && next k)
 
-    | `List(x,xs), `List(y,ys) -> dfs x y
-                                  && 0 = List.compare_lengths xs ys
-                                  && List.for_all2 ~f:dfs xs ys
+    | `List(x,xs), `List(y,ys) -> 0 = List.compare_lengths xs ys && dfs x y (S_elems(xs,ys,k))
 
     (* "fast" path: handle some small compounds / compounds with implicit functor *)
-    | `Compound1(f,x1),    `Compound1(g,y1)    -> f = g && dfs x1 y1
-    | `Compound2(f,x1,x2), `Compound2(g,y1,y2) -> f = g && dfs x1 y1 && dfs x2 y2
-    | `Cons(x1,x2), `Cons(y1,y2) -> dfs x1 y1 && dfs x2 y2
-    | `Pair(x1,x2), `Pair(y1,y2) -> dfs x1 y1 && dfs x2 y2
-
-    (* "slow" path: handle `Cons/`List combinations the right way *)
+    | `Compound1(f,x1),    `Compound1(g,y1)    -> f = g && dfs x1 y1 k
+    | `Compound2(f,x1,x2), `Compound2(g,y1,y2) -> f = g && dfs x1 y1 (S_two(x2,y2,k))
+    | `Cons(x1,x2), `Cons(y1,y2) -> dfs x1 y1 (S_two(x2,y2,k))
+    | `Pair(x1,x2), `Pair(y1,y2) -> dfs x1 y1 (S_two(x2,y2,k))
+    | `CompoundN(f,xs), `CompoundN(g,ys) ->
+       Array.length xs = Array.length ys && f = g && dfs ARRAY_GET(xs,0) ARRAY_GET(ys,0) (S_args(xs,ys,1,k))
+    | (#is_CONS as x), (#is_CONS as y) ->
+       let (x1,x2) = args_of_CONS x and (y1,y2) = args_of_CONS y in
+       dfs x1 y1 (S_two(x2,y2,k))
     | #is_compound as x, (#is_compound as y) ->
        arity_of_callable x = arity_of_callable y
        && functor_of_compound x = functor_of_compound y
-       && Array.for_all2 ~f:dfs (args_of_callable x) (args_of_callable y)
+       && next (S_args(args_of_callable x,args_of_callable y,0,k))
 
     | #is_var as v, q ->             (* only used for subsumes_term/2 *)
        let id = get_var_id v in
        match IntHashtbl.find_opt tbl id with
-       | None   -> IntHashtbl.replace tbl id (Some q); true
-       | Some o -> match o with None -> false | Some p -> dfs p q in
+       | None   -> IntHashtbl.replace tbl id (Some q); next k
+       | Some o -> match o with None -> false | Some p -> dfs p q k
+  and next = function
+    | S_end                      -> true
+    | S_two(p,q,k)               -> dfs p q k
+    | S_args(xs,ys,i,k)          -> dfs ARRAY_GET(xs,i) ARRAY_GET(ys,i)
+                                      (if i+1 = Array.length xs then k else S_args(xs,ys,i+1,k))
+    | S_elems(x::xs,y::ys,k)     -> dfs x y (S_elems(xs,ys,k))
+    | S_elems(_,_,k)             -> next k in
 
-  dfs generic specific;;
+  dfs generic specific S_end;;
 
 (***)
 
@@ -4729,15 +4739,16 @@ let rec plTermCompare p q =
 
   | `Compound2(f,x,y), `Compound2(g,u,v) ->
      (match String.compare f g with
-      |  0  -> plTermCompare2 (x,y) (u,v)
+      |  0  -> plTermCompare2 x y u v
       | cmp -> cmp)
 
-  | `Pair(x,y), `Pair(u,v) -> plTermCompare2 (x,y) (u,v)
+  | `Pair(x,y), `Pair(u,v) -> plTermCompare2 x y u v
 
   (* comparisons of two compound2 w/special internal representation *)
   |   `List(l,[]), `List(r,[])     -> plTermCompare l r
   | #is_CONS as l, (#is_CONS as r) ->
-     plTermCompare2 (args_of_CONS l) (args_of_CONS r)
+     let (x,y) = args_of_CONS l and (u,v) = args_of_CONS r in
+     plTermCompare2 x y u v
 
   (* comparison of two compound terms of some arity N > 2 *)
   | `CompoundN(f,xs), `CompoundN(g,ys) ->
@@ -4746,7 +4757,7 @@ let rec plTermCompare p q =
      if      n <> m then Int.compare    n m
      else if f <> g then String.compare f g
      else plTermCompare_N__unsafe xs ys 0 n
-and plTermCompare2 (x,y) (u,v) = break_point ();
+and plTermCompare2 x y u v     = break_point ();
                                  let  t = plTermCompare x u in
                                  if   t <> 0 then t
                                  else plTermCompare y v
@@ -4870,12 +4881,18 @@ module PlTermHash =
     let hash_num (n:is_number) = n |> function `Int   z -> z |> Z.hash
                                              | `Float f -> f |> Float.hash
 
+    (* of a list: whatever it consists of, `Cons's, a `List or a `Chrs *)
+    let next_w w      = w * 1000003
+    let elem   a w v  = a + w * ((848054398 + v) * 33)
+    let tail   a w v  = a + w * v
+
     let hash_chars (`Chrs(str,ofs,len)) =
-      let acc = ref (848054398 + hash_Atom (plChar_of_char (String.unsafe_get str ofs))) in
-      for i = 1 to len - 1 do
-        acc := !acc * 33 + hash_Atom (plChar_of_char (String.unsafe_get str (ofs+i)))
+      let acc = ref 0 and w = ref 1 in
+      for i = 0 to len - 1 do
+        acc := elem !acc !w (hash_Atom (plChar_of_char (String.unsafe_get str (ofs+i))));
+        w   := next_w !w
       done;
-      !acc
+      tail !acc !w (hash_Nil ())
 
     let unsafe_hash_var (v:is_var) : int = v |> function `V  v -> unsafe__int_of_obj v
                                                        | `AV a -> unsafe__int_of_obj a.a_ptr
@@ -4893,40 +4910,8 @@ module PlTermHash =
 
     (* generic hashing function *)
     and hash_rec t =
-      let (hashes,n_hashes) = (ref [| 0 |], ref 0) in
-
-      let marked = ref [] in
-      let ok = marks_allowed () in
-      let mark x z = if not ok then z else
-                     let () = marked := x :: !marked in
-                     let v = incr_and_get_int n_hashes in
-                     Array.(if v >= length !hashes then hashes := append !hashes !hashes);
-                     array_set !hashes v z;
-                     plTerm_mark x v;
-                     z in
-
-      let rec f t =
-        break_point ();
-        let  t = pl_deref_maybe_marked t in
-        if   plTerm_is_marked t
-        then ARRAY_GET(!hashes,plTerm_get_mark t)
-        else match t with
-             | #is_atomic
-               | #is_Chars
-               | #is_mutable_var -> hash_simple t
-             | `Cons(hd,tl)      -> mark t ((848054398 + f hd) * 33 + f tl)
-             | `List(hd,tl)      -> let rec loop acc = function
-                                      | [] -> acc
-                                      | x::xs -> loop (acc * 33 + f x) xs in
-                                    mark t (loop (848054398 + f hd) tl)
-             | `Pair(x,y)        -> mark t ((160631202 + (f x)) * 33 + f y)
-
-             | `Compound1(s,x)   -> mark t   (hash_str s * 33 + f x)
-             | `Compound2(s,x,y) -> mark t (((hash_str s * 33 + f x) * 33) + f y)
-             | `CompoundN(s,xs)  -> let init    = hash_str s
-                                    and f acc t = acc * 33 + f t in
-                                    mark t (xs |> Array.fold_left ~f ~init) in
-      eval_and_finally_unmark_plTermList f t marked Fun.id;;
+      term_fold t ~pending:min_int ~leaf:hash_simple ~start:hash_str ~arg:(fun a v -> a * 33 + v)
+        ~nil0:0 ~one:1 ~next_w ~elem ~tail
 
     let hash = hash_simple;; (* start out simple. if necessary, switch to general hashing *)
 
@@ -11036,6 +11021,8 @@ let pattern2_Compound2 (f:string) p slow : (plTerm array -> pl_alt -> plTerm -> 
 #undef PAIR
 #undef COMP
 
+type head_matcher = plTerm array -> pl_alt -> plTerm -> bool
+
 let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -> plTerm -> bool) =
   let is_void (p:plTerm) = match p with `AV id -> void (unsafe__int_of_obj id) | _ -> false in
   let rec build (p:plTerm) : plTerm array -> pl_engine -> plTerm = match p with
@@ -11093,81 +11080,84 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
     | Some (`New i), Some (`Old j) when i = j -> None      (* f(X,X): not yet in env *)
     | Some x, Some y -> Some (x,y)
     | _              -> None in
-  let rec arg (p:plTerm) : plTerm array -> pl_alt -> plTerm -> bool = buildable := true; match p with
-    | `AV _ when is_void p -> (fun _ _ _ -> true)
+  (* what matches p goes to k: a deep head does not need a deep stack *)
+  let rec arg (p:plTerm) (k : head_matcher -> head_matcher) : head_matcher = buildable := true; match p with
+    | `AV _ when is_void p -> k (fun _ _ _ -> true)
     | `AV id  -> (* no attributed variable: marks the first occurrence *)
                  let i = unsafe__int_of_obj id in
-                 (fun env alt t -> env_set alt.eng env i t; true)
+                 k (fun env alt t -> env_set alt.eng env i t; true)
     | `V id   -> let i = unsafe__int_of_obj id in
                  buildable := false;
-                 (fun env alt t -> pl_unify t ARRAY_GET(env,i) unify_ctx0 alt)
+                 k (fun env alt t -> pl_unify t ARRAY_GET(env,i) unify_ctx0 alt)
     | `Compound1(f,`V id) when f == no_occ_mark ->
                  let i = unsafe__int_of_obj id in
-                 (fun env alt t -> pl_unify_gen ~occ_chk:OC_Skip unify_ctx0 alt t ARRAY_GET(env,i))
-    | `Atom s  -> (fun _ alt t -> match pl_deref t with
+                 k (fun env alt t -> pl_unify_gen ~occ_chk:OC_Skip unify_ctx0 alt t ARRAY_GET(env,i))
+    | `Atom s  -> k (fun _ alt t -> match pl_deref t with
                                   | `Atom r -> r == s || String.equal r s
                                   | t       -> pl0_unify_AtomNU s t unify_ctx0 alt)
-    | `Int z   -> (fun _ alt t -> pl_unify_integerNU z t unify_ctx0 alt)
-    | `Float f -> (fun _ alt t -> pl_unify_floatNU f t unify_ctx0 alt)
-    | #is_Nil  -> (fun _ alt t -> pl_unify_NilNU t unify_ctx0 alt)
+    | `Int z   -> k (fun _ alt t -> pl_unify_integerNU z t unify_ctx0 alt)
+    | `Float f -> k (fun _ alt t -> pl_unify_floatNU f t unify_ctx0 alt)
+    | #is_Nil  -> k (fun _ alt t -> pl_unify_NilNU t unify_ctx0 alt)
     | `Compound1(f,x) ->
-       let mx = arg x in let mk = builder p in
+       arg x @@ fun mx ->
+       let mk = builder p in
        let var env (alt:pl_alt) (v:is_var) = match v, mk () with
          | (`V _ as v), Some mk -> bind alt v (mk env alt.eng)
          | _ -> let x = plFreshVar alt.eng in
                 pl_bind_var_to_varfreeNU v (`Compound1(f,x)) unify_ctx0 alt && mx env alt x in
-       (fun env alt t -> match pl_deref t with
+       k (fun env alt t -> match pl_deref t with
                          | `Compound1(g,u) -> same f g && mx env alt u
                          | #is_var as v    -> var env alt v
                          | _               -> false)
     | `Compound2(f,x,y) ->
-       let m2 = two x y in
+       two x y @@ fun m2 ->
        let var = var2 p m2 (fun x y -> `Compound2(f,x,y)) in
-       (match quick2 x y with Some q -> pattern2_Compound2 f q | None -> Fun.id)
+       k @@ (match quick2 x y with Some q -> pattern2_Compound2 f q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Compound2(g,u,v) -> same f g && m2 env alt u v
                          | #is_var as v      -> var env alt v
                          | _                 -> false)
     | `Pair(x,y) ->
-       let m2 = two x y in
+       two x y @@ fun m2 ->
        let var = var2 p m2 (fun x y -> `Pair(x,y)) in
-       (match quick2 x y with Some q -> pattern2_Pair q | None -> Fun.id)
+       k @@ (match quick2 x y with Some q -> pattern2_Pair q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Pair(u,v)   -> m2 env alt u v
                          | #is_var as v -> var env alt v
                          | _            -> false)
     | `Cons(x,y) ->
-       let m2 = two x y in
+       two x y @@ fun m2 ->
        let var = var2 p m2 (fun x y -> `Cons(x,y)) in
-       (match quick2 x y with Some q -> pattern2_Cons q | None -> Fun.id)
+       k @@ (match quick2 x y with Some q -> pattern2_Cons q | None -> Fun.id)
        (fun env alt t -> match pl_deref t with
                          | `Cons(u,v)    -> m2 env alt u v
                          | #is_var as v  -> var env alt v
                          | #is_CONS as c -> m2 env alt (head_of_CONS c) (tail_of_CONS c)
                          | _             -> false)
-    | `List(x,xs)    -> arg (`Cons(x,plList_of_list xs))
-    | #is_Chars as x -> arg (`Cons(head_of_Chars x,tail_of_Chars x))
+    | `List(x,xs)    -> arg (`Cons(x,plList_of_list xs)) k
+    | #is_Chars as x -> arg (`Cons(head_of_Chars x,tail_of_Chars x)) k
     | `CompoundN(f,xs) ->
        let n = Array.length xs in
-       let ok = ref true in
-       let ms = Array.map xs ~f:(fun x -> let m = arg x in if not !buildable then ok := false; m) in
-       buildable := !ok;
+       all_args xs 0 true [] @@ fun ms ->
        (* those that do something *)
        let ix = Array.of_list (List.filter ~f:(fun i -> not (is_void xs.(i))) (List.init ~len:n ~f:Fun.id)) in
        let ms = Array.map ~f:(fun i -> ms.(i)) ix in
-       let k = Array.length ix in
+       let n_ix = Array.length ix in
        let rec go env alt us j =
-         j >= k || ((Array.unsafe_get ms j) env alt (Array.unsafe_get us (Array.unsafe_get ix j)) && go env alt us (j + 1)) in
+         j >= n_ix || ((Array.unsafe_get ms j) env alt (Array.unsafe_get us (Array.unsafe_get ix j)) && go env alt us (j + 1)) in
        let mk = builder p in
        let var env (alt:pl_alt) (v:is_var) = match v, mk () with
          | (`V _ as v), Some mk -> bind alt v (mk env alt.eng)
          | _ -> let us = Array.init n ~f:(fun _ -> plFreshVar alt.eng) in
                 pl_bind_var_to_varfreeNU v (`CompoundN(f,us)) unify_ctx0 alt && go env alt us 0 in
-       (fun env alt t -> match pl_deref t with
+       k (fun env alt t -> match pl_deref t with
                          | `CompoundN(g,us) -> Array.length us = n && same f g && go env alt us 0
                          | #is_var as v     -> var env alt v
                          | _                -> false)
     | #is_mutable -> INVALID_ARG
+  and all_args xs i ok ms (k : head_matcher array -> head_matcher) =
+    if i = Array.length xs then begin buildable := ok; k (Array.of_list (List.rev ms)) end
+    else arg ARRAY_GET(xs,i) (fun m -> all_args xs (i+1) (ok && !buildable) (m::ms) k)
   and var2 p m2 (mk0 : plTerm -> plTerm -> plTerm) =
     let mk = builder p in
     (fun env (alt:pl_alt) (v:is_var) -> match v, mk () with
@@ -11175,22 +11165,22 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
       | _ -> let x = plFreshVar alt.eng in
              let y = plFreshVar alt.eng in
              pl_bind_var_to_varfreeNU v (mk0 x y) unify_ctx0 alt && m2 env alt x y)
-  and two (x:plTerm) (y:plTerm) : plTerm array -> pl_alt -> plTerm -> plTerm -> bool =
+  and two (x:plTerm) (y:plTerm) (k : (plTerm array -> pl_alt -> plTerm -> plTerm -> bool) -> head_matcher) : head_matcher =
     let first (p:plTerm) = match p with `AV id -> Some (unsafe__int_of_obj id) | _ -> None in
     buildable := true;
     match is_void x, is_void y, first x, first y with
-    | true,  true,  _, _           -> (fun _ _ _ _ -> true)
-    | true,  false, _, Some j      -> (fun env alt _ v -> env_set alt.eng env j v; true)
-    | false, true,  Some i, _      -> (fun env alt u _ -> env_set alt.eng env i u; true)
-    | false, false, Some i, Some j -> (fun env alt u v -> env_set alt.eng env i u; env_set alt.eng env j v; true)
-    | true,  false, _, _           -> let my = arg y in (fun env alt _ v -> my env alt v)
-    | false, true,  _, _           -> let mx = arg x in (fun env alt u _ -> mx env alt u)
-    | false, false, Some i, None   -> let my = arg y in (fun env alt u v -> env_set alt.eng env i u; my env alt v)
-    | false, false, None, Some j   -> let mx = arg x in (fun env alt u v -> mx env alt u && (env_set alt.eng env j v; true))
-    | false, false, None, None     -> let mx = arg x in let bx = !buildable in
-                                      let my = arg y in buildable := bx && !buildable;
-                                      (fun env alt u v -> mx env alt u && my env alt v) in
-  arg;;
+    | true,  true,  _, _           -> k (fun _ _ _ _ -> true)
+    | true,  false, _, Some j      -> k (fun env alt _ v -> env_set alt.eng env j v; true)
+    | false, true,  Some i, _      -> k (fun env alt u _ -> env_set alt.eng env i u; true)
+    | false, false, Some i, Some j -> k (fun env alt u v -> env_set alt.eng env i u; env_set alt.eng env j v; true)
+    | true,  false, _, _           -> arg y @@ fun my -> k (fun env alt _ v -> my env alt v)
+    | false, true,  _, _           -> arg x @@ fun mx -> k (fun env alt u _ -> mx env alt u)
+    | false, false, Some i, None   -> arg y @@ fun my -> k (fun env alt u v -> env_set alt.eng env i u; my env alt v)
+    | false, false, None, Some j   -> arg x @@ fun mx -> k (fun env alt u v -> mx env alt u && (env_set alt.eng env j v; true))
+    | false, false, None, None     -> arg x @@ fun mx -> let bx = !buildable in
+                                      arg y @@ fun my -> buildable := bx && !buildable;
+                                      k (fun env alt u v -> mx env alt u && my env alt v) in
+  fun p -> arg p Fun.id;;
 
 (* Occurs checks in head unification.  Only a repeated variable can need one.
    None is needed when a part of argument j is unified, if the caller hands j
@@ -11252,21 +11242,27 @@ let plCopyHead_and_mark_varUses ~n_head_vars ~mask (head:is_callable) : is_calla
   let first = Array.make n_head_vars (-1) and uses = Array.make n_head_vars 0 in
   let bit j = if j < 20 then 1 lsl j else 0 in
   (* (Array.map goes from left to right, as the unification does) *)
-  let rec loop j = function
+  (* (what is made goes to k, not back over the stack: a head may be deep) *)
+  let rec loop j (t:plTerm) (k : plTerm -> plTerm) : plTerm = match t with
     | `V id as term ->
        let i = unsafe__int_of_obj id in
        let n = ARRAY_GET(uses,i) in
        ARRAY_SET(uses,i,n+1);
+       k @@
        if n = 0 then begin ARRAY_SET(first,i,j); `AV (Obj.magic id) end
        else if mask land (bit j lor (if n = 1 then bit ARRAY_GET(first,i) else 0)) <> 0
        then `Compound1(no_occ_mark, term)
        else term
-    | #is_number as n -> n
+    | #is_atomic as a -> k a
     | #is_AttVar | #is_mutable -> INVALID_ARG
-    | #is_callable as c -> let (f,args) = functor_and_args_of_callable c in
-                           pl_callable f (Array.map ~f:(loop j) args) in
+    | #is_compound as c -> let (f,args) = functor_and_args_of_callable (c :> is_callable) in
+                           all_args j args 0 [] (fun args -> k (pl_callable f args :> plTerm))
+  and all_args j args i done_ k =
+    if   i = Array.length args
+    then k (Array.of_list (List.rev done_))
+    else loop j ARRAY_GET(args,i) (fun t -> all_args j args (i+1) (t::done_) k) in
   let (f,args) = functor_and_args_of_callable head in
-  pl_callable f (Array.mapi ~f:loop args);;
+  pl_callable f (Array.mapi ~f:(fun j t -> loop j t Fun.id) args);;
 
 let make_body_args args =
   let mX = compile_copyterm in
@@ -13089,14 +13085,16 @@ let lift_head_mutables (head:is_callable) (body:plTerm) : is_callable * plTerm =
     | #is_compound as c  -> let (fn,args) = functor_and_args_of_callable (c :> is_callable) in
                             (pl_callable fn (Array.map ~f args) :> plTerm)
     | t                  -> t in
-  match head with
-  | #is_atom -> (head, body)
-  | _ ->
-     let (fn,args) = functor_and_args_of_callable head in
-     let args' = Array.map ~f args in
-     if !eqs = [] then (head, body)
-     else (pl_callable fn args',
-           List.fold_left ~f:(fun acc (v,m) -> `Compound2(",", `Compound2("=", v, m), acc)) ~init:body !eqs)
+  let has_mutable =
+    let visit t = match pl_deref t with
+      | `Mut _ -> raise_notrace Exit
+      | t      -> t in
+    try term_walk ~marked:(ref []) ~ok:false ~visit (head :> plTerm); false with Exit -> true in
+  if not has_mutable then (head, body)
+  else let (fn,args) = functor_and_args_of_callable head in
+       let args' = Array.map ~f args in
+       (pl_callable fn args',
+        List.fold_left ~f:(fun acc (v,m) -> `Compound2(",", `Compound2("=", v, m), acc)) ~init:body !eqs)
 
 (* ---- asserting ---- *)
 
