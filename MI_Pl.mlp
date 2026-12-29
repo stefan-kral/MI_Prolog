@@ -15314,26 +15314,31 @@ let string_is_vINT (s:string) =
 (***)
 
 let aux__numlist ~me ~lb ~ub ~list cc alt =
-    let (lb,ub) = (pl_get_Z lb ~me, pl_get_Z ub ~me) in
-    let m = Z.succ (Z.sub ub lb) in
-    match pl_skip_list_n list with (* TBD maybe skip AT MOST m before failing *)
-    | (_,#no_ListFront_var)                -> plThrow__error__type_error__list ~me list
-    | _ when Z.sign m <= 0                 -> alt |> pl_unify_Nil list cc
+    let lb = pl_get_Z lb ~me
+    and ub = pl_get_Z ub ~me in
+    let m  = Z.succ (Z.sub ub lb) in
+    (* 2DO maybe skip AT MOST m before failing *)
+    match pl_skip_list_n list with
+    | (_,#no_ListFront_var) ->
+       plThrow__error__type_error__list ~me list
+    | _________________ when Z.sign m <= 0 -> alt |> plFail
     | (n,_)       when Z.gt (Z.of_int n) m -> alt |> plFail
     | (n,#is_Nil) when Z.lt (Z.of_int n) m -> alt |> plFail
-    | ________ -> if not (Z.fits_int m) then plThrow__error__resource_error__memory ~me;
-                  (* TBD walk down existing list (if possible) *)
-                  let es = ref [] in
-                  if z_fits_int ub && z_fits_int lb
-                  then for i = unsafe__int_of_z ub downto unsafe__int_of_z lb do
-                         break_point ();
-                         es := (plIntTerm i) :: !es
-                       done
-                  else for i = 0 to unsafe__int_of_z (Z.sub m Z.one) do
-                         break_point ();
-                         es := (plIntTerm_of_z (Z.sub ub (Z.of_int i))) :: !es
-                       done;
-                  alt |> plUnify_no_occ_chk list (!es |> plList_of_list) cc;;
+    | __________________ when not (Z.fits_int m) ->
+       plThrow__error__resource_error__memory ~me
+    | _____ ->
+       (* 2DO walk down existing list (if possible) *)
+       let es = ref [] in
+       if z_fits_int ub && z_fits_int lb
+       then for i = unsafe__int_of_z ub downto unsafe__int_of_z lb do
+              break_point ();
+              es := (plIntTerm i) :: !es
+            done
+       else for i = 0 to unsafe__int_of_z (Z.sub m Z.one) do
+              break_point ();
+              es := (plIntTerm_of_z (Z.sub ub (Z.of_int i))) :: !es
+            done;
+       alt |> plUnify_no_occ_chk list (!es |> plList_of_list) cc;;
 
 let [@inline always] aux__i_bit_2 ~me (i:int) cc alt0 = (* i > 0 *)
   let i = i |> ref in
