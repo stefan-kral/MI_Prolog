@@ -5716,6 +5716,18 @@ let ho_match lim f = function
               (PlOpXSpec.is_OP spec && tok <> T_comma) -> f tok2 x stack
   | stack -> parse_error stack;;
 
+(* the name before an open_ct, with the stack below it: a functor -- or an infix
+   operator after its left operand, as in a:-(b;c)? *)
+let name_is_functor spec = function
+  | []                   -> true
+  | (tok2,_,_,spec2) :: _ -> not (PlOpXSpec.is_INFIX spec && not (token_is_separator tok2 || PlOpXSpec.is_OP spec2));;
+
+(* the innermost open bracket belongs to a compound in functional notation *)
+let rec in_compound = function
+  | (T_open_ct,_,_,_) :: (T_name _,_,_,spec) :: stack  -> name_is_functor spec stack
+  | ((T_open | T_open_ct),_,_,_) :: _ | []             -> false
+  | _ :: stack                                         -> in_compound stack;;
+
 let reduce_compound stack =
   let rec next t = if t = T_comma then step else if t = T_open_ct then return else error
   and step  xs = ho_match 1000 (fun tok x -> (next tok) (x::xs))
@@ -5723,10 +5735,7 @@ let reduce_compound stack =
   and error  _ = parse_error in
 
   match stack |> reduce 1000 |> step [] with
-  | [(T_name f,_,_,_)], args -> push (pl_callable f args) []
-  | (T_name f,_,_,spec1) :: (((tok2,_,_,spec2) :: _) as stack), args
-       when not (PlOpXSpec.is_INFIX spec1 && not (token_is_separator tok2 ||
-                                                    PlOpXSpec.is_OP spec2)) ->
+  | (T_name f,_,_,spec) :: stack, args when name_is_functor spec stack ->
      push (pl_callable f args) stack
   | stack, _ -> (* Printf.printf "  no_pushC\n"; dump_stack stack; *) parse_error stack;;
 
@@ -5782,7 +5791,11 @@ let rec shift_token ~me ~in_list next_tokens tok stack =
                              then plThrow__error__representation_error__max_arity ~me;
                              stack
                           | stack -> stack
-		          | exception e when not (is_interrupt e) -> reduce_brackets stack)      (* reduce_compound fails *)
+                          (* no compound: a term in brackets.  But an operator is no exception to
+                             the rule that arguments have a priority of at most 999: \+(a,b->c) is
+                             a syntax error like f(a,b->c), not \+ (a,b->c) *)
+                          | exception e when not (is_interrupt e) ->
+                             if in_compound stack then raise e else reduce_brackets stack)
   | T_layout _ -> stack
   | T_comma  -> stack |> reduce 1000 |> shift_any tok (`Atom ",") (*???None*) 1000 PlOpXSpec.xfy
   | T_ht_sep ->

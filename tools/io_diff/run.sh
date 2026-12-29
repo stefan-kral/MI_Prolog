@@ -2,7 +2,7 @@
 #   write    writeq, write_canonical of random terms with operators: read back they are the same
 #   listing  listing/1 of random clauses, loaded again: the same clauses (conjunctions flattened)
 #   read     read_from_atom/2 of random texts: the terms that both MI and swipl --traditional read are the same
-#            (known: - 1 is the number -1 in MI (6.3.4.1), \+(a, b -> c) is \+((a, b -> c)))
+#            (known: - 1 is the number -1 in MI (6.3.4.1))
 #   number   number_codes/2, number_chars/2, against swipl --traditional
 #   db       assert, retract, clause while clauses are running: interpreted = jitted = swipl
 #   arith    is/2, comparison: compiled = jitted = called; differences to swipl are counted only
