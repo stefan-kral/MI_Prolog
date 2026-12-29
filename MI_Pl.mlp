@@ -5759,7 +5759,8 @@ let var2name_tbl_key = Domain.DLS.new_key (fun () -> Hashtbl.create 11)
 let name2var_tbl () = Domain.DLS.get name2var_tbl_key
 let var2name_tbl () = Domain.DLS.get var2name_tbl_key
 
-let rec shift_token ~me next_tokens tok stack =
+(* in_list: the innermost open bracket is `[' *)
+let rec shift_token ~me ~in_list next_tokens tok stack =
   match tok with
   | T_EOF -> parse_error stack
   | T_bad_token (Lex_error d) -> plThrow__error__syntax_error ~me d
@@ -5788,13 +5789,8 @@ let rec shift_token ~me next_tokens tok stack =
      (* Cor.3: outside a list (the innermost open bracket is not `[') a
         bar is the infix operator '|' -- if one is defined (priority >=
         1001); in a list it separates head and tail *)
-     let rec in_list = function
-       | [] -> false
-       | (T_open_list, _, _, _) :: _ -> true
-       | ((T_open | T_open_ct | T_open_curly), _, _, _) :: _ -> false
-       | _ :: r -> in_list r in
-     if not (in_list stack) && PlOperators.find_opt "|" <> None
-     then shift_token ~me next_tokens (T_name "|") stack
+     if not in_list && PlOperators.find_opt "|" <> None
+     then shift_token ~me ~in_list next_tokens (T_name "|") stack
      else stack |> reduce 1000 |> shift_any tok (`Atom "|") 1000 PlOpXSpec.delim
   | T_end -> stack
 
@@ -5909,17 +5905,25 @@ let read_term_from_tokens ~me (info:token_info) : read_term_result =
   | _ :: but_last -> (* last token is `T_end` *)
      let all = List.rev but_last in
      let n_shifted = ref 0 in
-     let rec loop stack = function (* better name? *)
+     (* opened: the open brackets, the innermost first: is it a `['?  (found in
+        the stack only by going through all that is still to be reduced) *)
+     let rec loop opened stack = function (* better name? *)
        | []    -> stack
        | x::xs -> (* Printf.printf "shifting token %s\n" (string_of_token x); *)
-                  let stack = shift_token ~me xs x stack in
+                  let in_list = (match opened with true :: _ -> true | _ -> false) in
+                  let stack = shift_token ~me ~in_list xs x stack in
                   (* dump_stack stack; *)
 	          incr n_shifted;
-	          loop stack xs in
+                  let opened = match x, opened with
+                    | T_open_list, _                                      -> true  :: opened
+                    | (T_open | T_open_ct | T_open_curly), _              -> false :: opened
+                    | (T_close | T_close_list | T_close_curly), _ :: rest -> rest       (* its own one, or a syntax error *)
+                    | _                                                   -> opened in
+	          loop opened stack xs in
      let input_term =
        (* the parser's syntax errors carry toplevel/0: give them our context *)
        try
-         let stack = loop [] all in
+         let stack = loop [] [] all in
          let stack = reduce 1400 stack in
          let () = if List.length stack <> 1 then parse_error stack in
          (match List.hd stack with
@@ -10649,40 +10653,52 @@ let compile_copyterm_to_string term =
   loop term;
   Buffer.contents buf;;
 
-let compile_copyterm =
-  let rec loop = function
-     | t when pl_is_ground t ->
-        if   not (pl_is_varfree t)
-        then print_endline "compile_copyterm: ground, but not varfree!";
-        fun env -> t   (* assume `t` _stays_ ground upon backtracking *)
-    | `V id             -> fun env -> ARRAY_GET(env,unsafe__int_of_obj id)
-    | `Compound1(f,x)   -> let mk_x  = loop x  in fun env -> `Compound1(f,mk_x env)
-    | `Compound2(f,x,y) -> let mk_x  = loop x
-                           and mk_y  = loop y  in fun env -> `Compound2(f,mk_x env,mk_y env)
-    | `Cons(x,xs)       -> let mk_x  = loop x
-                           and mk_xs = loop xs in fun env -> let x = mk_x env in
-                                                             (match mk_xs env with
-                                                              | #is_Nil     -> `List(x,[])
-                                                              | `List(y,ys) -> `List(x,y::ys)
-                                                              | _____ as xs -> `Cons(x,xs))
-    | `Pair(x,y)        -> let mk_x  = loop x
-                           and mk_y  = loop y  in fun env -> `Pair(mk_x env,mk_y env)
-    | `List(x,[])       -> let mk_x  = loop x  in fun env -> `List(mk_x env,[])
+(* a function that makes a term with the variables' values in env.  loop t:
+   None if t is ground (then it is shared, not copied) -- asking pl_is_ground
+   for every subterm would take quadratic time *)
+let compile_copyterm : plTerm -> plTerm array -> plTerm =
+  let get (t:plTerm) = function Some mk -> mk | None -> (fun _ -> t) in
+  let rec loop (t:plTerm) : (plTerm array -> plTerm) option = match t with
+    | #is_atomic | #is_Chars -> None
+    | `V id when obj_is_int id -> let i = unsafe__int_of_obj id in Some (fun env -> ARRAY_GET(env,i))
+    | `AV a when obj_is_int a.a_ptr -> INVALID_ARG
+    | #is_var           -> let t = pl_deref t in Some (get t (loop t))
+    | `Compound1(f,x)   -> (match loop x with
+                            | None      -> None
+                            | Some mk_x -> Some (fun env -> `Compound1(f,mk_x env)))
+    | `Compound2(f,x,y) -> two x y (fun mk_x mk_y -> let mk env = `Compound2(f,mk_x env,mk_y env) in mk)
+    | `Cons(x,xs)       -> two x xs (fun mk_x mk_xs ->
+                               let mk env = let x = mk_x env in
+                                            match mk_xs env with
+                                            | #is_Nil     -> `List(x,[])
+                                            | `List(y,ys) -> `List(x,y::ys)
+                                            | _____ as xs -> `Cons(x,xs) in mk)
+    | `Pair(x,y)        -> two x y (fun mk_x mk_y -> let mk env = `Pair(mk_x env,mk_y env) in mk)
+    | `List(x,[])       -> (match loop x with
+                            | None      -> None
+                            | Some mk_x -> Some (fun env -> `List(mk_x env,[])))
     | `List(x,xs)       -> let mk_x  = loop x  in
                            let mk_xs = List.map ~f:loop xs in
-                           fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs)
+                           if Option.is_none mk_x && List.for_all ~f:Option.is_none mk_xs then None
+                           else let mk_x  = get x mk_x in
+                                let mk_xs = List.map2 ~f:get xs mk_xs in
+                                Some (fun env -> `List(mk_x env,List.map ~f:(fun f -> f env) mk_xs))
     | `CompoundN(f,xs)  -> let mk_xs = Array.map ~f:loop xs in
-                           (match mk_xs with            (* (Array.map: C call, write barriers) *)
-                            | [|x;y;z|]     -> fun env -> `CompoundN(f,[|x env;y env;z env|])
-                            | [|x;y;z;u|]   -> fun env -> `CompoundN(f,[|x env;y env;z env;u env|])
-                            | [|x;y;z;u;v|] -> fun env -> `CompoundN(f,[|x env;y env;z env;u env;v env|])
-                            | _ -> fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs))
+                           if Array.for_all ~f:Option.is_none mk_xs then None
+                           else Some (match Array.map2 ~f:get xs mk_xs with            (* (Array.map: C call, write barriers) *)
+                                      | [|x;y;z|]     -> fun env -> `CompoundN(f,[|x env;y env;z env|])
+                                      | [|x;y;z;u|]   -> fun env -> `CompoundN(f,[|x env;y env;z env;u env|])
+                                      | [|x;y;z;u;v|] -> fun env -> `CompoundN(f,[|x env;y env;z env;u env;v env|])
+                                      | mk_xs -> fun env -> `CompoundN(f, Array.map ~f:(fun f -> f env) mk_xs))
     | `Mut m            -> (* a mutable in a stored clause: an independent
                               copy for every execution (as SICStus) *)
-                           let mk = loop m.m_dat in
-                           fun env -> pl_new_mutable_copy (THE_ENGINE) (mk env)
-    | #is_Chars | #is_atomic | #is_AttVar -> INVALID_ARG in
-  loop;;
+                           let mk = get m.m_dat (loop m.m_dat) in
+                           Some (fun env -> pl_new_mutable_copy (THE_ENGINE) (mk env))
+  (* (make gives a function of one argument, not a partial application) *)
+  and two x y make = match loop x, loop y with
+    | None, None   -> None
+    | mk_x, mk_y   -> Some (make (get x mk_x) (get y mk_y)) in
+  fun t -> get t (loop t);;
 
 
 (* marks a variable of a head whose unification needs no occurs check
@@ -11268,6 +11284,18 @@ let rec icode_goals = function                   (* number of goals *)
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
      icode_goals x + icode_goals y + icode_goals z;;
 
+(* a list of entries for goals of a clause (compared by identity) as a function:
+   the first entry of a goal; with a table if there are many *)
+let goal_finder (goal : 'a -> is_callable) (l : 'a list) : is_callable -> 'a option =
+  if (match l with [] -> true | _ -> false) then (fun _ -> None)
+  else if List.compare_length_with l ~len:16 < 0
+  then fun c -> List.find_opt l ~f:(fun e -> goal e == c)
+  else begin
+    let tbl = Hashtbl.create 64 in
+    List.iter (List.rev l) ~f:(fun e -> Hashtbl.add tbl (Hashtbl.hash (goal e)) e);       (* (find_all: the last one added first) *)
+    fun c -> List.find_opt (Hashtbl.find_all tbl (Hashtbl.hash c)) ~f:(fun e -> goal e == c)
+  end
+
 let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
   let exception No_plan in
   let n = max n_vars 0 in
@@ -11331,22 +11359,25 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
         | Some pl -> plans := (c, pl) :: !plans
         | None    -> ())
     | _ -> () in
-  (* hi: the position of the last goal of the scope *)
-  let rec walk hi = function
+  (* hi: the position of the last goal of the scope; e: that of the last goal
+     of this part (handed down to the right, so that a long disjunction does
+     not take quadratic time) *)
+  let last_goal x = !pos + icode_goals x - 1 in
+  let rec walk hi e = function
     | I_Call(sm,c) -> plan sm c hi; incr pos
     | I_True | I_False | I_Cut -> ()
-    | I_NotProvable x -> walk (!pos + icode_goals x - 1) x
-    | I_And(x,y) | I_IfThen(x,y) -> walk hi x; walk hi y
-    | I_Or(x,y) -> walk (!pos + icode_goals x - 1) x;
-                   walk (!pos + icode_goals y - 1) y
+    | I_NotProvable x -> walk e e x
+    | I_And(x,y) | I_IfThen(x,y) -> walk hi (last_goal x) x; walk hi e y
+    | I_Or(x,y) -> let ex = last_goal x in walk ex ex x; walk e e y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
-       let hi = !pos + icode_goals x + icode_goals y - 1 in
-       walk hi x; walk hi y;
-       walk (!pos + icode_goals z - 1) z in
+       let ex = last_goal x in
+       let hi = ex + icode_goals y in
+       walk hi ex x; walk hi hi y;
+       walk e e z in
   try
     count icode;
     if !eqs = 0 then []
-    else begin let m = !pos in pos := 0; walk (m - 1) icode; !plans end
+    else begin let m = !pos in pos := 0; walk (m - 1) (m - 1) icode; !plans end
   with No_plan -> [];;
 
 (* The variables that such a goal sets need no unbound variable on entry.
@@ -11489,12 +11520,14 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
                        | Some(_,_,Det(fd,_),_)     -> obj_is_block fd
                        | _ -> false)
     | _ -> false in
+  let seen_at = Array.make n (-1) in               (* the goal in which a variable was seen last *)
   let plan ~hi ~waited sm c =
     let here = !pos in
     let (_,args,a) = functor_and_args_and_arity_of_callable c in
     let is_new i = i >= n_head_vars + n_set && first.(i) = here && last.(i) <= hi in
     let vs = let l = ref [] in
-             occ (fun i -> if is_new i && not (List.mem i ~set:!l) then l := i :: !l) (c :> plTerm); !l in
+             occ (fun i -> if ARRAY_GET(seen_at,i) <> here && is_new i then begin ARRAY_SET(seen_at,i,here); l := i :: !l end)
+                 (c :> plTerm); !l in
     if vs <> [] then begin
       let count i = let k = ref 0 in occ (fun j -> if i = j then incr k) (c :> plTerm); !k in
       let ret = match entry sm c with
@@ -11518,18 +11551,20 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
        if not once then plan ~hi ~waited sm c;
        incr pos;
        body ~hi ~waited:(waited || not once) y
-    | I_And(x,y) -> inner x; body ~hi ~waited:(waited || not (runs_at_once x)) y
-    | x -> inner x
-  and scope x = body ~hi:(!pos + icode_goals x - 1) ~waited:false x
+    | I_And(x,y) -> inner (last_goal x) x; body ~hi ~waited:(waited || not (runs_at_once x)) y
+    | x -> inner hi x
+  and last_goal x = !pos + icode_goals x - 1
+  and scope e x = body ~hi:e ~waited:false x
   and skip x = pos := !pos + icode_goals x
-  and inner = function
+  (* e: the position of the last goal of it *)
+  and inner e = function
     | I_Call _ -> incr pos
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> skip x
-    | I_Or(x,y) -> scope x; scope y
-    | I_IfThen(x,y) -> skip x; scope y
-    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> skip x; scope y; scope z
-    | I_And _ as x -> scope x in
+    | I_Or(x,y) -> scope (last_goal x) x; scope e y
+    | I_IfThen(x,y) -> skip x; scope e y
+    | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> skip x; scope (last_goal y) y; scope e z
+    | I_And _ as x -> scope e x in
   match if not !interp_return then raise No_plan;
         count icode;
         let m = !pos in pos := 0; body ~hi:(m - 1) ~waited:false icode with
@@ -11548,6 +11583,7 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
      let total' = Array.make n 0 in
      Array.iteri ~f:(fun i j -> total'.(j) <- total.(i)) nu;
      let new_plans = ref [] in
+     let find_plan = goal_finder (fun (g,_,_) -> g) !plans in
      let rec term (t:plTerm) : plTerm = match t with
        | `V id             -> plFreeVarWithID ARRAY_GET(nu,unsafe__int_of_obj id)
        | `Compound1(f,x)   -> `Compound1(f,term x)
@@ -11561,7 +11597,7 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
        | I_Call(sm,c) ->
           (match term (c :> plTerm) with
            | #is_callable as c' ->
-              (match List.find_opt !plans ~f:(fun (g,_,_) -> g == c) with
+              (match find_plan c with
                | Some (_,vs,ret) ->
                   let nu i = ARRAY_GET(nu,i) in
                   new_plans := { lp_goal = c'; lp_new = List.map ~f:nu vs;
@@ -11581,9 +11617,10 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
      (k, icode, !new_plans);;
 
 (* the environment, or a copy if it is not young any more: what is put into an
-   old one is kept by the next minor GC, needed or not *)
+   old one is kept by the next minor GC, needed or not.  (A large copy would
+   not be young, either.) *)
 let [@inline always] young_env (eng:pl_engine) (env:plTerm array) : plTerm array =
-  if is_young eng (Obj.repr env) then env else Array.copy env;;
+  if is_young eng (Obj.repr env) || Array.length env > 256 then env else Array.copy env;;
 
 (* the return form of a predicate -- its entry r, module, name/arity -- for
    one of the arguments js: the first it has one for (set below) *)
@@ -11601,8 +11638,10 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
     | `Atom _ | `Int _ | `Nil _ | #is_compound -> 0
     | _                                        -> 2 in
   let bind eng (v:is_PlainVar) (t:plTerm) = bind_PlainVar_to_term eng v t; 1 in
-  (* p as a new term, its variables unbound ones *)
-  let build (p:plTerm) =
+  (* p as a new term, its variables unbound ones.  There is one of these for
+     every subterm: that of a large one is made when it is first needed (time
+     and space quadratic in the size of p otherwise). *)
+  let build_now (p:plTerm) =
     let ids = ref [] in
     let rec go (t:plTerm) = match t with
       | `V id                          -> ids := unsafe__int_of_obj id :: !ids
@@ -11617,6 +11656,23 @@ let match_pattern ~(void : int -> bool) (p:plTerm) : plTerm array -> pl_engine -
     match List.rev !ids with
     | []  -> (fun env _ -> mk env)
     | ids -> (fun env eng -> List.iter ~f:(fun i -> ARRAY_SET(env,i,plFreshVar eng)) ids; mk env) in
+  let is_small (p:plTerm) =
+    let exception Large in
+    let rec go n (t:plTerm) =
+      if n = 0 then raise_notrace Large;
+      match t with
+      | `Compound1(_,x)                                -> go (n-1) x
+      | `Compound2(_,x,y) | `Cons(x,y) | `Pair(x,y)    -> go (go (n-1) x) y
+      | `List(x,xs)                                    -> List.fold_left ~f:go ~init:(go (n-1) x) xs
+      | `CompoundN(_,xs)                               -> Array.fold_left ~f:go ~init:(n-1) xs
+      | _                                              -> n-1 in
+    match go 20 p with _ -> true | exception Large -> false in
+  let build (p:plTerm) =
+    if is_small p then build_now p
+    else let cell = ref None in
+         fun env eng -> match !cell with
+                        | Some mk -> mk env eng
+                        | None    -> let mk = build_now p in cell := Some mk; mk env eng in
   let rec loop (p:plTerm) : plTerm array -> pl_engine -> plTerm -> int =
     match p with
     | `V id -> let i = unsafe__int_of_obj id in
@@ -12035,8 +12091,12 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
   let entry_mask (env:plTerm array) : int =
     if needs_mask && Array.length env > n_vars then (Obj.magic ARRAY_GET(env,n_vars) : int) else 0 in
   let eq_plans = if n_head_vars = max_int then [] else eq_plans ~n_head_vars ~n_vars icode in
+  let find_skip    = goal_finder fst skip_table
+  and find_fresh   = goal_finder fst call_table
+  and find_eq_plan = goal_finder fst eq_plans
+  and find_late    = goal_finder (fun p -> p.lp_goal) late in
   let call_semidet_ c (f_semidet : plSemidetPred_N) make_args =
-    match List.find_opt ~f:(fun (c',_) -> c' == c) skip_table with
+    match find_skip c with
     | None -> (fun env ctx alt -> f_semidet (make_args env) ctx alt)
     | Some (_,entries) ->
        (fun env ctx alt ->
@@ -12051,7 +12111,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
          | exception e -> alt.eng.e_occ_skip_n <- 0; raise e) in
   let call_semidet sm c f_semidet make_args =
     let general = call_semidet_ c f_semidet make_args in
-    match List.find_opt ~f:(fun (c',_) -> c' == c) eq_plans with
+    match find_eq_plan c with
     | None when is_arith_call (functor_and_arity_of_callable c)
               && (match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
                   | Some(_,_,_,Built_in _) -> true | _ -> false) ->
@@ -12096,7 +12156,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
   (* the field `fresh' of the context for a call goal c *)
   let my_use = fresh_use_ref sm.name f a in
   let call_mask_ c =
-    match List.find_opt ~f:(fun (c',_) -> c' == c) call_table with
+    match find_fresh c with
     | None -> None
     | Some (_,(csm,g,b,fa)) ->
        let use = fresh_use_ref csm.name g b in
@@ -12200,7 +12260,7 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                 | None -> Some { st_run = run; st_test = Some test; st_quick = None; st_binds = false; st_clean = true }
               else match c with
                    | `Compound2("=",x,y) when builtin
-                          && not (List.exists eq_plans ~f:(function (c', Eq_assign _) -> c' == c | _ -> false)) ->
+                          && (match find_eq_plan c with Some(_, Eq_assign _) -> false | _ -> true) ->
                       let on x t = match x with
                         | `V id -> let i = unsafe__int_of_obj id in
                                    Option.map (fun q env -> q ARRAY_GET(env,i)) (eq_quick t)
@@ -12384,14 +12444,14 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                                                      alt1 |> x env ctx (fun _ -> scc_prune alt; plFail alt))
 
          (* a call with new variables that are made here, or returned by it *)
-         | I_And((I_Call(sm,c) as x),y) when List.exists late ~f:(fun p -> p.lp_goal == c) ->
-            call_with_late (List.find late ~f:(fun p -> p.lp_goal == c)) sm c (loop ~tail:true x) y ~tail
+         | I_And((I_Call(sm,c) as x),y) when Option.is_some (find_late c) ->
+            call_with_late (Option.get (find_late c)) sm c (loop ~tail:true x) y ~tail
 
          (* a goal that wakes nothing: a test, or X is Expr with a new X *)
          | ( I_And(I_Call(sm,c),y) | I_IfThen(I_Call(sm,c),y) )
               when callable_is_semidet sm c
                    && (is_builtin sm (functor_and_arity_of_callable c) && cond_is_test (functor_and_arity_of_callable c)
-                       || List.exists eq_plans ~f:(function (c', Is_assign _) -> c' == c | _ -> false)) ->
+                       || (match find_eq_plan c with Some(_, Is_assign _) -> true | _ -> false)) ->
             let y = loop ~tail y in
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
             let f_semidet = call_semidet sm c (get_semidet sm (f,a)) (make_body_args args) in
@@ -12552,8 +12612,8 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
                  | [] when (match ModulePreds.find_opt sm.preds (f,a) with
                             | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs   (* built-in or library *)
                             | _ -> false)
-                           && (List.exists ~f:(fun (c',_) -> c' == c) skip_table
-                               || List.exists ~f:(fun (c',_) -> c' == c) eq_plans
+                           && (Option.is_some (find_skip c)
+                               || Option.is_some (find_eq_plan c)
                                || is_arith_call (f,a)) ->
                     (* a unifying built-in with occurs-check exemptions (see
                        fresh_linear_args) or a plan (eq_plans), reached as a
