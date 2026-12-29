@@ -78,3 +78,9 @@ wrong(Op, Y, L, H, M) :-
     ( between(0, 29, D), P is M-D, in_res(Op, P, Y, L, H) -> true ; P = none ),
     \+ ( up(Op, Y, L, H, M, X), down(Op, Y, L, H, M, P) ).
 :- \+ wrong(_, _, _, _, _).
+
+% A/B in a reified constraint is undefined, too, if A or B is
+:- findall(Y-B, ( Y in 0..2, B #<==> (Y / (-1 // 0) #> -5), label([Y,B]) ), L), L == [0-0, 1-0, 2-0].
+:- findall(Y-Z-B, ( [Y,Z] ins 0..1, B #<==> (Y / (1 // Z) #> -5), label([Y,Z,B]) ), L), L == [0-0-0, 0-1-1, 1-0-0, 1-1-1].
+:- findall(X-B, ( X in 4..8, B #<==> (X / (20 / X) #= 1), label([X,B]) ), L), L == [4-0, 5-0, 6-0, 7-0, 8-0].
+:- findall(X-B, ( X in 1..3, B #<==> ((1 / X) / 1 #= 1), label([X,B]) ), L), L == [1-1, 2-0, 3-0].

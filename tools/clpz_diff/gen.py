@@ -556,12 +556,42 @@ def case7(r, i):
     allv = a_L(vs + extra)
     return f"case({i}, {allv}, {allv}, {r.choice(['[]', '[ff]', '[down]', '[bisect]'])}, ({goal}), {'prop' if wide else 'label'})."
 
+def case8(r, i):
+    """Mix v8: partial functions within each other, mostly reified: an
+    undefined subexpression makes the constraint around it false."""
+    n = r.randint(1, 4)
+    vs = ["X", "Y", "Z", "W"][:n]
+    def ex(d):
+        if d <= 0 or r.random() < 0.2:
+            return r.choice(vs) if r.random() < 0.7 else str(r.randint(-2, 3))
+        a, b = ex(d - 1), ex(d - 1)
+        return r.choice([f"({a}) + ({b})", f"({a}) - ({b})", f"({a}) * ({b})", f"abs({a})", f"max({a},{b})", f"min({a},{b})", f"-({a})",
+                         f"({a}) / ({b})", f"({a}) / ({b})", f"({a}) // ({b})", f"({a}) div ({b})", f"({a}) mod ({b})", f"({a}) rem ({b})",
+                         f"({a}) ^ ({r.choice(vs + ['0', '1', '2', '-1'])})", f"msb({a})", f"lsb({a})", f"popcount({a})",
+                         f"({a}) /\\ ({b})", f"({a}) \\/ ({b})", f"xor({a},{b})", f"\\ ({a})"])
+    def re_(d):
+        if d <= 0 or r.random() < 0.4:
+            return f"({ex(r.choice([1, 2, 2, 3]))} {r.choice(RELS)} {ex(r.choice([0, 0, 1, 2]))})"
+        k = r.choice(['#<==>', '#==>', '#<==', '#\\/', '#/\\', '#\\', 'not', 'B', 'B'])
+        if k == 'not': return f"(#\\ {re_(d - 1)})"
+        if k == 'B': return f"(B #<==> {re_(d - 1)})"
+        return f"({re_(d - 1)} {k} {re_(d - 1)})"
+    doms = [f"{v} in {(lo := r.choice([-3, -2, -1, 0, 0, 1]))} .. {lo + r.randint(0, 4)}" for v in vs]
+    parts = [re_(r.choice([1, 1, 2])) if r.random() < 0.8 else f"{ex(2)} {r.choice(RELS)} {ex(1)}" for _ in range(r.randint(1, 3))]
+    if r.random() < 0.3:
+        parts.append(f"{r.choice(vs)} = {r.randint(-2, 2)}")
+    parts = doms + parts if r.random() < 0.7 else parts + doms
+    goal = ", ".join(parts)
+    allv = a_L(vs + (["B"] if "B #<==>" in goal else []))
+    mode = r.choice(['label', 'label', 'label', 'resid', 'fcopy', 'prop'])
+    return f"case({i}, {allv}, {allv}, {r.choice(['[]', '[ff]', '[down]', '[bisect]'])}, ({goal}), {mode})."
+
 def main():
     seed, count = int(sys.argv[1]), int(sys.argv[2])
     mix = sys.argv[4] if len(sys.argv) > 4 else 'v1'
     r = random.Random(seed)
     with open(sys.argv[3] if len(sys.argv) > 3 else "cases.pl", "w") as f:
         for i in range(count):
-            f.write({'v2': case2, 'v3': case3, 'v4': case4, 'v5': case5, 'v6': case6, 'v7': case7}.get(mix, case)(r, i) + "\n")
+            f.write({'v2': case2, 'v3': case3, 'v4': case4, 'v5': case5, 'v6': case6, 'v7': case7, 'v8': case8}.get(mix, case)(r, i) + "\n")
 
 main()

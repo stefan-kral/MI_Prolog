@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh tools/clpz_diff/truth.sh SEED COUNT [MIX] [GOAL]: COUNT random cases (gen.py, MIX v1 to v6; default v6) solved by
+# sh tools/clpz_diff/truth.sh SEED COUNT [MIX] [GOAL]: COUNT random cases (gen.py, MIX v1 to v8; default v6) solved by
 # MI (after GOAL, e.g. "jit_all, call(clpz:jit_all)") and judged by brute force (truth.pl, needs swipl but no solver).
 # Prints the cases judged WRONG and the counts.
 D=$(cd "$(dirname "$0")" && pwd); W=${TMPDIR:-/tmp}/clpz_truth_${3:-v6}_$1; mkdir -p "$W"
