@@ -101,7 +101,8 @@ module Lib__random : sig
   (*  random_select/3  _____________________________________________  *)
   let rec aux__random_select pre i = function
     | []               -> invalid_arg "random_select"
-    | x::xs when i > 0 -> break_point (); aux__random_select (x::pre) (i-1) xs
+    | x::xs when i > 0 -> break_point ();
+                          aux__random_select (x::pre) (i-1) xs
     | x::xs            -> (x,plList_of_list (List.rev_append pre xs));;
 
   (* random_select(?X, +List, ?Rest): X a random element of List, Rest the
@@ -115,34 +116,29 @@ module Lib__random : sig
               alt |> plUnify xs rest (plUnify x el cc);;
 
   (*  random_numlist/4  ____________________________________________  *)
-  NondetPred_4(random_numlist,p,lb,ub,list)
-    let  p =  plTerm_to_IEEEfp ~me p in
+  NondetPred_4(random_numlist,p,lb,ub,zs)
+    let  p = plTerm_to_IEEEfp ~me p in
     if   p < 0.0
     then plThrow__error__domain_error__not_less_than_zero ~me (`Float p)
-    else if p =  0.0 then alt |> pl_unify_Nil list cc
-    else if p >= 1.0 then alt |> aux__numlist ~me ~lb ~ub ~list cc
+    else if p =  0.0 then alt |> pl_unify_Nil zs cc
+    else if p >= 1.0 then alt |> aux__numlist ~me ~lb ~ub ~zs cc
     else let  lo = pl_get_Z ~me lb
          and  hi = pl_get_Z ~me ub in
-         if   Z.gt lo hi
-         then alt |> plFail
-         else (let  nums = ref [] in
-               if   z_fits_uint lo && z_fits_uint hi
-               then let lo = unsafe__int_of_z lo
-                    and hi = unsafe__int_of_z hi in
-                    for i  = hi downto lo do
-                      break_point ();
-                      if   random_float () < p
-                      then nums := (plIntTerm i) :: !nums
-                    done
-               else (let hi = hi |> ref in
-                     while Z.leq lo !hi do
-                       break_point ();
-                       if   random_float () < p
-                       then nums := (plIntTerm_of_z !hi) :: !nums;
-                       hi := Z.pred !hi
-                     done);
-               let nums = plList_of_list !nums in
-               alt |> plUnify_no_occ_chk list nums cc);;
+         let  es = ref [] in
+         if   z_fits_uint lo && z_fits_uint hi
+         then for i = unsafe__int_of_z hi downto unsafe__int_of_z lo do
+                break_point ();
+                if   random_float () < p
+                then es := (plIntTerm i) :: !es
+              done
+         else (let hi = hi |> ref in
+               while Z.leq lo !hi do
+                 break_point ();
+                 if   random_float () < p
+                 then es := (plIntTerm_of_z !hi) :: !es;
+                 hi := Z.pred !hi
+               done);
+         alt |> plUnify_no_occ_chk zs (plList_of_list !es) cc;;
 
   (*  random_perm2/4  ______________________________________________  *)
   NondetPred_4(random_perm2,a,b,x,y)

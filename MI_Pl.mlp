@@ -15313,15 +15313,13 @@ let string_is_vINT (s:string) =
 
 (***)
 
-let aux__numlist ~me ~lb ~ub ~list cc alt =
+let aux__numlist ~me ~lb ~ub ~zs cc alt =
     let lb = pl_get_Z lb ~me
     and ub = pl_get_Z ub ~me in
     let m  = Z.succ (Z.sub ub lb) in
     (* 2DO maybe skip AT MOST m before failing *)
-    match pl_skip_list_n list with
-    | (_,#no_ListFront_var) ->
-       plThrow__error__type_error__list ~me list
-    | _________________ when Z.sign m <= 0 -> alt |> plFail
+    match pl_skip_list_n zs with
+    | (_,#no_ListFront_var) -> plThrow__error__type_error__list ~me zs
     | (n,_)       when Z.gt (Z.of_int n) m -> alt |> plFail
     | (n,#is_Nil) when Z.lt (Z.of_int n) m -> alt |> plFail
     | __________________ when not (Z.fits_int m) ->
@@ -15338,7 +15336,7 @@ let aux__numlist ~me ~lb ~ub ~list cc alt =
               break_point ();
               es := (plIntTerm_of_z (Z.sub ub (Z.of_int i))) :: !es
             done;
-       alt |> plUnify_no_occ_chk list (!es |> plList_of_list) cc;;
+       alt |> plUnify_no_occ_chk zs (!es |> plList_of_list) cc;;
 
 let [@inline always] aux__i_bit_2 ~me (i:int) cc alt0 = (* i > 0 *)
   let i = i |> ref in
