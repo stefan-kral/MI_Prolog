@@ -888,7 +888,8 @@ type pred = { p_sm      : pl_module;
               p_a       : int;
               p_fn      : string;                          (* OCaml name *)
               p_clauses : (plTerm array * i_code) list;    (* head args, body *)
-              p_src     : (plTerm * plTerm) list; }        (* head, body: for comments *)
+              p_src     : (plTerm * plTerm) list;          (* head, body: for comments *)
+              p_wide    : bool; }                          (* see wide_clause *)
 
 (* a goal on the clause's top-level conjunction that computes some of its
    arguments: by a functional form of a built-in (fp_form) or is/2 (None).
@@ -2458,8 +2459,15 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
   match i with
   | I_True  -> Printf.sprintf "%s alt" k
   | I_False -> "plFail alt"
-  | I_Cut   -> Printf.sprintf "(let cp = %s in cut_prune cp; if cp == alt then %s alt \
-                               else raise (CutTo (cp.depth, %s, cp)))" cut k k
+  (* k twice, so that it runs without a closure if there is nothing to cut --
+     but a large one only once: the code of a clause with n cuts would have a
+     size of 2^n *)
+  | I_Cut when Stdlib.String.length k <= 10000 ->
+     Printf.sprintf "(let cp = %s in cut_prune cp; if cp == alt then %s alt \
+                     else raise (CutTo (cp.depth, %s, cp)))" cut k k
+  | I_Cut   ->
+     Printf.sprintf "(let kc = %s in let cp = %s in cut_prune cp; if cp == alt then kc alt \
+                     else raise (CutTo (cp.depth, kc, cp)))" k cut
   | I_And(x,y) ->
      body g ~var ~cut ~tail:(tail && is_return y) x
        (let b = body g ~var ~cut ~tail y k in
@@ -3700,6 +3708,16 @@ let gen_pred g (p:pred) =
 
 (* ------------------------- collecting predicates ------------------------- *)
 
+(* Very long clauses: the time of ocamlopt grows with the square of the number
+   of a clause's variables and goals, or worse.
+   max_clause: a predicate with more variables or goals in a clause is left to
+   the interpreter.
+   wide_clause: with more variables than that it is compiled in a batch of its
+   own, with ocamlopt's faster register allocation (the usual one takes minutes
+   for some hundred variables that are live at the same time; for other code it
+   is better, by up to 30 %) *)
+let max_clause = 400 and wide_clause = 100
+
 let eligible (sm:pl_module) (f,a) : pred =
   match PredIndHashtbl.find_opt sm.preds.r_w (f,a) with
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) ->
@@ -3712,7 +3730,11 @@ let eligible (sm:pl_module) (f,a) : pred =
                                    with _ -> reject "body not callable" in
                        (head, icode)) (pd_clauses pd) in
      let src = Stdlib.List.map (fun (c:pl_interp_clause) -> ((c.pc_head :> plTerm), c.pc_body)) (pd_clauses pd) in
-     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src }
+     let n_vars = Stdlib.List.fold_left (fun n (head,body) ->
+                      max n (Stdlib.List.length (pl_term_variables_rev (`Pair(head,body))))) 0 src in
+     if n_vars > max_clause || Stdlib.List.exists (fun (_,icode) -> icode_goals icode > max_clause) clauses
+     then reject "a clause with more than %d variables or goals" max_clause;
+     { p_sm = sm; p_f = f; p_a = a; p_fn = ""; p_clauses = clauses; p_src = src; p_wide = n_vars > wide_clause }
   | _ -> reject "not a consulted (interpreted) predicate"
 
 (* ------------------------- compile & load ------------------------- *)
@@ -3860,6 +3882,7 @@ let positional_bad () =
 
 (* jit_source_file(F): also write the next batch's generated source to F *)
 let source_file : string option ref = ref None
+let source_begun = ref false                      (* (it may have two parts: compile_batch) *)
 
 (* one `let rec' per strongly connected component of the batch's direct-call
    graph, callees first: ocamlopt is slow on one huge recursive group *)
@@ -3955,21 +3978,15 @@ let jit_ocamlopt_flags = memo (fun () -> match Sys.getenv_opt "MI_JIT_OCAMLOPT_F
                                | Some s -> s
                                | None -> if mi_ocamlopt_flambda then "-Oclassic -inline 200" else "-inline 200")
 
-let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
+(* flags: for ocamlopt.  The predicates that cannot be compiled go to rejected. *)
+let compile_preds ~flags rejected (preds : pred list) : unit =
+  PhysTbl.reset ground_memo;
   let t0 = Unix.gettimeofday () in
   let lap = let last = ref t0 in fun what ->
     let now = Unix.gettimeofday () in
     if Sys.getenv_opt "MI_JIT_TIMING" <> None then
       Printf.eprintf "JITTIME %-12s %7.1f ms\n%!" what (1000. *. (now -. !last));
     last := now in
-  let rejected = ref [] in
-  PhysTbl.reset ground_memo;
-  check_positional ();
-  lap "positional";
-  let preds = Stdlib.List.filter_map (fun (sm,(f,a)) ->
-                  try Some (eligible sm (f,a))
-                  with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected;
-                                     Stdlib.Hashtbl.replace rejections (sm.name, f, a) why; None) want in
   let preds = Stdlib.List.mapi (fun i p -> { p with p_fn = Printf.sprintf "p%d" i }) preds in
   (* the head use bits of all predicates first: a caller generated before
      its callee then hands over to it, too *)
@@ -4056,15 +4073,16 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
     lap "assemble";
     let align = !plFlag__jit_align_labels in
     let key = Digest.to_hex (Digest.string (build_id () ^ (if align then "align|" else "")
-                                            ^ jit_ocamlopt_flags () ^ "|"
+                                            ^ flags ^ "|"
                                             ^ core ^ installs)) in
     lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
     let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n  Jit.set_live batch batch_is_live;\n%s  ())\n"
                 core key key installs in
     (match !source_file with
-     | Some f -> source_file := None;
-                 let oc = open_out f in output_string oc src; close_out oc
+     | Some f -> let oc = open_out_gen [Open_wronly; Open_creat; if !source_begun then Open_append else Open_trunc] 0o666 f in
+                 source_begun := true;
+                 output_string oc src; close_out oc
      | None   -> ());
     if not (Stdlib.Hashtbl.mem installers key) then begin
       let dir = cache_dir () in
@@ -4076,7 +4094,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         let oc = open_out ml in output_string oc src; close_out oc;
         let path_prefix = if align then "" else as_without_label_alignment dir in
         let cmd = Printf.sprintf "%s%s -shared -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    path_prefix (Filename.quote mi_path_to_ocamlopt) (jit_ocamlopt_flags ())
+                    path_prefix (Filename.quote mi_path_to_ocamlopt) flags
                     (Filename.quote mi_path_to_lib_zarith)
                     (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote part)
                     (Filename.quote log) in
@@ -4105,7 +4123,22 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
         Stdlib.Hashtbl.remove rejections key;
         Stdlib.Hashtbl.replace explanations key (sorted_notes (Stdlib.Hashtbl.find_all by_pred key))) preds;
     lap "install"
-  end;
+  end
+
+(* the predicates that could not be compiled, and why *)
+let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
+  let rejected = ref [] in
+  check_positional ();
+  let preds = Stdlib.List.filter_map (fun (sm,(f,a)) ->
+                  try Some (eligible sm (f,a))
+                  with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected;
+                                     Stdlib.Hashtbl.replace rejections (sm.name, f, a) why; None) want in
+  let (wide, others) = Stdlib.List.partition (fun p -> p.p_wide) preds in
+  let flags = jit_ocamlopt_flags () in
+  source_begun := false;
+  Fun.protect ~finally:(fun () -> source_file := None) (fun () ->
+      if others <> [] || wide = [] then compile_preds ~flags rejected others;
+      if wide <> [] then compile_preds ~flags:(flags ^ " -linscan") rejected wide);
   Stdlib.List.rev !rejected
 
 (* ------------------------------- auto mode -------------------------------
