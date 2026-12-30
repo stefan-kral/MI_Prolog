@@ -9,7 +9,8 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 MI=${MI:-$HERE/../../MI_Pl.opt}
 # was die Tests ohne Import voraussetzen und MI in Bibliotheken hat
-LIBS='use_module(library(lists)), use_module(library(terms)), use_module(library(between))'
+LIBS=true
+for l in lists terms between compat answer_sequences; do LIBS="$LIBS, use_module(library($l))"; done
 update=0; verbose=0; filter=
 for a in "$@"; do case $a in -u) update=1;; -v) verbose=1;; *) filter=$a;; esac; done
 LC_ALL=C; export LC_ALL

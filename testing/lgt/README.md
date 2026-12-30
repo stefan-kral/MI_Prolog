@@ -8,8 +8,8 @@ verbreiteten Prädikaten darüber hinaus.
 
 `lgtunit.pl` führt sie ohne Logtalk aus. Teil 1 darin stammt aus
 [stefan-kral/prolog-ex](https://github.com/stefan-kral/prolog-ex)
-(`conformance/lgtunit.pl`, MIT). Ziele in `{...}` laufen in `user`, mit
-`library(lists)`, `library(terms)` und `library(between)`.
+(`conformance/lgtunit.pl`, MIT). Ziele in `{...}` laufen in `user`, mit den
+Bibliotheken `lists`, `terms`, `between`, `compat` und `answer_sequences`.
 
 ## Lauf
 
