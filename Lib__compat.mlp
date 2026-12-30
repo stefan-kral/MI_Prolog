@@ -13,7 +13,17 @@ module Lib__compat : sig
                                 DEC-10 name/2: like atom_codes/2 or
                                 number_codes/2; with an unbound first
                                 argument, Codes (or chars) that read as a
-                                number give a number, others an atom.      *)
+                                number give a number, others an atom.
+     - if(:Cond, :Then, :Else)  soft cut, (Cond *-> Then ; Else): Then for every
+                                solution of Cond, Else if there is none
+                                (SICStus).  A cut in one of them is local.
+     - plus(?X, ?Y, ?Z)         integers, X + Y = Z; at most one is unbound.
+     - atomic_concat(+X, +Y, ?Atom)
+     - atomic_list_concat(+Atomics, ?Atom)
+     - atomic_list_concat(?Atomics, +Separator, ?Atom)
+                                the texts one after the other, as an atom.
+                                With an unbound element or tail: Atom split at
+                                the separators (not ''), parts are atoms.   *)
 
   (* --- forall/2 --------------------------------------------------------- *)
 
@@ -40,6 +50,73 @@ module Lib__compat : sig
            alt |> plUnify (v :> plTerm) t cc
         | NonGround_w_len _ -> plThrow__error__instantiation_error ~me)
     | _ -> plThrow__error__type_error ~me (`Atom "atomic") x;;
+
+  (* --- if/3 ------------------------------------------------------------- *)
+
+  NondetPred_3(if,c,t,e)
+    List.iter [c;t;e] ~f:(fun x -> match pl_deref x with
+                                   | #is_var | #is_callable -> ()
+                                   | x -> plThrow__error__type_error__callable ~me x);
+    let call x : plTerm = `Compound1("call", x) in
+    alt |> pl__call_1 ~me [| `Compound2(";", `Compound2("*->", call c, call t), call e) |] ctx cc;;
+
+  (* --- plus/3 ----------------------------------------------------------- *)
+
+  SemidetPred_3(plus,x,y,z)
+    let int t = match pl_deref t with
+      | #is_var -> None
+      | t       -> Some (pl_get_Z ~me t) in
+    match (int x, int y, int z) with
+    | Some a, Some b, _      -> pl_unify_integerNU (check_z (Z.add a b)) z ctx alt
+    | Some a, None,   Some c -> pl_unify_integerNU (check_z (Z.sub c a)) y ctx alt
+    | None,   Some b, Some c -> pl_unify_integerNU (check_z (Z.sub c b)) x ctx alt
+    | _                      -> plThrow__error__instantiation_error ~me;;
+
+  (* --- atomic_concat/3, atomic_list_concat/2,3 --------------------------- *)
+
+  let text_of_atomic ~me (x:plTerm) : string =
+    match pl_deref x with
+    | #is_var                 -> plThrow__error__instantiation_error ~me
+    | `Atom s                 -> s
+    | #is_Nil                 -> "[]"
+    | (`Int _ | `Float _) as n -> pl_get_string_of_number ~me n
+    | x                       -> plThrow__error__type_error ~me (`Atom "atomic") x
+
+  let unify_atom ~me s a ctx alt = pl_unify (pl_deref_atom ~me a :> plTerm) (plAtom s) ctx alt
+
+  SemidetPred_3(atomic_concat,x,y,a)
+    let s = text_of_atomic ~me x in
+    unify_atom ~me (s ^ text_of_atomic ~me y) a ctx alt;;
+
+  SemidetPred_2(atomic_list_concat,xs,a)
+    let ss = List.map (getList_of_plList ~me xs) ~f:(text_of_atomic ~me) in
+    unify_atom ~me (String.concat ~sep:"" ss) a ctx alt;;
+
+  let split_at ~sep s =
+    let n = String.length s and k = String.length sep in
+    let rec loop i from acc =
+      if      i + k > n                                then List.rev (String.sub s ~pos:from ~len:(n - from) :: acc)
+      else if s.[i] = sep.[0] && String.sub s ~pos:i ~len:k = sep
+                                                       then loop (i + k) (i + k) (String.sub s ~pos:from ~len:(i - from) :: acc)
+      else                                                  loop (i + 1) from acc in
+    loop 0 0 []
+
+  (* an unbound element or tail? *)
+  let rec has_gap (xs:plTerm) = match pl_deref xs with
+    | #is_var       -> true
+    | #is_CONS as c -> break_point (); pl_is_var (head_of_CONS c) || has_gap (tail_of_CONS c)
+    | _             -> false
+
+  SemidetPred_3(atomic_list_concat,xs,sep,a)
+    let sep_s = text_of_atomic ~me sep in
+    match pl_deref_atom ~me a with
+    | (`Atom _ | #is_Nil) as a when has_gap xs ->
+       pl_ensure__is_list_or_partial_list ~me xs;
+       if sep_s = "" then plThrow__error__domain_error ~me (`Atom "non_empty_atom") sep;
+       pl_unify xs (plList_of_list (List.map (split_at ~sep:sep_s (text_of_atomic ~me (a :> plTerm))) ~f:plAtom)) ctx alt
+    | _ ->
+       let ss = List.map (getList_of_plList ~me xs) ~f:(text_of_atomic ~me) in
+       unify_atom ~me (String.concat ~sep:sep_s ss) a ctx alt;;
 
   (***)
 

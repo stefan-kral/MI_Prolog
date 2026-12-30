@@ -8553,6 +8553,7 @@ end = struct
             else let k = n - 64 in lg (Z.to_float (Z.shift_right z k)) +. float k *. scale
   let num_ln   = num_log Float.log  (Float.log 2.0)
   let num_log2 = num_log Float.log2 1.0
+  let num_log10 = num_log Float.log10 (Float.log10 2.0)
   (* log(B, X) = ln X / ln B: B or X <= 0 undefined; B = 1: zero_divisor
      (X = 1 too: undefined) *)
   let num_logarithm ~me (b:is_number) (x:is_number) : is_number =
@@ -8569,8 +8570,11 @@ end = struct
     | "\\"                    -> (fun ~me x -> plArithFun_1_i_to_i ~me z_lognot   x)
     | "abs"                   -> (fun ~me x -> X_X(Z.abs,Float.abs))
     | "acos"                  -> (fun ~me x -> FI_F(acos))
+    | "acosh"                 -> (fun ~me x -> FI_F(Float.acosh))
     | "asin"                  -> (fun ~me x -> FI_F(asin))
+    | "asinh"                 -> (fun ~me x -> FI_F(Float.asinh))
     | "atan"                  -> (fun ~me x -> FI_F(atan))
+    | "atanh"                 -> (fun ~me x -> FI_F((fun x -> if Float.abs x < 1.0 then Float.atanh x else nan)))   (* 1, -1: undefined *)
     | "ceiling"               -> (fun ~me x -> F_I(ceil))
     | "cos"                   -> (fun ~me x -> FI_F(cos))
     | "cosh"                  -> (fun ~me x -> FI_F(cosh))
@@ -8580,6 +8584,7 @@ end = struct
     | "float_integer_part"    -> (fun ~me x -> F_F(fun x -> snd (modf x)))
     | "floor"                 -> (fun ~me x -> F_I(floor))
     | "log"                   -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
+    | "log10"                 -> (fun ~me x -> plNUM_of_f ~me (num_log10 x))
     | "log2"                  -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
     | "lsb"                   -> (fun ~me x -> plArithFun_integer ~me (z_lsb      x (get_Z ~me x)))
     | "msb"                   -> (fun ~me x -> plArithFun_integer ~me (z_msb      x (get_Z ~me x)))
@@ -8662,7 +8667,7 @@ end = struct
                     "float_integer_part"; "sin"; "tan";
                     "log"; "sign"; "sqrt";
                     "cosh"; "log2"; "lsb"; "msb"; "popcount";
-                    "sinh"; "tanh" ];;
+                    "sinh"; "tanh"; "log10"; "acosh"; "asinh"; "atanh" ];;
   let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min";
                     "//"; "div"; "gcd"; "lcm"; "mod"; "rem"; "*";
                     "<<"; ">>"; "/\\"; "\\/"; "^"; "copysign"; "log" ];;
@@ -13636,9 +13641,8 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
 (*  note: bagof/3 and setof/3 are implemented in Prolog               *)
 
 (*  findall/3  _____________________________________________  8.10.1  *)
-(* TBD implement findall/4e more efficiently than findall/3+append/3 (behaving the same) *)
-
-NondetPred_3(findall,template,goal,insts)
+(* tail: the list of the solutions ends in it (findall/4); None: in [] *)
+let aux__findall ~me ~ctx ?tail template goal insts cc alt =
   pl_ensure__is_list_or_partial_list ~me insts;
 
   (* The goal runs on the caller's own variables (8.10.1: findall/3 undoes
@@ -13656,8 +13660,11 @@ NondetPred_3(findall,template,goal,insts)
      let collect () =
        match g with | `Atom a when String.length a = 1 -> plChars_of_string (String.make !n a.[0])
                     | ____________ -> plList_of_list (List.init ~f:(fun _ -> g) ~len:!n) in
+     let deliver alt = match tail with
+       | None      -> alt |> plUnify_no_occ_chk insts (collect ()) cc
+       | Some tail -> alt |> plUnify insts (plList_rev_append (List.init ~f:(fun _ -> g) ~len:!n) tail) cc in
 
-     let alt1 = alt |> plPushAlt (fun alt -> alt |> plUnify_no_occ_chk insts (collect ()) cc) in
+     let alt1 = alt |> plPushAlt deliver in
      alt1 |> p_0 { ctx with fresh = 0; cut_parent = alt1 } (fun alt ->
                  if   incr_and_get_int n > 0
                  then alt |> plFail
@@ -13674,12 +13681,15 @@ NondetPred_3(findall,template,goal,insts)
                   List.exists ~f:(function `AV _ -> true | _ -> false)
                     ((pl_term_variables_rev t) :> plTerm list) in
                 let deliver alt =
-                  let vs = plList_of_rev_list !acc in
+                  (* (the tail is the caller's: it may occur in insts) *)
+                  let (vs,unify) = match tail with
+                    | None      -> (plList_of_rev_list !acc,          fun x y cc alt -> plUnify_no_occ_chk x y cc alt)
+                    | Some tail -> (plList_rev_append  !acc tail, fun x y cc alt -> plUnify            x y cc alt) in
                   match !residues with
-                  | [] -> alt |> plUnify_no_occ_chk insts vs cc
+                  | [] -> alt |> unify insts vs cc
                   | rs -> let g = plCommaList_of_list ~empty:(`Atom "true") (List.rev rs) in
                           let p_r = prepare_for_execution ~me ~ctx g in
-                          alt |> plUnify_no_occ_chk insts vs (fun alt -> alt |> p_r ctx cc) in
+                          alt |> unify insts vs (fun alt -> alt |> p_r ctx cc) in
                 let alt1 = alt |> plPushAlt deliver in
                 let ctx1 = { ctx with fresh = 0; cut_parent = alt1 } in
                 alt1 |> p_0 ctx1 (fun alt ->
@@ -13690,6 +13700,15 @@ NondetPred_3(findall,template,goal,insts)
                                    then residues := r :: !residues)
                              else acc := plCopyTerm alt.eng template :: !acc);
                             plFail alt);;
+
+NondetPred_3(findall,template,goal,insts)
+  alt |> aux__findall ~me ~ctx template goal insts cc;;
+
+(*  findall/4  ____________________________________________________  *)
+(* findall(T, G, L, Tail): as findall(T, G, L0), append(L0, Tail, L) (SICStus, SWI, ...) *)
+NondetPred_4(findall,template,goal,insts,tail)
+  pl_ensure__is_list_or_partial_list ~me tail;
+  alt |> aux__findall ~me ~ctx ~tail template goal insts cc;;
 
 let aux__e_n_repeated ~me elem n xs cc alt =
   match pl_get_UInt63 ~me n with
@@ -15596,6 +15615,7 @@ let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
   X("clause",":?")
   X("current_predicate",":")
   X("findall","?0?")
+  X("findall","?0??")
   X("findnsols","??0?")
   X("freeze","?0")
   X("when","?0")

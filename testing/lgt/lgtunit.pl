@@ -31,6 +31,7 @@
 :- dynamic(lgt_dir/1).
 :- dynamic(l_test/4).           % l_test(Name, Ausgang, Optionen, Rumpf)
 :- dynamic(l_user/1).           % Klauseln außerhalb des Objekts
+:- dynamic(l_uses/2).           % Prädikate von user, die das Objekt ohne {} ruft
 
 forall(C, A) :- \+ ( C, \+ A ).
 
@@ -560,6 +561,8 @@ l_item((:- O), St, _, St, yes) :- nonvar(O), functor(O, object, _), !.
 l_item((:- end_object), St, _, St, no) :- !.
 l_item(T, St, no, St, no) :- !, assertz(l_user(T)).
 l_item((:- dynamic(X)), St, Ob, St, Ob) :- !, l_dynamic(X).
+l_item((:- uses(M, L)), St, Ob, St, Ob) :- M == user, !,
+    (   member(X, L), nonvar(X), X = F/N, assertz(l_uses(F, N)), fail ; true ).
 l_item((:- _), St, Ob, St, Ob) :- !.
 l_item(C, St, Ob, St, Ob) :-
     (   C = (H :- B) -> true ; H = C, B = true ),
@@ -571,7 +574,9 @@ l_dynamic(X) :- var(X), !.
 l_dynamic([]) :- !.
 l_dynamic([X|Xs]) :- !, l_dynamic(X), l_dynamic(Xs).
 l_dynamic((X,Y)) :- !, l_dynamic(X), l_dynamic(Y).
-l_dynamic(_::X) :- !, l_dynamic(X).                     % (user::p/1, mit uses/2 hier benutzt)
+l_dynamic(_::X) :- !,                                   % user::p/1: hier statt in user
+    (   X = F/N, retract(l_uses(F, N)), fail ; true ),
+    l_dynamic(X).
 l_dynamic(X) :- catch(dynamic(X), _, true).
 
 % ein lokales Prädikat des Testobjekts; eines, das es schon gibt (memberchk/2), nicht
@@ -613,6 +618,7 @@ l_tr(findall(T,G,L), findall(T,H,L)) :- !, l_tr(G, H).
 l_tr(forall(A,B), forall(A1,B1)) :- !, l_tr(A, A1), l_tr(B, B1).
 l_tr(setof(T,G,L), setof(T,H,L)) :- !, l_tr_caret(G, H).
 l_tr(bagof(T,G,L), bagof(T,H,L)) :- !, l_tr_caret(G, H).
+l_tr(G, user:G) :- callable(G), functor(G, F, N), l_uses(F, N), !.
 l_tr(G, G).
 l_tr_caret(G, G) :- var(G), !.
 l_tr_caret(V^G, V^H) :- !, l_tr_caret(G, H).
