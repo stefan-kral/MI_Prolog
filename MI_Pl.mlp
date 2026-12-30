@@ -8845,8 +8845,11 @@ end = struct
           | ______ -> test (Z.compare (get_Z ~me p) (get_Z ~me q)) 0)
     else test (Float.compare (f_of_plNUM ~me p) (f_of_plNUM ~me q)) 0   [@@inline];;
 
+  (* (the left side first) *)
   let pl_TEST_2 ~me p test q =
-    pl0_TEST_2 ~me (eval_expr ~me p) test (eval_expr ~me q)  [@@inline];;
+    let p = eval_expr ~me p in
+    let q = eval_expr ~me q in
+    pl0_TEST_2 ~me p test q  [@@inline];;
 
   let pl_TEST_Expr_Num_2 ~me p test q =
     pl0_TEST_2 ~me (eval_expr ~me p) test q  [@@inline];;

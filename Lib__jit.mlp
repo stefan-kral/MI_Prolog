@@ -382,11 +382,10 @@ let me_cmp = function
 
 (* the general case of compiled arithmetic on leaves (variables, numbers):
    one shared out-of-line function instead of code at each site.  The
-   order of evaluation is the evaluator's: a comparison evaluates its right
-   side first (pl_TEST_2), an operation its left. *)
+   order of evaluation is the evaluator's: from left to right. *)
 let[@inline never] cmp_leaves (me:plTerm) (rel : int -> int -> bool) (a:plTerm) (b:plTerm) : bool =
-  let n2 = BasicArithmetic.num ~me b in
   let n1 = BasicArithmetic.num ~me a in
+  let n2 = BasicArithmetic.num ~me b in
   BasicArithmetic.pl0_TEST_2 ~me n1 rel n2
 let[@inline never] op2_leaves (o : me:plTerm -> is_number -> is_number -> is_number)
                               (me:plTerm) (a:plTerm) (b:plTerm) : is_number =
@@ -2267,8 +2266,8 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
                            | "=:=" -> "(=)" | _ -> "(<>)" in
      let general = match leaf_term g var args.(0), leaf_term g var args.(1) with
        | Some x, Some y -> Printf.sprintf "Jit.cmp_leaves %s %s %s %s" me_v rel x y
-       | _ -> Printf.sprintf "(let n2 = %s in let n1 = %s in BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2)"
-                (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel in
+       | _ -> Printf.sprintf "(let n1 = %s in let n2 = %s in BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2)"
+                (nexpr g var me_v args.(0)) (nexpr g var me_v args.(1)) me_v rel in
      (match zexpr g var args.(0), zexpr g var args.(1) with
       | Some x, Some y ->
          Some (Printf.sprintf "(match %s %s %s with r -> r | exception Jit.Not_int -> %s)"
@@ -2943,8 +2942,7 @@ and call g ~var ~tail sm (c:is_callable) k =
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops && !plFlag__jit_inline_arith
                && (match ModulePreds.find_opt sm.preds (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
-     (* 1. integers on Z.t; 2. the evaluator's functions and its comparison
-        (the right side is evaluated first, as in the built-in) *)
+     (* 1. integers on Z.t; 2. the evaluator's functions and its comparison *)
      with_k g k (fun k ->
          let me_v = match op with                (* = Jit.me_cmp op, by name *)
            | "<"  -> "k__Arith_LT_2"  | ">"  -> "k__Arith_GT_2"  | "=<" -> "k__Arith_LEQ_2"
@@ -2955,9 +2953,9 @@ and call g ~var ~tail sm (c:is_callable) k =
          let leaves = match leaf_term g var args.(0), leaf_term g var args.(1) with
            | Some a, Some b -> Some (a, b) | _ -> None in
          let compiled =
-           Printf.sprintf "(let n2 = %s in let n1 = %s in\n\
+           Printf.sprintf "(let n1 = %s in let n2 = %s in\n\
                            \  if BasicArithmetic.pl0_TEST_2 ~me:%s n1 %s n2 then %s alt else plFail alt)"
-             (nexpr g var me_v args.(1)) (nexpr g var me_v args.(0)) me_v rel k in
+             (nexpr g var me_v args.(0)) (nexpr g var me_v args.(1)) me_v rel k in
          let general = match leaves with
            | Some (a, b) -> Printf.sprintf "(if Jit.cmp_leaves %s %s %s %s then %s alt else plFail alt)" me_v rel a b k
            | None -> out_of_line compiled in
