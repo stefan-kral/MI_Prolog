@@ -6360,7 +6360,16 @@ type write_rest =                               (* see write_termX *)
 (* flush: called to empty buf whenever it holds more than 64 KB (output to a
    stream), so the text of a large term need not fit into memory *)
 let write_flush_limit = 65536
-let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+
+(* set while portray/1 runs for a term that is being written: what it writes
+   is a part of that term's text, so the names of variables go on *)
+let write_nested_key = Domain.DLS.new_key (fun () -> ref false)
+
+(* portray: asked for each subterm but variables (and tails of lists); the
+   text to be written in its place, if any (see Builtins__format.mlp) *)
+let write_termX ?(do_reset = true) ?flush ?(portray : (plTerm -> string option) option)
+                ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+  let do_reset = do_reset && not !(Domain.DLS.get write_nested_key) in
   let var_to_name = Domain.DLS.get var_to_name_key
   and var_names   = Domain.DLS.get var_names_key in
   if do_reset then begin
@@ -6486,6 +6495,16 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
   let rec write ~is_lterm ~term_pri ~atom_pri term rest : unit =
     break_point ();
     maybe_flush ();
+    match portray with
+    | None         -> write_std ~is_lterm ~term_pri ~atom_pri term rest
+    | Some portray ->
+       match pl_deref term with
+       | #is_var -> write_std ~is_lterm ~term_pri ~atom_pri term rest
+       | t       -> match portray t with
+                    | Some s -> write_unquoted_functor s; go rest   (* (a space before it, if needed) *)
+                    | None   -> write_std ~is_lterm ~term_pri ~atom_pri t rest
+
+  and write_std ~is_lterm ~term_pri ~atom_pri term rest : unit =
     match pl_deref term with
     | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"; go rest
     | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string); go rest
@@ -6645,22 +6664,23 @@ let write_termX ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name
   end;;
 
 
-let write_term ?(do_reset = true) ?flush ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
+let write_term ?(do_reset = true) ?flush ?portray ~(flags:PlWriteTermFlags.t) ?(var_name_assoc = []) ~buf term =
   match pl_deref term with
+  | t when portray <> None        -> ignore (write_termX ~do_reset ?flush ?portray ~flags ~var_name_assoc ~buf t)
   | `Int i                        -> Buffer.add_string buf (Z.to_string i)
   | `Float f                      -> Buffer.add_string buf (my_string_of_float f)
   | #is_Nil                       -> Buffer.add_string buf "[]"
   | `Atom s when not flags.quoted -> Buffer.add_string buf s
   | ________________________ as t -> ignore (write_termX ~do_reset ?flush ~flags ~var_name_assoc ~buf t);;
 
-let write_term_to_buffer ?(buf = Buffer.create 11) ?(var_name_assoc = []) ?(flags = PlWriteTermFlags.writeq) term =
-  ignore (write_term ~var_name_assoc ~flags ~buf term);
+let write_term_to_buffer ?(buf = Buffer.create 11) ?portray ?(var_name_assoc = []) ?(flags = PlWriteTermFlags.writeq) term =
+  ignore (write_term ?portray ~var_name_assoc ~flags ~buf term);
   buf;;
 
 (* create in initializer? *)
 
-let write_term_to_string ?(var_name_assoc = []) ~flags term =
-  Buffer.contents (write_term_to_buffer ~var_name_assoc ~flags term);;
+let write_term_to_string ?portray ?(var_name_assoc = []) ~flags term =
+  Buffer.contents (write_term_to_buffer ?portray ~var_name_assoc ~flags term);;
 
 let pl_writeq_to_string term = write_term_to_string ~flags:PlWriteTermFlags.writeq (term:>plTerm);;
 
@@ -6890,10 +6910,10 @@ let array_nondet_member es cc alt =
                          if !ir = n then cc e alt else cc e alt1 in
          alt |> plLoopAlt step |> step;;
 
-let plWriteTermToChannel ~me:_ ~flags ?(var_name_assoc = []) ~fd x =
+let plWriteTermToChannel ~me:_ ?portray ~flags ?(var_name_assoc = []) ~fd x =
   let buf = Buffer.create 11 in
   let flush () = out_buffer fd buf; Buffer.clear buf in
-  write_term ~flush ~var_name_assoc ~flags ~buf x;
+  write_term ~flush ?portray ~var_name_assoc ~flags ~buf x;
   out_buffer fd buf;;
 
 let dump_term x =
@@ -6959,6 +6979,14 @@ let mask_of_predicateInfo = function
 #undef X
 
 (***)
+
+(* f gets the ?portray argument of the functions that write a term: None
+   unless flags ask for it and user:portray/1 is defined.  Defined in
+   Builtins__format.mlp. *)
+type with_portray = { with_portray : 'a. flags:PlWriteTermFlags.t -> pl_context -> pl_alt ->
+                                     ((plTerm -> string option) option -> 'a) -> 'a }
+let with_portray_ref = ref { with_portray = fun ~flags:_ _ _ f -> f None }
+let with_portray ~flags ctx alt f = !with_portray_ref.with_portray ~flags ctx alt f
 
 let pl__call_residue_vars ~me goal ctx cc alt =
   (* the attributed variables made by goal (a_born: not identity -- the
@@ -7111,17 +7139,17 @@ let process__write_options ~allow_var_names ~me ~options =
 
 
 (* write term to current output stream *)
-let plWriteTermToCurrentOutput ~me ~flags ?(var_name_assoc = []) x =
+let plWriteTermToCurrentOutput ~me ?portray ~flags ?(var_name_assoc = []) x =
   MARK_DID_IO;
   let (term,fd,info) = !plCurrentOutput in
-  if info.is_text then plWriteTermToChannel ~me ~flags ~var_name_assoc ~fd x
+  if info.is_text then plWriteTermToChannel ~me ?portray ~flags ~var_name_assoc ~fd x
   else plThrow__error__permission_error__output__binary_stream ~me term
 
 (* write term to any (given) output stream *)
-let plWriteTermToStream ~me ~flags ?(var_name_assoc = []) ~s_or_a x (* 8.14.2 *) =
+let plWriteTermToStream ~me ?portray ~flags ?(var_name_assoc = []) ~s_or_a x (* 8.14.2 *) =
   MARK_DID_IO;
   let (_,fd,_) = pl_get_OutTxtChannel ~alias:Maybe ~me s_or_a in
-  plWriteTermToChannel ~me ~flags ~var_name_assoc ~fd x;;
+  plWriteTermToChannel ~me ?portray ~flags ~var_name_assoc ~fd x;;
 
 (***)
 
@@ -14356,10 +14384,12 @@ DetPred_2(write_canonical,s_or_a,x)
 (*  write_term/2, write_term/3  ____________________________  8.14.2  *)
 DetPred_2(write_term       ,x,options)
   let (flags,var_name_assoc) = process__write_options ~me ~allow_var_names:true ~options in
-  plWriteTermToCurrentOutput   ~flags ~var_name_assoc ~me x
+  with_portray ~flags ctx alt (fun portray ->
+      plWriteTermToCurrentOutput   ?portray ~flags ~var_name_assoc ~me x)
 DetPred_3(write_term,s_or_a,x,options)
   let (flags,var_name_assoc) = process__write_options ~me ~allow_var_names:true ~options in
-  plWriteTermToStream ~s_or_a  ~flags ~var_name_assoc ~me x
+  with_portray ~flags ctx alt (fun portray ->
+      plWriteTermToStream ~s_or_a ?portray ~flags ~var_name_assoc ~me x)
 
 
 (*  op/3  __________________________________________________  8.14.3  *)
@@ -15944,8 +15974,12 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
 
   DetPred_1(caml_failwith, s)   s |> pl_get_atom ~me |> failwith;;
 
-  DetPred_1(print,x)          plWriteTermToCurrentOutput  ~flags:!PlWriteTermFlags.print ~me x
-  DetPred_2(print,s_or_a,x)   plWriteTermToStream ~s_or_a ~flags:!PlWriteTermFlags.print ~me x
+  DetPred_1(print,x)
+    let flags = !PlWriteTermFlags.print in
+    with_portray ~flags ctx alt (fun portray -> plWriteTermToCurrentOutput  ?portray ~flags ~me x)
+  DetPred_2(print,s_or_a,x)
+    let flags = !PlWriteTermFlags.print in
+    with_portray ~flags ctx alt (fun portray -> plWriteTermToStream ~s_or_a ?portray ~flags ~me x)
 
   SemidetPred_2(export_to, m_pred_ind, dst) SIDE_EFFECT(database)
     let sm = ctx.source_module in

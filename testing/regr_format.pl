@@ -1,6 +1,6 @@
 % -*- prolog -*-
 % format/1,2,3, print/1,2, with_output_to/2, term_to_atom/2, atom_to_term/3,
-% =@= / \=@= (new builtins).  All directives also pass in SWI-Prolog.
+% =@= / \=@= (new builtins).  See also regr_format_pip.pl, regr_portray.pl.
 
 :- use_module(library(lists)).
 
@@ -38,10 +38,10 @@ fa(F, Args, A) :- format(atom(A), F, Args).
 :- format(codes(C, T), "ab", []), C = [0'a, 0'b|T0], T0 == T.
 :- format(chars(C, [z]), "ab", []), C == [a, b, z].
 % --- errors --------------------------------------------------------------------------
-:- catch(fa("~a", [], _), error(format(_), _), true).
-:- catch(fa("~a", [x, y], _), error(format(_), _), true).
+:- catch(fa("~a", [], _), error(domain_error(format, _), _), true).
+:- catch(fa("~a", [x, y], _), error(domain_error(format, _), _), true).
 :- catch(fa("~z", [x], _), error(existence_error(format_character, z), _), true).
-:- catch(fa("~d", [1.0], _), error(format_argument_type(d, 1.0), _), true).
+:- catch(fa("~d", [1.0], _), error(type_error(integer, 1.0), _), true).
 
 % --- print/1 ----------------------------------------------------------------------
 :- with_output_to(atom(A), print('A b')), A == '\'A b\''.

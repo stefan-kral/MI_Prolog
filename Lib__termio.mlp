@@ -26,20 +26,22 @@ module Lib__termio : sig
   NondetPred_3(write_term_to_atom,a,t,options)
     let (flags,var_name_assoc) =
       process__write_options ~me ~allow_var_names:true ~options in
-    let str = write_term_to_string ~flags ~var_name_assoc t in
+    let str = with_portray ~flags ctx alt (fun portray ->
+                  write_term_to_string ?portray ~flags ~var_name_assoc t) in
     pl_unify_atom str (pl_deref_atom ~me a) cc alt;;
   (*  write_term_to_chars/3, write_term_to_codes/3  _________________ *)
-  let aux__write_to_chars_or_codes ~me ~chars ~flags ~list ~term
+  let aux__write_to_chars_or_codes ~me ~ctx ~chars ~flags ~list ~term
                                    ?(var_name_assoc = []) cc alt =
     try_Get_Chars_or_Codes ~me ~chars list |> ignore;
-    let str = write_term_to_string ~flags ~var_name_assoc term in
+    let str = with_portray ~flags ctx alt (fun portray ->
+                  write_term_to_string ?portray ~flags ~var_name_assoc term) in
     alt |> pl_unify_string ~chars str list cc;;
 
   #define X(__dst__,__is_chars__)                                      \
       NondetPred_3(CONCAT(write_term_to_,__dst__),list,term,options)   \
         let (flags,var_name_assoc) =                                   \
           process__write_options ~me ~allow_var_names:true ~options in \
-        alt |> aux__write_to_chars_or_codes ~me ~chars:__is_chars__    \
+        alt |> aux__write_to_chars_or_codes ~me ~ctx ~chars:__is_chars__    \
                               ~var_name_assoc ~flags ~list ~term cc;;
 
     X(chars,true) X(codes,false)
@@ -53,15 +55,16 @@ module Lib__termio : sig
   #define X(__name__,__flags_prefix__)                                 \
       NondetPred_2(CONCAT(__name__,_to_atom),atom,term)                \
         let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
-        let str = write_term_to_string ~flags term in                  \
+        let str = with_portray ~flags ctx alt (fun portray ->          \
+                      write_term_to_string ?portray ~flags term) in    \
         alt |> pl_unify_atom str (pl_deref_atom ~me atom) cc;;         \
       NondetPred_2(CONCAT(__name__,_to_chars),list,term)               \
         let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
-        alt |> aux__write_to_chars_or_codes ~me ~chars:true            \
+        alt |> aux__write_to_chars_or_codes ~me ~ctx ~chars:true            \
                                       ~flags ~list ~term cc;;          \
       NondetPred_2(CONCAT(__name__,_to_codes),list,term)               \
         let flags = __flags_prefix__ PlWriteTermFlags.(__name__) in    \
-        alt |> aux__write_to_chars_or_codes ~me ~chars:false           \
+        alt |> aux__write_to_chars_or_codes ~me ~ctx ~chars:false           \
                                        ~flags ~list ~term cc;;
 
     X(print,!) X(write,) X(writeq,) X(write_canonical,)
