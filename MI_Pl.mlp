@@ -3711,8 +3711,16 @@ let icode_to_plTerm =
 
 let string_of_icode i = !plRef_writeq_to_string (icode_to_plTerm i);;
 
-let make__I_And = function ((I_True,x) | (x,I_True)) -> x
-                         | (x,y)                     -> I_And(x,y);;
+(* x, y: without `true', and nested to the right however x is nested -- what
+   looks for the first goals of a body, or for its last one, finds them, and
+   ((a,b),c) runs as (a,b,c) does.  (A cut in x cuts the same.) *)
+let make__I_And = function
+  | ((I_True,x) | (x,I_True)) -> x
+  | (I_And _ as x, y)         -> let rec goals acc = function
+                                   | I_And(a,b) -> goals (a::acc) b
+                                   | a          -> a::acc in
+                                 List.fold_left (goals [] x) ~init:y ~f:(fun y a -> I_And(a,y))
+  | (x,y)                     -> I_And(x,y);;
 
 let make__I_Or = function ((I_False,x) | (x,I_False)) -> x
                         | (x,y)                       -> I_Or(x,y);;
@@ -3790,7 +3798,7 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
                                     with e when not (is_interrupt e) -> I_Call(sm,c))  (* map only if safe *)
 
     | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
-    | `Compound2(  ",",x,y) -> loop2 ~sm x y |> make__I_And
+    | `Compound2(  ",",x,y) -> conj [(sm,x);(sm,y)] []
     | `Compound2("*->",x,y) -> let (x,y) = loop2 ~sm x y in make__I_SoftIfThenElse (x,y,I_False)
     | `Compound2( "->",x,y) -> loop2 ~sm x y |> make__I_IfThen
     | `Compound2(  ";",x,z) ->
@@ -3803,7 +3811,13 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
     | #no_callable_var  -> (* the culprit: the whole body, without M: (SWI, ISO) *)
                            let (_,culprit) = ModulePreds.strip_module None x0 in
                            plThrow__error__type_error__callable ~me culprit
-    | #is_callable as c -> I_Call(sm,c) in
+    | #is_callable as c -> I_Call(sm,c)
+  (* the goals of a conjunction from left to right, then `done_' in reverse *)
+  and conj todo done_ = match todo with
+    | []         -> List.fold_left done_ ~init:I_True ~f:(fun y x -> make__I_And (x,y))
+    | (sm,x) :: l -> match pl_deref x with
+                    | `Compound2(",",x,y) -> conj ((sm,x)::(sm,y)::l) done_
+                    | x                   -> conj l (loop ~sm x :: done_) in
   loop ~sm x0;;
 
 let pl_MaybeColon a b =
