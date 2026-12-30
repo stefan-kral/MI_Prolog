@@ -83,7 +83,7 @@ let break_slow : (unit -> unit) ref = ref (fun () -> ())
 let [@inline always] break_point () = if !break_due then !break_slow ()
 
 (* List: the functions that go through a list as in Stdlib, with a break point
-   every 1024 elements -- a list shorter than that is never left half way, so
+   every 1024 elements or some more -- a list shorter than that is never left half way, so
    those that change something for each element (iter, fold_left) stay whole
    on the short lists of the engine's own tables *)
 module List = struct
@@ -111,18 +111,26 @@ module List = struct
     | []     -> acc
     | x :: l -> let y = f x in
                 if n = 0 then begin break_point (); rev_map_ step ~f (y::acc) l end else rev_map_ (n-1) ~f (y::acc) l
-  let next n = if n = 0 then begin break_point (); step end else n-1
+  (* (several cells at a time, as in Stdlib: each one that a tail_mod_cons
+     function hands on is one call of the runtime to store it) *)
+  let [@inline always] next n = if n = 0 then begin break_point (); step end else n-1
   let rec map_ n ~f = function
-    | []     -> []
-    | x :: l -> let y = f x in let n = next n in y :: map_ n ~f l
+    | []          -> []
+    | [x]         -> let x = f x in [x]
+    | x :: y :: l -> let x = f x in let y = f y in let n = next n in x :: y :: map_ n ~f l
   [@@tail_mod_cons]
   let rec append_ n l m = match l with
-    | []     -> m
-    | x :: l -> let n = next n in x :: append_ n l m
+    | []                                   -> m
+    | [x]                                  -> x :: m
+    | [x;y]                                -> x :: y :: m
+    | [x;y;z]                              -> x :: y :: z :: m
+    | x :: y :: z :: u :: l when n > 0     -> x :: y :: z :: u :: append_ (n-1) l m
+    | l                                    -> break_point (); append_ step l m
   [@@tail_mod_cons]
   let rec mapi_ n i ~f = function
-    | []     -> []
-    | x :: l -> let y = f i x in let n = next n in y :: mapi_ n (i+1) ~f l
+    | []          -> []
+    | [x]         -> let x = f i x in [x]
+    | x :: y :: l -> let x = f i x in let y = f (i+1) y in let n = next n in x :: y :: mapi_ n (i+2) ~f l
   [@@tail_mod_cons]
   let rec filter_ n ~f = function
     | []     -> []
@@ -2224,90 +2232,106 @@ type copy_rest =
 let [@inline always] copy_store (dst:Obj.t) i (x:plTerm) = Array.unsafe_set (Obj.obj dst : plTerm array) i x
 let [@inline always] copy_store_tail (dst:Obj.t) (l:plTerm list) = Array.unsafe_set (Obj.obj dst : plTerm list array) 1 l
 
-let copy_walk ~(leaf : plTerm -> plTerm) ~(name : string -> string) ~(mark : plTerm -> plTerm -> unit)
-              ~(mut : plTerm plMutable -> plTerm plMutable) (x:plTerm) : plTerm =
-  let rec go x dst i k =                                   (* copy x to dst's i-th field, then k *)
-    let c = leaf x in
-    if c != copy_pending then begin copy_store dst i c; next k end
-    else build (pl_deref x) dst i k
-  (* the same just after leaf x = copy_pending: only the block that has been
-     marked since then may be marked (a cyclic term) *)
-  and again x dst i k =
-    let x' = pl_deref_maybe_marked x in
-    if plTerm_is_marked x' then go x' dst i k else build x' dst i k
-  and build x dst i k =                                    (* x: dereferenced, and leaf x = copy_pending *)
-    break_point ();
-    match x with
-      | `Compound2(s,y,z) ->
-         let c = leaf y in
-         let d = if c == copy_pending then c else leaf z in
-         let t = (name s,c,d) in
-         let new_ = `Compound2 t in
-         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 1 k
-      | `Cons(y,z) ->
-         let c = leaf y in
-         let d = if c == copy_pending then c else leaf z in
-         let t = (c,d) in
-         let new_ = `Cons t in
-         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 0 k
-      | `Pair(y,z) ->
-         let c = leaf y in
-         let d = if c == copy_pending then c else leaf z in
-         let t = (c,d) in
-         let new_ = `Pair t in
-         copy_store dst i new_; mark x new_; two y c z d (Obj.repr t) 0 k
-      | `Compound1(s,y) ->
-         let c = leaf y in
-         let t = (name s,c) in
-         let new_ = `Compound1 t in
-         copy_store dst i new_; mark x new_;
-         if c == copy_pending then again y (Obj.repr t) 1 k else next k
-      | `CompoundN(s,ys) ->
-         let cs = Array.make (Array.length ys) copy_pending in
-         let new_ = `CompoundN(name s,cs) in
-         copy_store dst i new_; mark x new_; args ys 0 (Obj.repr cs) k
-      | `List(y,ys) ->
-         let c = leaf y in
-         let t = (c,[]) in
-         let new_ = `List t in
-         copy_store dst i new_; mark x new_;
-         if c == copy_pending then again y (Obj.repr t) 0 (elems_rest ys (Obj.repr t) k)
-         else elems ys (Obj.repr t) k
-      | `Mut m ->
-         let m' = mut m in
-         copy_store dst i (`Mut m'); go m.m_dat (Obj.repr m') 2 k                (* 2: m_dat *)
-      | _ -> failwith __FUNCTION__
-  (* y and z, whose copies are c and d if not pending, to dst's fields i and i+1 *)
-  and two y c z d dst i k =
-    if      c == copy_pending then again y dst i (C_arg(z,dst,i+1,k))
-    else if d == copy_pending then again z dst (i+1) k
-    else next k
-  and args ys i dst k =
-    if i = Array.length ys then next k
-    else let y = Array.unsafe_get ys i in
-         let c = leaf y in
-         if      c != copy_pending       then begin copy_store dst i c; args ys (i+1) dst k end
-         else if i+1 = Array.length ys   then again y dst i k
-         else again y dst i (C_args(ys,i+1,dst,k))
-  and elems ys dst k = match ys with
-    | []       -> next k
-    | y :: ys  -> break_point ();
-                  let c = leaf y in
-                  let l = [c] in
-                  copy_store_tail dst l;
-                  if c == copy_pending then again y (Obj.repr l) 0 (elems_rest ys (Obj.repr l) k)
-                  else elems ys (Obj.repr l) k
-  and elems_rest ys dst k = match ys with [] -> k | _ -> C_elems(ys,dst,k)
-  and next = function
-    | C_done            -> ()
-    | C_arg(x,dst,i,k)  -> go x dst i k
-    | C_args(ys,i,dst,k)-> args ys i dst k
-    | C_elems(ys,dst,k) -> elems ys dst k in
+type copy_ways = { w_leaf : plTerm -> plTerm; w_name : string -> string; w_mark : plTerm -> plTerm -> unit;
+                   w_mut  : plTerm plMutable -> plTerm plMutable }
+
+(* (functions on their own, with the ways as an argument: as local functions
+   they were a block of 40 words to be made for each copy, most of them small) *)
+let rec copy_go w x dst i k =                                   (* copy x to dst's i-th field, then k *)
+  let c = w.w_leaf x in
+  if c != copy_pending then begin copy_store dst i c; copy_next w k end
+  else copy_build w (pl_deref x) dst i k
+(* the same just after leaf x = copy_pending: only the block that has been
+   marked since then may be marked (a cyclic term) *)
+and copy_again w x dst i k =
+  let x' = pl_deref_maybe_marked x in
+  if plTerm_is_marked x' then copy_go w x' dst i k else copy_build w x' dst i k
+and copy_build w x dst i k =                                    (* x: dereferenced, and leaf x = copy_pending *)
+  break_point ();
+  match x with
+    | `Compound2(s,y,z) ->
+       let c = w.w_leaf y in
+       let d = if c == copy_pending then c else w.w_leaf z in
+       let t = (w.w_name s,c,d) in
+       let new_ = `Compound2 t in
+       copy_store dst i new_; w.w_mark x new_; copy_two w y c z d (Obj.repr t) 1 k
+    | `Cons(y,z) ->
+       let c = w.w_leaf y in
+       let d = if c == copy_pending then c else w.w_leaf z in
+       let t = (c,d) in
+       let new_ = `Cons t in
+       copy_store dst i new_; w.w_mark x new_; copy_two w y c z d (Obj.repr t) 0 k
+    | `Pair(y,z) ->
+       let c = w.w_leaf y in
+       let d = if c == copy_pending then c else w.w_leaf z in
+       let t = (c,d) in
+       let new_ = `Pair t in
+       copy_store dst i new_; w.w_mark x new_; copy_two w y c z d (Obj.repr t) 0 k
+    | `Compound1(s,y) ->
+       let c = w.w_leaf y in
+       let t = (w.w_name s,c) in
+       let new_ = `Compound1 t in
+       copy_store dst i new_; w.w_mark x new_;
+       if c == copy_pending then copy_again w y (Obj.repr t) 1 k else copy_next w k
+    | `CompoundN(s,[|x0;x1;x2|]) ->
+       let c0 = w.w_leaf x0 in
+       let c1 = if c0 == copy_pending then c0 else w.w_leaf x1 in
+       let c2 = if c1 == copy_pending then c1 else w.w_leaf x2 in
+       let cs = [|c0;c1;c2|] in
+       let new_ = `CompoundN(w.w_name s,cs) in
+       copy_store dst i new_; w.w_mark x new_;
+       if      c0 == copy_pending then copy_again w x0 (Obj.repr cs) 0 (C_arg(x1,Obj.repr cs,1,C_arg(x2,Obj.repr cs,2,k)))
+       else if c1 == copy_pending then copy_again w x1 (Obj.repr cs) 1 (C_arg(x2,Obj.repr cs,2,k))
+       else if c2 == copy_pending then copy_again w x2 (Obj.repr cs) 2 k
+       else copy_next w k
+    | `CompoundN(s,ys) ->
+       let cs = Array.make (Array.length ys) copy_pending in
+       let new_ = `CompoundN(w.w_name s,cs) in
+       copy_store dst i new_; w.w_mark x new_; copy_args w ys 0 (Obj.repr cs) k
+    | `List(y,ys) ->
+       let c = w.w_leaf y in
+       let t = (c,[]) in
+       let new_ = `List t in
+       copy_store dst i new_; w.w_mark x new_;
+       if c == copy_pending then copy_again w y (Obj.repr t) 0 (copy_elems_rest ys (Obj.repr t) k)
+       else copy_elems w ys (Obj.repr t) k
+    | `Mut m ->
+       let m' = w.w_mut m in
+       copy_store dst i (`Mut m'); copy_go w m.m_dat (Obj.repr m') 2 k                (* 2: m_dat *)
+    | _ -> failwith __FUNCTION__
+(* y and z, whose copies are c and d if not pending, to dst's fields i and i+1 *)
+and copy_two w y c z d dst i k =
+  if      c == copy_pending then copy_again w y dst i (C_arg(z,dst,i+1,k))
+  else if d == copy_pending then copy_again w z dst (i+1) k
+  else copy_next w k
+and copy_args w ys i dst k =
+  if i = Array.length ys then copy_next w k
+  else let y = Array.unsafe_get ys i in
+       let c = w.w_leaf y in
+       if      c != copy_pending       then begin copy_store dst i c; copy_args w ys (i+1) dst k end
+       else if i+1 = Array.length ys   then copy_again w y dst i k
+       else copy_again w y dst i (C_args(ys,i+1,dst,k))
+and copy_elems w ys dst k = match ys with
+  | []       -> copy_next w k
+  | y :: ys  -> break_point ();
+                let c = w.w_leaf y in
+                let l = [c] in
+                copy_store_tail dst l;
+                if c == copy_pending then copy_again w y (Obj.repr l) 0 (copy_elems_rest ys (Obj.repr l) k)
+                else copy_elems w ys (Obj.repr l) k
+and copy_elems_rest ys dst k = match ys with [] -> k | _ -> C_elems(ys,dst,k)
+and copy_next w = function
+  | C_done            -> ()
+  | C_arg(x,dst,i,k)  -> copy_go w x dst i k
+  | C_args(ys,i,dst,k)-> copy_args w ys i dst k
+  | C_elems(ys,dst,k) -> copy_elems w ys dst k
+
+let copy_walk ~leaf ~name ~mark ~mut (x:plTerm) : plTerm =
   let c = leaf x in
   if c != copy_pending then c
   else begin
     let root = [|copy_pending|] in
-    build (pl_deref x) (Obj.repr root) 0 C_done;
+    copy_build { w_leaf = leaf; w_name = name; w_mark = mark; w_mut = mut } (pl_deref x) (Obj.repr root) 0 C_done;
     Array.unsafe_get root 0
   end
 
@@ -2725,9 +2749,11 @@ let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
 
 (* l and r with the variables they have in common *)
 let plCopyTerm2 (eng:pl_engine) ?(nu_var = fun _ -> plFreshVar eng) l r =
-  match pl_copy_term ~map:nu_var (`Pair((l :> plTerm),(r :> plTerm))) with
-  | `Pair(x,y) -> (x,y)
-  | _          -> failwith __FUNCTION__
+  match pl_deref (r :> plTerm) with
+  | `Atom s -> (pl_copy_term ~map:nu_var (l :> plTerm), `Atom s)                (* a fact, mostly *)
+  | r       -> match pl_copy_term ~map:nu_var (`Pair((l :> plTerm),r)) with
+               | `Pair(x,y) -> (x,y)
+               | _          -> failwith __FUNCTION__
 
 let plCopyTerm2_w_zero_based_varIDs (eng:pl_engine) l r =
   plCopyTerm2 eng ~nu_var:(let i = ref 0 in fun _ -> i |> get_int_and_incr |> plFreeVarWithID) l r
@@ -3892,6 +3918,10 @@ let [@inline never] flushing (cc : pl_alt -> unit) : pl_alt -> unit =
   else (fun alt -> flush_wakeups cc alt);;
 let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
 
+(* a step with a break point (the rare case of PL_STEP: a tail call, so that the
+   usual one needs no stack frame) *)
+let step_slow k alt = break_point (); flush_wakeups k alt;;
+
 (* PL_STEP(k,alt): a step boundary inside a NATIVE nondeterministic built-in, i.e.
    where the Prolog definition of the predicate makes its recursive call (and
    the engine would flush there).  A built-in that binds and then searches on by
@@ -3900,7 +3930,7 @@ let () = flush_wrapper_code := code_of_closure (flushing (fun _ -> ()));;
    and with an infinite search space no termination (freeze(T,fail),
    L=[a|T], length(L,N)).  Not after every unification: f(X,Y) = f(1,2) must be
    complete before X's goal runs.  Continuations that lead to `cc` need none.  *)
-#define PL_STEP(k,alt) (break_point (); match (alt).eng.e_pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
+#define PL_STEP(k,alt) (if !break_due then step_slow (k) alt else match (alt).eng.e_pending_wakeups with [] -> k alt | _ -> flush_wakeups (k) alt)
 (* a macro, not a function: `k' is a partial application (loop xs ys zs); as a
    function argument it would be allocated as a closure on every step, also when
    the queue is empty (append/length on bound lists: +5.5 % instructions) *)
