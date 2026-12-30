@@ -36,6 +36,11 @@
 forall(C, A) :- \+ ( C, \+ A ).
 ignore(G) :- ( call(G) -> true ; true ).
 
+% Laden: mit consult/1 (die Dateien enthalten nur Prolog)
+user:'$lgt_load_prolog_file'(File) :- consult(File).
+logtalk_load(File, _) :- user:consult(File).
+logtalk_compile(File) :- file_exists(File).
+
 % ==== 1. lgtunit =============================================================
 
 % ungefähre Gleichheit von Gleitkommazahlen (wie lgtunit)

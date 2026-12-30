@@ -5068,6 +5068,12 @@ let read_quoted ~me ~quote ~pos ~len (s:string) : string =
                                       plThrow__error__representation_error__character ~me;
                                     Buffer.add_string buf (charStr_of_code code);
                                     loop (j+1)
+                | 'u' | 'U' -> let n    = if ch = 'u' then 4 else 8 in
+                               let code = int_of_string ("0x" ^ String.sub s ~pos:(i+2) ~len:n) in
+                               if not (code_is_valid code) then
+                                 plThrow__error__representation_error__character ~me;
+                               Buffer.add_string buf (charStr_of_code code);
+                               loop (i+2+n)
  	        | _ -> failwith "read_quoted" in
        begin loop pos;
              Buffer.contents buf
@@ -5340,6 +5346,11 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
     let is_dec_digit = function '0'..'9'                       -> true | _ -> false
     let is_hex_digit = function '0'..'9' | 'A'..'F' | 'a'..'f' -> true | _ -> false
 
+    (* the digits of \uXXXX or \UXXXXXXXX (as SWI; no closing backslash) *)
+    let add_unicode_digits s buf c =
+      let rec go n = n = 0 || peek_does s is_hex_digit && begin ignore (add_char s buf); go (n-1) end in
+      go (if c = 'u' then 4 else 8)
+
     (* a bad character or escape sequence is reported at the closing quote:
        reading goes on after the item, not in the middle of it (the closing
        quote would open another one, and the clauses up to the next quote
@@ -5364,6 +5375,8 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                    | 'a' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' -> loop ()      (* escape codes *)
                    | '0'..'7'                          -> eat_digit_slash_and_loop is_oct_digit
                    | 'x' when peek_does s is_hex_digit -> eat_digit_slash_and_loop is_hex_digit
+                   | 'u' | 'U' as c when add_unicode_digits s buf c -> loop ()
+                   | 'u' | 'U' as c -> loop (note (`Compound1("undefined_char_escape", `Atom (String.make 1 c))))
                    | c -> unget s c;
                           loop (note (`Compound1("undefined_char_escape", plAtom (peek_character s)))))
         | '\n'         -> unget s '\n';
@@ -5441,6 +5454,11 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                                                          add_expected_char s buf '\\' "hex"
                                                    end
                                               else ungets s "'\\x"
+                               | Some('u'|'U' as c) ->
+                                  skip s;
+                                  Buffer.add_string buf "'\\"; Buffer.add_char buf c;
+                                  if not (add_unicode_digits s buf c) then
+                                    raise (Lex_error (`Compound1("undefined_char_escape", `Atom (String.make 1 c))))
                                | Some('0'..'7') -> Buffer.add_string buf "'\\";
                                                    add_chars_while s buf is_oct_digit;
                                                    add_expected_char s buf '\\' "oct"
@@ -6003,6 +6021,7 @@ let rec shift_token ~me ~in_list next_tokens tok stack =
   match tok with
   | T_EOF -> parse_error stack
   | T_bad_token (Lex_error d) -> plThrow__error__syntax_error ~me d
+  | T_bad_token (PlEXN _ as e)  -> raise e     (* representation_error(character) *)
   | T_bad_token e -> (* parse_error stack *)
      plThrow__error__syntax_error ~me (`Atom (Printexc.to_string e))
 
@@ -6783,6 +6802,7 @@ type pl_FD = { eof_action            : plActionOnEOF;
                id                    : int;
                index                 : int;
                is_text               : bool;
+               bom                   : bool;        (* a byte order mark was read, or written *)
                reposition            : bool;
                stream                : plStreamMode;
                stream_term           : plTerm;
@@ -6797,7 +6817,7 @@ let pl_FD_aliases = ref [("user_input",0); ("user_output",1); ("user_error",2)];
 let pl_free_FD_indices = let n = List.length !pl_FD_aliases in
                          ref (List.init ~len:(initial_n_FDs - n) ~f:(fun i -> i+n));;
 
-let make_plFD ?(id = -1) ?(index = -1) ?(aliases = []) ?(file_name = "") ?(is_text = true) ?(reposition = false) ?(eof_action = ResetOnEOF) stream =
+let make_plFD ?(id = -1) ?(index = -1) ?(aliases = []) ?(file_name = "") ?(is_text = true) ?(bom = false) ?(reposition = false) ?(eof_action = ResetOnEOF) stream =
   { index         = index;
     id            = id;
     aliases       = aliases;
@@ -6805,6 +6825,7 @@ let make_plFD ?(id = -1) ?(index = -1) ?(aliases = []) ?(file_name = "") ?(is_te
     file_name     = file_name;
     stream        = stream;
     is_text       = is_text;
+    bom           = bom;
     reposition    = reposition;
     end_of_stream = Not;
     eof_action    = eof_action };;
@@ -7079,8 +7100,12 @@ let process__close_options ~me options =
   plList_iter ~me ~f:crunch options ~may_be_partial:false;
   !force
 
+(* text is UTF-8 in files and in atoms (utf8: SWI's name for it) *)
+let is_utf_8 = function "UTF-8" | "utf8" -> true | _ -> false
+
 let process__open_options_list ~me options =
   let (aliases,eof_action,is_text,reposition) = (ref [], ref CodeOnEOF, ref true, ref true) in
+  let bom = ref None in
   let crunch option =
     match pl_get_Compound1_opt ~me option with
     | Some("alias", (#is_atom as a)) ->
@@ -7095,10 +7120,13 @@ let process__open_options_list ~me options =
     | Some("eof_action", `Atom "error"   ) -> eof_action := ErrorOnEOF
     | Some("eof_action", `Atom "eof_code") -> eof_action :=  CodeOnEOF
     | Some("eof_action", `Atom "reset"   ) -> eof_action := ResetOnEOF
+    | Some("encoding"  , `Atom e) when is_utf_8 e -> ()
+    | Some("bom"       , `Atom "true"    ) -> bom        := Some true
+    | Some("bom"       , `Atom "false"   ) -> bom        := Some false
     | Some(_, #is_var) -> plThrow__error__instantiation_error         ~me
     | ________________ -> plThrow__error__domain_error__stream_option ~me option in
   plList_iter ~me ~f:crunch options ~may_be_partial:false;
-  (!aliases, !eof_action, !is_text, !reposition);;
+  (!aliases, !eof_action, !is_text, !reposition, !bom);;
 
 let process__read_options_list ~me options =
   let (singletons,variable_names,variables) = (ref None, ref None, ref None)  in
@@ -13911,9 +13939,18 @@ let aux__sys_open ~me ~mode source_sink file_name f =
     if missing then plThrow__error__existence_error__source_sink ~me source_sink
     else plThrow__error__permission_error__open__source_sink ~me source_sink;;
 
+(* the byte order mark at the start of a UTF-8 file: read, if there is one.
+   Regular files only: others cannot be looked at. *)
+let utf_8_bom = "\xef\xbb\xbf"
+let skip_bom (ch:in_channel) : bool =
+  try Unix.((fstat (descr_of_in_channel ch)).st_kind = S_REG)
+      && in_channel_length ch >= 3
+      && (really_input_string ch 3 = utf_8_bom || begin seek_in ch 0; false end)
+  with Sys_error _ | End_of_file | Unix.Unix_error _ -> false
+
 let aux__open ~me ?(options = plNIL) source_sink io_mode =
   MARK_DID_IO;
-  let (aliases,eof_action,is_text,reposition) =
+  let (aliases,eof_action,is_text,reposition,bom) =
     process__open_options_list options ~me in
 
   let file_name = match pl_deref source_sink with
@@ -13957,9 +13994,16 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
          Unix.((fstat (stream |> map_i_o_channel ~i:descr_of_in_channel
                                    ~o:descr_of_out_channel)).st_kind = S_REG) in
 
+     (* reading: a byte order mark is skipped, unless bom(false); writing: one
+        only if bom(true); appending: never *)
+     let bom = is_text && match stream with
+       | ReadTxt(_,ch) -> bom <> Some false && skip_bom ch
+       | Write ch      -> bom = Some true && begin output_string ch utf_8_bom; true end
+       | _             -> false in
+
      let info = make_plFD stream
                   ~id:(get_int_and_incr n_all_streams_ever)
-                  ~index ~aliases ~file_name ~is_text ~reposition ~eof_action in
+                  ~index ~aliases ~file_name ~is_text ~bom ~reposition ~eof_action in
      ARRAY_SET(!pl_FDs,index,info);
      pl_free_FD_indices := indices;
      pl_FD_aliases      := (List.map ~f:(fun alias -> (alias,index)) aliases) @ !pl_FD_aliases;
@@ -14060,6 +14104,9 @@ let fd__reposition x = plBoolAtom x.reposition;;
 
 let fd__type x = `Atom (if x.is_text then "text" else "binary");;
 
+let fd__encoding _ = `Atom "UTF-8";;               (* of a text stream, as is bom *)
+let fd__bom x = plBoolAtom x.bom;;
+
 let fd__id x = plIntTerm x.id;;
 
 let propertyTerms_of_plFD (x : pl_FD) =
@@ -14072,6 +14119,7 @@ let propertyTerms_of_plFD (x : pl_FD) =
              else xs in
 
     let xs = [] in
+    let xs = if x.is_text then `Compound1("encoding", fd__encoding x) :: `Compound1("bom", fd__bom x) :: xs else xs in
     C(type) C(tty) C(reposition) C(position) A(output)
     C(mode) A(input) C(id)
     let xs =
@@ -14109,8 +14157,11 @@ NondetPred_2(stream_property,stream,property)
            alt |> plSucceedIf t cc
         | #is_var -> let f s = pl_unify_atom s x cc in
                      alt |> list_nondet_member fd.aliases f)
+    | `Compound1(("encoding"|"bom"),_) when not fd.is_text -> alt |> plFail
     | `Compound1(s,x) ->
        (match s with
+        | "encoding"      -> fd |> fd__encoding
+        | "bom"           -> fd |> fd__bom
         | "end_of_stream" -> fd |> fd__end_of_stream
         | "eof_action"    -> fd |> fd__eof_action
         | "mode"          -> fd |> fd__mode
@@ -14850,6 +14901,7 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "bounded" -> `Atom "false"
   | "char_conversion" -> `Atom "off"
   | "debug" -> `Atom "off"
+  | "encoding" -> `Atom "UTF-8"
   | "legacy_char_classification" -> `Atom "off"
   | "discontiguous_warnings" -> `Atom "on"
   | "fileerrors" -> `Atom "on"
@@ -14894,7 +14946,7 @@ let plFlags_all =
     (Stdlib.List.sort_uniq Stdlib.String.compare
        (Stdlib.String.split_on_char ','
           "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
-           double_quotes,fileerrors,integer_rounding_function,\
+           double_quotes,encoding,fileerrors,integer_rounding_function,\
            legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,\
            min_integer,min_tagged_integer,occurs_check,os_argv,\
            print_write_options,quoted_charset,redefine_warnings,\
@@ -14938,6 +14990,10 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
       | `Atom ("on"|"off") as v when plIdenticalTo (v :> plTerm) (get_current_prolog_flag_value_opt ~me flag s) -> ()
       | `Atom ("on"|"off") -> plThrow__error__permission_error__modify__flag ~me flag
       | _                  -> plThrow__error__domain_error__flag_value ~me ~flag ~value)
+  | "encoding" ->
+     (match pl_get_nonvar ~me value with
+      | `Atom e when is_utf_8 e -> ()
+      | _ -> plThrow__error__domain_error__flag_value ~me ~flag ~value)
   | "argv" | "bounded" | "dialect"
     | "discontiguous_warnings" | "fileerrors"
     | "integer_rounding_function" | "legacy_char_classification"
@@ -16585,6 +16641,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 
       let in_channel = aux__sys_open ~me ~mode:`Read (plAtom file_name) file_name
                          (fun () -> open_in file_name) in
+      ignore (skip_bom in_channel);
       let src = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create in_channel) in
       (src,fun () -> ()) in
 
@@ -17060,6 +17117,13 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                && not (PlTermHashtbl.mem maybe_recompile (plModPfxPredIndicator_of_string (plAtom sm.name) f a))
             then ignore (redefine sm f_a));
         pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
+        loop ()
+
+     | `Compound1(":-",`Compound1("encoding",x)) ->
+        (match pl_get_atom ~me x with
+         | "US-ASCII"          -> ()
+         | e when is_utf_8 e   -> ()
+         | _                   -> plThrow__error__domain_error ~me (`Atom "encoding") x);
         loop ()
 
      | `Compound1(":-",`Compound1("public",x)) ->
