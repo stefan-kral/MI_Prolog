@@ -8151,7 +8151,7 @@ type pred_key = string * string * int                 (* module, name, arity *)
 type defined_pred = { dp_pd              : pl_interp_pred;
                       mutable dp_entries : pd_entry list }                 (* last first *)
 let file_preds : (string, (pred_key, defined_pred) Hashtbl.t) Hashtbl.t = Hashtbl.create 16   (* canonical_file *)
-(* the file that has defined a predicate last *)
+(* the file (canonical_file, or "user") that has defined a predicate last *)
 let pred_file : (pred_key, string) Hashtbl.t = Hashtbl.create 64
 
 (* the files with a module declaration, and their modules *)
@@ -16850,6 +16850,22 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
        PredIndHashtbl.remove sm.preds.r_w f_a
     | _ -> () in
 
+  (* The first clause here for a static predicate of the module that is not
+     multifile, defined before: by [user], by another file, or by an earlier
+     load of this one.  The new definition takes its place (as SWI, Scryer,
+     Trealla) -- with a warning, unless it is just this file again.  true: done *)
+  let this_file = if canonical = "" then "user" else canonical in
+  let redefine (sm:pl_module) ((f,a) as f_a) =
+    match ModulePreds.find_opt sm.preds f_a with
+    | Some(_,_,_,General(props,{ pi_interpreted = Some _; _ }))
+         when props.pp_bits land pl_pp__static <> 0 && not (shared props) && not (imported sm props) ->
+       let before = Hashtbl.find_opt pred_file (sm.name,f,a) in
+       if not (is_reload && before = Some this_file) then
+         printf "Warning: %s/%d is redefined (line %d of %s)%s\n%!" f a !err_line !current_file
+           (match before with Some file -> "; it was defined in " ^ file | None -> "");
+       renew sm f_a; true
+    | _ -> false in
+
   (* the clause just added to a predicate of this file *)
   let record_clause (sm:pl_module) ((f,a) as f_a) =
     match ModulePreds.find_opt sm.preds f_a with
@@ -16865,7 +16881,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
                     if !uses_not_yet <> [] then waiting := (e.de_clause, !uses_not_yet) :: !waiting;
                     uses_not_yet := []
         | None   -> ())
-    | _ -> () in
+    | _ -> Hashtbl.replace pred_file (sm.name,f,a) this_file in
 
   let record_predicates ~complete =
     let info (m,f,a) d = match Modules.find m with
@@ -17032,17 +17048,14 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         loop ()
 
      | `Compound1(":-",`Compound1("dynamic",x)) ->
-        (* static when the file was loaded the last time *)
-        if is_reload then
-          plPredInds_to_list ~me x |> List.iter ~f:(fun x ->
-            let (sm,x)        = ModulePreds.resolve_source ~me ~sm:!ctx.source_module x in
-            let (f,a) as f_a  = pl_get_predicate_indicator ~me x in
-            match ModulePreds.find_opt sm.preds f_a with
-            | Some(_,_,_,General(props,{ pi_interpreted = Some _; _ }))
-                 when props.pp_bits land pl_pp__static <> 0
-                      && not (PlTermHashtbl.mem maybe_recompile (plModPfxPredIndicator_of_string (plAtom sm.name) f a)) ->
-               renew sm f_a
-            | _ -> ());
+        (* static before: defined anew *)
+        plPredInds_to_list ~me x |> List.iter ~f:(fun x ->
+            let own          = !ctx.source_module in
+            let (sm,x)       = ModulePreds.resolve_source ~me ~sm:own x in
+            let (f,a) as f_a = pl_get_predicate_indicator ~me x in
+            if sm == own
+               && not (PlTermHashtbl.mem maybe_recompile (plModPfxPredIndicator_of_string (plAtom sm.name) f a))
+            then ignore (redefine sm f_a));
         pl_declare_property_for_pred_inds ~me ~sm:!ctx.source_module ~v:`Dynamic x;
         loop ()
 
@@ -17196,7 +17209,10 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
            permission error. Later clauses this consult (already in
            maybe_recompile) append as usual. *)
         let first = not (PlTermHashtbl.mem maybe_recompile m_f_a || Hashtbl.mem defined (sm.name,f,a)) in
-        if is_reload && first then renew sm (f,a) else reopen sm (f,a);
+        if not (first && sm == own && redefine sm (f,a)) then
+          (match ModulePreds.find_opt sm.preds (f,a) with
+           | Some(_,_,_,General(props,_)) when is_reload && first && (sm == own || shared props) -> renew sm (f,a)
+           | _ -> reopen sm (f,a));
 
         (* Assert first, then record for the end-of-consult recompile: if the
            assert fails (e.g. the clause tries to redefine a builtin), the
