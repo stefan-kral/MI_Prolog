@@ -8696,6 +8696,7 @@ end = struct
   #define EVAL_Other_cases                                             \
       `Atom "pi"        -> `Float Float.pi                             \
     | `Atom "e"         -> `Float 2.718281828459045                    \
+    | `Atom "epsilon"   -> `Float Float.epsilon                        \
     | #is_number   as n -> n                                           \
     | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)             \
     | `Compound1(f,x)   -> eval_1  f  ~me (loop x)                     \
