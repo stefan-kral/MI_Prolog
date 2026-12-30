@@ -28,8 +28,6 @@ In Klammern, wer es wie MI hält.
 
 - `format/2,3`: `~a` nimmt Zahlen, und ein Term, der keine Liste ist, steht
   für `[Term]` (SWI).
-- `foo(bar)` als Ausdruck: MI wertet zuerst das Argument aus,
-  `type_error(evaluable,bar/0)`; die Tests erwarten `foo/1` (SWI, Scryer).
 - `length(a,_)` scheitert, statt `type_error(list,a)` (Scryer, Trealla,
   PrologEx).
 - `round(-3.5)` ist -4: Hälften weg von 0 (SWI, Scryer).

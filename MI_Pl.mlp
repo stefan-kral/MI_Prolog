@@ -8537,9 +8537,9 @@ end = struct
     | ________________________________ -> eval_error ~me "." 2;;
 
   #define X_X(zFUN,fFUN)  plArithFun_1_x_to_x  ~me (zFUN) (fFUN) x
-  #define FI_F(fFUN)      plArithFun_1_fi_to_f ~me (fFUN)  x
-  #define F_I(fFUN)       plArithFun_1_f_to_i  ~me (fFUN)  x
-  #define F_F(fFUN)       plArithFun_1_f_to_f  ~me (fFUN)  x
+  #define FI_F(fFUN)      plArithFun_1_fi_to_f ~me (fFUN) x
+  #define F_I(fFUN)       plArithFun_1_f_to_i  ~me (fFUN) x
+  #define F_F(fFUN)       plArithFun_1_f_to_f  ~me (fFUN) x
 
   #define FI(fzFUN)       plArithFun_2fi ~me (Z.fzFUN) (Float.fzFUN) x y
   #define F(fFUN)         plArithFun_2f  ~me                  (fFUN) x y
@@ -8552,9 +8552,10 @@ end = struct
                            | _ -> plArithFun_2i ~me iFUN x y)
 
   (* the evaluable functors: ONE definition each.  op1_fn/op2_fn give
-     the function of a name (for an unknown name: one that raises the
-     type_error(evaluable,_)); eval_1/eval_2 (the interpreter) call it right
-     away, the JIT looks it up once, when the code is generated/loaded. *)
+     the function of a name; for an unknown name they raise the
+     type_error(evaluable,_), so the interpreter looks it up before it
+     evaluates the arguments (EVAL_...).  The JIT looks it up once, when the
+     code is generated/loaded. *)
 
   (* ln and log2 of a number, also of an integer beyond the float range
      (as SWI: log2(2^2000) = 2000.0): its top bits scaled.  nan for a
@@ -8579,7 +8580,7 @@ end = struct
                            else plThrow__error__evaluation_error__zero_divisor ~me)
     else plNUM_of_f ~me (lx /. lb)
 
-  let op1_fn f : me:plTerm -> is_number -> is_number =
+  let op1_fn ~me f : me:plTerm -> is_number -> is_number =
     match f with
     | "+"                     -> (fun ~me x -> X_X(Fun.id,Fun.id))
     | "-"                     -> (fun ~me x -> X_X(z_neg,Float.neg))
@@ -8613,7 +8614,7 @@ end = struct
     | "tan"                   -> (fun ~me x -> FI_F(tan))
     | "tanh"                  -> (fun ~me x -> FI_F(tanh))
     | "truncate"              -> (fun ~me x -> F_I(Float.trunc))
-    | f                       -> (fun ~me _ -> eval_error ~me f 1);;
+    | f                       -> eval_error ~me f 1;;
 
 
   (* helpers for /, **, atan2, max, min (ISO 9.1.7, 9.3, Cor.2) *)
@@ -8635,7 +8636,7 @@ end = struct
          if c = 0 then (if plNUM_is_f x then x else y)
          else if (c > 0) = max then x else y
 
-  let op2_fn f : me:plTerm -> is_number -> is_number -> is_number =
+  let op2_fn ~me f : me:plTerm -> is_number -> is_number -> is_number =
     match f with
     | "*"        -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y)
     | "**"       -> (fun ~me x y ->
@@ -8669,10 +8670,7 @@ end = struct
     | "mod"      -> (fun ~me x y -> D(z_floormod,z_mod))
     | "rem"      -> (fun ~me x y -> D(z_trem,z_rem))
     | "xor"      -> (fun ~me x y -> I(z_logxor))
-    | f          -> (fun ~me _ _ -> eval_error ~me f 2);;
-
-  let eval_1 ~me (f:string) (x:is_number) : is_number = op1_fn f ~me x
-  let eval_2 ~me f x y : is_number = op2_fn f ~me x y
+    | f          -> eval_error ~me f 2;;
 
   (* The evaluable functors: names, types of the arguments, type of the value.
      For evaluable_property/2 -- and op1/op2, for the JIT: a name of op1_fn or
@@ -8703,18 +8701,21 @@ end = struct
   let op1_names = evaluable_names 1
   let op2_names = evaluable_names 2
   let op1 f =
-    if List.mem f ~set:op1_names then Some (op1_fn f) else None;;
+    if List.mem f ~set:op1_names then Some (op1_fn ~me:plNIL f) else None;;
   let op2 f =
-    if List.mem f ~set:op2_names then Some (op2_fn f) else None;;
+    if List.mem f ~set:op2_names then Some (op2_fn ~me:plNIL f) else None;;
 
+  (* first the function, then the arguments: X is foo(bar) is the error
+     type_error(evaluable, foo/1), not bar/0 *)
   #define EVAL_Compound2                                               \
     `Compound2(f,x,y) ->                                               \
+       let fn = op2_fn ~me f in                                        \
        (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with          \
-        | (#is_number as x),(#is_number as y)   -> eval_2 ~me f x y    \
-        | x,(#is_number as y) -> let x = loop x in eval_2 ~me f x y    \
-        | (#is_number as x),y -> let y = loop y in eval_2 ~me f x y    \
+        | (#is_number as x),(#is_number as y)   -> fn ~me x y          \
+        | x,(#is_number as y) -> let x = loop x in fn ~me x y          \
+        | (#is_number as x),y -> let y = loop y in fn ~me x y          \
         | x,y                 -> let x = loop x in                     \
-                                 let y = loop y in eval_2 ~me f x y)
+                                 let y = loop y in fn ~me x y)
 
   #define EVAL_Pair                                                    \
     `Pair(x,y) ->                                                      \
@@ -8729,44 +8730,13 @@ end = struct
                  let y = loop y in                                     \
                  plArithFun_2fi ~me z_sub Float.sub x y)
 
-       (* was in EVAL_Other_cases
-          | `Compound1(f,x)   -> eval_1  f  ~me (loop x)                     *)
-
   #define EVAL_Other_cases                                             \
       `Atom "pi"        -> `Float Float.pi                             \
     | `Atom "e"         -> `Float 2.718281828459045                    \
     | `Atom "epsilon"   -> `Float Float.epsilon                        \
     | #is_number   as n -> n                                           \
     | #is_CONS     as c -> eval_cons  ~me (args_of_CONS c)             \
-    | `Compound1("\\",x)                    -> let x = loop x in plArithFun_1_i_to_i ~me z_lognot   x \
-    | `Compound1("lsb",x)                   -> let x = loop x in plArithFun_integer ~me (z_lsb      x (get_Z ~me x)) \
-    | `Compound1("msb",x)                   -> let x = loop x in plArithFun_integer ~me (z_msb      x (get_Z ~me x)) \
-    | `Compound1("popcount",x)              -> let x = loop x in plArithFun_integer ~me (z_popcount x (get_Z ~me x)) \
-    | `Compound1("+",x)                     -> let x = loop x in X_X(Fun.id,Fun.id) \
-    | `Compound1("-",x)                     -> let x = loop x in X_X(z_neg,Float.neg) \
-    | `Compound1("abs",x)                   -> let x = loop x in X_X(Z.abs,Float.abs) \
-    | `Compound1("acos",x)                  -> let x = loop x in FI_F(acos) \
-    | `Compound1("asin",x)                  -> let x = loop x in FI_F(asin) \
-    | `Compound1("atan",x)                  -> let x = loop x in FI_F(atan) \
-    | `Compound1("ceiling",x)               -> let x = loop x in F_I(ceil) \
-    | `Compound1("cos",x)                   -> let x = loop x in FI_F(cos) \
-    | `Compound1("cosh",x)                  -> let x = loop x in FI_F(cosh) \
-    | `Compound1("exp",x)                   -> let x = loop x in FI_F(exp) \
-    | `Compound1("float",x)                 -> let x = loop x in FI_F(Fun.id) \
-    | `Compound1("float_fractional_part",x) -> let x = loop x in F_F(fun x -> fst (modf x)) \
-    | `Compound1("float_integer_part",x)    -> let x = loop x in F_F(fun x -> snd (modf x)) \
-    | `Compound1("floor",x)                 -> let x = loop x in F_I(floor) \
-    | `Compound1("log",x)                   -> let x = loop x in plNUM_of_f ~me (num_ln   x) \
-    | `Compound1("log2",x)                  -> let x = loop x in plNUM_of_f ~me (num_log2 x) \
-    | `Compound1("round",x)                 -> let x = loop x in F_I(Float.round) \
-    | `Compound1("sign",x)                  -> let x = loop x in X_X(z_sign,f_sign) \
-    | `Compound1("sin",x)                   -> let x = loop x in FI_F(sin) \
-    | `Compound1("sinh",x)                  -> let x = loop x in FI_F(sinh) \
-    | `Compound1("sqrt",x)                  -> let x = loop x in FI_F(sqrt) \
-    | `Compound1("tan",x)                   -> let x = loop x in FI_F(tan) \
-    | `Compound1("tanh",x)                  -> let x = loop x in FI_F(tanh) \
-    | `Compound1("truncate",x)              -> let x = loop x in F_I(Float.trunc) \
-    | `Compound1(f,_)                       -> eval_error ~me f 1 \
+    | `Compound1(f,x)   -> let fn = op1_fn ~me f in fn ~me (loop x)    \
     | #is_callable as c -> functor_and_arity_of_callable c             \
                            |> fun (f,a) -> eval_error ~me f a          \
     | #is_mutable       -> eval_error ~me "mutable_term" (-1)
