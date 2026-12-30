@@ -6779,7 +6779,7 @@ type pl_FD = { eof_action            : plActionOnEOF;
                mutable end_of_stream : plEndOfStreamStatus; };;
 
 
-let initial_n_FDs = 10;;
+let initial_n_FDs = 16;;                             (* the table grows, see aux__open *)
 
 let pl_FD_aliases = ref [("user_input",0); ("user_output",1); ("user_error",2)];;
 
@@ -6804,21 +6804,21 @@ let n_all_streams_ever = ref 0;;
 
 let buffered_stdin = InputStreamWithUngetFromChannel.create (InputStreamFromChannel.create stdin);;
 
-let pl_FDs = Array.make initial_n_FDs pl_FD_invalid;;
+let pl_FDs = ref (Array.make initial_n_FDs pl_FD_invalid);;
 
 let plFD_of_stdXXX ~alias ~index stream : pl_FD =
   make_plFD ~id:(get_int_and_incr n_all_streams_ever) ~index ~aliases:[alias] stream;;
 
-ARRAY_SET(pl_FDs,0, plFD_of_stdXXX ~alias:"user_input"  ~index:0 (ReadTxt(buffered_stdin,stdin)));;
-ARRAY_SET(pl_FDs,1, plFD_of_stdXXX ~alias:"user_output" ~index:1 (Append stdout));;
-ARRAY_SET(pl_FDs,2, plFD_of_stdXXX ~alias:"user_error"  ~index:2 (Append stderr));;
+ARRAY_SET(!pl_FDs,0, plFD_of_stdXXX ~alias:"user_input"  ~index:0 (ReadTxt(buffered_stdin,stdin)));;
+ARRAY_SET(!pl_FDs,1, plFD_of_stdXXX ~alias:"user_output" ~index:1 (Append stdout));;
+ARRAY_SET(!pl_FDs,2, plFD_of_stdXXX ~alias:"user_error"  ~index:2 (Append stderr));;
 
 let (pl_stdin,pl_stdout,pl_stderr) = (plStream 0, plStream 1, plStream 2);;
 
 let (pl_user_input,pl_user_output,pl_user_error) = (ref pl_stdin, ref pl_stdout, ref pl_stderr);;
 
-let plCurrentInput0  = (pl_stdin , buffered_stdin , ARRAY_GET(pl_FDs,0));;
-let plCurrentOutput0 = (pl_stdout,          stdout, ARRAY_GET(pl_FDs,1));;
+let plCurrentInput0  = (pl_stdin , buffered_stdin , ARRAY_GET(!pl_FDs,0));;
+let plCurrentOutput0 = (pl_stdout,          stdout, ARRAY_GET(!pl_FDs,1));;
 
 let (plCurrentInput,plCurrentOutput) = (ref plCurrentInput0, ref plCurrentOutput0);;
 
@@ -6832,12 +6832,12 @@ let pl_valid_FD x = x != pl_FD_invalid;;
 let [@inline always] pl_get_Stream ~alias ~me s_or_a =
   match pl_get_nonvar s_or_a ~me with
   | `Compound1("$stream",`Int z) when alias <> Yes && z_fits_int z ->
-     (match array_get_opt pl_FDs (unsafe__int_of_z z) with
+     (match array_get_opt !pl_FDs (unsafe__int_of_z z) with
       | Some x when pl_valid_FD x -> x
       | _________________________ -> plThrow__error__existence_error__stream       ~me s_or_a)
   | #is_atom as a when alias <> No -> (match plLookupStreamAlias (functor_of_atom a) with
                                        | None   -> plThrow__error__existence_error__stream ~me a
-                                       | Some x -> ARRAY_GET(pl_FDs,x))
+                                       | Some x -> ARRAY_GET(!pl_FDs,x))
   | _____________ when alias = No -> plThrow__error__domain_error__stream          ~me s_or_a
   | _____________________________ -> plThrow__error__domain_error__stream_or_alias ~me s_or_a
 
@@ -10637,7 +10637,7 @@ NondetPred_1(current_module,x)
 NondetPred_1(current_stream,stream)
   (* this is like GNU-Prolog current_stream/1
      -- NOT like SICStus current_stream/3! *)
-  alt |> array_nondet_member pl_FDs (fun x alt ->
+  alt |> array_nondet_member !pl_FDs (fun x alt ->
              if x == pl_FD_invalid then alt |> plFail
              else alt |> plUnify_no_occ_chk stream x.stream_term cc);;
 
@@ -13506,6 +13506,10 @@ let plAssertAZ ~me ~az ~make_dynamic term ctx =
     | Some hb -> hb
     | None    -> (pl_get_callable ~me head,body) in
   let head_zb = pl_get_callable ~me head in          (* the compiled head *)
+  (match functor_and_arity_of_callable head_zb with
+   | (":-",(1|2)) as f_a when make_dynamic ->        (* ((a :- b) :- c), (:- a): no clauses *)
+      plThrow__error__permission_error__modify__static_procedure ~me (plPredicateIndicator_of_pair f_a)
+   | _ -> ());
   let n_head_vars = List.length (pl_term_variables_rev head) in
 
   let body = pl_deref_callable ~me body in
@@ -13549,8 +13553,8 @@ NondetPred_1(retract,x) SIDE_EFFECT(database)
   let pred_ind     = plPredicateIndicator_of_string f a in
 
   match ModulePreds.find_opt sm.preds f_a with
-  | Some(_,_,_,i) when pl_predicate_is_private i ->
-     plThrow__error__permission_error__access ~me (`Atom "private_procedure") pred_ind
+  | Some(_,_,_,i) when pl_predicate_is_static i || pl_predicate_is_private i ->    (* ISO 8.9.3.4 *)
+     plThrow__error__permission_error__modify__static_procedure ~me pred_ind
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
      let cc e alt =
        let clause = e.de_clause in
@@ -13579,6 +13583,7 @@ DetPred_1(abolish,pred_ind) SIDE_EFFECT(database)
   let  sm           = ctx.source_module in
   let (sm,pred_ind) = ModulePreds.resolve_source ~me pred_ind ~sm in
   let (f,a) as f_a  = pl_get_predicate_indicator ~me pred_ind in
+  if a > pl_max_arity then plThrow__error__representation_error__max_arity ~me;
   match ModulePreds.find_opt sm.preds f_a with
   | Some(r,_,_,p) when not (pl_predicate_is_static p) ->
      remove_predicate sm f_a (r,p)
@@ -13597,7 +13602,7 @@ DetPred_1(retractall,head) SIDE_EFFECT(database)
 
   match ModulePreds.find_opt sm.preds f_a with
   | Some(_,_,_,p) when pl_predicate_is_static p ->
-     plThrow__error__permission_error__modify__static_procedure ~me head
+     plThrow__error__permission_error__modify__static_procedure ~me (plPredicateIndicator_of_pair f_a)
   | Some(_,_,_,General(_,{ pi_interpreted = Some pd; _ })) ->
      let k = pd_key_of_head head in
      let dead = ref [] in
@@ -13818,7 +13823,10 @@ let dir_or_file_exists ~is_dir s =
    existence_error(source_sink, S) when the file (reading) or its directory
    (writing) does not exist, otherwise permission_error(open, source_sink, S) *)
 let aux__sys_open ~me ~mode source_sink file_name f =
-  try f () with Sys_error _ ->
+  try f () with Sys_error msg ->
+    (* the limit of the operating system (ulimit -n) *)
+    if List.exists ~f:(fun e -> String.ends_with ~suffix:(Unix.error_message e) msg) Unix.[EMFILE; ENFILE]
+    then plThrow__error__resource_error__file_descriptors ~me;
     let missing = match mode with
       | `Read -> not (Sys.file_exists file_name)
       | `Write -> let d = Filename.dirname file_name in
@@ -13834,6 +13842,11 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
   let file_name = source_sink |> pl_get_atom    ~me
   and io_mode   = io_mode     |> pl_get_io_mode ~me in
 
+  if !pl_free_FD_indices = [] then begin                             (* twice as many *)
+    let n = Array.length !pl_FDs in
+    pl_FDs             := Array.append !pl_FDs (Array.make n pl_FD_invalid);
+    pl_free_FD_indices := List.init ~len:n ~f:(fun i -> n + i)
+  end;
   match !pl_free_FD_indices with
   | []    -> plThrow__error__resource_error__file_descriptors ~me
   | index :: indices ->
@@ -13868,7 +13881,7 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
      let info = make_plFD stream
                   ~id:(get_int_and_incr n_all_streams_ever)
                   ~index ~aliases ~file_name ~is_text ~reposition ~eof_action in
-     ARRAY_SET(pl_FDs,index,info);
+     ARRAY_SET(!pl_FDs,index,info);
      pl_free_FD_indices := indices;
      pl_FD_aliases      := (List.map ~f:(fun alias -> (alias,index)) aliases) @ !pl_FD_aliases;
      info.stream_term;;
@@ -13900,7 +13913,7 @@ let aux__close ~me ~s_or_a ~options =
       let set = sd.aliases in
       pl_FD_aliases := List.filter ~f:(fun (x,_) -> not (List.mem x ~set)) !pl_FD_aliases;
 
-      ARRAY_SET(pl_FDs,sd.index,pl_FD_invalid);
+      ARRAY_SET(!pl_FDs,sd.index,pl_FD_invalid);
 
       map_i_o_channel ~i:ignore ~o:out_forget sd.stream;
       (try  map_i_o_channel ~i:close_in ~o:close_out sd.stream
@@ -14035,7 +14048,7 @@ NondetPred_2(stream_property,stream,property)
   | #no_var as t -> alt |> handle_stream t
   | #is_var as v ->
      let streams = let f x = x != pl_FD_invalid in
-                   Array.to_list pl_FDs |> List.filter ~f in
+                   Array.to_list !pl_FDs |> List.filter ~f in
      alt |> list_nondet_member streams (fun x alt ->
                 let t = x.stream_term in
                 let cc alt = handle_stream t alt in
@@ -17433,7 +17446,7 @@ let rec main_loop () =
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
          let src_ix = get_option ~me:"main_loop (5)" src_ix_opt in
-         let stream_info = ARRAY_GET(pl_FDs,src_ix) in
+         let stream_info = ARRAY_GET(!pl_FDs,src_ix) in
          let src = match stream_info.stream with
            | ReadBin(fd,_)
            | ReadTxt(fd,_) -> fd

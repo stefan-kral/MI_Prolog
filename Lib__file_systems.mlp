@@ -228,7 +228,7 @@ module Lib__file_systems : sig
         if fd != pl_FD_invalid
            && not (Stdlib.List.exists (fun s -> plIdenticalTo fd.stream_term s) [pl_stdin; pl_stdout; pl_stderr])
         then (try aux__close ~me ~s_or_a:fd.stream_term ~options:plNIL with _ -> ()))
-      (Stdlib.Array.copy pl_FDs);;
+      (Stdlib.Array.copy !pl_FDs);;
 
   (* ---- enumerating ---------------------------------------------------- *)
 
