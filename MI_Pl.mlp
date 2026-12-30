@@ -8355,6 +8355,7 @@ module BasicArithmetic : sig
      the value of a leaf -- the same code eval_expr uses *)
   val op1 : string -> (me:plTerm -> is_number -> is_number) option
   val op2 : string -> (me:plTerm -> is_number -> is_number -> is_number) option
+  val evaluable_type : string -> int -> (string list * string) option
   val num : me:plTerm -> plTerm -> is_number
   val eval_add   : me:plTerm -> plTerm -> plTerm -> is_number
   val eval_mul   : me:plTerm -> plTerm -> plTerm -> is_number
@@ -8673,19 +8674,34 @@ end = struct
   let eval_1 ~me (f:string) (x:is_number) : is_number = op1_fn f ~me x
   let eval_2 ~me f x y : is_number = op2_fn f ~me x y
 
-  (* the names op1_fn/op2_fn know.  Only an optimization hint for
-     the JIT: a name missing here makes it fall back to the
-     generic is/2, a name too many still raises the right error *)
-  let op1_names = [ "+"; "-"; "round"; "\\"; "abs"; "acos"; "asin";
-                    "atan"; "ceiling"; "cos"; "exp"; "float"; "floor";
-                    "float_fractional_part"; "truncate";
-                    "float_integer_part"; "sin"; "tan";
-                    "log"; "sign"; "sqrt";
-                    "cosh"; "log2"; "lsb"; "msb"; "popcount";
-                    "sinh"; "tanh"; "log10"; "acosh"; "asinh"; "atanh" ];;
-  let op2_names = [ "**"; "/"; "atan2"; "+"; "xor"; "-"; "max"; "min";
-                    "//"; "div"; "gcd"; "lcm"; "mod"; "rem"; "*";
-                    "<<"; ">>"; "/\\"; "\\/"; "^"; "copysign"; "log" ];;
+  (* The evaluable functors: names, types of the arguments, type of the value.
+     For evaluable_property/2 -- and op1/op2, for the JIT: a name of op1_fn or
+     op2_fn that is missing here makes it fall back to the generic is/2, a name
+     too many still raises the right error.  A new function or constant
+     (EVAL_Other_cases) belongs here, too. *)
+  let evaluable_functors : (string list * string list * string) list = [
+      (["pi"; "e"; "epsilon"],                            [],                     "float");
+      (["+"; "-"; "abs"; "sign"],                         ["number"],             "number");
+      (["float"; "acos"; "acosh"; "asin"; "asinh"; "atan"; "atanh"; "cos"; "cosh"; "exp";
+        "log"; "log2"; "log10"; "sin"; "sinh"; "sqrt"; "tan"; "tanh"],
+                                                          ["number"],             "float");
+      (["float_fractional_part"; "float_integer_part"],   ["float"],              "float");
+      (["ceiling"; "floor"; "round"; "truncate"],         ["float"],              "integer");
+      (["\\"; "lsb"; "msb"; "popcount"],                  ["integer"],            "integer");
+      (["+"; "-"; "*"; "^"; "max"; "min"],                ["number"; "number"],   "number");
+      (["/"; "**"; "atan2"; "copysign"; "log"],           ["number"; "number"],   "float");
+      (["//"; "div"; "mod"; "rem"; "gcd"; "lcm"; "<<"; ">>"; "/\\"; "\\/"; "xor"],
+                                                          ["integer"; "integer"], "integer") ]
+
+  (* the types of f with a arguments *)
+  let evaluable_type f a =
+    List.find_map evaluable_functors ~f:(fun (names,args,value) ->
+        if List.length args = a && List.mem f ~set:names then Some (args,value) else None)
+
+  let evaluable_names a =
+    List.concat_map evaluable_functors ~f:(fun (names,args,_) -> if List.length args = a then names else [])
+  let op1_names = evaluable_names 1
+  let op2_names = evaluable_names 2
   let op1 f =
     if List.mem f ~set:op1_names then Some (op1_fn f) else None;;
   let op2 f =
@@ -15232,6 +15248,32 @@ DetPred_2(use_module, file, pred_inds) SIDE_EFFECT(loading)
     Loader.import_listed ~me ~exporter:m ~into:sm.name pred_inds;;
 
 (***)
+
+(*  evaluable_property/2  __________________________________________  *)
+(* evaluable_property(+Expr, ?Property): the function or constant with the name
+   and arity of Expr is built_in, static, and has a template: abs(_) has
+   template(abs(number), number), pi has template(pi, float).  Other valid
+   properties: dynamic, foreign (none has them).  Fails for what is/2 does not
+   know.  (Proposed by Logtalk's author; also in Trealla and PrologEx.) *)
+NondetPred_2(evaluable_property,expr,property)
+  let expr = pl_get_callable ~me expr in
+  (match pl_deref property with
+   | #is_var
+     | `Atom ("built_in"|"static"|"dynamic"|"foreign")
+     | `Compound2("template",_,_) -> ()
+   | p -> plThrow__error__domain_error ~me (`Atom "evaluable_property") (p :> plTerm));
+  let (f,a) = functor_and_arity_of_callable expr in
+  match BasicArithmetic.evaluable_type f a with
+  | None              -> alt |> plFail
+  | Some (args,value) ->
+     let atom s : plTerm = `Atom s in
+     let template = pl_compound2 "template"
+                      (pl_callable f (Array.of_list (List.map args ~f:atom)) :> plTerm) (atom value) in
+     (match pl_deref property with
+      | #is_var        -> alt |> list_nondet_member [atom "built_in"; atom "static"; template]
+                                   (fun p -> plUnify p property cc)
+      | `Atom s        -> alt |> plSucceedIf (s = "built_in" || s = "static") cc
+      | p              -> alt |> plUnify template p cc);;
 
 (* take care of `pp_list` items like "block", "meta_predicate", etc *)
 NondetPred_2(predicate_property,pred_skel,property)
