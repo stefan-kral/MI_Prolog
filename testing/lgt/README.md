@@ -24,7 +24,20 @@ Neuerer Stand: `tests/` durch das neue `tests/prolog` ersetzen, dann `-u`.
 
 ## Bewusst anders in MI
 
+In Klammern, wer es wie MI hält.
+
 - `format/2,3`: `~a` nimmt Zahlen, und ein Term, der keine Liste ist, steht
-  für `[Term]`.
+  für `[Term]` (SWI).
 - `foo(bar)` als Ausdruck: MI wertet zuerst das Argument aus,
-  `type_error(evaluable,bar/0)`; die Tests erwarten `foo/1`.
+  `type_error(evaluable,bar/0)`; die Tests erwarten `foo/1` (SWI, Scryer).
+- `length(a,_)` scheitert, statt `type_error(list,a)` (Scryer, Trealla,
+  PrologEx).
+- `round(-3.5)` ist -4: Hälften weg von 0 (SWI, Scryer).
+- `read_term(_, [variables(a)])` und Ähnliches scheitert, statt
+  `domain_error(read_option,_)` (SWI, Scryer, Trealla, PrologEx).
+- `predicate_property(_, _)` zählt auf, und eine unbekannte Eigenschaft
+  scheitert (SWI).
+- `writeq` schreibt Steuerzeichen oktal: `'\2\'`, nicht `'\x2\'`.
+- `0'\e`, `0'\s`, `0'\d` und `0''` sind Syntaxfehler, wie in ISO.
+- `log(7^7^7)` wird berechnet, statt `float_overflow`.
+- Keine Klauselreferenzen (`assertz/2`, `erase/1`).

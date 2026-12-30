@@ -34,6 +34,7 @@
 :- dynamic(l_uses/2).           % Prädikate von user, die das Objekt ohne {} ruft
 
 forall(C, A) :- \+ ( C, \+ A ).
+ignore(G) :- ( call(G) -> true ; true ).
 
 % ==== 1. lgtunit =============================================================
 

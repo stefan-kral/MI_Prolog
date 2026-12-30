@@ -2835,7 +2835,7 @@ LET plThrow__error__context_error__query__declaration ~me =      (* (non-ISO)   
   D(atom_property) D(close_option) D(file_property) D(io_mode) D(module_decl_option)
   D(non_empty_list) D(not_less_than_one) D(not_less_than_zero) D(operator_priority) D(operator_specifier) D(order)
   D(ordered_kv_list)
-  D(prng_state) D(prolog_flag) D(read_option) D(stream) D(stream_option) D(stream_or_alias)
+  D(prng_state) D(prolog_flag) D(read_option) D(source_sink) D(stream) D(stream_option) D(stream_or_alias)
   D(stream_position) D(stream_property) D(when_condition) D(write_option)
 #undef D
 X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
@@ -2993,11 +2993,20 @@ let pl_is_char t = pl0_is_char (pl_deref t)
 
   X(character        , is_Atom_var   , `Atom s as x when str_is_char s -> x, type_error, t)
   X(in_character     , is_Atom_var   , `Atom s as x when str_is_char s || s = "end_of_file" -> x, type_error, t)
-  X(character_code   , is_integer_var, `Int  z as x when z_fits_code z -> x, representation_error,)
-  X(in_character_code, is_integer_var, `Int  z as x when z_fits_code z || Z.equal z Z.minus_one -> x, representation_error,)
   X(byte             , is_integer_var, `Int  z as x when z_fits_byte z -> x, type_error, t)
   X(in_byte          , is_integer_var, `Int  z as x when z_fits_byte z || Z.equal z Z.minus_one -> x, type_error, t)  (* ISO: a byte or -1 *)
 #undef X
+
+(* no integer: type_error(integer, _) (ISO 8.12.1.3, 8.16.5.3 ...) *)
+let pl_deref_character_code ~me t : is_integer_var =
+  match pl_deref_integer ~me t with
+  | `Int z when not (z_fits_code z) -> plThrow__error__representation_error__character_code ~me
+  | x                               -> x   [@@inline]
+let pl_deref_in_character_code ~me t : is_integer_var =
+  match pl_deref_integer ~me t with
+  | `Int z when not (z_fits_code z || Z.equal z Z.minus_one) ->
+     plThrow__error__representation_error__in_character_code ~me
+  | x -> x   [@@inline]
 
 let pl_deref_Z ~me t = pl_deref_integer ~me t   [@@inline]
 
@@ -3267,9 +3276,9 @@ let pl_get_character_code ~me t : int =
   | #is_var -> plThrow__error__instantiation_error ~me   [@@inline];;
 
 let pl_get_byte  ~me x : int =
-  match pl_get_Z ~me x with
-  | z when z_fits_byte z -> unsafe__int_of_z z
-  | ____________________ -> plThrow__error__type_error__byte ~me x   [@@inline];;
+  match pl_deref_byte ~me x with
+  | #is_var -> plThrow__error__instantiation_error ~me
+  | `Int z  -> unsafe__int_of_z z   [@@inline];;
 
 let pl_get_Int32   ~me x : int =
   let z = pl_get_Z ~me x in
@@ -5193,6 +5202,8 @@ module MakeInputStreamWithUngetType =
                source              : src; }
 
     let create s = { put_back = 0; source = s; pending_EOF = false; line_number = 1 }
+
+    let n_put_back me = me.put_back land 255
 
     let flush_buffer me = me.put_back    <- 0;
                           me.pending_EOF <- false
@@ -7130,9 +7141,11 @@ let process__write_options ~allow_var_names ~me ~options =
                                                         let s = functor_of_atom a in
 		 	                                v_n_assoc := (v,s) :: !v_n_assoc)
 	 | ___________________ -> error ~me option in
+       v_n_assoc := [];                         (* the option again: the last one counts *)
        List.iter (elems [] (xs :> plTerm)) ~f:(fun h ->
            if pl0_is_var h then plThrow__error__instantiation_error ~me
-           else add_eq_to_var_name_assoc h)
+           else add_eq_to_var_name_assoc h);
+       v_n_assoc := List.rev !v_n_assoc      (* two names for a variable: the first one *)
     | None | Some _ -> error ~me option in
   plList_iter ~me ~f:crunch options ~may_be_partial:false;
   (PlWriteTermFlags.{ ignore_ops = !ign; numbervars = !nvs; portrayed = !ptd ; quoted = !qtd }, !v_n_assoc);;
@@ -8101,7 +8114,9 @@ let aux__transform_to_builtin_as ~me ~sm ~predicate ~(dst_f:string) =
        let ps = { pp_bits = props.pp_bits land (lnot pl_pp__interpreted)
                                                lor pl_pp__built_in;
                   pp_imported_from = None;
-                  pp_list = props.pp_list } in
+                  pp_list = List.map props.pp_list ~f:(function
+                              | PP_Meta_predicate(c,b) -> PP_Meta_predicate(pl_callable dst_f (args_of_callable c), b)
+                              | p                      -> p) } in
        PredIndHashtbl.replace all_builtins (dst_f,a) (f_nondet,opt_forms,f_dns,Built_in(ps));
        Some ()
     | _ -> None in
@@ -13850,15 +13865,23 @@ let aux__append_3 ~fresh xs ys zs cc alt =
 (*  STREAM SELECTION AND CONTROL  =============================  8.11 *)
 
 (*  current_input/1, current_output/1  ______________  8.11.1, 8.11.2 *)
+(* a variable or an open stream (ISO 8.11.1.3) *)
+let pl_deref_open_Stream ~me x : plTerm =
+  match pl_deref_Stream ~me x with
+  | #is_var as x -> (x :> plTerm)
+  | x            -> let open_ = Array.exists !pl_FDs ~f:(fun fd ->
+                                    pl_valid_FD fd && plIdenticalTo fd.stream_term (x :> plTerm)) in
+                    if open_ then (x :> plTerm) else plThrow__error__domain_error__stream ~me (x :> plTerm)
+
 SemidetPred_1(current_input,x)
   SET_DID_IO_FLAG(true);
   let (c_in,_,_) = !plCurrentInput in
-  pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_in :> plTerm) ctx alt;;
+  pl_unify ~occ_chk:OC_Skip (pl_deref_open_Stream ~me x) (c_in :> plTerm) ctx alt;;
 
 SemidetPred_1(current_output,x)
   SET_DID_IO_FLAG(true);
   let (c_out,_,_) = !plCurrentOutput in
-  pl_unify ~occ_chk:OC_Skip (pl_deref_Stream ~me x :> plTerm) (c_out :> plTerm) ctx alt;;
+  pl_unify ~occ_chk:OC_Skip (pl_deref_open_Stream ~me x) (c_out :> plTerm) ctx alt;;
 
 (* current_input(-), current_output(-) *)
 let fn__current_input_1_o ~me:(_:plTerm) (_:pl_context) (_:pl_alt) : plTerm =
@@ -13904,7 +13927,9 @@ let aux__open ~me ?(options = plNIL) source_sink io_mode =
   let (aliases,eof_action,is_text,reposition) =
     process__open_options_list options ~me in
 
-  let file_name = source_sink |> pl_get_atom    ~me
+  let file_name = match pl_deref source_sink with
+    | #is_atom | #is_var -> pl_get_atom ~me source_sink
+    | t                  -> plThrow__error__domain_error__source_sink ~me (t :> plTerm)
   and io_mode   = io_mode     |> pl_get_io_mode ~me in
 
   if !pl_free_FD_indices = [] then begin                             (* twice as many *)
@@ -14012,9 +14037,11 @@ let fd__tty x =
                                          ~i:descr_of_in_channel
                                          ~o:descr_of_out_channel));;
 
-let fd__position_as_int x = let i = pos_in
-                            and o = pos_out in
-                            map_i_o_channel ~i ~o x.stream;;
+(* (what has been looked at -- peek_char/1, the end of a term -- is still to
+   be read) *)
+let fd__position_as_int x = match x.stream with
+  | ReadBin(s,c) | ReadTxt(s,c) -> pos_in c - InputStreamWithUngetFromChannel.n_put_back s
+  | Write c | Append c          -> pos_out c;;
 
 let fd__position x = x |> fd__position_as_int |> plIntTerm;;
 
@@ -14121,15 +14148,22 @@ NondetPred_2(stream_property,stream,property)
 
 
 (*  at_end_of_stream/0, at_end_of_stream/1  ________________  8.11.8  *)
+(* looks at the next character (waits for it, at a terminal; as SWI) *)
+let aux__at_end_of_stream fd info =
+  info.end_of_stream <> Not ||
+    match InputStreamWithUngetFromChannel.peek fd with
+    | _ -> false
+    | exception End_of_file -> info.end_of_stream <- At; true;;
+
 SemidetPred_0(at_end_of_stream)
   MARK_DID_IO;
-  let (_,_,x) = !plCurrentInput in
-  x.end_of_stream <> Not;;
+  let (_,fd,info) = !plCurrentInput in
+  aux__at_end_of_stream fd info;;
 
 SemidetPred_1(at_end_of_stream,s_or_a)
   MARK_DID_IO;
-  let (_,_,x) = pl_get_InChannel ~alias:Maybe ~me s_or_a in
-  x.end_of_stream <> Not;;
+  let (_,fd,info) = pl_get_InChannel ~alias:Maybe ~me s_or_a in
+  aux__at_end_of_stream fd info;;
 
 (*  set_stream_position/2  _________________________________  8.11.9  *)
 let flush_channel_buffer x =
@@ -14419,10 +14453,15 @@ let aux__read_term_from_S_or_ANU ~me ~s_or_a term options ctx alt =
   MARK_DID_IO;
   let (_,fd,info) = pl_get_InTxtChannel ~alias:Maybe ~me s_or_a in
   let read () =
+    (match info.end_of_stream, info.eof_action with
+     | Past, ErrorOnEOF -> aux__Error_PastEndOfStream ~me info.stream_term
+     | _                -> ());
     let  r = read_term ~me fd in
     (match r.read_term with
-     | `Atom "end_of_file" when info.eof_action = ResetOnEOF -> aux__Reset_InStream info
-     | _____________________________________________________ -> ());
+     | `Atom "end_of_file" ->
+        if      info.eof_action = ResetOnEOF                            then aux__Reset_InStream info
+        else if InputStreamWithUngetFromChannel.peek_opt fd = None then info.end_of_stream <- Past
+     | _ -> ());
     r in
   aux__read_termNU ~me ~read ~options term ctx alt;;
 
@@ -14712,7 +14751,8 @@ let fn__atom_codes_2_oi ~me xs (_:pl_context) (_:pl_alt) : plTerm =
 SemidetPred_2(char_code,char,code)
   match pl_deref_character ~me char with
   | #is_var  as char -> pl_unify (char :> plTerm) (plChar_of_code (pl_get_character_code ~me code) :> plTerm) ctx alt
-  | #is_Atom as char -> pl_unify_int63NU (code_of_charStr (pl_get_character char ~me)) code ctx alt;;
+  | #is_Atom as char -> pl_unify_int63NU (code_of_charStr (pl_get_character char ~me))
+                          (pl_deref_character_code ~me code :> plTerm) ctx alt;;
 
 (* char_code(+,-), char_code(-,+) *)
 let fn__char_code_2_io ~me char (_:pl_context) (_:pl_alt) : plTerm =
@@ -14904,7 +14944,12 @@ let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
 
 DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
   match pl_get_atom ~me flag with
-  | "argv" | "bounded" | "char_conversion" | "debug" | "dialect"
+  | ("char_conversion" | "debug") as s ->                           (* ISO 7.11.2: on, off *)
+     (match pl_get_nonvar ~me value with
+      | `Atom ("on"|"off") as v when plIdenticalTo (v :> plTerm) (get_current_prolog_flag_value_opt ~me flag s) -> ()
+      | `Atom ("on"|"off") -> plThrow__error__permission_error__modify__flag ~me flag
+      | _                  -> plThrow__error__domain_error__flag_value ~me ~flag ~value)
+  | "argv" | "bounded" | "dialect"
     | "discontiguous_warnings" | "fileerrors"
     | "integer_rounding_function" | "legacy_char_classification"
     | "max_arity" | "max_integer" | "max_tagged_integer" | "min_integer"

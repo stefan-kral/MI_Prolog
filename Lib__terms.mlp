@@ -50,6 +50,7 @@ module Lib__terms : sig
 
   NondetPred_3(numbervars,term,ix0,ix)
     let i0 = pl_get_Z ~me ix0 in
+    ignore (pl_deref_integer ~me ix);
     alt |> aux__numbervars_3 term cc ~i_opt:(Some ix) ~i0;;
   NondetPred_1(numbervars,term)
     alt |> aux__numbervars_3 term cc ~i_opt: None     ~i0:Z.zero;;
