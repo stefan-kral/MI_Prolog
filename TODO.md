@@ -92,7 +92,7 @@ change can break.
     `ensure_compatible` assertion (MI_Pl.mlp aux__export_to) -- importing a
     built-in from library(prolog) should be a harmless no-op, not a crash.
 - **(9) Reload / loading-with-errors.**
-  - ✅ Per-term error isolation + recovery during consult (do_compile): a
+  - ✅ Per-term error isolation + recovery during consult (load_source): a
     `safe_loop` harness catches PlEXN / failwith / caml exceptions per term,
     reports `! load error in <file>, line N: <msg>`, and resumes with the NEXT
     term (read_term tokenises a whole clause up front, so the stream is already
@@ -104,7 +104,7 @@ change can break.
   - ✅ Polished messages: syntax errors report `syntax error: <detail>` (no more
     `toplevel/0`); missing files report `file not found: <name> (tried .pl, .pro)`.
   - ✅ Reload = retract old clauses: re-consulting an already-loaded file (tracked
-    in do_compile__loaded_files) retracts each of its predicates' old clauses on
+    in loaded_sources) retracts each of its predicates' old clauses on
     the first clause seen this consult (General, non-dynamic), so a reconsult
     UPDATES instead of appending or hitting a static_procedure permission error.
     Gated by is_reload so a FIRST load never wipes a predicate that pre-exists

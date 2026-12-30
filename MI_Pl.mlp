@@ -874,8 +874,8 @@ let run_handling_cut cc (alt:pl_alt) =
   | () -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft
   | exception e -> eng.e_trail_floor <- fl; eng.e_floor_tr <- ft; raise e
 
-let dummy__compile_1 _ _ _ _ = failwith "dummy__compile_1";;
-let plRef__compile_1 = ref dummy__compile_1;;
+let dummy__load_source_1 _ _ _ _ = failwith "dummy__load_source_1";;
+let plRef__load_source_1 = ref dummy__load_source_1;;
 
 let [@inline always] block_ununsafe_set : 'a -> int -> 'b -> unit =
   fun arr i el -> Obj.(Array.unsafe_set (magic arr : int array) i (magic el : int))
@@ -8159,11 +8159,11 @@ let aux__transform_to_builtin_as ~me ~sm ~predicate ~(dst_f:string) =
 
 let already_loaded_modules_and_files = ref [];;
 
-(* Files that do_compile has already loaded at least once, so a later consult of
+(* Files that load_source has already loaded at least once, so a later consult of
    the same file is recognised as a RELOAD (and replaces its predicates' old
    clauses) rather than a first load (where a predicate may legitimately
    pre-exist from a dependency or a builtin registration). *)
-let do_compile__loaded_files = ref [];;     (* canonical_file of each *)
+let loaded_sources = ref [];;     (* canonical_file of each *)
 
 (* the file that consult/1, use_module/1, ... read for a file name *)
 let source_file name =
@@ -8256,7 +8256,7 @@ end = struct
   let consult_into ~into path =
     let alt0 = make_alt000 () in
     let ctx0 = { source_module = into; cut_parent = alt0; depth = 0; fresh = 0 } in
-    !plRef__compile_1 (`Atom path) ctx0 (fun _ -> ()) alt0
+    !plRef__load_source_1 (`Atom path) ctx0 (fun _ -> ()) alt0
 
   (* a prepackaged library's Prolog part, if any: <rts>/library/<name>_extra.pl,
      consulted INTO the library's module m (no module declaration of its own)
@@ -8268,7 +8268,7 @@ end = struct
       if TST_MI_FLAG(trace_lib_loading) then
         Printf.printf "consulting %s into library %s\n" extra name;
       extras_missing := name :: !extras_missing;
-      (* do_compile puts a file without module declaration into the
+      (* load_source puts a file without module declaration into the
          typein module: make that the library's for this file *)
       let old_typein = !plFlag__typein_module in
       plFlag__typein_module := name;
@@ -8316,7 +8316,7 @@ end = struct
          | _ ->
             (* a plain file path given as an atom: consult it straight into
                `into'.  Otherwise the source does not exist. *)
-            (* the same file names as consult/1 (do_compile): name.pl,
+            (* the same file names as consult/1 (load_source): name.pl,
                name.pro, name *)
             let file = match pl_deref spec with
               | `Atom path -> Option.map (fun f -> (path,canonical_file f)) (source_file path)
@@ -15129,13 +15129,13 @@ process_cmd_line_args ();;
 let make_x_ref_pair x = (x, ref x);;
 
 NondetPred_1(compile,file_name) SIDE_EFFECT(loading)
-  !plRef__compile_1 file_name ctx cc alt;;
+  !plRef__load_source_1 file_name ctx cc alt;;
 
 (* consult one file spec: a file name (atom), or library(Name) and other
    compound specs (as ensure_loaded/1 resolves them) *)
 let aux__consult_one ~me x ctx cc alt =
   match pl_get_nonvar ~me x with
-  | #is_atom as a      -> !plRef__compile_1 (a:>plTerm) ctx cc alt
+  | #is_atom as a      -> !plRef__load_source_1 (a:>plTerm) ctx cc alt
   | #is_Compound1 as c -> Loader.ensure_and_import ~me ~into:ctx.source_module (c:>plTerm);
                           alt |> cc
   | other              -> plThrow__error__type_error__source_sink ~me (other:>plTerm);;
@@ -16617,22 +16617,22 @@ let reprepare_callers ~me f a =
                   if props.pp_bits land pl_pp__static <> 0 then finish_static ~me g b fr_nondet pd)
       | _ -> ()))
 
-NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
+NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   let file_name = pl_get_atom ~me file_name in
 
-  (* a RELOAD if this file has been loaded before (see do_compile__loaded_files) *)
+  (* a RELOAD if this file has been loaded before (see loaded_sources) *)
   let canonical = if file_name = "user" then "" else
                     match source_file file_name with
                     | Some f -> canonical_file f
                     | None   -> plThrow__error__existence_error__source_sink ~me (plAtom file_name) in
-  let is_reload = file_name <> "user" && List.mem canonical ~set:!do_compile__loaded_files in
+  let is_reload = file_name <> "user" && List.mem canonical ~set:!loaded_sources in
 
   let old_typein_module = !plFlag__typein_module in
 
   let do_load file_name =
     if file_name = "user" then
       let (_,_,info) = !plCurrentInput in
-      let src = match info.stream with ReadTxt(src,_) -> src | _ -> failwith "do_compile" in
+      let src = match info.stream with ReadTxt(src,_) -> src | _ -> failwith "load_source" in
       (src, fun () -> if info.eof_action = ResetOnEOF then aux__Reset_InStream info)
     else
       let file_name = match source_file file_name with
@@ -16649,7 +16649,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
   let (src,maybe_reset) = (ref src),(ref maybe_reset) in
 
   let open Printf in
-  let ctx = ref { ctx with fresh = 0; source_module = get_option ~me:"do_compile" (Modules.find !plFlag__typein_module) } in
+  let ctx = ref { ctx with fresh = 0; source_module = get_option ~me:"load_source" (Modules.find !plFlag__typein_module) } in
 
   let module_decl_allowed = ref true in
 
@@ -16809,12 +16809,12 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
     maybe_recompile |> PlTermHashtbl.iter (fun what () ->
         match what with
         | `Compound2(":",(#is_atom as m),`Compound2("/",(#is_atom as f),`Int a)) ->
-           let m = get_option ~me:"do_compile (2)" (Modules.find (functor_of_atom m)) in
+           let m = get_option ~me:"load_source (2)" (Modules.find (functor_of_atom m)) in
            let (f,a) = (functor_of_atom f, Z.to_int a) in
            (match ModulePreds.find_opt m.preds (f,a) with
             | None -> ()      (* abolished by a directive of this file *)
             | Some(fr_nondet,_,_,General(props,i)) ->
-               preds := (f,a,fr_nondet,props,get_option ~me:"do_compile (3)" i.pi_interpreted) :: !preds
+               preds := (f,a,fr_nondet,props,get_option ~me:"load_source (3)" i.pi_interpreted) :: !preds
             | _ -> failwith "maybe_recompile: idk")
         | _ -> failwith "maybe_recompile: idk2");
 
@@ -17049,7 +17049,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
         if List.mem nm ~set:!all_module_names_with_attributes
         then Printf.printf "! multiple attribute declarations in module %s\n" nm
         else begin all_module_names_with_attributes := nm :: !all_module_names_with_attributes;
-                   let modu = get_option ~me:"do_compile (4)" (Modules.find nm) in
+                   let modu = get_option ~me:"load_source (4)" (Modules.find nm) in
                    (* Register the module IMMEDIATELY, so verify_attributes/3 is
                       dispatched even for unifications in this file's own later
                       directives. The hook is resolved LAZILY on the first verify
@@ -17191,7 +17191,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
             let before = match Modules.find module_name_string with
               | None   -> []
               | Some m -> PredIndHashtbl.fold (fun f_a _ l -> f_a :: l) m.preds.r_w [] in
-            let m = if reload then get_option ~me:"do_compile (7)" (Modules.find module_name_string)
+            let m = if reload then get_option ~me:"load_source (7)" (Modules.find module_name_string)
                     else Modules.add_library ~source:(File(file_name,0.0)) module_name_string in
             own_module := Some (m, before, mf);
             reloading := reload;
@@ -17207,7 +17207,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 	                 Printf.printf "! error importing %s/%d\n" f a));
 
             plFlag__typein_module := module_name_string;
-            ctx :=  { !ctx with fresh = 0; source_module = get_option ~me:"do_compile (6)" (Modules.find !plFlag__typein_module) };
+            ctx :=  { !ctx with fresh = 0; source_module = get_option ~me:"load_source (6)" (Modules.find !plFlag__typein_module) };
 
             if not (List.mem module_name_string ~set:!already_loaded_modules_and_files) then
               already_loaded_modules_and_files := module_name_string :: !already_loaded_modules_and_files;
@@ -17408,7 +17408,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
     ~finally:(fun () ->
       plFlag__typein_module := old_typein_module;
       if file_name <> "user" && not is_reload then
-        do_compile__loaded_files := canonical :: !do_compile__loaded_files)
+        loaded_sources := canonical :: !loaded_sources)
     (fun () -> try safe_loop ()
                with e when is_stop e && not !complete -> without_interrupts interrupted; raise e);
   own_module_loaded ();                       (* if an error kept it from the end of the file *)
@@ -17422,7 +17422,7 @@ NondetPred_1(do_compile,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
 end;; (*** MODULE PROLOG ENDS*)
 
 
-plRef__compile_1 := Lib__prolog.plNx__do_compile_1;;
+plRef__load_source_1 := Lib__prolog.plNx__load_source_1;;
 
 (************************************************************************************************)
 let global_query_counter = ref 1;;
@@ -17951,7 +17951,7 @@ let main () =
         (f Unix.(isatty stdout)));
 
   (* bootstrap: compile the Prolog-level builtins embedded
-     at build time (bagof/setof, ...). do_compile reads
+     at build time (bagof/setof, ...). load_source reads
      from a channel, so each unit is materialized to a
      short-lived temp file, consulted, then removed.
      The units import library(lists)/library(samsort); that internal
@@ -17966,7 +17966,7 @@ let main () =
          let oc  = open_out tmp in output_string oc src; close_out oc;
          let cp  = make_alt000 () in
          let ctx = { source_module = pl_module__user; cut_parent = cp; depth = 0; fresh = 0 } in
-         !plRef__compile_1 (plAtom tmp) ctx (fun _ -> ()) cp
+         !plRef__load_source_1 (plAtom tmp) ctx (fun _ -> ()) cp
        with | e when is_stop e -> (try Sys.remove tmp with _ -> ());   (* Ctrl-C while starting *)
                                   exit 130
             | e -> Printf.eprintf "! bootstrap unit %s failed: %s\n" unit_name
