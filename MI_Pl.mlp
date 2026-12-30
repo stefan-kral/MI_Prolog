@@ -8610,40 +8610,48 @@ end = struct
 
   let op1_fn ~me f : me:plTerm -> is_number -> is_number =
     match f with
-    | "+"                     -> (fun ~me x -> X_X(Fun.id,Fun.id))
-    | "-"                     -> (fun ~me x -> X_X(z_neg,Float.neg))
-    | "\\"                    -> (fun ~me x -> plArithFun_1_i_to_i ~me z_lognot   x)
-    | "abs"                   -> (fun ~me x -> X_X(Z.abs,Float.abs))
-    | "acos"                  -> (fun ~me x -> FI_F(acos))
-    | "acosh"                 -> (fun ~me x -> FI_F(Float.acosh))
-    | "asin"                  -> (fun ~me x -> FI_F(asin))
-    | "asinh"                 -> (fun ~me x -> FI_F(Float.asinh))
-    | "atan"                  -> (fun ~me x -> FI_F(atan))
-    | "atanh"                 -> (fun ~me x -> FI_F((fun x -> if Float.abs x < 1.0 then Float.atanh x else nan)))   (* 1, -1: undefined *)
-    | "ceiling"               -> (fun ~me x -> F_I(ceil))
-    | "cos"                   -> (fun ~me x -> FI_F(cos))
-    | "cosh"                  -> (fun ~me x -> FI_F(cosh))
-    | "exp"                   -> (fun ~me x -> FI_F(exp))
-    | "float"                 -> (fun ~me x -> FI_F(Fun.id))
-    | "float_fractional_part" -> (fun ~me x -> F_F(fun x -> fst (modf x)))
-    | "float_integer_part"    -> (fun ~me x -> F_F(fun x -> snd (modf x)))
-    | "floor"                 -> (fun ~me x -> F_I(floor))
-    | "log"                   -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
-    | "log10"                 -> (fun ~me x -> plNUM_of_f ~me (num_log10 x))
-    | "log2"                  -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
-    | "lsb"                   -> (fun ~me x -> plArithFun_integer ~me (z_lsb      x (get_Z ~me x)))
-    | "msb"                   -> (fun ~me x -> plArithFun_integer ~me (z_msb      x (get_Z ~me x)))
-    | "popcount"              -> (fun ~me x -> plArithFun_integer ~me (z_popcount x (get_Z ~me x)))
-    | "round"                 -> (fun ~me x -> F_I(Float.round))
-    | "sign"                  -> (fun ~me x -> X_X(z_sign,f_sign))
-    | "sin"                   -> (fun ~me x -> FI_F(sin))
-    | "sinh"                  -> (fun ~me x -> FI_F(sinh))
-    | "sqrt"                  -> (fun ~me x -> FI_F(sqrt))
-    | "tan"                   -> (fun ~me x -> FI_F(tan))
-    | "tanh"                  -> (fun ~me x -> FI_F(tanh))
-    | "truncate"              -> (fun ~me x -> F_I(Float.trunc))
-    | f                       -> eval_error ~me f 1;;
-
+    | "\\"  -> (fun ~me x ->
+      plArithFun_1_i_to_i ~me z_lognot x)
+    | "lsb" -> (fun ~me x ->
+      plArithFun_integer ~me (z_lsb x (get_Z ~me x)))
+    | "msb" -> (fun ~me x ->
+      plArithFun_integer ~me (z_msb x (get_Z ~me x)))
+    | "popcount" -> (fun ~me x ->
+      plArithFun_integer ~me (z_popcount x (get_Z ~me x)))
+    | "float_fractional_part" -> (fun ~me x ->
+      F_F(fun x -> fst (modf x)))
+    | "float_integer_part" -> (fun ~me x ->
+      F_F(fun x -> snd (modf x)))
+    | "+"        -> (fun ~me x -> X_X(Fun.id,Fun.id))
+    | "-"        -> (fun ~me x -> X_X(z_neg,Float.neg))
+    | "abs"      -> (fun ~me x -> X_X(Z.abs,Float.abs))
+    | "acos"     -> (fun ~me x -> FI_F(acos))
+    | "acosh"    -> (fun ~me x -> FI_F(Float.acosh))
+    | "asin"     -> (fun ~me x -> FI_F(asin))
+    | "asinh"    -> (fun ~me x -> FI_F(Float.asinh))
+    | "atan"     -> (fun ~me x -> FI_F(atan))
+    | "atanh"    -> (fun ~me x -> FI_F((fun x ->
+                                      if   Float.abs x < 1.0
+                                      then Float.atanh x
+                                      else nan)))  (* 1,-1: undefined *)
+    | "ceiling"  -> (fun ~me x -> F_I(ceil))
+    | "cos"      -> (fun ~me x -> FI_F(cos))
+    | "cosh"     -> (fun ~me x -> FI_F(cosh))
+    | "exp"      -> (fun ~me x -> FI_F(exp))
+    | "float"    -> (fun ~me x -> FI_F(Fun.id))
+    | "floor"    -> (fun ~me x -> F_I(floor))
+    | "log"      -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
+    | "log10"    -> (fun ~me x -> plNUM_of_f ~me (num_log10 x))
+    | "log2"     -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
+    | "round"    -> (fun ~me x -> F_I(Float.round))
+    | "sign"     -> (fun ~me x -> X_X(z_sign,f_sign))
+    | "sin"      -> (fun ~me x -> FI_F(sin))
+    | "sinh"     -> (fun ~me x -> FI_F(sinh))
+    | "sqrt"     -> (fun ~me x -> FI_F(sqrt))
+    | "tan"      -> (fun ~me x -> FI_F(tan))
+    | "tanh"     -> (fun ~me x -> FI_F(tanh))
+    | "truncate" -> (fun ~me x -> F_I(Float.trunc))
+    | f          -> eval_error ~me f 1;;
 
   (* helpers for /, **, atan2, max, min (ISO 9.1.7, 9.3, Cor.2) *)
   let num_is_zero : is_number -> bool = function
@@ -8666,39 +8674,40 @@ end = struct
 
   let op2_fn ~me f : me:plTerm -> is_number -> is_number -> is_number =
     match f with
-    | "*"        -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y)
-    | "**"       -> (fun ~me x y ->
-                       if num_is_zero x && num_is_neg y
-                       then plThrow__error__evaluation_error__undefined ~me
-                       else F(Float.pow))
-    | "+"        -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
-    | "-"        -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
-    | "/"        -> (fun ~me x y ->
-                       if num_is_zero y
-                       then (if num_is_zero x then plThrow__error__evaluation_error__undefined ~me
-                             else plThrow__error__evaluation_error__zero_divisor ~me)
-                       else F(Float.div))
-    | "//"       -> (fun ~me x y -> D(z_tdiv,z_div))
-    | "/\\"      -> (fun ~me x y -> I(z_logand))
-    | "<<"       -> (fun ~me x y -> I(z_shl))
-    | ">>"       -> (fun ~me x y -> I(z_shr))
-    | "\\/"      -> (fun ~me x y -> I(z_logor))
-    | "^"        -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
     | "atan2"    -> (fun ~me x y ->
-                       if num_is_zero x && num_is_zero y
-                       then plThrow__error__evaluation_error__undefined ~me
-                       else F(Float.atan2))
+      if num_is_zero x && num_is_zero y
+      then plThrow__error__evaluation_error__undefined ~me
+      else F(Float.atan2))
     | "copysign" -> (fun ~me x y -> F(Float.copy_sign))
-    | "div"      -> (fun ~me x y -> D(z_floordiv,z_fdiv))
-    | "gcd"      -> (fun ~me x y -> I(z_gcd))
-    | "lcm"      -> (fun ~me x y -> I(z_lcm))
-    | "log"      -> (fun ~me x y -> num_logarithm ~me x y)
-    | "max"      -> (fun ~me x y -> num_max_min ~me ~max:true x y)
-    | "min"      -> (fun ~me x y -> num_max_min ~me ~max:false x y)
-    | "mod"      -> (fun ~me x y -> D(z_floormod,z_mod))
-    | "rem"      -> (fun ~me x y -> D(z_trem,z_rem))
-    | "xor"      -> (fun ~me x y -> I(z_logxor))
-    | f          -> eval_error ~me f 2;;
+    | "*"   -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y)
+    | "**"  -> (fun ~me x y ->
+                  if num_is_zero x && num_is_neg y
+                  then plThrow__error__evaluation_error__undefined ~me
+                  else F(Float.pow))
+    | "+"   -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
+    | "-"   -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
+    | "/"   -> (fun ~me x y ->
+      if num_is_zero y
+      then (if   num_is_zero x
+            then plThrow__error__evaluation_error__undefined ~me
+            else plThrow__error__evaluation_error__zero_divisor ~me)
+      else F(Float.div))
+    | "//"  -> (fun ~me x y -> D(z_tdiv,z_div))
+    | "/\\" -> (fun ~me x y -> I(z_logand))
+    | "<<"  -> (fun ~me x y -> I(z_shl))
+    | ">>"  -> (fun ~me x y -> I(z_shr))
+    | "\\/" -> (fun ~me x y -> I(z_logor))
+    | "^"   -> (fun ~me x y -> plArithFun_2_Int_Power ~me x y)
+    | "div" -> (fun ~me x y -> D(z_floordiv,z_fdiv))
+    | "gcd" -> (fun ~me x y -> I(z_gcd))
+    | "lcm" -> (fun ~me x y -> I(z_lcm))
+    | "log" -> (fun ~me x y -> num_logarithm ~me x y)
+    | "max" -> (fun ~me x y -> num_max_min ~me ~max:true x y)
+    | "min" -> (fun ~me x y -> num_max_min ~me ~max:false x y)
+    | "mod" -> (fun ~me x y -> D(z_floormod,z_mod))
+    | "rem" -> (fun ~me x y -> D(z_trem,z_rem))
+    | "xor" -> (fun ~me x y -> I(z_logxor))
+    | f     -> eval_error ~me f 2;;
 
   (* The evaluable functors: names, types of the arguments, type of the value.
      For evaluable_property/2 -- and op1/op2, for the JIT: a name of op1_fn or
@@ -8706,32 +8715,46 @@ end = struct
      too many still raises the right error.  A new function or constant
      (EVAL_Other_cases) belongs here, too. *)
   let evaluable_functors : (string list * string list * string) list = [
-      (["pi"; "e"; "epsilon"],                            [],                     "float");
-      (["+"; "-"; "abs"; "sign"],                         ["number"],             "number");
-      (["float"; "acos"; "acosh"; "asin"; "asinh"; "atan"; "atanh"; "cos"; "cosh"; "exp";
-        "log"; "log2"; "log10"; "sin"; "sinh"; "sqrt"; "tan"; "tanh"],
-                                                          ["number"],             "float");
-      (["float_fractional_part"; "float_integer_part"],   ["float"],              "float");
-      (["ceiling"; "floor"; "round"; "truncate"],         ["float"],              "integer");
-      (["\\"; "lsb"; "msb"; "popcount"],                  ["integer"],            "integer");
-      (["+"; "-"; "*"; "^"; "max"; "min"],                ["number"; "number"],   "number");
-      (["/"; "**"; "atan2"; "copysign"; "log"],           ["number"; "number"],   "float");
-      (["//"; "div"; "mod"; "rem"; "gcd"; "lcm"; "<<"; ">>"; "/\\"; "\\/"; "xor"],
-                                                          ["integer"; "integer"], "integer") ]
+      (["pi";"e";"epsilon"],     [],                    "float");
+      (["+";"-";"abs";"sign"],   ["number"],            "number");
+      (["float";"acos";"acosh";
+        "asin";"asinh";"atan";
+        "atanh";"cos";"cosh";
+        "exp";"log";"log2";
+        "log10";"sin";"sinh";
+        "sqrt";"tan"; "tanh"],   ["number"],            "float");
+      (["float_fractional_part";
+        "float_integer_part"],   ["float"],             "float");
+      (["ceiling";"floor";
+        "round";"truncate"],     ["float"],             "integer");
+      (["\\";"lsb";"msb";
+        "popcount"],             ["integer"],           "integer");
+      (["+";"-";"*";"^";
+        "max";"min"],            ["number";"number"],   "number");
+      (["/";"**";"atan2";
+        "copysign";"log"],       ["number";"number"],   "float");
+      (["//";"div";"mod";"rem";
+        "gcd";"lcm";"<<";">>";
+        "/\\";"\\/";"xor"],      ["integer";"integer"], "integer") ];;
 
   (* the types of f with a arguments *)
   let evaluable_type f a =
     List.find_map evaluable_functors ~f:(fun (names,args,value) ->
-        if List.length args = a && List.mem f ~set:names then Some (args,value) else None)
+        if   List.length args = a && List.mem f ~set:names
+        then Some(args,value)
+        else None);;
 
   let evaluable_names a =
-    List.concat_map evaluable_functors ~f:(fun (names,args,_) -> if List.length args = a then names else [])
-  let op1_names = evaluable_names 1
-  let op2_names = evaluable_names 2
-  let op1 f =
-    if List.mem f ~set:op1_names then Some (op1_fn ~me:plNIL f) else None;;
-  let op2 f =
-    if List.mem f ~set:op2_names then Some (op2_fn ~me:plNIL f) else None;;
+    List.concat_map evaluable_functors ~f:(fun (names,args,_) ->
+        if List.length args = a then names else []);;
+  let op1_names = evaluable_names 1;;
+  let op2_names = evaluable_names 2;;
+  let op1 f = if   List.mem f ~set:op1_names
+              then Some (op1_fn ~me:plNIL f)
+              else None;;
+  let op2 f = if   List.mem f ~set:op2_names
+              then Some (op2_fn ~me:plNIL f)
+              else None;;
 
   (* first the function, then the arguments: X is foo(bar) is the error
      type_error(evaluable, foo/1), not bar/0 *)
@@ -8823,8 +8846,8 @@ end = struct
     try  loop t
     with Exit -> eval_expr_DAG ~me t;;
 
-  (* a leaf of a compiled expression: a number, else evaluate (a variable
-     bound to an expression at run time, pi, an error) *)
+  (* a leaf of a compiled expression: a number, else evaluate
+     (a variable bound to an expression at run time, pi, an error) *)
   let num ~me (t:plTerm) : is_number =
     match pl_deref t with
     | #is_number as n -> n
@@ -16617,7 +16640,7 @@ let reprepare_callers ~me f a =
                   if props.pp_bits land pl_pp__static <> 0 then finish_static ~me g b fr_nondet pd)
       | _ -> ()))
 
-NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* shoule be DET *)
+NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
   let file_name = pl_get_atom ~me file_name in
 
   (* a RELOAD if this file has been loaded before (see loaded_sources) *)
