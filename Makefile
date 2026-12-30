@@ -77,6 +77,11 @@ test:	MI_Pl.opt
 test-px:	MI_Pl.opt
 	@sh testing/px/run.sh
 
+# Logtalk's conformance tests (testing/lgt): no regression against
+# testing/lgt/baseline.txt
+test-lgt:	MI_Pl.opt
+	@sh testing/lgt/run.sh
+
 # differential JIT test: every test file re-run without and with jit_all
 test-jit:	MI_Pl.opt
 	@sh testing/jit_diff.sh
