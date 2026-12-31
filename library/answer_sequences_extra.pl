@@ -1,5 +1,11 @@
 % -*- prolog -*-
 
+:- meta_predicate countall2(0,?).
+countall2(G_0, N):-
+   call_nth((G_0;Done=yes), N1),
+   nonvar(Done),
+   N is N1 - 1.
+
 :- meta_predicate forall(:,:).
 forall(Cond,Action) :- \+ ( Cond, \+ Action).
 
