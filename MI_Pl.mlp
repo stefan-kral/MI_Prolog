@@ -7967,24 +7967,15 @@ let aux__get_list_length ~me list =
   | (_,#is_var)           -> plThrow__error__instantiation_error ~me
   | (n,#is_Nil)           -> n;;
 
-let aux__repeat_1 ~me ~n cc alt = (* this is way better on Intel, but not on Apple M1... why?! *)
+let aux__repeat_1 ~me ~n cc alt =
   if   n = 0
   then alt |> plFail
-  else let (alt,n) = if   n < 5
-                     then (alt, n - 1)
-                     else let i = ref (n / 5 - 1) in
-                          let step alt1 = if   get_int_and_decr i > 0
-                                          then alt1 |> cc
-                                          else alt  |> cc in
-                          let altN0 = alt   |> plPushAlt             cc in
-                          let altN  = altN0 |> plPushAlt4 step cc cc cc in
-                          let ()    = altN0.alt <- altN in
-                          (altN, n mod 5) in
-       cc (n |> function 1 -> alt |> plPushAlt  cc
-                       | 2 -> alt |> plPushAlt2 cc cc
-                       | 3 -> alt |> plPushAlt3 cc cc cc
-                       | 4 -> alt |> plPushAlt4 cc cc cc cc
-                       | _ -> alt);;
+  else let n = ref n in
+       let rec loop alt =
+         if   decr_and_get_int n == 0
+         then cc alt
+         else cc (plPushAlt loop alt) in
+       alt |> loop;;
 
 let aux__i_between ~me ~lb ~ub (v:is_PlainVar) cc alt =
   pl_entrail_and_overwrite_PlainVar_with_int alt.eng v lb;
