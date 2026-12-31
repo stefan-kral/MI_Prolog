@@ -17930,7 +17930,11 @@ let mi_signal_handler__sigvtalrm _ =
 
    Where it waits is known by the position of stdout: if that is another one now,
    the program has written something.  This is shown first; and amid a line there
-   is no animation. *)
+   is no animation.
+
+   The cursor waits in the line below: rlwrap keeps the last line as long as it
+   has no newline, and writes all of it again each time something is added.  With
+   the animation in that line it wrote all steps so far, for each step. *)
 let animation_erased_at = ref (-1)
 let stdout_is_terminal  = lazy (Unix.(try isatty stdout with Unix_error _ -> false))
 
@@ -17960,14 +17964,17 @@ let mi_signal_handler__sigprof _ = if Lazy.force stdout_is_terminal then
   if !i_diff > 0 then out (sprintf "%ds" !i_diff);
 
   let ansi = TST_MI_FLAG(w_ANSI_escs) in
-  out (if ansi then "\027[K" else "       ");                (* 1d0h59m59s -> 1d1h *)
+  out (if ansi then "\027[K\n" else "       ");              (* 1d0h59m59s -> 1d1h *)
 
-  if pos_out stdout <> !animation_erased_at then out_flush stdout;
+  let first = pos_out stdout <> !animation_erased_at in
+  if first then out_flush stdout;
   if out_col stdout = 0 then begin
-    (try ignore (Unix.single_write_substring Unix.stdout ~buf:!out_str ~pos:0 ~len:(String.length !out_str))
+    let str = if ansi && not first then "\027[A" ^ !out_str else !out_str in
+    (try ignore (Unix.single_write_substring Unix.stdout ~buf:str ~pos:0 ~len:(String.length str))
      with Unix.Unix_error _ -> ());
-    if pos_out stdout <> !animation_erased_at then begin
-      print_string (if ansi then "\027[2K\r" else "\r                    \r");
+    if first then begin
+      (* (to the end of the screen: there may be a ^C below.  The last \r is for out_col.) *)
+      print_string (if ansi then "\027[A\r\027[J\r" else "\r                    \r");
       animation_erased_at := pos_out stdout
     end
   end;;
