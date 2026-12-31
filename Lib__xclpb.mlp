@@ -1,0 +1,490 @@
+(* The BDDs of library(clpb).
+
+   A BDD is 0, 1 or a node: a mutable, never updated, with
+
+        node(Var, Low, High, Aux)
+
+   Var is the branching variable, Low and High are the children for Var = 0
+   and Var = 1, Aux is a free variable for library(clpb) to store things.  A
+   variable has an attribute clpb:clpb(index_root(Index,_)); indices grow
+   from the root to the leaves.
+
+   Each node exists once: a new one is made only if there is none with the
+   same variable and children (make_node).  They are looked up in a weak hash
+   set, one for each engine, from which the garbage collector takes the nodes
+   that are used nowhere else.  Backtracking need not undo anything there: a
+   node is as good after it as before, or is not found any more, as its
+   variable is not the same.
+
+   A BDD that has been copied (copy_term/2, findall/3, an exception) is not in
+   the table; `normal' builds it again from nodes that are. *)
+module Lib__xclpb : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__xclpb.preds.mlh"
+
+  DEFINE_MODULE_NAMEx(xclpb);;
+
+  type node = plTerm plMutable
+
+  let clpb_index = memo (fun () -> match Stdlib.Hashtbl.find_opt all_attribute_indices ("clpb","clpb",1) with
+                                   | Some i -> i | None -> -1);;
+  let clpb_atom_index = memo (fun () -> match Stdlib.Hashtbl.find_opt all_attribute_indices ("clpb","clpb_atom",1) with
+                                        | Some i -> i | None -> -1);;
+
+  let no_node (_:plTerm) = failwith "library(xclpb): not a BDD";;
+
+  let args_of_node (m:node) : plTerm array = match m.m_dat with
+    | `CompoundN("node",([|_;_;_;_|] as a)) -> a
+    | x                                     -> no_node x;;
+
+  (* the index of variable a; an error if it has none *)
+  let index_of (a:plAttVar) : int =
+    let ix = clpb_index () in
+    let rec find = function
+      | (i,v) :: r -> if i <> ix then find r
+                      else (match pl_deref v with
+                            | `Compound2("index_root",i,_) -> (match pl_deref i with
+                                                               | `Int z -> Z.to_int z
+                                                               | x      -> no_node x)
+                            | x -> no_node x)
+      | []         -> no_node plNIL in
+    find a.a_atts;;
+
+  (*  the table  ___________________________________________________  *)
+  let [@inline] same (x:plTerm) (y:plTerm) = match x, y with           (* 0, 1 or a node *)
+    | `Mut m, `Mut n -> m == n
+    | `Int a, `Int b -> Z.equal a b
+    | _              -> false;;
+
+  let id_of : plTerm -> int = function
+    | `Mut m -> m.m_id + 2
+    | `Int z -> Z.to_int z
+    | x      -> no_node x;;
+
+  let mix a b = let h = (a * 0x9E3779B97F4A7C1) lxor b in h lxor (h lsr 29);;
+
+  module Nodes = Stdlib.Weak.Make(struct
+    type t = node
+    let hash m = let a = args_of_node m in
+                 let v = match pl_deref a.(0) with `AV v -> v.a_born | _ -> 0 in
+                 mix (mix (mix v (id_of (pl_deref a.(1)))) (id_of (pl_deref a.(2)))) 0x2F0B4C47 land max_int
+    let equal m n = let a = args_of_node m and b = args_of_node n in
+                    (match pl_deref a.(0), pl_deref b.(0) with
+                     | `AV v, `AV w -> v == w
+                     | _            -> false)
+                    && same (pl_deref a.(1)) (pl_deref b.(1))
+                    && same (pl_deref a.(2)) (pl_deref b.(2))
+  end)
+
+  type engine_ext += Bdd_nodes of Nodes.t
+
+  let nodes_of (eng:pl_engine) : Nodes.t = match eng.e_ext with
+    | Bdd_nodes t -> t
+    | _           -> let t = Nodes.create 1000 in eng.e_ext <- Bdd_nodes t; t;;
+
+  let new_id (eng:pl_engine) = let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i;;
+
+  (* v: a variable, low and high: 0, 1 or nodes of the table, all dereferenced *)
+  let make_node eng tbl (v:plTerm) (low:plTerm) (high:plTerm) : plTerm =
+    if   same low high then low
+    else let m = { m_id = new_id eng; m_time = eng.e_only_trail_lt;
+                   m_dat = `CompoundN("node",[|v;low;high;plFreshVar eng|]) } in
+         `Mut (Nodes.merge tbl m);;
+
+  (*  memoization: a pair of ids >= 0 -> a value, open addressing  __  *)
+  type 'a memo = { mutable n    : int;
+                   mutable keys : int array;          (* 2*i, 2*i+1: the pair; -1: free *)
+                   mutable vals : 'a array;
+                   none         : 'a };;
+
+  let memo_create none = { n = 0; keys = Array.make 32 (-1); vals = Array.make 16 none; none };;
+
+  let memo_slot keys a b =
+    let mask = Array.length keys / 2 - 1 in
+    let rec go i = let k = Array.unsafe_get keys (2*i) in
+                   if k = -1 || (k = a && Array.unsafe_get keys (2*i+1) = b) then i
+                   else go ((i + 1) land mask) in
+    go (mix (mix a b) 0x51ED27 land mask);;
+
+  let memo_find t a b = Array.unsafe_get t.vals (memo_slot t.keys a b);;     (* t.none if there is none *)
+
+  let rec memo_add t a b x =
+    let size = Array.length t.vals in
+    if 3 * t.n >= 2 * size then begin
+      let keys = t.keys and vals = t.vals in
+      t.keys <- Array.make (4 * size) (-1);
+      t.vals <- Array.make (2 * size) t.none;
+      t.n    <- 0;
+      for i = 0 to size - 1 do
+        if keys.(2*i) >= 0 then memo_add t keys.(2*i) keys.(2*i+1) vals.(i)
+      done
+    end;
+    let i = memo_slot t.keys a b in
+    if t.keys.(2*i) < 0 then t.n <- t.n + 1;
+    t.keys.(2*i) <- a; t.keys.(2*i+1) <- b; t.vals.(i) <- x;;
+
+  (*  normal form of an argument  __________________________________  *)
+  let no_truth_value ~me x = plThrow__error__domain_error ~me (`Atom "clpb_expr") x;;
+
+  (* a node whose variable is bound already is the same as one child *)
+  let rec skip_bound ~me (x:plTerm) : plTerm = match pl_deref x with
+    | `Mut m as x -> let a = args_of_node m in
+                     (match pl_deref a.(0) with
+                      | `AV _  -> x
+                      | `Int z when Z.equal z Z.zero -> skip_bound ~me a.(1)
+                      | `Int z when Z.equal z Z.one  -> skip_bound ~me a.(2)
+                      | v      -> no_truth_value ~me v)
+    | `Int z as x when Z.equal z Z.zero || Z.equal z Z.one -> x
+    | #is_var     -> plThrow__error__instantiation_error ~me
+    | x           -> no_node x;;
+
+  let normal ~me eng tbl x : plTerm =
+    let registered m = match Nodes.find_opt tbl m with Some n -> n == m | None -> false in
+    let seen = memo_create plTerm_NULL in
+    let rec go x = break_point ();
+                   match skip_bound ~me x with
+                   | `Mut m when not (registered m) ->
+                      let y = memo_find seen m.m_id 0 in
+                      if y != plTerm_NULL then y
+                      else begin
+                        let a = args_of_node m in
+                        let low = go a.(1) in
+                        let high = go a.(2) in
+                        let y = make_node eng tbl (pl_deref a.(0)) low high in
+                        memo_add seen m.m_id 0 y; y
+                      end
+                   | x -> x in
+    go x;;
+
+  (*  operations  __________________________________________________  *)
+  type op = And | Or | Xor
+
+  let get_op ~me x = match pl_deref x with
+    | `Atom "*" -> And
+    | `Atom "+" -> Or
+    | `Atom "#" -> Xor
+    | #is_var   -> plThrow__error__instantiation_error ~me
+    | x         -> plThrow__error__domain_error ~me (`Atom "clpb_operator") x;;
+
+  let zero = plIntTerm__0 and one = plIntTerm__1;;
+  let [@inline] is_bit (x:plTerm) b = match x with `Int z -> Z.equal z b | _ -> false;;
+
+  (* the variable of node m, as a term and its record.  (Never make a new `AV v
+     from v: a variable is known by the address of this block.) *)
+  let variable_of (m:node) : plTerm = pl_deref (args_of_node m).(0);;
+  let record_of (v:plTerm) = match v with `AV a -> a | x -> no_node x;;
+
+  (* The nodes na and nb are of the table.  Below a variable that is bound
+     already there can be nodes only while verify_attributes/3 has not yet
+     reached it: skip_bound. *)
+  let apply ~me eng tbl op =
+    let memo = memo_create plTerm_NULL in
+    let rec go (na:plTerm) (nb:plTerm) : plTerm =
+      match op, na, nb with
+      | And, x, y when is_bit x Z.zero || is_bit y Z.zero -> zero
+      | And, x, y when is_bit x Z.one                     -> y
+      | And, x, y when is_bit y Z.one                     -> x
+      | Or , x, y when is_bit x Z.one || is_bit y Z.one   -> one
+      | (Or | Xor), x, y when is_bit x Z.zero             -> y
+      | (Or | Xor), x, y when is_bit y Z.zero             -> x
+      | (And | Or), x, y when same x y                    -> x
+      | Xor, x, y when same x y                           -> zero
+      | _ ->
+         break_point ();
+         let ia = id_of na and ib = id_of nb in
+         let (ia,ib) = if ia <= ib then (ia,ib) else (ib,ia) in          (* all of them are commutative *)
+         let r = memo_find memo ia ib in
+         if r != plTerm_NULL then r
+         else begin
+           let r = match na, nb with
+             | `Mut a, `Mut b -> let va = variable_of a and vb = variable_of b in
+                                 let ra = record_of va and rb = record_of vb in
+                                 if ra == rb then both va a b
+                                 else if index_of ra < index_of rb then left va a nb
+                                 else left vb b na
+             | `Mut a, _      -> left (variable_of a) a nb
+             | _     , `Mut b -> left (variable_of b) b na
+             | _              -> no_node na in
+           memo_add memo ia ib r; r
+         end
+    and child m i = skip_bound ~me (args_of_node m).(i)
+    and both v a b = let low  = go (child a 1) (child b 1) in
+                     let high = go (child a 2) (child b 2) in
+                     make_node eng tbl v low high
+    and left v a y = let low  = go (child a 1) y in
+                     let high = go (child a 2) y in
+                     make_node eng tbl v low high in
+    go;;
+
+  (* x with the nodes of the variable with index vi replaced: f low high *)
+  let replace ~me eng tbl vi f x =
+    let memo = memo_create plTerm_NULL in
+    let rec go x = match skip_bound ~me x with
+      | `Mut m as x ->
+         break_point ();
+         let v = variable_of m in
+         let i = index_of (record_of v) in
+         if i > vi then x
+         else begin
+           let r = memo_find memo m.m_id 0 in
+           if r != plTerm_NULL then r
+           else begin
+             let a = args_of_node m in
+             let r = if   i = vi
+                     then f (skip_bound ~me a.(1)) (skip_bound ~me a.(2))
+                     else let low = go a.(1) in
+                          let high = go a.(2) in
+                          make_node eng tbl v low high in
+             memo_add memo m.m_id 0 r; r
+           end
+         end
+      | x -> x in
+    go x;;
+
+  (* bdd_make_node(+Var, +Low, +High, -Node) *)
+  SemidetPred_4(bdd_make_node,v,low,high,node)
+    let eng = alt.eng in
+    let tbl = nodes_of eng in
+    match pl_deref v with
+    | `AV a as v -> ignore (index_of a);
+                    let low  = normal ~me eng tbl low in
+                    let high = normal ~me eng tbl high in
+                    pl_unify node (make_node eng tbl v low high) ctx alt
+    | `V _       -> plThrow__error__instantiation_error ~me
+    | x          -> no_truth_value ~me x;;
+
+  (* bdd_apply(+Op, +A, +B, -Node): Op is *, + or # *)
+  SemidetPred_4(bdd_apply,op,a,b,node)
+    let eng = alt.eng in
+    let tbl = nodes_of eng in
+    let op = get_op ~me op in
+    let a = normal ~me eng tbl a in
+    let b = normal ~me eng tbl b in
+    pl_unify node (apply ~me eng tbl op a b) ctx alt;;
+
+  (* bdd_restriction(+BDD, +Index, +Value, -Node): BDD for the value 0 or 1 of
+     the variable with that index *)
+  SemidetPred_4(bdd_restriction,x,vi,value,node)
+    let eng = alt.eng in
+    let tbl = nodes_of eng in
+    let vi = pl_get_Int63 ~me vi in
+    let high = match pl_deref value with
+      | `Int z when Z.equal z Z.zero -> false
+      | `Int z when Z.equal z Z.one  -> true
+      | v                            -> no_truth_value ~me v in
+    let x = normal ~me eng tbl x in
+    pl_unify node (replace ~me eng tbl vi (fun l h -> if high then h else l) x) ctx alt;;
+
+  (* bdd_quantify(+Op, +Var, +BDD, -Node): Var is quantified away,
+     existentially (Op +) or universally (Op * ) *)
+  SemidetPred_4(bdd_quantify,op,v,x,node)
+    let eng = alt.eng in
+    let tbl = nodes_of eng in
+    let op = get_op ~me op in
+    match pl_deref v with
+    | `AV a -> let x = normal ~me eng tbl x in
+               pl_unify node (replace ~me eng tbl (index_of a) (apply ~me eng tbl op) x) ctx alt
+    | `V _  -> plThrow__error__instantiation_error ~me
+    | x     -> no_truth_value ~me x;;
+
+  (*  the nodes of a BDD, numbered from 0, the root, in preorder  __  *)
+  exception Bound;;
+
+  type graph = { g_n    : int;
+                 g_var  : plTerm array;     (* the variable, or what it is bound to *)
+                 g_low  : int array;        (* the number of the child, or: *)
+                 g_high : int array };;
+  let leaf0 = -1 and leaf1 = -2;;
+
+  let graph ~bound_ok (x:plTerm) : graph =
+    let nums = memo_create (-1) in
+    let size = ref 64 and n = ref 0 in
+    let vars = ref (Array.make !size zero)
+    and low  = ref (Array.make !size 0)
+    and high = ref (Array.make !size 0) in
+    let grow () = let more a none = Array.append a (Array.make !size none) in
+                  vars := more !vars zero; low := more !low 0; high := more !high 0;
+                  size := 2 * !size in
+    let rec go x = match pl_deref x with
+      | `Int z -> if Z.equal z Z.zero then leaf0 else leaf1
+      | `Mut m ->
+         let i = memo_find nums m.m_id 0 in
+         if i >= 0 then i
+         else begin
+           break_point ();
+           let i = !n in
+           if i = !size then grow ();
+           incr n;
+           memo_add nums m.m_id 0 i;
+           let a = args_of_node m in
+           let v = pl_deref a.(0) in
+           (match v with `AV _ -> () | _ -> if not bound_ok then raise_notrace Bound);
+           (!vars).(i) <- v;
+           let l = go a.(1) in (!low).(i)  <- l;
+           let h = go a.(2) in (!high).(i) <- h;
+           i
+         end
+      | x      -> no_node x in
+    ignore (go x);
+    { g_n = !n; g_var = !vars; g_low = !low; g_high = !high };;
+
+  (* bdd_all_variables(+BDD, -Vars): in the order of the nodes *)
+  SemidetPred_2(bdd_all_variables,x,vs)
+    let g = graph ~bound_ok:true x in
+    let seen = memo_create false in
+    let acc = ref [] in
+    for i = 0 to g.g_n - 1 do
+      match g.g_var.(i) with
+      | `AV a as v -> if not (memo_find seen a.a_born 0) then begin
+                        memo_add seen a.a_born 0 true;
+                        acc := v :: !acc
+                      end
+      | _          -> ()
+    done;
+    pl_unify vs (plList_of_list (Stdlib.List.rev !acc)) ctx alt;;
+
+  (* bdd_consequences(+BDD, -Ex, -Goals)
+
+     What follows from BDD, neither 0 nor 1: Goals = [Vars=Values|Aliases],
+     Vars being the variables that can only have these Values, and Aliases an
+     A=B for each two variables that are equal.  Ex: no, if none of the variables is
+     universally quantified (an atom), else yes(Es), Es being the others.
+     Fails if a variable of the BDD is bound.
+
+     A variable is of interest only if no branch that leads to 1 skips it.  It
+     is 1 (0) if each of its nodes has 0 as low (high) child.
+
+     Two variables B and, below it, D are equal if D's low child is 0 whereever
+     we get from a high child of B, and D's high child is 0 whereever we get
+     from a low child of B.  This needs no 1 as child of B, and 0 as one child
+     of each node of D. *)
+  let consequences (g:graph) =
+    let n = g.g_n in
+    (* ranks: the variables in the order of their indices *)
+    let seen = memo_create (-1) in
+    let vars = ref [] in
+    let slot = Array.make n 0 in
+    for i = 0 to n - 1 do
+      break_point ();
+      match g.g_var.(i) with
+      | `AV a as v -> let s = memo_find seen a.a_born 0 in
+                      let s = if s >= 0 then s
+                              else begin
+                                let s = seen.n in
+                                memo_add seen a.a_born 0 s;
+                                vars := (index_of a, s, v) :: !vars; s
+                              end in
+                      slot.(i) <- s
+      | x          -> no_node x
+    done;
+    let vars = Array.of_list !vars in
+    Stdlib.Array.sort (fun (i,_,_) (j,_,_) -> Int.compare i j) vars;
+    let k = Array.length vars in
+    let rank_of_slot = Array.make k 0 in
+    Stdlib.Array.iteri (fun r (_,s,_) -> rank_of_slot.(s) <- r) vars;
+    let rank i = rank_of_slot.(slot.(i)) in
+    let var r = let (_,_,v) = vars.(r) in v in
+    (* skipped.(r) > 0: so many edges, not to 0, lead past r *)
+    let skipped = Array.make (k + 1) 0 in
+    let edge r c = if c <> leaf0 then begin
+                     let s = if c = leaf1 then k else rank c in
+                     skipped.(r+1) <- skipped.(r+1) + 1;
+                     skipped.(s)   <- skipped.(s)   - 1
+                   end in
+    let low0  = Array.make k true and high0 = Array.make k true
+    and no1   = Array.make k true and some0 = Array.make k true
+    and first = Array.make (k + 1) 0 in
+    edge (-1) 0;
+    for i = 0 to n - 1 do
+      let r = rank i and l = g.g_low.(i) and h = g.g_high.(i) in
+      edge r l; edge r h;
+      first.(r+1) <- first.(r+1) + 1;
+      if l <> leaf0 then low0.(r)  <- false;
+      if h <> leaf0 then high0.(r) <- false;
+      if l = leaf1 || h = leaf1 then no1.(r) <- false;
+      if l <> leaf0 && h <> leaf0 then some0.(r) <- false
+    done;
+    for r = 1 to k do
+      skipped.(r) <- skipped.(r) + skipped.(r-1);
+      first.(r)   <- first.(r)   + first.(r-1)
+    done;
+    let values = ref [] in
+    for r = k - 1 downto 0 do
+      if skipped.(r) = 0 then
+        if      low0.(r)  then values := (var r, one)  :: !values
+        else if high0.(r) then values := (var r, zero) :: !values
+    done;
+    (* the nodes by rank: those of rank r are first.(r) .. first.(r+1)-1 *)
+    let by_rank = Array.make n 0 in
+    let next = Array.sub first ~pos:0 ~len:k in
+    for i = 0 to n - 1 do
+      let r = rank i in by_rank.(next.(r)) <- i; next.(r) <- next.(r) + 1
+    done;
+    let last_d = ref (-1) in
+    for r = 0 to k - 1 do if skipped.(r) = 0 && some0.(r) then last_d := r done;
+    (* Candidates b, 62 at a time, one bit for each.  from_low.(i): those with
+       a low child from which node i is reached; from_high.(i) alike. *)
+    let aliases = ref [] in
+    let from_low = Array.make n 0 and from_high = Array.make n 0 in
+    let sweep first_b last_b =
+      Array.fill from_low  ~pos:0 ~len:n 0;
+      Array.fill from_high ~pos:0 ~len:n 0;
+      let active = ref 0 and batch = ref [] and size = ref 0 in           (* batch: (b, its bit) *)
+      for r = first_b to !last_d do
+        let is_b = r <= last_b && skipped.(r) = 0 && no1.(r) in
+        let bit  = if is_b then 1 lsl !size else 0 in
+        let equal = ref !active in
+        for j = first.(r) to first.(r+1) - 1 do
+          break_point ();
+          let i = by_rank.(j) in
+          let fl = from_low.(i) and fh = from_high.(i) in
+          let l = g.g_low.(i) and h = g.g_high.(i) in
+          if l <> leaf0 then equal := !equal land lnot fh;
+          if h <> leaf0 then equal := !equal land lnot fl;
+          if l >= 0 then begin from_low.(l)  <- from_low.(l)  lor fl lor bit;
+                               from_high.(l) <- from_high.(l) lor fh end;
+          if h >= 0 then begin from_low.(h)  <- from_low.(h)  lor fl;
+                               from_high.(h) <- from_high.(h) lor fh lor bit end
+        done;
+        if !equal <> 0 && skipped.(r) = 0 && some0.(r) then
+          Stdlib.List.iter (fun (b,bit) -> if !equal land bit <> 0 then aliases := (b,r) :: !aliases) !batch;
+        if is_b then begin active := !active lor bit; batch := (r,bit) :: !batch; incr size end
+      done in
+    let first_b = ref 0 and count = ref 0 in
+    for b = 0 to !last_d - 1 do
+      if skipped.(b) = 0 && no1.(b) then begin
+        if !count = 0 then first_b := b;
+        incr count;
+        if !count = 62 then begin sweep !first_b b; count := 0 end
+      end
+    done;
+    if !count > 0 then sweep !first_b (!last_d - 1);
+    let aliases = Stdlib.List.sort (fun (a,b) (c,d) -> if a <> c then Int.compare a c else Int.compare b d) !aliases in
+    (vars, !values, Stdlib.List.map (fun (b,d) -> (var d, var b)) aliases);;
+
+  let atom_of (v:plTerm) : plTerm = match v with
+    | `AV a -> let ix = clpb_atom_index () in
+               let rec find = function
+                 | []         -> plTerm_NULL
+                 | (i,x) :: r -> if i = ix then pl_deref x else find r in
+               find a.a_atts
+    | _     -> plTerm_NULL;;
+
+  SemidetPred_3(bdd_consequences,x,ex,goals)
+    match graph ~bound_ok:false x with
+    | exception Bound -> false
+    | g ->
+       let (vars,vals,als) = consequences g in
+       let vars = Stdlib.List.map (fun (_,_,v) -> v) (Array.to_list vars) in
+       let var_or_atom v = let a = atom_of v in if a == plTerm_NULL then v else a in
+       let ex' = if   Stdlib.List.for_all (fun v -> atom_of v == plTerm_NULL) vars
+                 then `Atom "no"
+                 else pl_compound1 "yes" (plList_of_list (Stdlib.List.filter (fun v -> atom_of v == plTerm_NULL) vars)) in
+       let eq x y = pl_compound2 "=" x y in
+       let goals' = eq (plList_of_list (Stdlib.List.map fst vals)) (plList_of_list (Stdlib.List.map snd vals))
+                    :: Stdlib.List.map (fun (d,b) -> eq (var_or_atom d) (var_or_atom b)) als in
+       pl_unify ex ex' ctx alt && pl_unify goals (plList_of_list goals') ctx alt;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__xclpb.preds.mlh"
+end;;

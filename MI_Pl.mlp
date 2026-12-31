@@ -502,6 +502,9 @@ module PdKeyTbl = Stdlib.Hashtbl.Make(struct type t = pd_key
                                              let equal = pd_key_equal
                                              let hash = pd_key_hash end)
 
+type engine_ext = ..
+type engine_ext += No_ext
+
 type plTerm =
  [
  | is_integer
@@ -587,6 +590,8 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   (* bb_b_put/2: ((module, key), term), and as e_wq_time *)
                   mutable e_bvals             : ((string * string) * plTerm) list;
                   mutable e_bvals_time        : int;
+                  (* what a library keeps for this engine (Lib__xclpb) *)
+                  mutable e_ext               : engine_ext;
                   mutable e_attvar_prune_at   : int;
                   (* colder: call_cleanup frames, limits, I/O flag, occurs-check
                      exemptions, random numbers (library(random)) *)
@@ -1055,7 +1060,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_sync_budget = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_bvals = []; e_bvals_time = -1; e_scc_pending = []; e_depth_frame = None;
+    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_bvals = []; e_bvals_time = -1; e_ext = No_ext; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
@@ -1606,6 +1611,7 @@ let plResetGlobalState () =
   (THE_ENGINE).e_wq_time        <- -1;                     (* no trail horizon of before *)
   (THE_ENGINE).e_bvals          <- [];
   (THE_ENGINE).e_bvals_time     <- -1;
+  (THE_ENGINE).e_ext            <- No_ext;
   (THE_ENGINE).e_last_attvar    <- None;
   (THE_ENGINE).e_residue        <- false;
   (THE_ENGINE).e_attvar_first   <- max_int;
@@ -16059,6 +16065,7 @@ let aux__same_length_2 ~me xs ys cc alt =
 #include "Lib__timeout.mlp"
 #include "Lib__types.mlp"
 #include "Lib__unsafe_destabilizer.mlp"
+#include "Lib__xclpb.mlp"
 #include "Lib__xclpz.mlp"
 
 #define X(__nm__)                                                      \
@@ -16072,7 +16079,7 @@ let aux__same_length_2 ~me xs ys cc alt =
   X(blackboard) X(compat) X(engines) X(file_systems) X(floats)
   X(gc) X(gensym) X(ints) X(lambda) X(lists) X(mutable) X(ordsets)
   X(pairs) X(random) X(samsort) X(si) X(system) X(termio) X(terms)
-  X(time) X(timeout) X(types) X(xclpz) X(unsafe_destabilizer)
+  X(time) X(timeout) X(types) X(xclpb) X(xclpz) X(unsafe_destabilizer)
 #undef X
 
 (***)

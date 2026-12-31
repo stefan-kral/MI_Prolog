@@ -29,9 +29,10 @@
 
 /* MI-Prolog: from Scryer Prolog (src/lib/clpb.pl, b7066b4).  Changed: the
    imports and compatibility predicates below, attribute_goal/2, the global
-   variables at the end (bb_b_put/2 of library(blackboard)), nodes and memo
-   tables in mutables, and four corrections of the original; all marked
-   MI-Prolog. */
+   variables at the end (bb_b_put/2 of library(blackboard)), four corrections
+   of the original; all marked MI-Prolog.  The work on the BDDs is done in
+   OCaml, by library(xclpb): nodes, apply, restriction, quantification, and
+   the search for variables that have one value only or are equal. */
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    CLP(B): Constraint Logic Programming over Boolean Variables.
@@ -59,12 +60,12 @@
 :- use_module(library(types)).
 :- use_module(library(blackboard)).
 :- use_module(library(mutable)). % not with SICStus!
+:- use_module(library(xclpb)).   % only with MI-Prolog
 
 :- attribute
         clpb/1,
         clpb_bdd/1,
         clpb_atom/1,
-        clpb_hash/1,
         clpb_max/1,
         clpb_omit_boolean/1,
         clpb_visited/1.
@@ -382,17 +383,6 @@ Use SICStus Prolog for higher performance in many cases.
    where Index is the variable's unique integer index, and Root is the
    root of the BDD that the variable belongs to.
 
-   Each CLP(B) variable also gets an attribute in module clpb_hash: an
-   association table node(LID,HID) -> Node, to keep the BDD reduced.
-   The association table of each variable must be rebuilt on occasion
-   to remove nodes that are no longer reachable. We rebuild the
-   association tables of involved variables after BDDs are merged to
-   build a new root. This only serves to reclaim memory: Keeping a
-   node in a local table even when it no longer occurs in any BDD does
-   not affect the solver's correctness. However, apply_shortcut/4
-   relies on the invariant that every node that occurs in the relevant
-   BDDs is also registered in the table of its branching variable.
-
    A root is a logical variable with a single attribute ("clpb_bdd")
    of the form:
 
@@ -407,17 +397,20 @@ Use SICStus Prolog for higher performance in many cases.
       *)  The integers 0 or 1, denoting false and true, respectively, or
       *)  A node of the form
 
-           node(ID, Var, Low, High, Aux)
-               Where ID is the node's unique integer ID, Var is the
-               node's branching variable, and Low and High are the
-               node's low (Var = 0) and high (Var = 1) children. Aux
-               is a free variable, one for each node, that can be used
-               to attach attributes and store intermediate results.
+           node(Var, Low, High, Aux)
+               Where Var is the node's branching variable, and Low and
+               High are the node's low (Var = 0) and high (Var = 1)
+               children. Aux is a free variable, one for each node, that
+               can be used to attach attributes and store intermediate
+               results.
 
    MI-Prolog: the node is the content of a mutable, which is never
    updated.  The occurs check does not look into a mutable: a BDD is made
    of nodes that are there already, and without this each binding of a
-   variable to a node would walk through the whole BDD.
+   variable to a node would walk through the whole BDD.  All nodes are made
+   by library(xclpb), which uses an existing one if there is one, and finds
+   them in a table that the garbage collector cleans up.  (In the original,
+   each variable has an association table of its nodes, and a node an ID.)
 
    Variable aliasing is treated as a conjunction of corresponding SAT
    formulae.
@@ -494,10 +487,21 @@ sat_rewrite(P =< Q, R)  :- sat_rewrite(~P + Q, R).
 sat_rewrite(P >= Q, R)  :- sat_rewrite(Q =< P, R).
 sat_rewrite(P < Q, R)   :- sat_rewrite(~P * Q, R).
 sat_rewrite(P > Q, R)   :- sat_rewrite(Q < P, R).
-sat_rewrite(+(Ls), R)   :- foldl(or, Ls, 0, F), sat_rewrite(F, R).
-sat_rewrite(*(Ls), R)   :- foldl(and, Ls, 1, F), sat_rewrite(F, R).
+% MI-Prolog: the halves of the list, not ((0+A)+B)+...: there, for variables
+% in the order of their indices, each step makes all nodes again.
+sat_rewrite(+(Ls), R)   :- length(Ls, N), halves(N, +, 0, F, Ls, []), sat_rewrite(F, R).
+sat_rewrite(*(Ls), R)   :- length(Ls, N), halves(N, *, 1, F, Ls, []), sat_rewrite(F, R).
 
-or(A, B, B + A).
+% halves(N, Op, Neutral, F, Ls0, Ls): F joins the first N elements of Ls0
+halves(N, Op, E, F, Ls0, Ls) :-
+        (   N =:= 0 -> F = E, Ls = Ls0
+        ;   N =:= 1 -> Ls0 = [F|Ls]
+        ;   N1 is N // 2,
+            N2 is N - N1,
+            halves(N1, Op, E, F1, Ls0, Ls1),
+            halves(N2, Op, E, F2, Ls1, Ls),
+            F =.. [Op,F1,F2]
+        ).
 
 and(A, B, B * A).
 
@@ -518,17 +522,12 @@ parse_sat(Sat0, Sat) :-
 enumerate_variable(V) :-
         (   var_index_root(V, _, _) -> true
         ;   clpb_next_id('$clpb_next_var', Index),
-            put_attr(V, clpb, index_root(Index,_)),
-            put_empty_hash(V)
+            put_attr(V, clpb, index_root(Index,_))
         ).
 
 var_index(V, I) :- var_index_root(V, I, _).
 
 var_index_root(V, I, Root) :- get_attr(V, clpb, index_root(I,Root)).
-
-put_empty_hash(V) :-
-        empty_assoc(H0),
-        put_attr(V, clpb_hash, H0).
 
 sat_roots(Sat, Roots) :-
         term_variables(Sat, Vs),
@@ -641,8 +640,7 @@ root_get_formula_bdd(Root, F, BDD) :- get_attr(Root, clpb_bdd, F-BDD).
 root_put_formula_bdd(Root, F, BDD) :- put_attr(Root, clpb_bdd, F-BDD).
 
 roots_and(Roots, Sat0-BDD0, Sat-BDD) :-
-        foldl(root_and, Roots, Sat0-BDD0, Sat-BDD),
-        rebuild_hashes(BDD).
+        foldl(root_and, Roots, Sat0-BDD0, Sat-BDD).
 
 root_and(Root, Sat0-BDD0, Sat-BDD) :-
         (   root_get_formula_bdd(Root, F, B) ->
@@ -653,7 +651,7 @@ root_and(Root, Sat0-BDD0, Sat-BDD) :-
         ).
 
 bdd_and(NA, NB, And) :-
-        apply(*, NA, NB, And),
+        bdd_apply(*, NA, NB, And),
         is_bdd(And).
 
 %% taut(+Expr, -T) is semidet
@@ -703,31 +701,29 @@ tautology(Sat) :-
                   true)
         ).
 
+% MI-Prolog: bdd_consequences/3 of library(xclpb) finds all of it natively:
+% Goals = [Vs=Values|Aliases], all assignments at once and then X=Y for each
+% two variables that are equal, as described below.
 satisfiable_bdd(BDD) :-
         (   BDD == 0 -> false
         ;   BDD == 1 -> true
-        ;   (   bdd_nodes(var_unbound, BDD, Nodes) ->
-                bdd_variables_classification(BDD, Nodes, Classes),
-                partition(var_class, Classes, Eqs, Bs, Ds),
-                domain_consistency(Eqs, Goal),
-                aliasing_consistency(Bs, Ds, Goals),
-                maplist(unification, [Goal|Goals])
-            ;   % if any variable is instantiated, we do not perform
-                % any propagation for now
-                true
-            )
+        ;   bdd_consequences(BDD, Ex, Goals) ->
+            satisfiable_bdd(Ex, BDD),
+            maplist(unification, Goals)
+        ;   % if any variable is instantiated, we do not perform
+            % any propagation for now
+            true
         ).
 
-var_class(_=_, <).
-var_class(further_branching(_,_), =).
-var_class(negative_decisive(_), >).
+% A formula is only satisfiable if it is a tautology after all (also
+% implicitly) existentially quantified variables are projected away.
+% However, we only need to check this explicitly if at least one
+% universally quantified variable appears. Otherwise, we know that
+% the formula is satisfiable at this point, because its BDD is not 0.
+satisfiable_bdd(no, _).
+satisfiable_bdd(yes(Es), BDD) :- foldl(existential, Es, BDD, 1).
 
-unification(true).
 unification(A=B) :- A = B.      % safe_goal/1 detects safety of this call
-
-var_unbound(Node) :-
-        node_var_low_high(Node, Var, _, _),
-        var(Var).
 
 universal_var(Var) :- get_attr(Var, clpb_atom, _).
 
@@ -748,75 +744,9 @@ universal_var(Var) :- get_attr(Var, clpb_atom, _).
    each high branch of nodes involving X, Y has low branch 0.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-aliasing_consistency(Bs, Ds, Goals) :-
-        phrase(aliasings(Bs, Ds), Goals).
-
-aliasings([], _) --> [].
-aliasings([further_branching(B,Nodes)|Bs], Ds) -->
-        { var_index(B, BI) },
-        aliasings_(Ds, B, BI, Nodes),
-        aliasings(Bs, Ds).
-
-aliasings_([], _, _, _) --> [].
-aliasings_([negative_decisive(D)|Ds], B, BI, Nodes) -->
-        { var_index(D, DI) },
-        (   { DI > BI,
-              always_false(high, DI, Nodes),
-              always_false(low, DI, Nodes),
-              var_or_atom(D, DA), var_or_atom(B, BA) } ->
-            [DA=BA]
-        ;   []
-        ),
-        aliasings_(Ds, B, BI, Nodes).
-
 var_or_atom(Var, VA) :-
         (   get_attr(Var, clpb_atom, VA) -> true
         ;   VA = Var
-        ).
-
-always_false(Which, DI, Nodes) :-
-        phrase(nodes_always_false(Nodes, Which, DI), Opposites),
-        maplist(with_aux(unvisit), Opposites).
-
-nodes_always_false([], _, _) --> [].
-nodes_always_false([Node|Nodes], Which, DI) -->
-        { which_node_child(Which, Node, Child),
-          opposite(Which, Opposite) },
-        opposite_always_false(Opposite, DI, Child),
-        nodes_always_false(Nodes, Which, DI).
-
-which_node_child(low, Node, Child) :-
-        node_var_low_high(Node, _, Child, _).
-which_node_child(high, Node, Child) :-
-        node_var_low_high(Node, _, _, Child).
-
-opposite(low, high).
-opposite(high, low).
-
-opposite_always_false(Opposite, DI, Node) -->
-        (   { node_visited(Node) } -> []
-        ;   { node_var_low_high(Node, Var, Low, High),
-              with_aux(put_visited, Node),
-              var_index(Var, VI) },
-            [Node],
-            (   { VI =:= DI } ->
-                { which_node_child(Opposite, Node, Child),
-                  Child == 0 }
-            ;   opposite_always_false(Opposite, DI, Low),
-                opposite_always_false(Opposite, DI, High)
-            )
-        ).
-
-further_branching(Node) :-
-        node_var_low_high(Node, _, Low, High),
-        Low \== 1,
-        High \== 1.
-
-negative_decisive(Node) :-
-        node_var_low_high(Node, _, Low, High),
-        (   Low == 0 -> true
-        ;   High == 0 -> true
-        ;   false
         ).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -829,134 +759,12 @@ negative_decisive(Node) :-
    fixed to 0 consistently.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-domain_consistency(Eqs, Goal) :-
-        maplist(eq_a_b, Eqs, Vs, Values),
-        Goal = (Vs = Values). % propagate all assignments at once
 
-eq_a_b(A=B, A, B).
-
-consistently_false_(Which, Node) :-
-        which_node_child(Which, Node, Child),
-        Child == 0.
-
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   In essentially one sweep of the BDD, all variables can be classified:
-   Unification with 0 or 1, further branching and/or negative decisive.
-
-   Strategy: Breadth-first traversal of the BDD, failing (and thus
-   clearing all attributes) if the variable is skipped in some branch,
-   and moving the frontier along each time.
-
-   A formula is only satisfiable if it is a tautology after all (also
-   implicitly) existentially quantified variables are projected away.
-   However, we only need to check this explicitly if at least one
-   universally quantified variable appears. Otherwise, we know that
-   the formula is satisfiable at this point, because its BDD is not 0.
-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-bdd_variables_classification(BDD, Nodes, Classes) :-
-        nodes_variables(Nodes, Vs0),
-        variables_in_index_order(Vs0, Vs),
-        (   partition(universal_var, Vs, [_|_], Es) ->
-            foldl(existential, Es, BDD, 1)
-        ;   true
-        ),
-        phrase(variables_classification(Vs, [BDD]), Classes),
-        maplist(with_aux(unvisit), Nodes).
-
-variables_classification([], _) --> [].
-variables_classification([V|Vs], Nodes0) -->
-        { var_index(V, Index) },
-        (   { phrase(nodes_with_variable(Nodes0, Index), Nodes) } ->
-            (   { maplist(consistently_false_(low), Nodes) } -> [V=1]
-            ;   { maplist(consistently_false_(high), Nodes) } -> [V=0]
-            ;   []
-            ),
-            (   { maplist(further_branching, Nodes) } ->
-                [further_branching(V, Nodes)]
-            ;   []
-            ),
-            (   { maplist(negative_decisive, Nodes) } ->
-                [negative_decisive(V)]
-            ;   []
-            ),
-            { maplist(with_aux(unvisit), Nodes) },
-            variables_classification(Vs, Nodes)
-        ;   variables_classification(Vs, Nodes0)
-        ).
-
-nodes_with_variable([], _) --> [].
-nodes_with_variable([Node|Nodes], VI) -->
-        { Node \== 1 },
-        (   { node_visited(Node) } -> nodes_with_variable(Nodes, VI)
-        ;   { with_aux(put_visited, Node),
-              node_var_low_high(Node, OVar, Low, High),
-              var_index(OVar, OVI) },
-            { OVI =< VI },
-            (   { OVI =:= VI } -> [Node]
-            ;   nodes_with_variable([Low,High], VI)
-            ),
-            nodes_with_variable(Nodes, VI)
-        ).
-
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Node management. Always use an existing node, if there is one.
-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-make_node(Var, Low, High, Node) :-
-        (   Low == High -> Node = Low
-        ;   low_high_key(Low, High, Key),
-            (   lookup_node(Var, Key, Node) -> true
-            ;   clpb_next_id('$clpb_next_node', ID),
-                create_mutable(node(ID,Var,Low,High,_Aux), Node),
-                register_node(Var, Key, Node)
-            )
-        ).
-
-
-% The key of a node for hashing is determined by the IDs of its
-% children.
-
-low_high_key(Low, High, node(LID,HID)) :-
-        node_id(Low, LID),
-        node_id(High, HID).
-
-
-rebuild_hashes(BDD) :-
-        bdd_nodes(nodevar_put_empty_hash, BDD, Nodes),
-        maplist(re_register_node, Nodes).
-
-nodevar_put_empty_hash(Node) :-
-        node_var_low_high(Node, Var, _, _),
-        empty_assoc(H0),
-        put_attr(Var, clpb_hash, H0).
-
-re_register_node(Node) :-
-        node_var_low_high(Node, Var, Low, High),
-        low_high_key(Low, High, Key),
-        register_node(Var, Key, Node).
-
-register_node(Var, Key, Node) :-
-        get_attr(Var, clpb_hash, H0),
-        put_assoc(Key, H0, Node, H),
-        put_attr(Var, clpb_hash, H).
-
-lookup_node(Var, Key, Node) :-
-        get_attr(Var, clpb_hash, H0),
-        get_assoc(Key, H0, Node).
-
-
-node_id(Node, ID) :-
-        (   Node == 0 -> ID = false
-        ;   Node == 1 -> ID = true
-        ;   get_mutable_arg(1, Node, ID)
-        ).
-
-node_aux(Node, Aux) :- get_mutable_arg(5, Node, Aux).
+node_aux(Node, Aux) :- get_mutable_arg(4, Node, Aux).
 
 node_var_low_high(Node, Var, Low, High) :-
         maybe_get_mutable(N, Node),
-        N = node(_,Var,Low,High,_).
+        N = node(Var,Low,High,_).
 
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -964,7 +772,7 @@ node_var_low_high(Node, Var, Low, High) :-
    and reduced BDD.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-sat_bdd(V, Node)           :- var(V), !, make_node(V, 0, 1, Node).
+sat_bdd(V, Node)           :- var(V), !, bdd_make_node(V, 0, 1, Node).
 sat_bdd(I, I)              :- integer(I), !.
 sat_bdd(V^Sat, Node)       :- !, sat_bdd(Sat, BDD), existential(V, BDD, Node).
 sat_bdd(card(Is,Fs), Node) :- !, counter_network(Is, Fs, Node).
@@ -972,13 +780,9 @@ sat_bdd(Sat, Node)         :- !,
         Sat =.. [F,A,B],
         sat_bdd(A, NA),
         sat_bdd(B, NB),
-        apply(F, NA, NB, Node).
+        bdd_apply(F, NA, NB, Node).
 
-existential(V, BDD, Node) :-
-        var_index(V, Index),
-        bdd_restriction(BDD, Index, 0, NA),
-        bdd_restriction(BDD, Index, 1, NB),
-        apply(+, NA, NB, Node).
+existential(V, BDD, Node) :- bdd_quantify(+, V, BDD, Node).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Counter network for card(Is,Fs).
@@ -1018,7 +822,7 @@ counter_network_([Var|Vars], [I|Is0], Node) :-
         foldl(indicators_pairing(Var), Is0, Is, I, _),
         counter_network_(Vars, Is, Node).
 
-indicators_pairing(Var, I, Node, Prev, I) :- make_node(Var, Prev, I, Node).
+indicators_pairing(Var, I, Node, Prev, I) :- bdd_make_node(Var, Prev, I, Node).
 
 fill_indicators([], _, _).
 fill_indicators([I|Is], Index0, Cs) :-
@@ -1043,7 +847,6 @@ del_attrs(Var) :-
                             -clpb(_),
                             -clpb_bdd(_),
                             -clpb_atom(_),
-                            -clpb_hash(_),
                             -clpb_max(_),
                             -clpb_omit_boolean(_),
                             -clpb_visited(_)
@@ -1052,99 +855,9 @@ del_attrs(Var) :-
         ).
 
 
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Compute F(NA, NB).
-
-   MI-Prolog: M is a mutable with an association table IDA-IDB -> Node,
-   used for memoization.  (The original threads the table through a DCG.)
-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-apply(F, NA, NB, Node) :-
-        empty_assoc(G0),
-        create_mutable(G0, M),
-        apply(F, NA, NB, M, Node).
-
-apply(F, NA, NB, M, Node) :-
-        (   integer(NA), integer(NB) -> bool_op(F, NA, NB, Node), !
-        ;   apply_shortcut(F, NA, NB, Node) -> true
-        ;   node_id(NA, IDA),
-            node_id(NB, IDB),
-            Key = IDA-IDB,
-            (   memo_get(M, Key, Node) -> true
-            ;   apply_(F, NA, NB, M, Node),
-                memo_put(M, Key, Node)
-            )
-        ).
-
-memo_get(M, Key, Node) :-
-        get_mutable(G, M),
-        get_assoc(Key, G, Node).
-
-memo_put(M, Key, Node) :-
-        get_mutable(G0, M),
-        put_assoc(Key, G0, Node, G),
-        update_mutable(G, M).
-
-apply_shortcut(+, NA, NB, Node) :-
-        (   NA == 0 -> Node = NB
-        ;   NA == 1 -> Node = 1
-        ;   NB == 0 -> Node = NA
-        ;   NB == 1 -> Node = 1
-        ;   false
-        ).
-
-apply_shortcut(*, NA, NB, Node) :-
-        (   NA == 0 -> Node = 0
-        ;   NA == 1 -> Node = NB
-        ;   NB == 0 -> Node = 0
-        ;   NB == 1 -> Node = NA
-        ;   false
-        ).
-
-
-apply_(F, NA, NB, M, Node) :-
-        (   var_less_than(NA, NB) ->
-            node_var_low_high(NA, Var, LA, HA),
-            apply(F, LA, NB, M, Low),
-            apply(F, HA, NB, M, High)
-        ;   node_var_low_high(NB, Var, LB, HB),
-            (   node_var_low_high(NA, VA, LA, HA),
-                VA == Var ->
-                apply(F, LA, LB, M, Low),
-                apply(F, HA, HB, M, High)
-            ;   % NB < NA
-                apply(F, NA, LB, M, Low),
-                apply(F, NA, HB, M, High)
-            )
-        ),
-        make_node(Var, Low, High, Node).
-
-
 node_varindex(Node, VI) :-
         node_var_low_high(Node, V, _, _),
         var_index(V, VI).
-
-var_less_than(NA, NB) :-
-        (   integer(NB) -> true
-        ;   node_varindex(NA, VAI),
-            node_varindex(NB, VBI),
-            VAI < VBI
-        ).
-
-bool_op(+, 0, 0, 0).
-bool_op(+, 0, 1, 1).
-bool_op(+, 1, 0, 1).
-bool_op(+, 1, 1, 1).
-
-bool_op(*, 0, 0, 0).
-bool_op(*, 0, 1, 0).
-bool_op(*, 1, 0, 0).
-bool_op(*, 1, 1, 1).
-
-bool_op(#, 0, 0, 0).
-bool_op(#, 0, 1, 1).
-bool_op(#, 1, 0, 1).
-bool_op(#, 1, 1, 0).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Unification. X = Expr is equivalent to sat(X =:= Expr).
@@ -1163,6 +876,7 @@ verify_attributes(Var, Other, Gs) :-
                 (   between(0, 1, Other) ->
                     root_get_formula_bdd(Root, Sat, BDD0),
                     bdd_restriction(BDD0, I, Other, BDD),
+                    is_bdd(BDD),
                     root_put_formula_bdd(Root, Sat, BDD),
                     Gs = [satisfiable_bdd(BDD)]
                 ;   no_truth_value(Other)
@@ -1252,41 +966,6 @@ remove_hidden_variables(QueryVars, Root, Formula, BDD0) :-
 quantify_existantially(E, E0, E^E0) :- put_attr(E, clpb_omit_boolean, true).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   BDD restriction.
-- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-bdd_restriction(Node, VI, Value, Res) :-
-        empty_assoc(G0),
-        create_mutable(G0, M),
-        bdd_restriction_(Node, VI, Value, M, Res),
-        is_bdd(Res).
-
-bdd_restriction_(Node, VI, Value, M, Res) :-
-        (   integer(Node) -> Res = Node
-        ;   node_var_low_high(Node, Var, Low, High) ->
-            (   integer(Var) ->
-                (   Var =:= 0 -> bdd_restriction_(Low, VI, Value, M, Res)
-                ;   Var =:= 1 -> bdd_restriction_(High, VI, Value, M, Res)
-                ;   no_truth_value(Var)
-                )
-            ;   var_index(Var, I0),
-                node_id(Node, ID),
-                (   I0 =:= VI ->
-                    (   Value =:= 0 -> Res = Low
-                    ;   Res = High
-                    )
-                ;   I0 > VI -> Res = Node
-                ;   memo_get(M, ID, Res) -> true
-                ;   bdd_restriction_(Low, VI, Value, M, LRes),
-                    bdd_restriction_(High, VI, Value, M, HRes),
-                    make_node(Var, LRes, HRes, Res),
-                    memo_put(M, ID, Res)
-                )
-            )
-        ;   domain_error(node, Node)
-        ).
-
-/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Relating a BDD to its elements (nodes and variables).
 
    Note that BDDs can become quite big (easily millions of nodes), and
@@ -1319,23 +998,10 @@ bdd_nodes_(VPred, Node) -->
 node_visited(Node) :- integer(Node).
 node_visited(Node) :- with_aux(is_visited, Node).
 
+% the variables that are not marked as visited
 bdd_variables(BDD, Vs) :-
-        bdd_nodes(BDD, Nodes),
-        nodes_variables(Nodes, Vs).
-
-nodes_variables(Nodes, Vs) :-
-        phrase(nodes_variables_(Nodes), Vs),
-        maplist(unvisit, Vs).
-
-nodes_variables_([]) --> [].
-nodes_variables_([Node|Nodes]) -->
-        { node_var_low_high(Node, Var, _, _) },
-        (   { integer(Var) } -> []
-        ;   { is_visited(Var) } -> []
-        ;   { put_visited(Var) },
-            [Var]
-        ),
-        nodes_variables_(Nodes).
+        bdd_all_variables(BDD, Vs0),
+        exclude(is_visited, Vs0, Vs).
 
 unvisit(V) :- del_attr(V, clpb_visited).
 
@@ -1392,8 +1058,7 @@ greater_varindex_than(Node, VI) :-
 
 registered_node(Node-ite(Var,High,Low)) :-
         (   var(Var) ->
-            low_high_key(Low, High, Key),
-            lookup_node(Var, Key, Node0),
+            bdd_make_node(Var, Low, High, Node0),
             Node == Node0
         ;   true
         ).
@@ -1488,11 +1153,7 @@ sat_count(Sat0, N) :-
               count(N0),
               N = N0).
 
-universal(V, BDD, Node) :-
-        var_index(V, Index),
-        bdd_restriction(BDD, Index, 0, NA),
-        bdd_restriction(BDD, Index, 1, NB),
-        apply(*, NA, NB, Node).
+universal(V, BDD, Node) :- bdd_quantify(*, V, BDD, Node).
 
 renumber_variable(V, I0, I) :-
         put_attr(V, clpb, index_root(I0,_)),
@@ -1642,7 +1303,7 @@ max_labeling(Node, Pairs) :-
             max_labeling_(N, Pairs)
         ).
 
-max_labeling_(node(_,Var,Low,High,Aux), Pairs0) :-
+max_labeling_(node(Var,Low,High,Aux), Pairs0) :-
         max_upto(Pairs0, Var, Pairs),
         get_attr(Aux, clpb_max, max(_,Dir)),
         direction_labeling(Dir, Var, Low, High, Pairs).
@@ -1670,7 +1331,7 @@ bdd_maximum_true(Pairs, Max) :-
         pairs_values(Pairs, Weights0),
         include(<(0), Weights0, Weights),
         sum_list(Weights, Max).
-bdd_maximum_node(node(_,Var,Low,High,Aux), Pairs0, Max) :-
+bdd_maximum_node(node(Var,Low,High,Aux), Pairs0, Max) :-
         (   get_attr(Aux, clpb_max, max(Max,_)) -> true
         ;   (   skip_to_var(Var, Weight, Pairs0, Pairs),
                 (   Low == 0 ->
@@ -1740,7 +1401,7 @@ attribute_goals(Var) -->
             { del_bdd(Root) },
             (   { clpb_residuals(bdd) } ->
                 { bdd_nodes(BDD, Nodes),
-                  phrase(nodes(Nodes), Ns) },
+                  phrase(nodes(Nodes, Nodes), Ns) },
                 [clpb:'$clpb_bdd'(Ns)]
             ;   { phrase(sat_ands(Formula), Ands0),
                   ands_fusion(Ands0, Ands),
@@ -1773,7 +1434,6 @@ attribute_goals(Var) -->
 
 del_clpb(Var) :-
         del_attr(Var, clpb),
-        del_attr(Var, clpb_hash),
         del_attr(Var, clpb_atom).
 
 % what MI-Prolog (as SICStus) calls: the goals as a conjunction
@@ -1861,7 +1521,7 @@ groups_separation([BDD1-BDDs|Groups], OrigBDD) -->
 
 separate_pairs([], _, _) --> [].
 separate_pairs([BDD2|Ps], BDD1, OrigBDD) -->
-        (   { apply(*, BDD1, BDD2, And),
+        (   { bdd_apply(*, BDD1, BDD2, And),
               And == OrigBDD } ->
             [BDD2]
         ;   []
@@ -1882,20 +1542,21 @@ pairs_([B|Bs], A) --> [A-B], pairs_(Bs, A).
    residuals. Note that they cannot be used as regular goals.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-nodes([]) --> [].
-nodes([Node|Nodes]) -->
+% MI-Prolog: the ID of a node is its position in the list of nodes.
+nodes([], _) --> [].
+nodes([Node|Nodes], All) -->
         { node_var_low_high(Node, Var0, Low, High),
           var_or_atom(Var0, Var),
-          maplist(node_projection, [Node,High,Low], [ID,HID,LID]),
+          maplist(node_projection(All), [Node,High,Low], [ID,HID,LID]),
           var_index(Var0, VI) },
         [ID-(v(Var,VI) -> HID ; LID)],
-        nodes(Nodes).
+        nodes(Nodes, All).
 
 
-node_projection(Node, Projection) :-
-        node_id(Node, ID),
-        (   integer(ID) -> Projection = node(ID)
-        ;   Projection = ID
+node_projection(All, Node, Projection) :-
+        (   Node == 0 -> Projection = false
+        ;   Node == 1 -> Projection = true
+        ;   nth1(ID, All, Node0), Node0 == Node -> Projection = node(ID)
         ).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -1988,7 +1649,7 @@ list([L|Ls]) --> [L], list(Ls).
 with_var(Var, Ls, [Var|Ls]).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Global variables for unique node and variable IDs and atoms:
+   Global variables for the indices of variables, and for atoms:
    backtrackable (bb_b_put/2), without a value at first.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 

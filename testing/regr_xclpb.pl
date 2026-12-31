@@ -1,0 +1,61 @@
+% (2026-12-31) library(clpb) on library(xclpb): BDD nodes, operations and
+% propagation in OCaml.  (Random formulas: regr_clpb.pl.)
+:- use_module(library(clpb)).
+:- use_module(library(lists)).
+:- use_module(library(between)).
+
+% N queens: many variables that get equal to each other while others get
+% values (a variable unified with itself must not be woken)
+queens(N, Vs) :-
+    length(Rows, N), maplist(row(N), Rows), maplist(one, Rows), columns(Rows, Cols), maplist(at_most_one, Cols),
+    findall(I-J, (between(1, N, I), between(1, N, J)), Is), append(Rows, Vs), cells(Is, Vs, Cs), diagonals(Cs).
+row(N, R) :- length(R, N).
+one(L) :- sat(card([1], L)).
+at_most_one(L) :- sat(card([0,1], L)).
+columns([[]|_], []) :- !.
+columns(M, [C|Cs]) :- heads(M, C, R), columns(R, Cs).
+heads([], [], []).
+heads([[X|Xs]|M], [X|C], [Xs|R]) :- heads(M, C, R).
+cells([], [], []).
+cells([I-J|Is], [V|Vs], [c(I,J,V)|Cs]) :- cells(Is, Vs, Cs).
+diagonals([]).
+diagonals([C|Cs]) :- maplist(no_attack(C), Cs), diagonals(Cs).
+no_attack(c(I,J,V), c(K,L,W)) :- ( abs(I-K) =:= abs(J-L) -> sat(~(V*W)) ; true ).
+
+:- \+ queens(3, _).
+:- queens(4, Vs), findall(Vs, labeling(Vs), L), length(L, 2).
+:- queens(4, [A,B,C,D|_]), A == 0, D == 0, sat(B#C).
+:- queens(5, Vs), sat_count(+[1|Vs], 10).
+:- queens(6, Vs), sat_count(+[1|Vs], 4).
+
+% a copy is a BDD of its own, and can be joined with the original
+:- length(L, 6), sat(card([2,4], L)), copy_term(L, M), sat_count(+[1|L], 30),
+   L = [X,Y|_], M = [A,B|_], sat(X#Y =:= A#B), append(L, M, LM), sat_count(+[1|LM], 452),
+   findall(LM, labeling(LM), Ls), length(Ls, 452).
+:- sat(X*Y=<Z), findall([X,Y,Z], member(_, [1,2]), [[A,B,C],[D,E,F]]), A = 1, D = 1, B = 1, C == 1, var(E), var(F), var(X),
+   sat(A*E#E*D#F), F == 1, var(E).
+% (an exception has no constraints)
+:- sat(X+Y), catch(throw(X-Y), A-B, true), A = 0, var(B), var(X), X = 0, Y == 1.
+
+% values and equalities at once; order of the variables; backtracking
+:- sat(X=:=Y), X == Y.
+:- sat(X#Y#Z), ( sat(X=:=Y), Z == 1, fail ; var(Z), X \== Y ), Z = 0, sat(X), Y == 0.
+% (150 equalities found in one BDD, with 20 values among them)
+pairs(0, [], [], []) :- !.
+pairs(N, [X=:=Y|Es], [X|Xs], [Y|Ys]) :- N mod 15 =\= 0, !, N1 is N-1, pairs(N1, Es, Xs, Ys).
+pairs(N, [X=:=Y,Z=:=V|Es], [X,Z|Xs], [Y,V|Ys]) :- V is N // 15 mod 2, N1 is N-1, pairs(N1, Es, Xs, Ys).
+:- pairs(150, Es, Xs, Ys), sat(*(Es)+0), Xs == Ys, term_variables(Xs, Vs), length(Vs, 150).
+:- pairs(150, Es, Xs, Ys), sat(*(Es)+_), Xs \== Ys, term_variables(Xs, Vs), length(Vs, 160).
+:- sat(X*(Y=:=Z)*(~A)), X == 1, Y == Z, A == 0.
+:- sat(a=<X), var(X), sat(X=<a), X == a.
+:- \+ sat(_*a), sat(X+a), var(X), X = 1.
+:- sat(X+a), \+ X = 0.
+
+% deep BDDs, and more nodes than the table has room for at first
+:- length(L, 3000), sat(+L), L = [A|T], maplist(=(0), T), A == 1.
+:- length(L, 3000), reverse(L, R), term_variables(R, _), sat(*(L)+_), sat(+R).
+:- length(L, 200), sat(card([100], L)), sat_count(+[1|L], N), N mod 1000000007 =:= 407336795.
+binomial(_, 0, 1) :- !.
+binomial(N, K, B) :- N1 is N-1, K1 is K-1, binomial(N1, K1, B1), B is B1*N//K.
+:- numlist(0, 12, Is), \+ ( member(K, Is), length(L, 12), sat(card([K], L)), sat_count(+[1|L], N), \+ binomial(12, K, N) ).
+:- numlist(1, 300, Is), \+ ( member(I, Is), length(L, 12), K is I mod 13, sat(card([K], L)), sat_count(+[1|L], N), \+ binomial(12, K, N) ).

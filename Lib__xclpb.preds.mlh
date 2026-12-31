@@ -1,0 +1,8 @@
+(* library(xclpb): its predicates, the one place they are declared.
+   Expanded into Lib__xclpb's signature and its registration. *)
+SEMIDET(bdd_make_node,4)
+SEMIDET(bdd_apply,4)
+SEMIDET(bdd_restriction,4)
+SEMIDET(bdd_quantify,4)
+SEMIDET(bdd_all_variables,2)
+SEMIDET(bdd_consequences,3)
