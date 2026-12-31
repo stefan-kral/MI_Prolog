@@ -33,58 +33,6 @@ module Lib__answer_sequences : sig
     let g = goal |> prepare_for_execution ~me ~ctx in
     alt |> aux__call_nth_2 ~me ~n g ctx cc;;
 
-  (*  countall/2  __________________________________________________  *)
-  let aux__countall_2 ~me ~n p_0 ctx cc alt =
-    match pl_deref_UInt63 n ~me with
-    | `I63 i ->
-       let i   = ref i in
-       let alt = alt |> plPushAlt (fun alt ->
-                            alt |> plSucceedIf (!i = 0) cc) in
-       alt |> p_0 {ctx with fresh=0; cut_parent=alt}  (* nvr cut thru *)
-                (fun alt1 -> plFail (if get_int_and_decr i < 0
-                                     then alt
-                                     else alt1))
-    | #is_var as n ->
-       let i   = ref 0 in
-       let alt = alt |> plPushAlt (fun alt ->
-                            pl_bind_var_to_varfree
-                              n (plInt !i) cc alt) in
-       alt |> p_0 {ctx with fresh = 0; cut_parent=alt}
-                (fun alt -> if   incr_and_get_int i > 0    (* checkOV *)
-                            then alt |> plFail
-                            else error__counter_overflow ~me);;
-
-  NondetPred_2(countall,goal,n)
-    let g = goal |> prepare_for_execution ~me ~ctx in
-    alt |> aux__countall_2 ~me ~n g ctx cc;;
-
-  (*  limit/2  _____________________________________________________  *)
-  let aux__limit_2 ~me ~n p_0 ctx cc alt =
-    alt |> match pl_get_UInt63 ~me n with
-           | 0 -> plFail
-           | n -> p_0 ctx (let n = ref n in
-                           fun alt1 -> cc (if   get_int_and_decr n > 1
-                                           then alt1
-                                           else alt));;
-
-  NondetPred_2(limit,n,goal)
-    let g = goal |> prepare_for_execution ~me ~ctx in
-        alt |> aux__limit_2 ~me ~n g ctx cc;;
-
-  (*  offset/2  ____________________________________________________  *)
-  let aux__offset_2 ~me ~n p_0 ctx cc alt =
-    alt |> p_0 ctx (match pl_get_UInt63 ~me n with
-                    | 0 -> cc
-                    | n -> let n = ref n in
-                           fun alt1 ->
-                           alt1 |> (if   get_int_and_decr n > 0
-                                    then plFail
-                                    else cc));;
-
-  NondetPred_2(offset,n,goal)
-    let g = goal |> prepare_for_execution ~me ~ctx in
-    alt |> aux__offset_2 ~me ~n g ctx cc;;
-
   (***)
 
   #include "MI_Pl__preds_as_struct.mlh"
