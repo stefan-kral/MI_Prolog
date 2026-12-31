@@ -551,7 +551,8 @@ module Lib__lists : sig
   NondetPred_3(nth1,n,xs,e)   alt |> aux__nth ~me ~start:1 n e xs cc;;
 
   (*  cons/3  ________________________________________________________________________________  *)
-  NondetPred_3(cons,c,hd,tl)
+  (* cons(Head, Tail, List): the order of the arguments as in SICStus *)
+  NondetPred_3(cons,hd,tl,c)
     pl_deref c |> function #no_CONS_var  -> alt |> plFail
                          | #is_var  as v -> alt |> plUnify v (`Cons(hd,tl)) cc
                          | #is_CONS as c -> alt |> plUnify hd (head_of_CONS c)

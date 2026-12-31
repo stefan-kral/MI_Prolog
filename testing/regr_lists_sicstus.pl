@@ -77,6 +77,16 @@ pow([], []). pow([X|Xs], [X|Ys]) :- pow(Xs, Ys). pow([_|Xs], Ys) :- pow(Xs, Ys).
 :- t(all(L, same(S, subseq(L,S,_), pow(L,S)))).
 :- t(sols(S, subseq0([a,b,c],S), [[a,b,c],[b,c],[c],[],[b],[a,c],[a],[a,b]])).
 
+% ---- cons(Head, Tail, List) ----
+:- t((cons(h,[t],L), L == [h,t])).
+:- t((cons(H,T,[h,t]), H-T == h-[t])).
+:- t((cons(H,x,L), L = [H1|T], H1 == H, T == x)).
+:- t(\+ cons(_,_,[])).
+:- t(\+ cons(a,_,[b])).
+oc_cons :- catch((cons(_,L,L), fail), error(occurs_check(_,_),_), true).
+:- t(oc_cons).
+:- t(det(cons(_,_,[a,b]))).
+
 % ---- lengths ----
 :- t((proper_length([a,b],N), N == 2)).
 :- t(\+ proper_length([a|_],_)).

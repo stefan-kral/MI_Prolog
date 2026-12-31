@@ -24,7 +24,6 @@ portable/inline_body expect(call_with_inference_limit(o6(2,_A),5,_B),'.'(_A,'.'(
 portable/inline_body expect(call_with_inference_limit(p(_A),4,_B),'.'(_B,[]),'.'('.'(inference_limit_exceeded,[]),[]))
 portable/inline_body expect(findall(_A,','(between(1,6,_B),call_with_inference_limit(o1(1,_C),_B,_A)),_D),'.'(_A,'.'(_B,'.'(_D,[]))),'.'('.'(_E,'.'(_F,'.'('.'(inference_limit_exceeded,'.'(inference_limit_exceeded,'.'(inference_limit_exceeded,'.'(inference_limit_exceeded,'.'(!,'.'(!,[])))))),[]))),[]))
 portable/inline_body expect_count(','(o2(_A),','(=(_A,f(_B)),==(_B,_A))),1)
-portable/list_sicstus expect(','(cons(h,'.'(t,[]),_A),','(head(_A,_B),tail(_A,_C))),'.'(_A,'.'(_B,'.'(_C,[]))),'.'('.'('.'(h,'.'(t,[])),'.'(h,'.'('.'(t,[]),[]))),[]))
 portable/neumerkel_corrigenda expect_count(?=(_A,_A),1)
 portable/neumerkel_corrigenda expect_count(?=(_A,_B),0)
 portable/neumerkel_corrigenda expect_count(?=(a,a),1)
