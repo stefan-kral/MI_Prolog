@@ -3543,12 +3543,14 @@ end = struct
   (* `All: everything the module has -- but not its hooks: goal_expansion/5
      belongs to the module it is defined in (its rules for the module's own
      clauses and, for a library, for the callers of its predicates); imported,
-     it would also forbid the importer a hook of its own. *)
+     it would also forbid the importer a hook of its own.  Nor its helpers:
+     names with a $ in front (library/lists_extra.pl). *)
   let exported_indicators (m:pl_module) =
     match m.export_set with
     | `None     -> []
     | `All      -> List.of_seq (PredIndHashtbl.to_seq m.preds.r_w)
-                   |> List.filter_map ~f:(fun (fa,_) -> if fa = ("goal_expansion",5) then None else Some fa)
+                   |> List.filter_map ~f:(fun (((f,_) as fa),_) ->
+                          if fa = ("goal_expansion",5) || String.starts_with ~prefix:"$" f then None else Some fa)
     | `Some tbl -> List.map ~f:fst (List.of_seq (PredIndHashtbl.to_seq tbl))
 
   (* peel the `M:' qualifier(s) off a goal/term; the three flavours differ only
@@ -3859,6 +3861,16 @@ let pl_MaybeColon a b =
   match pl_deref b with
   | `Compound2(":",_,_) -> b
   | b -> pl_Colon a b;;
+
+(* the arguments of a call from sm, those of a meta_predicate qualified *)
+let qualify_meta_args (sm:pl_module) info args =
+  match info with
+  | Built_in props | General(props,_) ->
+     (match List.find_map props.pp_list ~f:(function PP_Meta_predicate(_,bools) -> Some bools | _ -> None) with
+      | Some bools -> Array.mapi args ~f:(fun i g -> if   i < Array.length bools && bools.(i)
+                                                     then pl_MaybeColon (plAtom sm.name) g
+                                                     else g)
+      | None -> args);;
 
 (* ===== deferred wakeup of attributed-variable goals (SICStus semantics) =====
    Binding an attvar no longer runs its woken goals immediately (which would run
@@ -4301,7 +4313,7 @@ let prepare_icode_for_execution =
             fun ctx cc alt -> let ctx = {source_module=sm; cut_parent=alt; depth=(ctx:pl_context).depth+1; fresh = 0 } in
                               match ModulePreds.find_opt sm.preds (f,a) with
                               | None             -> alt |> pl__UnknownPredicate ~me f a ctx cc
-                              | Some(f_nd,_,_,_) -> alt |> !f_nd args ctx cc) in
+                              | Some(f_nd,_,_,i) -> alt |> !f_nd (qualify_meta_args sm i args) ctx cc) in
        (* wakeup point: once this goal succeeds, run the attributed-variable goals
           its (head-)unifications deferred, before proceeding -- SICStus $wakeup,
           checked at the proceed so a terminal =/2 inside \+ / -> wakes in time. *)
@@ -13859,12 +13871,13 @@ let [@inline always] aux__nil_or_cons_1 x cc alt =
    append(X,Y,L) walked the rest of L for every Y otherwise. *)
 let aux__append_3 ~fresh xs ys zs cc alt =
     let fx = fresh land 1 <> 0 and fz = fresh land 4 <> 0 in
-    let fyz = fresh land 6 <> 0 in
+    let fyz = ref (fresh land 6 <> 0) in
+    let looked = ref !fyz in
     let unify ~skip x y cc alt = if skip then plUnify_no_occ_chk x y cc alt else plUnify x y cc alt in
     match (pl_deref xs, pl_deref ys) with
     | (#is_Chars as str1), (#is_Chars as str2) -> alt |> plUnify_no_occ_chk zs (chrs_concat str1 str2) cc
     | (`List(x,xs),`List(y,ys)) -> alt |> unify ~skip:fz zs (`List(x,xs @ (y::ys))) cc
-    | (#is_Nil,ys)              -> alt |> unify ~skip:fyz zs ys cc
+    | (#is_Nil,ys)              -> alt |> unify ~skip:!fyz zs ys cc
     | (xs,ys) ->
        let rec loop xs ys zs alt =
          match pl_deref xs with
@@ -13873,7 +13886,17 @@ let aux__append_3 ~fresh xs ys zs cc alt =
             (match x, pl_deref zs with
              | `V _ as v, (#is_CONS as c) ->
                 (* a plain variable and a list [Z|Zs]: [] and Ys = [Z|Zs], or
-                   [Z|T] and on with T, Ys, Zs *)
+                   [Z|T] and on with T, Ys, Zs.  Ys an unbound variable that
+                   does not occur in Zs: from here on it cannot get into it,
+                   look only once -- else the check for each solution walks
+                   the rest of Zs, which is quadratic. *)
+                if not !looked then begin
+                  looked := true;
+                  match pl_deref ys with
+                  | #is_var as y when (y:>plTerm) != (v:>plTerm) ->
+                     fyz := pl_varterm_not_occurs_in (y:>plTerm) (c:>plTerm)
+                  | _ -> ()
+                end;
                 alt
                 |> plPushAlt (fun alt ->
                        let z = head_of_CONS c in
@@ -13885,16 +13908,16 @@ let aux__append_3 ~fresh xs ys zs cc alt =
                          else plFail alt
                        end
                        else alt |> pl_bind_var_to_varfree v (plNUcons alt.eng) (loop v ys zs))
-                |> pl_bind_var_to_varfree v plNIL (unify ~skip:fyz ys zs cc)
+                |> pl_bind_var_to_varfree v plNIL (unify ~skip:!fyz ys zs cc)
              | `V _ as v, (#is_nonvar as zs) ->              (* no list to split: only Xs = [] *)
-                alt |> pl_bind_var_to_varfree v plNIL (unify ~skip:fyz ys zs cc)
+                alt |> pl_bind_var_to_varfree v plNIL (unify ~skip:!fyz ys zs cc)
              | _ -> alt |> aux__nil_or_cons_1 x (fun alt -> alt |> loop x ys zs))
-         | #is_Nil           -> alt |> unify ~skip:fyz ys zs cc
+         | #is_Nil           -> alt |> unify ~skip:!fyz ys zs cc
          | `Chrs(str1,ofs1,len1) -> let ys = ref ys in
                                     for i = len1 - 1 downto 0 do
                                       ys := `Cons(plCharTerm_of_char (String.unsafe_get str1 (ofs1 + i)),!ys)
                                     done;
-                                    alt |> unify ~skip:fyz zs !ys cc
+                                    alt |> unify ~skip:!fyz zs !ys cc
 
          | `Cons(x,xs)       -> alt |> pl_unify_CONS zs (fun z zs alt ->
                                            alt |> unify ~skip:(fx || fz) x z (fun alt -> PL_STEP(loop xs ys zs,alt)))

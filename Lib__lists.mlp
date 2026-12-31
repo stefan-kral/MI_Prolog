@@ -750,6 +750,137 @@ module Lib__lists : sig
   append_fresh_use := !append_fresh_use lor 7;;
   NondetPred_3(append,xs,ys,zs)   alt |> aux__append_3 ~fresh:(fresh_of ctx append_fresh_use) xs ys zs cc;;
 
+  (*  append_length/3,4  _____________________________________________________________________  *)
+  (* is r an unbound variable that occurs in none of ts?  Then binding it to
+     the rest of a list needs no occurs check, for all solutions (as in
+     select/3): else each walks the rest, which is quadratic *)
+  let unify_rest_of ?(fresh = false) (r:plTerm) (ts:plTerm list) =
+    if fresh then plUnify_no_occ_chk else          (* known by the compiled clause *)
+    match pl_deref r with
+    | #is_var as r when List.for_all ts ~f:(pl_varterm_not_occurs_in (r:>plTerm)) -> plUnify_no_occ_chk
+    | _ -> plUnify
+
+  (* the length of a proper list *)
+  let isList_opt xs =
+    let (n,t) = pl_skip_list_n xs in
+    if pl0_is_Nil (pl_deref (t :> plTerm)) then Some n else None
+
+  (* the first n elements of xs, reversed, and what is left; for a partial
+     list that is too short its variable and how many more *)
+  let split_at n xs =
+    let rec loop k acc xs =
+      break_point ();
+      if k = 0 then `Rest(acc,xs) else
+      match pl_deref xs with
+      | #is_CONS as c -> let (x,xs) = args_of_CONS c in loop (k-1) (x::acc) xs
+      | #is_var  as v -> `Short((v:>plTerm),k)
+      | _             -> `Fail in
+    loop n [] xs
+
+  let rec fresh_onto eng k acc = if k = 0 then acc else begin break_point (); fresh_onto eng (k-1) (plFreshVar eng::acc) end
+
+  (* a number of elements: Some (-1) if larger than any list *)
+  let count_opt ~me n = match pl_deref_UInt ~me n with
+    | `Int z when z_fits_int z -> Some (unsafe__int_of_z z)
+    | `Int _  -> Some (-1)
+    | #is_var -> None
+
+  let append_length_4_fresh_use = fresh_use_ref "lists" "append_length" 4;;
+  append_length_4_fresh_use := !append_length_4_fresh_use lor 2;;
+  let append_length_3_fresh_use = fresh_use_ref "lists" "append_length" 3;;
+  append_length_3_fresh_use := !append_length_3_fresh_use lor 1;;
+
+  NondetPred_4(append_length,p,s,l,n)
+    let fresh = fresh_of ctx append_length_4_fresh_use land 2 <> 0 in
+    let unify_s = if fresh then plUnify_no_occ_chk else plUnify in
+    match count_opt ~me n with
+    | Some k when k < 0 -> alt |> plFail
+    | Some k ->
+       (match split_at k l with
+        | `Fail          -> alt |> plFail
+        | `Rest(rev,xs)  -> alt |> plUnify p (plList_of_rev_list rev) (unify_s s xs cc)
+        | `Short(v,k') -> let news = fresh_onto alt.eng k' [] in
+                            alt |> plUnify v (plList_rev_append news s) (fun alt ->
+                                       match split_at k l with
+                                       | `Rest(rev,_) -> alt |> plUnify p (plList_of_rev_list rev) cc
+                                       | _            -> alt |> plFail))
+    | None ->
+       match isList_opt p with
+       | Some k -> alt |> aux__append_3 ~fresh:(if fresh then 2 else 0) p s l (fun alt -> alt |> pl_unify_int63 k n cc)
+       | None   ->
+          let unify_s = unify_rest_of ~fresh s [l;p] in
+          let rec loop i p l alt =
+            let here = pl_unify_Nil p (unify_s s l (pl_unify_int63 i n cc)) in
+            match pl_deref p, pl_deref l with
+            | #is_Nil     , _            -> alt |> here
+            | #no_CONS_var, _            -> alt |> plFail
+            | _           , #no_CONS_var -> alt |> here
+            | p'          , _            ->
+               (match p' with #is_CONS -> alt |> next i p l
+                            | _        -> alt |> plPushAlt (next i p l) |> here)
+          and next i p l alt =
+            alt |> pl_unify_CONS l (fun x l -> pl_unify_CONS_hd p x (fun p alt -> PL_STEP(loop (i+1) p l,alt))) in
+          alt |> loop 0 p l;;
+
+  NondetPred_3(append_length,s,l,n)
+    let fresh = fresh_of ctx append_length_3_fresh_use land 1 <> 0 in
+    let unify_s = if fresh then plUnify_no_occ_chk else plUnify in
+    let drop k alt = match pl_limited_skip_list_n ~lim:k l with
+      | (j,xs) when j = k     -> alt |> unify_s s (xs :> plTerm) cc
+      | (j,(#is_var as v))    -> alt |> plUnify (v :> plTerm) (plList_rev_append (fresh_onto alt.eng (k-j) []) s) cc
+      | _                     -> alt |> plFail in
+    match count_opt ~me n with
+    | Some k when k < 0 -> alt |> plFail
+    | Some k -> alt |> drop k
+    | None ->
+       match isList_opt s, isList_opt l with
+       | Some i, Some j when i > j -> alt |> plFail
+       | Some i, Some j -> alt |> pl_unify_int63 (j-i) n (drop (j-i))
+       | _ ->
+          let unify_s = unify_rest_of ~fresh s [l] in
+          let rec loop i l alt =
+            (match pl_deref l with
+             | #no_CONS_var -> alt
+             | _ -> alt |> plPushAlt (pl_unify_CONS l (fun _ l alt -> PL_STEP(loop (i+1) l,alt))))
+            |> unify_s s l (pl_unify_int63 i n cc) in
+          alt |> loop 0 l;;
+
+  (*  nth0/4, nth1/4  ________________________________________________________________________  *)
+  let aux__nth_4 ~me ~start n l e r cc alt =
+    let unify_r = unify_rest_of r [l;e] in
+    let unify_e = get_unify_for e in
+    match count_opt ~me n with
+    | Some k when k < start -> alt |> plFail
+    | Some k ->
+       let rec loop k l r alt =
+         if k = 0
+         then alt |> pl_unify_CONS l (fun x xs -> unify_e x (unify_r r xs cc))
+         else alt |> pl_unify_CONS l (fun x xs -> pl_unify_CONS_hd r x (fun rs alt -> PL_STEP(loop (k-1) xs rs,alt))) in
+       alt |> loop (k-start) l r
+    | None ->
+       let rec loop i l r alt =
+         alt |> pl_unify_CONS l (fun x xs alt ->
+                    (match pl_deref r, pl_deref xs with
+                     | #no_CONS_var, _ | _, #no_CONS_var -> alt
+                     | _ -> alt |> plPushAlt (pl_unify_CONS_hd r x (fun rs alt -> PL_STEP(loop (i+1) xs rs,alt))))
+                    |> unify_e x (unify_r r xs (pl_unify_int63 i n cc))) in
+       alt |> loop start l r;;
+  NondetPred_4(nth0,n,l,e,r)   alt |> aux__nth_4 ~me ~start:0 n l e r cc;;
+  NondetPred_4(nth1,n,l,e,r)   alt |> aux__nth_4 ~me ~start:1 n l e r cc;;
+
+  (*  select/4  ______________________________________________________________________________  *)
+  (* xs and ys are the same but for x and y at one position *)
+  NondetPred_4(select,x,xs,y,ys)
+    let unify_r = unify_rest_of ys [xs;x;y] in
+    let (u_x,u_y) = (get_unify_for x,get_unify_for y) in
+    let rec loop xs ys alt =
+      alt |> pl_unify_2CONS xs ys (fun a xs b ys alt ->
+                 (match pl_deref xs, pl_deref ys with
+                  | #no_CONS_var, _ | _, #no_CONS_var -> alt
+                  | _ -> alt |> plPushAlt (plUnify a b (fun alt -> PL_STEP(loop xs ys,alt))))
+                 |> u_x a (u_y b (unify_r ys xs cc))) in
+    alt |> loop xs ys;;
+
   (*  append_item/3  _________________________________________________________________________  *)
   NondetPred_3(append_item,xs,y,zs)
     match pl_deref xs with
