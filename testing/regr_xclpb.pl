@@ -93,3 +93,9 @@ sols(L) :- findall(X-Y-Z, (sat(X+Y), labeling([X,Z,Y])), L).
 many(0) :- !.
 many(N) :- sat(X+Y), sat(Y=<Z), sat(X#Z), Y == Z, X = 0, Y == 1, N1 is N-1, many(N1).
 :- many(5000).
+
+% nothing is kept: once a table of all nodes stayed as big as it had been
+:- use_module(library(gc)).
+live(W) :- do_full_major_collection, do_full_major_collection, get_stats(L), member(live_words-W, L).
+posts(N) :- ( between(1, N, _), sat(X+Y), sat(X=:=Y), fail ; true ).
+:- posts(1000), live(W0), posts(100000), live(W1), W1 < W0 + 20000.

@@ -408,9 +408,10 @@ Use SICStus Prolog for higher performance in many cases.
    updated.  The occurs check does not look into a mutable: a BDD is made
    of nodes that are there already, and without this each binding of a
    variable to a node would walk through the whole BDD.  All nodes are made
-   by library(xclpb), which uses an existing one if there is one, and finds
-   them in a table that the garbage collector cleans up.  (In the original,
-   each variable has an association table of its nodes, and a node an ID.)
+   by library(xclpb).  (In the original, each variable has an association
+   table of its nodes, and a node an ID.)  Within one BDD, no two nodes
+   have the same variable and children; but equal BDDs may be different
+   nodes: use bdd_equal/2, not (==)/2, except for 0 and 1.
 
    Variable aliasing is treated as a conjunction of corresponding SAT
    formulae.
@@ -802,7 +803,7 @@ node_var_low_high(Node, Var, Low, High) :-
    and reduced BDD.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-sat_bdd(V, Node)           :- var(V), !, bdd_make_node(V, 0, 1, Node).
+sat_bdd(V, Node)           :- var(V), !, bdd_literal(V, Node).
 sat_bdd(I, I)              :- integer(I), !.
 sat_bdd(V^Sat, Node)       :- !, sat_bdd(Sat, BDD), existential(V, BDD, Node).
 sat_bdd(card(Is,Fs), Node) :- !, counter_network(Is, Fs, Node).
@@ -827,7 +828,7 @@ counter_network(Cs, Fs, Node) :-
         % highest index must be processed first.
         variables_in_index_order(Vars0, Vars1),
         reverse(Vars1, Vars),
-        counter_network_(Vars, Indicators, Node0),
+        bdd_count_true(Vars, Indicators, Node0),
         foldl(existential_and, ExBDDs, Node0, Node).
 
 % Introduce fresh variables for expressions that are not variables.
@@ -846,13 +847,6 @@ formulas_variables([F|Fs], [V|Vs]) -->
             [V-BDD]
         ),
         formulas_variables(Fs, Vs).
-
-counter_network_([], [Node], Node).
-counter_network_([Var|Vars], [I|Is0], Node) :-
-        foldl(indicators_pairing(Var), Is0, Is, I, _),
-        counter_network_(Vars, Is, Node).
-
-indicators_pairing(Var, I, Node, Prev, I) :- bdd_make_node(Var, Prev, I, Node).
 
 fill_indicators([], _, _).
 fill_indicators([I|Is], Index0, Cs) :-
@@ -1059,8 +1053,8 @@ is_bdd(BDD) :-
             (   same_length(Ls0, Ls1) -> true
             ;   domain_error(reduced_ites, (ITEs,Ls0,Ls1))
             ),
-            (   member(ITE, ITEs), \+ registered_node(ITE) ->
-                domain_error(registered_node, ITE)
+            (   member(_-ite(_,Same0,Same), ITEs), Same0 == Same ->
+                domain_error(reduced_ites, Same)
             ;   true
             ),
             (   member(I, ITEs), \+ clpb_ordered(I) ->
@@ -1084,13 +1078,6 @@ greater_varindex_than(Node, VI) :-
                 OI > VI
             ;   true
             )
-        ).
-
-registered_node(Node-ite(Var,High,Low)) :-
-        (   var(Var) ->
-            bdd_make_node(Var, Low, High, Node0),
-            Node == Node0
-        ;   true
         ).
 
 bdd_ites(BDD, ITEs) :-
@@ -1561,7 +1548,8 @@ variables_separation_([F0|Fs0], Ds, Rest) -->
               sat_bdd(F, BDD),
               bdd_variables(BDD, Vs0),
               exclude(universal_var, Vs0, Vs),
-              maplist(existential_(BDD), Vs, Nodes),
+              maplist(existential_(BDD), Vs, Nodes0),
+              bdd_unique(Nodes0, Nodes),
               phrase(pairs(Nodes), Pairs),
               group_pairs_by_key(Pairs, Groups),
               phrase(groups_separation(Groups, BDD), ANFs) },
@@ -1588,7 +1576,7 @@ groups_separation([BDD1-BDDs|Groups], OrigBDD) -->
 separate_pairs([], _, _) --> [].
 separate_pairs([BDD2|Ps], BDD1, OrigBDD) -->
         (   { bdd_apply(*, BDD1, BDD2, And),
-              And == OrigBDD } ->
+              bdd_equal(And, OrigBDD) } ->
             [BDD2]
         ;   []
         ),

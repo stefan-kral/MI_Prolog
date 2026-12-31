@@ -1,6 +1,9 @@
 (* library(xclpb): its predicates, the one place they are declared.
    Expanded into Lib__xclpb's signature and its registration. *)
-SEMIDET(bdd_make_node,4)
+SEMIDET(bdd_literal,2)
+SEMIDET(bdd_count_true,3)
+SEMIDET(bdd_unique,2)
+SEMIDET(bdd_equal,2)
 SEMIDET(bdd_apply,4)
 SEMIDET(bdd_restriction,4)
 SEMIDET(bdd_quantify,4)
