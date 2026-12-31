@@ -1078,8 +1078,52 @@ node_ite(Node, Node-ite(Var,High,Low)) :-
 labeling(Vs0) :-
         must_be(list, Vs0),
         maplist(labeling_var, Vs0),
-        variables_in_index_order(Vs0, Vs),
-        maplist(indomain, Vs).
+        term_variables(Vs0, Vs1),
+        variables_in_index_order(Vs1, Vs),
+        (   only_clpb(Vs) ->
+            labeling_values(Vs, Values),
+            Vs = Values
+        ;   maplist(indomain, Vs)
+        ).
+
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+   MI-Prolog: binding variables one by one means propagation each time,
+   a pass over all that is left of the BDD.  If there is nothing but
+   CLP(B) on the variables, nobody can tell the difference if the values
+   are determined first, on the BDDs alone, and all variables are bound
+   at once.  Otherwise (a goal frozen on a variable, say) they are bound
+   one by one, so that other constraints can fail early.  The same with
+   atoms, where a BDD that is not 0 may be unsatisfiable.
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+% nothing else on Vs and the variables in the BDDs of Vs
+only_clpb(Vs) :-
+        bdd_only_clpb(Vs),
+        maplist(var_root, Vs, Roots0),
+        term_variables(Roots0, Roots),
+        \+ ( member(Root, Roots),
+             root_get_formula_bdd(Root, _, BDD),
+             bdd_all_variables(BDD, Ws),
+             \+ bdd_only_clpb(Ws) ).
+
+var_root(V, Root) :- ( var_index_root(V, _, Root0) -> Root = Root0 ; Root = none ).
+
+% Vs in index order; 0 before 1
+labeling_values([], []).
+labeling_values([V|Vs], [Value|Values]) :-
+        (   var_index_root(V, I, Root),
+            root_get_formula_bdd(Root, F, BDD0) ->
+            bdd_restriction(BDD0, I, 0, Low),
+            bdd_restriction(BDD0, I, 1, High),
+            (   Low == 0 -> Value = 1, BDD = High
+            ;   High == 0 -> Value = 0, BDD = Low
+            ;   Value = 0, BDD = Low
+            ;   Value = 1, BDD = High
+            ),
+            root_put_formula_bdd(Root, F, BDD)
+        ;   indomain(Value)
+        ),
+        labeling_values(Vs, Values).
 
 labeling_var(V) :- var(V), !.
 labeling_var(V) :- V == 0, !.
@@ -1216,7 +1260,8 @@ random_labeling(Seed, Vars) :-
                    throw(randsol(Vars, Bs))),
                   randsol(Vars, Bs),
                   true),
-            maplist(call, Bs),
+            pairs_keys_values(Bs, BVs, Values),
+            BVs = Values, % all at once
             % set remaining variables to 0 or 1 with equal probability
             include(var, Vars, Remaining),
             maplist(maybe_zero, Remaining)
@@ -1233,8 +1278,8 @@ random_bindings(VNum, Node) -->
           bdd_count(Node, VNum, Total),
           bdd_count(Low, VNum, LCount) },
         (   { weighted_maybe(LCount, Total) } ->
-            [Var=0], random_bindings(VNum, Low)
-        ;   [Var=1], random_bindings(VNum, High)
+            [Var-0], random_bindings(VNum, Low)
+        ;   [Var-1], random_bindings(VNum, High)
         ).
 
 weighted_maybe(K, N) :-
@@ -1291,95 +1336,86 @@ weighted_maximum(Ws, Vars, Max) :-
         % MI-Prolog: with the weights of the variables before the first of
         % the BDD.  The original left them out: sat((X + ~X)*(Y=<Z)),
         % weighted_maximum([3,1,1], [X,Y,Z], M) gave M = 2, not 5.
-        bdd_maximum_(BDD, Pairs, Max0, MaxTo),
-        Max is Max0 + MaxTo,
-        max_labeling(BDD, Pairs).
+        bdd_maximum(BDD, Pairs, 0, Max0),
+        Max = Max0,
+        (   only_clpb(Vars) ->
+            max_labeling(BDD, Pairs, Values),
+            VarsIndexOrder = Values
+        ;   max_labeling(BDD, Pairs, VarsIndexOrder)
+        ).
 
 group_sumweights_pair((I-V)-Ws, (I-V)-W) :- sum_list(Ws, W).
 
-max_labeling(Node, Pairs) :-
-        (   Node == 1 -> max_upto(Pairs, _, _)
+% MI-Prolog: Vs are the variables of Pairs, to bind them one by one, or a
+% list of others that get the values.
+max_labeling(Node, Pairs, Vs) :-
+        (   Node == 1 -> max_upto(Pairs, _, _, Vs, _, _)
         ;   get_mutable(N, Node),
-            max_labeling_(N, Pairs)
+            max_labeling_(N, Pairs, Vs)
         ).
 
-max_labeling_(node(Var,Low,High,Aux), Pairs0) :-
-        max_upto(Pairs0, Var, Pairs),
+max_labeling_(node(Var,Low,High,Aux), Pairs0, Vs0) :-
+        max_upto(Pairs0, Var, Pairs, Vs0, Value, Vs),
         get_attr(Aux, clpb_max, max(_,Dir)),
-        direction_labeling(Dir, Var, Low, High, Pairs).
+        direction_labeling(Dir, Value, Low, High, Pairs, Vs).
 
-max_upto([], _, _).
-max_upto([Var0-Weight|VWs0], Var, VWs) :-
-        (   Var == Var0 -> VWs = VWs0
+% values for the variables before Var; Value is that of Var
+max_upto([], _, _, [], _, _).
+max_upto([Var0-Weight|VWs0], Var, VWs, [V|Vs0], Value, Vs) :-
+        (   Var == Var0 -> VWs = VWs0, Value = V, Vs = Vs0
         ;   Weight =:= 0 ->
-            (   Var0 = 0 ; Var0 = 1 ),
-            max_upto(VWs0, Var, VWs)
-        ;   Weight < 0 -> Var0 = 0, max_upto(VWs0, Var, VWs)
-        ;   Var0 = 1, max_upto(VWs0, Var, VWs)
+            (   V = 0 ; V = 1 ),
+            max_upto(VWs0, Var, VWs, Vs0, Value, Vs)
+        ;   Weight < 0 -> V = 0, max_upto(VWs0, Var, VWs, Vs0, Value, Vs)
+        ;   V = 1, max_upto(VWs0, Var, VWs, Vs0, Value, Vs)
         ).
 
-direction_labeling(low, 0, Low, _, Pairs)   :- max_labeling(Low, Pairs).
-direction_labeling(high, 1, _, High, Pairs) :- max_labeling(High, Pairs).
+direction_labeling(low, 0, Low, _, Pairs, Vs)   :- max_labeling(Low, Pairs, Vs).
+direction_labeling(high, 1, _, High, Pairs, Vs) :- max_labeling(High, Pairs, Vs).
 
-bdd_maximum(Node, Pairs, Max) :-
-        (   Node == 1 -> bdd_maximum_true(Pairs, Max)
-        ;   get_mutable(N, Node),
-            bdd_maximum_node(N, Pairs, Max)
-        ).
-
-bdd_maximum_true(Pairs, Max) :-
-        pairs_values(Pairs, Weights0),
-        include(<(0), Weights0, Weights),
-        sum_list(Weights, Max).
-bdd_maximum_node(node(Var,Low,High,Aux), Pairs0, Max) :-
-        (   get_attr(Aux, clpb_max, max(Max,_)) -> true
-        ;   (   skip_to_var(Var, Weight, Pairs0, Pairs),
-                (   Low == 0 ->
-                    bdd_maximum_(High, Pairs, MaxHigh, MaxToHigh),
-                    Max is MaxToHigh + MaxHigh + Weight,
-                    Dir = high
-                ;   High == 0 ->
-                    bdd_maximum_(Low, Pairs, MaxLow, MaxToLow),
-                    Max is MaxToLow + MaxLow,
-                    Dir = low
-                ;   bdd_maximum_(Low, Pairs, MaxLow, MaxToLow),
-                    bdd_maximum_(High, Pairs, MaxHigh, MaxToHigh),
-                    Max0 is MaxToLow + MaxLow,
-                    Max1 is MaxToHigh + MaxHigh + Weight,
-                    Max is max(Max0,Max1),
-                    (   Max0 =:= Max1 -> Dir = _Any
-                    ;   Max0 < Max1 -> Dir = high
-                    ;   Dir = low
-                    )
-                ),
-                store_maximum(Aux, Max, Dir)
-            )
-        ).
-
-bdd_maximum_(Node, Pairs, Max, MaxTo) :-
-	bdd_maximum(Node, Pairs, Max),
-	between_weights(Node, Pairs, MaxTo).
-
-store_maximum(Aux, Max, Dir) :- put_attr(Aux, clpb_max, max(Max,Dir)).
-
-between_weights(Node, Pairs0, MaxTo) :-
-        (   Node == 1 -> MaxTo = 0
+% MI-Prolog: Max is S plus the maximum for Node, Pairs being the variables
+% from that of Node on or from an earlier one, with their weights.  (In the
+% original, a DCG gives the weights of the variables skipped and returns the
+% rest of Pairs: with the occurs check, a pass over it for each node.)
+bdd_maximum(Node, Pairs, S, Max) :-
+        (   Node == 1 ->
+            bdd_maximum_true(Pairs, S, Max)
         ;   node_var_low_high(Node, Var, _, _),
-            phrase(skip_to_var_(Var, _, Pairs0, _), Weights0),
-            include(<(0), Weights0, Weights),
-            sum_list(Weights, MaxTo)
+            bdd_maximum_at(Pairs, Var, Node, S, Max)
         ).
 
-skip_to_var(Var, Weight, Pairs0, Pairs) :-
-        phrase(skip_to_var_(Var, Weight, Pairs0, Pairs), _).
+bdd_maximum_true([], S, S).
+bdd_maximum_true([_-Weight|VWs], S0, S) :-
+        S1 is S0 + max(Weight, 0),
+        bdd_maximum_true(VWs, S1, S).
 
-skip_to_var_(Var, Weight, [Var0-Weight0|VWs0], VWs) -->
-        (   { Var == Var0 } ->
-            { Weight = Weight0, VWs0 = VWs }
-        ;   (   { Weight0 =< 0 } -> []
-            ;   [Weight0]
+bdd_maximum_at([Var0-Weight|VWs], Var, Node, S0, Max) :-
+        (   Var0 == Var ->
+            node_aux(Node, Aux),
+            (   get_attr(Aux, clpb_max, max(Max0,_)) -> true
+            ;   node_var_low_high(Node, _, Low, High),
+                bdd_maximum_node(Low, High, Weight, VWs, Max0, Dir),
+                put_attr(Aux, clpb_max, max(Max0,Dir))
             ),
-            skip_to_var_(Var, Weight, VWs0, VWs)
+            Max is S0 + Max0
+        ;   S1 is S0 + max(Weight, 0),
+            bdd_maximum_at(VWs, Var, Node, S1, Max)
+        ).
+
+bdd_maximum_node(Low, High, Weight, VWs, Max, Dir) :-
+        (   Low == 0 ->
+            bdd_maximum(High, VWs, Weight, Max),
+            Dir = high
+        ;   High == 0 ->
+            bdd_maximum(Low, VWs, 0, Max),
+            Dir = low
+        ;   bdd_maximum(Low, VWs, 0, Max0),
+            bdd_maximum(High, VWs, Weight, Max1),
+            Max is max(Max0,Max1),
+            (   Max0 =:= Max1 -> Dir = _Any
+            ;   Max0 < Max1 -> Dir = high
+            ;   Dir = low
+            )
         ).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

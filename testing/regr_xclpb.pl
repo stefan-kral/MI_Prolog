@@ -59,3 +59,15 @@ binomial(_, 0, 1) :- !.
 binomial(N, K, B) :- N1 is N-1, K1 is K-1, binomial(N1, K1, B1), B is B1*N//K.
 :- numlist(0, 12, Is), \+ ( member(K, Is), length(L, 12), sat(card([K], L)), sat_count(+[1|L], N), \+ binomial(12, K, N) ).
 :- numlist(1, 300, Is), \+ ( member(I, Is), length(L, 12), K is I mod 13, sat(card([K], L)), sat_count(+[1|L], N), \+ binomial(12, K, N) ).
+
+% labeling/1 and weighted_maximum/3 determine all values first if there is
+% nothing else on the variables; with frozen goals they bind one by one
+:- length(L, 60), sat(card([30], L)), findall(L, (member(_, [1,2]), once(labeling(L))), [A,A]), sumlist(A, 30), append(Z, [1|_], A), length(Z, 30), !.
+:- sat(X+Y+Z), findall(X-Z, labeling([Z,X]), [0-0,0-1,1-0,1-1]), findall(X/V, labeling([V,X,X]), L), length(L, 4).
+:- sat(X#Y), freeze(X, X =:= 1), findall([X,Y], labeling([X,Y]), [[1,0]]).
+:- length(L, 40), sat(+L), L = [X,Y|_], freeze(X, freeze(Y, throw(woken(X,Y)))), catch(labeling(L), woken(A,B), true), A-B == 0-0, var(X).
+:- sat(X=<Y), sat(a=<Z), labeling([X,Y,Z]), X-Y-Z == 0-0-1.
+:- length(L, 100), sat(card([50], L)), findall(W, (between(1, 100, I), W is I-20), Ws),
+   weighted_maximum(Ws, L, M), M =:= 50*(31+80)//2, append(Z, [1|_], L), length(Z, 50), !.
+:- sat(X#Y), findall(M-[X,Y,Z], weighted_maximum([2,2,0], [X,Y,Z], M), L), msort(L, [2-[0,1,0],2-[0,1,1],2-[1,0,0],2-[1,0,1]]).
+:- sat(X#Y), freeze(X, X =:= 1), findall(M-[X,Y], weighted_maximum([2,2], [X,Y], M), [2-[1,0]]).

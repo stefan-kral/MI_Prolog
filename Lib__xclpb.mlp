@@ -485,6 +485,19 @@ module Lib__xclpb : sig
                     :: Stdlib.List.map (fun (d,b) -> eq (var_or_atom d) (var_or_atom b)) als in
        pl_unify ex ex' ctx alt && pl_unify goals (plList_of_list goals') ctx alt;;
 
+  (* bdd_only_clpb(+Vars): no other constraints or frozen goals on the variables,
+     and none of them stands for an atom *)
+  let clpb_indices = memo (fun () ->
+    Stdlib.Hashtbl.fold (fun (m,_,_) i is -> if m = "clpb" then i :: is else is) all_attribute_indices []);;
+
+  SemidetPred_1(bdd_only_clpb,vs)
+    getList_of_plList ~me vs
+    |> Stdlib.List.for_all (fun v -> match pl_deref v with
+         | `AV a -> a.a_blocked = []
+                    && Stdlib.List.for_all (fun (i,_) -> i <> clpb_atom_index ()
+                                                         && Stdlib.List.mem i (clpb_indices ())) a.a_atts
+         | _     -> true);;
+
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__xclpb.preds.mlh"
 end;;
