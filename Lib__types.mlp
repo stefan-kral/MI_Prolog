@@ -4,12 +4,49 @@ module Lib__types : sig
 
   DEFINE_MODULE_NAMEx(types);;
 
-  (* library(types): SICStus-style type checking and error raising.
+  (* library(types) as in SICStus 4:
      - must_be(+Term, +Type, +Goal, +ArgNo)
      - illarg(+ErrorTerm, +Goal, +ArgNo[, +Culprit])
-     `Goal' is used as the error context (the 2nd argument of error/2). *)
+     The errors are error(ISO, SICStus): the second argument repeats the
+     error with Goal and ArgNo (0: no argument in particular), e.g.
+       error(type_error(integer,a), type_error(foo(a),1,integer,a)) *)
 
-  (* --- must_be/4 ------------------------------------------------------ *)
+  type where = { goal : plTerm; arg_no : plTerm }
+
+  let raise_ iso sicstus = plThrow (plTerm__error_2 ~me:(sicstus :> plTerm) iso)
+
+  let bad_inst w =
+    raise_ (`Atom "instantiation_error") (pl_callable2 "instantiation_error" w.goal w.arg_no)
+  let bad_uninst w x =
+    raise_ (pl_callable1 "uninstantiation_error" x) (pl_callable3 "uninstantiation_error" w.goal w.arg_no x)
+  let bad_type w t x =
+    raise_ (pl_callable2 "type_error" t x)   (pl_callableN "type_error"   [|w.goal; w.arg_no; t; x|])
+  let bad_domain w d x =
+    raise_ (pl_callable2 "domain_error" d x) (pl_callableN "domain_error" [|w.goal; w.arg_no; d; x|])
+  let bad_repr w r =
+    raise_ (pl_callable1 "representation_error" r) (pl_callable3 "representation_error" w.goal w.arg_no r)
+
+  (* --- the type terms -------------------------------------------------- *)
+
+  let is_number t = match pl_deref t with `Int _ | `Float _ -> true | _ -> false
+
+  let is_proper_list t = match pl_skip_list t with #is_Nil -> true | _ -> false
+
+  let is_range r = match pl_deref r with
+    | `Compound2("between",l,u)                         -> is_number l && is_number u
+    | `Compound1((">="|">"|"<"|"=<"|"=:="|"=\\="), l) -> is_number l
+    | _                                                 -> false
+
+  (* checked before the term, and as a whole: list(nonsense) is an error for
+     the empty list, too *)
+  let rec is_type t = match pl_deref t with
+    | `Atom ("term"|"var"|"nonvar"|"ground"|"simple"|"atom"|"atomic"|"callable"|"compound"
+             |"float"|"integer"|"number"|"db_reference"|"mutable"|"boolean"|"character"
+             |"character_code"|"order"|"pair"|"list"|"proper_list"|"pred_spec"|"pred_spec_tree") -> true
+    | `Compound1(("list"|"proper_list"|"var_or"), t)   -> is_type t
+    | `Compound1("oneof", l)                           -> is_proper_list l
+    | `Compound1(("integer"|"float"|"number"), r)      -> is_range r
+    | _                                                -> false
 
   let num_le a b =                      (* a =< b, for Int/Float plTerms *)
     match pl_deref a, pl_deref b with
@@ -19,104 +56,162 @@ module Lib__types : sig
     | `Float x, `Float y -> Float.(x <= y)
     | _                  -> false
 
-  (* check `culprit' against a rangeterm;
-     domain_error(range, culprit) if out *)
-  let aux__check_range ~me ~culprit range =
-    let ok = match pl_deref range with
-      | `Compound2("between", l, u) -> num_le l culprit && num_le culprit u
-      | `Compound1(">=",  l) -> num_le l culprit
-      | `Compound1(">",   l) -> num_le l culprit && not (num_le culprit l)
-      | `Compound1("=<",  u) -> num_le culprit u
-      | `Compound1("<",   u) -> num_le culprit u && not (num_le u culprit)
-      | `Compound1("=:=", v) -> num_le v culprit && num_le culprit v
-      | `Compound1("=\\=",v) -> not (num_le v culprit && num_le culprit v)
-      | _                    -> plThrow__error__domain_error ~me (`Atom "rangeterm") range in
-    if not ok then plThrow__error__domain_error ~me range culprit
+  let in_range x r = match pl_deref r with
+    | `Compound2("between", l, u) -> num_le l x && num_le x u
+    | `Compound1(">=",  l) -> num_le l x
+    | `Compound1(">",   l) -> num_le l x && not (num_le x l)
+    | `Compound1("=<",  u) -> num_le x u
+    | `Compound1("<",   u) -> num_le x u && not (num_le u x)
+    | `Compound1("=:=", v) -> num_le v x && num_le x v
+    | `Compound1(_ (* =\= *), v) -> not (num_le v x && num_le x v)
+    | _                    -> false
 
-  let rec aux__must_be ~me ~culprit a_type =
-    let cul        = pl_deref culprit in
-    let is_var     = match cul with #is_var -> true | _ -> false in
-    let inst ()    = plThrow__error__instantiation_error ~me in
-    let type_err t = plThrow__error__type_error ~me (`Atom t) culprit in
-    let dom      d = plThrow__error__domain_error ~me d culprit in
-    let need pred t = if is_var then inst () else if not (pred cul) then type_err t in
-    match pl_deref a_type with
-    | #is_var                 -> inst ()          (* the TYPE must be given *)
-    | `Atom "term"            -> ()
-    | `Atom "var"             -> (match cul with #is_var -> () | _ -> plThrow__error__uninstantiation_error ~me culprit)
-    | `Atom "nonvar"          -> if is_var then inst ()
-    | `Atom "atom"            -> need (function `Atom _ -> true | _ -> false) "atom"
-    | `Atom "atomic"          -> need (function `Atom _ | `Int _ | `Float _ | `Nil _ -> true | _ -> false) "atomic"
-    | `Atom "simple"          -> (match cul with #is_var | `Atom _ | `Int _ | `Float _ | `Nil _ -> () | _ -> type_err "atomic")
-    | `Atom "integer"         -> need (function `Int _ -> true | _ -> false) "integer"
-    | `Atom "float"           -> need (function `Float _ -> true | _ -> false) "float"
-    | `Atom "number"          -> need (function `Int _ | `Float _ -> true | _ -> false) "number"
-    | `Atom "callable"        -> need (function #is_callable -> true | _ -> false) "callable"
-    | `Atom "compound"        -> need (function #is_compound -> true | _ -> false) "compound"
-    | `Atom "pair"            -> need (function `Pair _ -> true | _ -> false) "pair"
-    | `Atom "boolean"         -> (match cul with #is_var -> inst () | `Atom ("true"|"false") -> () | _ -> dom (`Atom "boolean"))
-    | `Atom "order"           -> (match cul with #is_var -> inst () | `Atom ("<"|"="|">") -> () | _ -> dom (`Atom "order"))
-    | `Atom ("list"|"proper_list") -> if is_var then inst () else if not (pl_is_list culprit) then type_err "list"
-    | `Atom "ground"          -> if not (pl_is_ground culprit) then inst ()
-    | `Compound1(("list"|"proper_list"), elt_t) ->
-       if is_var then inst () else if not (pl_is_list culprit) then type_err "list"
-       else List.iter ~f:(fun e -> aux__must_be ~me ~culprit:e elt_t) (getList_of_plList ~me culprit)
-    | `Compound1("var_or", t) -> if not is_var then aux__must_be ~me ~culprit t
-    | `Compound1("oneof", lst) ->
-       if is_var then inst ()
-       else if not (List.exists ~f:(fun i -> plUnifiable (THE_ENGINE) (cul:>plTerm) i) (getList_of_plList ~me lst))
-            then dom a_type
-    | `Compound1(("integer"|"number"|"float" as base), range) ->
-       aux__must_be ~me ~culprit (`Atom base);
-       aux__check_range ~me ~culprit range
-    | _ -> plThrow__error__domain_error ~me (`Atom "type") a_type   (* unsupported typeterm *)
+  (* pred_spec: Name/Arity, also M:Spec; pred_spec_tree: also (A,B), lists.
+     `Bad wins over `Inst: an error that is certain *)
+  let worst a b = match a, b with
+    | `Bad, _  | _, `Bad  -> `Bad
+    | `Inst, _ | _, `Inst -> `Inst
+    | `Ok, `Ok            -> `Ok
+
+  let rec spec_status t = match pl_deref t with
+    | #is_var -> `Inst
+    | `Compound2(":",m,p) -> (match pl_deref m with
+                              | #is_var -> `Inst
+                              | `Atom _ -> spec_status p
+                              | _       -> `Bad)
+    | `Compound2("/",f,a) -> (match pl_deref f, pl_deref a with
+                              | `Atom _, `Int n when Z.sign n >= 0 -> `Ok
+                              | (#is_var|`Atom _), #is_var         -> `Inst
+                              | #is_var, `Int n when Z.sign n >= 0 -> `Inst
+                              | _                                  -> `Bad)
+    | _ -> `Bad
+
+  let rec tree_status t =
+    break_point ();
+    match pl_deref t with
+    | #is_var             -> `Inst
+    | #is_Nil             -> `Ok
+    | `Compound2(",",a,b) -> worst (tree_status a) (tree_status b)
+    | `Compound2(":",m,b) as t -> (match pl_deref m with
+                                   | `Atom _ -> tree_status b
+                                   | _       -> spec_status (t:>plTerm))
+    | #is_CONS as c       -> let (x,xs) = args_of_CONS c in
+                             worst (tree_status x)
+                                   (match pl_deref xs with
+                                    | #is_var | #is_Nil | #is_CONS -> tree_status xs
+                                    | _                            -> `Bad)
+    | t                   -> spec_status (t:>plTerm)
+
+  (* --- must_be/4 ------------------------------------------------------ *)
+
+  (* x is of type t, known to be one *)
+  let rec check w x t =
+    let x' = pl_deref x in
+    let bound () = match x' with #is_var -> bad_inst w | _ -> () in
+    let need pred t = bound (); if not (pred x') then bad_type w (`Atom t) x in
+    let status t = function
+      | `Ok -> () | `Inst -> bad_inst w | `Bad -> bad_type w (`Atom t) x in
+    let proper () = match pl_skip_list x with
+      | #is_Nil -> ()
+      | #is_var -> bad_inst w
+      | _       -> bad_type w (`Atom "list") x in
+    match pl_deref t with
+    | `Atom "term"          -> ()
+    | `Atom "var"           -> (match x' with #is_var -> () | _ -> bad_uninst w x)
+    | `Atom "nonvar"        -> bound ()
+    | `Atom "ground"        -> if not (pl_is_ground x) then bad_inst w
+    | `Atom "simple"        -> (match x' with
+                                | #is_var | `Atom _ | `Int _ | `Float _ | `Nil _ -> ()
+                                | _ -> bad_type w (`Atom "simple") x)
+    | `Atom "atom"          -> need (function `Atom _ | `Nil _ -> true | _ -> false) "atom"
+    | `Atom "atomic"        -> need (function `Atom _ | `Int _ | `Float _ | `Nil _ -> true | _ -> false) "atomic"
+    | `Atom "integer"       -> need (function `Int _ -> true | _ -> false) "integer"
+    | `Atom "float"         -> need (function `Float _ -> true | _ -> false) "float"
+    | `Atom "number"        -> need (function `Int _ | `Float _ -> true | _ -> false) "number"
+    | `Atom "callable"      -> need (function #is_callable -> true | _ -> false) "callable"
+    | `Atom "compound"      -> need (function #is_compound -> true | _ -> false) "compound"
+    | `Atom "pair"          -> need (function `Pair _ -> true | _ -> false) "pair"
+    | `Atom "mutable"       -> need (function `Mut _ -> true | _ -> false) "mutable"
+    | `Atom "db_reference"  -> need (fun _ -> false) "db_reference"             (* there are none *)
+    | `Atom "boolean"       -> need (function `Atom ("true"|"false") -> true | _ -> false) "boolean"
+    | `Atom "character"     -> need (function `Atom s -> utf8_length s = 1 | _ -> false) "character"
+    | `Atom "character_code"-> need (function `Int _ -> true | _ -> false) "integer";
+                               (match x' with
+                                | `Int z when not (z_fits_code z) -> bad_repr w (`Atom "character_code")
+                                | _                               -> ())
+    | `Atom "order"         -> need (function `Atom _ | `Nil _ -> true | _ -> false) "atom";
+                               (match x' with
+                                | `Atom ("<"|"="|">") -> ()
+                                | _                   -> bad_domain w (`Atom "order") x)
+    | `Atom ("list"|"proper_list") -> proper ()
+    | `Atom "pred_spec"     -> status "pred_spec"      (spec_status x)
+    | `Atom "pred_spec_tree"-> status "pred_spec_tree" (tree_status x)
+    | `Compound1(("list"|"proper_list"), t) ->
+       proper (); List.iter (getList_of_plList ~me:w.goal x) ~f:(fun e -> break_point (); check w e t)
+    | `Compound1("var_or", t)-> (match x' with #is_var -> () | _ -> check w x t)
+    | `Compound1("oneof", l) as t ->
+       bound ();
+       if not (List.exists (getList_of_plList ~me:w.goal l) ~f:(fun y -> plUnifiable (THE_ENGINE) x y))
+       then bad_domain w (t:>plTerm) x
+    | `Compound1(("integer"|"number"|"float" as base), r) ->
+       check w x (`Atom base);
+       if not (in_range x r) then bad_domain w r x
+    | _                     -> ()                                               (* not: is_type t *)
+
+  let aux__must_be ~goal ~arg_no x t =
+    let me () = { goal = pl_callableN "must_be" [|x; t; goal; arg_no|]; arg_no = plIntTerm 2 } in
+    (match pl_deref t with
+     | #is_var                   -> bad_inst (me ())
+     | _ when not (is_type t)    -> bad_domain (me ()) (`Atom "typeterm") t
+     | _                         -> ());
+    check { goal; arg_no } x t
 
   NondetPred_4(must_be,term,a_type,goal,arg_no)
-    aux__must_be ~me:(goal:>plTerm) ~culprit:term a_type;
+    aux__must_be ~goal ~arg_no term a_type;
     cc alt;;
 
   (* --- illarg/3,4 ----------------------------------------------------- *)
 
-  (* argument ArgNo of Goal (the default culprit for illarg/3) *)
+  (* argument ArgNo of Goal: the culprit for illarg/3 (0: none) *)
   let aux__arg_of ~goal ~arg_no =
-    let n = match pl_deref arg_no with `Int z when Z.fits_int z -> Z.to_int z | _ -> 0 in
-    if n < 1 then (goal:>plTerm)
-    else match pl_deref goal with
-         | #is_compound as c -> let args = args_of_compound c in
-                                if n <= Array.length args then args.(n-1) else (goal:>plTerm)
-         | _ -> (goal:>plTerm)
+    match pl_deref goal, pl_deref arg_no with
+    | #is_compound as c, `Int z when Z.sign z > 0 && Z.leq z (Z.of_int (Array.length (args_of_compound c))) ->
+       (args_of_compound c).(Z.to_int z - 1)
+    | _ -> plFreshVar (THE_ENGINE)
 
-  (* raise the error described by `error_term' in context `me' (= the Goal) *)
-  let aux__illarg ~me ~culprit error_term =
-    match pl_deref error_term with
-    | #is_var              -> plThrow__error__instantiation_error ~me
-    | `Atom "var"          -> plThrow__error__instantiation_error ~me
-    | `Compound1("type",       t)    -> aux__must_be ~me ~culprit t;        (* may succeed if typed ok *)
-                                        plThrow__error__type_error ~me t culprit
-    | `Compound1("force_type", t)    -> plThrow__error__type_error ~me t culprit
-    | `Compound2("domain",     t, d) -> aux__must_be ~me ~culprit t;
-                                        plThrow__error__domain_error ~me d culprit
-    | `Compound1("representation", t)-> plThrow__error__representation_error ~me t
-    | `Compound1("evaluation", t)    -> plThrow__error__evaluation_error ~me t
-    | `Compound1("resource",   r)    -> plThrow__error__resource_error ~me r
-    | `Compound1("system",    _m)    -> plThrow__error__system_error ~me
-    | `Compound2("context",    ct, cmd) -> plThrow__error__context_error ~me ct cmd
+  (* raise the error described by e; type(T) and domain(T,D) check the type
+     first: with type(T) and a culprit of that type there is no error *)
+  let aux__illarg e ~goal ~arg_no culprit =
+    let w  = { goal; arg_no } in
+    let me () = { goal = pl_callableN "illarg" [|e; goal; arg_no; culprit|]; arg_no = plIntTerm 1 } in
+    let unknown () = bad_domain (me ()) (`Atom "illarg_error") e in
+    let args name xs = raise_ (pl_callable name (Array.of_list (fst xs))) (pl_callable name (Array.of_list (snd xs))) in
+    match pl_deref e with
+    | #is_var      -> bad_inst (me ())
+    | `Atom "var"  -> bad_inst w
     | #is_compound as c ->
        (match functor_and_args_of_callable c with
-        | "existence",   [| ot; cul2; _m  |] -> plThrow__error__existence_error  ~me ot cul2
-        | "permission",  [| op; ot;   _m  |] -> plThrow__error__permission_error ~me op ot culprit
-        | "consistency", [| c1; c2;    m  |] -> plThrow__error ~me (pl_compound3 "consistency_error" c1 c2 m)
-        | "syntax",      [| _p; m; _t; _a |] -> plThrow__error__syntax_error ~me m
-        | _ -> plThrow__error__type_error ~me (`Atom "illarg_spec") (error_term:>plTerm))
-    | _ -> plThrow__error__type_error ~me (`Atom "illarg_spec") (error_term:>plTerm)
+        | "type",           [|t|]           -> aux__must_be ~goal ~arg_no culprit t
+        | "domain",         [|t;d|]         -> aux__must_be ~goal ~arg_no culprit t; bad_domain w d culprit
+        | "force_type",     [|t|]           -> bad_type w t culprit
+        | "representation", [|r|]           -> bad_repr w r
+        | "evaluation",     [|ev|]          -> args "evaluation_error"  ([ev],              [goal;arg_no;ev;culprit])
+        | "existence",      [|ot;c;msg|]    -> args "existence_error"   ([ot;c],            [goal;arg_no;ot;c;msg])
+        | "permission",     [|op;ot;msg|]   -> args "permission_error"  ([op;ot;culprit],   [goal;op;ot;culprit;msg])
+        | "context",        [|ct;cmd|]      -> args "context_error"     ([ct;cmd],          [goal;ct;cmd])
+        | "consistency",    [|c1;c2;msg|]   -> args "consistency_error" ([c1;c2;msg],       [goal;c1;c2;msg])
+        | "syntax",         [|p;msg;ts;aft|]-> args "syntax_error"      ([msg],             [goal;p;msg;ts;aft])
+        | "resource",       [|r|]           -> args "resource_error"    ([r],               [goal;r])
+        | "system",         [|msg|]         -> raise_ (`Atom "system_error") (pl_callable1 "system_error" msg)
+        | _                                 -> unknown ())
+    | _ -> unknown ()
 
   NondetPred_3(illarg,error_term,goal,arg_no)
-    let () = aux__illarg ~me:(goal:>plTerm) ~culprit:(aux__arg_of ~goal ~arg_no) error_term in
+    aux__illarg error_term ~goal ~arg_no (aux__arg_of ~goal ~arg_no);
     cc alt;;
 
   NondetPred_4(illarg,error_term,goal,arg_no,culprit)
-    ignore arg_no;
-    let () = aux__illarg ~me:(goal:>plTerm) ~culprit error_term in
+    aux__illarg error_term ~goal ~arg_no culprit;
     cc alt;;
 
   (***)
