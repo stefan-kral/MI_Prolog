@@ -8002,7 +8002,8 @@ let aux__i_between ~me ~lb ~ub (v:is_PlainVar) cc alt =
        alt |> handle_finish n |> cc;;
 
 let aux__between ~me ~lb ~ub x cc alt =
-  let (lb,ub) = (pl_get_Z lb ~me, pl_get_Z ub ~me) in
+  let lb = pl_get_Z lb ~me and
+      ub = pl_get_Z ub ~me  in
   match pl_deref_integer ~me x with
   | `Int z when Z.(leq lb z && leq z ub) -> alt |> cc
   | `Int _______________________________ -> alt |> plFail
