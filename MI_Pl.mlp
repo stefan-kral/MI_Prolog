@@ -17923,7 +17923,18 @@ let mi_signal_handler__sigvtalrm _ =
                       | Some e -> raise e
                       | None   -> ();;
 
-let mi_signal_handler__sigprof _ =
+(* The progress animation.  It is written past stdout's buffer, over what was
+   there: only what is right of it is erased, so that nothing flickers.  The
+   sequence that erases it waits in the buffer: it gets out with the next output
+   of the program, or the next prompt, whichever is first.
+
+   Where it waits is known by the position of stdout: if that is another one now,
+   the program has written something.  This is shown first; and amid a line there
+   is no animation. *)
+let animation_erased_at = ref (-1)
+let stdout_is_terminal  = lazy (Unix.(try isatty stdout with Unix_error _ -> false))
+
+let mi_signal_handler__sigprof _ = if Lazy.force stdout_is_terminal then
   let open Printf in
   let           diff  = get_UNIX_runtime () -. !itimer_PROF__t_start in
   let (f_diff,i_diff) =   diff |> Float.modf in
@@ -17934,12 +17945,11 @@ let mi_signal_handler__sigprof _ =
     then [| "|";"/";"-";"\\" |]
     else [| "⠋";"⠙";"⠹";"⠸";"⠼";"⠴";"⠦";"⠧";"⠇";"⠏" |] in
 
-  let out_str = ref "" in
+  let out_str = ref "\r" in
   let out str = out_str := !out_str ^ str in
   out clock_chars.(let n = Array.length clock_chars in
                    let t = float_of_int n *. f_diff in
                    (int_of_float t) mod n);
-  (*  if   !i_diff > 0 *)
   out " ";
   if !i_diff >= 86400 then out (sprintf "%dd" (!i_diff / 86400));
   i_diff := !i_diff mod 86400;
@@ -17948,17 +17958,19 @@ let mi_signal_handler__sigprof _ =
   if !i_diff >= 60 then out (sprintf "%dm" (!i_diff / 60));
   i_diff := !i_diff mod 60;
   if !i_diff > 0 then out (sprintf "%ds" !i_diff);
-        
-(*        ignore ([86400,"d"; 3600,"h"; 60,"m"; 1,"s"]
-                |> List.fold_left ~init:i_diff
-                     ~f:(fun s (n,t) ->
-                       if s < n then s
-                       else (out (string_of_int (s / n));
-                             out t;
-                             s mod n)))); *)
-  Printf.printf "\r%s%!" !out_str;;
-  (*  print_string "\027[K"; *)
-(*  flush_all ();; *)
+
+  let ansi = TST_MI_FLAG(w_ANSI_escs) in
+  out (if ansi then "\027[K" else "       ");                (* 1d0h59m59s -> 1d1h *)
+
+  if pos_out stdout <> !animation_erased_at then out_flush stdout;
+  if out_col stdout = 0 then begin
+    (try ignore (Unix.single_write_substring Unix.stdout ~buf:!out_str ~pos:0 ~len:(String.length !out_str))
+     with Unix.Unix_error _ -> ());
+    if pos_out stdout <> !animation_erased_at then begin
+      print_string (if ansi then "\027[2K\r" else "\r                    \r");
+      animation_erased_at := pos_out stdout
+    end
+  end;;
 
 (* signals that throw error(unix_signal(_,_),_): see signal_due.  With
    exn0 = None: a tick while one is due.  (exn0 is made beforehand: making it
