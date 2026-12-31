@@ -30,6 +30,20 @@ module Lib__random : sig
   let max_float48 = Float.of_int one_shl_48;;
   let random_float () = Float.of_int (random_int48 ()) /. max_float48;;
 
+  (* 0 =< z < n, for n > 0 of any size.  As many random bits as n - 1 has, put
+     together from pieces of 48; again if that is n or more (less than two
+     attempts on average): each number is as likely.  With `mod' the small
+     ones would be more likely as soon as n comes near the range of the
+     generator: for n = 3*2^60 every second number was below 2^60. *)
+  let rec random_z (n:Z.t) : Z.t =
+    let bits = Z.numbits (Z.pred n) in
+    let rec pieces acc k =
+      break_point ();
+      if k <= 0 then acc
+      else pieces Z.(logor (shift_left acc 48) (of_int (random_int48 ()))) (k - 48) in
+    let z = if bits = 0 then Z.zero else Z.extract (pieces Z.zero bits) 0 bits in
+    if Z.lt z n then z else random_z n;;
+
   (*  n_ground_random_bools/4  _____________________________________  *)
   NondetPred_4(n_ground_random_bools,n,v0,v1,selection)
     if not (pl_is_ground v0 && pl_is_ground v1) then
@@ -87,11 +101,9 @@ module Lib__random : sig
     let  diff = Z.sub hi lo in
     if   Z.sign diff <= 0
     then false
-    else let z = if   z_fits_uint diff
-                 then let z = unsafe__int_of_z diff in
-                      Z.add lo (Z.of_int (random_int z))
-                 else let f = Z.to_float diff in
-                      Z.(add lo (of_float (f *. random_float ()))) in
+    else let z = Z.add lo (if   z_fits_uint diff && unsafe__int_of_z diff <= one_shl_48
+                           then Z.of_int (random_int (unsafe__int_of_z diff))
+                           else random_z diff) in
          pl_unify_integerNU z x ctx alt;;
 
   (*  random_member/2  _____________________________________________  *)

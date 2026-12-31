@@ -110,22 +110,6 @@ set_random(seed(Seed)) :-
         S is (Seed*2862933555777941757 + 3037000493) /\ 0x1fffffffffffffff \/ 1,
         setrand(S).
 
-% Lo =< X < Hi, of any size
-random_integer(Lo, Hi, X) :-
-        N is Hi - Lo,
-        N > 0,
-        random_digits(N, 1, 0, X0),
-        X is Lo + X0 mod N.
-
-% digits enough for the remainder to be as good as uniform
-random_digits(N, M, X0, X) :-
-        (   M >= N<<32 -> X = X0
-        ;   random(0, 4294967296, D),
-            X1 is X0<<32 \/ D,
-            M1 is M<<32,
-            random_digits(N, M1, X1, X)
-        ).
-
 goal_expansion(get_attr(Var, Module, Value), _, _, (var(Var),get_atts(Var, Access)), _) :-
         Access =.. [Module,Value].
 goal_expansion(put_attr(Var, Module, Value), _, _, put_atts(Var, Access), _) :-
@@ -1593,7 +1577,7 @@ random_bindings(VNum, Node) -->
         ).
 
 weighted_maybe(K, N) :-
-        random_integer(0, N, X),
+        random(0, N, X),
         X < K.
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
