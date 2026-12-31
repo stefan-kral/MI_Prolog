@@ -18,7 +18,7 @@ tot=0; bad=0
 for n in $names; do
   d=$(dirname "$n"); b=$(basename "$n")
   f="$TMP/$b.pl"
-  { printf ':- use_module(library(lists)).\n'
+  { printf ':- use_module(library(%s)).\n' lists termio compat
     cat "$HERE/runner.pl" "$HERE/driver.pl" "$HERE/$n.pl" "$HERE/$n.checks.pl"; } > "$f"
   out=$(cd "$TMP" && timeout "$TO" "$MI" -noinfo -nologo \
           --goal "consult('$f'), px_report, halt" </dev/null 2>/dev/null)

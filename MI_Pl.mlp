@@ -2871,7 +2871,7 @@ X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
 
 #define R(kind)   X(representation_error,kind,,)              (* (ISO)   representation_error/1 *)
   R(character) R(character_code) R(datetime) R(in_character) R(in_character_code)
-  R(max_arity) R(max_integer) R(min_integer) R(term)
+  R(max_arity) R(max_float) R(max_integer) R(min_integer) R(term)
 #undef R
 
 #define R(kind)   X(resource_error,kind,,)                          (* (ISO)   resource_error/1 *)
@@ -2903,6 +2903,12 @@ let [@inline never] finiteFloat_of_IEEEfp ~me (f:float) =
   | FP_infinite                        -> plThrow__error__evaluation_error__float_overflow ~me
   | FP_nan                             -> plThrow__error__evaluation_error__undefined      ~me
   | FP_subnormal | FP_normal | FP_zero -> f
+
+(* the text of a float in the source, number_codes/2, ...: too large is not an
+   error of evaluation *)
+let finiteFloat_of_text ~me (s:string) =
+  let f = float_of_string s in
+  if Float.is_finite f then f else plThrow__error__representation_error__max_float ~me;;
 
 let pl__UnknownPredicate ~me (f:string) (a:int) (ctx:pl_context) (_:pl_cont) (alt:pl_alt) =
   (* TBD maybe call 'user:unknown_predicate_handler/3' *)
@@ -6114,7 +6120,7 @@ let rec shift_token ~me ~in_list next_tokens tok stack =
        | _________________________________________________________________ -> shift  ((plInt_of_z        i ):>plTerm) (T_int        s ) stack)
 
   | T_float s ->
-      let v = finiteFloat_of_IEEEfp ~me (float_of_string s) in
+      let v = finiteFloat_of_text ~me s in
       (match stack with
        | ((T_name "-"),_,_,spec)::(_::_ as stack)
             when not (PlOpXSpec.is_INFIX spec) -> shift (`Float (-. v)) (T_float ("-" ^ s)) stack
@@ -10138,6 +10144,15 @@ let when_decided_quick (x:plTerm) (y:plTerm) =
   match pl_deref x, pl_deref y with
   | #is_atomic, #is_atomic -> true
   | x, y                   -> x == y
+
+(*  (?=)/2  _________________________________________________________  *)
+(* X and Y are identical or do not unify: X == Y is decided, whatever is
+   bound later (the condition of the same name of when/2) *)
+PlainSemidetPred_2(Decided,"?=",x,y)
+  when_decided_quick x y
+  || (match dif_unifier_vars x y alt with
+      | None | Some [] -> true
+      | Some _         -> false);;
 
 NondetPred_2(when,cond,goal)
   when_check_cond ~me cond;
@@ -14866,8 +14881,8 @@ let pl_get_number_of_string ~me s =
             | (([]|["-"] as sign), (T_EOF::(T_int s)::ts), []) when test ts ->
                `Int (s |> int_of_stringX ~me |> (if sign = [] then Fun.id else Z.neg))
             | (([]|["-"] as sign), (T_EOF::(T_float s)::ts), []) when test ts ->
-               `Float (finiteFloat_of_IEEEfp ~me (let f = float_of_string s in
-                                                  if sign = [] then f else -. f))
+               let f = finiteFloat_of_text ~me s in
+               `Float (if sign = [] then f else -. f)
             | exception e when is_interrupt e -> raise e
             | exception _ | _ -> plThrow__error__syntax_error ~me (`Atom "bad_number_format");;
 

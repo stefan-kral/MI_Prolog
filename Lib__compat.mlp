@@ -23,7 +23,11 @@ module Lib__compat : sig
      - atomic_list_concat(?Atomics, +Separator, ?Atom)
                                 the texts one after the other, as an atom.
                                 With an unbound element or tail: Atom split at
-                                the separators (not ''), parts are atoms.   *)
+                                the separators (not ''), parts are atoms.
+     - atom_number(?Atom, ?Number)
+                                the number that Atom reads as; fails if it is
+                                none (number_codes/2: a syntax error), also
+                                with layout or a comment around it (SWI).   *)
 
   (* --- forall/2 --------------------------------------------------------- *)
 
@@ -117,6 +121,23 @@ module Lib__compat : sig
     | _ ->
        let ss = List.map (getList_of_plList ~me xs) ~f:(text_of_atomic ~me) in
        unify_atom ~me (String.concat ~sep:sep_s ss) a ctx alt;;
+
+  (* --- atom_number/2 ---------------------------------------------------- *)
+
+  SemidetPred_2(atom_number,a,n)
+    match pl_deref_atom ~me a with
+    | #is_var as a -> pl_unify (a :> plTerm) (plAtom (pl_get_string_of_number ~me n)) ctx alt
+    | `Atom s ->
+       let len = String.length s in
+       let digit_at i = i < len && (match s.[i] with '0'..'9' -> true | _ -> false) in
+       let number s = match pl_get_number_of_string ~me s with
+         | exception e when is_interrupt e -> raise e
+         | exception PlEXN _               -> false
+         | m                               -> pl_unify (m :> plTerm) n ctx alt in
+       if      digit_at 0 || len > 0 && s.[0] = '-' && digit_at 1 then number s
+       else if len > 0 && s.[0] = '+' && digit_at 1               then number (String.sub s ~pos:1 ~len:(len-1))
+       else false
+    | _ (* [] *) -> false;;
 
   (***)
 
