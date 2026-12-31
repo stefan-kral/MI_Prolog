@@ -470,6 +470,24 @@ let do_compacting_GC () = let l = !memory_limit in
                           Gc.compact ();
                           memory_limit := l
 
+(* At the prompt of the toplevel, while the user is typing: little of the last
+   query is alive now, so its memory goes back to the system.  This takes time
+   in proportion to what is alive (10 MB: 40 ms, 2 GB: 3 s), and Ctrl-C waits;
+   hence only if the heap has more than 32 MB, and either it is more than twice
+   as big as after the last time, or that much has been allocated since that
+   the time does not matter. *)
+let compact__heap      = ref 0                         (* words, after the last time *)
+let compact__allocated = ref 0.0                       (* words allocated until then *)
+let compact_at_prompt () =
+  let note () = let s = Gc.quick_stat () in
+                compact__heap := s.heap_words; compact__allocated := s.minor_words in
+  let s = Gc.quick_stat () in
+  if !compact__heap = 0 then note ()                   (* the first prompt *)
+  else if s.heap_words > 4*1024*1024
+       && (s.heap_words > 2 * !compact__heap
+           || s.minor_words -. !compact__allocated > 16.0 *. float_of_int s.heap_words)
+  then begin do_compacting_GC (); note () end
+
 (***)
 
 type a_to_z = A_to_Z | Z_to_A
@@ -17815,6 +17833,7 @@ let rec main_loop () =
          set__itimer_PROF__noerr 0.0;          (* nothing over the input, also if engines are running *)
          puts_now prompt;
          if TST_MI_FLAG(w_ANSI_escs) then puts_now tl_c_in;  (* user input in blue *)
+         compact_at_prompt ();
 
          let src_ix_opt = plLookupStreamAlias "user_input" in
          let src_ix = get_option ~me:"main_loop (5)" src_ix_opt in
