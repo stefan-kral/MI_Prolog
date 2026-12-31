@@ -259,9 +259,15 @@ module Lib__assoc : sig  (* ASSOC MODULE STARTS *)
     alt |> plUnify assoc (loop 0 (Array.length rev_array - 1)) cc;;
 
   (*  put_assoc/4  __________________________________________________ *)
+  (* the new tree for a variable that the calling clause knows to be fresh:
+     no occurs check.  It would walk through the whole tree, so that a loop
+     of put_assoc/4 was quadratic (20000 keys: 24 s) *)
+  let put_assoc_fresh_use = fresh_use_ref "assoc" "put_assoc" 4;;
+  put_assoc_fresh_use := !put_assoc_fresh_use lor 8;;
   NondetPred_4(put_assoc,key,assoc0,value,assoc)
+    let unify = if fresh_of ctx put_assoc_fresh_use land 8 <> 0 then plUnify_no_occ_chk else plUnify in
     match a_insert key value assoc0 with
-    | t             -> alt |> plUnify assoc t cc
+    | t             -> alt |> unify assoc t cc
     | exception exn -> handle_assoc_error ~me exn;;
 
   (***)
