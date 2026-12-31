@@ -50,6 +50,10 @@ module Lib__xclpb : sig
       | []         -> no_node plNIL in
     find a.a_atts;;
 
+  let rec attribute ix : (int * plTerm) list -> plTerm = function
+    | []         -> plTerm_NULL
+    | (i,v) :: r -> if i = ix then pl_deref v else attribute ix r;;
+
   (*  the table  ___________________________________________________  *)
   let [@inline] same (x:plTerm) (y:plTerm) = match x, y with           (* 0, 1 or a node *)
     | `Mut m, `Mut n -> m == n
@@ -76,11 +80,26 @@ module Lib__xclpb : sig
                     && same (pl_deref a.(2)) (pl_deref b.(2))
   end)
 
-  type engine_ext += Bdd_nodes of Nodes.t
+  (* for each engine: the table, and the index of the next variable, which
+     backtracking sets back (the order of the solutions of labeling/1 must not
+     depend on what was called before), with the trail horizon when it was
+     last trailed *)
+  type for_engine = { nodes : Nodes.t; mutable next_index : int; mutable next_time : int };;
+  type engine_ext += Bdds of for_engine
 
-  let nodes_of (eng:pl_engine) : Nodes.t = match eng.e_ext with
-    | Bdd_nodes t -> t
-    | _           -> let t = Nodes.create 1000 in eng.e_ext <- Bdd_nodes t; t;;
+  let bdds_of (eng:pl_engine) : for_engine = match eng.e_ext with
+    | Bdds b -> b
+    | _      -> let b = { nodes = Nodes.create 1000; next_index = 0; next_time = -1 } in eng.e_ext <- Bdds b; b;;
+  let nodes_of eng = (bdds_of eng).nodes;;
+  let new_index eng =
+    let b = bdds_of eng in
+    let i = b.next_index and lt = eng.e_only_trail_lt in
+    if b.next_time <> lt then begin
+      let t0 = b.next_time in
+      entrail eng (fun () -> b.next_index <- i; b.next_time <- t0);
+      b.next_time <- lt
+    end;
+    b.next_index <- i + 1; i;;
 
   let new_id (eng:pl_engine) = let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i;;
 
@@ -97,7 +116,7 @@ module Lib__xclpb : sig
                    mutable vals : 'a array;
                    none         : 'a };;
 
-  let memo_create none = { n = 0; keys = Array.make 32 (-1); vals = Array.make 16 none; none };;
+  let memo_create none = { n = 0; keys = Array.make 16 (-1); vals = Array.make 8 none; none };;
 
   let memo_slot keys a b =
     let mask = Array.length keys / 2 - 1 in
@@ -298,7 +317,7 @@ module Lib__xclpb : sig
 
   let graph ~bound_ok (x:plTerm) : graph =
     let nums = memo_create (-1) in
-    let size = ref 64 and n = ref 0 in
+    let size = ref 16 and n = ref 0 in
     let vars = ref (Array.make !size zero)
     and low  = ref (Array.make !size 0)
     and high = ref (Array.make !size 0) in
@@ -463,12 +482,94 @@ module Lib__xclpb : sig
     (vars, !values, Stdlib.List.map (fun (b,d) -> (var d, var b)) aliases);;
 
   let atom_of (v:plTerm) : plTerm = match v with
-    | `AV a -> let ix = clpb_atom_index () in
-               let rec find = function
-                 | []         -> plTerm_NULL
-                 | (i,x) :: r -> if i = ix then pl_deref x else find r in
-               find a.a_atts
+    | `AV a -> attribute (clpb_atom_index ()) a.a_atts
     | _     -> plTerm_NULL;;
+
+  let clpb_bdd_index = memo (fun () -> match Stdlib.Hashtbl.find_opt all_attribute_indices ("clpb","clpb_bdd",1) with
+                                       | Some i -> i | None -> -1);;
+  let clpb_indices = memo (fun () ->
+    Stdlib.Hashtbl.fold (fun (m,_,_) i is -> if m = "clpb" then i :: is else is) all_attribute_indices []);;
+
+  (*  propagation  _________________________________________________  *)
+  (* What follows from the BDD bdd of Root, with the formula sat, is done:
+     variables get values or become equal to others.  They are no longer in
+     the BDD then (each of their nodes has 0 as one child, so the other child
+     takes its place), and are bound without clpb's verify_attributes/3, but
+     with everything else that is on them.  Nothing more can follow from the
+     new BDD: it says the same about the variables that are left.
+
+     `Done; `Fail; or `Check, nothing done: there are atoms. *)
+  let propagate ~me ctx alt root sat bdd =
+    match bdd with
+    | `Int z -> if Z.equal z Z.zero then `Fail else `Done
+    | _ ->
+       match graph ~bound_ok:false bdd with
+       | exception Bound -> `Done
+       | g ->
+          let (vars,vals,als) = consequences g in
+          if Array.exists ~f:(fun (_,_,v) -> atom_of v != plTerm_NULL) vars then `Check
+          else if vals = [] && als = [] then `Done
+          else begin
+            let eng = alt.eng in
+            let tbl = nodes_of eng in
+            let gone = memo_create false in
+            let born v = (record_of v).a_born in
+            Stdlib.List.iter (fun (v,_) -> memo_add gone (born v) 0 true) vals;
+            Stdlib.List.iter (fun (d,_) -> memo_add gone (born d) 0 true) als;
+            let memo = memo_create plTerm_NULL in
+            let rec go x = match pl_deref x with
+              | `Mut m ->
+                 break_point ();
+                 let r = memo_find memo m.m_id 0 in
+                 if r != plTerm_NULL then r
+                 else begin
+                   let a = args_of_node m in
+                   let v = pl_deref a.(0) in
+                   let r = if   memo_find gone (born v) 0
+                           then go (if is_bit (pl_deref a.(1)) Z.zero then a.(2) else a.(1))
+                           else let low = go a.(1) in
+                                let high = go a.(2) in
+                                make_node eng tbl v low high in
+                   memo_add memo m.m_id 0 r; r
+                 end
+              | x -> x in
+            let bdd = go bdd in
+            Lib__atts.aux__put_att1 alt (pl_deref root) (clpb_bdd_index ()) (`Pair(sat,bdd));
+            let leave v = Stdlib.List.iter (fun (i,_) ->
+                              if Stdlib.List.mem i (clpb_indices ()) then
+                                Lib__atts.plDx__del_att_2 v (plIntTerm i) ctx alt) (record_of v).a_atts in
+            Stdlib.List.iter (fun (v,_) -> leave v) vals;
+            Stdlib.List.iter (fun (d,_) -> leave (pl_deref d)) als;
+            if Stdlib.List.for_all (fun (v,x) -> pl_unify v x ctx alt) vals
+               && Stdlib.List.for_all (fun (d,b) -> pl_unify d b ctx alt) als
+            then `Done else `Fail
+          end;;
+
+  (* bdd_propagate(+Root, +BDD, -Answer): Answer is done, or check (nothing
+     done: there are atoms).  Nothing to do if BDD is not Root's any more:
+     several variables were bound at once. *)
+  SemidetPred_3(bdd_propagate,root,bdd,answer)
+    let root = pl_deref root in
+    let p = match root with `AV a -> attribute (clpb_bdd_index ()) a.a_atts | _ -> plTerm_NULL in
+    let answer_ s = pl_unify answer (`Atom s) ctx alt in
+    if p == plTerm_NULL then answer_ "done"
+    else match p with
+         | `Pair(sat,b) ->
+            let b = pl_deref b in
+            if not (same b (pl_deref bdd)) then answer_ "done"
+            else (match propagate ~me ctx alt root sat b with
+                  | `Done  -> answer_ "done"
+                  | `Check -> answer_ "check"
+                  | `Fail  -> false)
+         | _ -> no_node p;;
+
+  (* Vars=Values (if there are any) and the aliases as equations *)
+  let equations vals als : plTerm list =
+    let var_or_atom v = let a = atom_of v in if a == plTerm_NULL then v else a in
+    let eq x y = pl_compound2 "=" x y in
+    let als = Stdlib.List.map (fun (d,b) -> eq (var_or_atom d) (var_or_atom b)) als in
+    if   vals = [] then als
+    else eq (plList_of_list (Stdlib.List.map fst vals)) (plList_of_list (Stdlib.List.map snd vals)) :: als;;
 
   SemidetPred_3(bdd_consequences,x,ex,goals)
     match graph ~bound_ok:false x with
@@ -476,20 +577,210 @@ module Lib__xclpb : sig
     | g ->
        let (vars,vals,als) = consequences g in
        let vars = Stdlib.List.map (fun (_,_,v) -> v) (Array.to_list vars) in
-       let var_or_atom v = let a = atom_of v in if a == plTerm_NULL then v else a in
        let ex' = if   Stdlib.List.for_all (fun v -> atom_of v == plTerm_NULL) vars
                  then `Atom "no"
                  else pl_compound1 "yes" (plList_of_list (Stdlib.List.filter (fun v -> atom_of v == plTerm_NULL) vars)) in
-       let eq x y = pl_compound2 "=" x y in
-       let goals' = eq (plList_of_list (Stdlib.List.map fst vals)) (plList_of_list (Stdlib.List.map snd vals))
-                    :: Stdlib.List.map (fun (d,b) -> eq (var_or_atom d) (var_or_atom b)) als in
-       pl_unify ex ex' ctx alt && pl_unify goals (plList_of_list goals') ctx alt;;
+       pl_unify ex ex' ctx alt && pl_unify goals (plList_of_list (equations vals als)) ctx alt;;
+
+  (*  sat/1 for simple formulas  ___________________________________  *)
+  (* bdd_sat(+Formula, -Result)
+
+     sat/1, but for the propagation, for a formula of variables, 0 and 1.  The
+     same as sat_/1 of library(clpb) in Prolog, for speed with many small
+     formulas.  Result is
+
+       done
+       check(BDD)    done; satisfiable_bdd(BDD) is to be called (atoms)
+       ands          nothing done: a conjunction, its parts are to be posted
+       other         nothing done: atoms, quantifiers, errors, big ones
+
+     Fails if Formula contradicts the constraints that are there. *)
+  type formula = Var  of plTerm
+               | Bit  of bool
+               | Op   of op * formula * formula
+               | Card of bool array * plTerm list    (* for 0, 1, ... true variables: allowed? *)
+
+  exception Other;;
+
+  let rec list_of (x:plTerm) : plTerm list = match pl_deref x with
+    | #is_Nil    -> []
+    | `Cons(x,l) -> x :: list_of l
+    | `List(x,l) -> x :: l
+    | _          -> raise_notrace Other;;
+
+  let formula_of (x:plTerm) : formula =
+    let budget = ref 10000 in                              (* and cyclic terms end here *)
+    let not_ f = Op(Xor, Bit true, f) in
+    let rec go x =
+      decr budget;
+      if !budget < 0 then raise_notrace Other;
+      match pl_deref x with
+      | #is_var as v                 -> Var v
+      | `Int z when Z.equal z Z.zero -> Bit false
+      | `Int z when Z.equal z Z.one  -> Bit true
+      | `Compound1("~",a)            -> not_ (go a)
+      | `Compound1("+",l)            -> halves Or  false (Array.of_list (elements l))
+      | `Compound1("*",l)            -> halves And true  (Array.of_list (elements l))
+      | `Compound2("*",a,b)          -> two And a b
+      | `Compound2("+",a,b)          -> two Or  a b
+      | `Compound2(("#" | "=\\="),a,b) -> two Xor a b
+      | `Compound2("=:=",a,b)        -> let a = go a in let b = go b in Op(Xor, not_ a, b)
+      | `Compound2("=<",a,b)         -> let a = go a in let b = go b in Op(Or , not_ a, b)
+      | `Compound2(">=",b,a)         -> let a = go a in let b = go b in Op(Or , not_ a, b)
+      | `Compound2("<",a,b)          -> let a = go a in let b = go b in Op(And, not_ a, b)
+      | `Compound2(">",b,a)          -> let a = go a in let b = go b in Op(And, not_ a, b)
+      | `Compound2("card",is,l)      -> card is (elements l)
+      | _                            -> raise_notrace Other
+    and two op a b = let a = go a in let b = go b in Op(op,a,b)
+    and elements l =
+      (* (not list_of at once: a cyclic list) *)
+      let rec n_max l n = if n < 0 then raise_notrace Other
+                          else match pl_deref l with
+                               | `Cons(_,l) -> n_max l (n - 1)
+                               | _          -> () in
+      n_max l !budget; list_of l
+    and halves op unit_ xs =                               (* as halves/6 *)
+      let rec part i n = if n = 1 then go xs.(i)
+                         else let n1 = n / 2 in
+                              let a = part i n1 in
+                              let b = part (i + n1) (n - n1) in
+                              Op(op,a,b) in
+      if Array.length xs = 0 then Bit unit_ else part 0 (Array.length xs)
+    and card is l =
+      (* only for variables, each of them once *)
+      let vs = Stdlib.List.map (fun x -> decr budget; match pl_deref x with #is_var as v -> v | _ -> raise_notrace Other) l in
+      let n = Stdlib.List.length vs in
+      let ok = Array.make (n + 1) false in
+      Stdlib.List.iter (fun i ->
+          let int x = match pl_deref x with
+            | `Int z -> if Z.sign z < 0 then -1 else if Z.gt z (Z.of_int n) then n + 1 else Z.to_int z
+            | _      -> raise_notrace Other in
+          match pl_deref i with
+          | `Int _ as i  -> let i = int i in if 0 <= i && i <= n then ok.(i) <- true
+          | `Compound2("-",a,b) | `Pair(a,b) ->
+             for i = max 0 (int a) to min n (int b) do ok.(i) <- true done
+          | _            -> raise_notrace Other) (elements is);
+      Card(ok,vs) in
+    go x;;
+
+  (* is it posted in parts? (as sat_ands//1) *)
+  let is_conjunction (x:plTerm) =
+    let two l = match pl_deref l with
+      | `List(_,_::_) -> true
+      | `Cons(_,l)    -> (match pl_deref l with `Cons _ | `List _ -> true | _ -> false)
+      | _             -> false in
+    match pl_deref x with
+    | `Compound2("*",_,_) -> true
+    | `Compound1("*",l)   -> two l
+    | `Compound1("~",y)   -> (match pl_deref y with
+                              | `Compound2("+",_,_) -> true
+                              | `Compound1("+",l)   -> two l
+                              | _                   -> false)
+    | _                   -> false;;
+
+  let same_var (x:plTerm) (y:plTerm) = match x, y with
+    | `AV a, `AV b -> a == b
+    | _            -> x == y;;
+
+  SemidetPred_2(bdd_sat,x,result)
+    if is_conjunction x then pl_unify result (`Atom "ands") ctx alt
+    else match formula_of x with
+    | exception Other -> pl_unify result (`Atom "other") ctx alt
+    | f ->
+       let eng = alt.eng in
+       let tbl = nodes_of eng in
+       let ix = clpb_index () and ix_bdd = clpb_bdd_index () in
+       let put v i x = Lib__atts.aux__put_att1 alt v i x in
+       (* the variables, from left to right *)
+       let known (v:plTerm) = match v with `AV a -> attribute ix a.a_atts | _ -> plTerm_NULL in
+       let roots = ref [] and unknown = ref [] in
+       let visit v = let v = pl_deref v in
+                     let k = known v in
+                     if k == plTerm_NULL then unknown := v :: !unknown
+                     else match k with
+                          | `Compound2(_,_,r) -> let r = pl_deref r in
+                                                 if not (Stdlib.List.exists (same_var r) !roots) then roots := r :: !roots
+                          | _                 -> no_node k in
+       let rec visit_all = function
+         | Var v      -> visit v
+         | Bit _      -> ()
+         | Op(_,f,g)  -> visit_all f; visit_all g
+         | Card(_,vs) -> Stdlib.List.iter visit vs in
+       visit_all f;
+       let roots = Stdlib.List.rev !roots in
+       let root = match roots with r :: _ -> r | [] -> plFreshVar eng in
+       Stdlib.List.iter (fun v ->
+           let v = pl_deref v in
+           if known v == plTerm_NULL then
+             put v ix (pl_compound2 "index_root" (plIntTerm (new_index eng)) root)) (Stdlib.List.rev !unknown);
+       (* the BDD of f *)
+       let literal v = make_node eng tbl (pl_deref v) zero one in
+       let index v = index_of (record_of (pl_deref v)) in
+       let rec build = function
+         | Var v       -> literal v
+         | Bit b       -> if b then one else zero
+         | Op(op,f,g)  -> let a = build f in
+                          let b = build g in
+                          apply ~me eng tbl op a b
+         | Card(ok,vs) ->
+            (* bottom-up, the variable with the highest index first; row.(i):
+               for i variables above that are 1 *)
+            let vs = Stdlib.List.sort (fun (i,_) (j,_) -> Int.compare j i) (Stdlib.List.map (fun v -> (index v, pl_deref v)) vs) in
+            let row = Array.map ~f:(fun b -> if b then one else zero) ok in
+            let n = ref (Array.length row - 1) in
+            Stdlib.List.iter (fun (_,v) ->
+                for i = 0 to !n - 1 do
+                  break_point ();
+                  row.(i) <- make_node eng tbl v row.(i) row.(i+1)
+                done;
+                decr n) vs;
+            row.(0) in
+       let has_twice = function
+         | Card(_,vs) -> let is = Stdlib.List.sort Int.compare (Stdlib.List.map index vs) in
+                         let rec go = function i :: (j :: _ as r) -> i = j || go r | _ -> false in go is
+         | _          -> false in
+       let rec any_twice = function
+         | Op(_,f,g) -> any_twice f || any_twice g
+         | f         -> has_twice f in
+       if any_twice f then pl_unify result (`Atom "other") ctx alt
+       else begin
+         (* with the BDDs of the variables; their roots become one *)
+         let bdd = ref (build f) and sat = ref x in
+         Stdlib.List.iter (fun r -> match r with
+             | `AV a -> let p = attribute ix_bdd a.a_atts in
+                        if p != plTerm_NULL then
+                          (match p with
+                           | `Pair(f,b) -> sat := pl_compound2 "*" f !sat;
+                                           bdd := apply ~me eng tbl And (normal ~me eng tbl b) !bdd
+                           | _          -> no_node p)
+             | _     -> ()) roots;
+         let bdd = !bdd in
+         if is_bit bdd Z.zero then false
+         else begin
+           (match roots with
+            | [] | [_] -> true
+            | r :: rs  ->
+               let del r = match r with
+                 | `AV _ -> Lib__atts.plDx__del_att_2 r (plIntTerm ix_bdd) ctx alt
+                 | _     -> () in
+               Stdlib.List.iter del roots;
+               Stdlib.List.for_all (fun r' -> pl_unify r r' ctx alt) rs)
+           && begin
+             put (pl_deref root) ix_bdd (`Pair(!sat,bdd));
+             match propagate ~me ctx alt root !sat bdd with
+             | `Done  -> pl_unify result (`Atom "done") ctx alt
+             | `Check -> pl_unify result (pl_compound1 "check" bdd) ctx alt
+             | `Fail  -> false
+           end
+         end
+       end;;
+
+  (* bdd_new_index(-Index): for a new variable *)
+  SemidetPred_1(bdd_new_index,i)
+    pl_unify i (plIntTerm (new_index alt.eng)) ctx alt;;
 
   (* bdd_only_clpb(+Vars): no other constraints or frozen goals on the variables,
      and none of them stands for an atom *)
-  let clpb_indices = memo (fun () ->
-    Stdlib.Hashtbl.fold (fun (m,_,_) i is -> if m = "clpb" then i :: is else is) all_attribute_indices []);;
-
   SemidetPred_1(bdd_only_clpb,vs)
     getList_of_plList ~me vs
     |> Stdlib.List.for_all (fun v -> match pl_deref v with

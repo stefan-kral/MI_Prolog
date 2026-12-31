@@ -521,7 +521,7 @@ parse_sat(Sat0, Sat) :-
 
 enumerate_variable(V) :-
         (   var_index_root(V, _, _) -> true
-        ;   clpb_next_id('$clpb_next_var', Index),
+        ;   bdd_new_index(Index),
             put_attr(V, clpb, index_root(Index,_))
         ).
 
@@ -539,15 +539,20 @@ sat_roots(Sat, Roots) :-
 % True iff Expr is a satisfiable Boolean expression.
 
 sat(Sat0) :-
-        rename_quantified(Sat0, Sat, Vs),
-        sat_(Sat),
-        maplist(sat_boolean, Vs).
+        post(Sat0, Rest),
+        (   Rest == done -> true
+        ;   rename_quantified(Sat0, Sat, Vs),
+            sat_(Sat),
+            maplist(sat_boolean, Vs)
+        ).
 
 % The variable of X^F is known outside of F only as a Boolean.
 sat_boolean(V) :- sat_(V=:=V).
 
 sat_(Sat0) :-
-        (   phrase(sat_ands(Sat0), Ands), Ands = [_,_|_] ->
+        post(Sat0, Rest),
+        (   Rest == done -> true
+        ;   phrase(sat_ands(Sat0), Ands), Ands = [_,_|_] ->
             maplist(sat_, Ands)
         ;   parse_sat(Sat0, Sat),
             sat_bdd(Sat, BDD),
@@ -557,8 +562,22 @@ sat_(Sat0) :-
             maplist(=(Root), Roots),
             root_put_formula_bdd(Root, And, BDD1),
             is_bdd(BDD1),
-            satisfiable_bdd(BDD1)
+            propagate(Root, BDD1)
         ).
+
+% MI-Prolog: bdd_sat/2 of library(xclpb) does all of sat_/1 for a formula
+% of variables, 0 and 1 (no atoms, no quantifiers), at once.  Rest is done,
+% or something else if it is to be done here.
+post(Sat, Rest) :-
+        (   ( monotonic ; validation ) -> Rest = other
+        ;   bdd_sat(Sat, Answer),
+            posted(Answer, Rest)
+        ).
+
+posted(done, done).
+posted(check(BDD), done) :- satisfiable_bdd(BDD).
+posted(ands, ands).
+posted(other, other).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    MI-Prolog: X^F gets a variable of its own, before it is stored as the
@@ -701,6 +720,17 @@ tautology(Sat) :-
                   true)
         ).
 
+% MI-Prolog: BDD is that of Root.  bdd_propagate/3 of library(xclpb) finds
+% the variables that have one value only or are equal, as described below,
+% takes them out of the BDD and binds them.
+propagate(Root, BDD) :-
+        bdd_propagate(Root, BDD, Answer),
+        (   Answer == done -> true
+        ;   satisfiable_bdd(BDD)
+        ).
+
+% With atoms: the same, but the variables are bound one after the other, and
+% clpb learns of it by verify_attributes/3.
 % MI-Prolog: bdd_consequences/3 of library(xclpb) finds all of it natively:
 % Goals = [Vs=Values|Aliases], all assignments at once and then X=Y for each
 % two variables that are equal, as described below.
@@ -878,7 +908,7 @@ verify_attributes(Var, Other, Gs) :-
                     bdd_restriction(BDD0, I, Other, BDD),
                     is_bdd(BDD),
                     root_put_formula_bdd(Root, Sat, BDD),
-                    Gs = [satisfiable_bdd(BDD)]
+                    Gs = [propagate(Root, BDD)]
                 ;   no_truth_value(Other)
                 )
             ;   atom(Other) ->
@@ -917,7 +947,7 @@ root_rebuild_bdd(Root, Formula) :-
         sat_bdd(Sat, BDD),
         is_bdd(BDD),
         root_put_formula_bdd(Root, Formula, BDD),
-        satisfiable_bdd(BDD).
+        propagate(Root, BDD).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
    Support for project_attributes/2.
@@ -1685,16 +1715,9 @@ list([L|Ls]) --> [L], list(Ls).
 with_var(Var, Ls, [Var|Ls]).
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-   Global variables for the indices of variables, and for atoms:
-   backtrackable (bb_b_put/2), without a value at first.
+   A global variable for the atoms: backtrackable (bb_b_put/2), without
+   a value at first.
 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-
-clpb_next_id(Var, ID) :-
-        (   bb_b_get(Var, ID0) -> ID = ID0
-        ;   ID = 0
-        ),
-        Next is ID + 1,
-        bb_b_put(Var, Next).
 
 clpb_atom_var(Atom, Var) :-
         (   bb_b_get('$clpb_atoms', A0) -> true

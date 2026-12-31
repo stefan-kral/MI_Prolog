@@ -71,3 +71,25 @@ binomial(N, K, B) :- N1 is N-1, K1 is K-1, binomial(N1, K1, B1), B is B1*N//K.
    weighted_maximum(Ws, L, M), M =:= 50*(31+80)//2, append(Z, [1|_], L), length(Z, 50), !.
 :- sat(X#Y), findall(M-[X,Y,Z], weighted_maximum([2,2,0], [X,Y,Z], M), L), msort(L, [2-[0,1,0],2-[0,1,1],2-[1,0,0],2-[1,0,1]]).
 :- sat(X#Y), freeze(X, X =:= 1), findall(M-[X,Y], weighted_maximum([2,2], [X,Y], M), [2-[1,0]]).
+
+% bdd_sat/2, bdd_propagate/3: small formulas and what follows from them at once
+:- sat(X>=Y), sat(Y>=Z), sat(Z>=X), X == Y, Y == Z, var(X).
+:- sat(X=\=Y), sat(Y#Z), X == Z, X = 1, Y == 0.
+:- sat(X<Y), X-Y == 0-1.
+:- sat(~(+[X,Y])), X-Y == 0-0.
+:- sat(card([0,2-3],[X,Y,Z])), X = 1, Y = 0, Z == 1.
+:- sat(card([],[])) -> fail ; sat(card([0],[])), sat(*([])), \+ sat(+[]).
+:- sat(X+Y), sat(Z=<W), sat((X*Z)#(Y*W)), sat_count(+[1,X,Y,Z,W], 4).
+:- findall(E, ( member(F, [_+foo(_), _+2, card(_,[_]), +(_), 1^_, _+"ab", 3]), catch(sat(F), error(E0,_), true), functor(E0, E, _) ), L),
+   L == [domain_error,domain_error,instantiation_error,instantiation_error,domain_error,domain_error,domain_error].
+% other goals on the variables are woken, for a value and for an equality
+:- freeze(X, Y = seen(X)), sat(X*(Z+1)), Y == seen(1), var(Z).
+:- freeze(X, X =:= 0), \+ sat(X).
+:- freeze(X, Y = seen(X)), sat(X=:=Z), var(Y), Z = 1, Y == seen(1).
+:- freeze(Z, Y = seen(Z)), sat(X=:=Z), var(Y), X = 0, Y == seen(0).
+% the order of the solutions does not depend on what was there before
+sols(L) :- findall(X-Y-Z, (sat(X+Y), labeling([X,Z,Y])), L).
+:- sols(L1), \+ ( length(K, 5), sat(+K), fail ), sols(L2), L1 == L2, length(L1, 6).
+many(0) :- !.
+many(N) :- sat(X+Y), sat(Y=<Z), sat(X#Z), Y == Z, X = 0, Y == 1, N1 is N-1, many(N1).
+:- many(5000).
