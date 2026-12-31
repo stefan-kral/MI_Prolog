@@ -82,12 +82,16 @@ module Lib__random : sig
 
   (*  random/3  ____________________________________________________  *)
   SemidetPred_3(random,lo,hi,x)        (* this isn't a HQ generator... *)
-    let  (lo,hi) = (pl_get_Z ~me lo,pl_get_Z ~me hi) in
+    let  lo = pl_get_Z ~me lo in
+    let  hi = pl_get_Z ~me hi in
     let  diff = Z.sub hi lo in
     if   Z.sign diff <= 0
     then false
-    else let f_diff = Z.to_float diff in
-         let z = Z.(add lo (of_float (f_diff *. random_float ()))) in
+    else let z = if   z_fits_uint diff
+                 then let z = unsafe__int_of_z diff in
+                      Z.add lo (Z.of_int (random_int z))
+                 else let f = Z.to_float diff in
+                      Z.(add lo (of_float (f *. random_float ()))) in
          pl_unify_integerNU z x ctx alt;;
 
   (*  random_member/2  _____________________________________________  *)
