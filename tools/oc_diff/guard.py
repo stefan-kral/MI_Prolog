@@ -38,6 +38,12 @@ for p in range(N):
             if r.random() < .7: body.append('!')
             if r.random() < .5:                          # atomic constants in the head, too
                 for i in r.sample(range(a), r.choice([1,1,2])): head[i] = r.choice(['a','b','1','2','[]','100000000000000000000'])
+        elif k < .87:                                    # X = Pattern as the first goal, or after a test
+            body = ['%s(%s)' % (r.choice(TESTS), r.choice(head))] if r.random() < .3 else []
+            t, v = term(VS[:a], 1), r.choice(head)
+            body.append('%s = %s' % ((v, t) if r.random() < .8 else (t, v)))
+            if r.random() < .4: body.append('!')
+            if r.random() < .5: head[r.randrange(a)] = r.choice(['a','b','1','2','[]'])
         else:
             i = r.randrange(a)
             if r.random() < .6: head[i] = term(VS[:a], 1)

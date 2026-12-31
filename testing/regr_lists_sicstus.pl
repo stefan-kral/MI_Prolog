@@ -19,10 +19,11 @@ same(T, G, S) :- findall(T, (G, name_vars(T)), L1), findall(T, (S, name_vars(T))
 % exactly these, in this order
 sols(T, G, L) :- findall(T, G, L1), L1 == L.
 % one solution, without a choicepoint
-det(G) :- call_cleanup(G, Det = true), !, Det == true.
+% (looked at before the cut: that runs the cleanup, too)
+det(G) :- call_cleanup(G, Det = true), ( Det == true -> R = yes ; R = no ), !, R == yes.
 % N solutions, the last one without a choicepoint
 nd(G, N) :- bb_put(cnt, 0), call_cleanup(G, Det = true), bb_get(cnt, C0), C is C0+1, bb_put(cnt, C),
-            C =:= N, !, Det == true.
+            C =:= N, ( Det == true -> R = yes ; R = no ), !, R == yes.
 
 err(G, F) :- catch((G, fail), error(E, _), true), E = F.
 

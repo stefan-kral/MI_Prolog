@@ -13409,8 +13409,8 @@ let[@inline] same_unbound (s:plTerm) (t:plTerm) : bool =
   match pl_deref s with `V _ as s -> s == pl_deref t | _ -> false
 
 (* The first goals of a clause whose head has variables and atomic constants
-   only are type tests of these variables and comparisons of small integers:
-   they are looked at before the clause is tried (clause_chain).  If one fails, the clause is passed over
+   only are type tests of these variables, comparisons of small integers and
+   X = Pattern (pattern_test): they are looked at before the clause is tried (clause_chain).  If one fails, the clause is passed over
    without a choicepoint, an environment and bindings to undo; if all hold
    and a cut follows, the clause is committed to without a choicepoint.
    (As the guard clauses of the JIT.)
@@ -13425,6 +13425,30 @@ let[@inline] same_unbound (s:plTerm) (t:plTerm) : bool =
    the head unification: not decided.  Nor is a type test of an unbound
    variable that a constant of the head will be bound to: p(X,v) :- var(X)
    called as p(A,A). *)
+(* X = Pattern, the first goal of a body, seen from X alone: 0: they do not
+   unify, 1: identical already, 2: not decided (X unbound, or the functor
+   fits) *)
+let pattern_test (p:plTerm) : (plTerm -> int) option =
+  match pl_deref p with
+  | (`Atom _ | `Nil _ | `Int _) as c ->
+     Some (fun t -> match pl_deref t with
+                    | #is_var | `Mut _ -> 2
+                    | t                -> if t == c || plIdenticalTo t c then 1 else 0)
+  | #is_CONS                -> Some (fun t -> match pl_deref t with #is_CONS | #is_var | `Mut _ -> 2 | _ -> 0)
+  | #is_pair                -> Some (fun t -> match pl_deref t with #is_pair | #is_var | `Mut _ -> 2 | _ -> 0)
+  | `Compound1(f,_)         -> Some (fun t -> match pl_deref t with
+                                              | `Compound1(g,_)  -> if String.equal f g then 2 else 0
+                                              | #is_var | `Mut _ -> 2 | _ -> 0)
+  | `Compound2(f,_,_) when f <> "-" && f <> "." ->
+                               Some (fun t -> match pl_deref t with
+                                              | `Compound2(g,_,_) -> if String.equal f g then 2 else 0
+                                              | #is_var | `Mut _  -> 2 | _ -> 0)
+  | `CompoundN(f,xs)        -> let n = Array.length xs in
+                               Some (fun t -> match pl_deref t with
+                                              | `CompoundN(g,ys) -> if Array.length ys = n && String.equal f g then 2 else 0
+                                              | #is_var | `Mut _ -> 2 | _ -> 0)
+  | _                       -> None
+
 let clause_guard ~sm (head_zb:is_callable) icode : clause_guard option =
   let exception Not_simple in
   let head = args_of_callable head_zb in
@@ -13477,6 +13501,13 @@ let clause_guard ~sm (head_zb:is_callable) icode : clause_guard option =
            Option.map (fun j -> tested := j :: !tested;
                                 fun args -> if test ARRAY_GET(args,j) then 1 else 0) (position ids (get_var_id v))
         | _ -> None)
+    | I_Call(sm, `Compound2("=",x,y)) when is_builtin sm ("=",2) ->
+       let look x y = match pl_deref x with
+         | #is_PlainVar as v -> (match position ids (get_var_id v), pattern_test y with
+                                 | Some j, Some test -> Some (fun args -> test ARRAY_GET(args,j))
+                                 | _ -> None)
+         | _ -> None in
+       (match look x y with None -> look y x | l -> l)
     | I_Call(sm, (`Compound2(op,x,y) as c)) when is_builtin sm (functor_and_arity_of_callable c) ->
        (match small ids x, small ids y with
         | Some x, Some y -> compare_test op x y
@@ -16266,22 +16297,48 @@ let all_loaded_clauses = ref [];;
 
 (* clauses one after the other, as alternatives: made once per bucket.  A
    clause with a guard: alt == ctx.cut_parent where it says 1, as no
-   choicepoint has been pushed since the call *)
+   choicepoint has been pushed since the call.
+
+   A clause is tried without a choicepoint, too, if the guards of all that
+   follow say 0 for this call (none_left): with
+     kind(X,int) :- integer(X).  kind(X,atom) :- atom(X).  kind(X,var) :- var(X).
+   kind(1,K) leaves none.  A look at the first guard is mostly enough to see
+   that there is something left. *)
 type chain_item = plNondetPred_N * clause_guard option
 let chain_item (c:pl_interp_clause) : chain_item = (pd_closure c, c.pc_guard ())
 let rec clause_chain (cs : chain_item list) : plNondetPred_N = match cs with
   | []      -> plN__false_0
   | [(c,_)] -> c
-  | (c,None) :: cs ->
+  | (c,g) :: cs ->
      let rest = clause_chain cs in
-     (fun args ctx cc alt -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
-  | (c,Some guard) :: cs ->
-     let rest = clause_chain cs in
-     (fun args ctx cc alt ->
-       match guard args ctx alt with
-       | 0 -> rest args ctx cc alt
-       | 1 -> c args ctx cc alt
-       | _ -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+     let none_left : clause_guard option =
+       if List.exists cs ~f:(fun (_,g) -> Option.is_none g) then None
+       else match List.map cs ~f:(fun (_,g) -> Option.get g) with
+            | [g] -> Some g
+            | gs  -> let rec dead args ctx alt = function
+                       | []      -> 0
+                       | g :: gs -> if g args ctx alt = 0 then dead args ctx alt gs else 2 in
+                     Some (fun args ctx alt -> dead args ctx alt gs) in
+     match g, none_left with
+     | None, None ->
+        (fun args ctx cc alt -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+     | None, Some none_left ->
+        (fun args ctx cc alt ->
+          if none_left args ctx alt = 0 then c args ctx cc alt
+          else c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+     | Some guard, None ->
+        (fun args ctx cc alt ->
+          match guard args ctx alt with
+          | 0 -> rest args ctx cc alt
+          | 1 -> c args ctx cc alt
+          | _ -> c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
+     | Some guard, Some none_left ->
+        (fun args ctx cc alt ->
+          match guard args ctx alt with
+          | 0 -> rest args ctx cc alt
+          | 1 -> c args ctx cc alt
+          | _ -> if none_left args ctx alt = 0 then c args ctx cc alt
+                 else c args ctx cc (plPushAlt (fun alt -> rest args ctx cc alt) alt))
 
 (* the clauses for each key: those with this key and those with a variable, in
    their order.  One pass over the clauses, not one for each key: a file of
