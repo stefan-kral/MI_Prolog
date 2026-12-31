@@ -65,7 +65,42 @@ module Lib__blackboard : sig
     | Some v_ref -> v_ref := (fst !v_ref |> pl0_get_Z ~me |> Z.succ |> plIntTerm_of_z, true)
     | None       -> StringHashtbl.replace dict k (ref (`Int Z.one, true));;
 
+  (*  bb_b_put/2, bb_b_get/2  ______________________________________  *)
+  (* a value that backtracking (and an exception) takes back, the term itself,
+     not a copy: its variables are the caller's.  Of the engine, apart from
+     the keys of bb_put/2.  bb_b_get/2 fails if there is none (as bb_get/2).
+     Trailed once per trail horizon, as wq_entrail *)
+  let b_key ~me ~sm k =
+    let (sm,k) = ModulePreds.resolve_source ~me ~sm k in
+    (sm.name, pl_get_atom ~me k)
+  let same_key ((m,k):string*string) ((m2,k2):string*string) =
+    (k == k2 || String.equal k k2) && (m == m2 || String.equal m m2)
+  let rec b_find key = function
+    | []            -> None
+    | (k,t) :: rest -> if same_key key k then Some t else b_find key rest
+  let rec b_set key t = function
+    | []              -> [(key,t)]
+    | ((k,_) as e)::r -> if same_key key k then (k,t) :: r else e :: b_set key t r
+
+  DetPred_2(bb_b_put,k,v)
+    let eng = alt.eng in
+    let key = b_key ~me ~sm:ctx.source_module k in
+    let lt  = eng.e_only_trail_lt in
+    if eng.e_bvals_time <> lt then begin
+      let old = eng.e_bvals and t0 = eng.e_bvals_time in
+      entrail eng (fun () -> eng.e_bvals <- old; eng.e_bvals_time <- t0);
+      eng.e_bvals_time <- lt
+    end;
+    eng.e_bvals <- b_set key (pl_deref v) eng.e_bvals;;
+
+  SemidetPred_2(bb_b_get,k,v)
+    match b_find (b_key ~me ~sm:ctx.source_module k) alt.eng.e_bvals with
+    | None   -> false
+    | Some t -> pl_unify v t ctx alt;;
+
   registering_actions := (fun () ->
+      add_xMeta_pred_decl_for "blackboard" "bb_b_put"    ":?";
+      add_xMeta_pred_decl_for "blackboard" "bb_b_get"    ":?";
       add_xMeta_pred_decl_for "blackboard" "bb_get"      ":?";
       add_xMeta_pred_decl_for "blackboard" "bb_put"      ":?";
       add_xMeta_pred_decl_for "blackboard" "bb_delete"   ":?";

@@ -79,7 +79,7 @@ The top level greets you with `Welcome to MI-Prolog` and a `?-` prompt.
 | `MI_Pl.mlp` | The engine: reader, term representation, CPS solver, built-ins (~10.5k lines, preprocessed with `cppo`). |
 | `Lib__*.mlp` | OCaml library modules linked into the engine. |
 | `caml_lowlevel_aux_funs.c` | Low-level C helpers (incl. CRC32C for x86-64 / ARM64). |
-| `library/` | Prolog-level libraries loaded at runtime (currently `clpz.pl`). |
+| `library/` | Prolog-level libraries loaded at runtime (`clpz.pl`, `clpb.pl`, …). |
 | `some_prolog_code/` | Example Prolog programs (tak, zebra, sendmore, boyer, …). |
 | `bench/` | Benchmark suite. |
 | `testing/` | ISO conformance and syntax tests. |
@@ -104,6 +104,6 @@ excluded from version control.
 Released under the [MIT License](LICENSE).
 
 Files that carry their own copyright and license notice (for example
-`library/clpz.pl`, `library/lambda.pl` and some of the benchmark programs) are
+`library/clpz.pl`, `library/clpb.pl`, `library/lambda.pl` and some of the benchmark programs) are
 covered by that notice, not by the MIT license of this repository.
 `simple_analyzer.pl` and `unify.pl` are for non-commercial use only.

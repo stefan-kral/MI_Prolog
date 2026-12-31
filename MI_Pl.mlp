@@ -584,6 +584,9 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   (* the trail horizon when e_pending_wakeups was last
                      trailed (wq_entrail) *)
                   mutable e_wq_time           : int;
+                  (* bb_b_put/2: ((module, key), term), and as e_wq_time *)
+                  mutable e_bvals             : ((string * string) * plTerm) list;
+                  mutable e_bvals_time        : int;
                   mutable e_attvar_prune_at   : int;
                   (* colder: call_cleanup frames, limits, I/O flag, occurs-check
                      exemptions, random numbers (library(random)) *)
@@ -1052,7 +1055,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_sync_budget = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_scc_pending = []; e_depth_frame = None;
+    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_bvals = []; e_bvals_time = -1; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
@@ -1600,6 +1603,9 @@ let plResetGlobalState () =
   SET_DID_IO_FLAG(false);
   CLR_MI_FLAG(out_of_time__active);
   (THE_ENGINE).e_only_trail_lt  <- 0;
+  (THE_ENGINE).e_wq_time        <- -1;                     (* no trail horizon of before *)
+  (THE_ENGINE).e_bvals          <- [];
+  (THE_ENGINE).e_bvals_time     <- -1;
   (THE_ENGINE).e_last_attvar    <- None;
   (THE_ENGINE).e_residue        <- false;
   (THE_ENGINE).e_attvar_first   <- max_int;
@@ -10600,7 +10606,15 @@ let aux__attribute_goal_2 ~me v conj ctx cc alt =
                                alt0 |> loop (nunu :: acc) ms)) in
   alt |> loop [] !all_modules_with_attributes;;
 
+(* What attribute_goal/2 does is undone: the residual goals of clpb take the
+   attributes away as they are shown, and the constraints were gone after
+   copy_term/3. *)
 let aux__copy_term_3 ~me ~ctx x alt =
+  let m = pl_trail_mark alt.eng in
+  let undone_after f = match f () with
+    | r           -> pl_undo_to alt.eng m; r
+    | exception e -> pl_undo_to alt.eng m; raise e in
+  undone_after @@ fun () ->
   let goals_of v =
     let also = (match v with
                 | `AV a -> a.a_blocked |> List.map ~f:(fun e -> e.g_goal)

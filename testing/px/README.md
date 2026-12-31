@@ -9,7 +9,7 @@
   Lizenz je Datei im Kopf,
 - `portable/` – ein Teil der exportierten Testtabellen (`test/portable/`):
   ohne die, die nur PrologEx-eigene Bibliotheken prüfen (bytes, pcre,
-  stats, lfsr, number_theory, time_limits, commalist, rational, clpb,
+  stats, lfsr, number_theory, time_limits, commalist, rational,
   dcg_bytes, clpz_queue).
 
 Format (aus PrologEx, nicht von Hand ändern): `NAME.pl` ist der Vorspann,
