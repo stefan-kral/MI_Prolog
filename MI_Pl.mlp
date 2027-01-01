@@ -17594,7 +17594,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                                  printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
              with | e when is_stop e -> raise e
                   | PlEXN exn -> printf "! initialization  bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
-                  | x  -> Printf.printf "! initialization  camlEXN('%s')\n\n" (Printexc.to_string x)));
+                  | x  -> printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 x))));
         loop ()
 
      | `Compound1(":-",`Compound1("include",file_name)) ->
@@ -17737,7 +17737,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                              printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
          with | e when is_stop e -> raise e
               | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
-              | x -> Printf.printf "! camlEXN('%s')\n\n" (Printexc.to_string x));
+              | x -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 x)));
 
         loop ()
      | #is_callable as c -> (* defaulty! *)
@@ -18400,12 +18400,19 @@ let mi_signal_handler__throw exn0 =
 
 
 (* limiting memory consumption *)
+(* We look at the end of each cycle of the major GC.  With space_overhead 200 the
+   heap may be three times as big at the end of the next one: so the nearer the
+   limit is, the shorter the next cycle has to be. *)
 let run_with_memory_limit f =
-  let limit_memory () =
-    let  words = Gc.((quick_stat ()).heap_words) in
-    if   words * (Sys.word_size / 8) > !memory_limit
-    then raise Out_of_memory in
-  let alarm = Gc.create_alarm limit_memory in
+  let overhead = Gc.((get ()).space_overhead) in
+  let look () =
+    let bytes = Gc.((quick_stat ()).heap_words) * (Sys.word_size / 8) in
+    let over  = bytes > !memory_limit in
+    let o = if over then overhead
+            else min overhead (max 20 (int_of_float (100.0 *. (float_of_int !memory_limit /. float_of_int (max 1 bytes) -. 1.0)))) in
+    if o <> Gc.((get ()).space_overhead) then Gc.(set { (get ()) with space_overhead = o });
+    if over then raise Out_of_memory in
+  let alarm = Gc.create_alarm look in
   Fun.protect f ~finally:Gc.(fun () -> delete_alarm alarm; compact ());;
 
 let print_welcome_message () =
@@ -18521,6 +18528,8 @@ let main () =
     bootstrap_prolog_units;
   plFlag__trace_lib_imports := saved_trace_lib_imports;
 
+  (* the limit holds for the files and goals of the command line, too *)
+  run_with_memory_limit (fun () ->
   List.iter ~f:(fun s ->
       let open Printf in
       (* a `--goal G` may be given without the terminating full stop
@@ -18561,7 +18570,7 @@ let main () =
                Lib__prolog.plDx__run_1 (plAtom nm) ctx000 alt000
            with e -> prerr_endline (Printf.sprintf "got exn(%s) while loading / running .miplrc !!   moving on..." (Printexc.to_string e)));
 
-    run_with_memory_limit main_loop;;
+    main_loop ());;
 
 (***)
 
