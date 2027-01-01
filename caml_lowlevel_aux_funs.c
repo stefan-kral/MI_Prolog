@@ -363,10 +363,12 @@ CAMLprim value mi__out_room_byte(value v_ch) {
 // mi__trim_malloc (): free memory of malloc back to the system.  OCaml 5 takes
 // blocks of more than 128 words from malloc, and a compaction frees them one
 // by one: glibc keeps the gaps, unless it is asked to (megabytes: ms).
+// (Declared here: <malloc/malloc.h> of macOS does not compile after OCaml's
+// misc.h, which defines a macro `fallthrough'.)
 #if defined(__APPLE__)
-#include <malloc/malloc.h>
+extern size_t malloc_zone_pressure_relief(void *zone, size_t goal);
 #elif defined(__GLIBC__)
-#include <malloc.h>
+extern int malloc_trim(size_t pad);
 #endif
 CAMLprim value mi__trim_malloc(value unit) {
 #if defined(__APPLE__)
