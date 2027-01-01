@@ -1,3 +1,7 @@
+functions/ceiling_1 lgt_ceiling_1_05
+functions/floor_1 lgt_floor_1_06
+functions/round_1 lgt_round_1_13
+functions/truncate_1 lgt_truncate_1_06
 predicates/clause_references asserta_2_01
 predicates/clause_references asserta_2_02
 predicates/clause_references asserta_2_03

@@ -16,7 +16,8 @@ by [zarith](https://github.com/ocaml/Zarith).
   negation-as-failure, `repeat/0`.
 - Deterministic deep recursion runs in **constant native stack** (forward
   execution is tail-call optimized).
-- Arbitrary-precision integers and rational numbers (zarith; `1r3`, `X is 1 rdiv 3`),
+- Arbitrary-precision integers and rational numbers (zarith; `1r3`, `X is 1 rdiv 3`,
+  `X is round(2r3, 10)`, flag `prefer_rationals`),
   and floats.
 - Attributed variables (`library(atts)`), `freeze/2`, and a bundled
   **CLP(ℤ)** library (`library/clpz.pl`).

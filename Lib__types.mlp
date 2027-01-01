@@ -41,11 +41,11 @@ module Lib__types : sig
      the empty list, too *)
   let rec is_type t = match pl_deref t with
     | `Atom ("term"|"var"|"nonvar"|"ground"|"simple"|"atom"|"atomic"|"callable"|"compound"
-             |"float"|"integer"|"number"|"db_reference"|"mutable"|"boolean"|"character"
+             |"float"|"integer"|"number"|"rational"|"db_reference"|"mutable"|"boolean"|"character"
              |"character_code"|"order"|"pair"|"list"|"proper_list"|"pred_spec"|"pred_spec_tree") -> true
     | `Compound1(("list"|"proper_list"|"var_or"), t)   -> is_type t
     | `Compound1("oneof", l)                           -> is_proper_list l
-    | `Compound1(("integer"|"float"|"number"), r)      -> is_range r
+    | `Compound1(("integer"|"float"|"number"|"rational"), r) -> is_range r
     | _                                                -> false
 
   let num_le a b =                      (* a =< b, for Int/Float plTerms *)
@@ -128,6 +128,7 @@ module Lib__types : sig
     | `Atom "atomic"        -> need (function #is_atomic -> true | _ -> false) "atomic"
     | `Atom "integer"       -> need (function `Int _ -> true | _ -> false) "integer"
     | `Atom "float"         -> need (function `Float _ -> true | _ -> false) "float"
+    | `Atom "rational"      -> need (function `Int _ | `Rat _ -> true | _ -> false) "rational"
     | `Atom "number"        -> need (function #is_number -> true | _ -> false) "number"
     | `Atom "callable"      -> need (function #is_callable -> true | _ -> false) "callable"
     | `Atom "compound"      -> need (function #is_compound -> true | _ -> false) "compound"
@@ -154,7 +155,7 @@ module Lib__types : sig
        bound ();
        if not (List.exists (getList_of_plList ~me:w.goal l) ~f:(fun y -> plUnifiable (THE_ENGINE) x y))
        then bad_domain w (t:>plTerm) x
-    | `Compound1(("integer"|"number"|"float" as base), r) ->
+    | `Compound1(("integer"|"number"|"float"|"rational" as base), r) ->
        check w x (`Atom base);
        if not (in_range x r) then bad_domain w r x
     | _                     -> ()                                               (* not: is_type t *)

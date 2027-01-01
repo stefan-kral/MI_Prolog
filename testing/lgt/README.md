@@ -36,5 +36,7 @@ In Klammern, wer es wie MI hält.
   scheitert (SWI).
 - `writeq` schreibt Steuerzeichen oktal: `'\2\'`, nicht `'\x2\'`.
 - `0'\e`, `0'\s`, `0'\d` und `0''` sind Syntaxfehler, wie in ISO.
+- `round/1`, `floor/1`, `ceiling/1`, `truncate/1` nehmen auch ganze Zahlen,
+  statt `type_error(float,9)`: der Bruch `4r2` ist die ganze Zahl `2` (SWI).
 - `log(7^7^7)` wird berechnet, statt `float_overflow`.
 - Keine Klauselreferenzen (`assertz/2`, `erase/1`).

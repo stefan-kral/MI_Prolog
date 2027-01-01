@@ -77,3 +77,43 @@ sum(N, S0, S) :- S1 is S0 + 1 rdiv N, N1 is N-1, sum(N1, S1, S).
 
 % the limit of max_integer_size, also for numerators and denominators
 :- err(_ is 2r3 ^ (10^9), resource_error(_)), err(_ is 2r3 ^ (10^30), resource_error(_)).
+
+% integers are rational numbers: 4r2 is 2, so round/1 and the others take them (ISO: type_error(float,2))
+:- findall(A-B-C-D, (member(X, [7,-7,0,4r2,10^30]), A is floor(X), B is ceiling(X), C is round(X), D is truncate(X)), L), E is 10^30,
+   L == [7-7-7-7, -7-(-7)-(-7)-(-7), 0-0-0-0, 2-2-2-2, E-E-E-E].
+:- err(_ is round(a), type_error(evaluable,a/0)), err(_ is floor(_), instantiation_error).
+
+% round(X,N): exact, halves go up
+:- X is round(2r3,3), X == 667r1000, Y is round(-5r4,1), Y == -6r5, Z is round(7,5), Z == 7, W is round(1250,-2), W == 1300, V is round(-1250,-2), V == -1200.
+:- X is round(0.15,1), X == 1r10, Y is round(0.25,1), Y == 3r10, Z is round(pi,4), Z == 3927r1250, W is round(7r2,0), W == 4, V is round(49,-2), V == 0.
+:- err(_ is round(1r3,0.5), type_error(integer,0.5)), err(_ is round(1r3,1r2), type_error(integer,1r2)), err(_ is round(1r3,10^30), resource_error(_)), err(_ is round(1r3,-(10^10)), resource_error(_)).
+
+% rationalize(X,E): the simplest one that is at most E away
+:- X is rationalize(pi,1r100), X == 22r7, Y is rationalize(-pi,0.001), Y == -201r64, Z is rationalize(1r3,0), Z == 1r3, W is rationalize(1r3,1), W == 0.
+:- X is rationalize(3r10,1r10), X == 1r3, Y is rationalize(5,1r2), Y == 5, Z is rationalize(5r2,1r2), Z == 2, W is rationalize(3r10,-1r10), W == 1r3.
+:- err(_ is rationalize(a,1), type_error(evaluable,a/0)), err(_ is rationalize(1,_), instantiation_error).
+
+% the type rational of must_be/4
+:- must_be(1r3, rational, g, 1), must_be(3, rational, g, 1), must_be(1r3, rational(between(0,1)), g, 1), err(must_be(0.5, rational, g, 1), type_error(rational,0.5)),
+   err(must_be(4r3, rational(<(1)), g, 1), domain_error(<(1),4r3)), err(must_be(_, rational, g, 1), instantiation_error).
+
+% e^X, exact and with a fixed number of decimals
+e_x(X, N, E) :- e_x(1, N, X, 1, 1, E).
+e_x(I, N, X, T0, S0, S) :- ( I > N -> S = S0 ; T is T0*X rdiv I, S1 is S0+T, I1 is I+1, e_x(I1, N, X, T, S1, S) ).
+e_r(X, N, D, E) :- e_r(1, N, X, D, 1, 1, E).
+e_r(I, N, X, D, T0, S0, S) :- ( I > N -> S = S0 ; T is round(T0*X rdiv I, D), S1 is S0+T, I1 is I+1, e_r(I1, N, X, D, T, S1, S) ).
+:- e_x(1, 5, E), E == 163r60, e_x(1, 45, F), format(atom(A), "~50f", [F]), A == '2.71828182845904523536028747135266249775724709369996'.
+:- e_r(1, 45, 55, E), format(atom(A), "~50f", [E]), A == '2.71828182845904523536028747135266249775724709369996', D is denominator(E), D =< 10^55.
+:- e_r(1r2, 40, 30, E), F is float(E), G is exp(0.5), F =:= G.
+
+% the flag prefer_rationals: / ^ ** exact.  (Off again at the end.)
+q(X, Y, Q, P, S) :- Q is X / Y, P is X ^ Y, S is X ** Y.
+:- current_prolog_flag(prefer_rationals, false), err(q(2, -1, _, _, _), type_error(float,2)), X is 1/2, X =:= 0.5, float(X), Y is 2 ** -1, float(Y), Z is 2 ** 3, float(Z).
+:- err(set_prolog_flag(prefer_rationals, foo), domain_error(flag_value,prefer_rationals+foo)), err(set_prolog_flag(prefer_rationals, _), instantiation_error).
+:- set_prolog_flag(prefer_rationals, true), current_prolog_flag(prefer_rationals, true).
+:- q(2, -3, A, B, C), A == -2r3, B == 1r8, C == 1r8, q(-3, -3, D, E, F), D == 1, E == -1r27, F == -1r27, q(6, 3, G, H, I), G == 2, H == 216, I == 216.
+:- q(2r3, 2, A, B, C), A == 1r3, B == 4r9, C == 4r9, q(4, 1r2, D, E, F), D == 8, E =:= 2.0, float(E), float(F), q(1, 2.0, G, _, _), G =:= 0.5, float(G).
+:- err(_ is 1/0, evaluation_error(zero_divisor)), err(_ is 0/0, evaluation_error(undefined)), err(_ is 1/0.0, evaluation_error(zero_divisor)), err(_ is 0 ^ -1, evaluation_error(undefined)),
+   err(_ is 0 ** -1, evaluation_error(undefined)), err(_ is 2 ^ -(10^12), resource_error(_)), err(_ is 2 ^ min_tagged, type_error(evaluable,min_tagged/0)).
+:- current_prolog_flag(min_tagged_integer, M), err(_ is 2 ^ M, resource_error(_)), err(_ is 2r3 ^ M, resource_error(_)), X is 1 ^ M, X == 1.
+:- set_prolog_flag(prefer_rationals, false), q(1, 2, X, _, _), float(X).

@@ -45,7 +45,7 @@ try(G, R) :- catch((G -> R = ok(G) ; R = failed), E, (E = error(F, _) -> R = err
 :- try(ar(10, 3, 4, R), T), T == ok(ar(10,3,4,20)).
 :- try(ar(10, 3.0, 4, R), T), T == ok(ar(10,3.0,4,20.0)).
 :- try(ar_f(9, 2, R), T), T = ok(ar_f(_,_,R)), float(R).
-:- try(ar_mixed(7, -3, _), T), T == error(type_error(float, 7)).   % truncate/1 of an integer: ISO
+:- try(ar_mixed(7, -3, R), T), T == ok(ar_mixed(7,-3,R)).          % truncate/1 of an integer: as it is (not ISO)
 :- try(ar_mixed(7.5, -3, R), T), T == ok(ar_mixed(7.5,-3,-2.0)).
 :- try(ar_bits(5, 12, R), T), T == ok(ar_bits(5,12,7)).
 :- try(ar_big(12345678901, R), T), T = ok(ar_big(_,R)), R > 2^70.

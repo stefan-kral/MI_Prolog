@@ -25,15 +25,17 @@ all(T, G, L) :- findall(T, G, L0), ( L0 == L -> true ; writeq(user_error, L0), n
 known(0, [pi, e, epsilon]).
 known(1, [+, -, \, abs, acos, acosh, asin, asinh, atan, atanh, ceiling, cos, cosh, exp, float,
           float_fractional_part, float_integer_part, floor, log, log10, log2, lsb, msb, popcount,
-          round, sign, sin, sinh, sqrt, tan, tanh, truncate]).
+          round, rational, rationalize, numerator, denominator, sign, sin, sinh, sqrt, tan, tanh, truncate]).
 known(2, [*, **, +, -, /, //, /\, <<, >>, \/, ^, atan2, copysign, div, gcd, lcm, log, max, min,
-          mod, rem, xor]).
+          mod, rem, xor, rdiv, rationalize, round]).
 
 % values that every function takes, of the type of the argument
 arg(integer, 1).  arg(float, 1.0).  arg(number, 1).  arg(number, 1.0).
-type(X, T) :- ( integer(X) -> T = integer ; float(X), T = float ).
+arg(rational, 1).  arg(rational, 1r2).
+type(X, T) :- ( integer(X) -> T = integer ; float(X) -> T = float ; T = rational ).
 fits(T, T).
 fits(_, number).
+fits(integer, rational).
 args([], []).
 args([T|Ts], [X|Xs]) :- arg(T, X), args(Ts, Xs).
 wrong([integer|_], 1.0).
@@ -59,6 +61,7 @@ check(N, F) :- writeq(user_error, F/N), nl(user_error), fail.
 :- \+ ( known(N, Fs), member(F, Fs), \+ check(N, F) ).
 % a value of type number is of both types, depending on the arguments
 :- \+ ( known(N, Fs), N > 0, member(F, Fs), functor(G, F, N), evaluable_property(G, template(T, number)),
+        \+ member(F, [/, **]),             % of integers: float, unless the flag prefer_rationals is on
         T =.. [_|Ts],
         \+ ( arg(integer, I), length(Ts, N), findall(I, member(_, Ts), Is), E1 =.. [F|Is], X1 is E1, integer(X1),
              arg(float, R), findall(R, member(_, Ts), Rs), E2 =.. [F|Rs], X2 is E2, float(X2) ) ).
