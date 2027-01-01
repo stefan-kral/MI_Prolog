@@ -307,6 +307,25 @@ module Lib__xclpqr : sig
       | Gt -> inequality st ~strict:true  l
       | Ne -> disequation st l;;
 
+    (* The largest value of l (the smallest bound, if only strict inequalities are
+       in the way), and the system rewritten so that l has it there.  None: there
+       is no bound.  Disequations do not matter: they only take away what has
+       other solutions next to it. *)
+    let maximum st l : (state * K.t) option =
+      let r = normal st l in
+      if free_in st r >= 0 then None
+      else
+        let (z,st) = new_id st in
+        let rec go st =
+          break_point ();
+          let r = row st z in
+          match entering r with
+          | -1 -> Some ({ st with rows = IntMap.remove z st.rows }, r.c)
+          | j  -> match limit st ~except:z j with
+                  | None       -> None
+                  | Some(i,_)  -> go (pivot st i j) in
+        go { st with rows = IntMap.add z r st.rows };;
+
     (* the variable id of the user is not needed any more: it is l, in variables
        of the user that are still needed, and has a row itself *)
     let forget st (gone : lin IntMap.t) =
@@ -491,9 +510,8 @@ module Lib__xclpqr : sig
                  | Some r                 -> Some (v, Stdlib.Hashtbl.find (Lazy.force vars) r.ids.(0))) all
       end;;
 
-    (* rel of a - b; with swap: of b - a *)
-    let constrain ~me ctx alt (rel,swap) (a:plTerm) (b:plTerm) : bool =
-      let eng = alt.eng in
+    (* its linear form in variables numbered from 0, and these *)
+    let linear_numbered f : lin * (int * plTerm) list =
       let numbers = Stdlib.Hashtbl.create 16 and vars = ref [] and n = ref 0 in
       let number (v:is_var) =
         let id = get_var_id v in
@@ -501,14 +519,20 @@ module Lib__xclpqr : sig
         | Some i -> i
         | None   -> let i = !n in
                     incr n; Stdlib.Hashtbl.replace numbers id i; vars := (i,(v :> plTerm)) :: !vars; i in
-      let l = let a = linear ~me number a in
-              let b = linear ~me number b in
-              if swap then add_scaled b (K.neg K.one) a else add_scaled a (K.neg K.one) b in
+      let l = f number in
+      (l, L.filter (fun (i,_) -> pos l i >= 0) (L.rev !vars));;
+
+    (* rel of a - b; with swap: of b - a *)
+    let constrain ~me ctx alt (rel,swap) (a:plTerm) (b:plTerm) : bool =
+      let eng = alt.eng in
+      let (l,vars) = linear_numbered (fun number ->
+                         let a = linear ~me number a in
+                         let b = linear ~me number b in
+                         if swap then add_scaled b (K.neg K.one) a else add_scaled a (K.neg K.one) b) in
       if is_const l then (match rel with
                           | Eq -> is0 l.c | Ne -> not (is0 l.c)
                           | Ge -> K.sign l.c >= 0 | Gt -> K.sign l.c > 0)
       else
-        let vars = L.filter (fun (i,_) -> pos l i >= 0) (L.rev !vars) in
         match rel, vars with
         | Eq, [(i,v)] when attribute_of v = None ->                       (* X = 3, and no more *)
            pl_unify v (K.to_num (solved l i).c :> plTerm) ctx alt
@@ -530,6 +554,32 @@ module Lib__xclpqr : sig
            | exception No_solution -> false
            | (st,false)            -> set eng m (State st) m.m_dat; true
            | (st,true)             -> L.for_all (fun (v,w) -> pl_unify v w ctx alt) (settle ctx alt m st);;
+
+    (* The supremum of expression e, or its infimum; None if there is none.
+       Components are independent of each other.  f is called for each, with the
+       system where its part of e has that value. *)
+    let optimum ~me ~largest f (e:plTerm) : K.t option =
+      let (l,vars) = linear_numbered (fun number -> linear ~me number e) in
+      let l = if largest then l else scale (K.neg K.one) l in
+      let rec parts acc = function                                        (* (component, linear form) *)
+        | []           -> Some acc
+        | (i,v) :: ivs ->
+           match attribute_of v with
+           | None   -> None                                               (* any value *)
+           | Some x ->
+              let (m,id) = resolve x in
+              let add l0 = add_scaled l0 (coeff l i) (var id) in
+              parts (if L.mem_assq m acc then L.map (fun (m',l') -> if m' == m then (m,add l') else (m',l')) acc
+                     else (m, add (const K.zero)) :: acc) ivs in
+      match parts [] vars with
+      | None    -> None
+      | Some ps ->
+         let rec go sum found = function
+           | []          -> L.iter (fun (m,st) -> f m st) found; Some (if largest then sum else K.neg sum)
+           | (m,l) :: ps -> match maximum (state m) l with
+                            | None        -> None
+                            | Some (st,c) -> go (K.add sum c) ((m,st) :: found) ps in
+         go l.c [] ps;;
 
     (* the variable with attribute x is being unified with t, a number or another
        variable *)
@@ -737,6 +787,21 @@ module Lib__xclpqr : sig
 
     let constraint_ ~me op a b ctx alt = constrain ~me ctx alt (relation ~me op) a b;;
 
+    let largest ~me (d:plTerm) = match pl_deref d with
+      | `Atom "max" -> true
+      | `Atom "min" -> false
+      | d           -> plThrow__error__domain_error ~me (`Atom "max_or_min") d;;
+
+    let optimum_ ~me d e x ctx alt =
+      match optimum ~me ~largest:(largest ~me d) (fun _ _ -> ()) e with
+      | None   -> false
+      | Some k -> constrain ~me ctx alt (Eq,false) x (K.to_num k :> plTerm);;
+
+    let optimize_ ~me d e ctx alt =
+      match optimum ~me ~largest:(largest ~me d) (fun m st -> set alt.eng m (State st) m.m_dat) e with
+      | None   -> false
+      | Some k -> constrain ~me ctx alt (Eq,false) e (K.to_num k :> plTerm);;
+
     let bound_ ~me x t gs ctx alt = match bound ~me ctx alt x t with
       | None     -> false
       | Some vws -> pl_unify gs (plList_of_list (L.map (fun (v,w) -> pl_compound2 "=" v w) vws)) ctx alt;;
@@ -784,13 +849,19 @@ module Lib__xclpqr : sig
 
   (* clpX_constraint(+Op, +A, +B), clpX_bound(+Attribute, +Term, -Goals),
      clpX_residue(+Attribute, -Constraints, -Variables),
-     clpX_project(+QueryVariables, +Variables) *)
+     clpX_project(+QueryVariables, +Variables),
+     clpX_optimum(+Direction, +Expression, ?Value),
+     clpX_optimize(+Direction, +Expression), Direction: max or min *)
   SemidetPred_3(clpq_constraint,op,a,b)  ClpQ.constraint_ ~me op a b ctx alt;;
   SemidetPred_3(clpr_constraint,op,a,b)  ClpR.constraint_ ~me op a b ctx alt;;
   SemidetPred_3(clpq_bound,s,t,gs)       ClpQ.bound_ ~me s t gs ctx alt;;
   SemidetPred_3(clpr_bound,s,t,gs)       ClpR.bound_ ~me s t gs ctx alt;;
+  SemidetPred_3(clpq_optimum,d,e,x)      ClpQ.optimum_ ~me d e x ctx alt;;
+  SemidetPred_2(clpq_optimize,d,e)       ClpQ.optimize_ ~me d e ctx alt;;
   DetPred_2(clpq_project,q,vs)          ClpQ.project_ ~me q vs ctx alt;;
   SemidetPred_3(clpq_residue,s,cs,vs)    ClpQ.residue_ s cs vs ctx alt;;
+  SemidetPred_3(clpr_optimum,d,e,x)      ClpR.optimum_ ~me d e x ctx alt;;
+  SemidetPred_2(clpr_optimize,d,e)       ClpR.optimize_ ~me d e ctx alt;;
   DetPred_2(clpr_project,q,vs)          ClpR.project_ ~me q vs ctx alt;;
   SemidetPred_3(clpr_residue,s,cs,vs)    ClpR.residue_ s cs vs ctx alt;;
 

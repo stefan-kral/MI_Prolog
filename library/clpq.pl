@@ -12,12 +12,25 @@
       ?- {2*X+3*Y = 12, X-Y = 1}.
       ?- {X >= 2, Y >= 3, X+Y =< 5}.
 
+      sup(E, S), inf(E, I)        S: the least upper bound of the expression E,
+                                  I: the greatest lower bound.  They fail if
+                                  there is none.
+      maximize(E), minimize(E)    E gets that value.  They fail if there is none,
+                                  or if E only comes close to it ({X > 1}).
+
+      ?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
+
    All of the system is solved at once: {C} fails if there is no solution, and a
    variable with only one possible value gets it.
 
    library(clpr) is the same with floats.  The solver is Lib__xclpqr.mlp. */
 
-:- module(clpq, [{}/1]).
+:- module(clpq, [{}/1,
+                 sup/2,
+                 inf/2,
+                 maximize/1,
+                 minimize/1
+                ]).
 
 :- use_module(library(atts)).
 :- use_module(library(lists)).
@@ -36,6 +49,12 @@
 {}(A>B)   :- !, clpq_constraint(>, A, B).
 {}(A>=B)  :- !, clpq_constraint(>=, A, B).
 {}(C)     :- throw(error(type_error(constraint,C),{C})).
+
+sup(E, S) :- clpq_optimum(max, E, S).
+inf(E, I) :- clpq_optimum(min, E, I).
+
+maximize(E) :- clpq_optimize(max, E).
+minimize(E) :- clpq_optimize(min, E).
 
 verify_attributes(Var, Other, Goals) :-
         (   get_atts(Var, clpq(S)) -> clpq_bound(S, Other, Goals)
