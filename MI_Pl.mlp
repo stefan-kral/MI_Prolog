@@ -8392,11 +8392,29 @@ let already_loaded_modules_and_files = ref [];;
    pre-exist from a dependency or a builtin registration). *)
 let loaded_sources = ref [];;     (* canonical_file of each *)
 
+(* The directory of the file that is being read (by load_source), and the working
+   directory when it was opened: a relative file name in include/1, consult/1,
+   use_module/1, ... is looked for there first, then in the working directory (as
+   SWI).  None: no file is being read. *)
+let loading_dir : (string * string) option ref = ref None
+let loading_dir_of file = Some (Filename.dirname file, Sys.getcwd ())
+
 (* the file that consult/1, use_module/1, ... read for a file name *)
-let source_file name =
-  [ ".pl"; ".pro"; "" ]                     (* extensions used by various prolog systems *)
+let source_extensions = [ ".pl"; ".pro"; "" ]     (* extensions used by various prolog systems *)
+let locate_source name =                          (* without the extension, if name has none *)
+  match !loading_dir with
+  | Some (dir,cwd) when Filename.is_relative name ->
+     let dir = if Filename.is_relative dir && Sys.getcwd () <> cwd then Filename.concat cwd dir else dir in
+     let name' = if dir = Filename.current_dir_name then name else Filename.concat dir name in
+     if List.exists source_extensions ~f:(fun xt -> let f = name' ^ xt in
+                                                    Sys.file_exists f && not (Sys.is_directory f))
+     then name' else name
+  | _ -> name
+let with_source_extension name =
+  source_extensions
   |> List.find_opt ~f:(fun xt -> Sys.file_exists (name ^ xt))
   |> Option.map (fun xt -> name ^ xt)
+let source_file name = with_source_extension (locate_source name)
 let canonical_file f = try Unix.realpath f with Unix.Unix_error _ -> f
 
 (* what the last load of a file has defined: for each predicate its clause
@@ -8480,6 +8498,8 @@ end = struct
     end
 
   (* consult the file at `path' into module `into' *)
+  let absolute path =        (* (or it is looked for in the loading file's directory first) *)
+    if Filename.is_relative path then Filename.concat (Sys.getcwd ()) path else path
   let consult_into ~into path =
     let alt0 = make_alt000 () in
     let ctx0 = { source_module = into; cut_parent = alt0; depth = 0; fresh = 0 } in
@@ -8500,7 +8520,7 @@ end = struct
       let old_typein = !plFlag__typein_module in
       plFlag__typein_module := name;
       Fun.protect ~finally:(fun () -> plFlag__typein_module := old_typein)
-        (fun () -> consult_into ~into:m extra);
+        (fun () -> consult_into ~into:m (absolute extra));
       extras_missing := List.filter !extras_missing ~f:(fun n -> n <> name)
     end
 
@@ -8538,7 +8558,7 @@ end = struct
                     Sys.file_exists p || Sys.file_exists (p ^ ".pl")) ->
             let p    = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
             let path = if Sys.file_exists p then p else p ^ ".pl" in
-            consult_into ~into path;
+            consult_into ~into (absolute path);
             get_option ~me:(pl_writeq_to_string me) (Modules.find name)
          | _ ->
             (* a plain file path given as an atom: consult it straight into
@@ -17104,10 +17124,12 @@ let reprepare_callers ~me f a =
 
 NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
   let file_name = pl_get_atom ~me file_name in
+  let file_name = if file_name = "user" then file_name else locate_source file_name in
+  let old_loading_dir = !loading_dir in
 
   (* a RELOAD if this file has been loaded before (see loaded_sources) *)
   let canonical = if file_name = "user" then "" else
-                    match source_file file_name with
+                    match with_source_extension file_name with
                     | Some f -> canonical_file f
                     | None   -> plThrow__error__existence_error__source_sink ~me (plAtom file_name) in
   let is_reload = file_name <> "user" && List.mem canonical ~set:!loaded_sources in
@@ -17120,7 +17142,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
       let src = match info.stream with ReadTxt(src,_) -> src | _ -> failwith "load_source" in
       (src, fun () -> if info.eof_action = ResetOnEOF then aux__Reset_InStream info)
     else
-      let file_name = match source_file file_name with
+      let file_name = match with_source_extension file_name with
         | None   -> plThrow__error__existence_error__source_sink ~me (plAtom file_name)
         | Some f -> f in
 
@@ -17144,7 +17166,11 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
     let loaders_part = List.iter ~f:(fun (init,f) -> if not init then without_interrupts f) in
     let rec go = function
       | []            -> ()
-      | (true,f) :: l -> (try f () with e when is_stop e -> loaders_part l; raise e);
+      | (true,f) :: l -> (* (the file has been read: no directory of it any more) *)
+                         let dir = !loading_dir in
+                         loading_dir := old_loading_dir;
+                         (try Fun.protect ~finally:(fun () -> loading_dir := dir) f
+                          with e when is_stop e -> loaders_part l; raise e);
                          go l
       | x        :: l -> loaders_part [x]; go l in
     go l in
@@ -17577,17 +17603,19 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
         (* as if its text stood here: its predicates are finished and its
            initialization goals are run at the end of this file; its terms are
            read with their own error recovery *)
-        let file_name = pl_get_atom ~me file_name in
+        let file_name = locate_source (pl_get_atom ~me file_name) in
         let (s,m) = do_load file_name in
         let old = (!src, !maybe_reset, !including, !c_taken, !expanded, !current_file) in
+        let old_dir = !loading_dir in
         src := s; maybe_reset := m; including := true; c_taken := []; expanded := [];
-        current_file := Option.value ~default:file_name (source_file file_name);
+        current_file := Option.value ~default:file_name (with_source_extension file_name);
+        loading_dir := loading_dir_of !current_file;
         last_err_line := -1;
         Fun.protect
           ~finally:(fun () ->
              let (o_src, o_reset, o_including, o_taken, o_expanded, o_file) = old in
              src := o_src; maybe_reset := o_reset; including := o_including; c_taken := o_taken;
-             expanded := o_expanded; current_file := o_file;
+             expanded := o_expanded; current_file := o_file; loading_dir := old_dir;
              last_err_line := -1)
           (fun () -> safe_loop ());
         loop ()
@@ -17892,9 +17920,11 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
   Fun.protect
     ~finally:(fun () ->
       plFlag__typein_module := old_typein_module;
+      loading_dir := old_loading_dir;
       if file_name <> "user" && not is_reload then
         loaded_sources := canonical :: !loaded_sources)
-    (fun () -> try safe_loop ()
+    (fun () -> loading_dir := (if file_name = "user" then None else loading_dir_of file_name);
+               try safe_loop ()
                with e when is_stop e && not !complete -> without_interrupts interrupted; raise e);
   own_module_loaded ();                       (* if an error kept it from the end of the file *)
   alt |> cc;;
