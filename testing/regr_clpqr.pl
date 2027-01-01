@@ -3,6 +3,7 @@
 :- use_module(library(clpr), []).
 :- use_module(library(lists)).
 :- use_module(library(types)).
+:- use_module(library(between), [between/3]).
 
 err(G, E) :- catch((G, fail), error(E0, _), true), E0 = E.
 
@@ -626,3 +627,45 @@ values_(J, N, [V|Vs]) :- V is J rdiv 3 + 1, J1 is J+1, values_(J1, N, Vs).
 mg(0, P, _, _, B) :- !, clpq:{B = P}.
 mg(T, P, I, MP, B) :- T1 is T-1, clpq:{P1 = P*(1+I)-MP}, mg(T1, P1, I, MP, B).
 :- I is 1 rdiv 100, mg(360, P, I, MP, 0), P = 100000, MP =:= 100000*I rdiv (1 - (100 rdiv 101)^360), 1 =:= gcd(numerator(MP), denominator(MP)).
+
+% (2027-01-01) the least value of squares, also where they cannot be 0
+:- {X >= 2, Z = X*X}, inf(Z, I), I == 4, minimize(Z), X == 2, Z == 4.
+:- {X+Y = 1, Z = X^2+Y^2}, minimize(Z), X == 1r2, Y == 1r2, Z == 1r2.
+:- {X+Y = 1, X >= 2r3, Z = X^2+Y^2}, minimize(Z), X == 2r3, Z == 5r9.
+:- {Z = X^2-5*X+3}, minimize(Z), X == 5r2, Z == -13r4.
+:- {Z = 7-(X-1)^2, X >= 3}, maximize(Z), X == 3, Z == 3.
+:- {X >= 2, Z = X*X, Z >= 9}, minimize(Z), X == 3.
+:- {Z = X^2, W = Z+Y, Y >= X}, inf(W, I), I == -1r4, minimize(W), X == -1r2, Y == X, Z == 1r4.
+:- {X >= -2, X =< 7, Z = (X-1)^2+abs(X-4)}, minimize(Z), X == 3r2, Z == 11r4.
+% products; not convex; the same value all along a line
+:- {Z = X^2+X*Y+Y^2-3*X}, minimize(Z), X == 2, Y == -1, Z == -3.
+:- {Z = X^2+3*X*Y+Y^2-3*X}, \+ inf(Z, _), \+ minimize(Z).
+:- {Z = X^2+2*X*Y+Y^2-3*X-3*Y}, minimize(Z), Z == -9r4, var(X), X = 1, Y == 1r2.
+:- {Z = X*Y}, \+ inf(Z, _).
+% least squares
+:- {Z = (A+B-3)^2+(A-B)^2+(A+2*B-5)^2}, minimize(Z), A == 11r7, B == 23r14, Z == 1r14.
+:- {A >= 0, B >= 0, A+B >= 1, Z = (A+B-3)^2+(A-B)^2+(A+2*B-5)^2}, inf(Z, I, [A,B], Vs), I == 1r14, Vs == [11r7,23r14], var(A).
+% only close to the value
+:- {X > 2, Z = X*X}, inf(Z, I), I == 4, \+ minimize(Z).
+% the tangents alone give X a value
+:- {Z+2*X =< 6, Z = (X-3)^2, X =< 1}, minimize(Z), X == 1, Z == 4.
+:- {2*Z-X =< 239, Z = (2*X-1)^2, X >= 6, O = Z+X}, minimize(O), X == 6, O == 127.
+% what waits wakes up
+:- freeze(X, Y = X), {X >= 2, Z = X*X}, minimize(Z), Y == 2.
+% integers and others
+:- {Z = (X/2-1r3)^2}, bb_inf([X], Z, I, Vs), I == 1r36, Vs == [1].
+:- {Z = X^2-5*X+Y^2+X*Y}, bb_inf([X], Z, I, Vs), I == -33r4, Vs == [3].
+:- {Z = (X-1r2)^2+(X+Y-3)^2, Y >= 3}, bb_inf([X], Z, I, Vs), I == 1r4, Vs == [0].
+% a line through points
+fit_(N, N, _, _, 0) :- !.
+fit_(I, N, A, B, (A*I+B-Y)^2+E) :- Y is (I*I*7+3*I) mod 11, I1 is I+1, fit_(I1, N, A, B, E).
+:- fit_(0, 40, A, B, E), clpq:{Z = E}, clpq:minimize(Z),
+   findall(I-Y, (between(0,39,I), Y is (I*I*7+3*I) mod 11), Ps),
+   findall(D, (member(I-Y,Ps), D is A*I+B-Y), Ds), sumlist(Ds, 0),
+   findall(D, (member(I-Y,Ps), D is (A*I+B-Y)*I), Es), sumlist(Es, 0),
+   findall(D, (member(I-Y,Ps), D is (A*I+B-Y)^2), Fs), sumlist(Fs, Z).
+:- fit_(0, 40, A, B, E), clpq:{Z = E}, clpq:minimize(Z), fit_(0, 40, C, D, F), clpr:{W = F}, clpr:minimize(W),
+   abs(A-C) < 1.0e-9, abs(B-D) < 1.0e-9, abs(Z-W) < 1.0e-6.
+:- clpr:{X >= 2, Z = X*X}, clpr:minimize(Z), abs(X-2) < 1.0e-9, abs(Z-4) < 1.0e-9.
+:- clpr:{X+Y = 1, X >= 0.75, Z = X^2+Y^2}, clpr:inf(Z, I), abs(I-0.625) < 1.0e-9.
+:- clpr:{Z = X^2+3*X*Y+Y^2}, \+ clpr:minimize(Z).

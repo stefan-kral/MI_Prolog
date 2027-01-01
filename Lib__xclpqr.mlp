@@ -840,6 +840,208 @@ module Lib__xclpqr : sig
            | (st,false)            -> set eng m (State st) m.m_dat; true
            | (st,true)             -> L.for_all (fun (v,w) -> pl_unify v w ctx alt) (settle ctx alt m st);;
 
+    (* The equations of st in its variables of the user, solved: all others do without
+       the variable on the left.  That is a hidden one where possible, or else one of
+       the first set in next that has one. *)
+    let equations ?(next = []) ~hidden st : lin IntMap.t =
+      let find p l = let rec go i = if i < 0 then -1 else if p l.ids.(i) then l.ids.(i) else go (i - 1) in
+                     go (Array.length l.ids - 1) in
+      (* X = Y*Z+W: for X, if it is the only one of that kind; else for the last one *)
+      let in_args = L.fold_left (fun s n -> L.fold_left (fun s a -> IntSet.union s (IntSet.of_list (Array.to_list a.ids))) s n.args)
+                      IntSet.empty st.nodes in
+      let solve_for r =
+        let p = find (fun id -> IntSet.mem id st.aux) r in
+        let sign = if p < 0 then 0 else K.sign (coeff r p) in
+        match if p < 0 then [] else fold (fun id k ids -> if K.sign k = sign || IntSet.mem id st.aux then ids else id :: ids) r [] with
+        | [id] when not (IntSet.mem id in_args) -> id
+        | _                                     -> r.ids.(Array.length r.ids - 1) in
+      (* Gauss.  A slack is what it stands for. *)
+      let of_user l = map_vars (fun id -> Option.map (fun s -> s.def) (IntMap.find_opt id st.slacks)) l in
+      IntMap.fold (fun id r rows ->
+          if is_slack st id && id >= st.named then rows
+          else let r = map_vars (fun id -> IntMap.find_opt id rows) (add_scaled (of_user r) (K.neg K.one) (var id)) in
+               if is_const r then rows
+               else let id = L.fold_left (fun id p -> if id >= 0 then id else find p r) (find hidden r) next in
+                    let id = if id >= 0 then id else solve_for r in
+                    let l = solved r id in
+                    IntMap.add id l (IntMap.map (fun r -> let i = pos r id in
+                                                          if i < 0 then r else add_scaled ~skip:id r r.ks.(i) l) rows))
+                   st.rows IntMap.empty;;
+
+    (*  the least value of squares  ________________________________  *)
+    (* The linear system knows of z = A^2 only z >= 0.  For the least value of l, with
+       squares in it, that is not enough if A cannot be 0.  But the problem
+
+           l = c + b*X + sum of m*A*B, for the squares and products in l,
+           and the inequalities that do not speak of squares,
+
+       has a solution in rational numbers if it is convex: if that is a sum of squares,
+       D1*F1^2 + D2*F2^2 + ... + a linear form, all D > 0.  In the solution F1, F2, ...
+       have certain values q1, q2, ..., the same in all solutions.  We return
+       - cuts, >= 0: tangents, like z >= 2*q*A-q^2.  They hold everywhere, and with
+         them the linear system has the same least value,
+       - fixed: F1-q1, ..., which are 0 where l has its least value,
+       - that value.
+       What else there is (bounds on squares, other functions) can only make it
+       larger: see highest. *)
+    exception No_bound;;
+
+    (* the factors, if n is a square or product *)
+    let factors st n = match n.f, n.args with
+      | ("^" | "**"), [a;e] -> let e = normal st e in
+                               if is_const e && K.to_int e.c = Some 2 then Some (a,a) else None
+      | "*", [a;b]          -> Some (a,b)
+      | _                   -> None;;
+
+    (* The sum of m*A*B as a sum of D*F^2, all D > 0, and a linear form; None: it is no
+       such sum.  (Complete the square for one variable after the other.) *)
+    let sum_of_squares (products : (K.t * lin * lin) list) : ((K.t * lin) list * lin) option =
+      let half = K.inv (K.add K.one K.one) in
+      let rest = ref (const K.zero) in
+      (* sum of X*(row of X) *)
+      let add rows a k b = Array.fold_left ~f:(fun rows i ->
+                               let r = match IntMap.find_opt i rows with Some r -> r | None -> const K.zero in
+                               let r = add_scaled r (K.mul k (coeff a i)) b in
+                               if is_const r then IntMap.remove i rows else IntMap.add i r rows) ~init:rows a.ids in
+      let linear a = { a with c = K.zero; h = no_hash } in
+      let rows = L.fold_left (fun rows (m,a,b) ->
+                     rest := add_scaled (add_scaled !rest (K.mul m a.c) b) (K.mul m b.c) (linear a);
+                     let m = K.mul m half in
+                     let a = linear a and b = linear b in
+                     add (add rows a m b) b m a) IntMap.empty products in
+      let rec go found rows =
+        break_point ();
+        match IntMap.min_binding_opt rows with
+        | None   -> Some (L.rev found, !rest)
+        | Some _ ->
+           if IntMap.exists (fun i r -> K.sign (coeff r i) <= 0) rows then None     (* (0: others are left in this row) *)
+           else let (i,r) = IntMap.min_binding rows in
+                let d = coeff r i in
+                let f = scale (K.inv d) r in
+                go ((d,f) :: found) (IntMap.remove i (add rows f (K.neg d) f)) in
+      go [] rows;;
+
+    (* The least value of g + sum of m*Q^2 (m > 0), and the values of the Q there.  g
+       and the Q are given by rows of st, which has rows of slacks only besides.
+       Beale's method: a variable without a row moves while the value falls.  If a slack
+       becomes 0 before the derivative for the variable does, that is a step of the
+       simplex method.  If not, the derivative becomes a variable of its own, instead of
+       it, one that may have any value, and is 0. *)
+    let least_squares st g (qs : (K.t * int) list) : K.t * K.t list =
+      let twice m = K.add m m in
+      let steps = ref 0 in
+      let rec go st =
+        break_point ();
+        incr steps;
+        if not K.exact && !steps > 10_000 then raise No_bound;
+        let rows = L.map (fun (m,q) -> (m, row st q)) qs and rg = row st g in
+        let slope = L.fold_left (fun d (m,r) -> add_scaled d (K.mul (twice m) r.c) r) rg rows in
+        let rec first p i = if i = Array.length slope.ids then -1
+                            else if p slope.ids.(i) (K.sign slope.ks.(i)) then slope.ids.(i) else first p (i + 1) in
+        let j = match first (fun id _ -> not (is_slack st id)) 0 with
+          | -1 -> first (fun _ sign -> sign < 0) 0
+          | j  -> j in
+        if j < 0 then (L.fold_left (fun v (m,r) -> K.add v (K.mul m (K.mul r.c r.c))) rg.c rows, L.map (fun (_,r) -> r.c) rows)
+        else
+          let d = coeff slope j in
+          let down = K.sign d > 0 in                                   (* j falls *)
+          let curve = L.fold_left (fun h (m,r) -> let k = coeff r j in K.add h (K.mul (twice m) (K.mul k k))) K.zero rows in
+          let first_slack = IntMap.fold (fun i r best ->
+              if not (is_slack st i) then best
+              else let a = coeff r j in
+                   if K.sign a * (if down then -1 else 1) >= 0 then best
+                   else let t = K.zero_at r.c a in
+                        let t = if down then K.neg t else t in
+                        match best with
+                        | Some (_,t') when K.cmp t t' >= 0 -> best
+                        | _                                -> Some (i,t)) st.rows None in
+          let forget st = if is_slack st j then st else { st with rows = IntMap.remove j st.rows } in
+          let bottom t = let t' = K.zero_at d curve in K.cmp t (if down then K.neg t' else t') <= 0 in
+          match first_slack with
+          | Some (i,t) when is0 curve || bottom t -> go (forget (pivot st i j))
+          | _ when is0 curve                      -> raise No_bound
+          | _ ->
+             let derivative = L.fold_left (fun u (m,r) -> add_scaled u (K.mul (twice m) (coeff r j)) r) (const (coeff rg j)) rows in
+             let (u,st) = new_id st in
+             go (forget (pivot { st with rows = IntMap.add u derivative st.rows } u j)) in
+      go st;;
+
+    type least = { cuts : lin list; fixed : lin list; least : K.t };;
+
+    (* None: there are no squares in l, or the problem is not convex, or has no bound *)
+    let least_with_squares st l : least option =
+      match L.filter_map (fun n -> Option.map (fun ab -> (n,ab)) (factors st n)) st.nodes with
+      | []    -> None
+      | nodes ->
+         (* a variable w for each of them *)
+         let (st',nodes) = L.fold_left (fun (st,ns) (n,ab) ->
+                               let (w,st) = new_id st in
+                               ({ st with rows = IntMap.add w (normal st n.z) st.rows }, (w,n,ab) :: ns)) (st,[]) nodes in
+         let is_w id = id >= st.next in
+         let args = L.fold_left (fun s (_,_,(a,b)) -> Array.fold_left ~f:(fun s id -> IntSet.add id s)
+                                                        ~init:(Array.fold_left ~f:(fun s id -> IntSet.add id s) ~init:s a.ids) b.ids)
+                      IntSet.empty nodes in
+         (* the variables w and the args are to stay, and those with inequalities, so that
+            these do not speak of w *)
+         let bounded = IntMap.fold (fun _ { def; _ } s -> Array.fold_left ~f:(fun s id -> IntSet.add id s) ~init:s def.ids)
+                         st.slacks IntSet.empty in
+         let no_arg id = not (is_w id || IntSet.mem id args) in
+         let rows = equations st' ~hidden:(fun id -> no_arg id && not (IntSet.mem id bounded))
+                      ~next:[no_arg; fun id -> not (is_w id)] in
+         let free l = map_vars (fun id -> IntMap.find_opt id rows) l in
+         let speaks_of_w l = Array.exists ~f:is_w l.ids in
+         let l = free l in
+         let used = L.filter_map (fun (w,n,(a,b)) -> let m = coeff l w in
+                                                     if is0 m then None else Some (m, n, a, free a, free b)) nodes in
+         if used = [] || L.exists (fun (_,_,_,a,b) -> speaks_of_w a || speaks_of_w b) used then None
+         else
+           let simple = L.for_all (fun (m,_,_,a,b) -> K.sign m > 0 && same a b) used in
+           match if simple then Some (L.map (fun (m,_,_,a,_) -> (m,a)) used, const K.zero)
+                 else sum_of_squares (L.map (fun (m,_,_,a,b) -> (m,a,b)) used) with
+           | None                -> None
+           | Some (squares,rest) ->
+              let g = add_scaled (map_vars (fun id -> if is_w id then Some (const K.zero) else None) l) K.one rest in
+              let p = IntMap.fold (fun _ { def; _ } p ->
+                          let d = free def in
+                          if is_const d || speaks_of_w d then p else fst (inequality p ~strict:false d))
+                        st.slacks { empty with next = st'.next } in
+              let add p l = let (id,p) = new_id p in (id, { p with rows = IntMap.add id l p.rows }) in
+              let forms = L.map (fun (m,f) -> (m, normal p f)) squares and g = normal p g in
+              let p = { p with rows = IntMap.filter (fun id _ -> is_slack p id) p.rows } in
+              let (g,p) = add p g in
+              let (p,qs) = L.fold_left (fun (p,qs) (m,f) -> let (q,p) = add p f in (p, (m,q) :: qs)) (p,[]) forms in
+              match least_squares p g (L.rev qs) with
+              | exception No_bound -> None
+              | (least,values)     ->
+                 (* k*(2*q*f-q^2) *)
+                 let tangent k f q = scale k (add_scaled (const (K.neg (K.mul q q))) (K.add q q) f) in
+                 let minus a b = add_scaled a (K.neg K.one) b in
+                 let cuts = if simple then L.map2 (fun (_,n,a,_,_) q -> minus n.z (tangent K.one a q)) used values
+                            else [ L.fold_left2 (fun c (d,f) q -> minus c (tangent d f q))
+                                     (L.fold_left (fun c (m,n,_,_,_) -> add_scaled c m n.z) (scale (K.neg K.one) rest) used) squares values ] in
+                 Some { cuts; least; fixed = L.map2 (fun (_,f) q -> minus f (const q)) squares values };;
+
+    (* As maximum, but with what is known of squares; and what is 0 where l has this
+       value, if that is known. *)
+    let highest st l : (state * K.t * lin list) option =
+      let simple st = Option.map (fun (st,v) -> (st,v,[])) (maximum st l) in
+      if st.nodes = [] then simple st
+      else match least_with_squares st (scale (K.neg K.one) l) with
+           | None                        -> simple st
+           | Some { cuts; fixed; least } ->
+              let (st,changed) = L.fold_left (fun (st,changed) cut ->
+                                     let (st,c) = inequality ~implicit:true st ~strict:false cut in (st, changed || c)) (st,false) cuts in
+              let st = if changed then fst (propagate st true) else st in
+              Option.map (fun (st,v) -> (st, v, if K.sign (K.add v least) = 0 then fixed else [])) (maximum st l);;
+
+    (* the system where l has its highest value, if that is known; > is >= there *)
+    let at_highest st l fixed =
+      if fixed = [] then st
+      else match L.fold_left (fun st f -> fst (solve st Eq f))
+                   { st with slacks = IntMap.map (fun s -> { s with strict = false }) st.slacks } fixed with
+           | exception No_solution -> st
+           | st'                   -> match maximum st' l with Some (st',_) -> st' | None -> st;;
+
     (* Expression e, to be maximized: a constant, and a linear form for each component.
        None: there is a variable with any value in it. *)
     let objective ~me ~largest (e:plTerm) : K.t * (plTerm plMutable * lin) list option =
@@ -861,17 +1063,17 @@ module Lib__xclpqr : sig
 
     (* The supremum of expression e, or its infimum; None if there is none.
        Components are independent of each other.  f is called for each, with the
-       system where its part of e has that value. *)
+       system where its part of e, l, has that value, l, and what is 0 then. *)
     let optimum ~me ~largest f (e:plTerm) : K.t option =
       let (c,parts) = objective ~me ~largest e in
       match parts with
       | None    -> None
       | Some ps ->
          let rec go sum found = function
-           | []          -> L.iter (fun (m,st) -> f m st) found; Some (if largest then sum else K.neg sum)
-           | (m,l) :: ps -> match maximum (state m) l with
-                            | None        -> None
-                            | Some (st,c) -> go (K.add sum c) ((m,st) :: found) ps in
+           | []          -> L.iter (fun (m,st,l,fixed) -> f m st l fixed) found; Some (if largest then sum else K.neg sum)
+           | (m,l) :: ps -> match highest (state m) l with
+                            | None              -> None
+                            | Some (st,c,fixed) -> go (K.add sum c) ((m,st,l,fixed) :: found) ps in
          go c [] ps;;
 
     (* the variable with attribute x is being unified with t, a number or another
@@ -950,32 +1152,6 @@ module Lib__xclpqr : sig
                           | ()                    -> st
                           | exception No_solution -> without st' in
       L.fold_left check st (IntMap.bindings st.slacks);;
-
-    (* The equations of st in its variables of the user, solved: all others do without
-       the variable on the left.  That is a hidden one where possible. *)
-    let equations ~hidden st : lin IntMap.t =
-      let find p l = let rec go i = if i < 0 then -1 else if p l.ids.(i) then l.ids.(i) else go (i - 1) in
-                     go (Array.length l.ids - 1) in
-      (* X = Y*Z+W: for X, if it is the only one of that kind; else for the last one *)
-      let in_args = L.fold_left (fun s n -> L.fold_left (fun s a -> IntSet.union s (IntSet.of_list (Array.to_list a.ids))) s n.args)
-                      IntSet.empty st.nodes in
-      let solve_for r =
-        let p = find (fun id -> IntSet.mem id st.aux) r in
-        let sign = if p < 0 then 0 else K.sign (coeff r p) in
-        match if p < 0 then [] else fold (fun id k ids -> if K.sign k = sign || IntSet.mem id st.aux then ids else id :: ids) r [] with
-        | [id] when not (IntSet.mem id in_args) -> id
-        | _                                     -> r.ids.(Array.length r.ids - 1) in
-      (* Gauss.  A slack is what it stands for. *)
-      let of_user l = map_vars (fun id -> Option.map (fun s -> s.def) (IntMap.find_opt id st.slacks)) l in
-      IntMap.fold (fun id r rows ->
-          if is_slack st id && id >= st.named then rows
-          else let r = map_vars (fun id -> IntMap.find_opt id rows) (add_scaled (of_user r) (K.neg K.one) (var id)) in
-               if is_const r then rows
-               else let id = match find hidden r with -1 -> solve_for r | id -> id in
-                    let l = solved r id in
-                    IntMap.add id l (IntMap.map (fun r -> let i = pos r id in
-                                                          if i < 0 then r else add_scaled ~skip:id r r.ks.(i) l) rows))
-                   st.rows IntMap.empty;;
 
     (* The system st in its variables of the user: the equations, solved (all others
        do without the variables on the left), then the inequalities and
@@ -1246,6 +1422,12 @@ module Lib__xclpqr : sig
       let power_of f k e = value f [k;e] in
       let value st l = (normal st l).c in
       let round x = K.floor (K.add x (K.inv (K.add K.one K.one))) in
+      let only_integers' a = only_integers a && is_integer a.c && Array.for_all ~f:is_integer a.ks in
+      (* squares of integers: chords are better than tangents *)
+      let tangents = L.exists (fun n -> match factors st n with
+                                        | None       -> false
+                                        | Some (a,_) -> n.f = "*" || not (only_integers' a)) st.nodes in
+      let maximum st l = if tangents then Option.map (fun (st,v,_) -> (st,v)) (highest st l) else maximum st l in
       let post_all st cs = match L.fold_left (fun st (rel,l) -> fst (solve st rel l)) st cs with
         | st                    -> maximum st l
         | exception No_solution -> None in
@@ -1267,7 +1449,7 @@ module Lib__xclpqr : sig
       let chords st =
         L.concat_map (fun n ->
             match n.f, n.args with
-            | ("^" | "**"), [a;e] when only_integers a && is_integer a.c && Array.for_all ~f:is_integer a.ks ->
+            | ("^" | "**"), [a;e] when only_integers' a ->
                let e = normal st e in
                (match if is_const e then K.to_int e.c else None with
                 | Some i when i > 0 && i land 1 = 0 ->
@@ -1319,6 +1501,8 @@ module Lib__xclpqr : sig
              let values = L.map (fun id -> (id, round (value st (var id)))) (IntSet.elements ints) in
              (match post_all st (L.map (fun (id,k) -> equal id k) values) with
               | Some (st,v) when better v ->
+                 let st = if not tangents then st
+                          else match highest st l with Some (st,_,fixed) -> at_highest st l fixed | None -> st in
                  let of_user id = let x = value st (var id) in if IntSet.mem id ints then round x else x in
                  let v = if only_integers l then (map_vars (fun id -> Some (const (of_user id))) l).c else v in
                  best := Some (v,of_user)
@@ -1334,9 +1518,9 @@ module Lib__xclpqr : sig
         match Parts.min_elt_opt !queue with
         | Some part when better part.bound -> queue := Parts.remove part !queue; visit part; search ()
         | _                                -> () in
-      match maximum st l with
+      match highest st l with
       | None    -> Some `Unbounded
-      | Some _  ->
+      | Some (st,_,_) ->
          match tighten st ints with
          | exception No_solution -> None
          | (st,ints') ->
@@ -1410,7 +1594,7 @@ module Lib__xclpqr : sig
       | d           -> plThrow__error__domain_error ~me (`Atom "max_or_min") d;;
 
     let optimum_ ~me d e x ctx alt =
-      match optimum ~me ~largest:(largest ~me d) (fun _ _ -> ()) e with
+      match optimum ~me ~largest:(largest ~me d) (fun _ _ _ _ -> ()) e with
       | exception No_solution -> false
       | None   -> false
       | Some k -> constrain ~me ctx alt (Eq,false) x (K.to_num k :> plTerm);;
@@ -1421,7 +1605,7 @@ module Lib__xclpqr : sig
     let vertex_ ~me (d,vs) e x ws ctx alt =
       let vs = numbers_and_variables ~me vs in
       let found = ref [] in
-      match optimum ~me ~largest:(largest ~me d) (fun m st -> found := (m,st) :: !found) e with
+      match optimum ~me ~largest:(largest ~me d) (fun m st l fixed -> found := (m, at_highest st l fixed) :: !found) e with
       | exception No_solution -> false
       | None   -> false
       | Some k ->
@@ -1448,10 +1632,18 @@ module Lib__xclpqr : sig
       | Some (k,ks) -> constrain ~me ctx alt (Eq,false) inf (K.to_num k :> plTerm) && pl_unify ws (numbers ks) ctx alt;;
 
     let optimize_ ~me d e ctx alt =
-      match optimum ~me ~largest:(largest ~me d) (fun m st -> set alt.eng m (State st) m.m_dat) e with
+      let found = ref [] in
+      match optimum ~me ~largest:(largest ~me d) (fun m st _ fixed -> found := (m,st,fixed) :: !found) e with
       | exception No_solution -> false
       | None   -> false
-      | Some k -> constrain ~me ctx alt (Eq,false) e (K.to_num k :> plTerm);;
+      | Some k ->
+         L.for_all (fun (m,st,fixed) ->
+             match L.fold_left (fun st f -> fst (solve st Eq f)) st fixed with
+             | exception No_solution             -> false
+             | st when (state m).nodes = []      -> set alt.eng m (State st) m.m_dat; true      (* (pivots only) *)
+             | st -> (* the cuts may have made equations, too *)
+                     L.for_all (fun (v,w) -> pl_unify v w ctx alt) (settle ctx alt m st)) !found
+         && (try constrain ~me ctx alt (Eq,false) e (K.to_num k :> plTerm) with No_solution -> false);;
 
     let bound_ ~me x t gs ctx alt = match bound ~me ctx alt x t with
       | None     -> false

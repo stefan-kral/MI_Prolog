@@ -19,13 +19,17 @@
       sup(E, S), inf(E, I)        S: the least upper bound of the expression E,
                                   I: the greatest lower bound.  They fail if
                                   there is none.
-                                  E is linear.  Of what waits only this is taken
+                                  E may have squares and products in it, as long
+                                  as it is convex (sup: concave), like a sum of
+                                  squares.  Of what else waits only this is taken
                                   into account: abs(X) >= X, abs(X) >= -X,
                                   max(X,Y) >= X, ..., X^2 >= 0, sqrt(X) >= 0.
       maximize(E), minimize(E)    E gets that value.  They fail if there is none,
                                   or if E only comes close to it ({X > 1}).
 
       ?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
+
+      ?- {X+Y = 3, Z = X^2+2*Y^2}, minimize(Z).
 
       sup(E, S, Xs, Vs), inf(E, I, Xs, Vs)
                                   Vs: values of Xs where E has that bound.
