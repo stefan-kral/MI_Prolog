@@ -598,3 +598,31 @@ none(Xs, E) :- \+ bb_inf(Xs, E, _).
 :- {X >= -3, -4*X > 23r2, X*X >= 11}, none([X], X).
 :- {-7*V0-6*V2 >= -14, 6*V0-6*V2+5*V3 =< 3, -7*V0-7*V1+3*V2 >= -15r2, -7*V0-7*V1+3*V2 =< -11r2,
     V1 >= 0, V2 >= 0, V3 >= 0}, bb_inf([V0,V1,V2,V3], 2*V1+3*V3, I), I == 2.
+
+% (2027-01-01) the coefficients of a row have one denominator, not reduced number by number
+big(1, 123456789012345678901 rdiv 999999999989).
+big(2, -98765432109876543211 rdiv 1000000000000000003).
+big(3, 7 rdiv 3).
+big(4, 1000000007 rdiv 998244353).
+big(5, -1).
+coeff(I, J, K) :- N is (I*7+J*5) mod 5 + 1, big(N, B), K is B*(I*I+J+1) rdiv (I+J*J+2).
+row_(N, N, _, [], 0, S, S) :- !.
+row_(J, N, I, [X|Xs], K*X+E, S0, S) :- coeff(I, J, K), S1 is S0 + K*(J rdiv 3 + 1), J1 is J+1, row_(J1, N, I, Xs, E, S1, S).
+rows_(N, N, _, _) :- !.
+rows_(I, N, Xs, Op) :- row_(0, N, I, Xs, E, 0, S), ( Op == (=) -> clpq:{E = S} ; clpq:{E =< S} ), I1 is I+1, rows_(I1, N, Xs, Op).
+values_(N, N, []) :- !.
+values_(J, N, [V|Vs]) :- V is J rdiv 3 + 1, J1 is J+1, values_(J1, N, Vs).
+% N equations with a known solution, found in lowest terms
+:- length(Xs, 12), rows_(0, 12, Xs, =), values_(0, 12, Vs), Xs == Vs.
+% one less: the last one as a form of another; given its value the others follow
+:- length(Xs, 9), rows_(1, 9, Xs, =), values_(0, 9, Vs), Xs = [X|_], var(X), Vs = [V|_], clpq:sup(X-X, S), S == 0, X = V, Xs == Vs.
+% the optimum is where all the inequalities are equations
+:- length(Xs, 6), rows_(0, 6, Xs, =<), row_(0, 6, 2, Xs, E, 0, S), clpq:sup(E, M), M == S, \+ clpq:{E > S}, clpq:{E = S}, \+ clpq:entailed(E < S).
+% equal rows, got in different ways, with large denominators: the variables are one
+:- big(1, A), big(2, B), clpq:{X = A*U + B*V, W = (A*B*U + B*B*V)/B}, X == W.
+:- big(1, A), big(4, B), C is 1 rdiv A, clpq:{U = C*X - B, Y = A*U + A*B}, X == Y.
+:- big(1, A), A1 is A + 1 rdiv 10^40, clpq:{X = A*U, Y = A1*U}, X \== Y, clpq:{X = Y}, U == 0.
+% 360 months at 1 %
+mg(0, P, _, _, B) :- !, clpq:{B = P}.
+mg(T, P, I, MP, B) :- T1 is T-1, clpq:{P1 = P*(1+I)-MP}, mg(T1, P1, I, MP, B).
+:- I is 1 rdiv 100, mg(360, P, I, MP, 0), P = 100000, MP =:= 100000*I rdiv (1 - (100 rdiv 101)^360), 1 =:= gcd(numerator(MP), denominator(MP)).

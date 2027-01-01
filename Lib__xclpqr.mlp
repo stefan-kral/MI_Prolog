@@ -44,6 +44,14 @@ module Lib__xclpqr : sig
 
   DEFINE_MODULE_NAMEx(xclpqr);;
 
+  (* c + ks.(0)*ids.(0) + ..., no k being 0, ids ascending.  h: see hash_lin, no_hash
+     if not known yet *)
+  type 'k linear = { c : 'k; ids : int array; ks : 'k array; mutable h : int };;
+  let no_hash = -1;;
+  type 'k row_operations = {
+      times : 'k -> 'k linear -> 'k linear;                            (* k * a, k not 0 *)
+      plus  : skip:int -> 'k linear -> 'k -> 'k linear -> 'k linear };; (* a + k*b, k not 0, without skip of a *)
+
   module type FIELD = sig
     type t
     val name   : string                                     (* the module: clpq, clpr *)
@@ -58,6 +66,13 @@ module Lib__xclpqr : sig
     val to_num : t -> is_number
     val equal  : t -> t -> bool
     val hash   : t -> int
+    (* the sign of the difference *)
+    val cmp    : t -> t -> int
+    val large  : t -> bool                                  (* so that equal may take long *)
+    (* -c/a: where c + a*X is 0 *)
+    val zero_at : t -> t -> t
+    (* whole linear forms, if that is better than number by number: see ClpQ *)
+    val rows   : t row_operations option
     val to_int : t -> int option
     (* the k-th root (k >= 2) of a number > 0, if there is one *)
     val root   : t -> int -> t option
@@ -83,15 +98,16 @@ module Lib__xclpqr : sig
     let is0 a = K.sign a = 0;;
 
     (*  linear forms  ______________________________________________  *)
-    (* c + ks.(0)*ids.(0) + ..., no k being 0, ids ascending *)
-    type lin = { c : K.t; ids : int array; ks : K.t array };;
+    type lin = K.t linear;;
 
-    let const c = { c; ids = [||]; ks = [||] };;
-    let var id  = { c = K.zero; ids = [|id|]; ks = [|K.one|] };;
+    let const c = { c; ids = [||]; ks = [||]; h = no_hash };;
+    let var id  = { c = K.zero; ids = [|id|]; ks = [|K.one|]; h = no_hash };;
     let is_const l = Array.length l.ids = 0;;
 
     (* a + k*b, without the variable skip of a *)
-    let add_scaled ?(skip = -1) a k b =
+    let add_scaled ?(skip = -1) a k b = match K.rows with
+      | Some { plus; _ } when not (is0 k) -> plus ~skip a k b
+      | _ ->
       let n = Array.length a.ids and m = Array.length b.ids in
       let ids = Array.make (n + m) 0 and ks = Array.make (n + m) K.zero in
       let p = ref 0 in
@@ -104,15 +120,33 @@ module Lib__xclpqr : sig
       go 0 0;
       let c = K.add a.c (K.mul k b.c) in
       { c  = if is0 c then K.zero else c;
-        ids = Array.sub ids ~pos:0 ~len:!p; ks = Array.sub ks ~pos:0 ~len:!p };;
+        ids = Array.sub ids ~pos:0 ~len:!p; ks = Array.sub ks ~pos:0 ~len:!p; h = no_hash };;
+
+    let without a id =
+      let n = Array.length a.ids in
+      let rec go i = if i = n then a else if a.ids.(i) <> id then go (i + 1)
+                     else let but x = Array.init (n - 1) ~f:(fun j -> x.(if j < i then j else j + 1)) in
+                          { c = a.c; ids = but a.ids; ks = but a.ks; h = no_hash } in
+      go 0;;
 
     let scale k a = if is0 k then const K.zero
-                    else { a with c = K.mul k a.c; ks = Array.map ~f:(K.mul k) a.ks };;
+                    else match K.rows with
+                    | Some { times; _ } -> times k a
+                    | None -> { c = K.mul k a.c; ids = a.ids; ks = Array.map ~f:(K.mul k) a.ks; h = no_hash };;
+
+    let hash_lin r =
+      if r.h = no_hash then begin
+        let h = Array.fold_left ~f:(fun h id -> h * 31 + id) ~init:(K.hash r.c) r.ids in
+        r.h <- Array.fold_left ~f:(fun h k -> h * 31 + K.hash k) ~init:h r.ks land max_int
+      end;
+      r.h;;
 
     let same a b =
       let n = Array.length a.ids in
-      let rec go i = i = n || a.ids.(i) = b.ids.(i) && K.equal a.ks.(i) b.ks.(i) && go (i + 1) in
-      n = Array.length b.ids && K.equal a.c b.c && go 0;;
+      let rec go i = i = n || a.ids.(i) = b.ids.(i) && go (i + 1) in
+      let rec go' i = i = n || K.equal a.ks.(i) b.ks.(i) && go' (i + 1) in
+      a == b || n = Array.length b.ids && go 0
+                && (n = 0 || not (K.large a.ks.(0)) || hash_lin a = hash_lin b) && K.equal a.c b.c && go' 0;;
 
     (* the position of id in l, or -1 *)
     let pos l id =
@@ -186,9 +220,9 @@ module Lib__xclpqr : sig
           if i = except || not (is_slack st i) then best
           else let a = coeff r j in
                if K.sign a >= 0 then best
-               else let t = K.mul r.c (K.neg (K.inv a)) in
+               else let t = K.zero_at r.c a in
                     match best with
-                    | Some(_,t') when K.sign (sub t t') >= 0 -> best     (* i ascends: Bland *)
+                    | Some(_,t') when K.cmp t t' >= 0 -> best     (* i ascends: Bland *)
                     | _                                      -> Some(i,t)) st.rows None;;
 
     (* the first slack in the row of s that makes s grow *)
@@ -206,9 +240,9 @@ module Lib__xclpqr : sig
       if K.sign r.c > 0 then `Positive st
       else match entering r with
            | -1 -> if is0 r.c then `Zero st else `Negative st
-           | j  -> let needed = K.mul r.c (K.neg (K.inv (coeff r j))) in      (* for s = 0 *)
+           | j  -> let needed = K.zero_at r.c (coeff r j) in      (* for s = 0 *)
                    match limit st ~except:s j with
-                   | Some(i,t) when K.sign (sub t needed) <= 0 -> raise_ (pivot st i j) s
+                   | Some(i,t) when K.cmp t needed <= 0 -> raise_ (pivot st i j) s
                    | _                                         -> `Positive (pivot st s j);;
 
     (* slacks that are always 0: none with a row *)
@@ -266,7 +300,7 @@ module Lib__xclpqr : sig
       go (Array.length r.ids - 1);;
 
     (* r = 0 solved for its variable id *)
-    let solved r id = scale (K.neg (K.inv (coeff r id))) (add_scaled ~skip:id r K.zero (const K.zero));;
+    let solved r id = scale (K.neg (K.inv (coeff r id))) (without r id);;
 
     (* the disequations, after new equations *)
     let check_diseqs st =
@@ -291,9 +325,9 @@ module Lib__xclpqr : sig
                if is0 r.c then (if is_const r then { st with rows = IntMap.remove s st.rows } else pivot st s r.ids.(0))
                else match entering r with
                     | -1 -> raise No_solution
-                    | j  -> let needed = K.mul r.c (K.neg (K.inv (coeff r j))) in
+                    | j  -> let needed = K.zero_at r.c (coeff r j) in
                             match limit st ~except:s j with
-                            | Some(i,t) when K.sign (sub t needed) < 0 -> go (pivot st i j)
+                            | Some(i,t) when K.cmp t needed < 0 -> go (pivot st i j)
                             | _                                        -> pivot st s j in
              let st = go { st with rows = IntMap.add s r st.rows } in
              equations_in_inequalities (substitute st s (const K.zero))
@@ -416,7 +450,7 @@ module Lib__xclpqr : sig
 
     (* what is known of a node *)
     let step st { f; args; z; _ } : step =
-      let minus a c = { a with c = sub a.c c } in
+      let minus a c = { a with c = sub a.c c; h = no_hash } in
       let has a c = match equation st (minus a c) with
         | _                     -> true
         | exception No_solution -> false in
@@ -492,10 +526,6 @@ module Lib__xclpqr : sig
                                   | _                        -> [])
       | "*", [a;b] when same (normal st a) (normal st b) -> [z]
       | _                     -> [];;
-
-    let hash_lin r =
-      let h = Array.fold_left ~f:(fun h id -> h * 31 + id) ~init:(K.hash r.c) r.ids in
-      Array.fold_left ~f:(fun h k -> h * 31 + K.hash k) ~init:h r.ks;;
 
     (* two nodes with the same value *)
     let twin_nodes st : (node * node) option =
@@ -607,7 +637,7 @@ module Lib__xclpqr : sig
     let join eng m1 m2 =
       let a = state m1 and b = state m2 in
       let d = a.next in
-      let lin l = { l with ids = Array.map ~f:(fun i -> i + d) l.ids } in
+      let lin l = { l with ids = Array.map ~f:(fun i -> i + d) l.ids; h = no_hash } in
       let add f = IntMap.fold (fun i x m -> IntMap.add (i + d) (f x) m) in
       let st = { named  = 0;
                  next   = d + b.next;
@@ -1174,7 +1204,7 @@ module Lib__xclpqr : sig
                   let c = K.mul l.c (K.inv g) in
                   let c' = if strict then sub (K.neg (K.floor (K.neg c))) K.one else K.floor c in
                   if is0 (sub c c') then (st,changed)
-                  else let (st,c) = inequality ~implicit st ~strict:false { (scale (K.inv g) l) with c = c' } in
+                  else let (st,c) = inequality ~implicit st ~strict:false { (scale (K.inv g) l) with c = c'; h = no_hash } in
                        (drop_implied st s, changed || c)) st.slacks (st,false);;
 
     let rec tighten st ints =
@@ -1436,24 +1466,155 @@ module Lib__xclpqr : sig
       project ctx alt (vars query) (vars vs);;
   end;;
 
+  (* The coefficients of a linear form and its constant have one denominator, D,
+     physically the same (the numbers in {...} as they are read need not).  They
+     are not in lowest terms one by one, but all together: no number divides D
+     and all numerators.  So an operation on a row reduces it once, by a gcd of
+     D and a numerator, and others with the small one that is left after this,
+     instead of several large ones for each coefficient.  All functions here take
+     such numbers, so do those of Q but Q.equal; the results of Q's are in lowest
+     terms.  to_num reduces. *)
   module ClpQ = Solver(struct
     type t = Q.t
     let name = "clpq"
     let zero = Q.zero and one = Q.one
     let add = Q.add and mul = Q.mul and neg = Q.neg and inv = Q.inv and sign = Q.sign
-    let equal = Q.equal
-    let hash (q:Q.t) = Z.hash q.num + 7 * Z.hash q.den
+    let is_one z = z == Z.one || Z.equal z Z.one
+    let lowest (q:Q.t) = if is_one q.den then q else Q.make q.num q.den
+
+    let equal (a:Q.t) (b:Q.t) =
+      if a.den == b.den then Z.equal a.num b.num
+      else Z.sign a.num = Z.sign b.num
+           && (Z.equal a.den b.den && Z.equal a.num b.num
+               || not (is_one a.den && is_one b.den) && Z.equal (Z.mul a.num b.den) (Z.mul b.num a.den))
+
+    let large (q:Q.t) = Z.size q.den > 1
+
+    (* the sign of the difference: no gcd *)
+    let cmp (a:Q.t) (b:Q.t) =
+      if a.den == b.den then Z.compare a.num b.num
+      else let s = Z.sign a.num and s' = Z.sign b.num in
+           if s <> s' then Stdlib.compare s s'
+           else Z.compare (Z.mul a.num b.den) (Z.mul b.num a.den)
+
+    let zero_at (c:Q.t) (a:Q.t) : Q.t =
+      if Z.sign c.num = 0 then Q.zero
+      else if c.den == a.den then { num = (if Z.sign a.num < 0 then c.num else Z.neg c.num); den = Z.abs a.num }
+      else Q.neg (Q.div c a)
+
+    (* the number modulo a prime, if its denominator is none of it *)
+    let prime = 1073741789
+    let inverse_mod x =                                                (* 0 < x < prime *)
+      let rec go a b u v = if b = 0 then u else let q = a / b in go b (a - q * b) v (u - q * v) in
+      let u = go x prime 1 0 in
+      if u < 0 then u + prime else u
+    let modulo z = Z.to_int (Z.erem z (Z.of_int prime))
+    (* the last denominator, and its inverse, or 0: a row has one for all.  (One pair:
+       engines may run side by side.) *)
+    let last = ref (Z.one, 1)
+    let hash (q:Q.t) =
+      if is_one q.den then modulo q.num
+      else
+        let inverse = match !last with
+          | (d,i) when d == q.den -> i
+          | _ -> let i = match modulo q.den with 0 -> 0 | d -> inverse_mod d in
+                 last := (q.den, i); i in
+        if inverse <> 0 then modulo q.num * inverse mod prime
+        else let q = lowest q in
+             match modulo q.den with
+             | 0 -> 0
+             | d -> modulo q.num * inverse_mod d mod prime
+
+    (* the common denominator *)
+    let denominator ({ c; ks; _ } : Q.t linear) : Z.t =
+      let n = Array.length ks in
+      let d = if n = 0 then c.den else ks.(0).den in
+      let rec shared i = i >= n || ks.(i).den == d && shared (i + 1) in
+      if (c.den == d || Z.sign c.num = 0) && shared 1 then d
+      else Array.fold_left ~f:(fun d (k:Q.t) -> if k.den == d then d else Z.lcm d k.den)
+             ~init:(if Z.sign c.num = 0 then Z.one else c.den) ks
+    let numerator d (x:Q.t) =
+      if x.den == d || Z.sign x.num = 0 then x.num else Z.mul x.num (Z.divexact d x.den)
+
+    (* l, all with the denominator d, without common divisors; g: a multiple of them *)
+    let reduce ~g d (l : Q.t linear) : Q.t linear =
+      let n = Array.length l.ks in
+      let rec common g i = if is_one g || i = n then g else common (Z.gcd g l.ks.(i).num) (i + 1) in
+      let g = common (if is_one g || Z.sign l.c.num = 0 then g else Z.gcd g l.c.num) 0 in
+      if is_one g then l
+      else let d = Z.divexact d g in
+           let by_g (q:Q.t) : Q.t = { num = Z.divexact q.num g; den = d } in
+           { c = (if Z.sign l.c.num = 0 then Q.zero else by_g l.c); ids = l.ids; ks = Array.map ~f:by_g l.ks; h = no_hash }
+
+    let times (k:Q.t) (a : Q.t linear) =
+      let d = denominator a in
+      (* k/d = m/(k.den*d') *)
+      let g = if is_one d then d else if Z.equal (Z.abs k.num) d then d else Z.gcd k.num d in
+      let (m,d') = if is_one g then (k.num, d) else (Z.divexact k.num g, Z.divexact d g) in
+      let d'' = Z.mul k.den d' in
+      let by_k x : Q.t = let z = numerator d x in { num = (if is_one m then z else Z.mul m z); den = d'' } in
+      (* what is new below is k.den only *)
+      let g = if k.den == d && is_one d' then Z.one else k.den in
+      reduce ~g d'' { c = (if Z.sign a.c.num = 0 then Q.zero else by_k a.c); ids = a.ids; ks = Array.map ~f:by_k a.ks; h = no_hash }
+
+    (* a/da + k*b/db = (ma*a + mb*b) / d.  If p^i divides da and p^j the denominator of
+       k/db, p being a prime, and i is not j, then p does not divide all the numerators: it
+       divides one of ma and mb, and not the other one.  So gcd(da, denominator of k/db) is
+       all that can be left to divide by.  (If a or k is not in lowest terms something may
+       stay that could go; it goes later.) *)
+    let plus ~skip (a : Q.t linear) (k:Q.t) (b : Q.t linear) =
+      let da = denominator a and db = denominator b in
+      let (ma,mb,d,g) =
+        if is_one da && is_one db && is_one k.den then (da,k.num,da,da)
+        else
+          let g = if is_one db then db else Z.gcd k.num db in
+          let (kn,db) = if is_one g then (k.num,db) else (Z.divexact k.num g, Z.divexact db g) in
+          if k.den == da then (db, kn, Z.mul da db, da)       (* k is of a, often *)
+          else
+            let dk = Z.mul k.den db in
+            let g = if is_one dk || is_one da then Z.one else Z.gcd da dk in
+            if is_one g then (dk, Z.mul kn da, Z.mul da dk, g)
+            else let m = Z.divexact dk g in
+                 (m, Z.mul kn (Z.divexact da g), Z.mul da m, g) in
+      let one_a = is_one ma and one_b = is_one mb in
+      let of_a x = let z = numerator da x in if one_a then z else Z.mul ma z
+      and of_b x = let z = numerator db x in if one_b then z else Z.mul mb z in
+      let n = Array.length a.ids and m = Array.length b.ids in
+      let ids = Array.make (n + m) 0 and ks = Array.make (n + m) Q.zero in
+      let rec go p i j =
+        if i < n && (j >= m || a.ids.(i) < b.ids.(j)) then
+          if a.ids.(i) = skip then go p (i + 1) j
+          else begin ids.(p) <- a.ids.(i); ks.(p) <- { num = of_a a.ks.(i); den = d }; go (p + 1) (i + 1) j end
+        else if j < m && (i >= n || b.ids.(j) < a.ids.(i)) then begin
+          ids.(p) <- b.ids.(j); ks.(p) <- { num = of_b b.ks.(j); den = d }; go (p + 1) i (j + 1) end
+        else if i < n then begin
+          let z = if a.ids.(i) = skip then of_b b.ks.(j) else Z.add (of_a a.ks.(i)) (of_b b.ks.(j)) in
+          if Z.sign z = 0 then go p (i + 1) (j + 1)
+          else begin ids.(p) <- a.ids.(i); ks.(p) <- { num = z; den = d }; go (p + 1) (i + 1) (j + 1) end end
+        else p in
+      let p = go 0 0 0 in
+      let c = if Z.sign b.c.num = 0 then of_a a.c else Z.add (of_a a.c) (of_b b.c) in
+      let whole = p = n + m in
+      reduce ~g d { c = (if Z.sign c = 0 then Q.zero else { num = c; den = d }); h = no_hash;
+                    ids = (if whole then ids else Array.sub ids ~pos:0 ~len:p);
+                    ks  = (if whole then ks  else Array.sub ks  ~pos:0 ~len:p) }
+    let rows = Some { times; plus }
+
     let of_num ~me : is_number -> Q.t = function
       | `Int z        -> Q.of_bigint z
       | `Rat q        -> q
       | `Float f      -> BasicArithmetic.q_rationalize f
-    let to_int (q:Q.t) = if Z.equal q.den Z.one && Z.fits_int q.num then Some (Z.to_int q.num) else None
+    let to_int (q:Q.t) =
+      if is_one q.den then (if Z.fits_int q.num then Some (Z.to_int q.num) else None)
+      else let (z,r) = Z.div_rem q.num q.den in
+           if Z.sign r = 0 && Z.fits_int z then Some (Z.to_int z) else None
     let root (q:Q.t) k =
+      let q = lowest q in
       let root z = let r = Z.root z k in if Z.equal (Z.pow r k) z then Some r else None in
       match root q.num, root q.den with
       | Some n, Some d -> Some (Q.make n d)
       | _              -> None
-    let to_num (q:Q.t) : is_number = if Z.equal q.den Z.one then `Int q.num else `Rat q
+    let to_num (q:Q.t) : is_number = let q = lowest q in if is_one q.den then `Int q.num else `Rat q
     (* to integers without a common divisor; a single one: 1 *)
     let nice ks =
       let den = Array.fold_left ~f:(fun d (k:Q.t) -> Z.lcm d k.den) ~init:Z.one ks in
@@ -1474,6 +1635,10 @@ module Lib__xclpqr : sig
     let add = ( +. ) and mul = ( *. ) and neg x = -. x and inv x = 1.0 /. x
     let sign x = if x > 1e-10 then 1 else if x < -1e-10 then -1 else 0
     let equal x y = sign (x -. y) = 0
+    let cmp x y = sign (x -. y)
+    let zero_at c a = c *. -. (1.0 /. a)
+    let large _ = false
+    let rows = None
     let hash x = Stdlib.Hashtbl.hash (Float.round (x *. 1e6) +. 0.0)           (* (may miss one) *)
     let of_num ~me (n:is_number) = BasicArithmetic.f_of_plNUM ~me n
     let to_int x = let r = Float.round x in
@@ -1527,7 +1692,9 @@ module Lib__xclpqr : sig
       | `Int z   -> Q.of_bigint z
       | `Rat q   -> q
       | `Float f -> BasicArithmetic.q_rationalize f;;
-    let term (q:Q.t) : plTerm = (if Z.equal q.den Z.one then `Int q.num else `Rat q);;
+    (* (a result of ClpQ may not be in lowest terms) *)
+    let term (q:Q.t) : plTerm = let q = if Z.equal q.den Z.one then q else Q.make q.num q.den in
+                                if Z.equal q.den Z.one then `Int q.num else `Rat q;;
 
     (* [2*x,y,...], a sum: pairs of a number and a variable *)
     let sum ~me (l:plTerm) : (Q.t * plTerm) list =
@@ -1563,9 +1730,9 @@ module Lib__xclpqr : sig
         | (i,a) :: l                     -> if Q.sign a = 0 then merge l else (i,a) :: merge l
         | []                             -> [] in
       let l = Array.of_list (merge sorted) in
-      { c = Q.zero; ids = Array.map ~f:fst l; ks = Array.map ~f:snd l };;
+      { c = Q.zero; ids = Array.map ~f:fst l; ks = Array.map ~f:snd l; h = no_hash };;
 
-    let minus_const l b = { l with c = Q.sub l.c b };;
+    let minus_const l b = { l with c = Q.sub l.c b; h = no_hash };;
     let negated l = scale Q.minus_one l;;
 
     (* n variables >= 0 *)
@@ -1621,7 +1788,7 @@ module Lib__xclpqr : sig
       let prices = L.map (fun (r,l) ->
           let at = fold (fun i k sum -> Q.add sum (Q.mul k value.(i))) l Q.zero in
           if r.op = "=" then let a = fresh () in let b = fresh () in add_scaled (var a) Q.minus_one (var b)
-          else if not (Q.equal at r.right) then const Q.zero
+          else if Q.compare at r.right <> 0 then const Q.zero
           else if r.op = ">=" then negated (var (fresh ()))
           else var (fresh ())) rows in
       (* for each variable: the prices of its rows make up for what it brings *)
