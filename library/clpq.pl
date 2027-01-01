@@ -5,11 +5,11 @@
            A = B   A =:= B   A =\= B   A < B   A =< B   A > B   A >= B
 
    A and B are expressions: numbers (1r3, 0.5 (taken as 1r2)), variables, and
-   the functions of is/2.  The solver knows all about what is linear.  A product of two
-   variables, X/Y, X^N, sin(X) and so on wait until so much is known that they
-   are linear, or have a value; X = Y*Z with Z = 2 is X = 2*Y.  Also, X^N = C,
-   abs(X) = C and X/Y = C are solved for X if there is one solution.  As there
-   is no rational number with X*X = 2, {X*X = 2} fails.
+   the functions of is/2.  The solver knows all about what is linear.  A
+   product of two variables, X/Y, X^N, sin(X) and so on wait until so much is
+   known that they are linear, or have a value; X = Y*Z with Z = 2 is X = 2*Y.
+   Also, X^N = C, abs(X) = C and X/Y = C are solved for X if there is one
+   solution.  As there is no rational number with X*X = 2, {X*X = 2} fails.
    What has no value, like 1/0, makes a constraint fail (but 0*E is 0 and E^0
    is 1, whatever E is).
 
@@ -27,6 +27,18 @@
 
       ?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
 
+      sup(E, S, Xs, Vs), inf(E, I, Xs, Vs)
+                                  Vs: values of Xs where E has that bound.
+      bb_inf(Xs, E, I), bb_inf(Xs, E, I, Vs)
+                                  I: the infimum of E if the variables Xs are to be
+                                  integers, Vs: their values then.  This takes
+                                  into account all constraints on Xs.  It may not
+                                  end if Xs have no bounds.
+      bb_inf(Xs, E, I, Vs, Eps)   Numbers so close to an integer are tried as
+                                  integers first: a hint (0 in bb_inf/[3,4]).
+
+      ?- {X >= 1r2, Y >= X, 2*X+3*Y >= 11}, bb_inf([X,Y], X+Y, I, Vs).
+
       entailed(C)                 C holds in all solutions.  The system does not
                                   change.
 
@@ -39,7 +51,12 @@
 
 :- module(clpq, [{}/1,
                  sup/2,
+                 sup/4,
                  inf/2,
+                 inf/4,
+                 bb_inf/3,
+                 bb_inf/4,
+                 bb_inf/5,
                  maximize/1,
                  minimize/1,
                  entailed/1
@@ -65,6 +82,13 @@
 
 sup(E, S) :- clpq_optimum(max, E, S).
 inf(E, I) :- clpq_optimum(min, E, I).
+
+sup(E, S, Xs, Vs) :- clpq_vertex(max-Xs, E, S, Vs).
+inf(E, I, Xs, Vs) :- clpq_vertex(min-Xs, E, I, Vs).
+
+bb_inf(Xs, E, I)          :- clpq_bb_inf(Xs, E, I-_, default).
+bb_inf(Xs, E, I, Vs)      :- clpq_bb_inf(Xs, E, I-Vs, default).
+bb_inf(Xs, E, I, Vs, Eps) :- clpq_bb_inf(Xs, E, I-Vs, Eps).
 
 maximize(E) :- clpq_optimize(max, E).
 minimize(E) :- clpq_optimize(min, E).

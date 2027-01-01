@@ -26,6 +26,18 @@
 
       ?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
 
+      sup(E, S, Xs, Vs), inf(E, I, Xs, Vs)
+                                  Vs: values of Xs where E has that bound.
+      bb_inf(Xs, E, I), bb_inf(Xs, E, I, Vs)
+                                  I: the infimum of E if the variables Xs are to be
+                                  integers, Vs: their values then.  This takes
+                                  into account all constraints on Xs.  It may not
+                                  end if Xs have no bounds.
+      bb_inf(Xs, E, I, Vs, Eps)   Numbers so close to an integer are tried as
+                                  integers first: a hint (0.001 in bb_inf/[3,4]).
+
+      ?- {X >= 1r2, Y >= X, 2*X+3*Y >= 11}, bb_inf([X,Y], X+Y, I, Vs).
+
       entailed(C)                 C holds in all solutions.  The system does not
                                   change.
 
@@ -38,7 +50,12 @@
 
 :- module(clpr, [{}/1,
                  sup/2,
+                 sup/4,
                  inf/2,
+                 inf/4,
+                 bb_inf/3,
+                 bb_inf/4,
+                 bb_inf/5,
                  maximize/1,
                  minimize/1,
                  entailed/1
@@ -64,6 +81,13 @@
 
 sup(E, S) :- clpr_optimum(max, E, S).
 inf(E, I) :- clpr_optimum(min, E, I).
+
+sup(E, S, Xs, Vs) :- clpr_vertex(max-Xs, E, S, Vs).
+inf(E, I, Xs, Vs) :- clpr_vertex(min-Xs, E, I, Vs).
+
+bb_inf(Xs, E, I)          :- clpr_bb_inf(Xs, E, I-_, default).
+bb_inf(Xs, E, I, Vs)      :- clpr_bb_inf(Xs, E, I-Vs, default).
+bb_inf(Xs, E, I, Vs, Eps) :- clpr_bb_inf(Xs, E, I-Vs, Eps).
 
 maximize(E) :- clpr_optimize(max, E).
 minimize(E) :- clpr_optimize(min, E).
