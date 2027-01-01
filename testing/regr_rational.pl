@@ -22,7 +22,11 @@ err(G, E) :- catch((G, fail), error(E0, _), true), E0 = E.
 :- X is - 1r3, X == -1r3, Y is abs(X), Y == 1r3, Z is sign(X), Z == -1, W is +(X), W == X.
 :- X is max(1r3, 1r2), X == 1r2, Y is min(1r3, 0), Y == 0, Z is max(1r3, 0.4), Z =:= 0.4, W is max(0.2, 1r3), W == 1r3.
 :- findall(A-B-C-D, (member(X, [7r3,-7r3,5r2,-5r2,1r3,-1r3]), A is floor(X), B is ceiling(X), C is round(X), D is truncate(X)), L),
-   L == [2-3-2-2, -3-(-2)-(-2)-(-2), 2-3-3-2, -3-(-2)-(-3)-(-2), 0-1-0-0, -1-0-0-0].
+   L == [2-3-2-2, -3-(-2)-(-2)-(-2), 2-3-3-2, -3-(-2)-(-2)-(-2), 0-1-0-0, -1-0-0-0].
+% round/1: halves go up, floor(X+1/2) (ISO 9.1.6.1, SICStus)
+:- findall(Y, (member(X, [-4.5,-3.5,-2.5,-0.5,0.5,2.5,3.5,-2.6,-2.4,2.4,2.6,0.49999999999999994,-0.49999999999999994,-0.5000000000000001,-1.0e-20,-7.0,-7r2,7r2,-1r2,-18r5,-17r5]), Y is round(X)), L),
+   L == [-4,-3,-2,0,1,3,4,-3,-2,2,3,0,0,-1,0,-7,-3,4,0,-4,-3].
+:- X is round(-2251799813685249.5), X == -2251799813685249, Y is round(1.0e300), Y =:= 1.0e300, Z is round(4503599627370497.0), Z == 4503599627370497.
 :- X is numerator(-6r4), X == -3, Y is denominator(-6r4), Y == 2, Z is numerator(5), Z == 5, W is denominator(5), W == 1.
 :- X is rational(0.25), X == 1r4, Y is rationalize(0.1), Y == 1r10, Z is rational(0.1), Z == 3602879701896397r36028797018963968,
    W is rationalize(-0.75), W == -3r4, V is rational(3), V == 3, U is rationalize(0.0), U == 0, T is rational(2.0), T == 2.

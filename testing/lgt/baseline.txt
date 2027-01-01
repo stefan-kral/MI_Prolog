@@ -1,5 +1,3 @@
-functions/round_1 eclipse_round_1_07
-functions/round_1 eclipse_round_1_08
 predicates/clause_references asserta_2_01
 predicates/clause_references asserta_2_02
 predicates/clause_references asserta_2_03

@@ -30,7 +30,6 @@ In Klammern, wer es wie MI hält.
   für `[Term]` (SWI).
 - `length(a,_)` scheitert, statt `type_error(list,a)` (Scryer, Trealla,
   PrologEx).
-- `round(-3.5)` ist -4: Hälften weg von 0 (SWI, Scryer).
 - `read_term(_, [variables(a)])` und Ähnliches scheitert, statt
   `domain_error(read_option,_)` (SWI, Scryer, Trealla, PrologEx).
 - `predicate_property(_, _)` zählt auf, und eine unbekannte Eigenschaft

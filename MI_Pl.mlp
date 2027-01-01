@@ -8751,11 +8751,13 @@ end = struct
                            else plThrow__error__evaluation_error__zero_divisor ~me)
     else plNUM_of_f ~me (lx /. lb)
 
-  (* half away from zero, as round/1 for floats *)
+  (* round/1, as in ISO (9.1.6.1) and SICStus: floor(x + 1/2), halves go up.
+     x + 0.5 itself may be rounded (0.49999999999999994 + 0.5 = 1.0) *)
+  let f_round (f:float) : float =
+    let n = Float.floor f in if f -. n >= 0.5 then n +. 1.0 else n
   let q_round (q:Q.t) : Z.t =
     let two = Z.of_int 2 in
-    let r = Z.fdiv (Z.add (Z.mul two (Z.abs q.num)) q.den) (Z.mul two q.den) in
-    if Q.sign q < 0 then Z.neg r else r
+    Z.fdiv (Z.add (Z.mul two q.num) q.den) (Z.mul two q.den)
 
   (* the first convergent of the continued fraction of f that is f as a float *)
   let q_rationalize (f:float) : Q.t =
@@ -8804,7 +8806,7 @@ end = struct
     | "log"      -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
     | "log10"    -> (fun ~me x -> plNUM_of_f ~me (num_log10 x))
     | "log2"     -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
-    | "round"    -> (fun ~me x -> F_I(Float.round,q_round))
+    | "round"    -> (fun ~me x -> F_I(f_round,q_round))
     | "sign"     -> (fun ~me x -> X_X(z_sign,f_sign,(fun q -> Q.of_int (Q.sign q))))
     | "sin"      -> (fun ~me x -> FI_F(sin))
     | "sinh"     -> (fun ~me x -> FI_F(sinh))
