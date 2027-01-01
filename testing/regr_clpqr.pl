@@ -583,3 +583,18 @@ b([V0],[V0],[(V0>= -(5)),(V0=<(5)),(V0*V0 >= (11))],(4)*V0,-20).
 
 :- findall(x, b(_,_,_,_,_), L), length(L, 58).
 :- \+ ( b(Vs,Is,Cs,E,R), \+ check_bb(Is,Cs,E,R), print(wrong(b(Vs,Is,Cs,E,R))), nl ).
+
+% bb_inf/3 without bounds for the integers
+none(Xs, E) :- \+ bb_inf(Xs, E, _).
+:- {X >= 0, 3*X-3*Y >= 1, 3*X-3*Y =< 2}, none([X,Y], X).
+:- {X >= 0, X+Y+Z = 2*W, X+Y-Z = 2*V+1}, none([X,Y,Z,V,W], X).
+:- {5*X-7*Y >= 1r3, 5*X-7*Y =< 3r2}, bb_inf([X,Y], 5*X-7*Y, I, [A,B]), I == 1, 1 =:= 5*A-7*B.
+:- {5*X-7*Y = 1, X >= 10}, bb_inf([X,Y], X, I, Vs), I == 10, Vs == [10,7].
+:- {6*X+10*Y+15*Z = 1, X >= 3, Y >= 2}, bb_inf([X,Y,Z], X+Y, I, [A,B,C]), 1 =:= 6*A+10*B+15*C, I =:= A+B.
+:- {X >= 2, Z = X*X}, bb_inf([X], Z, I), I == 4.
+:- {Z = (2*X-7)^2+(X-Y)^2+3*(Y-5)^2}, bb_inf([X,Y], Z, I, Vs), I == 2, Vs == [4,5].
+:- {X = Y/3, X > 4}, bb_inf([X,Y], Y, I), I == 15.
+% a value from the rounding, and what waits
+:- {X >= -3, -4*X > 23r2, X*X >= 11}, none([X], X).
+:- {-7*V0-6*V2 >= -14, 6*V0-6*V2+5*V3 =< 3, -7*V0-7*V1+3*V2 >= -15r2, -7*V0-7*V1+3*V2 =< -11r2,
+    V1 >= 0, V2 >= 0, V3 >= 0}, bb_inf([V0,V1,V2,V3], 2*V1+3*V3, I), I == 2.

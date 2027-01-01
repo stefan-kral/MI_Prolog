@@ -31,8 +31,10 @@
       bb_inf(Xs, E, I), bb_inf(Xs, E, I, Vs)
                                   I: the infimum of E if the variables Xs are to be
                                   integers, Vs: their values then.  This takes
-                                  into account all constraints on Xs.  It may not
-                                  end if Xs have no bounds.
+                                  into account all constraints on Xs, and finds
+                                  the least sum of squares, too.  If Xs have no
+                                  bounds there are rare cases where it does not
+                                  end.
       bb_inf(Xs, E, I, Vs, Eps)   Numbers so close to an integer are tried as
                                   integers first: a hint (0.001 in bb_inf/[3,4]).
 

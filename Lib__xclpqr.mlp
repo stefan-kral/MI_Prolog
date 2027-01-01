@@ -64,6 +64,8 @@ module Lib__xclpqr : sig
     (* a factor > 0 that makes coefficients look nice *)
     val nice   : t array -> t
     val floor  : t -> t
+    val exact  : bool
+    val compare : t -> t -> int                             (* a total order *)
     (* the sums of integer multiples of these are all multiples of it, if Some *)
     val step   : t array -> t option
     (* a difference from it that is rounding only *)
@@ -1065,15 +1067,122 @@ module Lib__xclpqr : sig
           end) components;;
 
     (*  branch and bound  _________________________________________  *)
-    (* Is there an integer solution, as far as a single equation can tell?  2*X-2*Y = 1
-       has none, and we would look for it forever. *)
-    let integers_possible st ints =
+    let is_integer k = is0 (sub k (K.floor k));;
+
+    (* x with g*x + b = 0 modulo d, as (x0, d'): x0 plus any multiple of d' *)
+    let congruence g b d =
+      (* u*g = r modulo d, r being a greatest common divisor of g and d in the end *)
+      let rec euclid (r0,u0) (r,u) =
+        if is0 r then (r0,u0)
+        else let q = K.floor (K.mul r0 (K.inv r)) in
+             euclid (r,u) (sub r0 (K.mul q r), sub u0 (K.mul q u)) in
+      let (h,u) = euclid (d,K.zero) (g,K.one) in
+      let k = K.neg (K.mul b (K.inv h)) in
+      if not (is_integer k) then raise No_solution;
+      let d' = K.mul d (K.inv h) in
+      let x = K.mul k u in
+      (sub x (K.mul d' (K.floor (K.mul x (K.inv d')))), d');;
+
+    (* The equations between the variables ints, solved in integers.  The result has
+       other variables instead of ints, and all of ints are integers if these are:
+       5*X-7*Y = 1 is X = 3+7*T, Y = 2+5*T.  No_solution: 2*X-2*Y = 1. *)
+    let solve_integers st ints : state * IntSet.t =
+      let rows = equations ~hidden:(fun id -> not (IntSet.mem id ints)) st
+                 |> IntMap.filter (fun id _ -> IntSet.mem id ints) |> IntMap.bindings in
+      (* the others are integers if those on the right are *)
+      let (ints,rows) = L.fold_left (fun (ints,rows) (id,l) ->
+          match K.step (Array.append [|K.one|] l.ks) with
+          | None   -> (ints, rows)
+          | Some g -> let d = K.inv g in
+                      if is0 (sub d K.one)
+                      then if is_integer l.c then (IntSet.remove id ints, rows) else raise No_solution
+                      else if K.exact then (IntSet.remove id ints, (d,l) :: rows)
+                      else (ints,rows)) (ints,[]) rows in
+      if rows = [] then (st,ints)
+      else begin
+        let ys = Array.of_list (IntSet.elements (L.fold_left (fun s (_,l) -> fold (fun id _ s -> IntSet.add id s) l s)
+                                                   IntSet.empty rows)) in
+        let n = Array.length ys in
+        (* ys.(i) is y0.(i) plus the sum of b.(i).(j)*t.(j) *)
+        let y0 = Array.make n K.zero in
+        let b = Array.init n ~f:(fun i -> Array.init n ~f:(fun j -> if i = j then K.one else K.zero)) in
+        L.iter (fun (d,l) ->
+            (* d*l = 0 modulo d, in t *)
+            let modulo x = sub x (K.mul d (K.floor (K.mul x (K.inv d)))) in
+            let q = Array.map ~f:(fun id -> K.mul d (coeff l id)) ys in
+            let sum f = let s = ref K.zero in Array.iteri ~f:(fun i q -> s := K.add !s (K.mul q (f i))) q; !s in
+            let a = Array.init n ~f:(fun j -> modulo (sum (fun i -> b.(i).(j)))) in
+            let c = modulo (K.add (K.mul d l.c) (sum (fun i -> y0.(i)))) in
+            (* one of a only is not 0 *)
+            let rec reduce () =
+              break_point ();
+              let p = ref (-1) and others = ref false in
+              Array.iteri ~f:(fun j x -> if not (is0 x) then begin
+                                           if !p >= 0 then others := true;
+                                           if !p < 0 || K.sign (sub x a.(!p)) < 0 then p := j end) a;
+              let p = !p in
+              if !others then begin
+                for j = 0 to n - 1 do
+                  if j <> p && not (is0 a.(j)) then begin
+                    let q = K.floor (K.mul a.(j) (K.inv a.(p))) in
+                    a.(j) <- sub a.(j) (K.mul q a.(p));
+                    for i = 0 to n - 1 do b.(i).(j) <- sub b.(i).(j) (K.mul q b.(i).(p)) done
+                  end
+                done;
+                reduce ()
+              end else p in
+            match reduce () with
+            | -1 -> if not (is0 c) then raise No_solution
+            | p  -> let (t0,d') = congruence a.(p) c d in
+                    for i = 0 to n - 1 do
+                      y0.(i) <- K.add y0.(i) (K.mul b.(i).(p) t0);
+                      b.(i).(p) <- K.mul b.(i).(p) d'
+                    done) rows;
+        let st = ref st in
+        let ts = Array.init n ~f:(fun _ -> let (t,st') = new_id !st in st := st'; t) in
+        Array.iteri ~f:(fun i y ->
+            let l = ref (add_scaled (const y0.(i)) (K.neg K.one) (var y)) in
+            Array.iteri ~f:(fun j t -> l := add_scaled !l b.(i).(j) (var t)) ts;
+            st := fst (equation !st !l)) ys;
+        (!st, Array.fold_left ~f:(fun s t -> IntSet.add t s) ts
+                ~init:(Array.fold_left ~f:(fun s y -> IntSet.remove y s) ys ~init:ints))
+      end;;
+
+    (* a slack that is > 0 always, for another inequality is stronger *)
+    let drop_slack st s =
+      if IntMap.mem s st.rows then { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } else st;;
+
+    (* 3*X-3*Y >= 1 is X-Y >= 1, for integers.  The flag: are there new equations? *)
+    let round_inequalities st ints : state * bool =
       let rows = equations ~hidden:(fun id -> not (IntSet.mem id ints)) st in
-      IntMap.for_all (fun id l ->
-          not (IntSet.mem id ints)
-          || match K.step (Array.append [|K.one|] l.ks) with
-             | None   -> true
-             | Some g -> let q = K.mul l.c (K.inv g) in is0 (sub q (K.floor q))) rows;;
+      IntMap.fold (fun s { strict; def; implicit } (st,changed) ->
+          break_point ();
+          let l = map_vars (fun id -> IntMap.find_opt id rows) def in
+          if is_const l || not (Array.for_all ~f:(fun id -> IntSet.mem id ints) l.ids) then (st,changed)
+          else match K.step l.ks with
+               | None   -> (st,changed)
+               | Some g ->
+                  let c = K.mul l.c (K.inv g) in
+                  let c' = if strict then sub (K.neg (K.floor (K.neg c))) K.one else K.floor c in
+                  if is0 (sub c c') then (st,changed)
+                  else let (st,c) = inequality ~implicit st ~strict:false { (scale (K.inv g) l) with c = c' } in
+                       (drop_slack st s, changed || c)) st.slacks (st,false);;
+
+    let rec tighten st ints =
+      let (st,ints) = solve_integers st ints in
+      let (st,changed) = round_inequalities st ints in
+      let (st,changed) = if st.nodes = [] then (st,changed) else propagate st changed in
+      if changed then tighten st ints else (st,ints);;
+
+    (* a part of the search space: bound is the largest value there *)
+    type part = { bound : K.t; priority : int; number : int; depth : int; ints : IntSet.t; part : state };;
+    module Parts = Stdlib.Set.Make(struct
+      type t = part
+      let compare a b = match K.compare b.bound a.bound with
+        | 0 -> if a.priority <> b.priority then Stdlib.Int.compare b.priority a.priority
+               else Stdlib.Int.compare b.number a.number
+        | d -> d
+    end);;
 
     (* The largest value of l in st where the variables ints are integers, and their
        values then.  Each of them may have a fraction of eps, but that is a hint only:
@@ -1085,8 +1194,8 @@ module Lib__xclpqr : sig
       let use l = Array.iter ~f:(fun id -> used := IntSet.add id !used) l.ids in
       use l; L.iter use st.diseqs; L.iter (fun n -> use n.z; L.iter use n.args) st.nodes;
       (* l is a constant plus a multiple of step *)
-      let only_integers = Array.for_all ~f:(fun id -> IntSet.mem id ints) l.ids in
-      let step = if only_integers && not (is_const l) then K.step l.ks else None in
+      let only_integers l = Array.for_all ~f:(fun id -> IntSet.mem id ints) l.ids in
+      let step = if only_integers l && not (is_const l) then K.step l.ks else None in
       let reachable v = match step with
         | None   -> v
         | Some g -> K.add l.c (K.mul g (K.floor (K.mul (sub v l.c) (K.inv g)))) in
@@ -1094,21 +1203,69 @@ module Lib__xclpqr : sig
       let better v = match !best with
         | None       -> true
         | Some (b,_) -> K.sign (sub (sub v b) (K.noise b)) > 0 in
-      let value st id = (normal st (var id)).c in
-      let at_least id k = (Ge, add_scaled (var id) (K.neg K.one) (const k)) in
-      let at_most  id k = (Ge, add_scaled (const k) (K.neg K.one) (var id)) in
-      let equal    id k = (Eq, add_scaled (var id) (K.neg K.one) (const k)) in
+      let power_of f k e = value f [k;e] in
+      let value st l = (normal st l).c in
       let round x = K.floor (K.add x (K.inv (K.add K.one K.one))) in
       let post_all st cs = match L.fold_left (fun st (rel,l) -> fst (solve st rel l)) st cs with
         | st                    -> maximum st l
         | exception No_solution -> None in
-      (* l is v, its maximum in st *)
-      let rec go (st,v) =
-        break_point ();
-        if better (reachable v) then begin
+      let equal id k = (Eq, add_scaled (var id) (K.neg K.one) (const k)) in
+      (* instead of an older bound of the same kind *)
+      let bound st id k sign =
+        let b = scale sign (add_scaled (var id) (K.neg K.one) (const k)) in
+        let s = st.next in
+        match post_all st [(Ge,b)] with
+        | Some (st,v) when IntMap.mem s st.slacks ->
+           Some (IntMap.fold (fun s' { def; _ } st ->
+                     if s' <> s && Array.length def.ids = 1 && def.ids.(0) = id && K.sign def.ks.(0) = K.sign sign
+                     then drop_slack st s' else st) st.slacks st, v)
+        | result -> result in
+      let at_least st id k = bound st id k K.one in
+      let at_most  st id k = bound st id k (K.neg K.one) in
+      (* A^2 >= (2*K+1)*A-K*(K+1) for integers A and K: the line through two points
+         next to each other.  Those about the value of A in st that do not hold there. *)
+      let chords st =
+        L.concat_map (fun n ->
+            match n.f, n.args with
+            | ("^" | "**"), [a;e] when only_integers a && is_integer a.c && Array.for_all ~f:is_integer a.ks ->
+               let e = normal st e in
+               (match if is_const e then K.to_int e.c else None with
+                | Some i when i > 0 && i land 1 = 0 ->
+                   let x = value st a and z = value st n.z in
+                   let power k = power_of n.f k e.c in
+                   let k = K.floor x in
+                   L.filter_map (fun k ->
+                       let y = power k in
+                       let m = sub (power (K.add k K.one)) y in
+                       let line = K.add y (K.mul m (sub x k)) in
+                       if K.sign (sub (sub line z) (K.noise line)) <= 0 then None
+                       else Some (Ge, add_scaled (add_scaled n.z (K.neg m) a) K.one (const (sub (K.mul m k) y))))
+                     (if is_integer x then [sub k K.one; k] else [k])
+                | _ -> [])
+            | _ -> []) st.nodes in
+      (* The open parts, the one with the largest bound first: if there are only so many
+         candidates that are as good as the best solution, this ends.  For the same
+         bound, go deeper, but not for ever. *)
+      let queue = ref Parts.empty and count = ref 0 in
+      let push depth ints (st,v) =
+        incr count;
+        let priority = if depth <= 50 then depth else - depth in
+        queue := Parts.add { bound = reachable v; priority; number = !count; depth; ints; part = st } !queue in
+      let branch depth ints sts =
+        L.iter (function
+            | None        -> ()
+            | Some (st,v) ->
+               if (depth + 1) mod 16 <> 0 then push (depth + 1) ints (st,v)
+               else match tighten st ints with
+                    | (st,ints)             -> Option.iter (push (depth + 1) ints) (maximum st l)
+                    | exception No_solution -> ()) sts in
+      let visit { bound; depth; ints; part = st; _ } =
+        match chords st with
+        | _ :: _ as cs -> Option.iter (push depth ints) (post_all st cs)
+        | []           ->
           (* the one that is farthest from an integer *)
           let worst = IntSet.fold (fun id worst ->
-              let x = value st id in
+              let x = value st (var id) in
               let d = sub x (round x) in
               let d = if K.sign d < 0 then K.neg d else d in
               if K.sign (sub d eps) <= 0 then worst
@@ -1117,30 +1274,37 @@ module Lib__xclpqr : sig
                    | _                                         -> Some (id,x,d)) ints None in
           match worst with
           | Some (id,x,_) -> let k = K.floor x in
-                             branch st [at_most id k; at_least id (K.add k K.one)]
+                             branch depth ints [at_most st id k; at_least st id (K.add k K.one)]
           | None ->
-             let values = L.map (fun id -> (id, round (value st id))) (IntSet.elements ints) in
+             let values = L.map (fun id -> (id, round (value st (var id)))) (IntSet.elements ints) in
              (match post_all st (L.map (fun (id,k) -> equal id k) values) with
-              | Some (_,v) when better v ->
-                 let v = if only_integers then (map_vars (fun id -> Some (const (L.assoc id values))) l).c else v in
-                 best := Some (v,values)
-              | _                        -> ());
+              | Some (st,v) when better v ->
+                 let of_user id = round (value st (var id)) in
+                 let v = if only_integers l then (map_vars (fun id -> Some (const (of_user id))) l).c else v in
+                 best := Some (v,of_user)
+              | _ -> ());
              (* not as good as v: others may be better *)
-             if better (reachable v) then
+             if better bound then
                match L.find_opt (fun (id,_) -> not (is_const (normal st (var id)))) values with
-               | Some (id,k) -> branch st [equal id k; at_most id (sub k K.one); at_least id (K.add k K.one)]
-               | None        -> ()
-        end
-      and branch st cs =
-        L.filter_map (fun c -> post_all st [c]) cs
-        |> L.stable_sort (fun (_,a) (_,b) -> K.sign (sub b a))
-        |> L.iter go in
+               | Some (id,k) -> branch depth ints [post_all st [equal id k]; at_most st id (sub k K.one);
+                                                   at_least st id (K.add k K.one)]
+               | None        -> () in
+      let rec search () =
+        break_point ();
+        match Parts.min_elt_opt !queue with
+        | Some part when better part.bound -> queue := Parts.remove part !queue; visit part; search ()
+        | _                                -> () in
       match maximum st l with
-      | None   -> Some `Unbounded
-      | Some _ when not (integers_possible st ints) -> None
-      | Some (st,v) ->
-         go ({ st with rows = IntMap.filter (fun id _ -> is_slack st id || IntSet.mem id !used) st.rows }, v);
-         Option.map (fun b -> `Best b) !best;;
+      | None    -> Some `Unbounded
+      | Some _  ->
+         match tighten st ints with
+         | exception No_solution -> None
+         | (st,ints') ->
+            used := IntSet.union !used ints';
+            let st = { st with rows = IntMap.filter (fun id _ -> is_slack st id || IntSet.mem id !used) st.rows } in
+            Option.iter (push 0 ints') (maximum st l);
+            search ();
+            Option.map (fun (v,of_user) -> `Best (v, L.map (fun id -> (id, of_user id)) (IntSet.elements ints))) !best;;
 
     (* The elements of a list: numbers and variables. *)
     let numbers_and_variables ~me (l:plTerm) : plTerm list =
@@ -1288,6 +1452,8 @@ module Lib__xclpqr : sig
     let floor (q:Q.t) = Q.of_bigint (Z.fdiv q.num q.den)
     let step ks = Some (Q.inv (nice ks))
     let noise _ = Q.zero
+    let exact = true
+    let compare = Q.compare
     let eps = Q.zero
   end);;
 
@@ -1309,6 +1475,8 @@ module Lib__xclpqr : sig
     let step ks = if Array.for_all ~f:Float.is_integer ks then Some 1.0 else None
     let noise x = 1e-9 *. (1.0 +. Float.abs x)
     let eps = 0.001
+    let exact = false
+    let compare = Stdlib.Float.compare
   end);;
 
   (* clpX_constraint(+Op, +A, +B), clpX_bound(+Attribute, +Term, -Goals),
