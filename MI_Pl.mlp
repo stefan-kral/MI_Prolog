@@ -470,14 +470,35 @@ let set__itimer_REAL__noerr t =
   Unix.(try  ignore(setitimer ITIMER_REAL { it_value = t; it_interval = t })
         with | Unix_error _ -> ())
 
-let memory_limit = ref (4*1024*1024*1024) (* 4 Gb *)
+(* the flag memory_limit, in bytes: when the heap is larger at the end of a cycle of
+   the major GC, Out_of_memory is raised (run_with_memory_limit) *)
+let memory_limit           = ref (4*1024*1024*1024) (* 4 Gb *)
+let memory_limit_min       = 64*1024*1024
+let memory_limit_unbounded = max_int / 4            (* (it is tripled at times) *)
+
+let heap_after_cycle = ref 0                        (* in bytes, when we looked last *)
+let heap_bytes () = Gc.((quick_stat ()).heap_words) * (Sys.word_size / 8)
+
+(* With space_overhead 200 the heap may be three times as big at the end of the next
+   cycle: so the nearer the limit is, the shorter that has to be. *)
+let space_overhead = ref 200                        (* when the limit is far *)
+let fit_space_overhead () =
+  heap_after_cycle := heap_bytes ();
+  let free = 100.0 *. (float_of_int !memory_limit /. float_of_int (max 1 !heap_after_cycle) -. 1.0) in
+  let o = if free >= float_of_int !space_overhead then !space_overhead
+          else min !space_overhead (max 20 (int_of_float free)) in
+  if o <> Gc.((get ()).space_overhead) then Gc.(set { (get ()) with space_overhead = o })
+
+(* after Out_of_memory, too *)
+let compact_without_limit () =
+  let l = !memory_limit in
+  memory_limit := l * 3;
+  Gc.compact ();
+  memory_limit := l;
+  fit_space_overhead ()
 
 external trim_malloc : unit -> unit = "mi__trim_malloc" [@@noalloc]
-let do_compacting_GC () = let l = !memory_limit in
-                          memory_limit := l * 3;
-                          Gc.compact ();
-                          trim_malloc ();
-                          memory_limit := l
+let do_compacting_GC () = compact_without_limit (); trim_malloc ()
 
 (* At the prompt of the toplevel, while the user is typing: little of the last
    query is alive now, so its memory goes back to the system.  This takes time
@@ -4337,15 +4358,30 @@ exception Catch_exit of pl_alt * pl_alt;;     (* the frame's choicepoint, and th
 exception Catch_fail of pl_alt;;              (* the choicepoint before the frame *)
 
 let catch_ball ?(me = `Compound2("/",`Atom "catch",plIntTerm 3)) (exn:exn) : plTerm =
-  let do_GC () = let l = !memory_limit in
-                 memory_limit := l * 3; Gc.compact (); memory_limit := l in
   match exn with
   | Engine_stopped -> raise exn             (* library(engines): not catchable *)
   | OutOfTime      -> raise exn             (* library(timeout): nor this (SICStus >= 4.1.3) *)
-  | Stack_overflow -> do_GC (); plTerm__error__resource_error ~me (`Atom "runtime_stack")
-  | Out_of_memory  -> do_GC (); plTerm__error__resource_error ~me (`Atom "memory")
+  | Stack_overflow -> plTerm__error__resource_error ~me (`Atom "runtime_stack")
+  | Out_of_memory  -> plTerm__error__resource_error ~me (`Atom "memory")
   | PlEXN pl_error -> pl_error
   | x -> plTerm__error__system_error ~me:(`Compound1("camlEXN", plAtom (Printexc.to_string x)));;
+
+(* After an exception of the system itself: undo () takes back what the goal has
+   done, with a larger limit (cleanup goals run), and only then its memory is free. *)
+let undo_and_free (exn:exn) (undo : unit -> unit) : unit =
+  match exn with
+  | Stack_overflow | Out_of_memory ->
+     let l = !memory_limit in
+     let l3 = l * 3 in
+     memory_limit := l3;
+     Fun.protect undo ~finally:(fun () -> if !memory_limit = l3 then memory_limit := l);
+     compact_without_limit ()
+  | _ -> undo ()
+
+(* of a goal that nothing else can catch *)
+let ball_of_directive exn =
+  undo_and_free exn (fun () -> ());
+  catch_ball ~me:(`Compound2("/",`Atom "toplevel",plIntTerm 0)) exn;;
 
 let pl_catch (goal : pl_cont -> pl_alt -> unit) (recover : pl_alt -> unit) (cc:pl_cont) (alt:pl_alt) : unit =
   let eng = alt.eng in
@@ -4396,10 +4432,11 @@ let pl_catch (goal : pl_cont -> pl_alt -> unit) (recover : pl_alt -> unit) (cc:p
              unbound variables where values were thrown (breaks e.g. clpz's
              with_local_attributes, which throws a result term). *)
           let t = pl_copy_ball (catch_ball exn) in
-          ignore (scc_unwind eng id Exit);             (* t is a copy already *)
-          backtrack_to eng tr;
-          attvar_backtrack eng id;
-          commit_to alt;                               (* the choicepoints of goal are gone *)
+          undo_and_free exn (fun () ->
+              ignore (scc_unwind eng id Exit);         (* t is a copy already *)
+              backtrack_to eng tr;
+              attvar_backtrack eng id;
+              commit_to alt);                          (* the choicepoints of goal are gone *)
           eng.e_ball <- t;
           recover alt in
      left exn;;
@@ -7302,6 +7339,7 @@ let pl_run_directive goal ctx alt =
   match pl_run_goal goal ctx alt with
   | `EXN _ as r -> r
   | r           -> plFail0 alt; r
+  | exception ((Stack_overflow | Out_of_memory) as e) -> plFail0 alt; raise e
 
 (***)
 
@@ -15387,6 +15425,8 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "cpu_count" -> `Int (Z.of_int !plFlag__cpu_count)
   | "max_integer_size" -> if !max_integer_bits = max_int then `Atom "unbounded"
                           else `Int (Z.of_int (!max_integer_bits / 8))
+  | "memory_limit" -> if !memory_limit = memory_limit_unbounded then `Atom "unbounded"
+                      else `Int (Z.of_int !memory_limit)
   | "os_argv" -> pl_os_argv
   | "prefer_rationals" -> `Atom (if !plFlag__prefer_rationals then "true" else "false")
   | "print_write_options" ->
@@ -15412,7 +15452,7 @@ let plFlags_all =
           "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
            double_quotes,encoding,fileerrors,integer_rounding_function,\
            legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,max_unget,\
-           min_integer,min_tagged_integer,occurs_check,os_argv,prefer_rationals,\
+           memory_limit,min_integer,min_tagged_integer,occurs_check,os_argv,prefer_rationals,\
            print_write_options,quoted_charset,redefine_warnings,\
            single_var_warnings,syntax_errors,toplevel_print_anon,\
            toplevel_print_options,trace_lib_imports,typein_module,unknown"
@@ -15499,6 +15539,10 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
          | "max_integer_size"   , `Int z                 (* at least 128 bytes = 1024 bits *)
               when Z.geq z (Z.of_int 128) && Z.fits_int z
                    && Z.to_int z <= max_int / 8   -> max_integer_bits := Z.to_int z * 8
+         | "memory_limit"       , `Atom "unbounded" -> memory_limit := memory_limit_unbounded; fit_space_overhead ()
+         | "memory_limit"       , `Int z
+              when Z.geq z (Z.of_int memory_limit_min) && Z.lt z (Z.of_int memory_limit_unbounded)
+                                                  -> memory_limit := Z.to_int z; fit_space_overhead ()
          | "single_var_warnings", `Atom "on"      -> SET_MI_FLAG(single_var_warnings)
          | "single_var_warnings", `Atom "off"     -> CLR_MI_FLAG(single_var_warnings)
          | "toplevel_print_anon", `Atom "true"    -> SET_MI_FLAG(toplevel_print_anon)
@@ -17594,7 +17638,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                                  printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
              with | e when is_stop e -> raise e
                   | PlEXN exn -> printf "! initialization  bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
-                  | x  -> printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 x))));
+                  | x  -> printf "! initialization  goal %s raised EXN: %s\n" s (pl_writeq_to_string (ball_of_directive x))));
         loop ()
 
      | `Compound1(":-",`Compound1("include",file_name)) ->
@@ -17737,7 +17781,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                              printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn))
          with | e when is_stop e -> raise e
               | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn)
-              | x -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 x)));
+              | x -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (ball_of_directive x)));
 
         loop ()
      | #is_callable as c -> (* defaulty! *)
@@ -18400,20 +18444,29 @@ let mi_signal_handler__throw exn0 =
 
 
 (* limiting memory consumption *)
-(* We look at the end of each cycle of the major GC.  With space_overhead 200 the
-   heap may be three times as big at the end of the next one: so the nearer the
-   limit is, the shorter the next cycle has to be. *)
 let run_with_memory_limit f =
-  let overhead = Gc.((get ()).space_overhead) in
+  space_overhead := Gc.((get ()).space_overhead);
   let look () =
-    let bytes = Gc.((quick_stat ()).heap_words) * (Sys.word_size / 8) in
-    let over  = bytes > !memory_limit in
-    let o = if over then overhead
-            else min overhead (max 20 (int_of_float (100.0 *. (float_of_int !memory_limit /. float_of_int (max 1 bytes) -. 1.0)))) in
-    if o <> Gc.((get ()).space_overhead) then Gc.(set { (get ()) with space_overhead = o });
-    if over then raise Out_of_memory in
+    fit_space_overhead ();
+    if !heap_after_cycle > !memory_limit then begin
+      Gc.major ();                                 (* what this cycle has found to be dead is free after the next *)
+      fit_space_overhead ();
+      if !heap_after_cycle > !memory_limit then raise Out_of_memory
+    end in
+  (* After Gc.full_major and Gc.compact the GC of OCaml 5 takes all of that work for
+     done in advance: it may be idle until gigabytes have been allocated.  So we look
+     after each minor GC, too, and if a cycle is overdue we finish it. *)
+  let on = ref true in
+  let rec watch () = Gc.finalise_last after_minor (Sys.opaque_identity (ref 0))
+  and after_minor () =
+    if !on then begin
+      watch ();
+      let due = float_of_int !heap_after_cycle *. (1.0 +. float_of_int Gc.((get ()).space_overhead) /. 100.0) in
+      if float_of_int (heap_bytes ()) > max 64e6 (1.25 *. due) then begin Gc.major (); look () end
+    end in
   let alarm = Gc.create_alarm look in
-  Fun.protect f ~finally:Gc.(fun () -> delete_alarm alarm; compact ());;
+  watch ();
+  Fun.protect f ~finally:Gc.(fun () -> on := false; delete_alarm alarm; compact ());;
 
 let print_welcome_message () =
   print_remark "Welcome to MI-Prolog!";
@@ -18558,7 +18611,7 @@ let main () =
                            fail_exit ()
             | e when is_stop e -> raise e
             | e -> (* no memory, or an error of our own: as in the toplevel *)
-                   printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 e));
+                   printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (ball_of_directive e));
                    fail_exit ()))
     (List.map !mi_args__files ~f:(fun f -> pl_writeq_to_string (pl_compound1 "ensure_loaded" (plAtom f)))
      @ !mi_args__goals);

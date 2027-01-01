@@ -152,3 +152,20 @@ deep(N) :- N > 0, N1 is N-1, deep(N1).
 :- catch(call_with_depth_limit(true, _, _), error(instantiation_error, _), true).
 :- catch(call_with_depth_limit(true, foo, _), error(type_error(integer, foo), _), true).
 :- catch(call_with_depth_limit(true, -1, _), error(domain_error(not_less_than_zero, -1), _), true).
+
+% === the flag memory_limit (2027-01-01) ======================================
+grow(L) :- grow([a,b,c,d|L]).
+:- current_prolog_flag(memory_limit, M), M == 4294967296.
+:- current_prolog_flag(memory_limit, M), set_prolog_flag(memory_limit, 100000000), current_prolog_flag(memory_limit, 100000000),
+   catch(grow([]), error(E, _), true), E == resource_error(memory),
+   catch(grow([]), error(F, _), true), F == resource_error(memory), cnt(100000),          % and again
+   set_prolog_flag(memory_limit, M).
+% what fits still does
+:- current_prolog_flag(memory_limit, M), set_prolog_flag(memory_limit, 100000000), numlist(300000, L), length(L, N), N == 300000,
+   set_prolog_flag(memory_limit, M).
+:- set_prolog_flag(memory_limit, unbounded), current_prolog_flag(memory_limit, unbounded), set_prolog_flag(memory_limit, 4294967296).
+:- catch(set_prolog_flag(memory_limit, 1000), error(E, _), true), E = domain_error(flag_value, _).
+:- catch(set_prolog_flag(memory_limit, foo), error(E, _), true), E = domain_error(flag_value, _).
+:- X is 10^30, catch(set_prolog_flag(memory_limit, X), error(E, _), true), E = domain_error(flag_value, _).
+:- catch(set_prolog_flag(memory_limit, _), error(E, _), true), E == instantiation_error.
+:- current_prolog_flag(memory_limit, 4294967296).
