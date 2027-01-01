@@ -18,12 +18,18 @@
       sup(E, S), inf(E, I)        S: the least upper bound of the expression E,
                                   I: the greatest lower bound.  They fail if
                                   there is none.
-                                  E is linear, and what waits is not taken into
-                                  account.
+                                  E is linear.  Of what waits only this is taken
+                                  into account: abs(X) >= X, abs(X) >= -X,
+                                  max(X,Y) >= X, ..., X^2 >= 0, sqrt(X) >= 0.
       maximize(E), minimize(E)    E gets that value.  They fail if there is none,
                                   or if E only comes close to it ({X > 1}).
 
       ?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
+
+      entailed(C)                 C holds in all solutions.  The system does not
+                                  change.
+
+      ?- {X >= 2, Y = X+1}, entailed(Y > 2).
 
    All of the system is solved at once: {C} fails if there is no solution, and a
    variable with only one possible value gets it.
@@ -34,7 +40,8 @@
                  sup/2,
                  inf/2,
                  maximize/1,
-                 minimize/1
+                 minimize/1,
+                 entailed/1
                 ]).
 
 :- use_module(library(atts)).
@@ -60,6 +67,24 @@ inf(E, I) :- clpr_optimum(min, E, I).
 
 maximize(E) :- clpr_optimize(max, E).
 minimize(E) :- clpr_optimize(min, E).
+
+% C has to be possible, too: with 1/0 in it, neither C nor its opposite is.
+entailed(C) :-
+        opposite(C, D),
+        \+ {D},
+        \+ \+ {C}.
+
+opposite(C, _) :- var(C), !, throw(error(instantiation_error,entailed(C))).
+opposite((A,B), (C;D)) :- !, opposite(A, C), opposite(B, D).
+opposite((A;B), (C,D)) :- !, opposite(A, C), opposite(B, D).
+opposite(A=B,   A=\=B) :- !.
+opposite(A=:=B, A=\=B) :- !.
+opposite(A=\=B, A=B)   :- !.
+opposite(A<B,   A>=B)  :- !.
+opposite(A=<B,  A>B)   :- !.
+opposite(A>B,   A=<B)  :- !.
+opposite(A>=B,  A<B)   :- !.
+opposite(C, _) :- throw(error(type_error(constraint,C),entailed(C))).
 
 verify_attributes(Var, Other, Goals) :-
         (   get_atts(Var, clpr(S)) -> clpr_bound(S, Other, Goals)

@@ -122,12 +122,14 @@ module Lib__xclpqr : sig
                                              | Some r -> add_scaled acc k r) l (const l.c);;
 
     (*  the state  _________________________________________________  *)
-    type slack = { strict : bool; def : lin };;           (* def: in variables of the user *)
+    (* def: in variables of the user.  implicit: a node says so, like abs(X) >= X;
+       never shown *)
+    type slack = { strict : bool; def : lin; implicit : bool };;
 
     (* z = f(args), all in variables of the user.  If z has no name of its own, it is
        a variable of the set aux, and this is the only node that has it as z.  The
        args have only such variables of aux that are older. *)
-    type node = { f : string; args : lin list; z : lin };;
+    type node = { f : string; args : lin list; z : lin; told : bool };;   (* told: its inequalities are posted *)
 
     type state = {
         next   : int;                                     (* the number of the next variable *)
@@ -284,7 +286,7 @@ module Lib__xclpqr : sig
       end;;
 
     (* l >= 0, or l > 0 *)
-    let inequality st ~strict l =
+    let inequality ?(implicit = false) st ~strict l =
       let r = normal st l in
       let implied () =
         Array.for_all ~f:(fun k -> K.sign k > 0) r.ks
@@ -298,14 +300,14 @@ module Lib__xclpqr : sig
         let (s,st) = new_id st in
         match free_in st r with
         | -1 ->
-           let st = { st with slacks = IntMap.add s { strict; def = l } st.slacks; rows = IntMap.add s r st.rows } in
+           let st = { st with slacks = IntMap.add s { strict; def = l; implicit } st.slacks; rows = IntMap.add s r st.rows } in
            (match raise_ st s with
             | `Positive st -> (st,false)
             | `Zero st     -> (check_diseqs (equations_in_inequalities (vanish_row st s)), true)
             | `Negative _  -> raise No_solution)
         | id ->
            let l' = solved (add_scaled r (K.neg K.one) (var s)) id in
-           let st = substitute { st with slacks = IntMap.add s { strict; def = l } st.slacks } id l' in
+           let st = substitute { st with slacks = IntMap.add s { strict; def = l; implicit } st.slacks } id l' in
            ({ st with rows = IntMap.add id l' st.rows }, false)
       end;;
 
@@ -395,7 +397,7 @@ module Lib__xclpqr : sig
       | Zero  of lin * lin option;;                                      (* the first one is 0, the other one not *)
 
     (* what is known of a node *)
-    let step st { f; args; z } : step =
+    let step st { f; args; z; _ } : step =
       let minus a c = { a with c = sub a.c c } in
       let has a c = match equation st (minus a c) with
         | _                     -> true
@@ -458,6 +460,21 @@ module Lib__xclpqr : sig
                | id -> pivot st id p in
         forget st (IntMap.singleton p l);;
 
+    (* what is linear in any case: these are >= 0 *)
+    let bounds st { f; args; z; _ } : lin list =
+      let minus a b = add_scaled a (K.neg K.one) b in
+      match f, args with
+      | "abs", [a]            -> [minus z a; add_scaled z K.one a]
+      | "max", [a;b]          -> [minus z a; minus z b]
+      | "min", [a;b]          -> [minus a z; minus b z]
+      | ("sqrt" | "exp"), [_] -> [z]
+      | ("^" | "**"), [_;n]   -> let n = normal st n in
+                                 (match if is_const n then K.to_int n.c else None with
+                                  | Some k when k land 1 = 0 -> [z]
+                                  | _                        -> [])
+      | "*", [a;b] when same (normal st a) (normal st b) -> [z]
+      | _                     -> [];;
+
     let hash_lin r =
       let h = Array.fold_left ~f:(fun h id -> h * 31 + id) ~init:(K.hash r.c) r.ids in
       Array.fold_left ~f:(fun h k -> h * 31 + K.hash k) ~init:h r.ks;;
@@ -500,6 +517,14 @@ module Lib__xclpqr : sig
       match first st.nodes with
       | Some st -> propagate st true
       | None    ->
+      match L.find_opt (fun n -> not n.told && bounds st n <> []) st.nodes with
+      | Some n ->
+         let bs = bounds st n in
+         let st = { st with nodes = L.map (fun n' -> if n' == n then { n with told = true } else n') st.nodes } in
+         let (st,changed) = L.fold_left (fun (st,changed) b ->
+                                let (st,c) = inequality ~implicit:true st ~strict:false b in (st, changed || c)) (st,changed) bs in
+         propagate st changed
+      | None   ->
          match twin_nodes st with
          | None        -> (st,changed)
          | Some (n,n') ->                                                (* n is older *)
@@ -759,7 +784,7 @@ module Lib__xclpqr : sig
            let st = L.fold_left (fun st (i,f,args) ->
                         let (id,st) = new_id st in
                         Stdlib.Hashtbl.replace ids i id;
-                        { st with nodes = st.nodes @ [{ f; args = L.map real args; z = var id }];
+                        { st with nodes = st.nodes @ [{ f; args = L.map real args; z = var id; told = false }];
                                   aux   = IntSet.add id st.aux }) (state m) nodes in
            match solve ~nodes:(nodes <> []) st rel (real l) with
            | exception No_solution -> false
@@ -845,14 +870,17 @@ module Lib__xclpqr : sig
               L.fold_left minus first neg';;
 
     (* L.fold_left post, from nothing *)
-    let posted next cs = L.fold_left (fun st (rel,l) -> fst (post st rel l)) { empty with next } cs;;
+    let posted ?(implicit = []) next cs =
+      let st = L.fold_left (fun st (rel,l) -> fst (inequality ~implicit:true st ~strict:(rel = Gt) l)) { empty with next } implicit in
+      L.fold_left (fun st (rel,l) -> fst (post st rel l)) st cs;;
 
-    (* without the slacks that are >= 0 (> 0) because the others are *)
+    (* without the slacks that are >= 0 (> 0) because the others are; implicit ones stay *)
     let without_implied st =
-      let check st (s,{ strict; def }) =
-        break_point ();
+      let check st (s,({ strict; implicit; _ } as slack)) =
+        if implicit then st else
+        let () = break_point () in
         (* instead of s, its opposite -- is there a solution? *)
-        let opposite = { st with slacks = IntMap.add s { strict = not strict; def } st.slacks } in
+        let opposite = { st with slacks = IntMap.add s { slack with strict = not strict } st.slacks } in
         let minus = K.neg K.one in
         let without st = { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } in
         match (match IntMap.find_opt s st.rows with
@@ -906,11 +934,14 @@ module Lib__xclpqr : sig
                                                                 if is_const def then None else Some { s with def })
                                     st.slacks } in
       let st = without_implied st in
-      let inequalities st = L.map (fun (_,{ strict; def }) -> ((if strict then Gt else Ge), def)) (IntMap.bindings st.slacks) in
+      let inequalities ~implicit st =
+        L.filter_map (fun (_,s) -> if s.implicit = implicit then Some ((if s.strict then Gt else Ge), s.def) else None)
+          (IntMap.bindings st.slacks) in
       (* Fourier-Motzkin *)
       let rec eliminate budget st diseqs =
         break_point ();
-        let ineqs = inequalities st in
+        let implicit = inequalities ~implicit:true st in
+        let ineqs = inequalities ~implicit:false st in
         let all_hidden = L.fold_left (fun ids l -> fold (fun id _ ids -> if hidden id then IntSet.add id ids else ids) l ids)
                            IntSet.empty (L.rev_append diseqs (L.map snd ineqs)) in
         let signs id = L.fold_left (fun (p,n) (_,l) -> match K.sign (coeff l id) with
@@ -933,7 +964,7 @@ module Lib__xclpqr : sig
                         L.map (fun (r',b) ->
                             ((if r = Gt || r' = Gt then Gt else Ge),
                              nice (add_scaled a (K.neg (K.inv (coeff b id))) b))) below) above in
-           eliminate (budget - pairs) (without_implied (posted st.next (others @ both))) diseqs in
+           eliminate (budget - pairs) (without_implied (posted ~implicit st.next (others @ both))) diseqs in
       let (st,diseqs) = eliminate 100 st diseqs in
       let solvable d = match equation st d with
         | _                     -> true
@@ -942,7 +973,7 @@ module Lib__xclpqr : sig
           if L.exists (fun r' -> same r r' || same r (scale (K.neg K.one) r')) acc || not (solvable r) then acc
           else r :: acc) [] diseqs in
       let by_vars (_,a) (_,b) = Stdlib.compare a.ids b.ids in
-      (rows, L.stable_sort by_vars (inequalities st) @ L.rev_map (fun d -> (Ne,d)) diseqs);;
+      (rows, L.stable_sort by_vars (inequalities ~implicit:false st) @ L.rev_map (fun d -> (Ne,d)) diseqs);;
 
     (* the constraints of a component, and all of its variables *)
     let residue (x:plTerm) : plTerm list * plTerm list =
@@ -1009,7 +1040,9 @@ module Lib__xclpqr : sig
             let cs = L.map (fun (id,l) -> (Eq, add_scaled l (K.neg K.one) (var id))) (IntMap.bindings rows) @ others in
             let used id = IntSet.mem id in_nodes || L.exists (fun (_,l) -> pos l id >= 0) cs in
             let keep, gone = L.partition (fun (id,_) -> used id) all in
-            set alt.eng m (State { (posted st.next cs) with nodes = st.nodes; aux = st.aux }) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
+            let st = { (posted st.next cs) with nodes = L.map (fun n -> { n with told = false }) st.nodes; aux = st.aux } in
+            let (st,_) = propagate st false in
+            set alt.eng m (State st) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
             L.iter (fun (_,v) -> del_attribute ctx alt v) gone
           end) components;;
 
