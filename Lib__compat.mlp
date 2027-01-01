@@ -27,7 +27,14 @@ module Lib__compat : sig
      - atom_number(?Atom, ?Number)
                                 the number that Atom reads as; fails if it is
                                 none (number_codes/2: a syntax error), also
-                                with layout or a comment around it (SWI).   *)
+                                with layout or a comment around it (SWI).
+     - unget_char(+Char), unget_char(+Stream, +Char), unget_code/1,2,
+       unget_byte/1,2           put back a character, code or byte, as the next
+                                one to be read (GNU Prolog); so many as the
+                                flag max_unget says without reading one in
+                                between, else representation_error(max_unget).
+                                end_of_file, -1: after it has been read.
+     - print_prolog_flags       a table of the flags and their values.      *)
 
   (* --- forall/2 --------------------------------------------------------- *)
 
@@ -149,6 +156,88 @@ module Lib__compat : sig
        else if len > 0 && s.[0] = '+' && digit_at 1               then number (String.sub s ~pos:1 ~len:(len-1))
        else false
     | _ (* [] *) -> false;;
+
+  (* --- unget_char/1,2, unget_code/1,2, unget_byte/1,2 ------------------- *)
+
+  (* s: the bytes; None: the end of the file, that has been read *)
+  let unget ~me ~byte ((stream,fd,info) : _ * _ * _) (s : string option) ~(x:plTerm) =
+    let module S = InputStreamWithUngetFromChannel in
+    MARK_DID_IO;
+    match s with
+    | Some s ->
+       if (if byte then S.n_put_back fd else S.n_put_back_chars fd) >= max_unget
+       then plThrow__error__representation_error__max_unget ~me;
+       S.ungets fd s;
+       info.end_of_stream <- Not
+    | None when info.end_of_stream <> Not -> info.end_of_stream <- At
+    | None -> plThrow__error__domain_error ~me (`Atom "read_before") x      (* not at the end *)
+
+  let unget_char ~me channel x =
+    match pl_deref x with
+    | `Atom "end_of_file" -> unget ~me ~byte:false (channel ()) None ~x
+    | _ -> let s = pl_get_character ~me x in unget ~me ~byte:false (channel ()) (Some s) ~x
+  let unget_code ~me channel x =
+    match pl_deref x with
+    | `Int z when z_eq_mone z -> unget ~me ~byte:false (channel ()) None ~x
+    | _ -> let c = pl_get_character_code ~me x in
+           unget ~me ~byte:false (channel ()) (Some (charStr_of_code c)) ~x
+  let unget_byte ~me channel x =
+    match pl_deref x with
+    | `Int z when z_eq_mone z -> unget ~me ~byte:true (channel ()) None ~x
+    | _ -> let b = pl_get_byte ~me x in
+           unget ~me ~byte:true (channel ()) (Some (String.make 1 (Char.chr b))) ~x
+
+  DetPred_1(unget_char,x)     unget_char ~me (fun () -> pl_get_StdInTxtChannel ~me) x;;
+  DetPred_1(unget_code,x)     unget_code ~me (fun () -> pl_get_StdInTxtChannel ~me) x;;
+  DetPred_1(unget_byte,x)     unget_byte ~me (fun () -> pl_get_StdInBinChannel ~me) x;;
+  DetPred_2(unget_char,s,x)   unget_char ~me (fun () -> pl_get_InTxtChannel ~alias:Maybe ~me s) x;;
+  DetPred_2(unget_code,s,x)   unget_code ~me (fun () -> pl_get_InTxtChannel ~alias:Maybe ~me s) x;;
+  DetPred_2(unget_byte,s,x)   unget_byte ~me (fun () -> pl_get_InBinChannel ~alias:Maybe ~me s) x;;
+
+  (* --- print_prolog_flags/0 --------------------------------------------- *)
+
+  (* s in lines of at most w characters, broken after a comma if there is one
+     in the second half of the line *)
+  let fold_text w (s:string) : string list =
+    let rec go acc s =
+      let at = utf8_offsets s in                                 (* of the characters *)
+      let n = utf8_length s in
+      if n <= w then List.rev (s :: acc)
+      else begin
+        let cut = ref w in
+        (try for i = w downto w / 2 + 1 do
+               if s.[at.(i-1)] = ',' then begin cut := i; raise Exit end
+             done with Exit -> ());
+        let p = at.(!cut) in
+        go (String.sub s ~pos:0 ~len:p :: acc) (String.sub s ~pos:p ~len:(String.length s - p))
+      end in
+    go [] s
+
+  DetPred_0(print_prolog_flags)
+    MARK_DID_IO;
+    let flags = List.filter_map plFlags_all_list ~f:(fun f ->
+        let v = get_current_prolog_flag_value_opt ~me (`Atom f) f in
+        if v == plTerm_NULL then None
+        else Some (f, pl_writeq_to_string v, plFlag_is_readonly f)) in
+    let widest f = List.fold_left flags ~init:0 ~f:(fun w x -> max w (utf8_length (f x))) in
+    let h1 = "prolog flag" and h2 = "value" and h3 = "readonly" in
+    let w1 = max (String.length h1) (widest (fun (f,_,_) -> f)) and w3 = String.length h3 in
+    let screen = let w = mi__terminal_width () in if w > 0 then w else 80 in
+    let w2 = max (String.length h2) (min (widest (fun (_,v,_) -> v)) (max 20 (screen - w1 - w3 - 10))) in
+    let (stream,fd,info) = !plCurrentOutput in
+    if not info.is_text then plThrow__error__permission_error__output__binary_stream ~me stream;
+    let times n s = String.concat ~sep:"" (List.init ~len:n ~f:(fun _ -> s)) in
+    let pad w s = s ^ String.make (max 0 (w - utf8_length s)) ' ' in
+    let rule l m r = out_string fd (l ^ times (w1+2) "─" ^ m ^ times (w2+2) "─" ^ m ^ times (w3+2) "─" ^ r ^ "\n") in
+    let row a b c = out_string fd ("│ " ^ pad w1 a ^ " │ " ^ pad w2 b ^ " │ " ^ pad w3 c ^ " │\n") in
+    rule "┌" "┬" "┐";
+    row h1 h2 h3;
+    rule "├" "┼" "┤";
+    List.iter flags ~f:(fun (f,v,readonly) ->
+        List.iteri (fold_text w2 v) ~f:(fun i line ->
+            row (if i = 0 then f else "") line
+              (if i = 0 && readonly then "   ✓" else "")));
+    rule "└" "┴" "┘";;
 
   (***)
 

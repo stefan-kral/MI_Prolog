@@ -2938,7 +2938,7 @@ X(domain_error, flag_value, ~flag ~value, (pl_compound2 "+" flag value))
 
 #define R(kind)   X(representation_error,kind,,)              (* (ISO)   representation_error/1 *)
   R(character) R(character_code) R(datetime) R(in_character) R(in_character_code)
-  R(max_arity) R(max_float) R(max_integer) R(min_integer) R(term)
+  R(max_arity) R(max_float) R(max_integer) R(max_unget) R(min_integer) R(term)
 #undef R
 
 #define R(kind)   X(resource_error,kind,,)                          (* (ISO)   resource_error/1 *)
@@ -5389,52 +5389,69 @@ module InputStreamFromString =
       else raise End_of_file
   end
 
+(* the flag max_unget: so many characters (codes, bytes) unget_char/1 ... take
+   without one being read in between *)
+let max_unget = 64
+
 module MakeInputStreamWithUngetType =
   functor (S:InputStreamType) ->
   struct
     type src = S.t
-    type t = { mutable put_back    : int;
+    type t = { mutable put_back    : Bytes.t;                     (* a stack ... *)
+               mutable n_put_back  : int;                         (* ... of so many bytes *)
                mutable pending_EOF : bool;
                mutable line_number : int;
                source              : src; }
 
-    let create s = { put_back = 0; source = s; pending_EOF = false; line_number = 1 }
+    (* for the parser a few bytes; unget_char/1 and the like (library(compat))
+       may put back max_unget characters, of up to 4 bytes *)
+    let create s = { put_back = Bytes.create 8; n_put_back = 0; source = s; pending_EOF = false; line_number = 1 }
 
-    let n_put_back me = me.put_back land 255
+    let n_put_back me = me.n_put_back
+    (* characters in there *)
+    let n_put_back_chars me =
+      let n = ref 0 in
+      for i = 0 to me.n_put_back - 1 do
+        if Char.code (Bytes.get me.put_back i) land 0xC0 <> 0x80 then incr n
+      done;
+      !n
 
-    let flush_buffer me = me.put_back    <- 0;
+    let flush_buffer me = me.n_put_back  <- 0;
                           me.pending_EOF <- false
 
     let [@inline always] get me =
-      let x = me.put_back in
-      let ch = if  x = 0 then begin break_point (); S.input_char me.source end
-               else begin let n = x land 255 in
-                          let ch = (x lsr 8) land 255 in
-                          me.put_back <- ((x lsr 16) lsl 8) lor (n - 1);
-                          unsafe__char_of_int ch
+      let n = me.n_put_back in
+      let ch = if  n = 0 then begin break_point (); S.input_char me.source end
+               else begin me.n_put_back <- n - 1;
+                          Bytes.unsafe_get me.put_back (n - 1)
                     end in
       if ch = '\n' then me.line_number <- me.line_number + 1;
       ch
 
     let [@inline] skip me = ignore (get me)
 
+    let [@inline never] more_room me =
+      let size = 4 * (max_unget + 1) in
+      if Bytes.length me.put_back >= size then invalid_arg "unget";
+      me.put_back <- Bytes.extend me.put_back ~left:0 ~right:(size - Bytes.length me.put_back)
+
     let [@inline always] unget me ch = (* in reversed order! *)
       if ch = '\n' then me.line_number <- me.line_number - 1;
-      let x = me.put_back in
-      let n = x land 255  in
-      if  n < 5 then me.put_back <- (((x land -256) lor (int_of_char ch)) lsl 8) lor (n+1)
-      else invalid_arg "unget";;
+      let n = me.n_put_back in
+      if n >= Bytes.length me.put_back then more_room me;
+      Bytes.unsafe_set me.put_back n ch;
+      me.n_put_back <- n + 1
 
     let ungets me str = (* in order! *)
       for i = String.length str - 1 downto 0 do
         unget me (String.unsafe_get str i);
       done
 
-    let [@inline always] peek me = if me.pending_EOF && me.put_back = 0
+    let [@inline always] peek me = if me.pending_EOF && me.n_put_back = 0
                                    then raise End_of_file
                                    else begin let x = get me in unget me x; x end
 
-    let [@inline always] get_opt me = if me.pending_EOF && me.put_back = 0
+    let [@inline always] get_opt me = if me.pending_EOF && me.n_put_back = 0
                                       then None
                                       else try Some(get me)
                                            with End_of_file -> me.pending_EOF <- true; None
@@ -11085,7 +11102,7 @@ NondetPred_1(current_stream,stream)
              else alt |> plUnify_no_occ_chk stream x.stream_term cc);;
 
 (*  clause/2  _______________________________________________  8.8.1  *)
-NondetPred_2(clause,head,body)
+let aux__clause ~me ~x head body ctx cc alt =
   let  sm       = ctx.source_module in
   let (sm,head) = head |> ModulePreds.resolve_source ~me ~sm
   and     body  = body |> pl_deref_callable ~me in
@@ -11094,8 +11111,8 @@ NondetPred_2(clause,head,body)
   let (f,a) = head |> functor_and_arity_of_callable in
 
   match ModulePreds.find_opt sm.preds (f,a) with
-  | Some(_,_,_,i) when not (pl_predicate_is_public i
-                            || pl_predicate_is_dynamic i) ->
+  | Some(_,_,_,i) when not (x || pl_predicate_is_public i
+                              || pl_predicate_is_dynamic i) ->
      (* ISO 8.8.1.3: only a static non-public procedure is private *)
      let p_p = `Atom "private_procedure" in
      plPredicateIndicator_of_string f a
@@ -11106,7 +11123,16 @@ NondetPred_2(clause,head,body)
        let (h,b) = plCopyTerm2 alt.eng clause.pc_head clause.pc_body in
        alt |> plUnify head h (fun alt -> alt |> plUnify body b cc) in
      alt |> pd_nondet_iter pd (args_of_callable head) cc
+  | Some _ when x -> (* in OCaml *)
+     plThrow__error__existence_error ~me (`Atom "clauses") (plPredicateIndicator_of_string f a :> plTerm)
   | Some _ | None -> alt |> plFail;;
+
+NondetPred_2(clause,head,body)   aux__clause ~me ~x:false head body ctx cc alt;;
+
+(*  clausex/2: clause/2 of static predicates, too, also of libraries and of
+    built-ins in Prolog.  What is in OCaml has no clauses:
+    existence_error(clauses, F/A)  *)
+NondetPred_2(clausex,head,body)  aux__clause ~me ~x:true  head body ctx cc alt;;
 
 
 (*  helpers of listing/0,1 (builtins_extra.pl)  ____________________  *)
@@ -14487,7 +14513,7 @@ let fd__tty x =
 (* (what has been looked at -- peek_char/1, the end of a term -- is still to
    be read) *)
 let fd__position_as_int x = match x.stream with
-  | ReadBin(s,c) | ReadTxt(s,c) -> pos_in c - InputStreamWithUngetFromChannel.n_put_back s
+  | ReadBin(s,c) | ReadTxt(s,c) -> max 0 (pos_in c - InputStreamWithUngetFromChannel.n_put_back s)
   | Write c | Append c          -> pos_out c;;
 
 let fd__position x = x |> fd__position_as_int |> plIntTerm;;
@@ -15336,6 +15362,7 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "double_quotes" -> get_current_double_quotes_flag_plTerm ()
   | "max_arity" -> `Int (Z.of_int pl_max_arity)
   | "max_tagged_integer" -> `Int (Z.of_int max_int)
+  | "max_unget" -> `Int (Z.of_int max_unget)
   | "min_tagged_integer" -> `Int (Z.of_int min_int)
   | "occurs_check" -> get_current_occurs_check_flag_plTerm ()
   | "cpu_count" -> `Int (Z.of_int !plFlag__cpu_count)
@@ -15365,7 +15392,7 @@ let plFlags_all =
        (Stdlib.String.split_on_char ','
           "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
            double_quotes,encoding,fileerrors,integer_rounding_function,\
-           legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,\
+           legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,max_unget,\
            min_integer,min_tagged_integer,occurs_check,os_argv,prefer_rationals,\
            print_write_options,quoted_charset,redefine_warnings,\
            single_var_warnings,syntax_errors,toplevel_print_anon,\
@@ -15401,6 +15428,16 @@ let aux__set_write_options ~me dest ~flag ~value =
 let plFlags_all_list = Stdlib.String.split_on_char ',' plFlags_all;;
 let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
 
+(* char_conversion, debug, encoding: with one value, which may be set *)
+let plFlag_is_readonly = function
+  | "argv" | "bounded" | "char_conversion" | "debug" | "dialect"
+    | "discontiguous_warnings" | "encoding" | "fileerrors"
+    | "integer_rounding_function" | "legacy_char_classification"
+    | "max_arity" | "max_integer" | "max_tagged_integer" | "max_unget" | "min_integer"
+    | "min_tagged_integer" | "os_argv" | "quoted_charset"
+    | "redefine_warnings" | "syntax_errors" -> true
+  | _                                       -> false;;
+
 DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
   match pl_get_atom ~me flag with
   | ("char_conversion" | "debug") as s ->                           (* ISO 7.11.2: on, off *)
@@ -15412,12 +15449,7 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
      (match pl_get_nonvar ~me value with
       | `Atom e when is_utf_8 e -> ()
       | _ -> plThrow__error__domain_error__flag_value ~me ~flag ~value)
-  | "argv" | "bounded" | "dialect"
-    | "discontiguous_warnings" | "fileerrors"
-    | "integer_rounding_function" | "legacy_char_classification"
-    | "max_arity" | "max_integer" | "max_tagged_integer" | "min_integer"
-    | "min_tagged_integer" | "os_argv" | "quoted_charset"
-    | "redefine_warnings" | "syntax_errors"
+  | s when plFlag_is_readonly s
     -> plThrow__error__permission_error__modify__flag ~me flag
 
   | "print_write_options" ->
@@ -16180,6 +16212,7 @@ let add_xMeta_pred_decl_for (m:string) (f:string) (decl:string) =
   X("call_with_inference_limit","0??")
   X("call_with_depth_limit","0??")
   X("clause",":?")
+  X("clausex",":?")
   X("current_predicate",":")
   X("findall","?0?")
   X("findall","?0??")

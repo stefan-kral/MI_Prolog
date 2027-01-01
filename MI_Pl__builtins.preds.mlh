@@ -107,6 +107,7 @@ FUNCTIONAL(atom_codes, fn__atom_codes_2_io, [| FF_in; FF_out |], 1, 1, false, tr
 FUNCTIONAL(atom_codes, fn__atom_codes_2_oi, [| FF_out; FF_in |], 1, 1, false, true)
 NONDET(stream_property,2)
 NONDET(clause,2)
+NONDET(clausex,2)
 NONDET(dif,2)
 NONDET(when,2)
 NONDET(call_residue_vars,2)
