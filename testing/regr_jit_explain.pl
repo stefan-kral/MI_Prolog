@@ -49,7 +49,7 @@ flag_defaults([jit_align_labels-false, jit_big_head-40, jit_branch_outputs-true,
                jit_positional-true, jit_return-true, jit_sync_ite-true]).
 
 :- flag_defaults(Ds), all(member(F-V, Ds), current_prolog_flag(F, V)).
-:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 14).
+:- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), length(Fs, 15).
 :- set_prolog_flag(jit_functional, false), current_prolog_flag(jit_functional, false),
    set_prolog_flag(jit_functional, true).
 :- set_prolog_flag(jit_big_head, 7), current_prolog_flag(jit_big_head, 7),
@@ -165,3 +165,6 @@ ex_c(x, 1.5, float).
 
 % back to the defaults for what follows
 :- flag_defaults(Ds), all(member(F-V, Ds), set_prolog_flag(F, V)), jit_reset.
+
+% (2027-01-01) the number of ocamlopt at once for a big batch
+:- current_prolog_flag(jit_jobs, N), integer(N), N >= 1, set_prolog_flag(jit_jobs, 1), current_prolog_flag(jit_jobs, 1), set_prolog_flag(jit_jobs, N).

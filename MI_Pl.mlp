@@ -472,9 +472,11 @@ let set__itimer_REAL__noerr t =
 
 let memory_limit = ref (4*1024*1024*1024) (* 4 Gb *)
 
+external trim_malloc : unit -> unit = "mi__trim_malloc" [@@noalloc]
 let do_compacting_GC () = let l = !memory_limit in
                           memory_limit := l * 3;
                           Gc.compact ();
+                          trim_malloc ();
                           memory_limit := l
 
 (* At the prompt of the toplevel, while the user is typing: little of the last
@@ -1273,6 +1275,8 @@ let plFlag__jit_guards       = ref true  (* guard clauses (integer tests or a ty
 let plFlag__jit_indexing     = ref true  (* first-argument indexing *)
 let plFlag__jit_comments     = ref true  (* each decision as a comment in the generated code *)
 let plFlag__jit_align_labels = ref false (* keep ocamlopt's .align 4 before branch targets *)
+let plFlag__jit_jobs         = ref (min 4 !plFlag__cpu_count)
+  (* so many ocamlopt at once for a big batch; each needs up to 0.5 GB *)
 let plFlags_jit =
   [ "jit_align_labels", JF_bool plFlag__jit_align_labels;
     "jit_big_head",     JF_int  plFlag__jit_big_head;
@@ -1283,6 +1287,7 @@ let plFlags_jit =
     "jit_functional",   JF_bool plFlag__jit_functional;
     "jit_guards",       JF_bool plFlag__jit_guards;
     "jit_indexing",     JF_bool plFlag__jit_indexing;
+    "jit_jobs",         JF_int  plFlag__jit_jobs;
     "jit_inline_arith", JF_bool plFlag__jit_inline_arith;
     "jit_inline_tests", JF_bool plFlag__jit_inline_tests;
     "jit_return",       JF_bool plFlag__jit_return;
@@ -16041,7 +16046,7 @@ DetPred_0(jit_status) SIDE_EFFECT(jit)
     (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
     (Stdlib.Hashtbl.length Jit.counters);
   let counts = Stdlib.Hashtbl.create 16 in
-  Stdlib.Hashtbl.iter (fun _ notes ->
+  Stdlib.Hashtbl.iter (fun _ (lazy notes) ->
       Stdlib.List.iter (fun (nt:Jit.note) ->
           let k = match pl_deref nt.n_kind with
             | `Atom s -> s
@@ -16088,7 +16093,7 @@ let jit_decision_term (nt:Jit.note) : plTerm =
 NondetPred_2(jit_explain,pi,decisions)
   let key = jit_explain_key ~me ctx pi in
   match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some notes -> alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
+  | Some (lazy notes) -> alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
   | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
             | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
             | None -> alt |> plFail;;
@@ -16096,7 +16101,7 @@ NondetPred_2(jit_explain,pi,decisions)
 let jit_explain_print ((m,f,a) as key) =
   let w t = Jit.unquote_vars (pl_writeq_to_string t) in
   match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some notes ->
+  | Some (lazy notes) ->
      let batch = match Stdlib.Hashtbl.find_opt Jit.installed key with
        | Some i -> Stdlib.String.sub i.i_batch 0 (min 12 (Stdlib.String.length i.i_batch)) | None -> "?" in
      Printf.printf "%% jit: %s:%s/%d  (batch %s)\n" m f a batch;

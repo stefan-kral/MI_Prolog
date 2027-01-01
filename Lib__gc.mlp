@@ -8,7 +8,7 @@ module Lib__gc : sig
   DetPred_0(do_minor_collection)           minor ();;
   DetPred_0(do_major_collection)           major ();;
   DetPred_0(do_full_major_collection)      full_major ();;
-  DetPred_0(do_compaction)                 compact ();;
+  DetPred_0(do_compaction)                 do_compacting_GC ();;
   DetPred_1(do_major_collection_slice,x)   let x = pl_get_UInt63 ~me x
                                            in major_slice x |> ignore
 

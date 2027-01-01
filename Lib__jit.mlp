@@ -37,6 +37,17 @@
 
 module Jit = struct
 
+(* The generated code is put together from strings of strings (clpz: 10 MB).
+   sprintf of Stdlib grows a new buffer for each of them; this one keeps its
+   buffer, which makes a third of the garbage.  (The arguments are formatted
+   when they are all there: no other sprintf runs in between, without %a, %t.) *)
+module Printf = struct
+  include Stdlib.Printf
+  let buffer = Stdlib.Buffer.create 65536
+  let sprintf fmt =
+    kbprintf (fun b -> let s = Stdlib.Buffer.contents b in Stdlib.Buffer.clear b; s) buffer fmt
+end
+
 exception Reject of string
 let reject fmt = Printf.ksprintf (fun s -> raise (Reject s)) fmt
 
@@ -976,7 +987,7 @@ let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
 
 (* what jit_explain/1,2 report: the decisions of each installed predicate
    (sorted, without repeats), the reason of each rejected one *)
-let explanations : (string * string * int, note list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
+let explanations : (string * string * int, note list Stdlib.Lazy.t) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
 let rejections   : (string * string * int, string) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
 let () = forget_explanation := Stdlib.Hashtbl.remove explanations
 
@@ -1893,9 +1904,15 @@ let first_bit g occ i = match Stdlib.Hashtbl.find_opt occ i with
 let own_bit g = if g.cur_arg < 20 then (1 lsl g.cur_arg) land g.head_b else 0
 let mask_test g bits = Printf.sprintf "Jit.entry_mask ctx %s land %d <> 0" g.head_u bits
 
+(* s from i on starts with t *)
+let rec same_from s i t k =
+  k = Stdlib.String.length t
+  || (Stdlib.String.unsafe_get s (i+k) = Stdlib.String.unsafe_get t k && same_from s i t (k+1))
+let looking_at s i t =
+  i >= 0 && i + Stdlib.String.length t <= Stdlib.String.length s && same_from s i t 0
 let contains (s:string) (pat:string) : bool =
   let n = Stdlib.String.length s and m = Stdlib.String.length pat in
-  let rec go i = i + m <= n && (Stdlib.String.sub s i m = pat || go (i+1)) in go 0
+  let rec go i = i + m <= n && (looking_at s i pat || go (i+1)) in go 0
 
 (* ?skip: the name of a list2 result; 1: this known variable (in a list
    pattern: its first element) has been unified by it *)
@@ -3087,9 +3104,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   let slow_def = Printf.sprintf "let[@local] slow () = %s in\n  " slow_call in
   (* ... only where a step can answer Slow *)
   let slow_def_for code =
-    let pat = "slow ()" and n = Stdlib.String.length code in
-    let rec has i = i + 7 <= n && (Stdlib.String.sub code i 7 = pat || has (i + 1)) in
-    if has 0 then slow_def else "" in
+    if contains code "slow ()" then slow_def else "" in
   let err = "\n  | Fail -> plFail alt | Slow -> slow ()" in
   let steps = Stdlib.Array.to_list (Stdlib.Array.mapi (fun i a ->
                   let e = Printf.sprintf "a%d" i in (g.cur_arg <- i; (head_step g bound "  " e a, e, i, a))) head) in
@@ -3183,8 +3198,10 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
     else Printf.sprintf "if %s\n  then %s\n  else plFail alt" (Stdlib.String.concat "\n     && " conds) k in
   let hv_fresh = fresh_vars hvars in
   let slow =
-    match g.ret_mode, Stdlib.List.find_opt (fun (q,j) -> return_fn q j = p.p_fn) g.rets_used with
-    | true, Some (q, i) ->
+    match if   g.ret_mode
+          then Stdlib.List.find_opt (fun (q,j) -> return_fn q j = p.p_fn) g.rets_used
+          else None with
+    | Some (q, i) ->
        (* return form: this rare path is the predicate's own, with a variable *)
        g.edges <- (p.p_fn, q.p_fn) :: g.edges;
        Printf.sprintf "(* slow path: the predicate's own, argument %d a new variable *)\n\
@@ -3192,7 +3209,7 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
                        \  let v = plFreshVar alt.eng in %s_c%d_slow %s ctx (fun alt -> cc v alt) alt\n"
          (i + 1) cname params q.p_fn j
          (Stdlib.String.concat " " (Stdlib.List.init n (fun k -> if k = i then "v" else Printf.sprintf "a%d" k)))
-    | _ ->
+    | None ->
     Printf.sprintf "(* slow path: generic CPS head unification (attvars, occurs check, ...) *)\n\
                     and %s_slow %s(ctx:pl_context) cc alt =\n  %s%s\n"
       cname (if params = "" then "" else params ^ " ")
@@ -3929,10 +3946,13 @@ let all_positionals () =
 (* a shell command in the directory dir; its exit status.  An interruption
    (Ctrl-C, a signal) ends it, and is raised here: not taken for a failure of
    the command (Ctrl-C goes to the command, too). *)
+let start_command ~dir cmd : int =
+  let cmd = Printf.sprintf "cd %s && { %s & p=$!; trap 'kill $p; exit 130' INT TERM; wait $p; }" (Filename.quote dir) cmd in
+  Unix.create_process ~prog:"/bin/sh" ~args:[| "/bin/sh"; "-c"; cmd |] ~stdin:Unix.stdin ~stdout:Unix.stdout ~stderr:Unix.stderr
+
 let run_command ~dir cmd =
   break_point ();
-  let cmd = Printf.sprintf "cd %s && { %s & p=$!; trap 'kill $p; exit 130' INT TERM; wait $p; }" (Filename.quote dir) cmd in
-  let pid = Unix.create_process ~prog:"/bin/sh" ~args:[| "/bin/sh"; "-c"; cmd |] ~stdin:Unix.stdin ~stdout:Unix.stdout ~stderr:Unix.stderr in
+  let pid = start_command ~dir cmd in
   let rec wait () = match Unix.waitpid ~mode:[] pid with
     | r -> snd r
     | exception Unix.Unix_error(Unix.EINTR,_,_) -> wait () in
@@ -3941,6 +3961,40 @@ let run_command ~dir cmd =
   | _ -> (* ended by a signal: MI may get the same one a little later *)
          while_waiting Unix.sleepf 0.05; break_point (); 255
   | exception e -> (try Unix.kill ~pid ~signal:Sys.sigterm; ignore (wait ()) with Unix.Unix_error _ -> ()); raise e
+
+(* the commands, each after those it depends on (their indices), up to jobs at
+   once, the first ready one first.  Did all of them succeed?  After a failure
+   no more are started; an interruption ends them all. *)
+let run_commands ~dir ~jobs (tasks : (int list * string) list) : bool =
+  let finished = Stdlib.Hashtbl.create 16 and running = ref [] and failed = ref false in
+  let waiting = ref (Stdlib.List.mapi (fun i (deps, cmd) -> (i, deps, cmd)) tasks) in
+  let rec start () =
+    if not !failed && Stdlib.List.length !running < jobs then
+      match Stdlib.List.find_opt (fun (_, deps, _) -> Stdlib.List.for_all (Stdlib.Hashtbl.mem finished) deps) !waiting with
+      | None -> ()
+      | Some ((i, _, cmd) as task) ->
+         waiting := Stdlib.List.filter (fun t -> t != task) !waiting;
+         running := (i, start_command ~dir cmd) :: !running;
+         start () in
+  let poll (i, pid) = match Unix.waitpid ~mode:[Unix.WNOHANG] pid with
+    | (0, _)                -> true
+    | (_, Unix.WEXITED 0)   -> Stdlib.Hashtbl.replace finished i (); false
+    | _                     -> failed := true; false
+    | exception Unix.Unix_error(Unix.EINTR,_,_) -> true in
+  let rec loop () =
+    break_point ();
+    start ();
+    if !running <> [] then begin
+      let n = Stdlib.List.length !running in
+      running := Stdlib.List.filter poll !running;
+      if Stdlib.List.length !running = n then while_waiting Unix.sleepf 0.01;
+      loop ()
+    end in
+  (try loop ()
+   with e -> Stdlib.List.iter (fun (_, pid) ->
+                 try Unix.kill ~pid ~signal:Sys.sigterm; ignore (Unix.waitpid ~mode:[] pid) with Unix.Unix_error _ -> ()) !running;
+             raise e);
+  not !failed && !waiting = []
 
 let check_positional () =
   if not !positional_loaded then begin
@@ -4033,12 +4087,6 @@ let components (names : string list) (succ : string -> string list) : string lis
   Stdlib.List.iter (fun v -> if not (Stdlib.Hashtbl.mem index v) then strong v) names;
   Stdlib.List.rev !comps
 
-(* s from i on starts with t *)
-let looking_at s i t =
-  let n = Stdlib.String.length t in
-  i >= 0 && i + n <= Stdlib.String.length s
-  && (let rec go k = k = n || (Stdlib.String.unsafe_get s (i+k) = Stdlib.String.unsafe_get t k && go (k+1)) in go 0)
-
 (* The code of the predicate fn (see many_clauses), a chain of `and'
    definitions of fn and functions fn_..., as definitions in groups of their
    own, callees first.  A name in a comment or a string counts as a use: that
@@ -4095,7 +4143,7 @@ let split_functions fn (code : string) : string =
 
 (* one `let rec' per strongly connected component of the batch's direct-call
    graph, callees first: ocamlopt is slow on one huge recursive group *)
-let recursive_groups g (code : (string * string) list) : string =
+let recursive_groups g (code : (string * string) list) : string list =
   let names = Stdlib.List.map fst code in
   let adj = Stdlib.Hashtbl.create 64 in
   Stdlib.List.iter (fun (a,b) -> Stdlib.Hashtbl.add adj a b) g.edges;
@@ -4118,7 +4166,102 @@ let recursive_groups g (code : (string * string) list) : string =
          match find 0 with
          | Some i -> "\n" ^ Stdlib.String.sub s 0 i ^ "\nlet rec " ^ Stdlib.String.sub s (i+5) (Stdlib.String.length s - i - 5)
          | None   -> s)
-  |> Stdlib.String.concat ""
+
+(* -------------------- a big batch in several parts --------------------
+   ocamlopt needs memory and time in proportion to the unit, and runs on one
+   core: clpz's batch (7 MB of code, 1500 definitions) 3.6 GB and 46 s.  So the
+   definitions of a big batch are distributed to several units, compiled side
+   by side (flag jit_jobs) and linked to one plugin.  A unit knows those it
+   depends on by their .cmx: calls stay direct, and small functions inlined. *)
+let part_size = 400_000                              (* characters *)
+
+let is_id_char c = match c with 'a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '\'' -> true | _ -> false
+
+(* the definitions: `let' at the start of a line, with the `and's that follow
+   and the comment lines before *)
+let definitions (code : string) : string list =
+  let len = Stdlib.String.length code in
+  let line_end i = match Stdlib.String.index_from_opt code i '\n' with Some j -> j + 1 | None -> len in
+  (* from: start of the definition; comments: of the comment lines just before i *)
+  let rec go acc from comments i =
+    if i >= len then (if from < len then Stdlib.String.sub code from (len - from) :: acc else acc)
+    else if looking_at code i "let " then
+      let start = match comments with Some j -> j | None -> i in
+      go (if start > from then Stdlib.String.sub code from (start - from) :: acc else acc) start None (line_end i)
+    else if looking_at code i "(* " then
+      go acc from (if comments = None then Some i else comments) (line_end i)
+    else go acc from None (line_end i) in
+  Stdlib.List.rev (go [] 0 None 0)
+
+(* the names that a definition defines, and the function f on each lower-case
+   identifier in it *)
+let defined_names (d : string) : string list =
+  let skip i t = if looking_at d i t then i + Stdlib.String.length t else i in
+  let rec name_end i = if i < Stdlib.String.length d && is_id_char d.[i] then name_end (i+1) else i in
+  let rec go acc i =
+    let after = skip i "let " in
+    let after = if after = i then skip i "and " else after in
+    let acc = if after = i then acc else begin
+        let n = skip (skip after "[@inline never] ") "rec " in
+        let n = skip n "[@inline never] " in
+        let e = name_end n in
+        if e > n then Stdlib.String.sub d n (e - n) :: acc else acc end in
+    match Stdlib.String.index_from_opt d i '\n' with
+    | Some j when j + 1 < Stdlib.String.length d -> go acc (j + 1)
+    | _ -> acc in
+  go [] 0
+let iter_identifiers (d : string) (f : string -> unit) =
+  let n = Stdlib.String.length d in
+  let rec go i =
+    if i < n then
+      if is_id_char d.[i] then begin
+        let j = ref (i+1) in
+        while !j < n && is_id_char d.[!j] do incr j done;
+        if (match d.[i] with 'a'..'z' | '_' -> true | _ -> false) then f (Stdlib.String.sub d i (!j - i));
+        go !j
+      end else go (i+1) in
+  go 0
+
+type part = { pt_level : int;                        (* 1 + the highest one of those it depends on *)
+              mutable pt_size : int;
+              mutable pt_code : string list;         (* the last one first *)
+              mutable pt_deps : int list }
+
+(* Definitions (each after those it uses) to parts.  A definition joins the one
+   part of the highest level among those it uses, while there is room, or else
+   a part of the next level: the parts of one level do not use each other. *)
+let parts_of (defs : string list) : part array =
+  let owner = Stdlib.Hashtbl.create 1024 in          (* name -> part *)
+  let parts = ref [||] in
+  Stdlib.List.iter (fun d ->
+      break_point ();
+      let size = Stdlib.String.length d in
+      let uses = Stdlib.Hashtbl.create 16 in
+      iter_identifiers d (fun id -> match Stdlib.Hashtbl.find_opt owner id with
+                                    | Some q -> Stdlib.Hashtbl.replace uses q ()
+                                    | None   -> ());
+      let uses = Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys uses)) in
+      let level q = !parts.(q).pt_level in
+      let has_room q = !parts.(q).pt_size + size <= part_size in
+      let top = Stdlib.List.fold_left (fun m q -> max m (level q)) (-1) uses in
+      let q = match Stdlib.List.filter (fun q -> level q = top) uses with
+        | [q] when has_room q -> q
+        | _ ->
+           let shared q = Stdlib.List.length (Stdlib.List.filter (fun u -> Stdlib.List.mem u !parts.(q).pt_deps) uses) in
+           let best = ref (-1) in
+           Stdlib.Array.iteri (fun q _ ->
+               if level q = top + 1 && has_room q && (!best < 0 || shared q > shared !best) then best := q) !parts;
+           if !best >= 0 then !best
+           else begin
+             parts := Stdlib.Array.append !parts [| { pt_level = top + 1; pt_size = 0; pt_code = []; pt_deps = [] } |];
+             Stdlib.Array.length !parts - 1
+           end in
+      let pt = !parts.(q) in
+      pt.pt_size <- pt.pt_size + size;
+      pt.pt_code <- d :: pt.pt_code;
+      pt.pt_deps <- Stdlib.List.sort_uniq compare (Stdlib.List.filter (fun u -> u <> q) uses @ pt.pt_deps);
+      Stdlib.List.iter (fun v -> Stdlib.Hashtbl.replace owner v q) (defined_names d)) defs;
+  !parts
 
 (* generate, compile, load and install a batch; returns rejected predicates *)
 (* ocamlopt (amd64) puts `.align 4' before every branch target reached
@@ -4203,7 +4346,6 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     let code = Stdlib.Hashtbl.create 64 in
     let gen p =
       break_point ();
-      g.notes <- Stdlib.List.filter (fun nt -> nt.n_pred <> (p.p_sm.name, p.p_f, p.p_a)) g.notes;
       match gen_pred g p with
       | c                    -> Stdlib.Hashtbl.replace code p.p_fn c; None
       | exception Reject why -> Some (p, why) in
@@ -4224,6 +4366,10 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
         g.rets <- return_args preds; g.rets_used <- [];
         g.edges <- Stdlib.List.filter (fun (caller, callee) ->
                        not (Stdlib.List.mem caller affected || Stdlib.List.mem callee bad_fns)) g.edges;
+        let again = Stdlib.Hashtbl.create 64 in
+        Stdlib.List.iter (fun p -> if Stdlib.List.mem p.p_fn affected
+                                   then Stdlib.Hashtbl.replace again (p.p_sm.name, p.p_f, p.p_a) ()) preds;
+        g.notes <- Stdlib.List.filter (fun nt -> not (Stdlib.Hashtbl.mem again nt.n_pred)) g.notes;
         Stdlib.List.iter (fun p ->
             if Stdlib.List.mem p.p_fn affected then
               match gen p with
@@ -4260,44 +4406,87 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
         let args = Stdlib.String.concat " " (Stdlib.List.init p.p_a (Printf.sprintf "args.(%d)")) in
         Printf.sprintf "  Jit.install batch %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
           p.p_sm.name p.p_f p.p_a p.p_fn args) preds) in
-    let core = Printf.sprintf
-        "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\nlet batch_is_live = ref false\n%s\n%s\n"
-        (Stdlib.Buffer.contents g.consts) code in
+    let header = "[@@@warning \"-a\"]\nopen MI_Pl\nopen Jit.Status\n" in
+    let consts = "let batch_is_live = ref false\n" ^ Stdlib.Buffer.contents g.consts in
     lap "assemble";
     let align = !plFlag__jit_align_labels in
-    let key = Digest.to_hex (Digest.string (build_id () ^ (if align then "align|" else "")
-                                            ^ flags ^ "|"
-                                            ^ core ^ installs)) in
+    (* (the text in pieces, never as one string: several copies of 10 MB) *)
+    let key = Digest.to_hex (Digest.string (Stdlib.String.concat "|"
+                ([build_id (); if align then "align" else ""; flags]
+                 @ Stdlib.List.map Digest.string (header :: consts :: installs :: code)))) in
     lap "digest";
     let unit_name = "jit_" ^ Stdlib.String.sub key 0 16 in
-    let src = Printf.sprintf "%slet () = Jit.register %S (fun () ->\n  let batch = %S in\n  Jit.set_live batch batch_is_live;\n%s  ())\n"
-                core key key installs in
+    let registration = Stdlib.String.concat "" [
+        Printf.sprintf "\nlet () = Jit.register %S (fun () ->\n  let batch = %S in\n  Jit.set_live batch batch_is_live;\n" key key;
+        installs; "  ())\n" ] in
+    let output oc = Stdlib.List.iter (output_string oc) (header :: consts :: code @ [registration]) in
     (match !source_file with
      | Some f -> let oc = open_out_gen [Open_wronly; Open_creat; if !source_begun then Open_append else Open_trunc] 0o666 f in
                  source_begun := true;
-                 output_string oc src; close_out oc
+                 output oc; close_out oc
      | None   -> ());
     if not (Stdlib.Hashtbl.mem installers key) then begin
       let dir = cache_dir () in
-      let ml = Filename.concat dir (unit_name ^ ".ml")
-      and cmxs = Filename.concat dir (unit_name ^ ".cmxs")
-      and part = Filename.concat dir (unit_name ^ ".part.cmxs")     (* until it is complete *)
-      and log = Filename.concat dir (unit_name ^ ".log") in
+      let file ext = Filename.concat dir (unit_name ^ ext) in
+      let ml = file ".ml"
+      and cmxs = file ".cmxs"
+      and part = file ".part.cmxs"                                   (* until it is complete *)
+      and log = file ".log" in
       if not (Sys.file_exists cmxs) then begin
-        let oc = open_out ml in output_string oc src; close_out oc;
+        let oc = open_out ml in output oc; close_out oc;
         let path_prefix = if align then "" else as_without_label_alignment dir in
-        let cmd = Printf.sprintf "%s%s -shared -unsafe %s -I %s -I %s -I +unix -I +dynlink %s -o %s > %s 2>&1"
-                    path_prefix (Filename.quote mi_path_to_ocamlopt) flags
-                    (Filename.quote mi_path_to_lib_zarith)
-                    (Filename.quote (exe_dir ())) (Filename.quote ml) (Filename.quote part)
-                    (Filename.quote log) in
-        if !verbose then Printf.printf "%% jit: %s\n%!" cmd;
-        if run_command ~dir cmd <> 0 then
+        let ocamlopt options files out log =
+          Printf.sprintf "%s%s %s -unsafe %s -I %s -I %s -I +unix -I +dynlink %s%s > %s 2>&1"
+            path_prefix (Filename.quote mi_path_to_ocamlopt) options flags
+            (Filename.quote mi_path_to_lib_zarith) (Filename.quote (exe_dir ()))
+            (Stdlib.String.concat " " (Stdlib.List.map Filename.quote files))
+            (match out with Some o -> " -o " ^ Filename.quote o | None -> "") (Filename.quote log) in
+        let show cmd = if !verbose then Printf.printf "%% jit: %s\n%!" cmd in
+        let remove ext = try Sys.remove (file ext) with Sys_error _ -> () in
+        let whole () =
+          let cmd = ocamlopt "-shared" [ml] (Some part) log in
+          show cmd; run_command ~dir cmd = 0 in
+        (* in parts; if that fails (it should not), as a whole *)
+        let in_parts () =
+          let parts = parts_of (consts :: Stdlib.List.concat_map definitions code) in
+          let n = Stdlib.Array.length parts in
+          let suffix q = "_" ^ string_of_int q in
+          let write q opened pieces =
+            let oc = open_out (file (suffix q ^ ".ml")) in
+            output_string oc header;
+            Stdlib.List.iter (fun d -> Printf.fprintf oc "open %s%s\n" (Stdlib.String.capitalize_ascii unit_name) (suffix d)) opened;
+            Stdlib.List.iter (output_string oc) pieces;
+            close_out oc in
+          let all = Stdlib.List.init n Fun.id in
+          Fun.protect ~finally:(fun () ->
+              Stdlib.List.iter (fun q -> Stdlib.List.iter (fun ext -> remove (suffix q ^ ext)) [".ml"; ".o"; ".cmx"; ".cmi"; ".log"])
+                (n :: all))
+            (fun () ->
+              Stdlib.Array.iteri (fun q pt -> write q pt.pt_deps (Stdlib.List.rev pt.pt_code)) parts;
+              write n all [registration];
+              (* first the part with the most work behind it *)
+              let behind = Stdlib.Array.make (n+1) 0 in
+              let order = Stdlib.List.stable_sort (fun p q -> compare parts.(p).pt_level parts.(q).pt_level) all in
+              Stdlib.List.iter (fun q ->
+                  behind.(q) <- behind.(q) + parts.(q).pt_size;
+                  Stdlib.List.iter (fun d -> behind.(d) <- max behind.(d) behind.(q)) parts.(q).pt_deps) (Stdlib.List.rev order);
+              let by_work = Stdlib.List.stable_sort (fun p q -> compare behind.(q) behind.(p)) all @ [n] in
+              let index = Stdlib.Array.make (n+1) 0 in
+              Stdlib.List.iteri (fun i q -> index.(q) <- i) by_work;
+              let task q =
+                let deps = if q = n then all else parts.(q).pt_deps in
+                let cmd = ocamlopt "-c" [file (suffix q ^ ".ml")] None (file (suffix q ^ ".log")) in
+                show cmd;
+                (Stdlib.List.map (fun d -> index.(d)) deps, cmd) in
+              run_commands ~dir ~jobs:(max 1 !plFlag__jit_jobs) (Stdlib.List.map task by_work)
+              && (let cmd = ocamlopt "-shared" (Stdlib.List.map (fun q -> file (suffix q ^ ".cmx")) (order @ [n])) (Some part) log in
+                  show cmd; run_command ~dir cmd = 0)) in
+        let size = Stdlib.List.fold_left (fun n c -> n + Stdlib.String.length c) 0 code in
+        if not ((size > 2 * part_size && in_parts ()) || whole ()) then
           failwith (Printf.sprintf "jit: ocamlopt failed, see %s" log);
         Sys.rename part cmxs;
         (* only the .cmxs is loaded; .ml and .log stay for inspection *)
-        Stdlib.List.iter (fun ext -> try Sys.remove (Filename.concat dir (unit_name ^ ext)) with Sys_error _ -> ())
-          [".o"; ".cmx"; ".cmi"]
+        Stdlib.List.iter remove [".o"; ".cmx"; ".cmi"]
       end;
       lap "compile";
       (* other domains run OCaml code (engines): no loading meanwhile *)
@@ -4314,8 +4503,16 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     Stdlib.List.iter (fun p ->
         let key = (p.p_sm.name, p.p_f, p.p_a) in
         Stdlib.Hashtbl.remove rejections key;
-        Stdlib.Hashtbl.replace explanations key (sorted_notes (Stdlib.Hashtbl.find_all by_pred key))) preds;
-    lap "install"
+        let notes = Stdlib.Hashtbl.find_all by_pred key in
+        Stdlib.Hashtbl.replace explanations key (lazy (sorted_notes notes))) preds;      (* for jit_explain/0-2 *)
+    lap "install";
+    (* the garbage of a big batch back to the system: clpz 140 MB, of which 15
+       are in use *)
+    if Stdlib.List.fold_left (fun n c -> n + Stdlib.String.length c) 0 code > 2 * part_size then begin
+      Stdlib.Buffer.reset Printf.buffer;
+      do_compacting_GC ();
+      lap "compact"
+    end
   end
 
 (* the predicates that could not be compiled, and why *)

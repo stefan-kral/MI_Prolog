@@ -359,3 +359,20 @@ CAMLprim intnat mi__out_room(value v_ch) {
 CAMLprim value mi__out_room_byte(value v_ch) {
   return Val_long(mi__out_room(v_ch));
 }
+
+// mi__trim_malloc (): free memory of malloc back to the system.  OCaml 5 takes
+// blocks of more than 128 words from malloc, and a compaction frees them one
+// by one: glibc keeps the gaps, unless it is asked to (megabytes: ms).
+#if defined(__APPLE__)
+#include <malloc/malloc.h>
+#elif defined(__GLIBC__)
+#include <malloc.h>
+#endif
+CAMLprim value mi__trim_malloc(value unit) {
+#if defined(__APPLE__)
+  malloc_zone_pressure_relief(NULL, 0);
+#elif defined(__GLIBC__)
+  malloc_trim(0);
+#endif
+  return Val_unit;
+}
