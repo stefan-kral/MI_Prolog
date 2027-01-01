@@ -622,6 +622,8 @@ and pl_engine = { mutable e_pending_wakeups   : (pl_cont -> pl_alt -> unit) list
                   (* the trail horizon when e_pending_wakeups was last
                      trailed (wq_entrail) *)
                   mutable e_wq_time           : int;
+                  (* the ball between its catch/3 and $caught/1 *)
+                  mutable e_ball              : plTerm;
                   (* bb_b_put/2: ((module, key), term), and as e_wq_time *)
                   mutable e_bvals             : ((string * string) * plTerm) list;
                   mutable e_bvals_time        : int;
@@ -1097,7 +1099,7 @@ let memo (f : unit -> 'a) : unit -> 'a =
 let new_engine () : pl_engine =
   { e_pending_wakeups = []; e_wakeup_suppressed = 0; e_limits_active = false;
     e_occ_skip_n = 0; e_sync_budget = 0; e_only_trail_lt = 0; e_next_var_id = 1; e_tr_top = TNil;
-    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_bvals = []; e_bvals_time = -1; e_ext = No_ext; e_scc_pending = []; e_depth_frame = None;
+    e_last_attvar = None; e_residue = false; e_attvar_first = max_int; e_attvar_n = 0; e_attvar_prune_at = 256; e_wq_time = -1; e_ball = `Nil (); e_bvals = []; e_bvals_time = -1; e_ext = No_ext; e_scc_pending = []; e_depth_frame = None;
     e_infer_count = 0; e_infer_deadline = max_int; e_limits_suppressed = 0;
     e_did_io = false; e_occ_skip_ids = Array.make 16 0;
     e_rnd_state = 88172645463325252; e_rnd_bits_n = 0; e_rnd_bits = 0;
@@ -3791,6 +3793,9 @@ type i_code =
   | I_IfThen         of i_code * i_code
   | I_IfThenElse     of i_code * i_code * i_code
   | I_SoftIfThenElse of i_code * i_code * i_code
+  (* catch(G,C,R): G, and ('$caught'(C), R).  Like (G ; '$caught'(C), R) for
+     the variables: if R runs the bindings of G are undone.  Neither has a cut. *)
+  | I_Catch          of i_code * i_code
   | I_Call           of pl_module * is_callable
 
 let dummy_writeq_to_string _ = failwith "dummy_writeq_to_string";;
@@ -3804,6 +3809,7 @@ let icode_to_plTerm =
     | I_NotProvable i -> `Compound1("i_notProvable", loop i)
     | I_And(a,b) -> `Compound2("i_and", loop a, loop b)
     | I_Or(a,b) -> `Compound2("i_or", loop a, loop b)
+    | I_Catch(a,b) -> `Compound2("i_catch", loop a, loop b)
     | I_IfThen(a,b) -> `Compound2("i_ifThen", loop a, loop b)
     | I_IfThenElse(a,b,c) -> `CompoundN("i_ifThenElse",[|loop a; loop b; loop c|])
     | I_SoftIfThenElse(a,b,c) -> `CompoundN("i_softIfThenElse",[|loop a; loop b; loop c|])
@@ -3839,7 +3845,7 @@ let make__I_IfThenElse = function
 let rec has_cut = function
   | I_Cut                         -> true
   | I_True | I_False | I_Call _
-    | I_NotProvable _             -> false
+    | I_NotProvable _ | I_Catch _ -> false
   | I_And(x,y) | I_Or(x,y)        -> has_cut x || has_cut y
   | I_IfThen(_,y)                 -> has_cut y
   | I_IfThenElse(_,y,z)
@@ -3882,6 +3888,8 @@ let rec pl_call_is_transparent (g:plTerm) =
   | #is_callable                                -> true
   | _                                           -> false;;
 
+let caught_name = "$caught";;
+
 let prepare_for_execution__to_icode ~me ~sm x0 =
   let rec loop2 ~sm x y   = (loop ~sm x, loop ~sm y)
   and     loop3 ~sm x y z = (loop ~sm x, loop ~sm y, loop ~sm z)
@@ -3897,6 +3905,11 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
                                     with e when not (is_interrupt e) -> I_Call(sm,c))  (* map only if safe *)
     | `Compound1("\\+",x)  as c -> (try  make__I_NotProvable (loop ~sm x)
                                     with e when not (is_interrupt e) -> I_Call(sm,c))  (* map only if safe *)
+
+    | `CompoundN("catch",[|x;c;r|]) when pl_call_is_transparent x && pl_call_is_transparent r ->
+       (match loop ~sm x with
+        | (I_True | I_False) as x -> x
+        | x                       -> I_Catch(x,make__I_And (I_Call(sm,`Compound1(caught_name,c)),loop ~sm r)))
 
     | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
     | `Compound2(  ",",x,y) -> conj [(sm,x);(sm,y)] []
@@ -4262,7 +4275,7 @@ let pl_null2 : plTerm * plTerm = (plTerm_NULL, plTerm_NULL)
    VM instructions: the semidet fast-path ones (</2, var/1, ...) plus these: *)
 let is_inline_builtin (sm:pl_module) (f,a) =
   (match (f,a) with
-   | ("=",2) | ("is",2) | ("\\=",2) | ("true",0) -> true   (* NB: fail/0 counts,
+   | ("=",2) | ("is",2) | ("\\=",2) | ("true",0) | ("$caught",1) -> true   (* NB: fail/0 counts,
                                        so (repeat, ..., fail) loops are caught *)
    | _ -> false)
   && (match ModulePreds.find_opt sm.preds (f,a) with
@@ -4309,6 +4322,81 @@ let stop_engine (eng:pl_engine) =
   break_due := true;
   eng.e_limits_active <- true
 
+(* ===== the frame of catch/3 =====
+   goal: what to run, with a continuation; recover: what to do with the ball
+   in e_ball, after the bindings of goal have been undone. *)
+exception Catch_exit of pl_alt * pl_alt;;     (* the frame's choicepoint, and that of the exit *)
+exception Catch_fail of pl_alt;;              (* the choicepoint before the frame *)
+
+let catch_ball (eng:pl_engine) (exn:exn) : plTerm =
+  let do_GC () = let l = !memory_limit in
+                 memory_limit := l * 3; Gc.compact (); memory_limit := l in
+  let me = `Compound2("/",`Atom "catch",plIntTerm 3) in
+  match exn with
+  | Engine_stopped -> raise exn             (* library(engines): not catchable *)
+  | OutOfTime      -> raise exn             (* library(timeout): nor this (SICStus >= 4.1.3) *)
+  | Stack_overflow -> do_GC (); plTerm__error__resource_error ~me (`Atom "runtime_stack")
+  | Out_of_memory  -> do_GC (); plTerm__error__resource_error ~me (`Atom "memory")
+  | PlEXN pl_error -> pl_error
+  | x -> plTerm__error__system_error ~me:(`Compound1("camlEXN", plAtom (Printexc.to_string x)));;
+
+let pl_catch (goal : pl_cont -> pl_alt -> unit) (recover : pl_alt -> unit) (cc:pl_cont) (alt:pl_alt) : unit =
+  let eng = alt.eng in
+  let tr = eng.e_tr_top and id = eng.e_next_var_id in
+  let fl = eng.e_trail_floor and ft = eng.e_floor_tr in
+  let alt1 = alt |> plPushAlt (fun alt -> raise_notrace (Catch_fail alt)) in       (* avoid runtime stack leak *)
+  (* a barrier (see commit_to) while `goal' runs: an exception undoes to
+     tr -- no commit may drop entries or the horizon below it *)
+  if alt1.next_var_id >= fl then barrier_set eng alt1.top_of_trail alt1.next_var_id;
+  (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
+     succeeded deterministically (no choicepoint pushed past our barrier): unwind
+     so that we leave `goal's recursion instead of leaking the runtime
+     stack.  Called back with a deeper alt => `goal' left choicepoints: unwind
+     as well, and a choicepoint on top of them starts a new frame
+     when `goal' is backtracked into.  So exceptions of `cc' are not caught
+     here, and a loop over catch(member(_,L),_,true) -> ... does not grow the
+     stack.  (Not a trail entry: that one also runs when a cut has dropped the
+     choicepoints of `goal' and the failure goes past it.)
+     Other frames that `goal' has left on the stack go too: a CutTo has all
+     it needs with it, and frames like this one have left it already. *)
+  match goal (fun alt2 -> raise_notrace (Catch_exit(alt1,alt2))) alt1 with
+  | () -> ()
+  | exception Catch_exit(key,alt2) when key == alt1 && alt2 == alt1 ->
+     barrier_set eng ft fl; commit_to alt; cc alt                                  (* alt1 is gone *)
+  | exception exn ->
+     let barrier_on () = if alt1.next_var_id >= fl then barrier_set eng alt1.top_of_trail alt1.next_var_id in
+     let barrier_off () = barrier_set eng ft fl in
+     let rec again ccI altI =
+       match ccI altI with
+       | ()            -> ()
+       | exception exn -> left exn
+     and left = function
+       | Catch_exit(key,alt2) when key == alt1 ->
+          barrier_off ();
+          if alt2 == alt1 then begin commit_to alt; cc alt end
+          else alt2 |> plPushAlt (fun alt -> barrier_on (); again plFail alt)
+                    |> cc
+       | Catch_fail key when key == alt -> barrier_off (); alt |> plFail
+       | CutTo(lvl,ccn,altn) as exn ->
+          if lvl < alt1.depth then begin barrier_off (); raise exn end;
+          again ccn altn         (* on alt1 `goal' goes on, still guarded *)
+       | (Catch_exit _ | Catch_fail _) as exn -> barrier_off (); raise_notrace exn         (* of a frame around *)
+       | exn ->
+          barrier_off ();
+          (* Copy the ball BEFORE unwinding the trail: ISO 7.8.10 requires the thrown
+             term to survive as a renamed copy. Without this, backtrack_to undoes the
+             bindings the ball still shares with the goal, so the catcher would receive
+             unbound variables where values were thrown (breaks e.g. clpz's
+             with_local_attributes, which throws a result term). *)
+          let t = pl_copy_ball (catch_ball eng exn) in
+          ignore (scc_unwind eng id Exit);             (* t is a copy already *)
+          backtrack_to eng tr;
+          attvar_backtrack eng id;
+          commit_to alt;                               (* the choicepoints of goal are gone *)
+          eng.e_ball <- t;
+          recover alt in
+     left exn;;
+
 let prepare_icode_for_execution =
   (* a condition is opaque to the cut (ISO 7.8.7, 7.8.8): one inside cuts back
      to the choicepoint the condition starts with *)
@@ -4335,6 +4423,8 @@ let prepare_icode_for_execution =
                    fun ctx cc alt -> alt
                                      |> plPushAlt (fun alt -> alt |> z ctx cc)
                                      |> x ctx cc
+    | I_Catch(x,y) -> let (x,y) = (loop ~me x,loop ~me y) in
+                      fun ctx cc alt -> pl_catch (fun cc alt -> x ctx cc alt) (fun alt -> y ctx cc alt) cc alt
     | I_IfThenElse(x,y,z) -> let (x,y,z) = (cond x (loop ~me x),loop ~me y,loop ~me z) in
                              fun ctx cc alt -> alt
                                                |> plPushAlt (fun alt -> z ctx cc alt)
@@ -9699,82 +9789,42 @@ let pl_declare_property_for_pred_inds ~me ~sm ~v x =
 
 (***)
 
+(* Does the catcher fit the ball?  Binds nothing: a ball that does not fit is
+   thrown again as it is, without the bindings of half a unification. *)
+let ball_fits eng ball catcher =
+  let seen = ref [] in
+  (* 0: does not fit; 1: fits, each variable of the catcher occurring once and
+     none of the ball being bound (the ball is a copy: nothing cyclic); 2: not looked at *)
+  let rec fit b c =
+    match pl_deref c with
+    | `V _ as v -> if Stdlib.List.memq v !seen then 2 else begin seen := v :: !seen; 1 end
+    | `AV _     -> 2                                        (* (may have several wrappers) *)
+    | c -> match pl_deref b,c with
+           | (`Atom f,`Atom g)                  -> if f == g || String.equal f g then 1 else 0
+           | (`Int a,`Int b)                    -> if z_eq a b then 1 else 0
+           | ((`Atom _ | `Int _),#is_compound)  -> 0
+           | (#is_compound,(`Atom _ | `Int _))  -> 0
+           | (`Atom _,`Int _) | (`Int _,`Atom _) -> 0
+           | (`Compound1(f,x),`Compound1(g,y))  -> if f == g || String.equal f g then fit x y else 0
+           | (`Compound2(f,x1,x2),`Compound2(g,y1,y2)) ->
+              if not (f == g || String.equal f g) then 0
+              else let r = fit x1 y1 in if r = 1 then fit x2 y2 else r
+           | _ -> 2 in
+  match pl_deref catcher with
+  | `V _ | `AV _ -> true
+  | catcher      -> match fit ball catcher with
+                    | 0 -> false
+                    | 1 -> true
+                    | _ -> plUnifiable eng ball catcher;;
+
+(* catch(Goal,Catcher,Recovery), Goal not being written out (see I_Catch) *)
 let pl__catch_3 ~me goal catcher recovery ctx cc alt =
-  (* local to this activation: after a cut the continuation of an inner
-     catch/3 may still run in its frame, and that must not mistake the exit
-     or the failure of an outer one for its own *)
-  let exception Catch_det in
-  let exception Catch_fail in
-  let exception Catch_exit of pl_alt in
-  let old__top_of_trail = alt.eng.e_tr_top in
-  let old__next_var_id = alt.eng.e_next_var_id in
-
-  let do_GC () = let l = !memory_limit in
-                 memory_limit := l * 3; Gc.compact (); memory_limit := l in
-  let recover_and_unify_or_reraise exn =
-    let t =
-      match exn with
-      | Engine_stopped -> raise exn             (* library(engines): not catchable *)
-      | OutOfTime      -> raise exn             (* library(timeout): nor this (SICStus >= 4.1.3) *)
-      | Stack_overflow -> do_GC (); plTerm__error__resource_error ~me (`Atom "runtime_stack")
-      | Out_of_memory  -> do_GC (); plTerm__error__resource_error ~me (`Atom "memory")
-      | PlEXN pl_error -> pl_error
-      | x -> plTerm__error__system_error ~me:(`Compound1("camlEXN", plAtom (Printexc.to_string x))) in
-
-    (* Copy the ball BEFORE unwinding the trail: ISO 7.8.10 requires the thrown
-       term to survive as a renamed copy. Without this, backtrack_to alt.eng undoes the
-       bindings the ball still shares with the goal, so the catcher would receive
-       unbound variables where values were thrown (breaks e.g. clpz's
-       with_local_attributes, which throws a result term). *)
-    let t = pl_copy_ball t in
-    ignore (scc_unwind alt.eng old__next_var_id Exit);     (* t is a copy already *)
-    backtrack_to alt.eng old__top_of_trail;
-    attvar_backtrack alt.eng old__next_var_id;
-
-    if not (plUnifiable alt.eng t catcher) then raise (PlEXN t);
-    commit_to alt;                               (* the choicepoints of goal are gone *)
-    alt |> plUnify t catcher (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc) in
-
-  let alt0 = alt in
-  let alt1 = alt0 |> plPushAlt (fun _ -> raise Catch_fail) in       (* avoid runtime stack leak *)
-
-  (* a barrier (see commit_to) while `goal' runs: an exception undoes to
-     old__top_of_trail -- no commit may drop entries or the horizon below it *)
-  let eng = alt.eng in
-  let fl0 = eng.e_trail_floor and ft0 = eng.e_floor_tr in
-  let barrier_on () = if alt1.next_var_id >= fl0 then barrier_set eng alt1.top_of_trail alt1.next_var_id in
-  let barrier_off () = barrier_set eng ft0 fl0 in
-  barrier_on ();
-
-  (* Continuation handed to `goal'.  Called back with alt1 itself => `goal'
-     succeeded deterministically (no choicepoint pushed past our barrier): unwind
-     via Catch_det so we leave `goal's recursion instead of leaking the runtime
-     stack.  Called back with a deeper alt => `goal' left choicepoints: unwind
-     as well (Catch_exit), and a choicepoint on top of them starts a new frame
-     when `goal' is backtracked into.  So exceptions of `cc' are not caught
-     here, and a loop over catch(member(_,L),_,true) -> ... does not grow the
-     stack.  (Not a trail entry: that one also runs when a cut has dropped the
-     choicepoints of `goal' and the failure goes past it.)
-     Other frames that `goal' has left on the stack go too: a CutTo has all
-     it needs with it, and frames like this one have left it already. *)
-  let cc1 alt2 =
-    if   alt2 == alt1
-    then raise Catch_det
-    else raise_notrace (Catch_exit alt2) in
-
-  let rec innerloop ccI altI =
-    try  ccI altI
-    with Catch_det        -> barrier_off (); commit_to alt; alt |> cc       (* alt1 is gone *)
-       | Catch_exit alt2  -> barrier_off ();
-                             alt2 |> plPushAlt (fun alt -> barrier_on (); innerloop plFail alt)
-                                  |> cc
-       | Catch_fail       -> barrier_off (); alt |> plFail
-       | CutTo(lvl,ccn,altn) ->
-          if lvl < alt1.depth then (barrier_off (); raise (CutTo(lvl,ccn,altn)));
-          innerloop ccn altn     (* on alt1 `goal' goes on, still guarded *)
-       | exn              -> barrier_off (); exn |> recover_and_unify_or_reraise in
-
-  innerloop (pl__call_1 ~me [|goal|] ctx cc1) alt1;;
+  pl_catch (fun cc alt -> pl__call_1 ~me [|goal|] ctx cc alt)
+           (fun alt -> let t = alt.eng.e_ball in
+                       alt.eng.e_ball <- plNIL;
+                       if not (ball_fits alt.eng t catcher) then raise (PlEXN t);
+                       alt |> plUnify t catcher (flush_wakeups (fun alt -> alt |> pl__call_1 ~me [|recovery|] ctx cc)))
+           cc alt;;
 
 (*  CONTROL CONSTRUCTS  =======================================  7.8  *)
 
@@ -9825,6 +9875,13 @@ PlainNondetPred_2(IfThen,"->",_,_)   failwith "impossible (->)/2";;
 (*  catch/3  ________________________________________________  7.8.9  *)
 NondetPred_3(catch,goal,catcher,recovery)
   alt |> pl__catch_3 ~me goal catcher recovery ctx cc
+
+(* '$caught'(C): the ball fits C, or it is thrown again (see I_Catch) *)
+PlainSemidetPred_1(Caught,"$caught",c)
+  let t = alt.eng.e_ball in
+  alt.eng.e_ball <- plNIL;
+  if not (ball_fits alt.eng t c) then raise (PlEXN t);
+  pl_unify t c ctx alt;;
 
 (*  call_without_side_effects/1  ____________________________________  *)
 (* Goal runs with side effects off: I/O, assert/retract, flags, operators,
@@ -11841,7 +11898,8 @@ let fresh_linear_args ~n_head_vars ~n_vars ~head_fresh icode =
     | I_NotProvable x -> let s0 = Array.copy seen in
                          pre x;
                          Array.blit ~src:s0 ~src_pos:0 ~dst:seen ~dst_pos:0 ~len:(Array.length seen)
-    | I_Or(x,y) -> let s0 = Array.copy seen in
+    | I_Or(x,y) | I_Catch(x,y) ->
+                   let s0 = Array.copy seen in
                    pre x;
                    alternative s0 (fun () -> pre y)
     | I_IfThenElse(c,t,e) | I_SoftIfThenElse(c,t,e) ->
@@ -11899,7 +11957,7 @@ let rec icode_goals = function                   (* number of goals *)
   | I_Call _ -> 1
   | I_True | I_False | I_Cut -> 0
   | I_NotProvable x -> icode_goals x
-  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) ->
+  | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) ->
      icode_goals x + icode_goals y
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
      icode_goals x + icode_goals y + icode_goals z;;
@@ -11940,7 +11998,7 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
        incr pos
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> count x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> count x; count y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> count x; count y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> count x; count y; count z in
   let plans = ref [] in
   (* what match_pattern knows *)
@@ -11988,7 +12046,7 @@ let eq_plans ~n_head_vars ~n_vars icode : (is_callable * eq_plan) list =
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> walk e e x
     | I_And(x,y) | I_IfThen(x,y) -> walk hi (last_goal x) x; walk hi e y
-    | I_Or(x,y) -> let ex = last_goal x in walk ex ex x; walk e e y
+    | I_Or(x,y) | I_Catch(x,y) -> let ex = last_goal x in walk ex ex x; walk e e y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
        let ex = last_goal x in
        let hi = ex + icode_goals y in
@@ -12034,6 +12092,7 @@ let number_eq_plan_vars ~n_head_vars ~n_vars icode : int * i_code =
        | I_NotProvable x -> I_NotProvable (code x)
        | I_And(x,y)      -> let x = code x in I_And(x,code y)
        | I_Or(x,y)       -> let x = code x in I_Or(x,code y)
+       | I_Catch(x,y)    -> let x = code x in I_Catch(x,code y)
        | I_IfThen(x,y)   -> let x = code x in I_IfThen(x,code y)
        | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
        | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
@@ -12095,6 +12154,7 @@ let return_clause sm (i:int) ((head,body) : plTerm array * i_code) : plTerm arra
     | I_NotProvable x -> I_NotProvable (ic x)
     | I_And(x,y)      -> let x = ic x in I_And(x, ic y)
     | I_Or(x,y)       -> let x = ic x in I_Or(x, ic y)
+    | I_Catch(x,y)    -> let x = ic x in I_Catch(x, ic y)
     | I_IfThen(x,y)   -> let x = ic x in I_IfThen(x, ic y)
     | I_IfThenElse(x,y,z)     -> let x = ic x in let y = ic y in I_IfThenElse(x, y, ic z)
     | I_SoftIfThenElse(x,y,z) -> let x = ic x in let y = ic y in I_SoftIfThenElse(x, y, ic z)
@@ -12129,7 +12189,7 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
                      incr pos
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> count x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> count x; count y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> count x; count y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> count x; count y; count z in
   let plans = ref [] in
   let entry sm c = ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) in
@@ -12181,7 +12241,7 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
     | I_Call _ -> incr pos
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> skip x
-    | I_Or(x,y) -> scope (last_goal x) x; scope e y
+    | I_Or(x,y) | I_Catch(x,y) -> scope (last_goal x) x; scope e y
     | I_IfThen(x,y) -> skip x; scope e y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> skip x; scope (last_goal y) y; scope e z
     | I_And _ as x -> scope e x in
@@ -12230,6 +12290,7 @@ let late_plans ~n_head_vars ~n_set ~n_vars icode : int * i_code * late_plan list
        | I_NotProvable x -> I_NotProvable (code x)
        | I_And(x,y)      -> let x = code x in I_And(x,code y)
        | I_Or(x,y)       -> let x = code x in I_Or(x,code y)
+       | I_Catch(x,y)    -> let x = code x in I_Catch(x,code y)
        | I_IfThen(x,y)   -> let x = code x in I_IfThen(x,code y)
        | I_IfThenElse(x,y,z)     -> let x = code x in let y = code y in I_IfThenElse(x,y,code z)
        | I_SoftIfThenElse(x,y,z) -> let x = code x in let y = code y in I_SoftIfThenElse(x,y,code z) in
@@ -12567,7 +12628,7 @@ let clause_may_test (head:is_callable) icode =
     | I_NotProvable x  -> goal n x
     | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> goal (goal n x) y
     | I_IfThenElse(x,y,z) -> goal (goal (goal n x) y) z
-    | I_SoftIfThenElse _  -> raise No in
+    | I_SoftIfThenElse _ | I_Catch _ -> raise No in
   let rec body n = function
     | I_And(x,y) -> body (body n x) y
     | I_Cut      -> n
@@ -13145,6 +13206,11 @@ let aux_compile_body ~(unify_head_args : int -> _) ?(head_bits = 0) ?(head_void 
             (fun env ctx cc alt ->
               x env ctx cc (alt |> plPushAlt (fun alt -> y env ctx cc alt)))
 
+         | I_Catch(x,y) ->
+            let (x,y) = (loop ~tail:false x,loop ~tail y) in
+            (fun env ctx cc alt ->
+              pl_catch (fun cc alt -> x env ctx cc alt) (fun alt -> y env ctx cc alt) cc alt)
+
          | I_IfThenElse(I_Call(sm,c) as x,y,z)
               when callable_is_semidet sm c
                    && (match cond_step ~last:true ~nested:false x with Some { st_quick = Some _; _ } -> false | _ -> true) ->
@@ -13543,7 +13609,7 @@ let clause_var_occurrences ~n_vars (head:is_callable) icode : int array * bool =
     | I_True | I_False | I_Cut                -> ()
     | I_Call(_,c)                             -> t (c :> plTerm)
     | I_NotProvable x                         -> goals x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y)  -> goals x; goals y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y)  -> goals x; goals y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> goals x; goals y; goals z in
   t (head :> plTerm); goals icode;
   if not !ok then Array.fill n ~pos:0 ~len:(Array.length n) 2;
@@ -16757,12 +16823,12 @@ let ret_analysis (sm:pl_module) (f_a:string * int) : ret_node option =
   let rec all_calls g = function
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> all_calls g x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> all_calls g x; all_calls g y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> all_calls g x; all_calls g y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> all_calls g x; all_calls g y; all_calls g z
     | I_Call(sm,c) -> g sm c in
   let rec last_calls acc = function
     | I_True | I_False | I_Cut | I_NotProvable _ -> acc
-    | I_And(_,y) | I_IfThen(_,y) -> last_calls acc y
+    | I_And(_,y) | I_Catch(_,y) | I_IfThen(_,y) -> last_calls acc y
     | I_Or(x,y) | I_IfThenElse(_,x,y) | I_SoftIfThenElse(_,x,y) -> last_calls (last_calls acc x) y
     | I_Call(sm,c) -> (sm,c) :: acc in
   let rec final = function I_And(_,y) -> final y | x -> x in
@@ -16890,7 +16956,7 @@ let () = find_return_form := fun r sm ((f,a) as f_a) js ->
                       let rec goals = function
                         | I_True | I_False | I_Cut -> ()
                         | I_NotProvable x -> goals x
-                        | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> goals x; goals y
+                        | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> goals x; goals y
                         | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> goals x; goals y; goals z
                         | I_Call(_,c) -> occ (c :> plTerm) in
                       goals icode;

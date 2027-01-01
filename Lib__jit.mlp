@@ -1329,7 +1329,7 @@ let rec count_var id acc t =
 let rec icode_vars acc = function
   | I_True | I_False | I_Cut -> acc
   | I_NotProvable x -> icode_vars acc x
-  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_vars (icode_vars acc x) y
+  | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> icode_vars (icode_vars acc x) y
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_vars (icode_vars (icode_vars acc x) y) z
   | I_Call(_,c) -> term_vars acc (c :> plTerm)
 
@@ -1400,7 +1400,7 @@ and value_ite ~(seen:int list) x y z : int list option =
 let rec icode_count id = function
   | I_True | I_False | I_Cut -> 0
   | I_NotProvable x -> icode_count id x
-  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_count id x + icode_count id y
+  | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> icode_count id x + icode_count id y
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> icode_count id x + icode_count id y + icode_count id z
   | I_Call(_,c) -> count_var id 0 (c :> plTerm)
 
@@ -1461,12 +1461,12 @@ let return_args (preds : pred list) : (string * int list) list =
   let rec all_calls acc = function
     | I_True | I_False | I_Cut -> acc
     | I_NotProvable x -> all_calls acc x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> all_calls (all_calls acc x) y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> all_calls (all_calls acc x) y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> all_calls (all_calls (all_calls acc x) y) z
     | I_Call(sm,c) -> (match target sm c with Some q -> q.p_fn :: acc | None -> acc) in
   let rec last_calls acc = function
     | I_True | I_False | I_Cut | I_NotProvable _ -> acc
-    | I_And(_,y) | I_IfThen(_,y) -> last_calls acc y
+    | I_And(_,y) | I_Catch(_,y) | I_IfThen(_,y) -> last_calls acc y
     | I_Or(x,y) | I_IfThenElse(_,x,y) | I_SoftIfThenElse(_,x,y) -> last_calls (last_calls acc x) y
     | I_Call(sm,c) -> (sm,c) :: acc in
   let last_goal icode = match icode with
@@ -1556,7 +1556,7 @@ let return_args (preds : pred list) : (string * int list) list =
             | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
                let seen = walk seen x in ignore (walk seen y); walk (icode_vars seen y) z
             | I_IfThen(x,y) -> walk (walk seen x) y
-            | I_Or(x,y) -> ignore (walk seen x); walk (icode_vars seen x) y
+            | I_Or(x,y) | I_Catch(x,y) -> ignore (walk seen x); walk (icode_vars seen x) y
             | I_Call(sm,c) as i ->
                (match target sm c with
                 | Some q ->
@@ -1690,6 +1690,9 @@ let plan_body g ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
        | I_Or(x,y) when !plFlag__jit_branch_outputs ->
           plan_seq ~seen:!seen ~tail:(tail && i = last) ~branch:x x;
           plan_seq ~seen:!seen ~tail:(tail && i = last) ~branch:y y
+       | I_Catch(x,y) when !plFlag__jit_branch_outputs ->
+          plan_seq ~seen:!seen ~tail:false ~branch:x x;
+          plan_seq ~seen:!seen ~tail:(tail && i = last) ~branch:y y
        | _ -> ());
       seen := icode_vars !seen goal) goals
   (* renamings X = T in the condition x of an if-then-else whose Then is
@@ -1746,7 +1749,7 @@ let branch_scopes ~(no_branch : Obj.t list) ~(cands : int list) (icode : i_code)
        walk stack x;
        if Stdlib.List.memq (Obj.repr i) no_branch then (walk stack y; walk stack z)
        else (walk (br y stack) y; walk (br z stack) z)
-    | I_Or(x,y) -> walk (br x stack) x; walk (br y stack) y in
+    | I_Or(x,y) | I_Catch(x,y) -> walk (br x stack) x; walk (br y stack) y in
   walk [] icode;
   let rec lcp a b = match a, b with
     | x :: a', y :: b' when x == y -> x :: lcp a' b'
@@ -2442,7 +2445,7 @@ let goal_order (icode:i_code) : (Obj.t * int) list =
   let rec walk = function
     | I_True | I_False | I_Cut -> ()
     | I_NotProvable x -> walk x
-    | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> walk x; walk y
+    | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> walk x; walk y
     | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) -> walk x; walk y; walk z
     | I_Call(_,c) -> acc := (Obj.repr c, !n) :: !acc; incr n in
   walk icode; !acc
@@ -2523,6 +2526,11 @@ let rec body g ~(var : int -> string) ~(cut:string) ~tail (i:i_code) (k:string) 
      with_k g k (fun k ->
          Printf.sprintf "(let alt = plPushAlt (fun alt -> %s) alt in %s)"
            (body g ~var ~cut ~tail y k) (body g ~var ~cut ~tail x k))
+  | I_Catch(x,y) ->
+     let kc = fresh g "kc" in
+     with_k g k (fun k ->
+         Printf.sprintf "(pl_catch (fun %s alt -> %s)\n      (fun alt -> %s) %s alt)" kc
+           (body g ~var ~cut ~tail:false x kc) (body g ~var ~cut ~tail y k) k)
   | I_NotProvable x ->
      let c2 = fresh g "cut" and a0 = fresh g "alt" in
      Printf.sprintf "(let %s = alt in let alt = plPushAlt %s %s in let %s = alt in %s)"
@@ -3001,7 +3009,7 @@ let rec term_has_mutable (t:plTerm) : bool =
 let rec icode_has_mutable = function
   | I_Call(_,c) -> term_has_mutable (c :> plTerm)
   | I_NotProvable x -> icode_has_mutable x
-  | I_And(x,y) | I_Or(x,y) | I_IfThen(x,y) -> icode_has_mutable x || icode_has_mutable y
+  | I_And(x,y) | I_Or(x,y) | I_Catch(x,y) | I_IfThen(x,y) -> icode_has_mutable x || icode_has_mutable y
   | I_IfThenElse(x,y,z) | I_SoftIfThenElse(x,y,z) ->
      icode_has_mutable x || icode_has_mutable y || icode_has_mutable z
   | I_True | I_False | I_Cut -> false
