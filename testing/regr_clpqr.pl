@@ -669,3 +669,41 @@ fit_(I, N, A, B, (A*I+B-Y)^2+E) :- Y is (I*I*7+3*I) mod 11, I1 is I+1, fit_(I1, 
 :- clpr:{X >= 2, Z = X*X}, clpr:minimize(Z), abs(X-2) < 1.0e-9, abs(Z-4) < 1.0e-9.
 :- clpr:{X+Y = 1, X >= 0.75, Z = X^2+Y^2}, clpr:inf(Z, I), abs(I-0.625) < 1.0e-9.
 :- clpr:{Z = X^2+3*X*Y+Y^2}, \+ clpr:minimize(Z).
+
+% (2027-01-01) what follows from the others is found together, not one by one
+goals_(Xs, N) :- copy_term(Xs, _, G), goals_(G, 0, N).
+goals_((A,B), N0, N) :- !, goals_(A, N0, N1), goals_(B, N1, N).
+goals_(_:{C}, N0, N) :- !, goals_(C, N0, N).
+goals_(true, N, N) :- !.
+goals_(_, N0, N) :- N is N0+1.
+up_([_]).
+up_([X,Y|Xs]) :- clpq:{X+1 =< Y}, up_([Y|Xs]).
+:- length(Xs, 300), up_(Xs), Xs = [A|_], last(Xs, B), goals_(Xs, 299), clpq:project_attributes([A,B], Xs),
+   copy_term(A-B, C-D, G), G == (clpq:{C =< D-299}).
+% the same one twice, a multiple, a sum; > and >=
+:- {B > 0, B =< 1, B < 1}, copy_term(B, C, G), G == (clpq:{C > 0, C < 1}).
+:- {X >= 0, Y >= 0, 2*X >= 0, X+Y >= 0, X+2*Y >= -1}, goals_([X,Y], 2).
+:- {X >= 0, Y > 0, X+Y > 0}, goals_([X,Y], 2).
+:- {X >= 0, Y >= 0, X+Y > 0}, goals_([X,Y], 3).
+% all through one point
+:- {X >= 0, Y >= 0, Z >= 0, X+Y >= 0, X+Y+Z >= 0, X+Y-Z >= 0, 2*X+2*Y-Z >= 0}, goals_([X,Y,Z], 4).
+% a cube with 0 and 1, and what holds in all of it
+cube_([], 0).
+cube_([X|Xs], X+S) :- clpq:{X >= 0, X =< 1}, cube_(Xs, S).
+:- length(Xs, 20), cube_(Xs, S), {S =< 20, S >= 0, S > -1, 2*S =< 41}, goals_(Xs, 40).
+:- length(Xs, 20), cube_(Xs, S), {S =< 19, S >= 1, 2*S =< 41}, goals_(Xs, 42).
+
+% with floats: no solution any more when X4, X5, X6 are to go (this ended MI)
+:- clpr:{5*X0-1*X1-1*X2+3*X3-4*X4+3*X5+1*X6+12 >= 0,
+         -1*X0+2*X1-2*X2-4*X3-2*X4+1*X5-4*X6-5 > 0,
+         -4*X0+5*X1-1*X2-4*X3+5*X4-2*X5-1*X6-16 >= 0,
+         1*X0+5*X1-2*X2+3*X3-1*X4+3*X5+2*X6-10 >= 0,
+         -4*X0-1*X1+2*X2-1*X3-2*X4+3*X5+1*X6-13 >= 0,
+         2*X3+2*X2 =\= 1,
+         2*X0-4*X1+2*X2+4*X3-12*X4+12*X5+4*X6-1 >= 0,
+         2*X0+1*X1-2*X2+1*X3+1*X4+1*X5+1*X6+4 >= 0,
+         1*X0-2*X1+1*X2+2*X3-6*X4+6*X5+2*X6-1 >= 0,
+         -4*X0-2*X1+5*X2+2*X3+5*X4+1*X5+5*X6-8 >= 0,
+         3*X0+2*X1-4*X2+5*X3+5*X4-4*X5-1*X6+11 >= 0,
+         3*X0-4*X1-2*X2+3*X3-2*X4+1*X5-1*X6+16 > 0},
+   clpr:project_attributes([X0,X1,X2,X3], [X0,X1,X2,X3,X4,X5,X6]), copy_term([X0,X1,X2,X3], _, G), G = (clpr:{_}).

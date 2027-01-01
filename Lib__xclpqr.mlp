@@ -1132,25 +1132,105 @@ module Lib__xclpqr : sig
       L.fold_left (fun st (rel,l) -> fst (post st rel l)) st cs;;
 
     (* without the slacks that are >= 0 (> 0) because the others are; implicit ones stay *)
-    let without_implied st =
-      let check st (s,({ strict; implicit; _ } as slack)) =
-        if implicit then st else
-        let () = break_point () in
-        (* instead of s, its opposite -- is there a solution? *)
-        let opposite = { st with slacks = IntMap.add s { slack with strict = not strict } st.slacks } in
-        let minus = K.neg K.one in
-        let without st = { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } in
-        match (match IntMap.find_opt s st.rows with
-               | Some r -> raise_ { opposite with rows = IntMap.add s (scale minus r) st.rows } s
-               | None   -> let opposite = substitute opposite s (scale minus (var s)) in
-                           match limit opposite ~except:(-1) s with
-                           | Some(i,t) when is0 t -> raise_ (pivot opposite i s) s
-                           | _                    -> `Positive opposite) with
-        | `Positive _  -> st
-        | `Negative st -> without st
-        | `Zero st'    -> match if strict then ignore (equations_in_inequalities (vanish_row st' s)) else raise No_solution with
-                          | ()                    -> st
-                          | exception No_solution -> without st' in
+    let without_implied ?(keep = false) st =
+      (* the variables of the user are in the way, unless they are to keep their rows *)
+      let st = if keep then st else { st with rows = IntMap.filter (fun id _ -> is_slack st id) st.rows } in
+      let without st s = { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } in
+      (* The slacks known not to follow from the others.  st, as it is, says that of most
+         slacks j without a row: let j be a little < 0, and all the others without a row
+         0.  Then the slacks that have a row stay > 0, and those that are 0 here do not
+         fall unless they grow with j.  (And as all can be > 0, they are, a small step
+         from there.)
+         The same can be said of the slack that is the first to be 0 when j grows, if it
+         is the only one: let j grow a little more. *)
+      let needed = Stdlib.Hashtbl.create 16 in
+      let idle = ref 0 in                                  (* how often in a row did we look in vain? *)
+      (* The result: which slack is the first when j grows, and where; the lowest one of
+         several. *)
+      let note st =
+        let known = Stdlib.Hashtbl.length needed in
+        let grow = Stdlib.Hashtbl.create 16 and first = Stdlib.Hashtbl.create 16 in
+        IntMap.iter (fun i r ->
+            if is_slack st i then
+              let zero = is0 r.c in
+              Array.iteri ~f:(fun n j ->
+                  let a = r.ks.(n) in
+                  if K.sign a > 0 then (if zero then Stdlib.Hashtbl.replace grow j ())
+                  else
+                    let t = K.zero_at r.c a in
+                    match Stdlib.Hashtbl.find_opt first j with
+                    | None           -> Stdlib.Hashtbl.replace first j (i,t,true)
+                    | Some (i',t',_) ->
+                       let c = K.cmp t t' in
+                       if c < 0 then Stdlib.Hashtbl.replace first j (i,t,true)
+                       else if c = 0 then Stdlib.Hashtbl.replace first j (i',t',false)) r.ids) st.rows;
+        IntMap.iter (fun j _ -> if not (IntMap.mem j st.rows || Stdlib.Hashtbl.mem grow j)
+                                then Stdlib.Hashtbl.replace needed j ()) st.slacks;
+        Stdlib.Hashtbl.iter (fun _ (i,_,alone) -> if alone then Stdlib.Hashtbl.replace needed i ()) first;
+        if Stdlib.Hashtbl.length needed > known then idle := 0 else incr idle;
+        first in
+      (* s, which has a row, falls as far as the others let it, or until it is known to
+         be needed: that is where it could be < 0 *)
+      let rec lower ?(stalled = false) st s =
+        break_point ();
+        let first = if !idle < 3 then Some (note st) else None in
+        let r = row st s in
+        if Stdlib.Hashtbl.mem needed s then `Needed st
+        else
+          let step stop = match stop with
+            | `Needed          -> Stdlib.Hashtbl.replace needed s (); `Needed st
+            | `No              -> if K.sign r.c > 0 then `Implied st else `Zero st
+            | `Pivot (i,j,t)   -> lower ~stalled:(is0 t) (pivot st i j) s in
+          match first with
+          | Some first ->
+             (* the step that makes s fall most; if there is none, Bland's *)
+             let best = fold (fun j k best ->
+                            if K.sign k >= 0 then best
+                            else match (match Stdlib.Hashtbl.find_opt first j with
+                                        | Some (i,t,_) when i <> s -> Some (i,t)
+                                        | _                        -> limit st ~except:s j) with
+                                 | None       -> best                    (* (not possible: s would be needed) *)
+                                 | Some (i,t) -> let d = K.mul k t in
+                                                 match best with
+                                                 | Some (_,_,_,d') when K.cmp d d' >= 0 -> best
+                                                 | _                                    -> Some (i,j,t,d)) r None in
+             step (match best with None -> `No | Some (i,j,t,_) -> `Pivot (i,j,t))
+          | None ->
+             (* the variable that makes s fall fastest; Bland's after a step of length 0 *)
+             let best = fold (fun j k best ->
+                            if K.sign k >= 0 then best
+                            else match best with
+                                 | Some (_,k') when stalled || K.cmp k k' >= 0 -> best
+                                 | _                                           -> Some (j,k)) r None in
+             step (match best with
+                   | None       -> `No
+                   | Some (j,k) -> match limit st ~except:s j with
+                                   | Some (i,t) when K.cmp t (K.zero_at r.c k) <= 0 -> `Pivot (i,j,t)
+                                   | _                                              -> `Needed) in
+      let check st (s,{ strict; implicit; _ }) =
+        if implicit || Stdlib.Hashtbl.mem needed s then st
+        else
+          let with_row = if IntMap.mem s st.rows then Some st
+                         else IntMap.choose_opt (IntMap.filter (fun i r -> is0 r.c && is_slack st i && pos r s >= 0) st.rows)
+                              |> Option.map (fun (i,_) -> pivot st i s) in
+          match with_row with
+          | None    -> st                                   (* (s has come to be needed when another one was left out) *)
+          | Some st0 ->
+             idle := min !idle 2;
+             let result = lower st0 s in
+             (* with floats the errors of all these steps are not to add up *)
+             let after st = if K.exact then st else st0 in
+             match result with
+             | `Needed st  -> after st
+             | `Implied st -> without (after st) s
+             | `Zero st    ->
+                (* s >= 0 follows from the others.  s > 0 does if s = 0 is not possible. *)
+                if not strict then without (after st) s
+                else let st' = { st with slacks = IntMap.add s { (IntMap.find s st.slacks) with strict = false } st.slacks } in
+                     match equations_in_inequalities (vanish_row st' s) with
+                     | _                     -> after st
+                     | exception No_solution -> without (after st) s in
+      ignore (note st);
       L.fold_left check st (IntMap.bindings st.slacks);;
 
     (* The system st in its variables of the user: the equations, solved (all others
@@ -1169,39 +1249,50 @@ module Lib__xclpqr : sig
                          slacks = IntMap.filter_map (fun _ s -> let def = reduce s.def in
                                                                 if is_const def then None else Some { s with def })
                                     st.slacks } in
-      let st = without_implied st in
+      let keep = diseqs <> [] in
+      let st = without_implied ~keep st in
       let inequalities ~implicit st =
         L.filter_map (fun (_,s) -> if s.implicit = implicit then Some ((if s.strict then Gt else Ge), s.def) else None)
           (IntMap.bindings st.slacks) in
-      (* Fourier-Motzkin *)
-      let rec eliminate budget st diseqs =
+      (* Fourier-Motzkin.  A step that makes the system no larger is for free, and there
+         may be many of them before we look for what follows from the others again
+         (reduced: nothing does).  known: the last reduced system.  With floats the next
+         one may seem to have no solution; then that is as far as we get. *)
+      let implicit = inequalities ~implicit:true st in
+      let rec eliminate budget ~reduced (st,_ as known) ineqs diseqs =
         break_point ();
-        let implicit = inequalities ~implicit:true st in
-        let ineqs = inequalities ~implicit:false st in
-        let all_hidden = L.fold_left (fun ids l -> fold (fun id _ ids -> if hidden id then IntSet.add id ids else ids) l ids)
-                           IntSet.empty (L.rev_append diseqs (L.map snd ineqs)) in
-        let signs id = L.fold_left (fun (p,n) (_,l) -> match K.sign (coeff l id) with
-                                                       | 0 -> (p,n) | 1 -> (p + 1,n) | _ -> (p,n + 1)) (0,0) ineqs in
-        let best = IntSet.fold (fun id best ->
-            let (p,n) = signs id in
-            if L.exists (fun d -> pos d id >= 0) diseqs && p * n > 0 || p * n > budget then best
+        let counts = Stdlib.Hashtbl.create 16 in                          (* above, below *)
+        let count (p,n) l = Array.iteri ~f:(fun i id ->
+                                if hidden id then
+                                  let (p0,n0) = match Stdlib.Hashtbl.find_opt counts id with Some pn -> pn | None -> (0,0) in
+                                  Stdlib.Hashtbl.replace counts id
+                                    (if K.sign l.ks.(i) > 0 then (p0 + p,n0 + n) else (p0 + n,n0 + p))) l.ids in
+        L.iter (count (0,0)) diseqs;
+        L.iter (fun (_,l) -> count (1,0) l) ineqs;
+        let best = Stdlib.Hashtbl.fold (fun id (p,n) best ->
+            let g = p * n - p - n in
+            if p * n > budget && g > 0 || p * n > 0 && L.exists (fun d -> pos d id >= 0) diseqs then best
             else match best with
-                 | Some(_,g,_) when g <= p * n - p - n -> best
-                 | _                                   -> Some(id, p * n - p - n, p * n)) all_hidden None in
+                 | Some(id',g',_) when (g',id') <= (g,id) -> best
+                 | _                                      -> Some(id, g, p * n)) counts None in
         match best with
-        | None             -> (st, diseqs)
-        | Some(id,_,pairs) ->
+        | None when reduced -> known
+        | Some(id,g,pairs) when reduced || g <= 0 ->
            (* a disequation holds for all but one value of id *)
            let diseqs = L.filter (fun d -> pos d id < 0) diseqs in
            let with_id, others = L.partition (fun (_,l) -> pos l id >= 0) ineqs in
            let above, below = L.partition (fun (_,l) -> K.sign (coeff l id) > 0) with_id in
            let both = L.concat_map (fun (r,a) ->
                         let a = scale (K.inv (coeff a id)) a in
-                        L.map (fun (r',b) ->
-                            ((if r = Gt || r' = Gt then Gt else Ge),
-                             nice (add_scaled a (K.neg (K.inv (coeff b id))) b))) below) above in
-           eliminate (budget - pairs) (without_implied (posted ~implicit st.next (others @ both))) diseqs in
-      let (st,diseqs) = eliminate 100 st diseqs in
+                        L.filter_map (fun (r',b) ->
+                            let l = nice (add_scaled a (K.neg (K.inv (coeff b id))) b) in
+                            if is_const l then None else Some ((if r = Gt || r' = Gt then Gt else Ge), l)) below) above in
+           eliminate (if g <= 0 then budget else budget - pairs) ~reduced:false known (others @ both) diseqs
+        | _ ->
+           match without_implied ~keep (posted ~implicit st.next ineqs) with
+           | st                    -> eliminate budget ~reduced:true (st,diseqs) (inequalities ~implicit:false st) diseqs
+           | exception No_solution -> known in
+      let (st,diseqs) = eliminate 100 ~reduced:true (st,diseqs) (inequalities ~implicit:false st) diseqs in
       let solvable d = match equation st d with
         | _                     -> true
         | exception No_solution -> false in
@@ -1276,10 +1367,12 @@ module Lib__xclpqr : sig
             let cs = L.map (fun (id,l) -> (Eq, add_scaled l (K.neg K.one) (var id))) (IntMap.bindings rows) @ others in
             let used id = IntSet.mem id in_nodes || L.exists (fun (_,l) -> pos l id >= 0) cs in
             let keep, gone = L.partition (fun (id,_) -> used id) all in
-            let st = { (posted st.next cs) with nodes = L.map (fun n -> { n with told = false }) st.nodes; aux = st.aux } in
-            let (st,_) = propagate st false in
-            set alt.eng m (State st) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
-            L.iter (fun (_,v) -> del_attribute ctx alt v) gone
+            if gone <> [] then
+              match propagate { (posted st.next cs) with nodes = L.map (fun n -> { n with told = false }) st.nodes; aux = st.aux } false with
+              | exception No_solution -> ()                            (* (floats) *)
+              | (st,_)                ->
+                 set alt.eng m (State st) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
+                 L.iter (fun (_,v) -> del_attribute ctx alt v) gone
           end) components;;
 
     (*  branch and bound  _________________________________________  *)
