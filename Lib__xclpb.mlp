@@ -86,7 +86,7 @@ module Lib__xclpb : sig
 
   let new_node eng (v:plTerm) (low:plTerm) (high:plTerm) : plTerm =
     `Mut { m_id = new_id eng; m_time = eng.e_only_trail_lt;
-           m_dat = `CompoundN("node",[|v;low;high;plFreshVar eng|]) };;
+           m_dat = `CompoundN("node",[|v;low;high;plFreshVar eng|]); m_ext = No_mutable_ext };;
 
   (*  vectors of integers  _________________________________________  *)
   (* in bytes: the garbage collector would read an int array word for word *)

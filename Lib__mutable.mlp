@@ -12,7 +12,8 @@ module Lib__mutable : sig
   let fn__create_mutable_2_io ~me s (* [v] *) ctx alt =  (* mode(+,-) *)
     `Mut { m_id       = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
            m_dat      = pl_deref s;
-           m_time     = alt.eng.e_only_trail_lt; };;
+           m_time     = alt.eng.e_only_trail_lt;
+           m_ext      = No_mutable_ext; };;
 
   SemidetPred_2(create_mutable,s,v)
     let v = pl_get_var ~me v in

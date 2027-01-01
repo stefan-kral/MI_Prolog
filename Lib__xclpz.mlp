@@ -2315,7 +2315,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
   (* a new mutable *)
   let pit_new_mut alt (v : plTerm) : plTerm plMutable =
     { m_id = (let i = alt.eng.e_next_var_id in alt.eng.e_next_var_id <- i + 1; i);
-      m_dat = v; m_time = alt.eng.e_only_trail_lt }
+      m_dat = v; m_time = alt.eng.e_only_trail_lt; m_ext = No_mutable_ext }
 
   (* ---- fd_var/1, fd_get/3, fd_getXDom/2, fd_getD/2 ----------------------
      Reading a variable's clpz state; natively always (also with fd_native

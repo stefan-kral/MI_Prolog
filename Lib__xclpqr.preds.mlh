@@ -1,0 +1,10 @@
+(* library(xclpqr): its predicates, the one place they are declared.
+   Expanded into Lib__xclpqr's signature and its registration. *)
+SEMIDET(clpq_constraint,3)
+SEMIDET(clpq_bound,3)
+SEMIDET(clpq_residue,3)
+DET(clpq_project,2)
+SEMIDET(clpr_constraint,3)
+SEMIDET(clpr_bound,3)
+SEMIDET(clpr_residue,3)
+DET(clpr_project,2)

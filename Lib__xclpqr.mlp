@@ -1,0 +1,799 @@
+(* Linear constraints over the rational numbers (library(clpq)) and over floats
+   (library(clpr)).
+
+   A system of equations and inequalities that hang together is one
+   component: a mutable.  Each of its variables has an attribute
+   clpq:clpq(S-I), S being the mutable, and I the variable's number in it.
+
+   m_dat is the list of the variables, as I-V, and m_ext the rest: a value of
+   type state, which knows the numbers of the variables only, and is never
+   changed but replaced.  So the trail needs the old one only, and a copy of
+   the mutable (copy_term/2, findall/3, ...) has new variables and the same
+   state.  If a component is joined to another one, its m_dat is S-D: its
+   variables are in S now, with D added to their numbers.
+
+   An inequality L >= 0 (L > 0) becomes an equation s = L with a new variable
+   s >= 0, a slack.  The equations are kept solved, as the rows of a tableau:
+   each row gives a basic variable as a linear form of the others.
+
+   1. Variables of the user may have any value.  The row of a slack contains
+      only slacks: if there was a variable of the user without a row in it, that
+      one would get a row, by means of this slack.
+   2. With 0 for the slacks without a row, those with a row are >= 0.  So
+      there is a solution.
+   3. Each slack is > 0 in some solution (and so, taking the middle of these,
+      all of them in one).  A slack for which this is not true is 0, always:
+      there is an equation in the inequalities.  It is used as such, and the
+      slack vanishes.
+
+   By 3., strict inequalities need no extra care: if a slack of that kind
+   would have to vanish there is no solution.  And a new inequality s >= 0
+   can bring new equations only if the maximum of s is 0: then s, and the
+   slacks in its row at the maximum, are 0.  The simplex method (with Bland's
+   rule: it ends) is needed for s only, and only until s is > 0.
+
+   L =\= 0 holds somewhere in a convex set unless L is 0 all over it, which
+   is seen from its normal form, as all equations are known. *)
+module Lib__xclpqr : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__xclpqr.preds.mlh"
+
+  DEFINE_MODULE_NAMEx(xclpqr);;
+
+  module type FIELD = sig
+    type t
+    val name   : string                                     (* the module: clpq, clpr *)
+    val zero   : t
+    val one    : t
+    val add    : t -> t -> t
+    val mul    : t -> t -> t
+    val neg    : t -> t
+    val inv    : t -> t
+    val sign   : t -> int
+    val of_num : me:plTerm -> is_number -> t
+    val to_num : t -> is_number
+    val equal  : t -> t -> bool
+    val hash   : t -> int
+    (* a factor > 0 that makes coefficients look nice *)
+    val nice   : t array -> t
+  end
+
+  module IntMap = Stdlib.Map.Make(Stdlib.Int)
+  module IntSet = Stdlib.Set.Make(Stdlib.Int)
+  module L = Stdlib.List
+
+  module Solver (K : FIELD) = struct
+    let sub a b = K.add a (K.neg b);;
+    let is0 a = K.sign a = 0;;
+
+    (*  linear forms  ______________________________________________  *)
+    (* c + ks.(0)*ids.(0) + ..., no k being 0, ids ascending *)
+    type lin = { c : K.t; ids : int array; ks : K.t array };;
+
+    let const c = { c; ids = [||]; ks = [||] };;
+    let var id  = { c = K.zero; ids = [|id|]; ks = [|K.one|] };;
+    let is_const l = Array.length l.ids = 0;;
+
+    (* a + k*b, without the variable skip of a *)
+    let add_scaled ?(skip = -1) a k b =
+      let n = Array.length a.ids and m = Array.length b.ids in
+      let ids = Array.make (n + m) 0 and ks = Array.make (n + m) K.zero in
+      let p = ref 0 in
+      let put id k = if not (is0 k) then begin ids.(!p) <- id; ks.(!p) <- k; incr p end in
+      let rec go i j =
+        if i < n && a.ids.(i) = skip then go (i + 1) j
+        else if i < n && (j >= m || a.ids.(i) < b.ids.(j)) then begin put a.ids.(i) a.ks.(i); go (i + 1) j end
+        else if j < m && (i >= n || b.ids.(j) < a.ids.(i)) then begin put b.ids.(j) (K.mul k b.ks.(j)); go i (j + 1) end
+        else if i < n then begin put a.ids.(i) (K.add a.ks.(i) (K.mul k b.ks.(j))); go (i + 1) (j + 1) end in
+      go 0 0;
+      let c = K.add a.c (K.mul k b.c) in
+      { c  = if is0 c then K.zero else c;
+        ids = Array.sub ids ~pos:0 ~len:!p; ks = Array.sub ks ~pos:0 ~len:!p };;
+
+    let scale k a = if is0 k then const K.zero
+                    else { a with c = K.mul k a.c; ks = Array.map ~f:(K.mul k) a.ks };;
+
+    let same a b =
+      let n = Array.length a.ids in
+      let rec go i = i = n || a.ids.(i) = b.ids.(i) && K.equal a.ks.(i) b.ks.(i) && go (i + 1) in
+      n = Array.length b.ids && K.equal a.c b.c && go 0;;
+
+    (* the position of id in l, or -1 *)
+    let pos l id =
+      let rec go a b = if a >= b then -1
+                       else let m = (a + b) / 2 in
+                            let x = l.ids.(m) in
+                            if x = id then m else if x < id then go (m + 1) b else go a m in
+      go 0 (Array.length l.ids);;
+    let coeff l id = let i = pos l id in if i < 0 then K.zero else l.ks.(i);;
+
+    let fold f l acc = let r = ref acc in Array.iteri ~f:(fun i id -> r := f id l.ks.(i) !r) l.ids; !r;;
+
+    (* l with a linear form for each of its variables *)
+    let map_vars f l = fold (fun id k acc -> match f id with
+                                             | None   -> add_scaled acc k (var id)
+                                             | Some r -> add_scaled acc k r) l (const l.c);;
+
+    (*  the state  _________________________________________________  *)
+    type slack = { strict : bool; def : lin };;           (* def: in variables of the user *)
+
+    type state = {
+        next   : int;                                     (* the number of the next variable *)
+        rows   : lin IntMap.t;                            (* basic variables *)
+        slacks : slack IntMap.t;
+        diseqs : lin list };;                             (* =\= 0, in variables of the user *)
+    let empty = { next = 0; rows = IntMap.empty; slacks = IntMap.empty; diseqs = [] };;
+    let new_id st = (st.next, { st with next = st.next + 1 });;
+
+    exception No_solution;;
+
+    let is_slack st id = IntMap.mem id st.slacks;;
+    let row st id = IntMap.find id st.rows;;
+
+    (* in the variables without a row *)
+    let normal st l =
+      if Array.exists ~f:(fun id -> IntMap.mem id st.rows) l.ids
+      then map_vars (fun id -> IntMap.find_opt id st.rows) l
+      else l;;
+
+    (* id, without a row, is l everywhere *)
+    let substitute st id l =
+      break_point ();
+      { st with rows = IntMap.map (fun r -> let i = pos r id in
+                                            if i < 0 then r else add_scaled ~skip:id r r.ks.(i) l) st.rows };;
+
+    (* i has a row with j in it: now j gets one, and i has none *)
+    let pivot st i j =
+      let r = row st i in
+      let a = coeff r j in
+      let l = scale (K.neg (K.inv a)) (add_scaled ~skip:j r (K.neg K.one) (var i)) in
+      let st = substitute { st with rows = IntMap.remove i st.rows } j l in
+      { st with rows = IntMap.add j l st.rows };;
+
+    (* j, a slack without a row, grows from 0: which slack but except is 0 first,
+       and for which j? *)
+    let limit st ~except j =
+      IntMap.fold (fun i r best ->
+          if i = except || not (is_slack st i) then best
+          else let a = coeff r j in
+               if K.sign a >= 0 then best
+               else let t = K.mul r.c (K.neg (K.inv a)) in
+                    match best with
+                    | Some(_,t') when K.sign (sub t t') >= 0 -> best     (* i ascends: Bland *)
+                    | _                                      -> Some(i,t)) st.rows None;;
+
+    (* the first slack in the row of s that makes s grow *)
+    let entering r =
+      let n = Array.length r.ids in
+      let rec go i = if i = n then -1 else if K.sign r.ks.(i) > 0 then r.ids.(i) else go (i + 1) in
+      go 0;;
+
+    (* s has a row, of slacks only.  `Positive st: s > 0 somewhere; st is feasible
+       with s, too.  `Zero st: its maximum is 0, and all in its row are 0 then.
+       `Negative st: it is < 0. *)
+    let rec raise_ st s =
+      break_point ();
+      let r = row st s in
+      if K.sign r.c > 0 then `Positive st
+      else match entering r with
+           | -1 -> if is0 r.c then `Zero st else `Negative st
+           | j  -> let needed = K.mul r.c (K.neg (K.inv (coeff r j))) in      (* for s = 0 *)
+                   match limit st ~except:s j with
+                   | Some(i,t) when K.sign (sub t needed) <= 0 -> raise_ (pivot st i j) s
+                   | _                                         -> `Positive (pivot st s j);;
+
+    (* slacks that are always 0: none with a row *)
+    let vanish st ids =
+      if L.exists (fun id -> (IntMap.find id st.slacks).strict) ids then raise No_solution;
+      let set = IntSet.of_list ids in
+      let st = { st with slacks = L.fold_left (fun m id -> IntMap.remove id m) st.slacks ids } in
+      { st with rows = IntMap.map (fun r ->
+                           if Array.exists ~f:(fun id -> IntSet.mem id set) r.ids
+                           then map_vars (fun id -> if IntSet.mem id set then Some (const K.zero) else None) r
+                           else r) st.rows };;
+
+    let vanish_row st s =                                              (* after `Zero *)
+      let ids = Array.to_list (row st s).ids in
+      let st = { st with rows = IntMap.remove s st.rows } in
+      vanish st (s :: ids);;
+
+    (* the third condition again, after an equation between slacks *)
+    let equations_in_inequalities st =
+      (* a slack with a constant row is of no interest any more, unless 0 *)
+      let st = IntMap.fold (fun id r st ->
+                   if is_const r && K.sign r.c > 0 && is_slack st id
+                   then { st with rows = IntMap.remove id st.rows; slacks = IntMap.remove id st.slacks }
+                   else st) st.rows st in
+      let degenerate st = IntMap.exists (fun id r -> is0 r.c && is_slack st id) st.rows in
+      if not (degenerate st) then st
+      else begin
+        let positive = Stdlib.Hashtbl.create 16 in
+        let note st = IntMap.iter (fun id r -> if K.sign r.c > 0 && is_slack st id
+                                               then Stdlib.Hashtbl.replace positive id ()) st.rows in
+        note st;
+        let check st s =
+          if Stdlib.Hashtbl.mem positive s || not (is_slack st s) then st
+          else
+            let raise_row st = match raise_ st s with
+              | `Positive st -> note st; Stdlib.Hashtbl.replace positive s (); st
+              | `Zero st     -> vanish_row st s
+              | `Negative _  -> raise No_solution in
+            if IntMap.mem s st.rows then raise_row st
+            else match limit st ~except:(-1) s with
+                 | Some(i,t) when is0 t -> raise_row (pivot st i s)
+                 | _                    -> Stdlib.Hashtbl.replace positive s (); st in
+        L.fold_left check st (L.map fst (IntMap.bindings st.slacks))
+      end;;
+
+    (* a variable of the user in the row r: the last one *)
+    let free_in st r =
+      let rec go i = if i < 0 then -1 else if is_slack st r.ids.(i) then go (i - 1) else r.ids.(i) in
+      go (Array.length r.ids - 1);;
+
+    (* r = 0 solved for its variable id *)
+    let solved r id = scale (K.neg (K.inv (coeff r id))) (add_scaled ~skip:id r K.zero (const K.zero));;
+
+    (* the disequations, after new equations *)
+    let check_diseqs st =
+      { st with diseqs = L.filter (fun d -> let r = normal st d in
+                                            if is_const r then (if is0 r.c then raise No_solution; false)
+                                            else true) st.diseqs };;
+
+    (*  constraints  _______________________________________________  *)
+    (* l = 0.  The flag of the result: are there new equations? *)
+    let equation st l =
+      let r = normal st l in
+      if is_const r then (if is0 r.c then (st,false) else raise No_solution)
+      else begin
+        let st = match free_in st r with
+          | -1 ->
+             let (s,st) = new_id st in
+             let r = if K.sign r.c > 0 then scale (K.neg K.one) r else r in
+             (* s = r < 0, or 0, until it is 0 and has no row *)
+             let rec go st =
+               break_point ();
+               let r = row st s in
+               if is0 r.c then (if is_const r then { st with rows = IntMap.remove s st.rows } else pivot st s r.ids.(0))
+               else match entering r with
+                    | -1 -> raise No_solution
+                    | j  -> let needed = K.mul r.c (K.neg (K.inv (coeff r j))) in
+                            match limit st ~except:s j with
+                            | Some(i,t) when K.sign (sub t needed) < 0 -> go (pivot st i j)
+                            | _                                        -> pivot st s j in
+             let st = go { st with rows = IntMap.add s r st.rows } in
+             equations_in_inequalities (substitute st s (const K.zero))
+          | id -> let l = solved r id in
+                  let st = substitute st id l in
+                  { st with rows = IntMap.add id l st.rows } in
+        (check_diseqs st, true)
+      end;;
+
+    (* l >= 0, or l > 0 *)
+    let inequality st ~strict l =
+      let r = normal st l in
+      let implied () =
+        Array.for_all ~f:(fun k -> K.sign k > 0) r.ks
+        && Array.for_all ~f:(is_slack st) r.ids
+        && (K.sign r.c > 0
+            || is0 r.c && (not strict
+                           || Array.exists ~f:(fun id -> (IntMap.find id st.slacks).strict) r.ids)) in
+      if is_const r then (if K.sign r.c > 0 || is0 r.c && not strict then (st,false) else raise No_solution)
+      else if implied () then (st,false)
+      else begin
+        let (s,st) = new_id st in
+        match free_in st r with
+        | -1 ->
+           let st = { st with slacks = IntMap.add s { strict; def = l } st.slacks; rows = IntMap.add s r st.rows } in
+           (match raise_ st s with
+            | `Positive st -> (st,false)
+            | `Zero st     -> (check_diseqs (equations_in_inequalities (vanish_row st s)), true)
+            | `Negative _  -> raise No_solution)
+        | id ->
+           let l' = solved (add_scaled r (K.neg K.one) (var s)) id in
+           let st = substitute { st with slacks = IntMap.add s { strict; def = l } st.slacks } id l' in
+           ({ st with rows = IntMap.add id l' st.rows }, false)
+      end;;
+
+    let disequation st l =
+      let r = normal st l in
+      if is_const r then (if is0 r.c then raise No_solution else (st,false))
+      else ({ st with diseqs = l :: st.diseqs }, false);;
+
+    type relation = Eq | Ge | Gt | Ne;;                                   (* to 0 *)
+
+    let post st rel l = match rel with
+      | Eq -> equation st l
+      | Ge -> inequality st ~strict:false l
+      | Gt -> inequality st ~strict:true  l
+      | Ne -> disequation st l;;
+
+    (* the variable id of the user is not needed any more: it is l, in variables
+       of the user that are still needed, and has a row itself *)
+    let forget st (gone : lin IntMap.t) =
+      let replace d = if Array.exists ~f:(fun id -> IntMap.mem id gone) d.ids
+                      then map_vars (fun id -> IntMap.find_opt id gone) d else d in
+      { st with rows   = IntMap.fold (fun id _ m -> IntMap.remove id m) gone st.rows;
+                slacks = IntMap.map (fun s -> let def = replace s.def in
+                                              if def == s.def then s else { s with def }) st.slacks;
+                diseqs = L.map replace st.diseqs };;
+
+    (*  components  ________________________________________________  *)
+    type mutable_ext += State of state;;
+
+    let attribute = memo (fun () -> match Stdlib.Hashtbl.find_opt all_attribute_indices (K.name,K.name,1) with
+                                    | Some i -> i | None -> -1);;
+
+    let wrong () = failwith (K.name ^ ": attribute");;
+
+    (* the component of variable i of m, and its number there *)
+    let rec root (m : plTerm plMutable) i = match m.m_dat with
+      | `Pair(m,d) -> (match pl_deref m, pl_deref d with
+                       | `Mut m, `Int d -> root m (i + Z.to_int d)
+                       | _              -> wrong ())
+      | _          -> (m,i);;
+    let resolve (x:plTerm) = match pl_deref x with                        (* an attribute *)
+      | `Pair(m,i) -> (match pl_deref m, pl_deref i with
+                       | `Mut m, `Int i -> root m (Z.to_int i)
+                       | _              -> wrong ())
+      | _          -> wrong ();;
+    let state (m : plTerm plMutable) = match m.m_ext with State st -> st | _ -> wrong ();;
+
+    let set eng (m : plTerm plMutable) st (users:plTerm) =
+      let lt = eng.e_only_trail_lt in
+      if m.m_time <> lt && m.m_id < lt then begin
+        let time = m.m_time and dat = m.m_dat and ext = m.m_ext in
+        entrail eng (fun () -> m.m_time <- time; m.m_dat <- dat; m.m_ext <- ext);
+        m.m_time <- lt
+      end;
+      m.m_dat <- users;
+      m.m_ext <- st;;
+
+    let new_component eng : plTerm plMutable =
+      { m_id = (let i = eng.e_next_var_id in eng.e_next_var_id <- i + 1; i); m_time = eng.e_only_trail_lt;
+        m_dat = plNIL; m_ext = State empty };;
+
+    (* the variables of the user: (number, variable) *)
+    let users (m : plTerm plMutable) : (int * plTerm) list =
+      let one x acc = match pl_deref x with
+        | `Pair(i,v) -> (match pl_deref i with `Int i -> (Z.to_int i, pl_deref v) :: acc | _ -> wrong ())
+        | _          -> wrong () in
+      let rec go acc l = match pl_deref l with
+        | `Nil ()     -> acc
+        | `Cons(x,l)  -> go (one x acc) l
+        | `List(x,xs) -> L.fold_left (fun acc x -> one x acc) (one x acc) xs
+        | _           -> wrong () in
+      L.rev (go [] m.m_dat);;
+    let add_user i v (l:plTerm) : plTerm = `Cons(`Pair(plIntTerm i,v),l);;
+
+    (* m2 and its variables now belong to m1 *)
+    let join eng m1 m2 =
+      let a = state m1 and b = state m2 in
+      let d = a.next in
+      let lin l = { l with ids = Array.map ~f:(fun i -> i + d) l.ids } in
+      let add f = IntMap.fold (fun i x m -> IntMap.add (i + d) (f x) m) in
+      let st = { next   = d + b.next;
+                 rows   = add lin b.rows a.rows;
+                 slacks = add (fun s -> { s with def = lin s.def }) b.slacks a.slacks;
+                 diseqs = L.rev_append (L.map lin b.diseqs) a.diseqs } in
+      set eng m1 (State st) (L.fold_left (fun l (i,v) -> add_user (i + d) v l) m1.m_dat (users m2));
+      set eng m2 No_mutable_ext (`Pair(`Mut m1,plIntTerm d));;
+
+    (* the largest one of these components, now with the others *)
+    let join_all eng ms =
+      let m = L.fold_left (fun m m' -> if (state m').next > (state m).next then m' else m) (L.hd ms) ms in
+      L.iter (fun m' -> if m' != m then join eng m m') ms;
+      m;;
+
+    let attribute_of (v:plTerm) : plTerm option = match v with
+      | `AV a -> L.assoc_opt (attribute ()) a.a_atts
+      | _     -> None;;
+    let put_attribute alt v m id =
+      Lib__atts.aux__put_att1 alt v (attribute ()) (`Pair(`Mut m,plIntTerm id));;
+    let del_attribute ctx alt v =
+      match pl_deref v with
+      | `AV _ as v -> Lib__atts.plDx__del_att_2 v (plIntTerm (attribute ())) ctx alt
+      | _          -> ();;
+
+    (*  expressions  _______________________________________________  *)
+    (* the linear form of e.  known: gives a variable its number *)
+    let linear ~me (number : is_var -> int) (e:plTerm) : lin =
+      let not_linear e = plThrow__error__domain_error ~me (`Atom "linear_expression") e in
+      let rec go (e:plTerm) : lin =
+        match pl_deref e with
+        | #is_number as n                       -> const (K.of_num ~me n)
+        | #is_var as v                          -> var (number v)
+        | `Pair(a,b)                            -> let a = go a in let b = go b in add_scaled a (K.neg K.one) b
+        | `Compound2("+",a,b)                   -> let a = go a in let b = go b in add_scaled a K.one b
+        | `Compound1("-",a)                     -> scale (K.neg K.one) (go a)
+        | `Compound1("+",a)                     -> go a
+        | `Compound2("*",a,b) as e              ->
+           let a = go a in let b = go b in
+           if is_const a then scale a.c b else if is_const b then scale b.c a else not_linear e
+        | `Compound2(("/" | "rdiv"),a,b) as e   ->
+           let a = go a in let b = go b in
+           if not (is_const b) then not_linear e
+           else if is0 b.c then plThrow__error__evaluation_error__zero_divisor ~me
+           else scale (K.inv b.c) a
+        | `Compound1(f,a) as e                  ->
+           (match BasicArithmetic.op1 f with
+            | None    -> ignore (BasicArithmetic.eval_expr ~me e); not_linear e
+            | Some op -> let a = go a in
+                         if is_const a then const (K.of_num ~me (op ~me (K.to_num a.c))) else not_linear e)
+        | `Compound2(f,a,b) as e                ->
+           (match BasicArithmetic.op2 f with
+            | None    -> ignore (BasicArithmetic.eval_expr ~me e); not_linear e
+            | Some op -> let a = go a in let b = go b in
+                         if is_const a && is_const b
+                         then const (K.of_num ~me (op ~me (K.to_num a.c) (K.to_num b.c))) else not_linear e)
+        | e                                     -> const (K.of_num ~me (BasicArithmetic.eval_expr ~me e)) in
+      go e;;
+
+    (*  a constraint  ______________________________________________  *)
+    (* The new state of m.  The result: what has a value now, with it, and what is
+       equal to another variable, with that one; these are to be unified.  Our
+       attribute is taken off before: no need to be told of it.
+       skip: variable skip is l, a number or another variable, and is being
+       unified with it right now. *)
+    let settle ?skip ctx alt (m : plTerm plMutable) st : (plTerm * plTerm) list =
+      let skipped i = match skip with Some(id,_) -> i = id | None -> false in
+      let rows0 = (state m).rows in
+      let changed = IntMap.fold (fun id r acc ->
+          if skipped id || is_slack st id
+             || (match IntMap.find_opt id rows0 with Some r0 -> r0 == r | None -> false)
+          then acc else (id,r) :: acc) st.rows [] in
+      let (gone,changed) = L.partition (fun (_,r) ->
+          is_const r
+          || Array.length r.ids = 1 && is0 r.c && is0 (sub r.ks.(0) K.one) && not (is_slack st r.ids.(0))) changed in
+      (* the same row twice? *)
+      let gone =
+        if changed = [] then gone
+        else begin
+          let hash r = let h = Array.fold_left ~f:(fun h id -> h * 31 + id) ~init:(K.hash r.c) r.ids in
+                       Array.fold_left ~f:(fun h k -> h * 31 + K.hash k) ~init:h r.ks in
+          let twins : int -> lin -> int option = match changed with
+            | [_] -> fun id r -> IntMap.fold (fun id' r' acc ->
+                                     if acc = None && id' <> id && not (skipped id') && not (is_slack st id') && same r r'
+                                     then Some id' else acc) st.rows None
+            | _   -> let table = Stdlib.Hashtbl.create 16 in
+                     let news = IntSet.of_list (L.map fst changed) in
+                     IntMap.iter (fun id r -> if not (skipped id || is_slack st id || IntSet.mem id news)
+                                              then Stdlib.Hashtbl.add table (hash r) (id,r)) st.rows;
+                     fun id r ->
+                       let h = hash r in
+                       match L.find_opt (fun (_,r') -> same r r') (Stdlib.Hashtbl.find_all table h) with
+                       | Some(id',_) -> Some id'
+                       | None        -> Stdlib.Hashtbl.add table h (id,r); None in
+          L.fold_left (fun gone (id,r) -> match twins id r with
+                                          | Some id' -> (id, var id') :: gone
+                                          | None     -> gone) gone changed
+        end in
+      let gone = IntMap.of_seq (L.to_seq gone) in
+      let gone = match skip with
+        | None       -> gone
+        | Some(id,l) -> let l = if is_const l then l
+                                else match IntMap.find_opt l.ids.(0) gone with Some r -> r | None -> l in
+                        IntMap.add id l gone in
+      if IntMap.is_empty gone then begin set alt.eng m (State st) m.m_dat; [] end
+      else begin
+        let st = forget st gone in
+        let all = users m in
+        let idle = IntMap.is_empty st.rows && IntMap.is_empty st.slacks && st.diseqs = [] in
+        let keep = if idle then [] else L.filter (fun (i,_) -> not (IntMap.mem i gone)) all in
+        set alt.eng m (State st) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
+        if idle then L.iter (fun (i,v) -> if not (skipped i) then del_attribute ctx alt v) all
+        else L.iter (fun (i,v) -> if IntMap.mem i gone && not (skipped i) then del_attribute ctx alt v) all;
+        let vars = lazy (Stdlib.Hashtbl.of_seq (L.to_seq all)) in
+        L.filter_map (fun (i,v) ->
+            if skipped i then None
+            else match IntMap.find_opt i gone with
+                 | None                 -> None
+                 | Some r when is_const r -> Some (v, (K.to_num r.c :> plTerm))
+                 | Some r                 -> Some (v, Stdlib.Hashtbl.find (Lazy.force vars) r.ids.(0))) all
+      end;;
+
+    (* rel of a - b; with swap: of b - a *)
+    let constrain ~me ctx alt (rel,swap) (a:plTerm) (b:plTerm) : bool =
+      let eng = alt.eng in
+      let numbers = Stdlib.Hashtbl.create 16 and vars = ref [] and n = ref 0 in
+      let number (v:is_var) =
+        let id = get_var_id v in
+        match Stdlib.Hashtbl.find_opt numbers id with
+        | Some i -> i
+        | None   -> let i = !n in
+                    incr n; Stdlib.Hashtbl.replace numbers id i; vars := (i,(v :> plTerm)) :: !vars; i in
+      let l = let a = linear ~me number a in
+              let b = linear ~me number b in
+              if swap then add_scaled b (K.neg K.one) a else add_scaled a (K.neg K.one) b in
+      if is_const l then (match rel with
+                          | Eq -> is0 l.c | Ne -> not (is0 l.c)
+                          | Ge -> K.sign l.c >= 0 | Gt -> K.sign l.c > 0)
+      else
+        let vars = L.filter (fun (i,_) -> pos l i >= 0) (L.rev !vars) in
+        match rel, vars with
+        | Eq, [(i,v)] when attribute_of v = None ->                       (* X = 3, and no more *)
+           pl_unify v (K.to_num (solved l i).c :> plTerm) ctx alt
+        | _ ->
+           let found = L.fold_left (fun ms (_,v) -> match attribute_of v with
+                                                    | None   -> ms
+                                                    | Some x -> let (m,_) = resolve x in
+                                                                if L.memq m ms then ms else m :: ms) [] vars in
+           let m = if found = [] then new_component eng else join_all eng (L.rev found) in
+           let ids = L.map (fun (i,v) ->
+                         (i, match attribute_of v with
+                             | Some x -> snd (resolve x)
+                             | None   -> let (id,st) = new_id (state m) in
+                                         set eng m (State st) (add_user id v m.m_dat);
+                                         put_attribute alt v m id;
+                                         id)) vars in
+           let ids = Stdlib.Hashtbl.of_seq (L.to_seq ids) in
+           match post (state m) rel (map_vars (fun i -> Some (var (Stdlib.Hashtbl.find ids i))) l) with
+           | exception No_solution -> false
+           | (st,false)            -> set eng m (State st) m.m_dat; true
+           | (st,true)             -> L.for_all (fun (v,w) -> pl_unify v w ctx alt) (settle ctx alt m st);;
+
+    (* the variable with attribute x is being unified with t, a number or another
+       variable *)
+    let bound ~me ctx alt (x:plTerm) (t:plTerm) : (plTerm * plTerm) list option =
+      match pl_deref t with
+      | #is_number as n ->
+         let (m,i) = resolve x in
+         let n = const (K.of_num ~me n) in
+         (match equation (state m) (add_scaled (var i) (K.neg K.one) n) with
+          | exception No_solution -> None
+          | (st,_)                -> Some (settle ~skip:(i,n) ctx alt m st))
+      | #is_var as v    ->
+         let v = (v :> plTerm) in
+         (match attribute_of v with
+          | None   -> let (m,i) = resolve x in put_attribute alt v m i; Some []
+          | Some y ->
+             let (m1,_) = resolve x and (m2,_) = resolve y in
+             let m = if m1 == m2 then m1 else join_all alt.eng [m1;m2] in
+             let (_,i) = resolve x and (_,j) = resolve y in
+             if i = j then Some []
+             else match equation (state m) (add_scaled (var i) (K.neg K.one) (var j)) with
+                  | exception No_solution -> None
+                  | (st,_)                ->
+                     (* i is to have a row, not j *)
+                     let st = match IntMap.find_opt j st.rows with
+                       | Some r when pos r i >= 0 -> pivot st j i
+                       | _                        -> st in
+                     Some (settle ~skip:(i, var j) ctx alt m st))
+      | t               -> plThrow__error__type_error ~me (`Atom (if K.name = "clpq" then "rational" else "number")) t;;
+
+    (*  the constraints as terms  __________________________________  *)
+    let relation_term rel (a:plTerm) (b:plTerm) = pl_compound2 (match rel with
+                                                                | Eq -> "=" | Ge -> ">=" | Gt -> ">" | Ne -> "=\\=") a b;;
+
+    (* k1*V1 + ... + c; positive ones first *)
+    let sum_term (vs : (K.t * plTerm) list) (c:K.t) : plTerm =
+      let num k = (K.to_num k :> plTerm) in
+      let times k (v:plTerm) = if is0 (sub k K.one) then v else pl_compound2 "*" (num k) v in
+      let pos, neg = L.partition (fun (k,_) -> K.sign k > 0) vs in
+      let minus acc (k,v) = pl_compound2 "-" acc (times (K.neg k) v) in
+      match pos, neg with
+      | (k,v) :: pos, _ ->
+         let t = L.fold_left (fun acc (k,v) -> pl_compound2 "+" acc (times k v)) (times k v) pos in
+         let t = L.fold_left minus t neg in
+         if is0 c then t else if K.sign c > 0 then pl_compound2 "+" t (num c) else pl_compound2 "-" t (num (K.neg c))
+      | [], []              -> num c
+      | [], (k,v) :: neg'   ->
+         if not (is0 c) then L.fold_left minus (num c) neg
+         else let first = if is0 (K.add k K.one) then pl_compound1 "-" v else times k v in
+              L.fold_left minus first neg';;
+
+    (* L.fold_left post, from nothing *)
+    let posted next cs = L.fold_left (fun st (rel,l) -> fst (post st rel l)) { empty with next } cs;;
+
+    (* without the slacks that are >= 0 (> 0) because the others are *)
+    let without_implied st =
+      let check st (s,{ strict; def }) =
+        break_point ();
+        (* instead of s, its opposite -- is there a solution? *)
+        let opposite = { st with slacks = IntMap.add s { strict = not strict; def } st.slacks } in
+        let minus = K.neg K.one in
+        let without st = { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } in
+        match (match IntMap.find_opt s st.rows with
+               | Some r -> raise_ { opposite with rows = IntMap.add s (scale minus r) st.rows } s
+               | None   -> let opposite = substitute opposite s (scale minus (var s)) in
+                           match limit opposite ~except:(-1) s with
+                           | Some(i,t) when is0 t -> raise_ (pivot opposite i s) s
+                           | _                    -> `Positive opposite) with
+        | `Positive _  -> st
+        | `Negative st -> without st
+        | `Zero st'    -> match if strict then ignore (equations_in_inequalities (vanish_row st' s)) else raise No_solution with
+                          | ()                    -> st
+                          | exception No_solution -> without st' in
+      L.fold_left check st (IntMap.bindings st.slacks);;
+
+    (* The system st in its variables of the user: the equations, solved (all others
+       do without the variables on the left), then the inequalities and
+       disequations without those that follow from the others.
+       Hidden variables are eliminated where that is not too much work: what is left
+       says the same of the others. *)
+    let system ~hidden st : lin IntMap.t * (relation * lin) list =
+      let find p l = let rec go i = if i < 0 then -1 else if p l.ids.(i) then l.ids.(i) else go (i - 1) in
+                     go (Array.length l.ids - 1) in
+      (* Gauss.  A slack is what it stands for. *)
+      let of_user l = map_vars (fun id -> Option.map (fun s -> s.def) (IntMap.find_opt id st.slacks)) l in
+      let rows_all = IntMap.fold (fun id r rows ->
+          if is_slack st id then rows
+          else let r = map_vars (fun id -> IntMap.find_opt id rows) (add_scaled (of_user r) (K.neg K.one) (var id)) in
+               if is_const r then rows
+               else let id = match find hidden r with -1 -> find (fun _ -> true) r | id -> id in
+                    let l = solved r id in
+                    IntMap.add id l (IntMap.map (fun r -> let i = pos r id in
+                                                          if i < 0 then r else add_scaled ~skip:id r r.ks.(i) l) rows))
+                   st.rows IntMap.empty in
+      let rows = IntMap.filter (fun id _ -> not (hidden id)) rows_all in
+      let nice r = if is_const r then r else scale (K.nice r.ks) r in
+      let reduce l = nice (map_vars (fun id -> IntMap.find_opt id rows_all) l) in
+      let diseqs = L.filter (fun r -> not (is_const r)) (L.map reduce st.diseqs) in
+      (* the inequalities alone *)
+      let st = { st with diseqs = [];
+                         slacks = IntMap.filter_map (fun _ s -> let def = reduce s.def in
+                                                                if is_const def then None else Some { s with def })
+                                    st.slacks } in
+      let st = without_implied st in
+      let inequalities st = L.map (fun (_,{ strict; def }) -> ((if strict then Gt else Ge), def)) (IntMap.bindings st.slacks) in
+      (* Fourier-Motzkin *)
+      let rec eliminate budget st diseqs =
+        break_point ();
+        let ineqs = inequalities st in
+        let all_hidden = L.fold_left (fun ids l -> fold (fun id _ ids -> if hidden id then IntSet.add id ids else ids) l ids)
+                           IntSet.empty (L.rev_append diseqs (L.map snd ineqs)) in
+        let signs id = L.fold_left (fun (p,n) (_,l) -> match K.sign (coeff l id) with
+                                                       | 0 -> (p,n) | 1 -> (p + 1,n) | _ -> (p,n + 1)) (0,0) ineqs in
+        let best = IntSet.fold (fun id best ->
+            let (p,n) = signs id in
+            if L.exists (fun d -> pos d id >= 0) diseqs && p * n > 0 || p * n > budget then best
+            else match best with
+                 | Some(_,g,_) when g <= p * n - p - n -> best
+                 | _                                   -> Some(id, p * n - p - n, p * n)) all_hidden None in
+        match best with
+        | None             -> (st, diseqs)
+        | Some(id,_,pairs) ->
+           (* a disequation holds for all but one value of id *)
+           let diseqs = L.filter (fun d -> pos d id < 0) diseqs in
+           let with_id, others = L.partition (fun (_,l) -> pos l id >= 0) ineqs in
+           let above, below = L.partition (fun (_,l) -> K.sign (coeff l id) > 0) with_id in
+           let both = L.concat_map (fun (r,a) ->
+                        let a = scale (K.inv (coeff a id)) a in
+                        L.map (fun (r',b) ->
+                            ((if r = Gt || r' = Gt then Gt else Ge),
+                             nice (add_scaled a (K.neg (K.inv (coeff b id))) b))) below) above in
+           eliminate (budget - pairs) (without_implied (posted st.next (others @ both))) diseqs in
+      let (st,diseqs) = eliminate 100 st diseqs in
+      let solvable d = match equation st d with
+        | _                     -> true
+        | exception No_solution -> false in
+      let diseqs = L.fold_left (fun acc r ->
+          if L.exists (fun r' -> same r r' || same r (scale (K.neg K.one) r')) acc || not (solvable r) then acc
+          else r :: acc) [] diseqs in
+      let by_vars (_,a) (_,b) = Stdlib.compare a.ids b.ids in
+      (rows, L.stable_sort by_vars (inequalities st) @ L.rev_map (fun d -> (Ne,d)) diseqs);;
+
+    (* the constraints of a component, and all of its variables *)
+    let residue (x:plTerm) : plTerm list * plTerm list =
+      let (m,_) = resolve x in
+      let all = users m in
+      let vars = Stdlib.Hashtbl.of_seq (L.to_seq all) in
+      let terms l = L.map (fun (id,k) -> (k, Stdlib.Hashtbl.find vars id))
+                      (L.combine (Array.to_list l.ids) (Array.to_list l.ks)) in
+      (* the first variable on the left, what is negative on the other side *)
+      let term (rel,l) =
+        let flipped = K.sign l.ks.(0) < 0 in
+        let l = if flipped then scale (K.neg K.one) l else l in
+        let pos, neg = L.partition (fun (k,_) -> K.sign k > 0) (terms l) in
+        let a = sum_term pos K.zero
+        and b = sum_term (L.map (fun (k,v) -> (K.neg k,v)) neg) (K.neg l.c) in
+        match rel with
+        | Ge when flipped -> pl_compound2 "=<" a b
+        | Gt when flipped -> pl_compound2 "<"  a b
+        | _               -> relation_term rel a b in
+      let (rows,others) = system ~hidden:(fun _ -> false) (state m) in
+      (L.map (fun (id,l) -> relation_term Eq (Stdlib.Hashtbl.find vars id) (sum_term (terms l) l.c)) (IntMap.bindings rows)
+       @ L.map term others, L.map snd all);;
+
+    (* What the components of vs say of query alone.  The others have no attribute
+       any more, unless it was too much work. *)
+    let project ctx alt (query : plTerm list) (vs : plTerm list) =
+      let shown = Stdlib.Hashtbl.create 16 in
+      let show v = match v with #is_var as v -> Stdlib.Hashtbl.replace shown (get_var_id v) () | _ -> () in
+      L.iter show query;
+      (* others may have something to say of it, too *)
+      L.iter (function | `AV a as v when a.a_blocked <> [] || L.length a.a_atts > 1 -> show v
+                       | _                                                          -> ()) vs;
+      let components = L.fold_left (fun ms v -> match attribute_of v with
+                                                | None   -> ms
+                                                | Some x -> let (m,_) = resolve x in
+                                                            if L.memq m ms then ms else m :: ms) [] (query @ vs) in
+      L.iter (fun m ->
+          let all = users m in
+          let hidden = Stdlib.Hashtbl.create 16 in
+          L.iter (fun (i,v) -> match v with
+                               | #is_var as v when not (Stdlib.Hashtbl.mem shown (get_var_id v)) ->
+                                  Stdlib.Hashtbl.replace hidden i ()
+                               | _ -> ()) all;
+          if Stdlib.Hashtbl.length hidden > 0 then begin
+            let st = state m in
+            let (rows,others) = system ~hidden:(Stdlib.Hashtbl.mem hidden) st in
+            let cs = L.map (fun (id,l) -> (Eq, add_scaled l (K.neg K.one) (var id))) (IntMap.bindings rows) @ others in
+            let used id = L.exists (fun (_,l) -> pos l id >= 0) cs in
+            let keep, gone = L.partition (fun (id,_) -> used id) all in
+            set alt.eng m (State (posted st.next cs)) (L.fold_right (fun (i,v) l -> add_user i v l) keep plNIL);
+            L.iter (fun (_,v) -> del_attribute ctx alt v) gone
+          end) components;;
+
+    (*  predicates  ________________________________________________  *)
+    (* A op B is A-B rel 0, or (true) B-A rel 0 *)
+    let relation ~me (op:plTerm) = match pl_deref op with
+      | `Atom ("=" | "=:=") -> (Eq,false)
+      | `Atom ">="          -> (Ge,false)
+      | `Atom "=<"          -> (Ge,true)
+      | `Atom ">"           -> (Gt,false)
+      | `Atom "<"           -> (Gt,true)
+      | `Atom "=\\="        -> (Ne,false)
+      | op                  -> plThrow__error__domain_error ~me (`Atom "constraint") op;;
+
+    let constraint_ ~me op a b ctx alt = constrain ~me ctx alt (relation ~me op) a b;;
+
+    let bound_ ~me x t gs ctx alt = match bound ~me ctx alt x t with
+      | None     -> false
+      | Some vws -> pl_unify gs (plList_of_list (L.map (fun (v,w) -> pl_compound2 "=" v w) vws)) ctx alt;;
+
+    let residue_ x cs vs ctx alt =
+      let (c,v) = residue x in
+      pl_unify cs (plList_of_list c) ctx alt && pl_unify vs (plList_of_list v) ctx alt;;
+
+    let project_ ~me query vs ctx alt =
+      let vars t = (pl_term_variables_rev t :> plTerm list) in
+      project ctx alt (vars query) (vars vs);;
+  end;;
+
+  module ClpQ = Solver(struct
+    type t = Q.t
+    let name = "clpq"
+    let zero = Q.zero and one = Q.one
+    let add = Q.add and mul = Q.mul and neg = Q.neg and inv = Q.inv and sign = Q.sign
+    let equal = Q.equal
+    let hash (q:Q.t) = Z.hash q.num + 7 * Z.hash q.den
+    let of_num ~me : is_number -> Q.t = function
+      | `Int z        -> Q.of_bigint z
+      | `Rat q        -> q
+      | `Float f      -> BasicArithmetic.q_rationalize f
+    let to_num (q:Q.t) : is_number = if Z.equal q.den Z.one then `Int q.num else `Rat q
+    (* to integers without a common divisor; a single one: 1 *)
+    let nice ks =
+      let den = Array.fold_left ~f:(fun d (k:Q.t) -> Z.lcm d k.den) ~init:Z.one ks in
+      let num = Array.fold_left ~f:(fun g (k:Q.t) -> Z.gcd g (Z.mul k.num (Z.divexact den k.den))) ~init:Z.zero ks in
+      Q.make den num
+  end);;
+
+  module ClpR = Solver(struct
+    type t = float
+    let name = "clpr"
+    let zero = 0.0 and one = 1.0
+    let add = ( +. ) and mul = ( *. ) and neg x = -. x and inv x = 1.0 /. x
+    let sign x = if x > 1e-10 then 1 else if x < -1e-10 then -1 else 0
+    let equal x y = sign (x -. y) = 0
+    let hash x = Stdlib.Hashtbl.hash (Float.round (x *. 1e6) +. 0.0)           (* (may miss one) *)
+    let of_num ~me (n:is_number) = BasicArithmetic.f_of_plNUM ~me n
+    let to_num (f:float) : is_number = `Float (if f = 0.0 then 0.0 else f)
+    let nice ks = 1.0 /. Float.abs ks.(0)
+  end);;
+
+  (* clpX_constraint(+Op, +A, +B), clpX_bound(+Attribute, +Term, -Goals),
+     clpX_residue(+Attribute, -Constraints, -Variables),
+     clpX_project(+QueryVariables, +Variables) *)
+  SemidetPred_3(clpq_constraint,op,a,b)  ClpQ.constraint_ ~me op a b ctx alt;;
+  SemidetPred_3(clpr_constraint,op,a,b)  ClpR.constraint_ ~me op a b ctx alt;;
+  SemidetPred_3(clpq_bound,s,t,gs)       ClpQ.bound_ ~me s t gs ctx alt;;
+  SemidetPred_3(clpr_bound,s,t,gs)       ClpR.bound_ ~me s t gs ctx alt;;
+  DetPred_2(clpq_project,q,vs)          ClpQ.project_ ~me q vs ctx alt;;
+  SemidetPred_3(clpq_residue,s,cs,vs)    ClpQ.residue_ s cs vs ctx alt;;
+  DetPred_2(clpr_project,q,vs)          ClpR.project_ ~me q vs ctx alt;;
+  SemidetPred_3(clpr_residue,s,cs,vs)    ClpR.residue_ s cs vs ctx alt;;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__xclpqr.preds.mlh"
+end;;
