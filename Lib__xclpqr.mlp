@@ -146,9 +146,12 @@ module Lib__xclpqr : sig
         slacks : slack IntMap.t;
         diseqs : lin list;                                (* =\= 0, in variables of the user *)
         nodes  : node list;
-        aux    : IntSet.t };;
+        aux    : IntSet.t;
+        (* the variables below it are >= 0: each is its own slack.  If it is not one any
+           more it has a row.  (library(simplex)) *)
+        named  : int };;
     let empty = { next = 0; rows = IntMap.empty; slacks = IntMap.empty; diseqs = [];
-                  nodes = []; aux = IntSet.empty };;
+                  nodes = []; aux = IntSet.empty; named = 0 };;
     let new_id st = (st.next, { st with next = st.next + 1 });;
 
     exception No_solution;;
@@ -213,10 +216,12 @@ module Lib__xclpqr : sig
       if L.exists (fun id -> (IntMap.find id st.slacks).strict) ids then raise No_solution;
       let set = IntSet.of_list ids in
       let st = { st with slacks = L.fold_left (fun m id -> IntMap.remove id m) st.slacks ids } in
-      { st with rows = IntMap.map (fun r ->
-                           if Array.exists ~f:(fun id -> IntSet.mem id set) r.ids
-                           then map_vars (fun id -> if IntSet.mem id set then Some (const K.zero) else None) r
-                           else r) st.rows };;
+      let rows = IntMap.map (fun r ->
+                     if Array.exists ~f:(fun id -> IntSet.mem id set) r.ids
+                     then map_vars (fun id -> if IntSet.mem id set then Some (const K.zero) else None) r
+                     else r) st.rows in
+      { st with rows = L.fold_left (fun rows id -> if id < st.named then IntMap.add id (const K.zero) rows else rows)
+                         rows ids };;
 
     let vanish_row st s =                                              (* after `Zero *)
       let ids = Array.to_list (row st s).ids in
@@ -224,12 +229,16 @@ module Lib__xclpqr : sig
       vanish st (s :: ids);;
 
     (* the third condition again, after an equation between slacks *)
+    (* s, which has a row, is no slack any more *)
+    let drop_slack st s =
+      { st with slacks = IntMap.remove s st.slacks;
+                rows   = if s < st.named then st.rows else IntMap.remove s st.rows };;
+
     let equations_in_inequalities st =
       (* a slack with a constant row is of no interest any more, unless 0 *)
       let st = IntMap.fold (fun id r st ->
                    if is_const r && K.sign r.c > 0 && is_slack st id
-                   then { st with rows = IntMap.remove id st.rows; slacks = IntMap.remove id st.slacks }
-                   else st) st.rows st in
+                   then drop_slack st id else st) st.rows st in
       let degenerate st = IntMap.exists (fun id r -> is0 r.c && is_slack st id) st.rows in
       if not (degenerate st) then st
       else begin
@@ -600,7 +609,8 @@ module Lib__xclpqr : sig
       let d = a.next in
       let lin l = { l with ids = Array.map ~f:(fun i -> i + d) l.ids } in
       let add f = IntMap.fold (fun i x m -> IntMap.add (i + d) (f x) m) in
-      let st = { next   = d + b.next;
+      let st = { named  = 0;
+                 next   = d + b.next;
                  rows   = add lin b.rows a.rows;
                  slacks = add (fun s -> { s with def = lin s.def }) b.slacks a.slacks;
                  diseqs = L.rev_append (L.map lin b.diseqs) a.diseqs;
@@ -928,7 +938,7 @@ module Lib__xclpqr : sig
       (* Gauss.  A slack is what it stands for. *)
       let of_user l = map_vars (fun id -> Option.map (fun s -> s.def) (IntMap.find_opt id st.slacks)) l in
       IntMap.fold (fun id r rows ->
-          if is_slack st id then rows
+          if is_slack st id && id >= st.named then rows
           else let r = map_vars (fun id -> IntMap.find_opt id rows) (add_scaled (of_user r) (K.neg K.one) (var id)) in
                if is_const r then rows
                else let id = match find hidden r with -1 -> solve_for r | id -> id in
@@ -1149,8 +1159,7 @@ module Lib__xclpqr : sig
       end;;
 
     (* a slack that is > 0 always, for another inequality is stronger *)
-    let drop_slack st s =
-      if IntMap.mem s st.rows then { st with rows = IntMap.remove s st.rows; slacks = IntMap.remove s st.slacks } else st;;
+    let drop_implied st s = if IntMap.mem s st.rows then drop_slack st s else st;;
 
     (* 3*X-3*Y >= 1 is X-Y >= 1, for integers.  The flag: are there new equations? *)
     let round_inequalities st ints : state * bool =
@@ -1166,7 +1175,7 @@ module Lib__xclpqr : sig
                   let c' = if strict then sub (K.neg (K.floor (K.neg c))) K.one else K.floor c in
                   if is0 (sub c c') then (st,changed)
                   else let (st,c) = inequality ~implicit st ~strict:false { (scale (K.inv g) l) with c = c' } in
-                       (drop_slack st s, changed || c)) st.slacks (st,false);;
+                       (drop_implied st s, changed || c)) st.slacks (st,false);;
 
     let rec tighten st ints =
       let (st,ints) = solve_integers st ints in
@@ -1188,9 +1197,10 @@ module Lib__xclpqr : sig
        values then.  Each of them may have a fraction of eps, but that is a hint only:
        what we return is found with the integers put in.  So strict inequalities,
        disequations, and what is not linear are respected.
-       None: there is no solution.  Some `Unbounded. *)
-    let branch_and_bound ~eps st ints l =
-      let used = ref ints in
+       None: there is no solution.  Some `Unbounded.  The values are a function, for
+       wanted, too. *)
+    let branch_and_bound ?(wanted = IntSet.empty) ~eps st ints l =
+      let used = ref (IntSet.union ints wanted) in
       let use l = Array.iter ~f:(fun id -> used := IntSet.add id !used) l.ids in
       use l; L.iter use st.diseqs; L.iter (fun n -> use n.z; L.iter use n.args) st.nodes;
       (* l is a constant plus a multiple of step *)
@@ -1218,7 +1228,7 @@ module Lib__xclpqr : sig
         | Some (st,v) when IntMap.mem s st.slacks ->
            Some (IntMap.fold (fun s' { def; _ } st ->
                      if s' <> s && Array.length def.ids = 1 && def.ids.(0) = id && K.sign def.ks.(0) = K.sign sign
-                     then drop_slack st s' else st) st.slacks st, v)
+                     then drop_implied st s' else st) st.slacks st, v)
         | result -> result in
       let at_least st id k = bound st id k K.one in
       let at_most  st id k = bound st id k (K.neg K.one) in
@@ -1279,7 +1289,7 @@ module Lib__xclpqr : sig
              let values = L.map (fun id -> (id, round (value st (var id)))) (IntSet.elements ints) in
              (match post_all st (L.map (fun (id,k) -> equal id k) values) with
               | Some (st,v) when better v ->
-                 let of_user id = round (value st (var id)) in
+                 let of_user id = let x = value st (var id) in if IntSet.mem id ints then round x else x in
                  let v = if only_integers l then (map_vars (fun id -> Some (const (of_user id))) l).c else v in
                  best := Some (v,of_user)
               | _ -> ());
@@ -1304,7 +1314,7 @@ module Lib__xclpqr : sig
             let st = { st with rows = IntMap.filter (fun id _ -> is_slack st id || IntSet.mem id !used) st.rows } in
             Option.iter (push 0 ints') (maximum st l);
             search ();
-            Option.map (fun (v,of_user) -> `Best (v, L.map (fun id -> (id, of_user id)) (IntSet.elements ints))) !best;;
+            Option.map (fun b -> `Best b) !best;;
 
     (* The elements of a list: numbers and variables. *)
     let numbers_and_variables ~me (l:plTerm) : plTerm list =
@@ -1347,7 +1357,7 @@ module Lib__xclpqr : sig
            Some (K.neg (L.fold_left (fun sum (_,(v,_)) -> K.add sum v) c results),
                  L.map (function
                      | `Value k          -> k
-                     | `Variable (m,id)  -> L.assoc id (snd (L.assq m results))) places)
+                     | `Variable (m,id)  -> snd (L.assq m results) id) places)
          with Nothing -> None;;
 
     (*  predicates  ________________________________________________  *)
@@ -1499,6 +1509,209 @@ module Lib__xclpqr : sig
   DetPred_2(clpr_project,q,vs)          ClpR.project_ ~me q vs ctx alt;;
   SemidetPred_3(clpr_residue,s,cs,vs)    ClpR.residue_ s cs vs ctx alt;;
 
+  (* library(simplex): a linear program, its variables being terms and >= 0 *)
+  module Simplex = struct
+    open ClpQ
+    module TermMap = Stdlib.Map.Make(struct type t = plTerm let compare = plTermCompare end)
+
+    let list ~me (l:plTerm) : plTerm list =
+      let rec go acc l = match pl_deref l with
+        | `Nil ()     -> L.rev acc
+        | `Cons(x,l)  -> go (x :: acc) l
+        | `List(x,xs) -> L.rev_append acc (x :: xs)
+        | #is_var     -> plThrow__error__instantiation_error ~me
+        | l           -> plThrow__error__type_error ~me (`Atom "list") l in
+      go [] l;;
+
+    let number ~me (x:plTerm) : Q.t = match BasicArithmetic.eval_expr ~me x with
+      | `Int z   -> Q.of_bigint z
+      | `Rat q   -> q
+      | `Float f -> BasicArithmetic.q_rationalize f;;
+    let term (q:Q.t) : plTerm = (if Z.equal q.den Z.one then `Int q.num else `Rat q);;
+
+    (* [2*x,y,...], a sum: pairs of a number and a variable *)
+    let sum ~me (l:plTerm) : (Q.t * plTerm) list =
+      L.map (fun x ->
+          let rec variable k x = match pl_deref x with
+            | `Compound2("*",a,x) -> variable (Q.mul k (number ~me a)) x
+            | `Compound1("-",x)   -> variable (Q.neg k) x
+            | #is_var             -> plThrow__error__instantiation_error ~me
+            | #is_number as n     -> plThrow__error__type_error ~me (`Atom "variable_of_linear_program") n
+            | x                   -> if not (pl_is_ground x) then plThrow__error__instantiation_error ~me;
+                                     (k,x) in
+          variable Q.one x) (list ~me l);;
+
+    (* row(Left, Op, Right), as constraint/3 has made it *)
+    type row = { left : (Q.t * plTerm) list; op : string; right : Q.t };;
+    let row ~me (x:plTerm) : row = match pl_deref x with
+      | `CompoundN("row",[|left;op;right|]) ->
+         { left = sum ~me left; op = (match pl_deref op with `Atom a -> a | _ -> ""); right = number ~me right }
+      | x -> plThrow__error__domain_error ~me (`Atom "linear_program") x;;
+
+    (* the numbers of the variables *)
+    let numbering (rows : row list) (more : plTerm list) =
+      let map = ref TermMap.empty and vars = ref [] and n = ref 0 in
+      let add x = if not (TermMap.mem x !map) then begin map := TermMap.add x !n !map; vars := x :: !vars; incr n end in
+      L.iter (fun r -> L.iter (fun (_,x) -> add x) r.left) rows;
+      L.iter add more;
+      (!map, L.rev !vars, !n);;
+
+    let linear map (l : (Q.t * plTerm) list) : lin =
+      let sorted = L.stable_sort (fun (i,_) (j,_) -> Stdlib.Int.compare i j) (L.map (fun (k,x) -> (TermMap.find x map, k)) l) in
+      let rec merge = function
+        | (i,a) :: (j,b) :: l when i = j -> merge ((i, Q.add a b) :: l)
+        | (i,a) :: l                     -> if Q.sign a = 0 then merge l else (i,a) :: merge l
+        | []                             -> [] in
+      let l = Array.of_list (merge sorted) in
+      { c = Q.zero; ids = Array.map ~f:fst l; ks = Array.map ~f:snd l };;
+
+    let minus_const l b = { l with c = Q.sub l.c b };;
+    let negated l = scale Q.minus_one l;;
+
+    (* n variables >= 0 *)
+    let start n : state =
+      { empty with next = n; named = n;
+                   slacks = IntMap.of_seq (Stdlib.Seq.init n (fun i -> (i, { strict = false; def = var i; implicit = false }))) };;
+
+    (* The optimum: the objective, and the values of the variables. *)
+    let solve_program ~me largest (rows:plTerm) (ints:plTerm) (objective:plTerm) =
+      let rows = L.map (row ~me) (list ~me rows) in
+      let ints = list ~me ints in
+      let objective = sum ~me objective in
+      let (map,vars,n) = numbering rows (L.map snd objective @ ints) in
+      let l = linear map objective in
+      let l = if largest then l else negated l in
+      match L.fold_left (fun st r ->
+                let l = minus_const (linear map r.left) r.right in
+                fst (match r.op with
+                     | "="  -> equation st l
+                     | ">=" -> inequality st ~strict:false l
+                     | _    -> inequality st ~strict:false (negated l))) (start n) rows with
+      | exception No_solution -> None
+      | st ->
+         let result =
+           if ints = [] then Option.map (fun (st,v) -> (v, fun i -> (normal st (var i)).c)) (maximum st l)
+           else
+             let ints = IntSet.of_list (L.map (fun x -> TermMap.find x map) ints) in
+             let wanted = IntSet.of_seq (Stdlib.Seq.init n (fun i -> i)) in
+             match branch_and_bound ~wanted ~eps:Q.zero st ints l with
+             | Some (`Best b)         -> Some b
+             | Some `Unbounded | None -> None in
+         Option.map (fun (v,value) ->
+             ((if largest then v else Q.neg v), L.mapi (fun i x -> (x, value i)) vars)) result;;
+
+    (* The derivative of the optimum by the right side of each row: a solution of the
+       dual program.  Integers keep their values. *)
+    let shadow_prices ~me largest (rows:plTerm) (ints:plTerm) (objective:plTerm) (values:plTerm) : Q.t list =
+      let rows = L.map (row ~me) (list ~me rows) in
+      let objective = sum ~me objective in
+      let (map,_,n) = numbering rows (L.map snd objective) in
+      let value = Array.make n Q.zero and free = Array.make n false in
+      let set x f = match TermMap.find_opt x map with Some i -> f i | None -> () in
+      L.iter (fun p -> match pl_deref p with
+                       | `Pair(x,v) -> set x (fun i -> value.(i) <- number ~me v)
+                       | _          -> ()) (list ~me values);
+      L.iter (fun x -> set x (fun i -> free.(i) <- true)) (list ~me ints);
+      let goal = linear map objective in
+      let goal = if largest then goal else negated goal in
+      let rows = L.map (fun r -> (r, linear map r.left)) rows in
+      (* Row i has the price y(i), or -y(i) for >=, or y(i) less another one for = *)
+      let count = ref 0 in
+      let fresh () = let i = !count in incr count; i in
+      let prices = L.map (fun (r,l) ->
+          let at = fold (fun i k sum -> Q.add sum (Q.mul k value.(i))) l Q.zero in
+          if r.op = "=" then let a = fresh () in let b = fresh () in add_scaled (var a) Q.minus_one (var b)
+          else if not (Q.equal at r.right) then const Q.zero
+          else if r.op = ">=" then negated (var (fresh ()))
+          else var (fresh ())) rows in
+      (* for each variable: the prices of its rows make up for what it brings *)
+      let sums = Array.init n ~f:(fun i -> const (Q.neg (coeff goal i))) in
+      L.iter2 (fun (_,l) y -> fold (fun i k () -> sums.(i) <- add_scaled sums.(i) k y) l ()) rows prices;
+      let st = ref (start !count) in
+      Array.iteri ~f:(fun i l -> if not free.(i) then
+                                   st := fst (if Q.sign value.(i) > 0 then equation !st l
+                                              else inequality !st ~strict:false l)) sums;
+      L.map (fun y -> let p = (normal !st y).c in if largest then p else Q.neg p) prices;;
+
+    (*  transportation  ____________________________________________  *)
+    (* The cheapest way to bring supply.(i) from i to demand.(j) at j: again and again
+       along the shortest path to where something is missing.  cost.(i).(j)-u.(i)-v.(j)
+       is >= 0 always, and 0 where there is a flow. *)
+    let transport supply demand cost =
+      let m = Array.length supply and n = Array.length demand in
+      let flow = Array.make_matrix ~dimx:m ~dimy:n Q.zero in
+      let u = Array.make m Q.zero in
+      let v = Array.init n ~f:(fun j -> let min = ref cost.(0).(j) in
+                                        for i = 1 to m - 1 do if Q.lt cost.(i).(j) !min then min := cost.(i).(j) done; !min) in
+      (* Dijkstra; nodes: i, and m+j *)
+      let size = m + n in
+      let rec go () =
+        break_point ();
+        if Array.exists ~f:(fun d -> Q.sign d > 0) demand then begin
+          let dist = Array.make size None and from = Array.make size (-1) and fixed = Array.make size false in
+          for i = 0 to m - 1 do if Q.sign supply.(i) > 0 then dist.(i) <- Some Q.zero done;
+          let rec run () =
+            let best = ref (-1) in
+            for k = 0 to size - 1 do
+              if not fixed.(k) then
+                match dist.(k) with
+                | None   -> ()
+                | Some d -> if !best < 0 || Q.lt d (Option.get dist.(!best)) then best := k
+            done;
+            let k = !best in
+            fixed.(k) <- true;
+            let d = Option.get dist.(k) in
+            let reach k' d' = if not fixed.(k') && (match dist.(k') with None -> true | Some d -> Q.lt d' d)
+                              then begin dist.(k') <- Some d'; from.(k') <- k end in
+            if k < m then begin
+              for j = 0 to n - 1 do
+                if not fixed.(m + j) then reach (m + j) (Q.add d (Q.sub (Q.sub cost.(k).(j) u.(k)) v.(j)))
+              done;
+              run ()
+            end
+            else if Q.sign demand.(k - m) > 0 then (k,d)
+            else begin
+              for i = 0 to m - 1 do if Q.sign flow.(i).(k - m) > 0 then reach i d done;
+              run ()
+            end in
+          let (last,d) = run () in
+          for k = 0 to size - 1 do
+            if fixed.(k) then begin
+              let gain = Q.sub d (Option.get dist.(k)) in
+              if k < m then u.(k) <- Q.add u.(k) gain else v.(k - m) <- Q.sub v.(k - m) gain
+            end
+          done;
+          (* how much? *)
+          let rec amount k a =
+            if k >= m then amount from.(k) a
+            else if from.(k) < 0 then (k, Q.min a supply.(k))
+            else amount from.(k) (Q.min a flow.(k).(from.(k) - m)) in
+          let (first,a) = amount last demand.(last - m) in
+          let rec send k =
+            if k >= m then begin let i = from.(k) in flow.(i).(k - m) <- Q.add flow.(i).(k - m) a; send i end
+            else if from.(k) >= 0 then begin let j = from.(k) - m in flow.(k).(j) <- Q.sub flow.(k).(j) a; send (j + m) end in
+          send last;
+          supply.(first) <- Q.sub supply.(first) a;
+          demand.(last - m) <- Q.sub demand.(last - m) a;
+          go ()
+        end in
+      go ();
+      flow;;
+
+    let transportation ~me (supplies:plTerm) (demands:plTerm) (costs:plTerm) : plTerm option =
+      let numbers l = Array.of_list (L.map (number ~me) (list ~me l)) in
+      let supply = numbers supplies and demand = numbers demands in
+      let cost = Array.of_list (L.map numbers (list ~me costs)) in
+      let total = Array.fold_left ~f:Q.add ~init:Q.zero in
+      let not_negative = Array.for_all ~f:(fun x -> Q.sign x >= 0) in
+      let m = Array.length supply and n = Array.length demand in
+      if Array.length cost <> m || Array.exists ~f:(fun r -> Array.length r <> n) cost
+         || not (not_negative supply && not_negative demand) || not (Q.equal (total supply) (total demand)) then None
+      else
+        let flow = if m = 0 then [||] else transport supply demand cost in
+        Some (plList_of_list (L.map (fun r -> plList_of_list (L.map term (Array.to_list r))) (Array.to_list flow)));;
+  end;;
+
   let pair (x:plTerm) = match pl_deref x with
     | `Pair(a,b) -> (a,b)
     | _          -> failwith "clpqr: pair";;
@@ -1506,6 +1719,30 @@ module Lib__xclpqr : sig
   SemidetPred_4(clpq_bb_inf,vs,e,i,eps)  ClpQ.bb_inf_ ~me vs e (pair i) eps ctx alt;;
   SemidetPred_4(clpr_vertex,d,e,x,ws)    ClpR.vertex_ ~me (pair d) e x ws ctx alt;;
   SemidetPred_4(clpr_bb_inf,vs,e,i,eps)  ClpR.bb_inf_ ~me vs e (pair i) eps ctx alt;;
+
+  (* library(simplex).  Rows: a list of row(Left, Op, Right) *)
+  let direction (d:plTerm) = match pl_deref d with `Atom "max" -> true | _ -> false;;
+
+  (* simplex_sum(+Left, -Sum): as a list of Number*Variable *)
+  SemidetPred_2(simplex_sum,l,s)
+    pl_unify s (plList_of_list (L.map (fun (k,x) -> pl_compound2 "*" (Simplex.term k) x) (Simplex.sum ~me l))) ctx alt;;
+  (* simplex_solve(Direction-Objective, +Rows, +Integers, Optimum-Values) *)
+  SemidetPred_4(simplex_solve,d,rows,ints,r)
+    let (d,objective) = pair d and (optimum,values) = pair r in
+    match Simplex.solve_program ~me (direction d) rows ints objective with
+    | None         -> false
+    | Some (v,xvs) -> pl_unify optimum (Simplex.term v) ctx alt
+                      && pl_unify values (plList_of_list (L.map (fun (x,v) -> `Pair(x,Simplex.term v)) xvs)) ctx alt;;
+  (* simplex_prices(Direction-Objective, +Rows, Integers-Values, -Prices) *)
+  SemidetPred_4(simplex_prices,d,rows,iv,ps)
+    let (d,objective) = pair d and (ints,values) = pair iv in
+    pl_unify ps (plList_of_list (L.map Simplex.term (Simplex.shadow_prices ~me (direction d) rows ints objective values)))
+      ctx alt;;
+  (* simplex_transportation(+Supplies, +Demands, +Costs, -Transport) *)
+  SemidetPred_4(simplex_transportation,ss,ds,cs,t)
+    match Simplex.transportation ~me ss ds cs with
+    | None   -> false
+    | Some x -> pl_unify t x ctx alt;;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__xclpqr.preds.mlh"

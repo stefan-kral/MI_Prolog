@@ -21,7 +21,7 @@ by [zarith](https://github.com/ocaml/Zarith).
 - Attributed variables (`library(atts)`), `freeze/2`, and a bundled
   **CLP(ℤ)** library (`library/clpz.pl`).
 - Linear equations and inequalities over rational numbers and floats:
-  `library(clpq)`, `library(clpr)`.
+  `library(clpq)`, `library(clpr)`; linear programs as terms: `library(simplex)`.
 - A substantial standard library split across `Lib__*.mlp` modules
   (lists, assoc, pairs, atoms, random, terms, time, I/O, …).
 - Multiple build targets: native (`MI_Pl.opt`), bytecode (`MI_Pl.byte`).
