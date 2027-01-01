@@ -96,6 +96,21 @@ for f in $FILES; do
     fi
 done
 
+# --goal: an error that is none of Prolog (here: a term too deep for a very small
+# stack) is reported, too, and does not end MI with `Fatal error'
+if [ "$#" -eq 0 ]; then
+    out=$(OCAMLRUNPARAM=l=30k timeout -k 2 "$TO" "$BIN" -noinfo -nologo \
+              --goal "assertz((n(N,A,T) :- N =:= 0 -> T = A ; M is N-1, n(M,f(A,x),T))), n(1000000,a,T), n(1000000,a,U), T = U, halt" </dev/null 2>&1)
+    rc=$?
+    if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q '^! goal .*raised EXN: error(resource_error(runtime_stack),toplevel/0)'; then
+        printf '  ok    --goal, stack overflow\n'
+    else
+        printf '  FAIL  --goal, stack overflow (exit status %s)\n' "$rc"
+        printf '%s\n' "$out" | tail -2 | cut -c1-200 | sed 's/^/          /'
+        total_fail=$((total_fail + 1))
+    fi
+fi
+
 xpass=0
 for f in $XFAIL_FILES; do
     [ -f "$f" ] || continue

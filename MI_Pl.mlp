@@ -4336,10 +4336,9 @@ let stop_engine (eng:pl_engine) =
 exception Catch_exit of pl_alt * pl_alt;;     (* the frame's choicepoint, and that of the exit *)
 exception Catch_fail of pl_alt;;              (* the choicepoint before the frame *)
 
-let catch_ball (eng:pl_engine) (exn:exn) : plTerm =
+let catch_ball ?(me = `Compound2("/",`Atom "catch",plIntTerm 3)) (exn:exn) : plTerm =
   let do_GC () = let l = !memory_limit in
                  memory_limit := l * 3; Gc.compact (); memory_limit := l in
-  let me = `Compound2("/",`Atom "catch",plIntTerm 3) in
   match exn with
   | Engine_stopped -> raise exn             (* library(engines): not catchable *)
   | OutOfTime      -> raise exn             (* library(timeout): nor this (SICStus >= 4.1.3) *)
@@ -4396,7 +4395,7 @@ let pl_catch (goal : pl_cont -> pl_alt -> unit) (recover : pl_alt -> unit) (cc:p
              bindings the ball still shares with the goal, so the catcher would receive
              unbound variables where values were thrown (breaks e.g. clpz's
              with_local_attributes, which throws a result term). *)
-          let t = pl_copy_ball (catch_ball eng exn) in
+          let t = pl_copy_ball (catch_ball exn) in
           ignore (scc_unwind eng id Exit);             (* t is a copy already *)
           backtrack_to eng tr;
           attvar_backtrack eng id;
@@ -18547,7 +18546,11 @@ let main () =
           | `Failure  -> printf "! goal FAILED: %s\n" s; fail_exit ()
           | `EXN exn  -> printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string exn); fail_exit ())
        with | PlEXN exn -> printf "! bad goal %s => EXN: %s\n" s (pl_writeq_to_string exn);
-                           fail_exit ()))
+                           fail_exit ()
+            | e when is_stop e -> raise e
+            | e -> (* no memory, or an error of our own: as in the toplevel *)
+                   printf "! goal %s raised EXN: %s\n" s (pl_writeq_to_string (catch_ball ~me:k__toplevel_0 e));
+                   fail_exit ()))
     (List.map !mi_args__files ~f:(fun f -> pl_writeq_to_string (pl_compound1 "ensure_loaded" (plAtom f)))
      @ !mi_args__goals);
 
