@@ -35,11 +35,22 @@ module Lib__compat : sig
     let goal = `Compound1("\\+", `Compound2(",", cond, `Compound1("\\+", action))) in
     alt |> pl__call_1 ~me [| goal |] ctx cc;;
 
+  (* --- rational/1, rational/3: rational numbers, as in SWI: 1r3 or an integer *)
+
+  SemidetPred_1(rational,x)
+    match pl_deref x with #is_exact -> true | _ -> false;;
+
+  SemidetPred_3(rational,x,n,d)
+    match pl_deref x with
+    | `Int z -> pl_unify_integerNU z     n ctx alt && pl_unify_integerNU Z.one d ctx alt
+    | `Rat q -> pl_unify_integerNU q.num n ctx alt && pl_unify_integerNU q.den d ctx alt
+    | _      -> false;;
+
   (* --- name/2 ----------------------------------------------------------- *)
 
   NondetPred_2(name,x,codes)
     match pl_deref x with
-    | (`Int _ | `Float _) as n ->
+    | #is_number as n ->
        alt |> pl_unify_string ~chars:false (pl_get_string_of_number ~me n) codes cc
     | `Atom s -> alt |> pl_unify_string ~chars:false s codes cc
     | `Nil _  -> alt |> pl_unify_string ~chars:false "[]" codes cc
@@ -83,7 +94,7 @@ module Lib__compat : sig
     | #is_var                 -> plThrow__error__instantiation_error ~me
     | `Atom s                 -> s
     | #is_Nil                 -> "[]"
-    | (`Int _ | `Float _) as n -> pl_get_string_of_number ~me n
+    | #is_number as n -> pl_get_string_of_number ~me n
     | x                       -> plThrow__error__type_error ~me (`Atom "atomic") x
 
   let unify_atom ~me s a ctx alt = pl_unify (pl_deref_atom ~me a :> plTerm) (plAtom s) ctx alt

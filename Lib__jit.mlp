@@ -363,7 +363,7 @@ let[@inline never] unify_b (x:plTerm) (y:plTerm) alt = pl_unify x y unify_ctx0 a
 let[@inline never] unify_nil_b (x:plTerm) alt =
   match pl_deref x with
   | `Nil _                                     -> true
-  | `Atom _ | `Int _ | `Float _ | #is_compound -> false
+  | `Atom _ | #is_number | #is_compound        -> false
   | t                                          -> pl_unify t plNIL unify_ctx0 alt
 
 (* compiled arithmetic: the evaluator's own function of an evaluable functor
@@ -374,6 +374,8 @@ let op2 (f:string) = match BasicArithmetic.op2 f with
   | Some g -> g | None -> failwith ("Jit.op2: " ^ f)
 let num_const (t:plTerm) : is_number = match t with
   | #is_number as n -> n | _ -> invalid_arg "Jit.num_const"
+(* a rational number in compiled code *)
+let rat (num:string) (den:string) : plTerm = `Rat (Q.make (Z.of_string num) (Z.of_string den))
 (* the context terms of the built-ins, so that errors are the same *)
 let me_is  = k__is_2
 let me_cmp = function
@@ -1164,6 +1166,7 @@ let rec ground_expr g t : string =
   | `Atom s       -> Printf.sprintf "(`Atom %S : plTerm)" s
   | `Int z        -> Printf.sprintf "(`Int %s : plTerm)" (z_const g z)
   | `Float f when Float.is_finite f -> Printf.sprintf "(`Float (%h) : plTerm)" f
+  | `Rat q        -> add_const g "plTerm" (Printf.sprintf "(Jit.rat %S %S)" (Z.to_string q.num) (Z.to_string q.den))
   | `Float f      -> Printf.sprintf "(`Float (Int64.float_of_bits (%LdL)) : plTerm)"
                        (Int64.bits_of_float f)
   | `Chrs(s,i,n)  -> Printf.sprintf "(`Chrs (%S, %d, %d) : plTerm)" s i n
@@ -1205,7 +1208,7 @@ let rec build g (var : int -> string) t : string =
   else if is_ground t then
     (match t with
      | `Nil () -> "Jit.nil"
-     | `Atom _ | `Int _ | `Float _ | `Chrs _ -> ground_expr g t     (* inline: static data *)
+     | `Atom _ | #is_number | `Chrs _ -> ground_expr g t            (* inline: static data *)
      | _       ->
         let txt = pl_writeq_to_string t in
         let txt = if Stdlib.String.length txt > 70 then Stdlib.String.sub txt 0 66 ^ " ..." else txt in
@@ -1919,7 +1922,7 @@ let rec head_step ?skip g bound ind (e:string) (p:plTerm) : hstep =
      let c = build g (fun _ -> assert false) p and zc = z_const g z in
      Direct (Printf.sprintf "Jit.match_small_int alt %s %s %s" e c zc,
              direct_test e "`Int y" c (Printf.sprintf "y == %s" zc))
-  | `Int _ | `Float _ ->                    (* big integers, floats *)
+  | #is_number ->                           (* big integers, floats, rational numbers *)
      Step (Printf.sprintf "Jit.match_atomic alt %s %s" e (build g (fun _ -> assert false) p), [])
   | _ when is_ground p ->                   (* one hoisted constant *)
      Step (Printf.sprintf "Jit.match_ground alt %s %s" e (build g (fun _ -> assert false) p), [])
@@ -2092,7 +2095,7 @@ let rec nexpr g (var : int -> string) (me:string) e : string =
       (nexpr g var me x) (nexpr g var me y) o me in
   if is_var e then leaf (var (vid e))
   else match e with
-  | `Int _ | `Float _ ->
+  | #is_number as e ->
      (match e with
       | `Int z -> Printf.sprintf "(`Int %s : is_number)" (z_const g z)
       | `Float f when Float.is_finite f -> Printf.sprintf "(`Float (%h) : is_number)" f

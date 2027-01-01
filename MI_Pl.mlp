@@ -307,7 +307,8 @@ let [@inline always] z_gt a b = if both_z_fit_int a b then unsafe__int_of_z a > 
 let [@inline always] z_ge a b = if both_z_fit_int a b then unsafe__int_of_z a >= unsafe__int_of_z b else Z.compare a b >= 0
 let [@inline always] z_eq a b = if both_z_fit_int a b then unsafe__int_of_z a =  unsafe__int_of_z b else Z.equal a b
 let [@inline always] z_ne a b = if both_z_fit_int a b then unsafe__int_of_z a <> unsafe__int_of_z b else not (Z.equal a b)
-(* flag max_integer_size: the largest integer an arithmetic step may
+(* flag max_integer_size: the largest integer (also as numerator or
+   denominator of a rational number) an arithmetic step may
    produce, in bits (the flag counts bytes, at least 128; max_int =
    unbounded).  GMP ends the whole process (abort ()) when an allocation
    fails, which no catch/3 can handle.  Beyond the limit: error(resource_
@@ -332,6 +333,12 @@ let [@inline never] check_z_exact z = check_integer_bits (Z.numbits z)
 let [@inline] check_z (z : Z.t) =
   if z_limbs z > (!max_integer_bits + 63) lsr 6 then check_z_exact z;
   z
+
+let check_q (q : Q.t) = ignore (check_z q.num); ignore (check_z q.den); q
+(* a rational number as text: SWI's syntax, 1r3 *)
+let string_of_q (q : Q.t) = Z.to_string q.num ^ "r" ^ Z.to_string q.den
+let q_equal (a : Q.t) (b : Q.t) = Z.equal a.num b.num && Z.equal a.den b.den       (* lowest terms *)
+let q_hash  (a : Q.t) = Z.hash a.num * 1000003 + Z.hash a.den
 
 let z_add_big a b = check_z (Z.add a b)
 let z_sub_big a b = check_z (Z.sub a b)
@@ -496,16 +503,18 @@ type is_Atom      = [ `Atom  of string             ]
 type is_Chars     = [ `Chrs  of string * int * int ]
 type is_integer   = [ `Int   of Z.t                ]
 type is_float     = [ `Float of float              ]
+type is_rat       = [ `Rat   of Q.t                ]   (* never an integer: that is `Int; in lowest terms, denominator >= 2 *)
 type is_Nil       = [ `Nil   of unit               ]
 
 (* the key of a clause's first argument in the index of a dynamic
    predicate (pd_index): its principal functor; KVar: a variable.  Own
    equality and hash: no polymorphic compare (compare_val) *)
-type pd_key = KVar | KNone | KF of string * int | KI of Z.t | KFl of float
+type pd_key = KVar | KNone | KF of string * int | KI of Z.t | KQ of Q.t | KFl of float
 let pd_key_equal a b =
   match a, b with
   | KF(f,n), KF(g,m) -> n = m && String.equal f g
   | KI x,    KI y    -> Z.equal x y
+  | KQ x,    KQ y    -> q_equal x y
   | KFl x,   KFl y   -> Float.equal x y
   | KVar,    KVar    -> true
   | KNone,   KNone   -> true
@@ -514,6 +523,7 @@ let pd_key_hash = function
   | KF(f,n) -> Stdlib.String.hash f + n
   | KI z    -> if z_fits_int z then let i = unsafe__int_of_z z in i lxor (i asr 7) lxor (i asr 17)
                else Z.hash z
+  | KQ x    -> q_hash x
   | KFl x   -> Stdlib.Hashtbl.hash x
   | KVar | KNone -> 0
 module PdKeyTbl = Stdlib.Hashtbl.Make(struct type t = pd_key
@@ -526,6 +536,7 @@ type engine_ext += No_ext
 type plTerm =
  [
  | is_integer
+ | is_rat
  | is_float
  | is_Nil
  | is_Atom
@@ -919,7 +930,8 @@ type is_LIST = [ is_List | is_Chars ]
 type is_CONS         = [ is_Cons      | is_LIST     ]
 type is_var          = [ is_AttVar    | is_PlainVar ]
 type is_atom         = [ is_Atom      | is_Nil      ]
-type is_number       = [ is_float     | is_integer  ]
+type is_exact        = [ is_rat       | is_integer  ]
+type is_number       = [ is_float     | is_exact    ]
 type is_compound2    = [ is_Compound2 | is_CONS | is_pair ]
 type is_compound1    =   is_Compound1
 
@@ -952,8 +964,9 @@ type no_CONS_var      = [is_atom|is_Compound                |is_pair|is_mutable|
 
 type no_ListFront_var = [is_Atom|is_Compound1_2|is_compoundN|is_pair|is_mutable|is_number ]
 
-type no_float_var     = [is_atom|is_compound                        |is_mutable|is_integer]
-type no_integer_var   = [is_atom|is_compound                        |is_mutable|is_float  ]
+type no_float_var     = [is_atom|is_compound                        |is_mutable|is_exact  ]
+type no_integer_var   = [is_atom|is_compound                        |is_mutable|is_float|is_rat]
+type no_rat_var       = [is_atom|is_compound                        |is_mutable|is_float|is_integer]
 type no_mutable_var   = [is_atom|is_compound                                   |is_number ]
 type no_Nil_var       = [is_Atom|is_compound                        |is_mutable|is_number ]
 type no_pair_var      = [is_atom|is_Compound | is_CONS              |is_mutable|is_number ]
@@ -975,7 +988,7 @@ type no_PlainVar      = [is_atomic|is_AttVar | is_compound          |is_mutable 
              type CONCAT3(is_,t,_var) = [ CONCAT( is_,t)      | is_var ];;
   T(Atom) T(CONS) T(Compound1) T(Compound2) T(CompoundN) T(Cons) T(ListFront) T(Nil)
   T(atom) T(atomic) T(atomic_mutable) T(callable) T(compound) T(compound1) T(compound2)
-  T(compoundN) T(float) T(integer) T(mutable) T(number) T(pair)
+  T(compoundN) T(float) T(integer) T(rat) T(mutable) T(number) T(pair)
 #undef T
 
 type no_nonvar = is_var
@@ -2385,6 +2398,7 @@ let pl_copy_term_and_intern_strings ?(max = max_int) (term:plTerm) : plTerm =
     | `Mut m            -> `Mut m (* perform actual copy of heap-cell *)
     | `Nil ()           -> `Nil ()
     | `Float f          -> `Float f
+    | `Rat q            -> `Rat q
     | `Int x            -> `Int x
     | `Atom s           -> fst (m s)
     | `Chrs(s,ofs,len)  -> mk_chrs ~str:(snd (m s)) ~ofs ~len
@@ -2458,6 +2472,7 @@ let pl_copy_term ?(share_mutables = false) ?(intern = false) ~map x : plTerm =
     | `Chrs(s,o,l) -> `Chrs((if intern then snd (strings s) else s),o,l)
     | `Atom s      -> if intern then fst (strings s) else `Atom s
     | `Float f     -> `Float f
+    | `Rat q       -> `Rat q
     | `Mut m       -> if share_mutables then `Mut m
                       else (match List.assq_opt m !muts with
                             | Some c -> c
@@ -2634,7 +2649,8 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
 
   let f_tbl =  FloatHashtbl.create 9 and
       s_tbl = StringHashtbl.create 9 and
-      z_tbl =      ZHashtbl.create 9  in
+      z_tbl =      ZHashtbl.create 9  and
+      q_seen = ref []                 in
 
   let acc     = ref [] in
   let add f a = acc := (map_el f a) :: !acc in
@@ -2645,6 +2661,8 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
     if StringHashtbl.maybe_add s_tbl k () then add (plAtom s) n
   and add_f f =
     if FloatHashtbl.maybe_add  f_tbl f () then add (`Float f) 0
+  and add_q q =
+    if not (List.exists ~f:(q_equal q) !q_seen) then begin q_seen := q :: !q_seen; add (`Rat q) 0 end
   and add_z z =
     if ZHashtbl.maybe_add      z_tbl z () then add (`Int   z) 0 in
 
@@ -2655,6 +2673,7 @@ let pl_term_functors_rev ~map_el (x:plTerm) : plTerm list =
     | #is_mutable_var              -> next k
     | `Int z                       -> add_z z; next k
     | `Float d                     -> add_f d; next k
+    | `Rat q                       -> add_q q; next k
     | `List(x,xs)             as t -> add_s "." 2; mark t; f x (V_elems(xs,k))
     | `Cons(x,y)              as t -> add_s "." 2; mark t; f x (V_term(y,k))
     | `Pair(x,y)              as t -> add_s "-" 2; mark t; f x (V_term(y,k))
@@ -2774,6 +2793,7 @@ let plCopyTerm (eng:pl_engine) x = match (x :> plTerm) with
   | `Atom a      -> `Atom a
   | `Int x       -> `Int x                                   (* perform actual copy here *)
   | `Float f     -> `Float f
+  | `Rat q       -> `Rat q
   | `Nil ()      -> `Nil ()
   | term         -> pl_copy_term ~map:(fun _ -> plFreshVar eng) term;;
 
@@ -2964,7 +2984,7 @@ let pl__UnknownPredicate ~me (f:string) (a:int) (ctx:pl_context) (_:pl_cont) (al
                                       |> CONCAT(pl0_is_,x)  [@@inline];;
   T(AttVar) T(CONS) T(Compound1) T(Compound1_var) T(Nil) T(Nil_var)
   T(CONS_var) T(PlainVar) T(atom) T(atomic) T(callable) T(compound)
-  T(float) T(float_var) T(integer) T(integer_var) T(mutable) T(nonvar)
+  T(float) T(float_var) T(rat) T(rat_var) T(integer) T(integer_var) T(mutable) T(nonvar)
   T(number) T(pair) T(pair_var) T(var) T(Atom_var) T(Atom) T(Compound2)
   T(Compound2_var) T(CompoundN) T(CompoundN_var)
 #undef T
@@ -3399,6 +3419,7 @@ let try_Get_Chars_or_Codes ~me ~chars list =
 let pl_get_string_of_number ~me t =
   pl_get_number ~me t
   |> function `Float f -> f |> my_string_of_float
+            | `Rat   q -> q |> string_of_q
             | `Int   z -> z |> Z.to_string;;
 
 let pl_get_chars_or_codes ~me ~chars xs =
@@ -4740,6 +4761,8 @@ let plSubsumesTerm ~tbl ~generic ~specific =
                                  | `Atom  y    -> String.equal x y && next k)
     | `Int   x, y -> (match y with #no_integer -> false
                                  | `Int   y    -> Z.equal x y && next k)
+    | `Rat   x, y -> (match y with `Rat y      -> q_equal x y && next k
+                                 | _           -> false)
     | `Float x, y -> (match y with #no_float   -> false
                                  | `Float y    -> Float.equal x y && next k)
 
@@ -4779,11 +4802,11 @@ let plSubsumesTerm ~tbl ~generic ~specific =
 
 (*
 
-mutable < variable < float < int < atom < compound
+mutable < variable < float < int, rational < atom < compound
 
 variable: id
 float: numeric
-int:   numeric
+int, rational: numeric
 
 atoms: lexicographic
 compound: (arity,functor,arguments-left-to-right)
@@ -4799,6 +4822,9 @@ let rec plTermCompare p q =
   | `Float f, `Float g -> Float.compare f g
   |   `Mut x, `Mut y   -> Int.compare x.m_id y.m_id
   |   `Int i, `Int j   -> Z.compare i j
+  |   `Rat x, `Rat y   -> Q.compare x y
+  |   `Int i, `Rat y   -> Q.compare (Q.of_bigint i) y
+  |   `Rat x, `Int j   -> Q.compare x (Q.of_bigint j)
 
   | #is_Nil, #is_Nil -> 0                      (* comparing two atoms *)
   | #is_Nil, `Atom t -> String.compare "[]" t
@@ -4822,14 +4848,14 @@ let rec plTermCompare p q =
   (* specify total order between values of different Prolog types *)
   |      #is_var, (#is_mutable               ) -> 1
   |    #is_float, (#is_mutable_var           ) -> 1
-  |  #is_integer, (#is_mutable_var|#is_float ) -> 1
+  |    #is_exact, (#is_mutable_var|#is_float ) -> 1
   |     #is_atom, (#is_mutable_var|#is_number) -> 1
   | #is_compound, (#is_mutable_var|#is_atomic) -> 1
 
   |  #is_mutable, (#is_number_var|#is_callable) -> -1
   |      #is_var, ( #is_number   |#is_callable) -> -1
-  |    #is_float, (  #is_integer |#is_callable) -> -1
-  |  #is_integer, (               #is_callable) -> -1
+  |    #is_float, (    #is_exact |#is_callable) -> -1
+  |    #is_exact, (               #is_callable) -> -1
   |     #is_atom, (               #is_compound) -> -1
 
   (* comparisons of two compound1 or two compound2 terms *)
@@ -4879,6 +4905,7 @@ let rec plIdenticalTo p q =
   | `Float x, `Float y -> Float.equal x y
   |   `Mut x, `Mut y   -> Int.equal x.m_id y.m_id
   |   `Int x, `Int y   -> Z.equal x y
+  |   `Rat x, `Rat y   -> q_equal x y
   |  `Nil (), `Nil ()  -> true
   |  `Atom x, `Atom y  -> String.equal x y
 
@@ -4894,6 +4921,7 @@ let rec plIdenticalTo p q =
 
   |  #is_mutable, #no_mutable  -> false
   |    #is_float, #no_float    -> false
+  |      #is_rat, _            -> false
   |  #is_integer, #no_integer  -> false
   |      #is_Nil, #no_Nil      -> false
   |     #is_Atom, #no_Atom     -> false
@@ -4980,6 +5008,7 @@ module PlTermHash =
     let hash_Nil () = (Obj.magic `Nil : int)
 
     let hash_num (n:is_number) = n |> function `Int   z -> z |> Z.hash
+                                             | `Rat   q -> q |> q_hash
                                              | `Float f -> f |> Float.hash
 
     (* of a list: whatever it consists of, `Cons's, a `List or a `Chrs *)
@@ -5025,7 +5054,7 @@ module PlTermHashtbl = Hashtbl.Make(PlTermHash);;
 type token = T_layout of string
            | T_name of string
            | T_var of string | T_anon_var
-	   | T_int of string | T_float of string
+	   | T_int of string | T_float of string | T_rat of string     (* 1r3 *)
 	   | T_double_quoted_list of string (* better: T_string *)
            | T_open | T_open_ct | T_close
 	   | T_open_list  | T_close_list
@@ -5047,6 +5076,7 @@ let string_of_token = function
   | T_anon_var -> "T_anon_var"
   | T_int s -> Printf.sprintf "T_int(%s)" s
   | T_float s -> Printf.sprintf "T_float(%s)" s
+  | T_rat s -> Printf.sprintf "T_rat(%s)" s
   | T_double_quoted_list s -> "\"" ^ s ^ "\""
   | T_open -> "T_open"
   | T_open_ct -> "T_open_ct"
@@ -5126,6 +5156,14 @@ let read_quoted ~me ~quote ~pos ~len (s:string) : string =
        begin loop pos;
              Buffer.contents buf
        end;;
+
+(* the number of the text 1r3: reduced, an integer as such *)
+let number_of_rat_text (s:string) : is_exact =
+  let r = String.index s 'r' in
+  let q = Q.make (Z.of_string (String.sub s ~pos:0 ~len:r))
+                 (Z.of_string (String.sub s ~pos:(r+1) ~len:(String.length s - r - 1))) in
+  if Z.equal q.den Z.one then `Int q.num else `Rat q
+let neg_exact : is_exact -> is_exact = function `Int z -> `Int (Z.neg z) | `Rat q -> `Rat (Q.neg q)
 
 let int_of_stringX ~me (s:string) =
   let n = String.length s in
@@ -5519,9 +5557,19 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
                                 else unget s '\''
       | Some(_) | None -> unget s '\'';;
 
+    (* the denominator: digits, not all of them 0 *)
+    let read_rat_token s buf =
+      add_chars_while s buf is_dec_digit;
+      let t = Buffer.contents buf in
+      let r = String.index t 'r' in
+      if String.for_all ~f:(fun c -> c = '0') (String.sub t ~pos:(r+1) ~len:(String.length t - r - 1)) then
+        raise (Lex_error (plAtom "zero_denominator"));
+      T_rat t
+
     let read_number_token s buf =                                  (* could be FP-num / integer *)
       add_chars_while s buf is_dec_digit;
       match peek_opt s with
+      | Some('r') when add_2chars_if_2nd_does s buf is_dec_digit -> read_rat_token s buf
       | Some(' '|'_') -> read_int_token_based s buf is_dec_digit
       | Some('.') when add_2chars_if_2nd_does s buf is_dec_digit -> read_float_token s buf
       | Some(_) | None -> T_int(Buffer.contents buf)
@@ -5535,6 +5583,7 @@ module MakePlTokenizer(S:InputStreamWithUngetType) : (PlTokenizer with type src 
       | Some('_'|' ')  -> read_int_token_based s buf is_dec_digit
       | Some('\'')     -> read_int_token_0'    s buf; T_int(Buffer.contents buf)
       | Some('0'..'9') -> read_number_token    s buf
+      | Some('r')  when add_2chars_if_2nd_does s buf is_dec_digit -> read_rat_token s buf
       | Some('.')  when add_2chars_if_2nd_does s buf is_dec_digit -> read_float_token s buf
       | Some(_) | None -> T_int(Buffer.contents buf)
 
@@ -5858,7 +5907,7 @@ end = struct
                 "=@="; "\\=@=" (* non-ISO: variant, as SWI-Prolog, Scryer *) ]);
    ( 550, XFY, [":"]);
    ( 500, YFX, ["+"; "-"; "/\\"; "\\/"; "xor" (* as SWI, Scryer, Trealla *)]);
-   ( 400, YFX, ["*"; "/"; "//"; "div" (* Cor.2 *); "rem"; "mod"; "<<"; ">>"]);
+   ( 400, YFX, ["*"; "/"; "//"; "div" (* Cor.2 *); "rem"; "mod"; "<<"; ">>"; "rdiv"]);
    ( 200, XFX, ["**"]);
    ( 200, XFY, ["^"]);
    ( 200,  FY, ["+" (* Cor.2 *); "-"; "\\"]);
@@ -6149,6 +6198,15 @@ let rec shift_token ~me ~in_list next_tokens tok stack =
        | ((T_name "-"),_,_,____)::[]                                       -> shift  ((plInt_of_z (Z.neg i)):>plTerm) (T_int ("-" ^ s)) []
        | _________________________________________________________________ -> shift  ((plInt_of_z        i ):>plTerm) (T_int        s ) stack)
 
+  | T_rat s ->
+      let n = number_of_rat_text s in
+      let neg = neg_exact n in
+      (match stack with
+       | ((T_name "-"),_,_,spec)::(_::_ as stack)
+            when not (PlOpXSpec.is_INFIX spec) -> shift (neg :> plTerm) (T_rat ("-" ^ s)) stack
+       | ((T_name "-"),_,_,____)::[]           -> shift (neg :> plTerm) (T_rat ("-" ^ s)) []
+       | _____________________________________ -> shift (n   :> plTerm) (T_rat        s ) stack)
+
   | T_float s ->
       let v = finiteFloat_of_text ~me s in
       (match stack with
@@ -6342,6 +6400,7 @@ let atom_needs_quotes (s:string) =
 let rec starts_with_nonneg_number term =
   match pl_deref term with
   | `Int i   -> Z.sign i >= 0
+  | `Rat q   -> Q.sign q > 0
   | `Float f -> not (Float.sign_bit f)
   | #is_compound2 as t when PlOperators.is_infix_op (functor_of_compound t) ->
      starts_with_nonneg_number (fst (args_of_compound2 t))
@@ -6586,6 +6645,7 @@ let write_termX ?(do_reset = true) ?flush ?(portray : (plTerm -> string option) 
     match pl_deref term with
     | `Mut   m -> puts "'$mutable'(<abstract>,"; puts (string_of_int m.m_time); puts ")"; go rest
     | `Int   i -> write_num ~is_neg:(i < Z.zero) (i |> Z.to_string); go rest
+    | `Rat   q -> write_num ~is_neg:(Q.sign q < 0) (string_of_q q); go rest
     | `Float f -> write_num ~is_neg:(Float.sign_bit f) (f |> my_string_of_float); go rest
 
     | #is_var as v -> let id = get_var_id v in
@@ -6746,6 +6806,7 @@ let write_term ?(do_reset = true) ?flush ?portray ~(flags:PlWriteTermFlags.t) ?(
   match pl_deref term with
   | t when portray <> None        -> ignore (write_termX ~do_reset ?flush ?portray ~flags ~var_name_assoc ~buf t)
   | `Int i                        -> Buffer.add_string buf (Z.to_string i)
+  | `Rat q                        -> Buffer.add_string buf (string_of_q q)
   | `Float f                      -> Buffer.add_string buf (my_string_of_float f)
   | #is_Nil                       -> Buffer.add_string buf "[]"
   | `Atom s when not flags.quoted -> Buffer.add_string buf s
@@ -7563,11 +7624,13 @@ let rec pl_unify_gen ~occ_chk (ctx:pl_context) (alt:pl_alt) x1 x2 : bool =
   | `Atom  x, `Atom  y -> String.equal x y
   | `Float x, `Float y ->  Float.equal x y
   | `Int   x, `Int   y ->      Z.equal x y
+  | `Rat   x, `Rat   y ->      q_equal x y
   | `Nil  (), `Nil  () -> true
 
   | #is_Nil      , #no_Nil       -> false
   | #is_Atom     , #no_Atom      -> false
   | #is_float    , #no_float     -> false
+  | #is_rat      , _             -> false
   | #is_integer  , #no_integer   -> false
   | #is_compound , #no_compound  -> false
   | #is_Compound1, #no_Compound1 -> false
@@ -7771,10 +7834,12 @@ let plUnifyN pairs cc alt = plUnifyN_generic ~occ_chk:OC_Error pairs cc alt    [
 (* see pl0_unify_byteNU above: NU implementation, CPS wrapper *)
 let [@inline always] pl0_unify_numberNU (n:is_number) x ctx alt =
   match (x:>plTerm), n with
-  |    #is_integer , #is_float   -> false
-  |      #is_float , #is_integer -> false
+  |    #is_integer , (#is_float | #is_rat) -> false
+  |      #is_float , #is_exact   -> false
+  |        #is_rat , (#is_float | #is_integer) -> false
   | #no_number_var , ___________ -> false
   |         `Int x , `Int y      ->     Z.equal x y
+  |         `Rat x , `Rat y      ->     q_equal x y
   |       `Float x , `Float y    -> Float.equal x y
   |   #is_var as v , num         -> pl_bind_var_to_varfreeNU v num ctx alt;;
 
@@ -8509,35 +8574,49 @@ end = struct
     let f = Z.to_float i in
     if Float.is_finite f then f else finiteFloat_of_IEEEfp ~me f;;
 
+  let f_of_q ~me (q:Q.t) = finiteFloat_of_IEEEfp ~me (Q.to_float q);;
+
   let [@inline always] f_of_plNUM ~me = function
     | `Int   z -> z |> finiteFloat_of_Z ~me
-    | `Float f -> f;;
+    | `Float f -> f
+    | `Rat   q -> f_of_q ~me q;;
 
   let plNUM_of_f ~me f = let f = finiteFloat_of_IEEEfp ~me f in
                          (`Float f     :> is_number)   [@@inline];;
   let plNUM_of_i     i = (plInt_of_i i :> is_number)   [@@inline];;
   let plNUM_of_z     z = (plInt_of_z z :> is_number)   [@@inline];;
 
-  let plNUM_is_i = function #is_integer -> true  | #is_float -> false;;
-  let plNUM_is_f = function #is_integer -> false | #is_float -> true;;
+  (* a rational number that is an integer is `Int *)
+  let plNUM_of_q (q:Q.t) : is_number =
+    if z_eq_1 q.den then plNUM_of_z (check_z q.num) else `Rat (check_q q);;
+
+  let plNUM_is_i = function #is_integer -> true  | #is_float | #is_rat     -> false;;
+  let plNUM_is_f = function #is_float   -> true  | #is_exact               -> false;;
 
   let [@inline always] get_F ~me (x:is_number) =
     match x with
     | `Float f -> f
-    | `Int   _ -> plThrow__error__type_error__float ~me (x :> plTerm);;
+    | #is_exact -> plThrow__error__type_error__float ~me (x :> plTerm);;
 
   let [@inline always] get_Z ~me (x:is_number) =
     match x with
     | `Int   z -> z
-    | `Float _ -> plThrow__error__type_error__integer ~me (x:>plTerm);;
+    | #is_float | #is_rat -> plThrow__error__type_error__integer ~me (x:>plTerm);;
+
+  let get_Q ~me (x:is_number) : Q.t =
+    match x with
+    | `Int   z -> Q.of_bigint z
+    | `Rat   q -> q
+    | `Float _ -> plThrow__error__type_error ~me (`Atom "rational") (x:>plTerm);;
 
   (* ..._to_... : always works, no exceptions
      ..._of_... : may raise exn
      ..._of_..._opt : reified to option-type (None | Some _) *)
 
-  let plArithFun_1_x_to_x ~me i_to_i f_to_f (x:is_number) : is_number =
+  let plArithFun_1_x_to_x ~me i_to_i f_to_f q_to_q (x:is_number) : is_number =
     match x with
     | `Int   z -> z |> i_to_i |> plNUM_of_z
+    | `Rat   q -> q |> q_to_q |> plNUM_of_q
     | `Float f -> f |> f_to_f |> plNUM_of_f ~me
 
   let plArithFun_1_f_to_f  ~me f_to_f x =
@@ -8546,8 +8625,10 @@ end = struct
   let plArithFun_1_fi_to_f ~me f_to_f x =
     plNUM_of_f ~me (f_to_f (f_of_plNUM ~me x));;
 
-  let plArithFun_1_f_to_i  ~me f_to_i x =
-    plNUM_of_z (Z.of_float (f_to_i (get_F ~me x)));;
+  let plArithFun_1_f_to_i  ~me f_to_i q_to_z (x:is_number) =
+    match x with
+    | `Rat q -> plNUM_of_z (q_to_z q)
+    | _      -> plNUM_of_z (Z.of_float (f_to_i (get_F ~me x)));;
 
   let plArithFun_integer f ~me =
     try  plNUM_of_z (f ~me)
@@ -8566,10 +8647,17 @@ end = struct
     ff_to_f (x |> f_of_plNUM ~me) (f_of_plNUM ~me y)
     |> plNUM_of_f ~me                                       [@@inline];;
 
-  let plArithFun_2fi ~me ii_to_i ff_to_f x y =
-    if   plNUM_is_i x && plNUM_is_i y
-    then plNUM_of_z (ii_to_i (get_Z ~me x) (get_Z ~me y))
-    else plArithFun_2f ~me ff_to_f x y         [@@inline];;
+  let [@inline never] plArithFun_2_other ~me ff_to_f qq_to_q (x:is_number) (y:is_number) : is_number =
+    match x, y with
+    | `Float _, _ | _, `Float _ -> plArithFun_2f ~me ff_to_f x y
+    | _                         -> plNUM_of_q (qq_to_q (get_Q ~me x) (get_Q ~me y));;
+
+  (* integers; floats; and what is left: with a rational number *)
+  let plArithFun_2fi ~me ii_to_i ff_to_f qq_to_q (x:is_number) (y:is_number) : is_number =
+    match x, y with
+    | `Int   x, `Int   y -> plNUM_of_z (ii_to_i x y)
+    | `Float a, `Float b -> plNUM_of_f ~me (ff_to_f a b)
+    | _                  -> plArithFun_2_other ~me ff_to_f qq_to_q x y         [@@inline];;
 
   (* how to realize clauses like "neither an integer nor a float with an integer value" ? *)
   let plArithFun_2_Int_Power ~me a b =                       (* Cor.3 *)
@@ -8589,6 +8677,14 @@ end = struct
                                        plNUM_of_z (check_z (Z.pow x n)) end
        else if y |> z_fits_int  then plThrow__error__type_error__float      ~me (a :> plTerm)
        else                          plThrow__error__resource_error__memory ~me
+    | (`Rat x, `Int y) when z_fits_int y && y |> z_eq_0 |> not ->                     (* exact *)
+       let n = abs (unsafe__int_of_z y) in
+       let bits = max (Z.numbits x.num) (Z.numbits x.den) in                          (* >= 2 *)
+       if n > !max_integer_bits / (bits - 1) then integer_too_big ();
+       let num = Z.pow x.num n and den = Z.pow x.den n in
+       plNUM_of_q (if Z.sign y > 0 then Q.make num den else Q.make den num)
+    | (`Rat _, `Int y) when y |> z_eq_0  -> plNUM_of_i 1
+    | (`Rat _, `Int _)                   -> plThrow__error__resource_error__memory ~me
     | _____ -> plArithFun_2f ~me Float.pow a b;;
 
   let eval_error ~me f a =
@@ -8604,9 +8700,9 @@ end = struct
     | `Atom a when str_is_char a       -> plNUM_of_i (code_of_charStr a)
     | ________________________________ -> eval_error ~me "." 2;;
 
-  #define X_X(zFUN,fFUN)  plArithFun_1_x_to_x  ~me (zFUN) (fFUN) x
+  #define X_X(zFUN,fFUN,qFUN)  plArithFun_1_x_to_x  ~me (zFUN) (fFUN) (qFUN) x
   #define FI_F(fFUN)      plArithFun_1_fi_to_f ~me (fFUN) x
-  #define F_I(fFUN)       plArithFun_1_f_to_i  ~me (fFUN) x
+  #define F_I(fFUN,qFUN)  plArithFun_1_f_to_i  ~me (fFUN) (qFUN) x
   #define F_F(fFUN)       plArithFun_1_f_to_f  ~me (fFUN) x
 
   #define FI(fzFUN)       plArithFun_2fi ~me (Z.fzFUN) (Float.fzFUN) x y
@@ -8636,6 +8732,13 @@ end = struct
        else let n = Z.numbits z in
             if n < 1000 then lg (Z.to_float z)
             else let k = n - 64 in lg (Z.to_float (Z.shift_right z k)) +. float k *. scale
+    | `Rat q   ->
+       if Q.sign q <= 0 then nan
+       else let f = Q.to_float q in
+            if f > 1e-300 && f < infinity then lg f
+            else let top z = let k = max 0 (Z.numbits z - 64) in                  (* beyond the range *)
+                             lg (Z.to_float (Z.shift_right z k)) +. float k *. scale in
+                 top q.num -. top q.den
   let num_ln   = num_log Float.log  (Float.log 2.0)
   let num_log2 = num_log Float.log2 1.0
   let num_log10 = num_log Float.log10 (Float.log10 2.0)
@@ -8647,6 +8750,24 @@ end = struct
     else if lb = 0.0 then (if lx = 0.0 then plThrow__error__evaluation_error__undefined ~me
                            else plThrow__error__evaluation_error__zero_divisor ~me)
     else plNUM_of_f ~me (lx /. lb)
+
+  (* half away from zero, as round/1 for floats *)
+  let q_round (q:Q.t) : Z.t =
+    let two = Z.of_int 2 in
+    let r = Z.fdiv (Z.add (Z.mul two (Z.abs q.num)) q.den) (Z.mul two q.den) in
+    if Q.sign q < 0 then Z.neg r else r
+
+  (* the first convergent of the continued fraction of f that is f as a float *)
+  let q_rationalize (f:float) : Q.t =
+    let x = Q.of_float f in
+    let rec go (r:Q.t) h1 k1 h0 k0 =                     (* h1/k1: the last convergent, h0/k0: that before *)
+      let a = Z.fdiv r.num r.den in
+      let h = Z.add (Z.mul a h1) h0 and k = Z.add (Z.mul a k1) k0 in
+      let c = Q.make h k in
+      if Q.to_float c = Float.abs f then c
+      else go (Q.inv (Q.sub r (Q.of_bigint a))) h k h1 k1 in
+    let c = if Q.sign x = 0 then x else go (Q.abs x) Z.one Z.zero Z.zero Z.one in
+    if Q.sign x < 0 then Q.neg c else c
 
   let op1_fn ~me f : me:plTerm -> is_number -> is_number =
     match f with
@@ -8662,9 +8783,9 @@ end = struct
       F_F(fun x -> fst (modf x)))
     | "float_integer_part" -> (fun ~me x ->
       F_F(fun x -> snd (modf x)))
-    | "+"        -> (fun ~me x -> X_X(Fun.id,Fun.id))
-    | "-"        -> (fun ~me x -> X_X(z_neg,Float.neg))
-    | "abs"      -> (fun ~me x -> X_X(Z.abs,Float.abs))
+    | "+"        -> (fun ~me x -> X_X(Fun.id,Fun.id,Fun.id))
+    | "-"        -> (fun ~me x -> X_X(z_neg,Float.neg,Q.neg))
+    | "abs"      -> (fun ~me x -> X_X(Z.abs,Float.abs,Q.abs))
     | "acos"     -> (fun ~me x -> FI_F(acos))
     | "acosh"    -> (fun ~me x -> FI_F(Float.acosh))
     | "asin"     -> (fun ~me x -> FI_F(asin))
@@ -8674,33 +8795,42 @@ end = struct
                                       if   Float.abs x < 1.0
                                       then Float.atanh x
                                       else nan)))  (* 1,-1: undefined *)
-    | "ceiling"  -> (fun ~me x -> F_I(ceil))
+    | "ceiling"  -> (fun ~me x -> F_I(ceil,(fun (q:Q.t) -> Z.cdiv q.num q.den)))
     | "cos"      -> (fun ~me x -> FI_F(cos))
     | "cosh"     -> (fun ~me x -> FI_F(cosh))
     | "exp"      -> (fun ~me x -> FI_F(exp))
     | "float"    -> (fun ~me x -> FI_F(Fun.id))
-    | "floor"    -> (fun ~me x -> F_I(floor))
+    | "floor"    -> (fun ~me x -> F_I(floor,(fun (q:Q.t) -> Z.fdiv q.num q.den)))
     | "log"      -> (fun ~me x -> plNUM_of_f ~me (num_ln   x))
     | "log10"    -> (fun ~me x -> plNUM_of_f ~me (num_log10 x))
     | "log2"     -> (fun ~me x -> plNUM_of_f ~me (num_log2 x))
-    | "round"    -> (fun ~me x -> F_I(Float.round))
-    | "sign"     -> (fun ~me x -> X_X(z_sign,f_sign))
+    | "round"    -> (fun ~me x -> F_I(Float.round,q_round))
+    | "sign"     -> (fun ~me x -> X_X(z_sign,f_sign,(fun q -> Q.of_int (Q.sign q))))
     | "sin"      -> (fun ~me x -> FI_F(sin))
     | "sinh"     -> (fun ~me x -> FI_F(sinh))
     | "sqrt"     -> (fun ~me x -> FI_F(sqrt))
     | "tan"      -> (fun ~me x -> FI_F(tan))
     | "tanh"     -> (fun ~me x -> FI_F(tanh))
-    | "truncate" -> (fun ~me x -> F_I(Float.trunc))
+    | "truncate" -> (fun ~me x -> F_I(Float.trunc,(fun (q:Q.t) -> Z.div q.num q.den)))
+    | "numerator"   -> (fun ~me x -> plNUM_of_z (get_Q ~me x).num)
+    | "denominator" -> (fun ~me x -> plNUM_of_z (get_Q ~me x).den)
+    | "rational"    -> (fun ~me x -> match x with
+                                     | `Float f -> plNUM_of_q (Q.of_float f)
+                                     | _        -> x)
+    | "rationalize" -> (fun ~me x -> match x with
+                                     | `Float f -> plNUM_of_q (q_rationalize f)
+                                     | _        -> x)
     | f          -> eval_error ~me f 1;;
 
   (* helpers for /, **, atan2, max, min (ISO 9.1.7, 9.3, Cor.2) *)
   let num_is_zero : is_number -> bool = function
-    | `Int z -> Z.sign z = 0 | `Float f -> f = 0.0
+    | `Int z -> Z.sign z = 0 | `Float f -> f = 0.0 | `Rat _ -> false
   let num_is_neg : is_number -> bool = function
-    | `Int z -> Z.sign z < 0 | `Float f -> f < 0.0
+    | `Int z -> Z.sign z < 0 | `Float f -> f < 0.0 | `Rat q -> Q.sign q < 0
   let num_float (x:is_number) : float = match x with
     | `Float f -> f
     | `Int z   -> (try Z.to_float z with _ -> if Z.sign z < 0 then neg_infinity else infinity)
+    | `Rat q   -> Q.to_float q
   (* max/min of an integer and a float: the larger/smaller one in its own
      type; equal values: the float (as SWI; ISO leaves it open) *)
   let num_max_min ~me ~(max:bool) (x:is_number) (y:is_number) : is_number =
@@ -8708,6 +8838,8 @@ end = struct
     then plNUM_of_z ((if max then Z.max else Z.min) (get_Z ~me x) (get_Z ~me y))
     else if plNUM_is_f x && plNUM_is_f y
     then plArithFun_2f ~me (if max then Float.max else Float.min) x y
+    else if not (plNUM_is_f x || plNUM_is_f y)
+    then (if (Q.compare (get_Q ~me x) (get_Q ~me y) > 0) = max then x else y)
     else let c = Float.compare (num_float x) (num_float y) in
          if c = 0 then (if plNUM_is_f x then x else y)
          else if (c > 0) = max then x else y
@@ -8719,19 +8851,27 @@ end = struct
       then plThrow__error__evaluation_error__undefined ~me
       else F(Float.atan2))
     | "copysign" -> (fun ~me x y -> F(Float.copy_sign))
-    | "*"   -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul x y)
+    | "*"   -> (fun ~me x y -> plArithFun_2fi ~me z_mul Float.mul Q.mul x y)
     | "**"  -> (fun ~me x y ->
                   if num_is_zero x && num_is_neg y
                   then plThrow__error__evaluation_error__undefined ~me
                   else F(Float.pow))
-    | "+"   -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add x y)
-    | "-"   -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub x y)
+    | "+"   -> (fun ~me x y -> plArithFun_2fi ~me z_add Float.add Q.add x y)
+    | "-"   -> (fun ~me x y -> plArithFun_2fi ~me z_sub Float.sub Q.sub x y)
     | "/"   -> (fun ~me x y ->
       if num_is_zero y
       then (if   num_is_zero x
             then plThrow__error__evaluation_error__undefined ~me
             else plThrow__error__evaluation_error__zero_divisor ~me)
-      else F(Float.div))
+      else match x, y with
+           | `Rat _, #is_exact | #is_exact, `Rat _ -> plNUM_of_q (Q.div (get_Q ~me x) (get_Q ~me y))
+           | _                                     -> F(Float.div))
+    | "rdiv" -> (fun ~me x y ->
+      let x = get_Q ~me x in
+      let y = get_Q ~me y in
+      if   Q.sign y = 0
+      then plThrow__error__evaluation_error__zero_divisor ~me
+      else plNUM_of_q (Q.div x y))
     | "//"  -> (fun ~me x y -> D(z_tdiv,z_div))
     | "/\\" -> (fun ~me x y -> I(z_logand))
     | "<<"  -> (fun ~me x y -> I(z_shl))
@@ -8767,6 +8907,10 @@ end = struct
         "float_integer_part"],   ["float"],             "float");
       (["ceiling";"floor";
         "round";"truncate"],     ["float"],             "integer");
+      (["rational";
+        "rationalize"],          ["number"],            "rational");
+      (["numerator";
+        "denominator"],          ["rational"],          "integer");
       (["\\";"lsb";"msb";
         "popcount"],             ["integer"],           "integer");
       (["+";"-";"*";"^";
@@ -8775,7 +8919,8 @@ end = struct
         "copysign";"log"],       ["number";"number"],   "float");
       (["//";"div";"mod";"rem";
         "gcd";"lcm";"<<";">>";
-        "/\\";"\\/";"xor"],      ["integer";"integer"], "integer") ];;
+        "/\\";"\\/";"xor"],      ["integer";"integer"], "integer");
+      (["rdiv"],                 ["rational";"rational"], "rational") ];;
 
   (* the types of f with a arguments *)
   let evaluable_type f a =
@@ -8812,14 +8957,14 @@ end = struct
     `Pair(x,y) ->                                                      \
        (match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with          \
         | (#is_number as x),(#is_number as y) ->                       \
-            plArithFun_2fi ~me z_sub Float.sub x y                     \
+            plArithFun_2fi ~me z_sub Float.sub Q.sub x y                     \
         | x,(#is_number as y) ->                                       \
-            let x = loop x in plArithFun_2fi ~me z_sub Float.sub x y   \
+            let x = loop x in plArithFun_2fi ~me z_sub Float.sub Q.sub x y   \
         | (#is_number as x),y ->                                       \
-            let y = loop y in plArithFun_2fi ~me z_sub Float.sub x y   \
+            let y = loop y in plArithFun_2fi ~me z_sub Float.sub Q.sub x y   \
         | x,y -> let x = loop x in                                     \
                  let y = loop y in                                     \
-                 plArithFun_2fi ~me z_sub Float.sub x y)
+                 plArithFun_2fi ~me z_sub Float.sub Q.sub x y)
 
   #define EVAL_Other_cases                                             \
       `Atom "pi"        -> `Float Float.pi                             \
@@ -8900,26 +9045,26 @@ end = struct
   let eval_add ~me (x:plTerm) (y:plTerm) : is_number =
     match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
     | (#is_number as x),(#is_number as y) ->
-       plArithFun_2fi ~me z_add Float.add x y
+       plArithFun_2fi ~me z_add Float.add Q.add x y
     | x,(#is_number as y) -> let x = eval_expr ~me x in
-                             plArithFun_2fi ~me z_add Float.add x y
+                             plArithFun_2fi ~me z_add Float.add Q.add x y
     | (#is_number as x),y -> let y = eval_expr ~me y in
-                             plArithFun_2fi ~me z_add Float.add x y
+                             plArithFun_2fi ~me z_add Float.add Q.add x y
     | x,y                 -> let x = eval_expr ~me x in
                              let y = eval_expr ~me y in
-                             plArithFun_2fi ~me z_add Float.add x y;;
+                             plArithFun_2fi ~me z_add Float.add Q.add x y;;
 
   let eval_mul ~me (x:plTerm) (y:plTerm) : is_number =
     match pl_deref (x:>plTerm), pl_deref (y:>plTerm) with
     | (#is_number as x),(#is_number as y) ->
-       plArithFun_2fi ~me z_mul Float.mul x y
+       plArithFun_2fi ~me z_mul Float.mul Q.mul x y
     | x,(#is_number as y) -> let x = eval_expr ~me x in
-                             plArithFun_2fi ~me z_mul Float.mul x y
+                             plArithFun_2fi ~me z_mul Float.mul Q.mul x y
     | (#is_number as x),y -> let y = eval_expr ~me y in
-                             plArithFun_2fi ~me z_mul Float.mul x y
+                             plArithFun_2fi ~me z_mul Float.mul Q.mul x y
     | x,y                 -> let x = eval_expr ~me x in
                              let y = eval_expr ~me y in
-                             plArithFun_2fi ~me z_mul Float.mul x y;;
+                             plArithFun_2fi ~me z_mul Float.mul Q.mul x y;;
   #undef FI_F
   #undef F_I
   #undef F_F
@@ -8934,7 +9079,9 @@ end = struct
           | `Int x, `Int y when both_z_fit_int x y ->
              test (unsafe__int_of_z x) (unsafe__int_of_z y)
           | ______ -> test (Z.compare (get_Z ~me p) (get_Z ~me q)) 0)
-    else test (Float.compare (f_of_plNUM ~me p) (f_of_plNUM ~me q)) 0   [@@inline];;
+    else if plNUM_is_f p || plNUM_is_f q
+    then test (Float.compare (f_of_plNUM ~me p) (f_of_plNUM ~me q)) 0
+    else test (Q.compare (get_Q ~me p) (get_Q ~me q)) 0   [@@inline];;
 
   (* (the left side first) *)
   let pl_TEST_2 ~me p test q =
@@ -8948,6 +9095,7 @@ end = struct
   let plNUM_to_IEEEfp ~me (num:is_number) =
     try  num |> f_of_plNUM ~me
     with _ -> match num with `Int i when Z.sign i < 0 -> neg_infinity
+                           | `Rat q when Q.sign q < 0 -> neg_infinity
                            | ________________________ ->     infinity;;
 
   let plTerm_to_IEEEfp ~me (t:plTerm) = plNUM_to_IEEEfp ~me (pl_get_number ~me t);;
@@ -9012,6 +9160,7 @@ let pd_key_of (t:plTerm) : pd_key =
   | `Atom a               -> KF(a,0)
   | `Nil _                -> KF("[]",0)
   | `Int z                -> KI z
+  | `Rat q                -> KQ q
   | `Float f              -> KFl (if f = 0.0 then 0.0 else f)
   | #is_CONS              -> KF(".",2)
   | `Pair _               -> KF("-",2)
@@ -11080,6 +11229,7 @@ let compile_copyterm_to_string term =
                 then bprintf buf "`Int(Z.of_int %d)" (unsafe__int_of_z z) (* safe, when small int *)
                 else failwith "compile_copyterm_to_string: bigint consts not yet supported!"
     | `Float f -> bprintf buf "`Float(%s)" (my_string_of_float f)
+    | `Rat _   -> failwith "compile_copyterm_to_string: rational consts not yet supported!"
     | `V  id -> bprintf buf "V%d" (unsafe__int_of_obj id) (* safe *)
     | `AV id -> bprintf buf "A%d" (unsafe__int_of_obj id) (* safe lest used with ACTUAL attvars *)
     | `Compound1(f,x) -> bprintf buf "`Compound1(\"%s\"," f;
@@ -11216,7 +11366,7 @@ let pattern2_Cons p slow : (plTerm array -> pl_alt -> plTerm -> bool) = match p 
   | (`Check i, `New j) -> (fun env (alt:pl_alt) t -> match pl_deref t with
       | `Cons(u,v)    -> pl_unify u ARRAY_GET(env,i) unify_ctx0 alt && (env_set alt.eng env j v; true)
       | `V _ as w     -> (match pl_deref ARRAY_GET(env,i) with
-                          | `Atom _ | `Int _ | `Nil _ | `Float _ as u ->
+                          | `Atom _ | `Int _ | `Nil _ | `Float _ | `Rat _ as u ->
                              let eng = alt.eng in
                              let v = NEW in let c = `Cons(u,v) in
                              env_set eng env j v; bind_PlainVar_to_term eng w c; true
@@ -11332,6 +11482,7 @@ let compile_head_arg ~(void : int -> bool) : plTerm -> (plTerm array -> pl_alt -
                                   | t       -> pl0_unify_AtomNU s t unify_ctx0 alt)
     | `Int z   -> k (fun _ alt t -> pl_unify_integerNU z t unify_ctx0 alt)
     | `Float f -> k (fun _ alt t -> pl_unify_floatNU f t unify_ctx0 alt)
+    | `Rat _ as n -> k (fun _ alt t -> pl_unify_numberNU n t unify_ctx0 alt)
     | #is_Nil  -> k (fun _ alt t -> pl_unify_NilNU t unify_ctx0 alt)
     | `Compound1(f,x) ->
        arg x @@ fun mx ->
@@ -13356,6 +13507,7 @@ let copy_interned (st:clause_copy) ~(nu:int -> plTerm) =
     | `Nil _            -> plNIL
     | `Int x            -> `Int x
     | `Float x          -> `Float x
+    | `Rat x            -> `Rat x
     | `Atom s           -> fst (m s)
     | `Chrs(s,ofs,len)  -> mk_chrs ~str:(snd (m s)) ~ofs ~len
     | #is_compound      -> copy_pending in
@@ -14940,6 +15092,9 @@ let pl_get_number_of_string ~me s =
                   (info.names,info.rev_tokens,info.vars) with
             | (([]|["-"] as sign), (T_EOF::(T_int s)::ts), []) when test ts ->
                `Int (s |> int_of_stringX ~me |> (if sign = [] then Fun.id else Z.neg))
+            | (([]|["-"] as sign), (T_EOF::(T_rat s)::ts), []) when test ts ->
+               let n = number_of_rat_text s in
+               ((if sign = [] then n else neg_exact n) :> is_number)
             | (([]|["-"] as sign), (T_EOF::(T_float s)::ts), []) when test ts ->
                let f = finiteFloat_of_text ~me s in
                `Float (if sign = [] then f else -. f)
@@ -16259,7 +16414,7 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
 
   let pl_type_of (x:plTerm) =
     #define X(x)  #CONCAT(is_,x) -> `Atom (STRINGIFY(x))
-      match pl_deref x with X(var) | X(mutable) | X(integer) | X(float) | X(atom) | X(compound);;
+      match pl_deref x with X(var) | X(mutable) | X(integer) | X(float) | #is_rat -> `Atom "rational" | X(atom) | X(compound);;
     #undef X
 
   NondetPred_2(term_to_type,term,ty)
@@ -16271,6 +16426,7 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
                                       | `Mut _       -> "mutable"
                                       | `Int _       -> "integer"
                                       | `Float _     -> "float"
+                                      | `Rat _       -> "rational"
                                       | `Pair _      -> "pair"
                                       | `Cons _      -> "cons"
                                       | `List _      -> "list"
@@ -16492,6 +16648,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
   let sel_Nil       = call_selection pl_is_Nil_var
   and sel_Int       = call_selectionI ()
   and sel_Float     = call_selection pl_is_float_var   (* 2DO mo' indexing *)
+  and sel_Rat       = call_selection pl_is_rat_var
   and sel_CONS      = call_selection pl_is_CONS_var
   and sel_Pair      = call_selection pl_is_pair_var
   and sel_Atom      = call_selectionX pl_is_Atom
@@ -16517,6 +16674,7 @@ let add_argument_indexing ~me f a fr_nondet pd =
       | `Compound2(f,_,_)  -> sel_Compound2 f
       | `CompoundN(f,xs)   -> sel_CompoundN f (Array.length xs)
       | #is_float          -> sel_Float
+      | #is_rat            -> sel_Rat
       | x                  -> failwithf "indexing: %s/%d" f a in
     sel args ctx cc alt in
   f_nondet1 in
@@ -18199,7 +18357,7 @@ let main () =
 (* ensure the internal OCaml representation of polymorphic variant tags
    is in-fact compatible with our shenannigans... *)
 begin
-  let  tags = [ `Atom; `Chrs; `Int; `Float; `Nil; `V; `AV; `Mut; `Cons;
+  let  tags = [ `Atom; `Chrs; `Int; `Rat; `Float; `Nil; `V; `AV; `Mut; `Cons;
                 `List; `Pair; `CompoundN; `Compound1; `Compound2 ] in
   let  vals = List.map ~f:(fun v -> (Obj.magic v : int)) tags in
   if   List.exists ~f:(fun x -> x lsr 30 <> 0) vals

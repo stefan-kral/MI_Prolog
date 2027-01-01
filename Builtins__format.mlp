@@ -39,7 +39,7 @@ let bx_text ~me (x:plTerm) : string =
   | #is_Nil           -> ""
   | `Atom s           -> s
   | `Chrs(s,o,n)      -> Stdlib.String.sub s o n
-  | (`Int _ | `Float _) as n -> pl_get_string_of_number ~me n
+  | #is_number as n -> pl_get_string_of_number ~me n
   | #is_CONS as l     -> (match pl_deref (head_of_CONS l) with
                           | `Int _ -> pl_get_codes ~me (l :> plTerm)
                           | _      -> pl_get_chars ~me (l :> plTerm))
@@ -47,7 +47,7 @@ let bx_text ~me (x:plTerm) : string =
 
 let bx_no_number ~me (x:plTerm) =
   match pl_deref x with
-  | (`Int _ | `Float _) as n -> bx_type_error ~me "text" n
+  | #is_number as n -> bx_type_error ~me "text" n
   | _                        -> ()
 
 (* ---- format/2 directives into a string ---- *)
@@ -84,7 +84,7 @@ let bx_int_digits (z:Z.t) (n:int) ~(group:bool) : string =
 let bx_int_of ~me (x:plTerm) : Z.t =
   match BasicArithmetic.eval_expr ~me x with
   | `Int z        -> z
-  | `Float _ as f -> bx_type_error ~me "integer" (f :> plTerm)
+  | (`Float _ | `Rat _) as f -> bx_type_error ~me "integer" (f :> plTerm)
 
 (* ~Ns: exactly n characters *)
 let bx_pad_or_cut (s:string) (n:int) : string =
@@ -286,7 +286,7 @@ let bx_format_to_string ?(col0 = 0) ~me ctx alt (fmt:plTerm) (args:plTerm) : str
                  | #is_var -> plThrow__error__instantiation_error ~me
                  | `Atom s -> emit s
                  | #is_Nil -> emit "[]"
-                 | (`Int _ | `Float _) as x -> emit (pl_get_string_of_number ~me x)   (* as SWI *)
+                 | #is_number as x -> emit (pl_get_string_of_number ~me x)   (* as SWI *)
                  | t -> bx_type_error ~me "atom" t)
        | 'd' | 'D' -> emit (bx_int_digits (bx_int_of ~me (next_arg ())) (numd 0) ~group:(d = 'D'))
        | 'f' | 'F' | 'e' | 'E' | 'g' | 'G' ->
@@ -294,6 +294,11 @@ let bx_format_to_string ?(col0 = 0) ~me ctx alt (fmt:plTerm) (args:plTerm) : str
           (match d, BasicArithmetic.eval_expr ~me (next_arg ()) with
            | ('f'|'F'), `Int z ->                           (* all digits, however large *)
               emit (bx_int_digits Z.(z * pow (of_int 10) p) p ~group:false)
+           | ('f'|'F'), `Rat q ->                           (* rounded, half away from zero *)
+              let n = Z.(abs q.num * pow (of_int 10) p) in
+              let r = Z.(fdiv (n + n + q.den) (q.den + q.den)) in
+              let s = bx_int_digits r p ~group:false in
+              emit (if Q.sign q < 0 then "-" ^ s else s)
            | _, x ->
               let x = BasicArithmetic.f_of_plNUM ~me x in
               let s = match d with

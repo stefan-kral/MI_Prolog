@@ -28,7 +28,7 @@ module Lib__types : sig
 
   (* --- the type terms -------------------------------------------------- *)
 
-  let is_number t = match pl_deref t with `Int _ | `Float _ -> true | _ -> false
+  let is_number t = match pl_deref t with #is_number -> true | _ -> false
 
   let is_proper_list t = match pl_skip_list t with #is_Nil -> true | _ -> false
 
@@ -54,6 +54,7 @@ module Lib__types : sig
     | `Int x,   `Float y -> Float.(Z.to_float x <= y)
     | `Float x, `Int y   -> Float.(x <= Z.to_float y)
     | `Float x, `Float y -> Float.(x <= y)
+    | (#is_number as x), (#is_number as y) -> BasicArithmetic.pl0_TEST_2 ~me:plNIL x (<=) y
     | _                  -> false
 
   let in_range x r = match pl_deref r with
@@ -121,13 +122,13 @@ module Lib__types : sig
     | `Atom "nonvar"        -> bound ()
     | `Atom "ground"        -> if not (pl_is_ground x) then bad_inst w
     | `Atom "simple"        -> (match x' with
-                                | #is_var | `Atom _ | `Int _ | `Float _ | `Nil _ -> ()
+                                | #is_var | #is_atomic -> ()
                                 | _ -> bad_type w (`Atom "simple") x)
     | `Atom "atom"          -> need (function `Atom _ | `Nil _ -> true | _ -> false) "atom"
-    | `Atom "atomic"        -> need (function `Atom _ | `Int _ | `Float _ | `Nil _ -> true | _ -> false) "atomic"
+    | `Atom "atomic"        -> need (function #is_atomic -> true | _ -> false) "atomic"
     | `Atom "integer"       -> need (function `Int _ -> true | _ -> false) "integer"
     | `Atom "float"         -> need (function `Float _ -> true | _ -> false) "float"
-    | `Atom "number"        -> need (function `Int _ | `Float _ -> true | _ -> false) "number"
+    | `Atom "number"        -> need (function #is_number -> true | _ -> false) "number"
     | `Atom "callable"      -> need (function #is_callable -> true | _ -> false) "callable"
     | `Atom "compound"      -> need (function #is_compound -> true | _ -> false) "compound"
     | `Atom "pair"          -> need (function `Pair _ -> true | _ -> false) "pair"

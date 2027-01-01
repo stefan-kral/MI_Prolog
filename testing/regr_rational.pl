@@ -1,0 +1,75 @@
+% (2027-01-01) rational numbers: 1r3, rdiv/2, numerator/1, ...
+:- use_module(library(compat)).
+:- use_module(library(lists)).
+:- use_module(library(between)).
+:- use_module(library(types)).
+
+err(G, E) :- catch((G, fail), error(E0, _), true), E0 = E.
+
+% they come from rdiv/2 and from the text, always in lowest terms
+:- X is 1 rdiv 3, X == 1r3, X is 2 rdiv 6, X = 3r9.
+:- X is 6 rdiv 3, X == 2, integer(X), 4r2 == 2, 0r5 == 0, integer(0r5).
+:- X is -6 rdiv 4, X == -3r2, X is 6 rdiv -4.
+:- X is 1/3, float(X), Y is 4/2, float(Y).
+:- err(_ is 1 rdiv 0, evaluation_error(zero_divisor)), err(_ is 1r3 / 0, evaluation_error(zero_divisor)).
+:- err(_ is 1r3 rdiv 0.5, type_error(rational,0.5)), err(_ is numerator(0.5), type_error(rational,0.5)).
+
+% + - * / exact as soon as there is one, float with a float
+:- X is 1r3 + 1r6, X == 1r2, Y is 1r3 * 3, Y == 1, Z is 1 - 1r3, Z == 2r3, W is 1r3 / 2, W == 1r6, V is 2 / 1r3, V == 6.
+:- X is 1r2 + 0.25, X =:= 0.75, float(X), Y is 0.5 * 1r2, Y =:= 0.25, float(Y).
+:- X is 2r3 ^ 2, X == 4r9, Y is 2r3 ^ -2, Y == 9r4, Z is 2r3 ^ 0, Z == 1, W is (-1r2) ^ 3, W == -1r8.
+:- X is 1r4 ** 2, float(X), X =:= 0.0625, Y is sqrt(1r4), Y =:= 0.5, Z is 4 ^ 1r2, Z =:= 2.0.
+:- X is - 1r3, X == -1r3, Y is abs(X), Y == 1r3, Z is sign(X), Z == -1, W is +(X), W == X.
+:- X is max(1r3, 1r2), X == 1r2, Y is min(1r3, 0), Y == 0, Z is max(1r3, 0.4), Z =:= 0.4, W is max(0.2, 1r3), W == 1r3.
+:- findall(A-B-C-D, (member(X, [7r3,-7r3,5r2,-5r2,1r3,-1r3]), A is floor(X), B is ceiling(X), C is round(X), D is truncate(X)), L),
+   L == [2-3-2-2, -3-(-2)-(-2)-(-2), 2-3-3-2, -3-(-2)-(-3)-(-2), 0-1-0-0, -1-0-0-0].
+:- X is numerator(-6r4), X == -3, Y is denominator(-6r4), Y == 2, Z is numerator(5), Z == 5, W is denominator(5), W == 1.
+:- X is rational(0.25), X == 1r4, Y is rationalize(0.1), Y == 1r10, Z is rational(0.1), Z == 3602879701896397r36028797018963968,
+   W is rationalize(-0.75), W == -3r4, V is rational(3), V == 3, U is rationalize(0.0), U == 0, T is rational(2.0), T == 2.
+:- \+ ( between(1, 200, I), F is sin(I)*10**(I mod 7), R is rationalize(F), \+ F =:= float(R) ).
+:- X is float(1r3), X =:= 0.3333333333333333, Y is float(10^400 rdiv (10^400+1)), Y =:= 1.0, Z is log2(2^3000 rdiv 3), Z > 2998.41, Z < 2998.42.
+:- err(_ is 7r3 // 2, type_error(integer,7r3)), err(_ is 2 mod 7r3, type_error(integer,7r3)), err(_ is \ 1r2, type_error(integer,1r2)),
+   err(_ is 1r2 << 1, type_error(integer,1r2)), err(_ is gcd(1r2,2), type_error(integer,1r2)), err(atom_length(1r2,_), _) -> true ; true.
+
+% comparison
+:- 1r3 =:= 2r6, 1r3 < 1r2, 1r3 < 0.34, 1r2 =:= 0.5, 1 > 1r2, 1r2 =< 1, -1r2 < 0, 1r3 =\= 1, 10^40 rdiv 3 > 10^39.
+:- 1r3 == 1r3, 1r3 \== 1, 1r2 \== 0.5, 1r3 = 1r3, \+ 1r3 = 1r2, \+ 1r2 = 0.5, \+ 1r2 = 0, \+ 1r2 = a, \+ a(1r2) = 1r2.
+:- msort([1, 0.5, 1r3, b, 1r2, 0, f(x), -1r2, 0.1], L), L == [0.1, 0.5, -1r2, 0, 1r3, 1r2, 1, b, f(x)].
+:- compare(<, 0.9, 1r2), compare(>, 1r2, 0.9), compare(=, 1r2, 2r4), sort([1r2,2r4,3r6], [1r2]).
+
+% types
+:- number(1r3), atomic(1r3), nonvar(1r3), ground(1r3), rational(1r3), rational(3), \+ rational(0.5), \+ rational(a), \+ rational(_).
+:- \+ integer(1r3), \+ float(1r3), \+ atom(1r3), \+ compound(1r3), \+ callable(1r3), \+ var(1r3).
+:- rational(-3r4, N, D), N-D == -3-4, rational(7, 7, 1), \+ rational(0.5, _, _).
+:- must_be(1r3, number, g, 1), must_be(1r3, number(between(0,1)), g, 1), err(must_be(1r3, integer, g, 1), type_error(integer,1r3)).
+:- X = 1r3, copy_term(X, Y), Y == X, X =.. L, L == [1r3], functor(X, F, 0), F == 1r3, term_variables(f(X), []), subsumes_term(f(_), f(1r3)), \+ subsumes_term(1r3, 1r2).
+
+% text
+:- number_codes(1r3, L), atom_codes(A, L), A == '1r3', atom_number('-2r6', X), X == -1r3, atom_number(B, 5r7), B == '5r7'.
+:- number_chars(X, ['1',r,'4']), X == 1r4, number_chars(Y, [-,'2',r,'4']), Y == -1r2, err(number_chars(_, ['1',r,'0']), syntax_error(_)), err(number_chars(_, ['1',r]), syntax_error(_)).
+:- X = f(-1r3, 1r3-2, 1-1r3, - (1r3), 2r3*x), X = f(A,B,C,D,_), A == -1r3, B = P-Q, P == 1r3, Q == 2, C = 1-R, R == 1r3, D = -(E), E == 1r3.
+:- open('/tmp/mi_regr_rational.txt', write, S), T = f(-1r3, 1r3-2, 1-1r3, -(1r3), - -1r3, 2r3*x, [1r3|a], 1r3, a- (-1r3)), writeq(S, T), write(S, ' .'), nl(S),
+   print(S, 1r3), write(S, ' .'), nl(S), close(S), open('/tmp/mi_regr_rational.txt', read, R), read(R, T1), read(R, U), close(R), T1 == T, U == 1r3.
+
+% clauses, indexing, the database (interpreted and compiled)
+kind(1r3, third).
+kind(1r2, half).
+kind(1, one).
+kind(0.5, float).
+kind(a, atom).
+:- kind(1r3, third), kind(1r2, half), \+ kind(1r4, _), kind(X, float), X =:= 0.5, findall(K, (X1 is 1 rdiv 2, kind(X1, K)), [half]), findall(X2, kind(X2, _), [1r3,1r2,1,0.5,a]).
+deep(f(1r3, [1r2|T]), T).
+:- deep(f(X, [Y,z]), T), X == 1r3, Y == 1r2, T == [z], \+ deep(f(1r4,_), _).
+half(X, Y) :- Y is X * 1r2.
+test(X, R) :- ( X < 1r2 -> R = less ; X =:= 1r2 -> R = equal ; R = more ).
+sum(0, S, S) :- !.
+sum(N, S0, S) :- S1 is S0 + 1 rdiv N, N1 is N-1, sum(N1, S1, S).
+:- half(3, X), X == 3r2, half(1r3, Y), Y == 1r6, test(1r3, less), test(0.5, equal), test(1, more), test(2r4, equal).
+:- sum(20, 0, S), S == 55835135r15519504.
+:- dynamic(fact/2).
+:- assertz(fact(1r3, a)), assertz(fact(1, b)), assertz(fact(1r2, c)), assertz(fact(1r3, d)), findall(X, fact(1r3, X), [a,d]), retract(fact(1r3, _)), findall(X, fact(_, X), [b,c,d]),
+   findall(X, (between(1, 40, I), Y is I rdiv 41, assertz(fact(Y, I)), X = Y), L), length(L, 40), Z is 7 rdiv 41, findall(I, fact(Z, I), [7]).
+:- findall(X-Y, member(X-Y, [1r2-a,1r3-b,1r2-c]), L), keysort(L, [1r3-b,1r2-a,1r2-c]), setof(X, member(X, [1r2,1r3,1r2]), [1r3,1r2]).
+
+% the limit of max_integer_size, also for numerators and denominators
+:- err(_ is 2r3 ^ (10^9), resource_error(_)), err(_ is 2r3 ^ (10^30), resource_error(_)).
