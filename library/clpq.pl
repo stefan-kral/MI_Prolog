@@ -4,10 +4,14 @@
 
            A = B   A =:= B   A =\= B   A < B   A =< B   A > B   A >= B
 
-   A and B are linear: numbers (1r3, 0.5 (taken as 1r2)), variables, +, -, and
-   products and quotients with a number.  Other functions of is/2 are allowed
-   where their arguments are numbers.  {X = Y*Z} with unknown Y and Z is an error
-   (it does not wait for a value).
+   A and B are expressions: numbers (1r3, 0.5 (taken as 1r2)), variables, and
+   the functions of is/2.  The solver knows all about what is linear.  A product of two
+   variables, X/Y, X^N, sin(X) and so on wait until so much is known that they
+   are linear, or have a value; X = Y*Z with Z = 2 is X = 2*Y.  Also, X^N = C,
+   abs(X) = C and X/Y = C are solved for X if there is one solution.  As there
+   is no rational number with X*X = 2, {X*X = 2} fails.
+   What has no value, like 1/0, makes a constraint fail (but 0*E is 0 and E^0
+   is 1, whatever E is).
 
       ?- {2*X+3*Y = 12, X-Y = 1}.
       ?- {X >= 2, Y >= 3, X+Y =< 5}.
@@ -15,6 +19,8 @@
       sup(E, S), inf(E, I)        S: the least upper bound of the expression E,
                                   I: the greatest lower bound.  They fail if
                                   there is none.
+                                  E is linear, and what waits is not taken into
+                                  account.
       maximize(E), minimize(E)    E gets that value.  They fail if there is none,
                                   or if E only comes close to it ({X > 1}).
 
