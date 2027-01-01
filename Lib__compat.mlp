@@ -213,15 +213,29 @@ module Lib__compat : sig
       end in
     go [] s
 
+  (* the lines of a value; a list of more than 24 characters: an element each *)
+  let lines_of_value (v:plTerm) : string list =
+    let s = pl_writeq_to_string v in
+    match pl_deref v with
+    | #is_CONS as l when String.length s > 24 ->
+       let xs = getList_of_plList ~me:plNIL (l :> plTerm) in
+       let last = List.length xs - 1 in
+       let element x = let s = pl_writeq_to_string (plList_of_list [x]) in          (* (a :- b) in parentheses *)
+                       String.sub s ~pos:1 ~len:(String.length s - 2) in
+       List.mapi xs ~f:(fun i x ->
+           (if i = 0 then "[" else " ") ^ element x ^ (if i = last then "]" else ","))
+    | _ -> [s]
+
   DetPred_0(print_prolog_flags)
     MARK_DID_IO;
     let flags = List.filter_map plFlags_all_list ~f:(fun f ->
         let v = get_current_prolog_flag_value_opt ~me (`Atom f) f in
         if v == plTerm_NULL then None
-        else Some (f, pl_writeq_to_string v, plFlag_is_readonly f)) in
-    let widest f = List.fold_left flags ~init:0 ~f:(fun w x -> max w (utf8_length (f x))) in
+        else Some (f, lines_of_value v, plFlag_is_readonly f)) in
+    let widest f = List.fold_left flags ~init:0 ~f:(fun w x ->
+                       List.fold_left (f x) ~init:w ~f:(fun w s -> max w (utf8_length s))) in
     let h1 = "prolog flag" and h2 = "value" and h3 = "readonly" in
-    let w1 = max (String.length h1) (widest (fun (f,_,_) -> f)) and w3 = String.length h3 in
+    let w1 = max (String.length h1) (widest (fun (f,_,_) -> [f])) and w3 = String.length h3 in
     let screen = let w = mi__terminal_width () in if w > 0 then w else 80 in
     let w2 = max (String.length h2) (min (widest (fun (_,v,_) -> v)) (max 20 (screen - w1 - w3 - 10))) in
     let (stream,fd,info) = !plCurrentOutput in
@@ -234,7 +248,7 @@ module Lib__compat : sig
     row h1 h2 h3;
     rule "├" "┼" "┤";
     List.iter flags ~f:(fun (f,v,readonly) ->
-        List.iteri (fold_text w2 v) ~f:(fun i line ->
+        List.iteri (List.concat_map v ~f:(fold_text w2)) ~f:(fun i line ->
             row (if i = 0 then f else "") line
               (if i = 0 && readonly then "   ✓" else "")));
     rule "└" "┴" "┘";;
