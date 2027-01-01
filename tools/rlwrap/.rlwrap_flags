@@ -1,29 +1,40 @@
 argv
 bounded
 char_conversion
+cpu_count
 debug
 dialect
 discontiguous_warnings
 double_quotes = chars codes atom
+encoding
 fileerrors
 integer_rounding_function
 jit_align_labels = true false
 jit_big_head = 40 0
+jit_branch_outputs = true false
 jit_comments = true false
+jit_destructure = true false
 jit_fact_table = 32 0
 jit_functional = true false
 jit_guards = true false
 jit_indexing = true false
 jit_inline_arith = true false
 jit_inline_tests = true false
+jit_jobs = 4 1
+jit_options
 jit_positional = true false
+jit_return = true false
 jit_sync_ite = true false
 legacy_char_classification
 max_arity
+max_integer_size
 max_tagged_integer
+max_unget
+memory_limit
 min_tagged_integer
 occurs_check = true false error
 os_argv
+prefer_rationals
 print_write_options
 quoted_charset
 redefine_warnings

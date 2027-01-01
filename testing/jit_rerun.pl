@@ -1,5 +1,5 @@
 % Differential JIT testing: consult a test file normally (its directives run
-% once, output ignored by the caller), then -- optionally after jit_all --
+% once, output ignored by the caller), then -- optionally after mi_jit:compile_all --
 % re-run every non-declaration directive and report each one's outcome.
 % testing/jit_diff.sh compares the re-run without and with the JIT.
 
@@ -9,8 +9,8 @@ jit_rerun(File, Jit) :- jit_rerun(File, Jit, []).
 jit_rerun(File, Jit, Libs) :-
     consult(File),
     write('=== RERUN ==='), nl,
-    (   Jit == true -> jit_all, jit_rerun_libs(Libs)
-    ;   Jit == auto -> jit_auto(2)       % compile while the directives run
+    (   Jit == true -> mi_jit:compile_all, jit_rerun_libs(Libs)
+    ;   Jit == auto -> mi_jit:auto(2)       % compile while the directives run
     ;   true
     ),
     open(File, read, S),
@@ -20,7 +20,7 @@ jit_rerun(File, Jit, Libs) :-
 jit_rerun_libs([]).
 jit_rerun_libs([M|Ms]) :-
     (   catch(call(M:current_predicate(_/_)), _, fail)   % loaded by the file?
-    ->  call(M:jit_all)
+    ->  mi_jit:compile_all(M)
     ;   true
     ),
     jit_rerun_libs(Ms).

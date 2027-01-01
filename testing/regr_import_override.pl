@@ -43,12 +43,12 @@ io_all([A,B,C,D,E,F,G,H,I,J]) :-
    io_file('/mi_io_b.pl', B), io_b(Lb), io_write(B, Lb),
    consult(A), use_module(M).
 :- io_all(L), L = [[],[],[],[],[],_,[],1,[],[]].
-:- jit_all, io_all(L), L = [[],[],[],[],[],_,[],1,[],[]].
+:- mi_jit:compile_all, io_all(L), L = [[],[],[],[],[],_,[],1,[],[]].
 :- io_file('/mi_io_b.pl', B), consult(B).
 :- io_all(L), L = [mein,mein,mein,mein,mein,_,mein,1,[],mein].
 :- io_9(X), io_10(Y), X == mein, Y == mein.
 :- findall(X, append(X, _, _), L), L = [mein,[_]].
-:- jit_all, io_all(L), L = [mein,mein,mein,mein,mein,_,mein,1,[],mein].
+:- mi_jit:compile_all, io_all(L), L = [mein,mein,mein,mein,mein,_,mein,1,[],mein].
 :- io_9(X), io_10(Y), X == mein, Y == mein.
 % again (a reload): the same
 :- io_file('/mi_io_b.pl', B), consult(B), io_all(L), L = [mein,mein,mein,mein,mein,_,mein,1,[],mein].

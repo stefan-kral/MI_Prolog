@@ -46,5 +46,5 @@ oc_diff([_-A|As], [_-B|Bs], I) :- ( A == B -> true ; write(I-A-B), nl, fail ), I
 
 :- dynamic(oc_int/1).
 :- oc_all(R1), assertz(oc_int(R1)).
-:- jit_all, oc_all(R2), oc_int(R1), length(R1, 54), oc_diff(R1, R2, 1).
+:- mi_jit:compile_all, oc_all(R2), oc_int(R1), length(R1, 54), oc_diff(R1, R2, 1).
 :- call_cleanup(oc_14(_), D = det), D == det.

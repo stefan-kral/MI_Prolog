@@ -3,8 +3,8 @@
 # and bench/clpz/clpzb.pl (micro benchmark), each in three modes, one process
 # per mode:
 #   plain -- interpreted
-#   user  -- jit_all (user code)
-#   clpz  -- jit_all + clpz:jit_all (library clpz jitted too)
+#   user  -- mi_jit:compile_all (user code)
+#   clpz  -- mi_jit:compile_all + mi_jit:compile_all(clpz) (library clpz jitted too)
 # Prints a table of CPU milliseconds (statistics(runtime)); "compile" is the
 # time spent in the jit calls.  MI has no inference counter, so only time.
 #

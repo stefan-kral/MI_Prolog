@@ -73,7 +73,7 @@ go(N) :- Vs = [_,_,_,_], ls(Vs, 1, X), ls(Vs, 1, Y), ls(Vs, 2, Z), rnd(15, I0), 
 
 run(S, N) :- retractall(ap_seed(_)), assertz(ap_seed(S)), go(N).
 :- run(1, 4000).
-:- jit_all, run(2, 4000).
+:- mi_jit:compile_all, run(2, 4000).
 % deterministic where only one split is left
 det(G) :- call_cleanup(G, D = yes), D == yes.
 :- det(append(_, _, [])), det(append([1], _, [1,2])), det(append(_, _, foo)).

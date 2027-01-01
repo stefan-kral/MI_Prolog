@@ -2,7 +2,7 @@
 # Instructions per benchmark iteration, jitted, of two builds -- deterministic,
 # unlike times (which scatter +-5..20 % here).  Counts with valgrind's
 # cachegrind (I refs) of jit_drv_run(N) minus jit_drv_run(1): start-up,
-# consult, jit_all and loading the plugin cancel out.
+# consult, mi_jit:compile_all and loading the plugin cancel out.
 #
 # Usage:  OLD=/path/to/other/checkout sh bench/jit_instr.sh [prog ...]
 #         (default progs: the benchmarks of bench/main.pl; both checkouts
@@ -18,7 +18,7 @@ command -v valgrind >/dev/null || { echo "needs valgrind"; exit 2; }
 
 ir() {   # ir DIR PROG N -> instructions
   (cd "$1/bench" && valgrind --tool=cachegrind --cache-sim=no --cachegrind-out-file=/dev/null \
-     ../MI_Pl.opt -noinfo -nologo --goal "['jit_drv'], ['$2'], jit_all, jit_drv_run($3), halt" \
+     ../MI_Pl.opt -noinfo -nologo --goal "['jit_drv'], ['$2'], mi_jit:compile_all, jit_drv_run($3), halt" \
      </dev/null 2>&1 | grep 'I *refs' | sed 's/.*refs://' | tr -dc '0-9')
 }
 printf '%-18s %6s %14s %14s %9s\n' program n old new change

@@ -6,7 +6,7 @@ r() { timeout -k 2 $T $B -noinfo -nologo --goal "consult('$D/m.pl'), $1, run, ha
 e() { sed 's/error(occurs_check([^ ]*/error(occurs_check/' $1; }
 n() { e $1 > $D/n1; e $2 > $D/n2; diff $D/n1 $D/n2 | grep -c '^[<>]'; }
 for s in $(seq $1 $2); do python3 tools/oc_diff/mix.py $s ${3:-300} > $D/m.pl
-r true $D/i; r jit_all $D/j; MI_MINOR_HEAP_WORDS=256 r true $D/it; MI_MINOR_HEAP_WORDS=256 r jit_all $D/jt
+r true $D/i; r mi_jit:compile_all $D/j; MI_MINOR_HEAP_WORDS=256 r true $D/it; MI_MINOR_HEAP_WORDS=256 r mi_jit:compile_all $D/jt
 a=$(n $D/i $D/j); b=$(n $D/i $D/it); c=$(n $D/j $D/jt); l=$(wc -l < $D/i)
 printf '%s' "$s: $l lines, interpreted/jitted $a, tiny heap $b $c"
 [ -n "$SWI" ] && { timeout -k 2 $T swipl -q -g "set_prolog_flag(occurs_check,error),style_check(-singleton),style_check(-discontiguous),style_check(-no_effect),consult('$D/m.pl'),run,halt" </dev/null 2>/dev/null | grep '^[0-9][0-9]* ' > $D/s; printf '%s' ", swi $(n $D/i $D/s)"; }

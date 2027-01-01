@@ -46,6 +46,6 @@ d9(X, Y) :- X = f(A, B), Y = f(B, A).
 % (2026-12-20: go is a static continuation; the woken path has its own)
 jd_w(X, R) :- X = [A|B], A1 is A + 1, length(B, N), R = r(A1, N).
 jd_v(X, R) :- X = [A|B], R = A-B.
-:- jit_all, freeze(X, Z = woken(X)), jd_v(X, R), R = A-B, A = 1, B = [], Z == woken([1]).
-:- jit_all, freeze(X, fail), \+ jd_w(X, _).
-:- jit_all, jd_w([7,8,9], R), R == r(8, 2).
+:- mi_jit:compile_all, freeze(X, Z = woken(X)), jd_v(X, R), R = A-B, A = 1, B = [], Z == woken([1]).
+:- mi_jit:compile_all, freeze(X, fail), \+ jd_w(X, _).
+:- mi_jit:compile_all, jd_w([7,8,9], R), R == r(8, 2).

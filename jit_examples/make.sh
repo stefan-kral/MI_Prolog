@@ -1,7 +1,7 @@
 #!/bin/sh
 # Regenerate jit_examples/<name>/: the Prolog source next to the OCaml code the
-# JIT generates for it (jit_all), for every benchmark of bench/main.pl and the
-# JIT regression test, and the decisions behind it (jit_explain) in
+# JIT generates for it (mi_jit:compile_all), for every benchmark of bench/main.pl and the
+# JIT regression test, and the decisions behind it (mi_jit:explain) in
 # <name>/explain.txt.  Run from anywhere after `make`.
 cd "$(dirname "$0")/.." || exit 1
 MI=$(pwd)/MI_Pl.opt
@@ -12,8 +12,8 @@ gen() {   # gen NAME SOURCE-FILE   (consulted from its own directory)
   ( cd "$(dirname "$src")" && timeout 300 "$MI" -noinfo -nologo --goal \
       "use_module(library(lists)), use_module(library(between)), use_module(library(compat)), \
        consult('$(basename "$src")'), \
-       jit_source_file('$(pwd)/../$out/$name.jit.ml'), jit_verbose(true), jit_all, \
-       write('=== EXPLAIN ==='), nl, jit_explain, halt" \
+       mi_jit:source_file('$(pwd)/../$out/$name.jit.ml'), mi_jit:verbose(true), mi_jit:compile_all, \
+       write('=== EXPLAIN ==='), nl, mi_jit:explain, halt" \
       </dev/null 2>&1 ) | sed 's/\x1b\[[0-9;]*m//g' > "$out/run.tmp"
   sed '/^=== EXPLAIN ===$/,$d' "$out/run.tmp" | grep '^% jit' | grep -v '^% jit: .*ocamlopt.* -shared ' > "$out/jit.log"
   sed '1,/^=== EXPLAIN ===$/d' "$out/run.tmp" > "$out/explain.txt"

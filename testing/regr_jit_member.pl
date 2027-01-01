@@ -32,7 +32,7 @@ jm_test2 :-
    E = e, jm_det([E], D), D == e.
 
 :- jm_test, jm_test2.
-:- jit_all, jm_test, jm_test2.
+:- mi_jit:compile_all, jm_test, jm_test2.
 % select(X, L, R) with X and R first occurrences (2026-12-20): X and R are
 % values (Jit.select_iter); an unbound end of L: the built-in itself
 js_all(L, S) :- findall(X-R, js_one(L, X, R), S).
@@ -54,4 +54,4 @@ js_test :-
    Os = [a-[b|T1], b-[a|T2], E3-[a,b|T3], E4-[a,b,E5|T4]],
    var(T1), var(T2), var(E3), var(T3), var(E4), var(E5), var(T4).
 :- js_test.
-:- jit_all, js_test.
+:- mi_jit:compile_all, js_test.

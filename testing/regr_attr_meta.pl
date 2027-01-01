@@ -60,7 +60,7 @@ check :-
     f_residue(R3), R3 = freez:freez(_, user:ord1(_)).
 
 :- check.
-:- jit([w_perm/1, w_perm_ok/1, w_app/1, w_app_pos/1, w_sel/1, w_nth/1, a_findall/1, a_copy/2,
+:- mi_jit:compile_preds([w_perm/1, w_perm_ok/1, w_app/1, w_app_pos/1, w_sel/1, w_nth/1, a_findall/1, a_copy/2,
         a_freeze/1, hello/1, m_twice/0, m_apply/1, m_qualified/0, m_var/0, ord1/1, f_run/1,
         f_findall/1, f_residue/1, check/0]).
 :- check.

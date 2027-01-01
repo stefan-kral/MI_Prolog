@@ -45,9 +45,9 @@ read)    mi "consult('$D/m.pl'), consult('$D/p.pl'), run" | grep -a ' ok(' > $D/
          for f in i s; do cut -d' ' -f1 $D/$f | sort > $D/$f.k; done; comm -12 $D/i.k $D/s.k > $D/k
          for f in i s; do awk 'NR==FNR{k[$1]=1;next} $1 in k' $D/k $D/$f > $D/$f.c; done; d $D/i.c $D/s.c "read by both";;
 number)  mi "consult('$D/p.pl'), run" | grep -a '^[0-9]' > $D/i; sw "consult('$D/p.pl'),run" --traditional | grep -a '^[0-9]' > $D/s; d $D/i $D/s "MI, SWI";;
-db)      mi "consult('$D/p.pl'), run" | grep -a '^[0-9]' > $D/i; mi "consult('$D/p.pl'), jit_all, run" | grep -a '^[0-9]' > $D/j; sw "consult('$D/p.pl'),run" | grep -a '^[0-9]' > $D/s
+db)      mi "consult('$D/p.pl'), run" | grep -a '^[0-9]' > $D/i; mi "consult('$D/p.pl'), mi_jit:compile_all, run" | grep -a '^[0-9]' > $D/j; sw "consult('$D/p.pl'),run" | grep -a '^[0-9]' > $D/s
          d $D/i $D/j "interpreted, jitted"; d $D/i $D/s "MI, SWI";;
-arith)   (echo ':- dynamic(p/5).'; cat $D/p.pl) > $D/q.pl; mi "consult('$D/p.pl'), run" | grep '^[0-9]' > $D/i; mi "consult('$D/p.pl'), jit_all, run" | grep '^[0-9]' > $D/j
+arith)   (echo ':- dynamic(p/5).'; cat $D/p.pl) > $D/q.pl; mi "consult('$D/p.pl'), run" | grep '^[0-9]' > $D/i; mi "consult('$D/p.pl'), mi_jit:compile_all, run" | grep '^[0-9]' > $D/j
          mi "consult('$D/q.pl'), rc" | grep '^[0-9]' > $D/c; sw "consult('$D/p.pl'),run" | grep '^[0-9]' > $D/s; d $D/i $D/j "interpreted, jitted"; d $D/i $D/c "compiled, called"
          echo "$s MI, SWI: $(diff $D/i $D/s | grep -c '^<') differ";;
 esac; done

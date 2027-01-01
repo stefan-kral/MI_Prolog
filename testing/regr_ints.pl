@@ -73,7 +73,7 @@ zs_all :-
     zs_up(-8, G), G == -7, zs_down(-8, H), H == -9,
     zp_down(-8, I), I == -9, zp_up(-8, J), J == -7.
 :- zs_all.
-:- jit_all, zs_all.
+:- mi_jit:compile_all, zs_all.
 % both bounds wrong: the error is that of the lower one
 :- catch((between(a, b, _), fail), error(E, _), true), E == type_error(integer, a).
 :- catch((between(_, b, _), fail), error(E, _), true), E == instantiation_error.

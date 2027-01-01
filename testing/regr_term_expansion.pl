@@ -20,6 +20,6 @@ rte_keep(500).
 :- rte_seen.
 :- findall(K, rte_keep(K), Ks), Ks == [5,500].
 % library(clpz) makes its generated predicates by term_expansion/2: static,
-% as if read (so jit_all compiles them)
+% as if read (so mi_jit:compile_all compiles them)
 :- use_module(library(clpz)).
 :- predicate_property(clpz:parse_clpz(_,_), static), X #= 1 + 2, X == 3.

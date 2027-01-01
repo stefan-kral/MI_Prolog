@@ -49,7 +49,7 @@ go(N) :- Vs = [_,_,_,_], el(Vs, X), rnd(6, Len), ls(Len, Vs, L), rnd(8, A0), A i
     same(N-A, (attr(A,Vs), memberchk(X,L)), (attr(A,Vs), memchk(X,L)), X-Vs), N1 is N-1, go(N1).
 run(S, N) :- retractall(mp_seed(_)), assertz(mp_seed(S)), go(N).
 :- run(1, 4000).
-:- jit_all, run(2, 4000).
+:- mi_jit:compile_all, run(2, 4000).
 
 det(G) :- call_cleanup(G, D = yes), D == yes.
 :- det(member(k(2)-V, [k(1)-a,k(2)-b,k(3)-c])), V == b.

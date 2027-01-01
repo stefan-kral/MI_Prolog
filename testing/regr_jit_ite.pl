@@ -80,12 +80,12 @@ abs2(X, Y) :- ( X >= 0 -> Z is X ; Z is -X ), Y is Z + 0.
 bound_out(X, Y) :- ( X > 0 -> Y is X ; Y is -X ).
 :- bound_out(3, 3), \+ bound_out(3, 4), bound_out(-2, 2).
 
-:- jit([collatz/2, sign/2, kind/2, notint/1, pos_only/2, both/3, eqtest/2, unify_undo/2,
+:- mi_jit:compile_preds([collatz/2, sign/2, kind/2, notint/1, pos_only/2, both/3, eqtest/2, unify_undo/2,
         not_bind/1, isc/2, sd/2, wk/2, wk2/3, cutb/2, nest/2, alts/2, step2/3, abs2/2,
         bound_out/2]).
 
 % the decisions
-has(PI, Kind) :- jit_explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
+has(PI, Kind) :- mi_jit:explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
 :- has(collatz/2, value_ite(_)).
 :- has(sign/2, sync_ite(test)).
 :- has(eqtest/2, sync_ite(trail_mark)).

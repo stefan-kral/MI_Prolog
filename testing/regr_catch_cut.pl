@@ -140,7 +140,7 @@ kc_back :- findall(X, catch(kc_ht(X), b(Y), X = Y), L1), L1 == [1,2,3],
 :- kc_stack.
 :- kc_back.
 :- kc_soft.
-:- jit_all.
+:- mi_jit:compile_all.
 :- kc_ok.
 :- kc_past.
 :- kc_time.

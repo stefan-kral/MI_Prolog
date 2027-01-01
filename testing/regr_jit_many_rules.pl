@@ -55,6 +55,6 @@ mr_safe(N, As) :- findall(G-L, ( mr_goal(G, N), term_variables(G, Vs),
 :- dynamic(mr_seen/1).
 :- mr_write(200), mr_file(F), consult(F), mr_safe(200, As), assertz(mr_seen(As)), length(As, N), N > 35,
    findall(x, ( member(_-L, As), L = [_|_] ), Bs), length(Bs, M), M > 25.
-:- jit([mr_int/2,mr_rec/2,mr_fun/2,mr_guard/2,mr_zero/0,mr_use/2,mr_q/2]).
+:- mi_jit:compile_preds([mr_int/2,mr_rec/2,mr_fun/2,mr_guard/2,mr_zero/0,mr_use/2,mr_q/2]).
 :- mr_safe(200, As), mr_seen(Bs), subsumes_term(As, Bs), subsumes_term(Bs, As).
 :- mr_rec(1, L), length(L, 200), \+ mr_rec(1, [_,b|_]).

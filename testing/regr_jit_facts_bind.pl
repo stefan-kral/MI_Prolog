@@ -57,7 +57,7 @@ go(N) :- Vs = [_,_,_,_], goal(Vs, T1, D1), goal(Vs, T2, D2), rnd(9, W), wrap(W, 
     ( S1 == S2 -> true ; A = 3, ( S1 = type_error-_ ; S2 = type_error-_ ) -> true ; write(N-A-T), nl, print(S1), nl, print(S2), nl, fail ), term_variables(Vs, Ws), length(Ws, 4), N1 is N-1, go(N1).
 run(S, N) :- retractall(fr_seed(_)), assertz(fr_seed(S)), go(N).
 :- run(1, 1500).
-:- jit_all, jit_explain(ft/4, Ds), member(decision(_,_,K,_), Ds), K == fact_table -> true ; jit_explain(ft/4, Ds), print(Ds), nl, fail.
+:- mi_jit:compile_all, mi_jit:explain(ft/4, Ds), member(decision(_,_,K,_), Ds), K == fact_table -> true ; mi_jit:explain(ft/4, Ds), print(Ds), nl, fail.
 :- run(2, 4000).
 % an attributed variable twice in the call: was bound twice (to 1 and to a)
 fr_t(A) :- freeze(A, true), ft(A, A, _, _).

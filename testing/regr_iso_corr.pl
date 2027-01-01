@@ -96,7 +96,7 @@ ji_all :-
     L == [eq-eq, ne-ne, eq-eq, ne-ne, ne-ne, ne-ne, eq-eq, eq-eq, eq-eq, eq-eq, eq-eq, ne-ne,
           eq-eq, ne-ne], T == f(7).
 :- ji_all.
-:- jit_all, ji_all.
+:- mi_jit:compile_all, ji_all.
 
 % number_codes/2, number_chars/2 (8.16.7, 8.16.8): "-", "0x" and the like are no numbers (they gave 0)
 no_num(A) :- atom_codes(A, Cs), catch((number_codes(_, Cs), fail), error(syntax_error(_), _), true),

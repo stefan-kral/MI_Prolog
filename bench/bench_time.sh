@@ -5,7 +5,7 @@
 # PrologEx (`prolog-ex`, PROLOG_EX= overrides; with its JIT and --no-jit), and
 # report wall-clock seconds with the load/startup baseline (a Count=0 run)
 # subtracted, so the figure approximates compute only.  MI runs twice:
-# interpreted, and after jit_all (one untimed run fills the JIT's cache
+# interpreted, and after mi_jit:compile_all (one untimed run fills the JIT's cache
 # first, so the compile is a cache hit in every timed run).
 #
 # Timing is wall-clock and external -- fine for order-of-magnitude comparison, not
@@ -60,7 +60,7 @@ cmd() { # eng nm count -> the shell command string
     scryer) printf "scryer-prolog -g 'runN(%s),halt' '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     tpl)    printf "tpl -q -g 'runN(%s),halt' '%s' '%s' </dev/null" "$3" "$DRV" "$s";;
     mi)     printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
-    mijit)  printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], jit_all, runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
+    mijit)  printf "'%s' -noinfo -nologo --goal \"['%s'],['%s'], mi_jit:compile_all, runN(%s), halt\" </dev/null" "$MI" "$DRV" "${s%.pl}" "$3";;
     px)     printf "'%s' '%s' '%s' -g 'runN(%s)' -q </dev/null" "$PX" "$DRV" "$s" "$3";;
     pxn)    printf "'%s' '%s' '%s' -g 'runN(%s)' -q --no-jit </dev/null" "$PX" "$DRV" "$s" "$3";;
   esac; }

@@ -46,4 +46,4 @@ num([], _).
 num([V|Vs], N) :- V = '$v'(N), N1 is N+1, num(Vs, N1).
 :- dynamic(res/1).
 :- sols(L), assertz(res(L)), length(L, 36), findall(I, member(I-occurs_check, L), Is), length(Is, N), N >= 12.
-:- jit_all, sols(L), res(L0), ( member(I-S, L), memberchk(I-S0, L0), S \== S0 -> write(I), nl, print(S0), nl, print(S), nl, fail ; true ).
+:- mi_jit:compile_all, sols(L), res(L0), ( member(I-S, L), memberchk(I-S0, L0), S \== S0 -> write(I), nl, print(S0), nl, print(S), nl, fail ; true ).

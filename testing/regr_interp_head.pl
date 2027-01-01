@@ -122,7 +122,7 @@ ih_longs :- ih_long(L, []), length(L, 40), last(L, 40), ih_long(L, T), T == [], 
 :- ih_atts.
 :- ih_sel.
 :- ih_longs.
-:- jit_all.
+:- mi_jit:compile_all.
 :- ih_ok.
 :- ih_occs.
 :- ih_atts.

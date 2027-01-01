@@ -17,4 +17,4 @@ ob_all :-
     findall(R, nested(0, R), L4), L4 == [zero],
     catch((alt3(f(x), _), fail ; true), _, true).
 :- ob_all.
-:- jit_all, ob_all.
+:- mi_jit:compile_all, ob_all.

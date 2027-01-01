@@ -44,5 +44,5 @@ err(G) :- catch((G, fail), error(E, _), true), functor(E, occurs_check, _).
 % no choicepoint where no error is possible (the JIT indexes the first
 % argument only: not compared there)
 det(G) :- prolog:call_det(user:G, D), !, ( D == true -> true ; predicate_is_jitted ).
-predicate_is_jitted :- jit_explain(pq/3, _).
+predicate_is_jitted :- mi_jit:explain(pq/3, _).
 :- det(pq(1, _, a)), det(pq(_, _, b)), det(pq(u, u, a)), det(pq(f(1), f(1), c)), det(pq(f(1), _, c)).

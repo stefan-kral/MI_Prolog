@@ -38,13 +38,16 @@ run "(current_op(P,T,N), write(P), write(' '), write(T), write(' '), writeq(N), 
   | sort -n -k1,1 > "$DIR/.rlwrap_ops"
 
 # built-in predicates: "name arity1 arity2 ..."
-run "(predicate_property(H, built_in), functor(H,N,A), write(N), write(' '), write(A), nl, fail ; true), halt" \
+# and those of library(mi_jit), which is always there (mi_jit:compile_all)
+{ run "(predicate_property(H, built_in), functor(H,N,A), write(N), write(' '), write(A), nl, fail ; true), halt"
+  sed -n 's/^[A-Z]*(\([a-z_]*\),\([0-9]*\))$/\1 \2/p' "$DIR/../../Lib__mi_jit.preds.mlh"; } \
   | awk 'NF==2 { ar[$1] = ar[$1] " " $2 } END { for (n in ar) print n ar[n] }' \
   | sort > "$DIR/.rlwrap_predicates"
 
 # prolog flags: "name" (read-only) or "name = v1 v2 ..." (writable values).
 # The writable set is a small fixed table (MI_Pl's set_prolog_flag cases).
-run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
+# The elements of jit_options are flags, too: jit_comments for comments(true).
+run "((current_prolog_flag(F,_) ; current_prolog_flag(jit_options,L), lists:member(E,L), functor(E,N,1), atom_concat(jit_,N,F)), write(F), nl, fail ; true), halt" \
   | sort -u \
   | awk '
       BEGIN {
@@ -56,7 +59,8 @@ run "(current_prolog_flag(F,_), write(F), nl, fail ; true), halt" \
         w["unknown"]             = "error fail warning";
         w["jit_big_head"]        = "40 0";             # an integer >= 0
         w["jit_fact_table"]      = "32 0";             # an integer >= 0 (0: never)
-        split("jit_align_labels jit_comments jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_positional jit_sync_ite", jb, " ");
+        split("jit_align_labels jit_branch_outputs jit_comments jit_destructure jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_positional jit_return jit_sync_ite", jb, " ");
+        w["jit_jobs"]            = "4 1";              # an integer >= 1
         for (i in jb) w[jb[i]] = "true false";
       }
       /^[a-z_]+$/ { print ($1 in w) ? $1 " = " w[$1] : $1 }

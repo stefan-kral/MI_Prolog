@@ -149,4 +149,4 @@ uc_j2('ä', 1). uc_j2('€', 2). uc_j2('😀', 3). uc_j2(b, 4). uc_j2('ö', 5). 
 'uc_größ€'('ä').
 uc_j3(A, R) :- atom_chars(A, [C|_]), char_code(C, N), atom_codes(B, [N,N]), ( uc_j2(C, K) -> true ; K = none ), sub_atom(A, 0, 1, _, D), atom_length(A, L), R = r(C,N,B,K,D,L).
 uc_jit(L) :- findall(X, ( uc_j1(A,B,C,D), X = [A,B,C,D] ; member(Y,['ä',b,'ß','€€','😀x','ø']), ( X = Y ; uc_j2(Y,X) ; uc_j3(Y,X) ; 'uc_größe'(Y,X) ) ; 'uc_größ€'(X) ), L).
-:- uc_jit(L1), length(L1, N), N > 15, jit_all, uc_jit(L2), L1 == L2.
+:- uc_jit(L1), length(L1, N), N > 15, mi_jit:compile_all, uc_jit(L2), L1 == L2.

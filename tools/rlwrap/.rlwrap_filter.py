@@ -43,7 +43,7 @@ nach Stelle:
                              auch in einer Klammer nach ( , ;)
   statis<TAB>                statistics.  statistics(runtime,  ...
   statistics(<TAB>           runtime,  walltime,  ...  (die Schlüssel)
-  jit_verbose(<TAB>          true), false)       (Werte des ersten Arguments
+  mi_jit:verbose(<TAB>       true), false)       (Werte des ersten Arguments
                              aus .rlwrap_args, handgepflegt)
   X =:<TAB>                  =:=                 (symbolische Wörter: =.. \==
                              @< ...; auch ohne Leerzeichen: X=:<TAB>)

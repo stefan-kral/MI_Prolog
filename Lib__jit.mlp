@@ -19,15 +19,7 @@
        type guard), falling back to the built-in.
    Predicates outside the supported subset are rejected (left as they are).
 
-   Prolog interface:
-     jit(PIs)            compile PI / M:PI / list as one batch
-     jit_all             all consulted, non-dynamic predicates of the module
-     jit_auto(N)         compile automatically once a predicate had N calls
-                         (true = 1000, false/0 = off)
-     jit_reset           drop all jitted code, counters off
-     jit_status          print what is jitted / counting
-     jit_verbose(Bool)   show compiler commands, rejections, invalidations
-     jit_source_file(F)  also write the next batch's source to F
+   Prolog interface: library(mi_jit) (Lib__mi_jit.mlp), and the flags jit_* (jit_options).
    Environment: MI_JIT_TIMING=1 prints the time of each phase of a batch
    (generate, digest, compile, dynlink, install) on stderr.
    A batch is dropped (engine code restored) when one of its predicates
@@ -975,7 +967,7 @@ type gen = { consts       : Stdlib.Buffer.t;       (* toplevel lets: constants, 
    e.g. functional(fn__arg_3_iio), positional('Lib__ints.plSx__test_bit_2'),
    generic_call) and, where an obvious alternative was not taken, why.  The
    notes become comments in the code (flag jit_comments) and, after the
-   batch is installed, the answer of jit_explain/1,2. *)
+   batch is installed, the answer of mi_jit:explain/1,2. *)
 and note = { n_pred : string * string * int;
              n_clause : int;
              n_ord : int;                 (* position of the goal in the clause, -1: head *)
@@ -985,7 +977,7 @@ and note = { n_pred : string * string * int;
 
 let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
 
-(* what jit_explain/1,2 report: the decisions of each installed predicate
+(* what mi_jit:explain/1,2 report: the decisions of each installed predicate
    (sorted, without repeats), the reason of each rejected one *)
 let explanations : (string * string * int, unit -> note list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
 let rejections   : (string * string * int, string) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
@@ -3996,7 +3988,7 @@ let verbose = verbose_ref
      let _ = (Lib__ints.plSx__test_bit_2 : plSemidetPred_2)
    against MI_Pl; a line that does not compile marks its name bad (and is
    dropped for the next round).  The verdicts are cached per build.  Bad
-   names are registration slips: jit_positional_bad/1 lists them, a test
+   names are registration slips: mi_jit:positional_bad/1 lists them, a test
    expects none. *)
 let positional_cache () = Filename.concat (cache_dir ()) "positional_names"
 let positional_loaded = ref false
@@ -4127,7 +4119,7 @@ let positional_bad () =
   Stdlib.List.filter (fun p -> Stdlib.Hashtbl.find_opt positional_ok p.pos_name = Some false) (all_positionals ())
   |> Stdlib.List.map (fun p -> p.pos_name)
 
-(* jit_source_file(F): also write the next batch's generated source to F *)
+(* mi_jit:source_file(F): also write the next batch's generated source to F *)
 let source_file : string option ref = ref None
 let source_begun = ref false                      (* (it may have two parts: compile_batch) *)
 
@@ -4674,7 +4666,7 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
   let key_of p = (p.p_sm.name, p.p_f, p.p_a) in
   let once f = let r = ref None in
                fun () -> match !r with Some x -> x | None -> let x = f () in r := Some x; x in
-  (* installed: for jit_explain/0-2 *)
+  (* installed: for mi_jit:explain/0-2 *)
   let explain notes key =
     Stdlib.Hashtbl.remove rejections key;
     Stdlib.Hashtbl.replace explanations key (once (fun () -> (notes ()) key)) in
@@ -4752,7 +4744,7 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
   Stdlib.List.rev !rejected
 
 (* ------------------------------- auto mode -------------------------------
-   jit_auto(N): every consulted predicate of a user module gets a counting
+   mi_jit:auto(N): every consulted predicate of a user module gets a counting
    wrapper.  When one reaches N calls, all predicates of its module called so
    far are compiled as one batch (callers and callees together, so they call
    each other directly).  Predicates loaded later are wrapped at the end of

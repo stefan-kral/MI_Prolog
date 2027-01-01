@@ -103,7 +103,7 @@ wk_p :- assertz(wk_log(body)).
 wk_q(a) :- assertz(wk_log(body_a)).
 wk_q(b) :- assertz(wk_log(body_b)).
 
-:- jit([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
+:- mi_jit:compile_preds([app/3, nrev/2, len/2, kind/2, max/3, tak/4, ite/2, it/2, neg/1, disj/1,
         cut_in_body/1, cut_disj/1, first/2, nested/2, same/2, pair/2, deep/2,
         bigint/1, flt/1, str/1, occ/2, arith/2, arith2/2, cmp/2, meta/1, lst/2, fz/2,
         wk_p/0, wk_q/1, ik/2, ma/4]).

@@ -1,3 +1,3 @@
 # Werte für das erste Argument eines Prädikats: "name wert1 wert2 ..."
 # (handgepflegt; der Filter bietet sie nach "name(" mit schließender Klammer an)
-jit_verbose true false
+verbose true false

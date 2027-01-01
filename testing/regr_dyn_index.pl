@@ -68,7 +68,7 @@ dx_run(N, Cs) :- step(Cs, Ds), ( store(Ds) -> true ; write(store_differs), nl, h
 dx_go(Seed, N) :- retractall(dx(_,_,_)), retractall(dx_seed(_)), assertz(dx_seed(Seed)), dx_run(N, []).
 
 :- between(1, 8, S), \+ dx_go(S, 250) -> write(failed), nl, fail ; true.
-:- jit_all, ( between(11, 18, S), \+ dx_go(S, 250) -> write(failed), nl, fail ; true ).
+:- mi_jit:compile_all, ( between(11, 18, S), \+ dx_go(S, 250) -> write(failed), nl, fail ; true ).
 
 % passed over: no choicepoint left
 :- dynamic(dy/3).

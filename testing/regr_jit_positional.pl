@@ -2,7 +2,7 @@
 % Registration consistency: every Semidet/Det entry of a built-in or library
 % predicate names its positional OCaml function (plSx__f_a, plDx__f_a); the
 % JIT calls it directly when the name resolves with the right type
-% (otherwise it falls back to the array form).  jit_positional_bad/1 lists
+% (otherwise it falls back to the array form).  mi_jit:positional_bad/1 lists
 % the names that do not resolve -- registration slips: missing export in the
 % library's signature, wrong module or function name.  Expected: none.
 %
@@ -34,7 +34,7 @@
 :- use_module(library(types)).
 :- use_module(library(clpz)).
 
-:- jit_positional_bad(L), ( L == [] -> true ; write(bad_positional_names(L)), nl, fail ).
+:- mi_jit:positional_bad(L), ( L == [] -> true ; write(bad_positional_names(L)), nl, fail ).
 
 % det/semidet built-ins in a loop (jitted: positional calls)
 :- dynamic(fact/1).

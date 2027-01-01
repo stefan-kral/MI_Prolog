@@ -22,7 +22,7 @@ swipl -g main -t halt run_swi.pl                 # SWI-Prolog, library(clpfd)
 scryer-prolog -g main -g halt run_scryer.pl      # Scryer Prolog, library(clpz)
 sicstus -l run_sicstus.pl                        # SICStus + clpz, dann ?- main.
 ./MI_Pl.opt --goal "['bench/gcc/run_mi'], main, halt"                         # MI_Prolog, library(clpz)
-./MI_Pl.opt --goal "['bench/gcc/run_mi'], jit_all, clpz:jit_all, main, halt"  # ... jitted
+./MI_Pl.opt --goal "['bench/gcc/run_mi'], mi_jit:compile_all, mi_jit:compile_all(clpz), main, halt"  # ... jitted
 ```
 
 (`run_mi.pl` laedt `gcc_bench.pl` mit Endung: MIs `ensure_loaded/1` haengt
@@ -66,7 +66,7 @@ SICStus wurde nicht getestet (keine Lizenz in der Testumgebung).
 ## Messung mit MI_Prolog (2026-12-13, Cloud-VM, 2 Kerne, CPU-ms)
 
 `main`; SWI 9.0.4 und Scryer (Commit 47f2c4e, neuer als 0.10.0) auf
-derselben Maschine.  MI-JIT: nach `jit_all, clpz:jit_all`, mit
+derselben Maschine.  MI-JIT: nach `mi_jit:compile_all, mi_jit:compile_all(clpz)`, mit
 `global_cardinality` in OCaml (gcc_check: `gcc_vs_scan/4`, gcc_global:
 `gcc_prune/3`, library(xclpz)).
 

@@ -73,4 +73,4 @@ cj_s3([], S, S).
 cj_s3([X|Xs], S0, S) :- ((integer(X), X >= 0), (S1 is S0+X, true)), (cj_s3(Xs, S1, S), true).
 cj_s4(X) :- (\+ (true, X = 1), (true, true)), user:((atom(X), true), true).
 cj_all(L) :- findall(X-Y, ( cj_s1(X,Y) ; cj_s2(X,Y) ; member(X, [1,2,3]), cj_s2(X,Y) ; X = 0, cj_s3([1,2,3], 0, Y) ; member(X, [1,a]), Y = s4, cj_s4(X) ), L).
-:- cj_all(L), L == [2-4,1-a,1-a,2-b,0-6,a-s4], jit_all, cj_all(L1), L1 == L.
+:- cj_all(L), L == [2-4,1-a,1-a,2-b,0-6,a-s4], mi_jit:compile_all, cj_all(L1), L1 == L.

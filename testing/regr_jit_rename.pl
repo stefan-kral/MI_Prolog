@@ -22,7 +22,7 @@ jr_all :-
    jr_rev([1,2,3], R), R == [3,2,1],
    \+ jr_steadfast(1, other), jr_steadfast(x, Y), Y == other.
 :- jr_all.
-:- jit_all, jr_all.
+:- mi_jit:compile_all, jr_all.
 % first-argument indexing after clauses with a variable first argument
 % (2026-12-20): (C1 ; C2 ; C3 ; switch(C4..C7)), the same answers
 jx(X, R) :- X == a1, !, R = 1.
@@ -46,7 +46,7 @@ jx_all :-
    findall(R, jy(_, R), L6), L6 = [first, a, f(_), last].
 :- use_module(library(lists)).
 :- jx_all.
-:- jit_all, jx_all.
+:- mi_jit:compile_all, jx_all.
 % rename (X = T, X a first occurrence) inside if-then-else conditions
 % (2026-12-20): interpreted and jitted answers must agree
 jc1(A, R) :- ( A == 1, B = A -> R = got(B) ; R = no ).
@@ -67,4 +67,4 @@ jc_all :-
    jc7(1, R11), R11 == 1, jc7(2, R12), R12 == dflt,
    jc8(1, R13), R13 == 1, \+ jc8(2, _).
 :- jc_all.
-:- jit_all, jc_all.
+:- mi_jit:compile_all, jc_all.

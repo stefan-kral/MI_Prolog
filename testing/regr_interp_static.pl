@@ -97,6 +97,6 @@ ist_lim :- call_with_depth_limit(( ist_range(5) -> true ; true ), 100, D), D >= 
 :- ist_ok.
 :- ist_cs.
 :- ist_lim.
-:- jit_all.
+:- mi_jit:compile_all.
 :- ist_ok.
 :- ist_cs.

@@ -73,6 +73,6 @@ cc_trail_ok :- cc_trail(L), L == [686-[],687-[],688-[]].
 
 :- cc_ok.
 :- cc_trail_ok.
-:- jit_all.
+:- mi_jit:compile_all.
 :- cc_ok.
 :- cc_trail_ok.

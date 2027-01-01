@@ -10,11 +10,13 @@
 400 yfx >>
 400 yfx div
 400 yfx mod
+400 yfx rdiv
 400 yfx rem
 500 yfx +
 500 yfx -
 500 yfx /\
 500 yfx \/
+500 yfx xor
 550 xfy :
 700 xfx <
 700 xfx =

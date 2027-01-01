@@ -30,7 +30,7 @@ rdb_all(Rs) :- rdb_goals(Gs), findall(R, (member(G, Gs), rdb_r(G, R)), Rs).
 :- dynamic(rdb_saved/1).
 :- rdb_all(Rs), assertz(rdb_saved(Rs)).
 :- rdb_all([_,_,R2,R3|_]), R2 = rdb_u2(a,98), R3 = ex(type_error(character,ab)).
-:- jit([rdb_u1/2, rdb_u2/2, rdb_u3/2, rdb_u4/2, rdb_u5/2, rdb_u6/2, rdb_u7/2, rdb_u8/2,
+:- mi_jit:compile_preds([rdb_u1/2, rdb_u2/2, rdb_u3/2, rdb_u4/2, rdb_u5/2, rdb_u6/2, rdb_u7/2, rdb_u8/2,
         rdb_u9/2, rdb_u10/1, rdb_u11/2, rdb_u12/2, rdb_u13/2, rdb_u14/2]).
 :- rdb_all(Rs), rdb_saved(Rs0), Rs =@= Rs0.
 % semidet: no choicepoint left

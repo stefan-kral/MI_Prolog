@@ -70,4 +70,4 @@ flag_vals :-
 
 :- flag_vals.
 :- run_all.
-:- jit_all, run_all.
+:- mi_jit:compile_all, run_all.

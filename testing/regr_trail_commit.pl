@@ -35,6 +35,6 @@ tc_frz(N) :- freeze(F, (F > 0 -> true ; true)), ( tc_p(F) -> F = N ; true ), N1 
 % dif/2 and attributes undone across commits
 :- D = d(E), ( dif(E, a), tc_loop(1000, _), fail ; true ), E = a, D = d(a).
 % jitted: the same
-:- jit_all, L = f(A), ( A = 1, tc_loop(2000, _), fail ; true ), var(A), L = f(_).
+:- mi_jit:compile_all, L = f(A), ( A = 1, tc_loop(2000, _), fail ; true ), var(A), L = f(_).
 :- X = f(Y), catch((Y = 1, tc_loop(3000, _), throw(ball)), ball, true), var(Y), X = f(_).
 :- catch((Z = 2, tc_cut(3000), throw(b2)), b2, true), var(Z).

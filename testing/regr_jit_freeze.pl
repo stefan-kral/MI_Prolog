@@ -79,12 +79,12 @@ fz_diff([G-A|As], [_-B|Bs], I) :- ( A == B -> true ; write(I-G), nl, print(A), n
 
 :- dynamic(fz_int/1).
 :- fz_all(R1), assertz(fz_int(R1)), length(R1, 135).
-:- jit_all, fz_all(R2), fz_int(R1), fz_diff(R1, R2, 1).
+:- mi_jit:compile_all, fz_all(R2), fz_int(R1), fz_diff(R1, R2, 1).
 % the goal is compiled, not converted at run time
-:- jit_explain(fz_1/2, Ds), memberchk(decision(_, _, frozen_code, _), Ds).
-:- jit_explain(fz_21/1, Ds), memberchk(decision(_, _, direct_call(_), _), Ds).
+:- mi_jit:explain(fz_1/2, Ds), memberchk(decision(_, _, frozen_code, _), Ds).
+:- mi_jit:explain(fz_21/1, Ds), memberchk(decision(_, _, direct_call(_), _), Ds).
 % ... but for a variable goal, a cut, *->, something undefined
-:- ( member(P, [fz_7/2, fz_8/2, fz_18/2, fz_19/1, fz_22/1, fz_23/1]), jit_explain(P, Ds), memberchk(decision(_, _, frozen_code, _), Ds) -> fail ; true ).
+:- ( member(P, [fz_7/2, fz_8/2, fz_18/2, fz_19/1, fz_22/1, fz_23/1]), mi_jit:explain(P, Ds), memberchk(decision(_, _, frozen_code, _), Ds) -> fail ; true ).
 % the answers themselves, not only the same in both ways
 :- fz_log(_), fz_12(X, Y), X = 1, Y == 1, fz_log(L), L == [first,second].
 :- fz_1(X, Y), X = 1, frozen(Y, G), G = freeze(V, 1 =< W), V == Y, W == Y.
@@ -92,6 +92,6 @@ fz_diff([G-A|As], [_-B|Bs], I) :- ( A == B -> true ; write(I-G), nl, print(A), n
 % a goal frozen by jitted code whose predicate is loaded anew before it runs
 fz_file(V) :- open('/tmp/mi_regr_jit_freeze.pl', write, S),
               write(S, 'fz_r(X) :- freeze(X, fz_g(X)).\nfz_g(X) :- w('), write(S, V), write(S, '(X)).\n'), close(S).
-:- fz_log(_), fz_file(old), consult('/tmp/mi_regr_jit_freeze.pl'), jit_all, call(fz_r(X)), X = 1, call(fz_r(Y)),
+:- fz_log(_), fz_file(old), consult('/tmp/mi_regr_jit_freeze.pl'), mi_jit:compile_all, call(fz_r(X)), X = 1, call(fz_r(Y)),
    fz_file(new), consult('/tmp/mi_regr_jit_freeze.pl'), Y = 2, call(fz_r(Z)), Z = 3,
-   jit_all, call(fz_r(U)), U = 4, fz_log(L), L == [old(1),new(2),new(3),new(4)].
+   mi_jit:compile_all, call(fz_r(U)), U = 4, fz_log(L), L == [old(1),new(2),new(3),new(4)].

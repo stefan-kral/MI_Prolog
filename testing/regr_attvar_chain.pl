@@ -31,5 +31,5 @@ ac_dummy(_).
 % many attributed variables, some kept: residuals still right
 :- call_residue_vars(( between(1, 2000, I), freeze(X, true), ( I mod 500 =:= 0 -> true ; X = 1 ), I >= 2000 -> true ; true ), Vs),
    length(Vs, 1).
-:- jit_all, ac_loop(100000),
+:- mi_jit:compile_all, ac_loop(100000),
    findall(X, ( freeze(X, X \== b), member(X, [a,b,c]) ), Xs), Xs == [a,c].

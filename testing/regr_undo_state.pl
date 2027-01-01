@@ -109,7 +109,7 @@ constant(K, N) :-
     ( W1-W0 < 10*N -> true ; write(grows(K, words_per_turn is (W1-W0)//N)), nl, fail ).
 :- \+ ( between(1, 12, K), \+ constant(K, 3000) ).
 
-:- jit([n1/1, n2/1, n3/1, n4/1, n5/1, n6/1, n7/1, unb/1, upd/2, upf/1, m1/1, m2/1, m3/1, m4/1, m5/1, m6/1, m7/1, m8/1, m9/1,
+:- mi_jit:compile_preds([n1/1, n2/1, n3/1, n4/1, n5/1, n6/1, n7/1, unb/1, upd/2, upf/1, m1/1, m2/1, m3/1, m4/1, m5/1, m6/1, m7/1, m8/1, m9/1,
         m10/1, m11/1, m12/1, undone/0, residue/0, loop/2, step/1, use/1]).
 :- undone.
 :- residue.

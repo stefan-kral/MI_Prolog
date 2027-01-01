@@ -49,9 +49,9 @@ ab_run(X) :- ab_e(X), ( X =:= 0 -> abolish(ab_e/1) ; true ).
    set_prolog_flag(unknown, error).
 
 % jitted callers
-:- assertz(ab_p(j)), jit_all, ab_all(Rs), Rs == [[j],[j],[j],[j],[],[[j]]].
+:- assertz(ab_p(j)), mi_jit:compile_all, ab_all(Rs), Rs == [[j],[j],[j],[j],[],[[j]]].
 :- ab_cycle(neu3).
-:- jit_all, ab_cycle(neu4), jit_all, ab_cycle(neu5).
+:- mi_jit:compile_all, ab_cycle(neu4), mi_jit:compile_all, ab_cycle(neu5).
 
 % abolished by a directive of the file that defines it: the rest of the file
 % is completed all the same (it was not: "predicate not defined!")

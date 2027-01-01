@@ -166,7 +166,7 @@ bad(What, Fs) :- write(bad(What)), write(' '), print(Fs), nl, fail.
 
 cases(N) :- \+ ( between(1, N, I), \+ case(I) ), \+ ( between(1, N, I), \+ case_atoms(I) ).
 :- cases(150).
-:- clpb:jit_all, jit_all, cases(150).
+:- mi_jit:compile_all(clpb), mi_jit:compile_all, cases(150).
 
 % ---- with clpz ----
 :- X in 0..1, X #= Y*Y, sat(A+B), A #= 0, B == 1, Y #\= 0, X == 1.

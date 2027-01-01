@@ -83,4 +83,4 @@ jl_diff([A|As], [B|Bs], N) :- ( A == B -> true ; writeq(diff(N,A,B)), nl ), N1 i
 :- jl_all(R1), length(R1, N), N =:= 41,
    findall(x, member(ball(occurs_check), R1), Os), length(Os, NO), NO >= 3, memberchk(ball(woken(_)), R1),
    assertz(jl_int(R1)).
-:- jit_all, jl_all(R2), jl_int(R1), jl_diff(R1, R2, 1), R1 == R2.
+:- mi_jit:compile_all, jl_all(R2), jl_int(R1), jl_diff(R1, R2, 1), R1 == R2.

@@ -5,7 +5,7 @@
 Run it in two builds, or interpreted and jitted, and compare the output:
   ./MI_Pl.opt -noinfo -nologo --goal \\
      "use_module(library(lists)), consult('prog.pl'), run, halt" | grep -E '^[0-9]+ '
-(with jit_all before run: jitted).  A line per program: the solutions with
+(with mi_jit:compile_all before run: jitted).  A line per program: the solutions with
 their residual goals, and what the woken goals logged.  Finds missing trail
 entries of suspensions.
 """

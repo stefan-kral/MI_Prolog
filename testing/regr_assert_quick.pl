@@ -61,6 +61,6 @@ goal_expansion(aq_old(X), _, _, aq_later(X, _), []).
 :- retractall(goal_expansion(_,_,_,_,_)).
 % jitted callers see the clauses, too
 aq_call(X, Y) :- aq(X, Y).
-:- jit_all, clean, assertz(aq(1, a)), aq_call(1, Y), Y == a, assertz((aq(X, b) :- X = 1)), findall(Y2, aq_call(1, Y2), L), L == [a,b].
+:- mi_jit:compile_all, clean, assertz(aq(1, a)), aq_call(1, Y), Y == a, assertz((aq(X, b) :- X = 1)), findall(Y2, aq_call(1, Y2), L), L == [a,b].
 % retract, clause/2 and listing of them
 :- clean, assertz(aq(1,a)), assertz((aq(2,X) :- X = b)), retract((aq(2,V) :- V = b)), \+ aq(2,_), retract(aq(1,W)), W == a, \+ clause(aq(_,_), _).

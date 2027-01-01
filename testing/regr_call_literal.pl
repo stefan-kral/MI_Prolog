@@ -32,7 +32,7 @@ cl_all([R1,R2,R3,R4,R5,R6,R7,R8,R9,R10,R11,R12,R13,R14,R15,R16,R17]) :-
 cl_exp([[2,3],[1],type_error(callable,(fail,1)),type_error(callable,(fail,1)),[],[2],[2],
         [1,2,3],[1,zweite],type_error(callable,1),[1,2,3],[1,2,3],[ja],[2],[1],[letzte],[x]]).
 :- cl_all(R), cl_exp(E), R == E.
-:- jit_all, cl_all(R), cl_exp(E), R == E.
+:- mi_jit:compile_all, cl_all(R), cl_exp(E), R == E.
 % the clause as written: clause/2 still shows call/1
 :- dynamic(cl_dy/1).
 cl_dy(X) :- call(cl_p(X)).

@@ -2,7 +2,7 @@
 %  lsb/1, popcount/1, sinh/1, cosh/1, tanh/1, copysign/2, log/2 (and log/1,
 %  log2/1, log/2 of integers beyond the float range) --
 %  values, types and errors, interpreted and jitted (ev_all/0 runs once
-%  before and once after jit_all).  Floats compared to 1e-12 (relative).
+%  before and once after mi_jit:compile_all).  Floats compared to 1e-12 (relative).
 
 :- use_module(library(lists)).
 
@@ -19,7 +19,7 @@ er(G, F) :-
     catch(( call(G), write(no_error(G)), nl, fail ), error(E, _),
           ( subsumes_term(F, E) -> true ; write(wrong_error(G, E)), nl, fail )).
 
-% one predicate per kind of check, so jit_all compiles the expressions
+% one predicate per kind of check, so mi_jit:compile_all compiles the expressions
 ev_e     :- ok(X is e, 2.718281828459045), ok(Y is e * 2, 5.43656365691809),
             X > 2.718281828459, Y > 5.4.
 ev_log2  :- ok(_ is log2(8), 3.0), ok(_ is log2(1), 0.0), ok(_ is log2(0.5), -1.0),
@@ -72,4 +72,4 @@ ev_log_2 :- ok(_ is log(2, 8), 3.0), ok(_ is log(10, 1000), 3.0),
 ev_all :- ev_e, ev_log2, ev_lsb, ev_msb, ev_popcount, ev_hyp, ev_copysign, ev_log, ev_log_2.
 
 :- ev_all.
-:- jit_all, ev_all.
+:- mi_jit:compile_all, ev_all.

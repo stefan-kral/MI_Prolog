@@ -1299,21 +1299,21 @@ let plFlag__jit_align_labels = ref false (* keep ocamlopt's .align 4 before bran
 let plFlag__jit_jobs         = ref (min 4 !plFlag__cpu_count)
   (* so many ocamlopt at once for a big batch; each needs up to 0.5 GB *)
 let plFlags_jit =
-  [ "jit_align_labels", JF_bool plFlag__jit_align_labels;
-    "jit_big_head",     JF_int  plFlag__jit_big_head;
+  [ "jit_align_labels",   JF_bool plFlag__jit_align_labels;
+    "jit_big_head",       JF_int  plFlag__jit_big_head;
     "jit_branch_outputs", JF_bool plFlag__jit_branch_outputs;
-    "jit_comments",     JF_bool plFlag__jit_comments;
-    "jit_destructure",  JF_bool plFlag__jit_destructure;
-    "jit_fact_table",   JF_int  plFlag__jit_fact_table;
-    "jit_functional",   JF_bool plFlag__jit_functional;
-    "jit_guards",       JF_bool plFlag__jit_guards;
-    "jit_indexing",     JF_bool plFlag__jit_indexing;
-    "jit_jobs",         JF_int  plFlag__jit_jobs;
-    "jit_inline_arith", JF_bool plFlag__jit_inline_arith;
-    "jit_inline_tests", JF_bool plFlag__jit_inline_tests;
-    "jit_return",       JF_bool plFlag__jit_return;
-    "jit_sync_ite",     JF_bool plFlag__jit_sync_ite;
-    "jit_positional",   JF_bool plFlag__jit_positional ];;
+    "jit_comments",       JF_bool plFlag__jit_comments;
+    "jit_destructure",    JF_bool plFlag__jit_destructure;
+    "jit_fact_table",     JF_int  plFlag__jit_fact_table;
+    "jit_functional",     JF_bool plFlag__jit_functional;
+    "jit_guards",         JF_bool plFlag__jit_guards;
+    "jit_indexing",       JF_bool plFlag__jit_indexing;
+    "jit_inline_arith",   JF_bool plFlag__jit_inline_arith;
+    "jit_inline_tests",   JF_bool plFlag__jit_inline_tests;
+    "jit_jobs",           JF_int  plFlag__jit_jobs;
+    "jit_positional",     JF_bool plFlag__jit_positional;
+    "jit_return",         JF_bool plFlag__jit_return;
+    "jit_sync_ite",       JF_bool plFlag__jit_sync_ite ];;
 
 (***)
 
@@ -15391,6 +15391,8 @@ Also see the Prolog flag version_data, below.
 version_data   since release 4.1,read-only,volatile
  *)
 
+let jit_flag_short name = Stdlib.String.sub name 4 (Stdlib.String.length name - 4);;     (* without jit_ *)
+
 let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
   | "dialect" -> `Atom "mi"
   | "max_integer" -> plTerm_NULL
@@ -15437,26 +15439,31 @@ let [@inline always] get_current_prolog_flag_value_opt ~me flag = function
      (* maybe #is_Nil or `Atom _ *)
      plAtom !plFlag__typein_module
   | "unknown" -> get_current_unknown_flag_plTerm ()
+  | "jit_options" ->                                          (* big_head(40) for jit_big_head, 40; ... *)
+     plList_of_list
+       (Stdlib.List.map (fun (name,v) ->
+            pl_compound1 (jit_flag_short name) (match v with
+                                                | JF_bool r -> `Atom (if !r then "true" else "false")
+                                                | JF_int r  -> `Int (Z.of_int !r))) plFlags_jit)
   | s -> match Stdlib.List.assoc_opt s plFlags_jit with
          | Some (JF_bool r) -> `Atom (if !r then "true" else "false")
          | Some (JF_int r)  -> `Int (Z.of_int !r)
          | None -> plThrow__error__domain_error__prolog_flag ~me flag;;
 
 (* all flag names, comma-separated, in alphabetical order: so that
-   current_prolog_flag(F, V) enumerates them that way (the jit_* flags
-   among the others, not after them) *)
+   current_prolog_flag(F, V) enumerates them that way.  The jit_* flags are all in
+   jit_options; each has its own name, too, but that is not enumerated. *)
 let plFlags_all =
   Stdlib.String.concat ","
     (Stdlib.List.sort_uniq Stdlib.String.compare
        (Stdlib.String.split_on_char ','
           "argv,bounded,char_conversion,cpu_count,debug,dialect,discontiguous_warnings,\
-           double_quotes,encoding,fileerrors,integer_rounding_function,\
+           double_quotes,encoding,fileerrors,integer_rounding_function,jit_options,\
            legacy_char_classification,max_arity,max_integer,max_integer_size,max_tagged_integer,max_unget,\
            memory_limit,min_integer,min_tagged_integer,occurs_check,os_argv,prefer_rationals,\
            print_write_options,quoted_charset,redefine_warnings,\
            single_var_warnings,syntax_errors,toplevel_print_anon,\
-           toplevel_print_options,trace_lib_imports,typein_module,unknown"
-        @ Stdlib.List.map fst plFlags_jit));;
+           toplevel_print_options,trace_lib_imports,typein_module,unknown"));;
 
 if   String.contains plFlags_all ' '
 then failwith "`plFlags_all` contains space character(s)!";;
@@ -15485,7 +15492,7 @@ let aux__set_write_options ~me dest ~flag ~value =
    for a flag: set_prolog_flag(bug, on) gave domain_error(flag_value, ...)
    instead of domain_error(prolog_flag, bug)) *)
 let plFlags_all_list = Stdlib.String.split_on_char ',' plFlags_all;;
-let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list;;
+let pl__validate_prolog_flag_name x = Stdlib.List.mem x plFlags_all_list || Stdlib.List.mem_assoc x plFlags_jit;;
 
 (* char_conversion, debug, encoding: with one value, which may be set *)
 let plFlag_is_readonly = function
@@ -15510,6 +15517,19 @@ DetPred_2(set_prolog_flag,flag,value) SIDE_EFFECT(flag)
       | _ -> plThrow__error__domain_error__flag_value ~me ~flag ~value)
   | s when plFlag_is_readonly s
     -> plThrow__error__permission_error__modify__flag ~me flag
+
+  | "jit_options" ->                                          (* [big_head(20),...]: only these; all or none *)
+     let wrong () = plThrow__error__domain_error__flag_value ~me ~flag ~value in
+     getList_of_plList ~me value
+     |> List.map ~f:(fun x ->
+            match pl_get_nonvar ~me x with
+            | `Compound1(name,v) ->
+               (match Stdlib.List.assoc_opt ("jit_" ^ name) plFlags_jit, pl_get_nonvar ~me v with
+                | Some (JF_bool r), `Atom ("true" | "false" as b)            -> (fun () -> r := (b = "true"))
+                | Some (JF_int r) , `Int z when Z.sign z >= 0 && Z.fits_int z -> (fun () -> r := Z.to_int z)
+                | _                                                           -> wrong ())
+            | _ -> wrong ())
+     |> List.iter ~f:(fun set -> set ())
 
   | "print_write_options" ->
      aux__set_write_options ~me ~flag ~value PlWriteTermFlags.print
@@ -16039,69 +16059,6 @@ SemidetPred_1(get_depth,v)
 
 #include "Lib__jit.mlp"
 
-(* jit(+Spec): compile the predicates in Spec (PI, M:PI, or a list of them)
-   to native code as one batch.  Predicates outside the supported subset are
-   reported and left as they are. *)
-let jit_report rejected =
-  rejected |> Stdlib.List.iter (fun (pi, why) ->
-                  Printf.printf "%% jit: not compiled: %s (%s)\n%!" pi why)
-
-DetPred_1(jit,spec) SIDE_EFFECT(jit)
-  let rec items sm t acc =
-    match pl_deref t with
-    | `Nil _                    -> acc
-    | #is_CONS as c             -> items sm (head_of_CONS c) (items sm (tail_of_CONS c) acc)
-    | `Compound2(":",m,t)       -> items (Modules.find_or_create (pl_get_atom ~me m)) t acc
-    | `Compound2("/",f,a)       -> (sm, (pl_get_atom ~me f, pl_get_Int63 ~me a)) :: acc
-    | #is_var                   -> plThrow__error__instantiation_error ~me
-    | t                         -> plThrow__error__type_error__predicate_indicator ~me t in
-  let want = items ctx.source_module spec [] in
-  (try jit_report (Jit.compile_batch want)
-   with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
-
-(* jit_all: compile every consulted, non-dynamic predicate of the current
-   module as one batch *)
-DetPred_0(jit_all) SIDE_EFFECT(jit)
-  let sm = ctx.source_module in
-  let want = PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
-                 match info with
-                 | General(props,{ pi_interpreted = Some _; _ })
-                      when props.pp_imported_from = None -> (sm, fa) :: acc
-                 | _ -> acc) sm.preds.r_w [] in
-  (try
-     let rejected = Jit.compile_batch want in
-     if !Jit.verbose then jit_report rejected;
-     Printf.printf "%% jit: %d of %d predicates compiled\n%!"
-       (Stdlib.List.length want - Stdlib.List.length rejected) (Stdlib.List.length want)
-   with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
-
-DetPred_1(jit_verbose,flag) SIDE_EFFECT(jit)
-  Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;
-
-DetPred_1(jit_source_file,file) SIDE_EFFECT(jit)
-  Jit.source_file := Some (pl_get_atom ~me file);;
-
-(* jit_auto(+N): compile predicates automatically once one of them has been
-   called N times (0 = off); jit_auto(true/false) = 1000 / off *)
-DetPred_1(jit_auto,n) SIDE_EFFECT(jit)
-  Jit.set_auto (match pl_deref n with
-                | `Atom "true"  -> 1000
-                | `Atom "false" -> 0
-                | _             -> pl_get_Int63 ~me n);;
-
-(* jit_reset: drop all jitted code and counters; predicates run as before *)
-DetPred_0(jit_reset) SIDE_EFFECT(jit)
-  Jit.set_auto 0; Jit.reset_all (); Stdlib.Hashtbl.reset Jit.rejections;;
-
-(* jit_positional_bad(L): the OCaml names in Semidet/Det entries (of all
-   modules so far) that do not resolve -- registration slips; the JIT calls
-   those predicates through their array form.  [] if the JIT is unavailable. *)
-NondetPred_1(jit_positional_bad,l)
-  let names = match Jit.unavailable () with
-    | Some _ -> []
-    | None   -> Jit.positional_bad () in
-  alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
-
 (* '$pred_registry'(L): every registered predicate of every module so far,
    reg(Module, Name, Arity, Kind, OCamlName, HasFun, Owner, Bits, Forms), and
    every functional form, ff(Name, Arity, Modes, Fn, Me, UnifyOuts,
@@ -16132,96 +16089,6 @@ NondetPred_1(pred_registry,l)
                                  a ff.ff_fn; a ff.ff_me; b ff.ff_unify_outs; b ff.ff_never_fails; a ff.ff_owner |]) : plTerm)) fl @ acc)
       functional_forms [] in
   alt |> plUnify l (plList_of_list (regs @ ffs)) cc;;
-
-(* jit_status: how many predicates are jitted, in how many batches; how often
-   each kind of decision was taken in them; how many were rejected *)
-DetPred_0(jit_status) SIDE_EFFECT(jit)
-  Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
-    (Stdlib.Hashtbl.length Jit.installed) (Stdlib.Hashtbl.length Jit.batches)
-    (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
-    (Stdlib.Hashtbl.length Jit.counters);
-  let counts = Stdlib.Hashtbl.create 16 in
-  Stdlib.Hashtbl.iter (fun _ notes ->
-      Stdlib.List.iter (fun (nt:Jit.note) ->
-          let k = match pl_deref nt.n_kind with
-            | `Atom s -> s
-            | #is_compound as c -> fst (functor_and_arity_of_callable (c :> is_callable))
-            | _ -> "?" in
-          Stdlib.Hashtbl.replace counts k (1 + Option.value ~default:0 (Stdlib.Hashtbl.find_opt counts k))) (notes ()))
-    Jit.explanations;
-  if Stdlib.Hashtbl.length counts > 0 then
-    Printf.printf "%% jit: decisions: %s\n%!"
-      (Stdlib.String.concat ", "
-         (Stdlib.List.map (fun (k,n) -> Printf.sprintf "%s %d" k n)
-            (Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq counts)))));
-  if Stdlib.Hashtbl.length Jit.rejections > 0 then
-    Printf.printf "%% jit: %d rejected: %s\n%!" (Stdlib.Hashtbl.length Jit.rejections)
-      (Stdlib.String.concat ", "
-         (Stdlib.List.sort compare
-            (Stdlib.Hashtbl.fold (fun (m,f,a) _ acc -> Printf.sprintf "%s:%s/%d" m f a :: acc) Jit.rejections [])));;
-
-(* jit_explain(+PI, -Decisions): the decisions behind the generated code of
-   the jitted predicate PI (F/A or M:F/A) -- a list of
-     decision(Where, Goal, Kind, Why)
-   Where: entry or clause(J) (J counts from 0, as in the generated code);
-   Goal:  the goal, head subterm, `clause' or `entry' -- variables shown as
-          the atoms 'VN' (vN in the generated code);
-   Kind:  e.g. inline_unify, inline_is(int_fast_path,let_bound),
-          functional(fn__arg_3_iio), positional(Name), semidet_array,
-          direct_call(pN), generic_call, inline_test, inline_compare(_),
-          guard, unify_sync, first_arg_indexing, no_indexing;
-   Why:   an atom, '' if there is nothing to add.
-   A rejected predicate gives rejected(Why); one never compiled: failure.
-   jit_explain(+PI) prints the same. *)
-let jit_explain_key ~me ctx pi =
-  match pl_deref pi with
-  | `Compound2(":",m,`Compound2("/",f,a)) -> (pl_get_atom ~me m, pl_get_atom ~me f, pl_get_Int63 ~me a)
-  | `Compound2("/",f,a) -> (ctx.source_module.name, pl_get_atom ~me f, pl_get_Int63 ~me a)
-  | #is_var -> plThrow__error__instantiation_error ~me
-  | t -> plThrow__error__type_error__predicate_indicator ~me t
-
-let jit_decision_term (nt:Jit.note) : plTerm =
-  let where = if nt.n_clause < 0 then plAtom "entry"
-              else (pl_callable "clause" [| `Int (Z.of_int nt.n_clause) |] :> plTerm) in
-  (pl_callable "decision" [| where; nt.n_goal; nt.n_kind; plAtom nt.n_why |] :> plTerm)
-
-NondetPred_2(jit_explain,pi,decisions)
-  let key = jit_explain_key ~me ctx pi in
-  match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some notes -> let notes = notes () in
-                  alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
-  | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
-            | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
-            | None -> alt |> plFail;;
-
-let jit_explain_print ((m,f,a) as key) =
-  let w t = Jit.unquote_vars (pl_writeq_to_string t) in
-  match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some notes ->
-     let batch = match Stdlib.Hashtbl.find_opt Jit.installed key with
-       | Some i -> Stdlib.String.sub i.i_batch 0 (min 12 (Stdlib.String.length i.i_batch)) | None -> "?" in
-     Printf.printf "%% jit: %s:%s/%d  (batch %s)\n" m f a batch;
-     Stdlib.List.iter (fun (nt:Jit.note) ->
-         let where = if nt.n_clause < 0 then "entry" else Printf.sprintf "clause %d" nt.n_clause in
-         let why = if nt.n_why = "" then "" else "  -- " ^ nt.n_why in
-         match pl_deref nt.n_goal with
-         | `Atom ("entry" | "clause") ->
-            Printf.printf "%%   %-9s  => %s%s\n" where (w nt.n_kind) why
-         | g -> Printf.printf "%%   %-9s  %s\n%%   %-9s     => %s%s\n" where (w g) "" (w nt.n_kind) why) (notes ());
-     Printf.printf "%!"
-  | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
-            | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why
-            | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a
-
-DetPred_1(jit_explain,pi) SIDE_EFFECT(jit)
-  jit_explain_print (jit_explain_key ~me ctx pi);;
-
-(* jit_explain: jit_explain/1 for every jitted predicate (by module, name,
-   arity), then every rejected one *)
-DetPred_0(jit_explain) SIDE_EFFECT(jit)
-  let keys tbl = Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys tbl)) in
-  Stdlib.List.iter jit_explain_print (keys Jit.explanations);
-  Stdlib.List.iter jit_explain_print (keys Jit.rejections);;
 
 #include "Builtins__format.mlp"
 
@@ -16466,6 +16333,7 @@ let aux__same_length_2 ~me xs ys cc alt =
 #include "Lib__lambda.mlp"
 #include "Lib__lists.mlp"
 #include "Lib__ordsets.mlp"
+#include "Lib__mi_jit.mlp"
 #include "Lib__mutable.mlp"
 #include "Lib__pairs.mlp"
 #include "Lib__random.mlp"
@@ -16491,7 +16359,7 @@ let aux__same_length_2 ~me xs ys cc alt =
 
   X(answer_sequences) X(assoc) X(atoms) X(atts) X(between)
   X(blackboard) X(compat) X(engines) X(file_systems) X(floats)
-  X(gc) X(gensym) X(ints) X(lambda) X(lists) X(mutable) X(ordsets)
+  X(gc) X(gensym) X(ints) X(lambda) X(lists) X(mi_jit) X(mutable) X(ordsets)
   X(pairs) X(random) X(samsort) X(si) X(system) X(termio) X(terms)
   X(time) X(timeout) X(types) X(xclpb) X(xclpqr) X(xclpz) X(unsafe_destabilizer)
 #undef X
@@ -17089,7 +16957,7 @@ let finish_static ~me f a fr_nondet pd =
 
 (* the return form of the predicate with entry r for the first of the
    arguments js that it can return; None: call it as usual (not static, not
-   as finish_static left it -- jitted, counted by jit_auto --, or no such
+   as finish_static left it -- jitted, counted by mi_jit:auto --, or no such
    argument) *)
 let () = find_return_form := fun r sm ((f,a) as f_a) js ->
   match ModulePreds.find_opt sm.preds f_a with
@@ -18566,6 +18434,7 @@ let main () =
      flag across the bootstrap and restore it afterwards. *)
   let saved_trace_lib_imports = !plFlag__trace_lib_imports in
   plFlag__trace_lib_imports := TI_Off;
+  Lib__mi_jit.register ();                      (* first of all: it exports nothing *)
   List.iter ~f:(fun (unit_name, src) ->
       let tmp = Filename.temp_file "mipl_boot_" ".pl" in
       (try

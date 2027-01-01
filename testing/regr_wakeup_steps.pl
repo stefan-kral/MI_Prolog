@@ -70,6 +70,6 @@ check :-
     p_bind(L5), L5 == [1-3-2, 2-3-1].
 
 :- check.
-:- jit([t_len/0, t_app1/0, t_app2/0, t_sel/0, f3/3, f4/4, t2/1, t2_all/0, see/1, seen_list/1, s_len/1, s_app/1, s_sel/1,
+:- mi_jit:compile_preds([t_len/0, t_app1/0, t_app2/0, t_sel/0, f3/3, f4/4, t2/1, t2_all/0, see/1, seen_list/1, s_len/1, s_app/1, s_sel/1,
         p_count/1, p_sorted/1, p_bind/1, check/0]).
 :- check.

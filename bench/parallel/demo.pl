@@ -26,7 +26,7 @@
       - ?- set_prolog_flag(cpu_count, 10), demo.   (more engines by
         default, e.g. also the efficiency cores of a Mac with 8 performance
         and 2 efficiency cores)
-      - jitted: the demos call jit_all/0 first if JIT is available
+      - jitted: the demos call mi_jit:compile_all/0 first if JIT is available
         (engines cannot compile while they run, so it happens up front).
 */
 
@@ -58,7 +58,7 @@ demo :-
            demo(P)).
 
 maybe_jit :-
-    (   catch(jit_all, E, (print_message(informational, format("no JIT: ~q", [E])), fail))
+    (   catch(mi_jit:compile_all, E, (print_message(informational, format("no JIT: ~q", [E])), fail))
     ->  format("JIT: on~n", [])
     ;   format("JIT: off~n", [])
     ).

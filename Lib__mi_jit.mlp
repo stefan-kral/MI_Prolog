@@ -1,0 +1,205 @@
+module Lib__mi_jit : sig
+  #include "MI_Pl__preds_as_sig.mlh"
+  #include "Lib__mi_jit.preds.mlh"
+
+  (* library(mi_jit): the predicates of the JIT (Lib__jit.mlp).  It is loaded first of
+     all when MI starts and exports nothing: no name of it is in the way of a program,
+     and its predicates are called with the module, mi_jit:compile_all.
+
+     - compile_preds(Spec)   compile F/A, M:F/A, M:list or a list of these as one batch
+     - compile_all           all predicates of the module at work that are not dynamic
+     - compile_all(M)        ... of module M, or of each module of a list: [user,clpz]
+     - auto(N)               compile by itself what has been called N times;
+                             true: 1000, false: off
+     - reset                 drop all of the compiled code; auto is off
+     - status                what is compiled, and what decisions were taken
+     - explain, explain(PI), explain(PI,Decisions)
+                             the decisions behind the code
+     - verbose(B)            show commands, rejections, invalidations
+     - source_file(F)        write the code of the next batch to F, too
+     - positional_bad(L)     a check of MI itself: [] if all is well
+
+     The module at work, also for an F/A without a module: the one of the file that is
+     being loaded, in the toplevel the flag typein_module.  (What is in front of the
+     `:' is mi_jit here, not the module that is meant.)                          *)
+  DEFINE_MODULE_NAMEx(mi_jit);;
+
+  let module_at_work () = get_option ~me:"mi_jit" (Modules.find !plFlag__typein_module);;
+
+  (* compile_preds(+Spec): compile the predicates in Spec (PI, M:PI, M:list, or a list of these)
+     to native code as one batch.  Predicates outside the supported subset are
+     reported and left as they are. *)
+  let jit_report rejected =
+    rejected |> Stdlib.List.iter (fun (pi, why) ->
+                    Printf.printf "%% jit: not compiled: %s (%s)\n%!" pi why)
+
+  DetPred_1(compile_preds,spec) SIDE_EFFECT(jit)
+    let rec items sm t acc =
+      match pl_deref t with
+      | `Nil _                    -> acc
+      | #is_CONS as c             -> items sm (head_of_CONS c) (items sm (tail_of_CONS c) acc)
+      | `Compound2(":",m,t)       -> items (Modules.find_or_create (pl_get_atom ~me m)) t acc
+      | `Compound2("/",f,a)       -> (sm, (pl_get_atom ~me f, pl_get_Int63 ~me a)) :: acc
+      | #is_var                   -> plThrow__error__instantiation_error ~me
+      | t                         -> plThrow__error__type_error__predicate_indicator ~me t in
+    let want = items (module_at_work ()) spec [] in
+    (try jit_report (Jit.compile_batch want)
+     with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
+
+  (* compile_all(+Modules): compile every consulted, non-dynamic predicate of a module, or of
+     each module of a list, as one batch for each.  compile_all: of the module at work. *)
+  let compile_module (sm:pl_module) =
+    let want = PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
+                   match info with
+                   | General(props,{ pi_interpreted = Some _; _ })
+                        when props.pp_imported_from = None -> (sm, fa) :: acc
+                   | _ -> acc) sm.preds.r_w [] in
+    (try
+       let rejected = Jit.compile_batch want in
+       if !Jit.verbose then jit_report rejected;
+       Printf.printf "%% jit: %d of %d predicates compiled\n%!"
+         (Stdlib.List.length want - Stdlib.List.length rejected) (Stdlib.List.length want)
+     with Stdlib.Failure msg -> Printf.printf "%% %s\n%!" msg);;
+
+  DetPred_0(compile_all) SIDE_EFFECT(jit)
+    compile_module (module_at_work ());;
+
+  DetPred_1(compile_all,modules) SIDE_EFFECT(jit)
+    let the_module m =
+      let name = pl_get_atom ~me m in
+      match Modules.find name with
+      | Some sm -> sm
+      | None    -> plThrow__error__existence_error ~me (`Atom "module") (pl_deref m) in
+    (match pl_deref modules with
+     | #is_CONS | #is_Nil -> List.map ~f:the_module (getList_of_plList ~me modules)
+     | m                  -> [the_module m]) |> List.iter ~f:compile_module;;
+
+  DetPred_1(verbose,flag) SIDE_EFFECT(jit)
+    Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;
+
+  DetPred_1(source_file,file) SIDE_EFFECT(jit)
+    Jit.source_file := Some (pl_get_atom ~me file);;
+
+  (* auto(+N): compile predicates automatically once one of them has been
+     called N times (0 = off); auto(true/false) = 1000 / off *)
+  DetPred_1(auto,n) SIDE_EFFECT(jit)
+    Jit.set_auto (match pl_deref n with
+                  | `Atom "true"  -> 1000
+                  | `Atom "false" -> 0
+                  | _             -> pl_get_Int63 ~me n);;
+
+  (* reset: drop all jitted code and counters; predicates run as before *)
+  DetPred_0(reset) SIDE_EFFECT(jit)
+    Jit.set_auto 0; Jit.reset_all (); Stdlib.Hashtbl.reset Jit.rejections;;
+
+  (* positional_bad(L): the OCaml names in Semidet/Det entries (of all
+     modules so far) that do not resolve -- registration slips; the JIT calls
+     those predicates through their array form.  [] if the JIT is unavailable. *)
+  NondetPred_1(positional_bad,l)
+    let names = match Jit.unavailable () with
+      | Some _ -> []
+      | None   -> Jit.positional_bad () in
+    alt |> plUnify l (plList_of_list (List.map ~f:plAtom names)) cc;;
+
+  (* status: how many predicates are jitted, in how many batches; how often
+     each kind of decision was taken in them; how many were rejected *)
+  DetPred_0(status) SIDE_EFFECT(jit)
+    Printf.printf "%% jit: %d predicates in %d batches; auto %s; %d counting\n%!"
+      (Stdlib.Hashtbl.length Jit.installed) (Stdlib.Hashtbl.length Jit.batches)
+      (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
+      (Stdlib.Hashtbl.length Jit.counters);
+    let counts = Stdlib.Hashtbl.create 16 in
+    Stdlib.Hashtbl.iter (fun _ notes ->
+        Stdlib.List.iter (fun (nt:Jit.note) ->
+            let k = match pl_deref nt.n_kind with
+              | `Atom s -> s
+              | #is_compound as c -> fst (functor_and_arity_of_callable (c :> is_callable))
+              | _ -> "?" in
+            Stdlib.Hashtbl.replace counts k (1 + Option.value ~default:0 (Stdlib.Hashtbl.find_opt counts k))) (notes ()))
+      Jit.explanations;
+    if Stdlib.Hashtbl.length counts > 0 then
+      Printf.printf "%% jit: decisions: %s\n%!"
+        (Stdlib.String.concat ", "
+           (Stdlib.List.map (fun (k,n) -> Printf.sprintf "%s %d" k n)
+              (Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq counts)))));
+    if Stdlib.Hashtbl.length Jit.rejections > 0 then
+      Printf.printf "%% jit: %d rejected: %s\n%!" (Stdlib.Hashtbl.length Jit.rejections)
+        (Stdlib.String.concat ", "
+           (Stdlib.List.sort compare
+              (Stdlib.Hashtbl.fold (fun (m,f,a) _ acc -> Printf.sprintf "%s:%s/%d" m f a :: acc) Jit.rejections [])));;
+
+  (* explain(+PI, -Decisions): the decisions behind the generated code of
+     the jitted predicate PI (F/A or M:F/A) -- a list of
+       decision(Where, Goal, Kind, Why)
+     Where: entry or clause(J) (J counts from 0, as in the generated code);
+     Goal:  the goal, head subterm, `clause' or `entry' -- variables shown as
+            the atoms 'VN' (vN in the generated code);
+     Kind:  e.g. inline_unify, inline_is(int_fast_path,let_bound),
+            functional(fn__arg_3_iio), positional(Name), semidet_array,
+            direct_call(pN), generic_call, inline_test, inline_compare(_),
+            guard, unify_sync, first_arg_indexing, no_indexing;
+     Why:   an atom, '' if there is nothing to add.
+     A rejected predicate gives rejected(Why); one never compiled: failure.
+     explain(+PI) prints the same. *)
+  let jit_explain_key ~me pi =
+    match pl_deref pi with
+    | `Compound2(":",m,`Compound2("/",f,a)) -> (pl_get_atom ~me m, pl_get_atom ~me f, pl_get_Int63 ~me a)
+    | `Compound2("/",f,a) -> ((module_at_work ()).name, pl_get_atom ~me f, pl_get_Int63 ~me a)
+    | #is_var -> plThrow__error__instantiation_error ~me
+    | t -> plThrow__error__type_error__predicate_indicator ~me t
+
+  let jit_decision_term (nt:Jit.note) : plTerm =
+    let where = if nt.n_clause < 0 then plAtom "entry"
+                else (pl_callable "clause" [| `Int (Z.of_int nt.n_clause) |] :> plTerm) in
+    (pl_callable "decision" [| where; nt.n_goal; nt.n_kind; plAtom nt.n_why |] :> plTerm)
+
+  NondetPred_2(explain,pi,decisions)
+    let key = jit_explain_key ~me pi in
+    match Stdlib.Hashtbl.find_opt Jit.explanations key with
+    | Some notes -> let notes = notes () in
+                    alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
+    | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
+              | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
+              | None -> alt |> plFail;;
+
+  let jit_explain_print ((m,f,a) as key) =
+    let w t = Jit.unquote_vars (pl_writeq_to_string t) in
+    match Stdlib.Hashtbl.find_opt Jit.explanations key with
+    | Some notes ->
+       let batch = match Stdlib.Hashtbl.find_opt Jit.installed key with
+         | Some i -> Stdlib.String.sub i.i_batch 0 (min 12 (Stdlib.String.length i.i_batch)) | None -> "?" in
+       Printf.printf "%% jit: %s:%s/%d  (batch %s)\n" m f a batch;
+       Stdlib.List.iter (fun (nt:Jit.note) ->
+           let where = if nt.n_clause < 0 then "entry" else Printf.sprintf "clause %d" nt.n_clause in
+           let why = if nt.n_why = "" then "" else "  -- " ^ nt.n_why in
+           match pl_deref nt.n_goal with
+           | `Atom ("entry" | "clause") ->
+              Printf.printf "%%   %-9s  => %s%s\n" where (w nt.n_kind) why
+           | g -> Printf.printf "%%   %-9s  %s\n%%   %-9s     => %s%s\n" where (w g) "" (w nt.n_kind) why) (notes ());
+       Printf.printf "%!"
+    | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
+              | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why
+              | None -> Printf.printf "%% jit: %s:%s/%d is not jitted\n%!" m f a
+
+  DetPred_1(explain,pi) SIDE_EFFECT(jit)
+    jit_explain_print (jit_explain_key ~me pi);;
+
+  (* explain: explain/1 for every jitted predicate (by module, name,
+     arity), then every rejected one *)
+  DetPred_0(explain) SIDE_EFFECT(jit)
+    let keys tbl = Stdlib.List.sort compare (Stdlib.List.of_seq (Stdlib.Hashtbl.to_seq_keys tbl)) in
+    Stdlib.List.iter jit_explain_print (keys Jit.explanations);
+    Stdlib.List.iter jit_explain_print (keys Jit.rejections);;
+
+  #include "MI_Pl__preds_as_struct.mlh"
+  #include "Lib__mi_jit.preds.mlh"
+
+  let register () =
+    register ();
+    let sm = get_option ~me:"mi_jit" (Modules.find pl_module_name) in
+    sm.export_set <- `None;
+    PredIndHashtbl.iter (fun _ (_,_,_,info) ->
+        match info with
+        | General(props,_) -> props.pp_bits <- props.pp_bits land lnot pl_pp__exported
+        | _                -> ()) sm.preds.r_w
+end;;

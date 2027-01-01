@@ -37,7 +37,7 @@ time(G, T) :- statistics(runtime, [T0,_]), call(G), statistics(runtime, [T1,_]),
 run(Mode) :-
     ( Mode == plain -> Tc = 0
     ; statistics(runtime, [C0,_]),
-      ( Mode == user -> jit_all ; jit_all, M = clpz, call(M:jit_all) ),
+      ( Mode == user -> mi_jit:compile_all ; mi_jit:compile_all, M = clpz, mi_jit:compile_all(M) ),
       statistics(runtime, [C1,_]), Tc is C1 - C0 ),
     forall(member(W, [queens_ff, queens_all, sendmore, sudoku]),
            ( time(w(W), T) -> format("~w ~w ~w~n", [Mode, W, T]) ; format("~w ~w FAILED~n", [Mode, W]) )),

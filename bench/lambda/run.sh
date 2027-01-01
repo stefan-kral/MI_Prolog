@@ -1,9 +1,9 @@
 #!/bin/sh
 # Compare library(lambda) variants on the workloads of lambda_bench.pl:
 #   pl      lambda_pl.pl (Prolog), interpreted
-#   pl-jit  lambda_pl.pl with jit_all
+#   pl-jit  lambda_pl.pl with mi_jit:compile_all
 #   native  library(lambda) (Lib__lambda, OCaml)
-#   nat-jit library(lambda) with jit_all (only the workload code is compiled)
+#   nat-jit library(lambda) with mi_jit:compile_all (only the workload code is compiled)
 # K repetitions per workload (default 200); minimum of R runs (default 3).
 cd "$(dirname "$0")" || exit 1
 MI=../../MI_Pl.opt
@@ -14,7 +14,7 @@ for v in pl pl-jit native nat-jit; do
     pl|pl-jit) LOAD="use_module('lambda_pl.pl')" ;;
     *)         LOAD="use_module(library(lambda))" ;;
   esac
-  J=""; case $v in pl-jit) J="jit_all, lambda_pl:jit_all, " ;; nat-jit) J="jit_all, " ;; esac
+  J=""; case $v in pl-jit) J="mi_jit:compile_all, mi_jit:compile_all(lambda_pl), " ;; nat-jit) J="mi_jit:compile_all, " ;; esac
   GOALS=""
   for w in $WS; do GOALS="$GOALS lb_run($w,$K),"; done
   for r in $(seq 1 $R); do

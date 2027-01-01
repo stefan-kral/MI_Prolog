@@ -21,7 +21,7 @@
 # half-infinite domains, propagation only; v5 aliasing: the same variable
 # several times in one constraint (tuples_in, serialized, cumulative,
 # circuit, X*X, max(X,X), gcc counts, ...) and two variables unified after
-# posting (SWI is wrong on tuples_in with a repeated variable).  MI_PRE="jit_all, call(clpz:jit_all)"
+# posting (SWI is wrong on tuples_in with a repeated variable).  MI_PRE="mi_jit:compile_all, mi_jit:compile_all(clpz)"
 # runs MI's side with clpz compiled by the JIT.
 set -u
 D=$(cd "$(dirname "$0")" && pwd); R=$(cd "$D/../.." && pwd)

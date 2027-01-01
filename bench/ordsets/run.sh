@@ -2,7 +2,7 @@
 # library(ordsets) across systems:
 #   mi-nat   MI, native library(ordsets) (Lib__ordsets)
 #   mi-pl    MI, the Prolog library (ordsets_pl.pl = Scryer's/SWI's), interpreted
-#   mi-pljit MI, the Prolog library with jit_all
+#   mi-pljit MI, the Prolog library with mi_jit:compile_all
 #   swi      SWI-Prolog's library(ordsets)
 #   scryer   Scryer Prolog's library(ordsets)
 # K repetitions per workload (default 50); minimum of R processes (default 3).
@@ -18,7 +18,7 @@ for s in $SYSTEMS; do
     case $s in
       mi-nat)   timeout 600 $MI -noinfo -nologo -imports off --goal "use_module(library(ordsets)), use_module(library(between)), use_module(library(lists)), ['$HERE/ordsets_bench'], ob_check(C), write(check(C)), nl,$GOALS halt" ;;
       mi-pl)    timeout 600 $MI -noinfo -nologo -imports off --goal "use_module('$HERE/ordsets_pl.pl'), use_module(library(between)), use_module(library(lists)), ['$HERE/ordsets_bench'], ob_check(C), write(check(C)), nl,$GOALS halt" ;;
-      mi-pljit) timeout 600 $MI -noinfo -nologo -imports off --goal "use_module('$HERE/ordsets_pl.pl'), use_module(library(between)), use_module(library(lists)), ['$HERE/ordsets_bench'], jit_all, ordsets_pl:jit_all, ob_check(C), write(check(C)), nl,$GOALS halt" ;;
+      mi-pljit) timeout 600 $MI -noinfo -nologo -imports off --goal "use_module('$HERE/ordsets_pl.pl'), use_module(library(between)), use_module(library(lists)), ['$HERE/ordsets_bench'], mi_jit:compile_all, mi_jit:compile_all(ordsets_pl), ob_check(C), write(check(C)), nl,$GOALS halt" ;;
       swi)      timeout 600 swipl -q -g "use_module(library(ordsets)), consult('$HERE/ordsets_bench'), ob_check(C), write(check(C)), nl,$GOALS halt" -t halt ;;
       scryer)   printf ':- use_module(library(ordsets)).\n:- use_module(library(between)).\n:- use_module(library(lists)).\n:- use_module(library(time)).\n:- include("%s").\n' "$HERE/ordsets_bench.pl" > "$TMP/sc.pl"
                 timeout 600 scryer-prolog -g "ob_check(C), write(check(C)), nl,$GOALS halt" "$TMP/sc.pl" ;;

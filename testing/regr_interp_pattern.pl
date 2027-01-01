@@ -77,6 +77,6 @@ ip_errs :- findall(x, ( ip_pair(P, _), ip_run(P, L), member(R, L), R == err(occu
 
 :- ip_ok.
 :- ip_errs.
-:- jit_all.
+:- mi_jit:compile_all.
 :- ip_ok.
 :- ip_errs.

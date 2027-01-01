@@ -14,9 +14,9 @@ jb_test :-
    findall(Y, jb_e(1, Y), L6), L6 == [a], \+ jb_e(4, _), \+ jb_e(2, a).
 :- use_module(library(lists)).
 :- jb_test.
-:- jit_all, jb_test.
+:- mi_jit:compile_all, jb_test.
 % the bit mask leaves no choicepoint; the interpreter's index by integer
 % value (2026-12-22) neither
 :- call_cleanup(jb_a(62), Det = yes), Det == yes.
 :- call_cleanup(jb_e(2, _), Det = yes), Det == yes.
-:- jit_all, call_cleanup(jb_a(62), Det = yes), Det == yes.
+:- mi_jit:compile_all, call_cleanup(jb_a(62), Det = yes), Det == yes.

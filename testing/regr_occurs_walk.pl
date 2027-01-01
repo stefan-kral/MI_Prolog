@@ -125,10 +125,10 @@ results(F, Rs) :-
 :- dynamic(expected/2).
 :- all(member(F, [false, true, error]), ( results(F, Rs), assertz(expected(F, Rs)) )).
 :- expected(error, Rs), findall(E, member(err(E)-_, Rs), Es), length(Es, N), N > 5.
-:- preds(Ps), jit(Ps).
+:- preds(Ps), mi_jit:compile_preds(Ps).
 :- all(member(F, [false, true, error]), ( results(F, Rs), expected(F, Rs) )).
-:- jit_explain(rw/2, Ds), memberchk(decision(_, _, guard, _), Ds).
-:- preds(Ps), all(member(P, Ps), ( P = r3/2 -> true ; jit_explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
+:- mi_jit:explain(rw/2, Ds), memberchk(decision(_, _, guard, _), Ds).
+:- preds(Ps), all(member(P, Ps), ( P = r3/2 -> true ; mi_jit:explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
 
 % type tests and comparisons of variables that are there once, too: the
 % predicates in another file, as the guards are made when it has been loaded
@@ -148,14 +148,14 @@ gd_results(F, Rs) :-
 :- all(gd_case(G, L), ( findall(G, G, L1), number_vars(L1), number_vars(L), L1 == L )).
 :- all(gd_error(G, E), catch(( G -> fail ; fail ), error(E1, _), E1 = E)).
 :- all(member(F, [false, true, error]), ( gd_results(F, Rs), assertz(gd_expected(F, Rs)) )).
-:- jit([gd_var/3, gd_int/2, gd_mix/3, gd_nocut/2, gd_same/2, gd_al/2, gd_ret/2, gd_use/2]).
+:- mi_jit:compile_preds([gd_var/3, gd_int/2, gd_mix/3, gd_nocut/2, gd_same/2, gd_al/2, gd_ret/2, gd_use/2]).
 :- all(gd_case(G, L), ( findall(G, G, L1), number_vars(L1), number_vars(L), L1 == L )).
 :- all(gd_error(G, E), catch(( G -> fail ; fail ), error(E1, _), E1 = E)).
 :- all(member(F, [false, true, error]), ( gd_results(F, Rs), gd_expected(F, Rs) )).
 :- all(member(P, [gd_var/3, gd_int/2, gd_mix/3, gd_same/2, gd_al/2]),
-       ( jit_explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
+       ( mi_jit:explain(P, Ds), memberchk(decision(_, _, guard, _), Ds) )).
 % many guard clauses (their code grows by the clause, not by doubling)
-:- jit([gd_many/2]).
+:- mi_jit:compile_preds([gd_many/2]).
 :- findall(Y, ( member(X, [0, 5, 13, 14, 99]), gd_many(X, Y) ), L), L == [0, 5, 13, big, big].
 
 % no choicepoint left, and none pushed that a cut has to remove
@@ -182,4 +182,4 @@ args_ok :-
     raises(f3(7, 3, _)), raises(f3(_, 3, _)), raises(f3(g, -1, _)), raises(f3(h(1), 3, _)).
 raises(G) :- catch(( G -> fail ; fail ), error(_, _), true).
 :- args_ok.
-:- jit([a3/3, f3/3]), args_ok.
+:- mi_jit:compile_preds([a3/3, f3/3]), args_ok.

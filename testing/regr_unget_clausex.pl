@@ -66,6 +66,26 @@ line(C, S, [C|Cs]) :- get_char(S, C1), line(C1, S, Cs).
    open(F, read, R), lines(R, Ls), close(R), Ls = [L|_], length(L, W), \+ ( member(M, Ls), \+ length(M, W) ),
    \+ ( current_prolog_flag(G, _), atom_chars(G, Gs), append([_,' '|Gs], [' '|_], P), \+ ( member(M, Ls), append(P, _, M) ) ).
 
+% lists are broken between two elements only, within 80 characters (no terminal)
+after_value(L, C) :- cells(L, [_,V|_]), last_char(V, C).
+cells(L, [C|Cs]) :- append(['│'|C], ['│'|R], L), \+ member('│', C), !, cells(['│'|R], Cs).
+cells(_, []).
+last_char(V, C) :- append(V1, [D], V), !, ( D == ' ' -> last_char(V1, C) ; C = D ).
+value_lines([L|Ls], Vs) :- append(['│',' ',' '|_], _, L), !, Vs = [L|Vs1], value_lines(Ls, Vs1).
+value_lines(_, []).
+table(Ls) :- file(F), open(F, write, S), current_output(S0), set_output(S), print_prolog_flags, set_output(S0), close(S),
+   open(F, read, R), lines(R, Ls), close(R).
+:- table(Ls), Ls = [L|_], length(L, W), W =< 80, append(['│',' ',j,i,t,'_',o,p,t,i,o,n,s,' '], _, P), append(_, [P|Rest], Ls), !,
+   value_lines(Rest, Vs), append(Us, [V], Vs), Us = [_|_], after_value(V, ']'), \+ ( member(U, [P|Us]), \+ after_value(U, ',') ).
+% the column ISO: 7.11 (max_integer and min_integer only if bounded)
+:- table(Ls), findall(F, ( member(L, Ls), cells(L, [A,_,_,D]), member('✓', D), append([' '|Fs], [' '|Sp], A), \+ ( member(C, Sp), C \== ' ' ), last(Fs, E), E \== ' ', atom_chars(F, Fs) ), Is),
+   Is == [bounded,char_conversion,debug,double_quotes,integer_rounding_function,max_arity,unknown].
+% a long atom: its beginning and its end
+has(Ls, A) :- atom_chars(A, As), member(L, Ls), append(_, R, L), append(As, _, R), !.
+:- current_prolog_flag(typein_module, M), set_prolog_flag(typein_module, '/Users/abcdefghijk/Desktop/MI_Prolog/äöü/testing'),
+   table(Ls), set_prolog_flag(typein_module, M), has(Ls, '\'/Users/'), has(Ls, '\'...\''), has(Ls, 'testing\' '),
+   Ls = [L|_], length(L, W), W =< 80, \+ ( member(K, Ls), \+ length(K, W) ).
+
 % clausex/2
 app([], L, L).
 app([X|Xs], L, [X|Ys]) :- app(Xs, L, Ys).

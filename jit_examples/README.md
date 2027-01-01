@@ -1,11 +1,11 @@
 # JIT examples: Prolog next to the generated OCaml
 
-Each directory holds one program and the code `jit_all` generates for it:
+Each directory holds one program and the code `mi_jit:compile_all` generates for it:
 
     <name>/<name>.pl       the Prolog source (copied from bench/ or testing/)
     <name>/<name>.jit.ml   the OCaml unit the JIT compiles and loads (Lib__jit.mlp)
     <name>/jit.log         which predicates were compiled, and why others were not
-    <name>/explain.txt     the decisions behind the code, per predicate (jit_explain)
+    <name>/explain.txt     the decisions behind the code, per predicate (mi_jit:explain)
 
 Regenerate after changing the engine or the generator (needs `make` first):
 
@@ -29,7 +29,7 @@ The examples use the default settings of the `jit_*` Prolog flags
   Variable N of a clause is shown as `VN`; in OCaml it is `vN`.
 * `(* jit: Goal => Kind -- why *)` comments mark each decision that shaped
   the code (flag `jit_comments`); `explain.txt` lists the same decisions per
-  predicate (`jit_explain/0,1,2`).
+  predicate (`mi_jit:explain/0,1,2`).
 * `pN` is the predicate's entry: first-argument indexing, then the candidate
   clauses in order (one `plPushAlt` choicepoint per remaining candidate).
   Guard clauses (`Test, !, Rest` with integer comparisons) appear here as a

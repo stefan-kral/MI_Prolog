@@ -5,8 +5,8 @@
         ./MI_Pl.opt --goal "['bench/clpz/examples_bench'], run(plain), halt"
 
     Mode: plain  -- interpreted
-          user   -- jit_all (user code only)
-          clpz   -- jit_all, then clpz:jit_all (library clpz jitted too)
+          user   -- mi_jit:compile_all (user code only)
+          clpz   -- mi_jit:compile_all, then mi_jit:compile_all(clpz) (library clpz jitted too)
 
     Output lines: "Mode Workload Milliseconds" (CPU time, statistics(runtime)),
     then "Mode compile Milliseconds" (time spent in the jit calls).
@@ -88,7 +88,7 @@ run(Mode) :- workloads(Ws), run(Mode, Ws).
 run(Mode, Ws) :-
     (  Mode == plain -> Tc = 0
     ;  statistics(runtime, [C0,_]),
-       (  Mode == user -> jit_all ; jit_all, M = clpz, call(M:jit_all) ),
+       (  Mode == user -> mi_jit:compile_all ; mi_jit:compile_all, M = clpz, mi_jit:compile_all(M) ),
        statistics(runtime, [C1,_]), Tc is C1 - C0
     ),
     forall(member(W, Ws),

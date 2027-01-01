@@ -113,7 +113,7 @@ ie_p(N) :- X = f(N,_), ( X = f(_,B), B = g(_) -> true ; true ), ( ie_d(2,C), C <
 :- ie_ok.
 :- ie_errs.
 :- ie_p(100000).
-:- jit_all.
+:- mi_jit:compile_all.
 :- ie_ok.
 :- ie_errs.
 :- ie_p(100000).

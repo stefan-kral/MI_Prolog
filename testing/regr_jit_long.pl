@@ -66,9 +66,9 @@ jl_catch(G, V) :- catch(G, error(E, _), V = [err(E)|_]) .
 :- dynamic(jl_seen/1).
 :- jl_write(1), jl_file(F), consult(F), jl_answers(As), assertz(jl_seen(As)), length(As, N), N > 40,
    findall(x, ( member(_-L, As), L == [] ), Es), length(Es, Ne), Ne < N.
-:- jit([jl_q/1, jl_s/2, jl_q2/2, jl_cut1/2, jl_cut2/2, jl_cut3/2, jl_cut4/2, jl_head/2, jl_pair/2, jl_goal/2, jl_link/2, jl_case/2]).
+:- mi_jit:compile_preds([jl_q/1, jl_s/2, jl_q2/2, jl_cut1/2, jl_cut2/2, jl_cut3/2, jl_cut4/2, jl_head/2, jl_pair/2, jl_goal/2, jl_link/2, jl_case/2]).
 :- jl_answers(As), jl_seen(Bs), subsumes_term(As, Bs), subsumes_term(Bs, As).
 :- statistics(runtime, [T0|_]), jl_write(20), jl_file(F), consult(F),
-   jit([jl_head/2, jl_pair/2, jl_goal/2, jl_link/2, jl_case/2]),               % too long: not compiled
+   mi_jit:compile_preds([jl_head/2, jl_pair/2, jl_goal/2, jl_link/2, jl_case/2]),               % too long: not compiled
    length(L, 2000), jl_head(L, M), M == L, jl_link(a, X), X == a, jl_case(1200, Y), Y == b(1200),
    jl_goal(Z, Z1), Z == Z1, statistics(runtime, [T1|_]), T1-T0 < 5000.

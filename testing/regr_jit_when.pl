@@ -68,12 +68,12 @@ wh_diff([G-A|As], [_-B|Bs], I) :- ( A == B -> true ; write(I-G), nl, print(A), n
 
 :- dynamic(wh_int/1).
 :- wh_all(R1), assertz(wh_int(R1)), length(R1, N), N == 189.
-:- jit_all, wh_all(R2), wh_int(R1), wh_diff(R1, R2, 1).
+:- mi_jit:compile_all, wh_all(R2), wh_int(R1), wh_diff(R1, R2, 1).
 % the goal is compiled ...
 :- ( member(P, [wh_1/3,wh_2/3,wh_3/3,wh_4/2,wh_5/2,wh_6/2,wh_7/1,wh_14/2,wh_15/2,wh_16/2,wh_19/1,wh_20/1,wh_21/2,wh_22/2]),
-     jit_explain(P, Ds), \+ memberchk(decision(_, _, frozen_code, _), Ds) -> write(P), nl, fail ; true ).
+     mi_jit:explain(P, Ds), \+ memberchk(decision(_, _, frozen_code, _), Ds) -> write(P), nl, fail ; true ).
 % ... but for a variable condition or goal, a cut, something undefined, no condition
-:- ( member(P, [wh_8/2,wh_9/2,wh_10/1,wh_11/1,wh_12/2,wh_13/1]), jit_explain(P, Ds), memberchk(decision(_, _, frozen_code, _), Ds) -> write(P), nl, fail ; true ).
+:- ( member(P, [wh_8/2,wh_9/2,wh_10/1,wh_11/1,wh_12/2,wh_13/1]), mi_jit:explain(P, Ds), memberchk(decision(_, _, frozen_code, _), Ds) -> write(P), nl, fail ; true ).
 % the answers themselves
 :- wh_log(_), wh_3(X, Y, Z), Z = 5, X = 2, Y == 3, wh_log(L), L == [plus].
 :- wh_2(X, Y, B), X = f(A), var(B), Y = f(C), var(B), A = C, B == 1.
@@ -81,6 +81,6 @@ wh_diff([G-A|As], [_-B|Bs], I) :- ( A == B -> true ; write(I-G), nl, print(A), n
 % a goal waiting in jitted code whose predicate is loaded anew before it runs
 wh_file(V) :- open('/tmp/mi_regr_jit_when.pl', write, S),
               write(S, 'wh_r(X) :- when(nonvar(X), wh_g(X)).\nwh_g(X) :- w('), write(S, V), write(S, '(X)).\n'), close(S).
-:- wh_log(_), wh_file(old), consult('/tmp/mi_regr_jit_when.pl'), jit_all, call(wh_r(X)), X = 1, call(wh_r(Y)),
+:- wh_log(_), wh_file(old), consult('/tmp/mi_regr_jit_when.pl'), mi_jit:compile_all, call(wh_r(X)), X = 1, call(wh_r(Y)),
    wh_file(new), consult('/tmp/mi_regr_jit_when.pl'), Y = 2, call(wh_r(Z)), Z = 3,
-   jit_all, call(wh_r(U)), U = 4, wh_log(L), L == [old(1),new(2),new(3),new(4)].
+   mi_jit:compile_all, call(wh_r(U)), U = 4, wh_log(L), L == [old(1),new(2),new(3),new(4)].

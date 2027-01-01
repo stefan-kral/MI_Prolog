@@ -50,4 +50,4 @@ forall_(C, A) :- \+ ( C, \+ A ).
 er(G, F) :- catch((G, fail), error(E, _), true), E = F.
 
 :- all.
-:- jit_all, guard_choicepoints_mod:jit_all, all.
+:- mi_jit:compile_all, mi_jit:compile_all(guard_choicepoints_mod), all.

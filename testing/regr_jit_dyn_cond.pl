@@ -117,4 +117,4 @@ jdc_show([A|As], [B|Bs], N) :-
 :- jdc_all(R1), jdc_canon(R1, C1), length(C1, N), N > 30,
    memberchk(answers([sw(on,on,[1,2,1,2])]), C1), memberchk(ball(ball), C1),
    assertz(jdc_int(C1)).
-:- jit_all, jdc_all(R2), jdc_canon(R2, C2), jdc_int(C1), jdc_show(C1, C2, 1), C1 == C2.
+:- mi_jit:compile_all, jdc_all(R2), jdc_canon(R2, C2), jdc_int(C1), jdc_show(C1, C2, 1), C1 == C2.

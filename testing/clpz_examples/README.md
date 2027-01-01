@@ -32,7 +32,7 @@ The file here is our own textbook version of the same relation.
 
 * Test files load these with `ensure_loaded/1`, not `consult/1`.
   `testing/jit_rerun.pl` re-runs every non-declaration directive after
-  `jit_all`, and a re-run `consult` would replace the jitted code.
+  `mi_jit:compile_all`, and a re-run `consult` would replace the jitted code.
 * All documented answers match SWI-Prolog 9.0.4 `library(clpfd)`.
 * Bugs found while adding them (fixed):
   * `transpose([], T)` failed; now `T = []`.

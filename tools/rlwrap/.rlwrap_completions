@@ -75,19 +75,20 @@ ground
 halt
 integer
 is
-jit
-jit_all
-jit_auto
-jit_explain
-jit_positional_bad
-jit_reset
-jit_source_file
-jit_status
-jit_verbose
 keys_and_values
 keysort
 length
 listing
+mi_jit
+auto
+compile_all
+compile_preds
+explain
+positional_bad
+reset
+source_file
+status
+verbose
 maplist
 member
 memberd
@@ -135,4 +136,4 @@ when
 write
 write_canonical
 write_term
-writeq jit jit_all jit_auto jit_explain jit_reset jit_source_file jit_status jit_verbose
+writeq

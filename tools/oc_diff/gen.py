@@ -13,7 +13,7 @@ new X, inside branches, conditions and \\+, the variables used in other
 branches and afterwards, too.
   ./MI_Pl.opt -noinfo -nologo --goal \\
      "consult('prog.pl'), run, halt" | grep -E '^[0-9]+ '
-(with jit_all before run: jitted).
+(with mi_jit:compile_all before run: jitted).
 """
 import random, sys
 r = random.Random(int(sys.argv[1])); N = int(sys.argv[2])

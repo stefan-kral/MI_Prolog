@@ -43,9 +43,9 @@ small(a). small(b).
 nonground(a, X, X). nonground(b, 1, 2). nonground(c, 3, 4). nonground(d, 5, 6).
 withrule(a). withrule(b). withrule(c). withrule(X) :- X = d.
 
-:- jit([co/4, br/2, mixed/2, one/1, small/1, nonground/3, withrule/1]).
+:- mi_jit:compile_preds([co/4, br/2, mixed/2, one/1, small/1, nonground/3, withrule/1]).
 
-has(PI, Kind) :- jit_explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
+has(PI, Kind) :- mi_jit:explain(PI, Ds), memberchk(decision(_, _, Kind, _), Ds).
 :- has(co/4, fact_table), has(br/2, fact_table), has(mixed/2, fact_table), has(one/1, fact_table).
 :- \+ has(small/1, fact_table), \+ has(nonground/3, fact_table), \+ has(withrule/1, fact_table).
 
@@ -110,6 +110,6 @@ log(X) :- assertz(fact_log(X)).
    findall(E, fact_log(E), Es), Es == [woke, a].
 
 % --- the clause code below the threshold, the table above it ----------------------
-:- set_prolog_flag(jit_fact_table, 0), jit_reset, jit([co/4]), \+ has(co/4, fact_table),
+:- set_prolog_flag(jit_fact_table, 0), mi_jit:reset, mi_jit:compile_preds([co/4]), \+ has(co/4, fact_table),
    findall(C, co(C, europe, _, _), L), L == [austria, france, germany],
    set_prolog_flag(jit_fact_table, 32).

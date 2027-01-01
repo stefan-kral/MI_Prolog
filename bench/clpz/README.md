@@ -13,8 +13,8 @@
 The three modes:
 
 * `plain` runs interpreted.
-* `user` runs `jit_all`.
-* `clpz` runs `jit_all` and then `clpz:jit_all`.
+* `user` runs `mi_jit:compile_all`.
+* `clpz` runs `mi_jit:compile_all` and then `mi_jit:compile_all(clpz)`.
 
 Times are CPU milliseconds from `statistics(runtime)`. MI has no inference
 counter, so only time is measured.

@@ -65,7 +65,7 @@ plain :- all_su(f(_), f(_)), all_su(g(A,A), g(b,b)), none_su(g(B,B), g(b,c)), no
 :- sus, plain.
 
 % the same compiled
-:- jit_all.
+:- mi_jit:compile_all.
 :- conds.
 :- findall(K, (member(K, [1,2,3,4,5,6,7,8]), dif(X, a), c(K, X)), L), L == [1,2,3,4,5,6,7,8].
 :- sus, plain.

@@ -82,7 +82,7 @@ test-px:	MI_Pl.opt
 test-lgt:	MI_Pl.opt
 	@sh testing/lgt/run.sh
 
-# differential JIT test: every test file re-run without and with jit_all
+# differential JIT test: every test file re-run without and with mi_jit:compile_all
 test-jit:	MI_Pl.opt
 	@sh testing/jit_diff.sh
 

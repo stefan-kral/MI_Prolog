@@ -1,9 +1,9 @@
 #!/bin/sh
 # Differential JIT test: for each test file, consult it, then re-run its
-# directives once without and once with jit_all; the two re-runs must agree.
+# directives once without and once with mi_jit:compile_all; the two re-runs must agree.
 #
 # Usage:  sh testing/jit_diff.sh [file.pl ...]     (default: the regression suite)
-#         JIT_MODE=auto sh testing/jit_diff.sh      (jit_auto(2) instead of jit_all)
+#         JIT_MODE=auto sh testing/jit_diff.sh      (mi_jit:auto(2) instead of mi_jit:compile_all)
 #         JIT_LIBS=clpz sh testing/jit_diff.sh      (also jit these library modules,
 #                                                    where a test file loads them)
 #         JIT_FLAGS="jit_functional=false jit_big_head=0" sh testing/jit_diff.sh
@@ -52,7 +52,7 @@ for f in $FILES; do
     continue
   fi
   jitline=$(timeout -k 2 "$TO" $MI -noinfo -nologo \
-      --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $J, [${JIT_LIBS:-}]), jit_status, halt" </dev/null 2>&1 | grep -o '% jit: [0-9]* of [0-9]* predicates compiled\|% jit: [0-9]* predicates in [0-9]* batches' | tail -1)
+      --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $J, [${JIT_LIBS:-}]), mi_jit:status, halt" </dev/null 2>&1 | grep -o '% jit: [0-9]* of [0-9]* predicates compiled\|% jit: [0-9]* predicates in [0-9]* batches' | tail -1)
   oks=$(grep -c '^ok$' "$TMP/out.true")
   if cmp -s "$TMP/out.false" "$TMP/out.true"; then
     printf '  same  %-42s %4s ok   %s\n' "$f" "$oks" "$jitline"
