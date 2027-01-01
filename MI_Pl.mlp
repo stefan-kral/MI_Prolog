@@ -16078,13 +16078,13 @@ DetPred_0(jit_status) SIDE_EFFECT(jit)
     (if !Jit.auto_threshold > 0 then Printf.sprintf "on (%d calls)" !Jit.auto_threshold else "off")
     (Stdlib.Hashtbl.length Jit.counters);
   let counts = Stdlib.Hashtbl.create 16 in
-  Stdlib.Hashtbl.iter (fun _ (lazy notes) ->
+  Stdlib.Hashtbl.iter (fun _ notes ->
       Stdlib.List.iter (fun (nt:Jit.note) ->
           let k = match pl_deref nt.n_kind with
             | `Atom s -> s
             | #is_compound as c -> fst (functor_and_arity_of_callable (c :> is_callable))
             | _ -> "?" in
-          Stdlib.Hashtbl.replace counts k (1 + Option.value ~default:0 (Stdlib.Hashtbl.find_opt counts k))) notes)
+          Stdlib.Hashtbl.replace counts k (1 + Option.value ~default:0 (Stdlib.Hashtbl.find_opt counts k))) (notes ()))
     Jit.explanations;
   if Stdlib.Hashtbl.length counts > 0 then
     Printf.printf "%% jit: decisions: %s\n%!"
@@ -16125,7 +16125,8 @@ let jit_decision_term (nt:Jit.note) : plTerm =
 NondetPred_2(jit_explain,pi,decisions)
   let key = jit_explain_key ~me ctx pi in
   match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some (lazy notes) -> alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
+  | Some notes -> let notes = notes () in
+                  alt |> plUnify decisions (plList_of_list (List.map ~f:jit_decision_term notes)) cc
   | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
             | Some why -> alt |> plUnify decisions (pl_callable "rejected" [| plAtom why |] :> plTerm) cc
             | None -> alt |> plFail;;
@@ -16133,7 +16134,7 @@ NondetPred_2(jit_explain,pi,decisions)
 let jit_explain_print ((m,f,a) as key) =
   let w t = Jit.unquote_vars (pl_writeq_to_string t) in
   match Stdlib.Hashtbl.find_opt Jit.explanations key with
-  | Some (lazy notes) ->
+  | Some notes ->
      let batch = match Stdlib.Hashtbl.find_opt Jit.installed key with
        | Some i -> Stdlib.String.sub i.i_batch 0 (min 12 (Stdlib.String.length i.i_batch)) | None -> "?" in
      Printf.printf "%% jit: %s:%s/%d  (batch %s)\n" m f a batch;
@@ -16143,7 +16144,7 @@ let jit_explain_print ((m,f,a) as key) =
          match pl_deref nt.n_goal with
          | `Atom ("entry" | "clause") ->
             Printf.printf "%%   %-9s  => %s%s\n" where (w nt.n_kind) why
-         | g -> Printf.printf "%%   %-9s  %s\n%%   %-9s     => %s%s\n" where (w g) "" (w nt.n_kind) why) notes;
+         | g -> Printf.printf "%%   %-9s  %s\n%%   %-9s     => %s%s\n" where (w g) "" (w nt.n_kind) why) (notes ());
      Printf.printf "%!"
   | None -> match Stdlib.Hashtbl.find_opt Jit.rejections key with
             | Some why -> Printf.printf "%% jit: %s:%s/%d not compiled: %s\n%!" m f a why

@@ -987,9 +987,78 @@ let fresh g p = g.n <- g.n + 1; Printf.sprintf "%s%d" p g.n
 
 (* what jit_explain/1,2 report: the decisions of each installed predicate
    (sorted, without repeats), the reason of each rejected one *)
-let explanations : (string * string * int, note list Stdlib.Lazy.t) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
+let explanations : (string * string * int, unit -> note list) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 64
 let rejections   : (string * string * int, string) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 16
 let () = forget_explanation := Stdlib.Hashtbl.remove explanations
+
+(* -------------------- what the generated code depends on --------------------
+   On the predicates' clauses, the flags, the build -- and on what the generator
+   looks up of other predicates: only with look_up, inline_builtin, use_bits
+   and add_use_bits, which write down the question and the answer.  While all
+   answers are the same, so is the code, and need not be generated to find the
+   plugin in the cache (see cached_variant).  A new look at a predicate entry
+   belongs into answer, too; MI_JIT_CHECK=1 (see compile_preds) finds what is
+   missing there. *)
+type pred_key = string * string * int                     (* module, name, arity *)
+let asked     : (pred_key, string) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 1024
+let asked_use : (pred_key, int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 1024     (* bits before the batch *)
+let added_use : (pred_key, int * int) Stdlib.Hashtbl.t = Stdlib.Hashtbl.create 1024  (* before, added *)
+
+(* all that the generator sees of an entry *)
+let answer : pl_predicate option -> string = function
+  | None -> "unknown"
+  | Some (_, _, kind, owner) ->
+     let b = Stdlib.Buffer.create 64 in
+     let add fmt = Stdlib.Printf.bprintf b fmt in
+     (match kind with
+      | Det(f,n)     -> add "det %b %S" (obj_is_block f) n
+      | Semidet(f,n) -> add "semidet %b %S" (obj_is_block f) n
+      | Nondet(_,n)  -> add "nondet %S" n
+      | Func(x,i,n)  -> add "func %S %d %S" x i n);
+     let properties props =
+       add " %d %S" props.pp_bits (Option.value ~default:"" props.pp_imported_from);
+       Stdlib.List.iter (function
+           | PP_Meta_predicate(_, bools) -> add " meta"; Stdlib.Array.iter (add " %b") bools
+           | _ -> ()) props.pp_list in
+     (match owner with
+      | Built_in props -> add " builtin"; properties props
+      | General(props, { pi_interpreted; pi_caml_module_name }) ->
+         add " general %S %b" pi_caml_module_name (Option.is_some pi_interpreted); properties props;
+         (match pi_interpreted with
+          | Some pd when props.pp_bits land pl_pp__dynamic <> 0 && props.pp_imported_from = None ->
+             add " facts %b" (Stdlib.List.for_all (fun (c:pl_interp_clause) ->
+                                  match c.pc_body with `Atom "true" -> true | _ -> false) (pd_clauses pd))
+          | _ -> ()));
+     Stdlib.Buffer.contents b
+
+let look_up (sm:pl_module) (f,a) : pl_predicate option =
+  let e = ModulePreds.find_opt sm.preds (f,a) in
+  let key = (sm.name, f, a) in
+  if not (Stdlib.Hashtbl.mem asked key) then Stdlib.Hashtbl.add asked key (answer e);
+  e
+let inline_builtin sm fa = ignore (look_up sm fa); is_inline_builtin sm fa
+
+let use_bits ((m,f,a) as key) : int =
+  let bits = !(fresh_use_ref m f a) land fresh_bits in
+  if not (Stdlib.Hashtbl.mem asked_use key) then
+    Stdlib.Hashtbl.add asked_use key (match Stdlib.Hashtbl.find_opt added_use key with
+                                      | Some (before, _) -> before | None -> bits);
+  bits
+let add_use_bits ((m,f,a) as key) bits =
+  if bits <> 0 then begin
+    let r = fresh_use_ref m f a in
+    let (before, added) = match Stdlib.Hashtbl.find_opt added_use key with
+      | Some x -> x | None -> (!r land fresh_bits, 0) in
+    Stdlib.Hashtbl.replace added_use key (before, added lor bits);
+    r := !r lor bits
+  end
+let forget_questions () =
+  Stdlib.Hashtbl.reset asked; Stdlib.Hashtbl.reset asked_use; Stdlib.Hashtbl.reset added_use
+
+(* from here on not by another way *)
+module All_predicates = ModulePreds
+module ModulePreds = struct end
+let is_inline_builtin = ()
 
 let note_key nt = (nt.n_clause, nt.n_ord, pl_writeq_to_string nt.n_kind, nt.n_why,
                    pl_writeq_to_string nt.n_goal)
@@ -1110,7 +1179,7 @@ let ref_var g (sm:pl_module) (f:string) (a:int) =
   match Stdlib.Hashtbl.find_opt g.refs key with
   | Some v -> v
   | None   ->
-     (match ModulePreds.find_opt sm.preds (f,a) with
+     (match look_up sm (f,a) with
       | None   -> reject "calls unknown %s:%s/%d" sm.name f a
       | Some _ -> ());
      let v = fresh g "r" in
@@ -1258,13 +1327,13 @@ let nondet_form sm (f,a) =
   match Stdlib.List.assoc_opt (f,a) nondet_forms with
   | None -> None
   | Some nd ->
-     (match ModulePreds.find_opt sm.preds (f,a) with
+     (match look_up sm (f,a) with
       | Some(_,_,_,General(props, { pi_caml_module_name = m; _ }))
            when m <> "" && (props.pp_imported_from = Some nd.nd_lib || sm.name = nd.nd_lib) -> Some nd
       | _ -> None)
 
 let semidet_entry sm (f,a) =
-  match ModulePreds.find_opt sm.preds (f,a) with
+  match look_up sm (f,a) with
   | Some(_,_,d,owner) ->
      let block = match d with Semidet(fs,_) -> obj_is_block fs | Det(fd,_) -> obj_is_block fd | _ -> false in
      (match owner with
@@ -1314,7 +1383,7 @@ let functional_names () =
     functional_forms []
 
 let positional sm (f,a) =
-  match ModulePreds.find_opt sm.preds (f,a) with
+  match look_up sm (f,a) with
   | _ when not !plFlag__jit_positional -> None
   | None -> None
   | Some e -> (match positional_of_entry (f,a) e with
@@ -1324,7 +1393,7 @@ let positional sm (f,a) =
 (* why a semidet/det predicate is called through its array form *)
 let why_array sm (f,a) =
   if not !plFlag__jit_positional then "jit_positional is false" else
-  match ModulePreds.find_opt sm.preds (f,a) with
+  match look_up sm (f,a) with
   | Some e -> (match positional_of_entry (f,a) e with
                | Some p -> Printf.sprintf "%s does not resolve" p.pos_name
                | None -> "no positional name registered")
@@ -1371,7 +1440,7 @@ let rec pure_cond (i:i_code) =
   | I_NotProvable x -> pure_cond x
   | I_Call(sm,c) ->
      let (f,_,a) = functor_and_args_and_arity_of_callable c in
-     (match ModulePreds.find_opt sm.preds (f,a) with
+     (match look_up sm (f,a) with
       | Some(_,_,_,Built_in _) ->
          (a = 2 && Stdlib.List.mem f [ "<"; ">"; "=<"; ">="; "=:="; "=\\=" ] && !plFlag__jit_inline_arith)
          || (!plFlag__jit_inline_tests && semidet_entry sm (f,a) = Some ""
@@ -1394,7 +1463,7 @@ and value_ite ~(seen:int list) x y z : int list option =
                  match goal with
                  | I_Call(sm,c) ->
                     let (f,args,a) = functor_and_args_and_arity_of_callable c in
-                    if f = "is" && a = 2 && is_inline_builtin sm (f,a) && is_var args.(0)
+                    if f = "is" && a = 2 && inline_builtin sm (f,a) && is_var args.(0)
                        && not (Stdlib.List.mem (vid args.(0)) !known)
                        && count_var (vid args.(0)) 0 args.(1) = 0
                     then (known := icode_vars !known goal; Some (vid args.(0)))
@@ -1455,7 +1524,7 @@ let is_return = function I_Call(_, `Compound1(f,_)) -> f == return_name | _ -> f
 let return_fn (p:pred) j = Printf.sprintf "%s_r%d" p.p_fn j
 
 let has_meta sm (f,a) =
-  match ModulePreds.find_opt sm.preds (f,a) with
+  match look_up sm (f,a) with
   | Some(_,_,_,(Built_in props | General(props,_))) ->
      Stdlib.List.exists (function PP_Meta_predicate _ -> true | _ -> false) props.pp_list
   | _ -> true
@@ -1502,8 +1571,8 @@ let return_args (preds : pred list) : (string * int list) list =
        Stdlib.Hashtbl.replace reach_memo fn seen; seen in
   let harmless sm (c:is_callable) =              (* not in the batch *)
     let (f,_,a) = functor_and_args_and_arity_of_callable c in
-    semidet_entry sm (f,a) <> None || is_inline_builtin sm (f,a)
-    || (match ModulePreds.find_opt sm.preds (f,a) with
+    semidet_entry sm (f,a) <> None || inline_builtin sm (f,a)
+    || (match look_up sm (f,a) with
         | Some(_,_,_,Built_in _) -> Stdlib.List.mem (f,a) ["append",3; "member",2; "select",3; "length",2; "between",3;
                                                            "reverse",2; "msort",2; "sort",2; "nth0",3; "nth1",3]
         | Some(_,_,_,General(props,_)) -> props.pp_imported_from <> None && not (has_meta sm (f,a))
@@ -1637,7 +1706,7 @@ let plan_body g ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
             is_var t && not (Stdlib.List.mem (vid t) !seen)
             && Stdlib.Array.fold_left (count_var (vid t)) 0 args = 1 in
           let plan =
-            if f = "=" && a = 2 && is_inline_builtin sm (f,a) then
+            if f = "=" && a = 2 && inline_builtin sm (f,a) then
               (let pattern x p =
                  if not (is_var x) || not (Stdlib.List.mem (vid x) !seen) || is_var p then None else
                  match pl_deref p with
@@ -1666,7 +1735,7 @@ let plan_body g ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
                  occurrences -- they name the values (nondet_forms) *)
               let nd = Option.get (nondet_form sm (f,a)) in
               Some { fp_form = None; fp_direct = Stdlib.List.map (fun j -> vid args.(j)) nd.nd_outs; fp_destr = false; fp_ret = -1 }
-            else if f = "is" && a = 2 && is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
+            else if f = "is" && a = 2 && inline_builtin sm (f,a) && !plFlag__jit_inline_arith then
               (if first_occ 0 then Some { fp_form = None; fp_direct = [vid args.(0)]; fp_destr = false; fp_ret = -1 } else None)
             else if (g.ret_mode || not (tail && i = last)) && returnable g sm (f,a) first_occ <> None then
               let j = Option.get (returnable g sm (f,a) first_occ) in
@@ -1717,7 +1786,7 @@ let plan_body g ~(seen:int list) ~tail (icode:i_code) : (Obj.t * fplan) list =
         (match goal with
          | I_Call(sm, c) ->
             let (f,args,a) = functor_and_args_and_arity_of_callable c in
-            if f = "=" && a = 2 && is_inline_builtin sm (f,a) then begin
+            if f = "=" && a = 2 && inline_builtin sm (f,a) then begin
               let first_occ j =
                 let t = args.(j) in
                 is_var t && not (Stdlib.List.mem (vid t) !seen)
@@ -1790,7 +1859,7 @@ let late_scopes ~(cands : int list) (icode : i_code) : (Obj.t * int list) list *
   let waits = function
     | I_True | I_False | I_Cut -> false
     | I_Call(sm,c) -> let (f,_,a) = functor_and_args_and_arity_of_callable c in
-                      semidet_entry sm (f,a) = None && not (is_inline_builtin sm (f,a))
+                      semidet_entry sm (f,a) = None && not (inline_builtin sm (f,a))
     | _ -> true in
   let rec go after left scopes placed = function
     | [] -> (scopes, placed)
@@ -2169,7 +2238,7 @@ let is_value g (var : int -> string) e : string =
    does (pl_MaybeColon) -- else a goal passed to an imported meta-predicate
    runs in the callee's module *)
 let call_args g (var : int -> string) sm (f,a) (args : plTerm array) : string array =
-  let bools = match ModulePreds.find_opt sm.preds (f,a) with
+  let bools = match look_up sm (f,a) with
     | Some(_,_,_,(Built_in props | General(props,_))) ->
        Stdlib.List.find_map (function PP_Meta_predicate(_,bools) -> Some bools | _ -> None) props.pp_list
     | _ -> None in
@@ -2259,13 +2328,13 @@ let hand_over g (c:is_callable) : string option =
 
 let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) option =
   let (f,args,a) = functor_and_args_and_arity_of_callable c in
-  let builtin = (match ModulePreds.find_opt sm.preds (f,a) with
+  let builtin = (match look_up sm (f,a) with
                  | Some(_,_,_,Built_in _) -> true | _ -> false) in
   let woken e = Some ("(" ^ e ^ " && Jit.wakeups_ok alt)", true) in
   match f, a with
   | "true", 0 -> Some ("true", false)
   | "fail", 0 | "false", 0 -> Some ("false", false)
-  | "=", 2 when is_inline_builtin sm (f,a)
+  | "=", 2 when inline_builtin sm (f,a)
                && (match Stdlib.List.assq_opt (Obj.repr c) g.direct with
                    | Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
      (* X = T, X a first occurrence (plan_cond): named before the if, by
@@ -2274,9 +2343,9 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
      let other = if is_var args.(0) && vid args.(0) = v then args.(1) else args.(0) in
      g.hoist <- Printf.sprintf "let %s = %s in " (var v) (build g var other) :: g.hoist;
      Some ("true", false)
-  | "=", 2 when is_inline_builtin sm (f,a) ->
+  | "=", 2 when inline_builtin sm (f,a) ->
      woken (skip_wrap g ~var c (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1))))
-  | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
+  | "is", 2 when inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      woken (Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (is_value g var args.(1)))
   | _ when builtin && !plFlag__jit_inline_tests && semidet_entry sm (f,a) = Some ""
            && pure_test f (Stdlib.Array.make a "") <> None ->
@@ -2317,7 +2386,7 @@ let sync_goal g ~(var : int -> string) sm (c:is_callable) : (string * bool) opti
    the general code (a rule runs as part of the engine's continuations
    there, not in a nested loop). *)
 let is_dyn_goal sm (c:is_callable) : bool =
-  match ModulePreds.find_opt sm.preds (functor_and_arity_of_callable c) with
+  match look_up sm (functor_and_arity_of_callable c) with
   | Some(_,_,_,General(props,{ pi_interpreted = Some pd; _ })) ->
      props.pp_bits land pl_pp__dynamic <> 0 && props.pp_imported_from = None
      && Stdlib.List.for_all (fun (c:pl_interp_clause) ->
@@ -2402,7 +2471,7 @@ let rec quick_test g ~var (i:i_code) : string option =
                    | _ -> None)
   | I_Call(sm,c) ->
      let (f,args,a) = functor_and_args_and_arity_of_callable c in
-     if f <> "=" || a <> 2 || not (is_inline_builtin sm (f,a)) then None
+     if f <> "=" || a <> 2 || not (inline_builtin sm (f,a)) then None
      else begin
        (* not a variable that a disjunct has yet to create *)
        let known v = not (Stdlib.List.exists (fun (_, vs) -> Stdlib.List.mem v vs) g.scoped) in
@@ -2588,7 +2657,7 @@ and call g ~var ~tail sm (c:is_callable) k =
   let note kind why = decide g (c :> plTerm) kind why in
   (* optimizations that would apply to this goal but were not taken *)
   let not_taken () =
-    let builtin = (match ModulePreds.find_opt sm.preds (f,a) with
+    let builtin = (match look_up sm (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) in
     let forms = Option.value ~default:[] (Stdlib.Hashtbl.find_opt functional_forms (f,a)) in
     let has_plan = (match Stdlib.List.assq_opt (Obj.repr c) g.direct with
@@ -2786,13 +2855,13 @@ and call g ~var ~tail sm (c:is_callable) k =
   match f, a with
   | _ when (match plan with Some { fp_ret; _ } -> fp_ret >= 0 | None -> false) -> returning (Option.get plan).fp_ret
   | "true", 0 -> Printf.sprintf "%s alt" k
-  | "freeze", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
+  | "freeze", 2 when (match look_up sm (f,a) with
                       | Some(_,_,_,Built_in _) -> true | _ -> false) ->
      (match frozen k with Some e -> e | None -> generic ~counted:true k)
-  | "when", 2 when (match ModulePreds.find_opt sm.preds (f,a) with
+  | "when", 2 when (match look_up sm (f,a) with
                     | Some(_,_,_,Built_in _) -> true | _ -> false) ->
      (match when_ k with Some e -> e | None -> generic ~counted:true k)
-  | "=", 2 when is_inline_builtin sm (f,a)
+  | "=", 2 when inline_builtin sm (f,a)
                && (match plan with Some { fp_destr = true; _ } -> true | _ -> false) ->
      (* X = f(A1,...,An), Ai first occurrences: take X apart (fp_destr) *)
      let ids = (Option.get plan).fp_direct in
@@ -2850,14 +2919,14 @@ and call g ~var ~tail sm (c:is_callable) k =
                      \  else plFail alt)"
        n xd (build g var x) local go vs k xd pf pn go args_of
        xd (fresh_vars ids) xd (build g var p) go vs rest
-  | "=", 2 when is_inline_builtin sm (f,a)
+  | "=", 2 when inline_builtin sm (f,a)
                && (match plan with Some { fp_destr = false; fp_form = None; fp_direct = [_] } -> true | _ -> false) ->
      (* X = T, X a first occurrence: X names T (plan_body) *)
      let v = Stdlib.List.hd (Option.get plan).fp_direct in
      let other = if is_var args.(0) && vid args.(0) = v then args.(1) else args.(0) in
      let n = note (kind0 "rename") "a first occurrence: names the other side, nothing unified" in
      Printf.sprintf "%s(let %s = %s in\n      %s alt)" n (var v) (build g var other) k
-  | "=", 2 when is_inline_builtin sm (f,a) ->
+  | "=", 2 when inline_builtin sm (f,a) ->
      (* semidet unification: no continuation closure *)
      let n = note (kind0 "inline_unify") "" in
      let plain = Printf.sprintf "pl_unify %s %s ctx alt" (build g var args.(0)) (build g var args.(1)) in
@@ -2893,7 +2962,7 @@ and call g ~var ~tail sm (c:is_callable) k =
                      \  if not alt.eng.e_limits_active || limits_check alt.eng (ctx.depth + 1) then\n\
                      \  Jit.%s %s %s%s alt else plFail alt)"
        n kf (Stdlib.String.concat " " outs) k nd.nd_iter ins kf slow
-  | "is", 2 when is_inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
+  | "is", 2 when inline_builtin sm (f,a) && !plFlag__jit_inline_arith ->
      (* 1. integer +,-,* on Z.t; 2. the evaluator's functions, directly *)
      let lhs = build g var args.(0) in
      (match plan with
@@ -2968,7 +3037,7 @@ and call g ~var ~tail sm (c:is_callable) k =
      let test = Option.get (pure_test f (Stdlib.Array.map (build g var) args)) in
      Printf.sprintf "%s(if %s then %s alt else plFail alt)" (note (kind0 "inline_test") "") test k
   | op, 2 when Stdlib.List.mem_assoc op cmp_ops && !plFlag__jit_inline_arith
-               && (match ModulePreds.find_opt sm.preds (f,a) with
+               && (match look_up sm (f,a) with
                    | Some(_,_,_,Built_in _) -> true | _ -> false) ->
      (* 1. integers on Z.t; 2. the evaluator's functions and its comparison *)
      with_k g k (fun k ->
@@ -2995,10 +3064,10 @@ and call g ~var ~tail sm (c:is_callable) k =
               (note (kind1 "inline_compare" "int_fast_path") "") (Stdlib.List.assoc op cmp_ops) x y k general
          | _ -> note (kind1 "inline_compare" "general") "" ^ compiled)
   | _ when tail && Stdlib.List.assq_opt (Obj.repr c) g.skip <> None && semidet_entry sm (f,a) <> None
-           && (match ModulePreds.find_opt sm.preds (f,a) with
+           && (match look_up sm (f,a) with
                | Some(_,_,Semidet(fs,_),_) -> obj_is_block fs | _ -> false) ->
      tail_semidet_with_skip k
-  | _ -> fallback ~counted:(not (is_inline_builtin sm (f,a))) k
+  | _ -> fallback ~counted:(not (inline_builtin sm (f,a))) k
 
 (* ------------------------- predicates & clauses ------------------------- *)
 
@@ -3062,21 +3131,21 @@ let gen_clause g (p:pred) (j:int) ((head, icode):plTerm array * i_code) =
   g.dvars <- dvars;
   let (m_name, f_name, a_n) = (p.p_sm.name, p.p_f, p.p_a) in
   g.own <- (m_name, f_name, a_n);
-  let use_bits =
+  let own_use =
     let direct = Stdlib.List.fold_left (fun acc (_,l) -> Stdlib.List.fold_left (fun acc (_,r) -> acc lor r) acc l) 0 sk in
     Stdlib.List.fold_left (fun acc (_,(csm,gf,gb,fa)) ->
-        let u = !(fresh_use_ref csm.name gf gb) in
-        Stdlib.List.fold_left (fun acc (j,r) -> if r <> 0 && u land fresh_bits land (1 lsl j) <> 0 then acc lor r else acc) acc fa)
+        let u = use_bits (csm.name, gf, gb) in
+        Stdlib.List.fold_left (fun acc (j,r) -> if r <> 0 && u land (1 lsl j) <> 0 then acc lor r else acc) acc fa)
       direct cl in
-  (if use_bits <> 0 then let r = fresh_use_ref m_name f_name a_n in r := !r lor use_bits);
+  add_use_bits g.own own_use;
   (* head arguments that are compounds with variables of earlier arguments:
      their var branch binds a built term with an occurs check, which a fresh
      hand-over of that argument makes unnecessary *)
   let head_bits = head_fresh_bits head in
-  (if head_bits <> 0 then let r = fresh_use_ref m_name f_name a_n in r := !r lor head_bits);
+  add_use_bits g.own head_bits;
   g.head_b <- head_bits;
   g.head_u <- (if head_bits = 0 then "" else use_var g m_name f_name a_n);
-  g.needs_mask <- use_bits <> 0;
+  g.needs_mask <- own_use <> 0;
   let fm_def = fun body_s -> if g.needs_mask && contains body_s "fm land"
                then Printf.sprintf "let fm = Jit.entry_mask ctx %s in " (use_var g m_name f_name a_n) else "" in
   let body_s = body g ~var ~cut:"ctx.cut_parent" ~tail:true icode "cc" in
@@ -3228,12 +3297,12 @@ let guard_tests ((head, icode) : plTerm array * i_code) =
   let is_test = function
     | I_Call(sm, `Compound2(op,_,_)) ->
        Stdlib.List.mem_assoc op cmp_ops
-       && (match ModulePreds.find_opt sm.preds (op,2) with
+       && (match look_up sm (op,2) with
            | Some(_,_,_,Built_in _) -> true | _ -> false)
     | I_Call(sm, `Compound1(("var" | "nonvar" | "atom" | "atomic" | "number" | "integer" | "float"
                              | "compound" | "callable") as t, x)) ->
        is_var x
-       && (match ModulePreds.find_opt sm.preds (t,1) with
+       && (match look_up sm (t,1) with
            | Some(_,_,_,Built_in _) -> true | _ -> false)
     | _ -> false in
   (* tests of the head's variables only *)
@@ -3276,7 +3345,7 @@ let same_guard_form ((head, icode) : plTerm array * i_code) =
   let test = function
     | I_Call(sm, `Compound1(("atomic" | "atom" | "number" | "integer" | "float") as t, x))
          when is_var x
-              && (match ModulePreds.find_opt sm.preds (t,1) with
+              && (match look_up sm (t,1) with
                   | Some(_,_,_,Built_in _) -> true | _ -> false) -> Some (t, vid x)
     | _ -> None in
   let first, rest = match icode with
@@ -3355,7 +3424,7 @@ let fails_code g (p:pred) ((head, icode) as cl : plTerm array * i_code) : string
   else begin
     let is_eq = function
       | I_Call(sm, `Compound2("=",x,y)) ->
-         (match ModulePreds.find_opt sm.preds ("=",2) with
+         (match look_up sm ("=",2) with
           | Some(_,_,_,Built_in _) ->
              let look x y = match vid_opt x with
                | Some i when known i -> misfit_code g (var i) [y]
@@ -3938,7 +4007,7 @@ let all_positionals () =
       Stdlib.List.iter (fun (pi, e) ->
           match positional_of_entry pi e with
           | Some p -> Stdlib.Hashtbl.replace seen p.pos_name p
-          | None -> ()) (ModulePreds.to_list m.preds)) (Modules.all ());
+          | None -> ()) (All_predicates.to_list m.preds)) (Modules.all ());
   Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace seen p.pos_name p) (functional_names ());
   Stdlib.Hashtbl.fold (fun _ p acc -> p :: acc) seen []
   |> Stdlib.List.sort (fun p q -> Stdlib.compare p.pos_name q.pos_name)
@@ -4311,15 +4380,118 @@ let jit_ocamlopt_flags = memo (fun () -> match Sys.getenv_opt "MI_JIT_OCAMLOPT_F
                                | Some s -> s
                                | None -> if mi_ocamlopt_flambda then "-Oclassic -inline 200" else "-inline 200")
 
-(* flags: for ocamlopt.  The predicates that cannot be compiled go to rejected. *)
+(* -------------------- a batch known from an earlier run --------------------
+   In the cache directory, for a batch of these predicates with these clauses
+   (batch_key), deps_<key>: the variants generated so far, each with the
+   questions and answers it depends on. *)
+type variant = { v_asked    : (pred_key * string) list;
+                 v_use      : (pred_key * int) list;
+                 v_added    : (pred_key * int) list;       (* use bits that generating it has set *)
+                 v_rejected : (pred_key * string) list;
+                 v_plugin   : string }                     (* key of the plugin; "": all rejected *)
+let max_variants = 8
+
+exception Not_plain
+
+(* the clauses as the generator gets them, variables by number *)
+let batch_key ~flags (preds : pred list) : string =
+  let b = Stdlib.Buffer.create 65536 in
+  let chr = Stdlib.Buffer.add_char b in
+  let int n = Stdlib.Buffer.add_string b (string_of_int n); chr ';' in
+  let str s = int (Stdlib.String.length s); Stdlib.Buffer.add_string b s in
+  let z n = int (Z.sign n); str (Z.to_bits n) in
+  let vars = Stdlib.Hashtbl.create 16 in
+  let rec term (t:plTerm) = match pl_deref t with
+    | #is_var as v ->
+       let id = vid (v :> plTerm) in
+       chr 'V';
+       int (match Stdlib.Hashtbl.find_opt vars id with
+            | Some n -> n
+            | None -> let n = Stdlib.Hashtbl.length vars in Stdlib.Hashtbl.add vars id n; n)
+    | `Atom s  -> chr 'A'; str s
+    | `Nil _   -> chr 'N'
+    | `Int n   -> chr 'I'; z n
+    | `Rat q   -> chr 'Q'; z q.num; z q.den
+    | `Float f -> chr 'F'; Stdlib.Buffer.add_int64_le b (Int64.bits_of_float f)
+    | `Chrs(s,i,n) -> chr 'S'; str s; int i; int n
+    | `Cons(x,y)   -> chr 'C'; term x; term y
+    | `List(x,ys)  -> chr 'L'; int (Stdlib.List.length ys); term x; Stdlib.List.iter term ys
+    | `Pair(x,y)   -> chr 'P'; term x; term y
+    | `Compound1(f,x)    -> chr '1'; str f; term x
+    | `Compound2(f,x,y)  -> chr '2'; str f; term x; term y
+    | `CompoundN(f,args) -> chr '3'; str f; terms args
+    | `Mut _ -> raise Not_plain
+  and terms args = int (Stdlib.Array.length args); Stdlib.Array.iter term args in
+  let rec icode = function
+    | I_True  -> chr 't'
+    | I_False -> chr 'f'
+    | I_Cut   -> chr '!'
+    | I_NotProvable x -> chr 'n'; icode x
+    | I_And(x,y)      -> chr ','; icode x; icode y
+    | I_Or(x,y)       -> chr '|'; icode x; icode y
+    | I_Catch(x,y)    -> chr 'c'; icode x; icode y
+    | I_IfThen(x,y)   -> chr '>'; icode x; icode y
+    | I_IfThenElse(x,y,z)     -> chr 'i'; icode x; icode y; icode z
+    | I_SoftIfThenElse(x,y,z) -> chr 's'; icode x; icode y; icode z
+    | I_Call(sm,c)    -> chr 'g'; str sm.name; term (c :> plTerm) in
+  str (build_id ()); str flags;
+  Stdlib.List.iter (fun (name, v) ->
+      if name <> "jit_jobs" then begin
+        str name; int (match v with JF_bool r -> Bool.to_int !r | JF_int r -> !r) end) plFlags_jit;
+  Stdlib.Hashtbl.fold (fun name ok acc -> if ok then acc else name :: acc) positional_ok []
+  |> Stdlib.List.sort compare |> Stdlib.List.iter str;
+  Stdlib.List.iter (fun p ->
+      break_point ();
+      chr '\n'; str p.p_sm.name; str p.p_f; int p.p_a; int (Stdlib.List.length p.p_clauses);
+      Stdlib.List.iter (fun (head, body) ->
+          Stdlib.Hashtbl.reset vars;
+          terms head; icode body) p.p_clauses) preds;
+  Digest.to_hex (Digest.string (Stdlib.Buffer.contents b))
+
+(* (a file that is not complete, or not as written, counts as none) *)
+let variants_file key = Filename.concat (cache_dir ()) ("deps_" ^ key)
+let read_variants key : variant list =
+  match In_channel.with_open_bin (variants_file key) In_channel.input_all with
+  | exception Sys_error _ -> []
+  | s -> let n = Stdlib.String.length s in
+         if n > 16 && Digest.substring s 16 (n - 16) = Stdlib.String.sub s 0 16
+         then Marshal.from_string s 16 else []
+let write_variants key (l : variant list) =
+  let s = Marshal.to_string l [] in
+  let file = variants_file key in
+  let tmp = Printf.sprintf "%s.%d" file (Unix.getpid ()) in
+  try Out_channel.with_open_bin tmp (fun oc -> output_string oc (Digest.string s); output_string oc s);
+      Sys.rename tmp file
+  with Sys_error _ -> ()                                                 (* next time, then *)
+
+let plugin_file key ext = Filename.concat (cache_dir ()) ("jit_" ^ Stdlib.String.sub key 0 16 ^ ext)
+
+let still_valid (v:variant) =
+  (v.v_plugin = "" || Stdlib.Hashtbl.mem installers v.v_plugin || Sys.file_exists (plugin_file v.v_plugin ".cmxs"))
+  && Stdlib.List.for_all (fun ((m,f,a), before) ->
+         (match Hashtbl.find_opt pred_fresh_use (m,f,a) with
+          | Some r -> !r land fresh_bits | None -> 0) = before) v.v_use
+  && Stdlib.List.for_all (fun ((m,f,a), x) ->
+         match Modules.find m with
+         | Some sm -> answer (All_predicates.find_opt sm.preds (f,a)) = x
+         | None    -> false) v.v_asked
+
+(* flags: for ocamlopt.  The predicates that cannot be compiled go to rejected.
+   MI_JIT_CHECK=1: generate the code also if the batch is known, and compare. *)
 let compile_preds ~flags rejected (preds : pred list) : unit =
-  PhysTbl.reset ground_memo;
   let t0 = Unix.gettimeofday () in
   let lap = let last = ref t0 in fun what ->
     let now = Unix.gettimeofday () in
     if Sys.getenv_opt "MI_JIT_TIMING" <> None then
       Printf.eprintf "JITTIME %-12s %7.1f ms\n%!" what (1000. *. (now -. !last));
     last := now in
+  let reject_ ((m,f,a) as key) why =
+    rejected := (Printf.sprintf "%s:%s/%d" m f a, why) :: !rejected;
+    Stdlib.Hashtbl.replace rejections key why in
+  (* -> the predicates left, the generator's state, the code in pieces *)
+  let generate ~reject_ (preds : pred list) =
+  PhysTbl.reset ground_memo;
+  forget_questions ();
   let preds = Stdlib.List.mapi (fun i p ->
                   { p with p_fn   = Printf.sprintf "p%d" i;
                            p_many = Stdlib.List.compare_length_with p.p_clauses many_clauses >= 0
@@ -4327,15 +4499,13 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
   (* the head use bits of all predicates first: a caller generated before
      its callee then hands over to it, too *)
   Stdlib.List.iter (fun p ->
-      let b = Stdlib.List.fold_left (fun acc (head, _) -> acc lor head_fresh_bits head) 0 p.p_clauses in
-      if b <> 0 then let r = fresh_use_ref p.p_sm.name p.p_f p.p_a in r := !r lor b) preds;
-  lap "eligible";
+      add_use_bits (p.p_sm.name, p.p_f, p.p_a)
+        (Stdlib.List.fold_left (fun acc (head, _) -> acc lor head_fresh_bits head) 0 p.p_clauses)) preds;
   (* generate; a predicate that cannot be generated is dropped from the batch
      and the batch is regenerated (others may have called it directly) *)
   (* generate every predicate once.  A rejected one is dropped from the batch;
      only the predicates that called it directly are generated again (a
      rejection does not depend on the rest of the batch). *)
-  let attempt preds =
     let tbl = Stdlib.Hashtbl.create 64 in
     Stdlib.List.iter (fun p -> Stdlib.Hashtbl.replace tbl (p.p_sm.name, p.p_f, p.p_a) p) preds;
     let g = { consts = Stdlib.Buffer.create 4096; consts_memo = Stdlib.Hashtbl.create 64; n = 0; mods = Stdlib.Hashtbl.create 8; refs = Stdlib.Hashtbl.create 64; batch = preds;
@@ -4353,8 +4523,7 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     let preds =
       if bad = [] then preds else begin
         Stdlib.List.iter (fun (p, why) ->
-            rejected := (Printf.sprintf "%s:%s/%d" p.p_sm.name p.p_f p.p_a, why) :: !rejected;
-            Stdlib.Hashtbl.replace rejections (p.p_sm.name, p.p_f, p.p_a) why;
+            reject_ (p.p_sm.name, p.p_f, p.p_a) why;
             Stdlib.Hashtbl.remove tbl (p.p_sm.name, p.p_f, p.p_a)) bad;
         let bad_fns = Stdlib.List.map (fun (p, _) -> p.p_fn) bad in
         let preds = Stdlib.List.filter (fun q -> not (Stdlib.List.mem_assq q bad)) preds in
@@ -4396,12 +4565,8 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     let r = recursive_groups g code in
     lap "rec_groups";
     (preds, g, r) in
-  let (preds, g, code) = attempt preds in
-  lap "generate";
-  (match unavailable () with
-   | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
-   | _ -> ());
-  if preds <> [] then begin
+  (* the code to a plugin in the cache directory, if it is not there yet; its key *)
+  let make_plugin (preds : pred list) g (code : string list) : string =
     let installs = Stdlib.String.concat "" (Stdlib.List.map (fun p ->
         let args = Stdlib.String.concat " " (Stdlib.List.init p.p_a (Printf.sprintf "args.(%d)")) in
         Printf.sprintf "  Jit.install batch %S %S %d (fun args ctx cc alt -> %s %s ctx cc alt);\n"
@@ -4488,31 +4653,86 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
         (* only the .cmxs is loaded; .ml and .log stay for inspection *)
         Stdlib.List.iter remove [".o"; ".cmx"; ".cmi"]
       end;
-      lap "compile";
+      lap "compile"
+    end;
+    key in
+  let load key =
+    if not (Stdlib.Hashtbl.mem installers key) then begin
       (* other domains run OCaml code (engines): no loading meanwhile *)
       if not (marks_allowed ()) then failwith "jit: not while engines run";
-      (try Dynlink.loadfile cmxs
+      (try Dynlink.loadfile (plugin_file key ".cmxs")
        with Dynlink.Error e -> failwith ("jit: " ^ Dynlink.error_message e));
       lap "dynlink"
     end;
     (match Stdlib.Hashtbl.find_opt installers key with
      | Some install -> install ()
-     | None -> failwith "jit: plugin did not register");
+     | None -> failwith "jit: plugin did not register") in
+  let notes_by_pred (notes : note list) =
     let by_pred = Stdlib.Hashtbl.create 64 in
-    Stdlib.List.iter (fun nt -> Stdlib.Hashtbl.add by_pred nt.n_pred nt) g.notes;
-    Stdlib.List.iter (fun p ->
-        let key = (p.p_sm.name, p.p_f, p.p_a) in
-        Stdlib.Hashtbl.remove rejections key;
-        let notes = Stdlib.Hashtbl.find_all by_pred key in
-        Stdlib.Hashtbl.replace explanations key (lazy (sorted_notes notes))) preds;      (* for jit_explain/0-2 *)
-    lap "install";
-    (* the garbage of a big batch back to the system: clpz 140 MB, of which 15
-       are in use *)
-    if Stdlib.List.fold_left (fun n c -> n + Stdlib.String.length c) 0 code > 2 * part_size then begin
-      Stdlib.Buffer.reset Printf.buffer;
-      do_compacting_GC ();
-      lap "compact"
-    end
+    Stdlib.List.iter (fun nt -> Stdlib.Hashtbl.add by_pred nt.n_pred nt) notes;
+    fun key -> sorted_notes (Stdlib.Hashtbl.find_all by_pred key) in
+  let key_of p = (p.p_sm.name, p.p_f, p.p_a) in
+  let once f = let r = ref None in
+               fun () -> match !r with Some x -> x | None -> let x = f () in r := Some x; x in
+  (* installed: for jit_explain/0-2 *)
+  let explain notes key =
+    Stdlib.Hashtbl.remove rejections key;
+    Stdlib.Hashtbl.replace explanations key (once (fun () -> (notes ()) key)) in
+
+  (match unavailable () with
+   | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
+   | _ -> ());
+  if preds <> [] then begin
+    let bkey = try Some (batch_key ~flags preds) with Not_plain -> None in
+    let variants = match bkey with Some k -> read_variants k | None -> [] in
+    lap "batch key";
+    let known = if !source_file <> None then None else Stdlib.List.find_opt still_valid variants in
+    lap "validate";
+    let check = Sys.getenv_opt "MI_JIT_CHECK" <> None in
+    match known with
+    | Some v when not check ->
+       if v.v_plugin <> "" then load v.v_plugin;
+       Stdlib.List.iter (fun (key, bits) -> add_use_bits key bits) v.v_added;
+       Stdlib.List.iter (fun (key, why) -> reject_ key why) v.v_rejected;
+       let gone = Stdlib.Hashtbl.create 16 in
+       Stdlib.List.iter (fun (key, _) -> Stdlib.Hashtbl.replace gone key ()) v.v_rejected;
+       (* the decisions, when somebody asks for them: generated again then *)
+       let want = Stdlib.List.map (fun p -> (p.p_sm, (p.p_f, p.p_a))) preds in
+       let notes = once (fun () ->
+           match generate ~reject_:(fun _ _ -> ()) (Stdlib.List.map (fun (sm, fa) -> eligible sm fa) want) with
+           | (_, g, _)                         -> notes_by_pred g.notes
+           | exception (Reject _ | Stdlib.Failure _) -> fun _ -> []) in
+       Stdlib.List.iter (fun p -> let key = key_of p in
+                                  if not (Stdlib.Hashtbl.mem gone key) then explain notes key) preds;
+       lap "install"
+    | _ ->
+       let out = ref [] in
+       let (left, g, code) = generate ~reject_:(fun key why -> out := (key, why) :: !out; reject_ key why) preds in
+       lap "generate";
+       (* the answers before the predicates are installed *)
+       let list tbl f = Stdlib.Hashtbl.fold (fun k x acc -> (k, f x) :: acc) tbl [] in
+       let v = { v_asked = list asked Fun.id; v_use = list asked_use Fun.id; v_added = list added_use snd;
+                 v_rejected = Stdlib.List.rev !out; v_plugin = "" } in
+       let key = if left = [] then "" else make_plugin left g code in
+       (match known with
+        | Some k when k.v_plugin <> key || k.v_rejected <> v.v_rejected ->
+           failwith (Printf.sprintf "jit: MI_JIT_CHECK: %s was taken for valid, but the code is %s" k.v_plugin key)
+        | Some _ -> ()
+        | None   -> let v = { v with v_plugin = key } in
+                    let others = Stdlib.List.filter (fun w -> w <> v) variants in
+                    Option.iter (fun bkey -> write_variants bkey
+                                    (v :: Stdlib.List.filteri (fun i _ -> i < max_variants - 1) others)) bkey);
+       if key <> "" then load key;
+       let notes = let all = g.notes in once (fun () -> notes_by_pred all) in
+       Stdlib.List.iter (fun p -> explain notes (key_of p)) left;
+       lap "install";
+       (* the garbage of a big batch back to the system: clpz 140 MB, of which 15
+          are in use *)
+       if Stdlib.List.fold_left (fun n c -> n + Stdlib.String.length c) 0 code > 2 * part_size then begin
+         Stdlib.Buffer.reset Printf.buffer;
+         do_compacting_GC ();
+         lap "compact"
+       end
   end
 
 (* the predicates that could not be compiled, and why *)
