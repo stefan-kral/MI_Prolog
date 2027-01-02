@@ -8,7 +8,9 @@ The engine is a continuation-passing-style (CPS) machine with an
 explicit chain of choice points and a binding trail.
 
 > Status: a research / hobby implementation under active
-> development. It runs real programs and is tested (see
+> development.
+
+> It runs real programs and is tested (see
 > [Testing](#testing)), but interfaces still change.
 
 <pre>
