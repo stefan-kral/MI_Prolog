@@ -14,15 +14,15 @@ explicit chain of choice points and a binding trail.
 <pre>
 ?- <b>use_module(library(clpz)).</b>
 ?- <b>X #> 3, X #< 6.</b>
-   X in 4..5.
+   <i>X in 4..5.</i>
 
 ?- <b>use_module(library(clpq)).</b>
 ?- <b>{2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y},
    maximize(Z).</b>
-   X = 7, Y = 2, Z = 310.
+   <i>X = 7, Y = 2, Z = 310.</i>
 
 ?- <b>X is 1r3 + 1.</b>
-   X = 4r3.
+   <i>X = 4r3.</i>
 </pre>
 
 ## Contents
