@@ -11,7 +11,7 @@ explicit chain of choice points and a binding trail.
 > development. It runs real programs and is tested (see
 > [Testing](#testing)), but interfaces still change.
 
-```prolog
+<pre>
 ?- **use_module(library(clpz)).**
 ?- **X #> 3, X #< 6.**
    X in 4..5.
@@ -21,9 +21,9 @@ explicit chain of choice points and a binding trail.
    maximize(Z).**
    X = 7, Y = 2, Z = 310.
 
-?- **X is 1r3 + 1.**
+?- <b>X is 1r3 + 1.</b>
    X = 4r3.
-```
+</pre>
 
 ## Contents
 
