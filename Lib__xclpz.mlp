@@ -2803,7 +2803,24 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
           | #is_var, #is_var -> `Done pp_done
           | _ -> raise Pp_fallback);;
 
-  (* x_leq_y_plus_c(X-Xm, Y-Ym, C): X =< Y + C *)
+  (* A propagator that would find nothing to do right after its own run need
+     not be woken by its own changes: it is `queued' (see tp_one) while it puts
+     the new domains (pp_mute), and free again after that (pp_unmute), unless it
+     is dead then.  Only for variables with finite domains (t/4, its first
+     argument): with others put_terminating stops waking early, and how far
+     propagation gets then depends on every run. *)
+  let pp_finite (lrs : plTerm) = match lrs with `Atom "." -> true | _ -> false
+  let pp_mute (mstate : plTerm) alt =
+    match pl_deref mstate with
+    | `Mut ms -> (match pl_deref ms.m_dat with `Atom "free" -> tp_update ms tp_queued alt | _ -> ())
+    | _ -> ()
+  let pp_unmute (mstate : plTerm) alt =
+    match pl_deref mstate with
+    | `Mut ms -> (match pl_deref ms.m_dat with `Atom "queued" -> tp_update ms qn_free alt | _ -> ())
+    | _ -> ()
+
+  (* x_leq_y_plus_c(X-Xm, Y-Ym, C): X =< Y + C.  Lowers X's supremum and
+     raises Y's infimum, by Y's supremum and X's infimum: these stay. *)
   SemidetPred_N(xlyc_,6,xxm yym c mstate q res)
     ar_run ~me ctx alt res (fun () ->
         let e = eff_new () in
@@ -2830,20 +2847,26 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
            (* the attributes as read on entry (Xats, Yats of the Prolog version) *)
            let ats v = (match fd_mutable (v :> plTerm) with
                         | Some r -> (match pl_deref r.m_dat with
-                                     | `CompoundN("t", [| _; xdom; ps; _ |]) ->
+                                     | `CompoundN("t", [| lrs; xdom; ps; _ |]) ->
                                         (match pl_deref xdom with
-                                         | `Pair(d, _) as xd -> (xd, pl_deref d, ps)
+                                         | `Pair(d, _) as xd -> (xd, pl_deref d, ps, pl_deref lrs)
                                          | _ -> raise Pp_fallback)
                                      | _ -> raise Pp_fallback)
                         | None -> raise Pp_fallback) in
-           let (yxdom, yd, yps) = ats yv and (xxdom, xd, xps) = ats xv in
+           let (yxdom, yd, yps, ylrs) = ats yv and (xxdom, xd, xps, xlrs) = ats xv in
+           let muted = ref false in                  (* from the first change to the end *)
+           let put v d ps =
+             if not !muted && pp_finite xlrs && pp_finite ylrs then (pp_mute mstate alt; muted := true);
+             match eff_put ~me ctx alt e v d ps q with
+             | ok -> ok
+             | exception x -> if !muted then pp_unmute mstate alt; raise x in
            let changed = ref false in
            let ysup = (pd (fn__xdomain_supremum_2_io ~me yxdom ctx alt)) in
            let xd1 = (match ysup with
                       | `Int ys ->
                          let r = fn__domain_remove_greater_thanX_3_iio ~me xd (`Int (Z.add ys c)) ctx alt in
                          if r == plTerm_NULL then xd
-                         else if eff_put ~me ctx alt e (xv :> plTerm) r xps q then (changed := true; r)
+                         else if put (xv :> plTerm) r xps then (changed := true; r)
                          else raise Dom_fail
                       | _ -> xd) in
            let xinf = (pd (fn__xdomain_infimum_2_io ~me xxdom ctx alt)) in
@@ -2851,7 +2874,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
             | `Int xi ->
                let yd2 = (let r = fn__domain_remove_smaller_thanX_3_iio ~me yd (`Int (Z.sub xi c)) ctx alt in
                           if r == plTerm_NULL then yd
-                          else if eff_put ~me ctx alt e (yv :> plTerm) r yps q then (changed := true; r)
+                          else if put (yv :> plTerm) r yps then (changed := true; r)
                           else raise Dom_fail) in
                if !changed then begin
                  match (pd (fn__domain_infimum_2_io ~me yd2 ctx alt)), (pd (fn__domain_supremum_2_io ~me xd1 ctx alt)) with
@@ -2859,6 +2882,7 @@ module Lib__xclpz : sig                             (* -*- prolog -*- *)
                  | _ -> ()
                end
             | _ -> ());
+           if !muted then pp_unmute mstate alt;
            `Done (eff_result e)
         | _ -> raise Pp_fallback);;
 

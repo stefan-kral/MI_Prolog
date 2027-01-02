@@ -36,6 +36,12 @@ rfn_ar(G, Vs, R) :-
     (   call(G) -> maplist(fd_dom, Vs, R) ; R = fail ).
 rfn_ar_cases([
     t((X #\= Y), [X,Y]),
+    % x_leq_y_plus_c does not wake itself (natively, finite domains only:
+    % without bounds the result depends on every run)
+    t((X in 1..50, Y in 1..50, X #> Y, Y #> X), [X,Y]),
+    t((X in 1..50, Y in 3..9 \/ 20..40, X #< Y, Y #=< X + 7), [X,Y]),
+    t((X in inf..3, Y in inf..12, X #=< Y + (-4), Y #=< X + (-2)), [X,Y]),
+    t((X in inf..3, Y in inf..12, (Y #< X) #<==> (X #> 3), X #=< Y + (-4), Y #=< X + (-2)), [X,Y]),
     t((A #= abs(X), X #\= A), [A,X]),
     t((X #\= A, A #>= 0), [X,A]),
     t((X #\= A, X in 0..3, A in 0..3), [X,A]),
