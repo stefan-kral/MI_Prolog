@@ -58,7 +58,7 @@ explicit chain of choice points and a binding trail.
 You need
 
 - OCaml 5.0 or newer, with the native compiler (`ocamlopt`) and `ocamlfind`
-- [`zarith`](https://opam.ocaml.org/packages/zarith/) and
+- OCaml packages [`zarith`](https://opam.ocaml.org/packages/zarith/) and
   [`cppo`](https://opam.ocaml.org/packages/cppo/): `opam install zarith cppo`
 - a C compiler and GNU `make`
 
@@ -66,8 +66,8 @@ MI-Prolog can be used on macOS and Linux.
 
 ```sh
 make MI_Pl.opt  # the executable, and the symlink ./MI_Pl
-make jit-libs   # optional: compile the libraries written in Prolog in advance
-                # (about a minute, 33 MB)
+make jit-libs   # optional: compile Prolog libraries in advance
+                #           (this takes about a minute)
 ```
 
 `make all` does a `make clean` first. There is no install step: the
@@ -82,12 +82,13 @@ until `make jit-libs` has run again.
 ## Running
 
 ```sh
-./MI_Pl                           # interactive toplevel
-./MI_Pl -l file.pl                # load a file first
-./MI_Pl --goal "G, halt"          # call a goal
-./MI_Pl --help                    # all options
-./tools/rlwrap/start_mi           # toplevel with line editing, history and TAB
-                                  # completion (needs rlwrap)
+./MI_Pl                       # interactive toplevel
+./MI_Pl -l file.pl            # load a file first
+./MI_Pl --goal "G, halt"      # call a goal
+./MI_Pl --help                # all options
+./tools/rlwrap/start_mi       # toplevel with rlwrap for
+			      # line editing, history
+			      # and TAB completion
 ```
 
 In the toplevel, `[file].` loads `file.pl`. The file `~/.miplrc` is
@@ -132,12 +133,12 @@ autoloading: even `member/2` needs `library(lists)`.
 Programs are interpreted unless you ask for native code:
 
 ```prolog
-?- mi_jit:compile_all.               % all static predicates of the module user
+?- mi_jit:compile_all.               % all static predicates of 'user'
 ?- mi_jit:compile_all([user,clpz]).  % ... of these modules
 ?- mi_jit:compile_preds(app/3).      % only this one
-?- mi_jit:auto(1000).                % by itself, what has been called 1000 times
+?- mi_jit:auto(1000).                % by itself, after 1000 calls
 ?- mi_jit:status.
-?- mi_jit:explain(app/3).            % what was decided for its code, and why
+?- mi_jit:explain(app/3).            % what was decided, and why
 ```
 
 `:- mi_jit:compile_all.` at the end of a file compiles that file. The
@@ -179,29 +180,12 @@ are worth knowing:
 | `goal_expansion` | `goal_expansion/5`, as in SICStus; not applied to directives. |
 | `library(lists)` | As in SICStus: `sumlist/2`, not `sum_list/2`. |
 | `yall` (`[X]>>Goal`) | `library(lambda)` instead: `\X^Goal`. |
-| Clause references | None. No `assertz/2` or `erase/1` on purpose. |
+| Clause references | None. No `assertz/2` or `erase/1`, on purpose. |
 | Threads | Engines. They share no terms, and run without side effects. |
 
 [`testing/lgt/README.md`](testing/lgt/README.md) (in German) lists
 finer points where MI deliberately differs from Logtalk's conformance
 tests.
-
-## Speed
-
-Geometric mean of the run times, SWI-Prolog 9.0.4 = 1, lower is
-better, with the number of programs in parentheses. Measured on
-2027-01-01 on a cloud machine with two cores:
-
-| System | General | `clpz` / `clpfd` |
-|---|---:|---:|
-| MI-Prolog, JIT (without compile time) | 0.33 (31) | 0.11 (29) |
-| MI-Prolog, interpreted | 0.71 (31) | 0.14 (29) |
-| Scryer 0.10 | 2.4 (28) | 6.1 (26) |
-| Trealla 4.2.1 | 3.1 (29) | 8.4 (26) |
-
-Single programs differ widely: interpreted, MI is slower than SWI on
-15 of the 31 general programs. To repeat it: `sh bench/bench_time.sh`,
-and for `clpz` see [`bench/clpz/README.md`](bench/clpz/README.md).
 
 ## Testing
 
@@ -209,7 +193,8 @@ and for `clpz` see [`bench/clpz/README.md`](bench/clpz/README.md).
 make test       # the regression suite (about 160 files)
 make test-px    # expectations taken over from PrologEx
 make test-lgt   # Logtalk's conformance tests (about 4200 run)
-make test-jit   # every file of the suite again, interpreted and with the JIT
+make test-jit   # every file of the suite again, ...
+                # ... interpreted and with the JIT
 ```
 
 `test-px` and `test-lgt` compare with a stored list of known failures
