@@ -12,13 +12,13 @@ explicit chain of choice points and a binding trail.
 > [Testing](#testing)), but interfaces still change.
 
 <pre>
-?- **use_module(library(clpz)).**
-?- **X #> 3, X #< 6.**
+?- <b>use_module(library(clpz)).</b>
+?- <b>X #> 3, X #< 6.</b>
    X in 4..5.
 
-?- **use_module(library(clpq)).**
-?- **{2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y},
-   maximize(Z).**
+?- <b>use_module(library(clpq)).</b>
+?- <b>{2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y},
+   maximize(Z).</b>
    X = 7, Y = 2, Z = 310.
 
 ?- <b>X is 1r3 + 1.</b>
