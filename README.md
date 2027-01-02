@@ -165,7 +165,7 @@ next to their generated code.
 
 ## Flags
 
-`print_prolog_flags/0` from `library(compat)` shows all of them.
+`system:print_current_flags/0` shows all of them.
 Here are some:
 
 | Flag | Default | |
@@ -181,8 +181,6 @@ Here are some:
 
 ## Coming from SWI-Prolog or SICStus Prolog
 
-X = "some text", X = [s,o,m,e,' ',t,e,x,t].
-   
 
 | | MI-Prolog |
 |---|---|
