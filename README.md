@@ -41,7 +41,7 @@ explicit chain of choice points and a binding trail.
 ## Features
 
 - **Constraints:** `clpz`, `clpb`, `clpq`, `clpr`, `simplex`.
-- **Numbers:** arbitrary-precision integers and rational numbers; 64-bit floating-point numbers.
+- **Numbers:** arbitrary-precision integers and rational numbers; 64-bit float.
 - **Attributed variables:** SICStus Prolog-style (`library(atts)`).
 - **Unicode** in names and text (UTF-8).
 - **Multi-core:** independent engines allow for parallel search.
