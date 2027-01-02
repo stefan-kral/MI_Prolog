@@ -182,11 +182,14 @@ Here are some:
 
 ## Coming from SWI-Prolog or SICStus
 
+X = "some text", X = [s,o,m,e,' ',t,e,x,t].
+   
+
 | | MI-Prolog |
 |---|---|
-| Text in double quotes | A list of characters, as in Scryer and Trealla. There is no string type. |
+| "some text"           | a list of characters: `[s,o,m,e,' ',t,e,x,t]` |
 | `X = f(X)`            | raises an error. SWI and SICStus build a cyclic term. |
-| Libraries | Nothing is autoloaded. |
+| Libraries             | nothing is autoloaded. |
 | `X is 4/2`            | `2.0` (as with ISO); for integers use `//`. |
 | `X is 2**3`           | `8.0` (as with ISO); for integers use `^`.  |
 | `copy_term/3`         | argument #3 is a goal, as in SICStus Prolog. |
