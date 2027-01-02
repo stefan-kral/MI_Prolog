@@ -1,7 +1,7 @@
 # MI-Prolog
 
 An ISO-oriented **Prolog system written in OCaml**, with constraint
-solvers over integers, Booleans, rational numbers and floats, and a
+solvers over integers, booleans, rational numbers and floats, and a
 JIT compiler that turns Prolog into native code.
 
 The engine is a continuation-passing-style (CPS) machine with an
@@ -32,7 +32,7 @@ explicit chain of choice points and a binding trail.
 [Libraries](#libraries) ·
 [Native code (JIT)](#native-code-jit) ·
 [Flags](#flags) ·
-[Coming from SWI-Prolog or SICStus](#coming-from-swi-prolog-or-sicstus) ·
+[Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
 [Limitations](#limitations) ·
