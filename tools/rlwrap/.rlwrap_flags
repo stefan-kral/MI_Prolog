@@ -21,6 +21,7 @@ jit_indexing = true false
 jit_inline_arith = true false
 jit_inline_tests = true false
 jit_jobs = 4 1
+jit_libraries = true false
 jit_options
 jit_positional = true false
 jit_return = true false

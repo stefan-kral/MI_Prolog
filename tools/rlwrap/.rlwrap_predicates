@@ -65,6 +65,7 @@ close 1 2
 compare 3
 compile 1
 compile_all 0 1
+compile_library 1
 compile_preds 1
 compound 1
 consult 1

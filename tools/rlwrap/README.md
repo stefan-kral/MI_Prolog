@@ -20,7 +20,7 @@ Beyond a flat word list, completion depends on *where* you are:
 | you type | you get |
 |---|---|
 | `use_module(` | `library(lists)`, `library(clpz)`, … |
-| `set_prolog_flag(occurs_check,` | `error)`, `fail)`, `skip)` |
+| `set_prolog_flag(occurs_check,` | `true)`, `false)`, `error)` |
 | `current_op(700,` | the operator types at that priority |
 | `X is ma`⇥ | `max(` (arithmetic functions) |
 | `X #= ab`⇥ | `abs(` (clpz functions) |
