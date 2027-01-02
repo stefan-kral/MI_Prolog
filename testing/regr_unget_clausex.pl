@@ -1,4 +1,4 @@
-% (2027-01-01) unget_char/1,2, unget_code/1,2, unget_byte/1,2, print_prolog_flags/0
+% (2027-01-01) unget_char/1,2, unget_code/1,2, unget_byte/1,2, prolog:print_current_prolog_flags/0
 % (library(compat)), the flag max_unget; clausex/2
 :- use_module(library(compat)).
 :- use_module(library(lists)).
@@ -57,12 +57,12 @@ bytes(N, S) :- B is 128 + N, unget_byte(S, B), N1 is N-1, bytes(N1, S).
 :- with([type(binary)], S, ( err(unget_char(S, a), permission_error(input,binary_stream,S)), err(unget_byte(S, 256), type_error(byte,256)), err(unget_byte(S, _), instantiation_error) )).
 :- current_output(S), err(unget_char(S, a), permission_error(input,stream,_)), err(unget_char(foo, a), _).
 
-% print_prolog_flags/0: a line for each flag, all lines of the same width
+% prolog:print_current_prolog_flags/0: a line for each flag, all lines of the same width
 lines(S, [L|Ls]) :- get_char(S, C), C \== end_of_file, !, line(C, S, L), lines(S, Ls).
 lines(_, []).
 line('\n', _, []) :- !.
 line(C, S, [C|Cs]) :- get_char(S, C1), line(C1, S, Cs).
-:- file(F), open(F, write, S), current_output(S0), set_output(S), print_prolog_flags, set_output(S0), close(S),
+:- file(F), open(F, write, S), current_output(S0), set_output(S), prolog:print_current_prolog_flags, set_output(S0), close(S),
    open(F, read, R), lines(R, Ls), close(R), Ls = [L|_], length(L, W), \+ ( member(M, Ls), \+ length(M, W) ),
    \+ ( current_prolog_flag(G, _), atom_chars(G, Gs), append([_,' '|Gs], [' '|_], P), \+ ( member(M, Ls), append(P, _, M) ) ).
 
@@ -73,7 +73,7 @@ cells(_, []).
 last_char(V, C) :- append(V1, [D], V), !, ( D == ' ' -> last_char(V1, C) ; C = D ).
 value_lines([L|Ls], Vs) :- append(['│',' ',' '|_], _, L), !, Vs = [L|Vs1], value_lines(Ls, Vs1).
 value_lines(_, []).
-table(Ls) :- file(F), open(F, write, S), current_output(S0), set_output(S), print_prolog_flags, set_output(S0), close(S),
+table(Ls) :- file(F), open(F, write, S), current_output(S0), set_output(S), prolog:print_current_prolog_flags, set_output(S0), close(S),
    open(F, read, R), lines(R, Ls), close(R).
 :- table(Ls), Ls = [L|_], length(L, W), W =< 80, append(['│',' ',j,i,t,'_',o,p,t,i,o,n,s,' '], _, P), append(_, [P|Rest], Ls), !,
    value_lines(Rest, Vs), append(Us, [V], Vs), Us = [_|_], after_value(V, ']'), \+ ( member(U, [P|Us]), \+ after_value(U, ',') ).

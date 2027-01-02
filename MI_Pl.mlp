@@ -17858,6 +17858,92 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
   own_module_loaded ();                       (* if an error kept it from the end of the file *)
   alt |> cc;;
 
+  (* --- print_current_prolog_flags/0: a table of the flags and their values ---- *)
+
+  (* s in lines of at most w characters, broken after a comma if there is one
+     in the second half of the line *)
+  let fold_text w (s:string) : string list =
+    let rec go acc s =
+      let at = utf8_offsets s in                                 (* of the characters *)
+      let n = utf8_length s in
+      if n <= w then List.rev (s :: acc)
+      else begin
+        let cut = ref w in
+        (try for i = w downto w / 2 + 1 do
+               if s.[at.(i-1)] = ',' then begin cut := i; raise Exit end
+             done with Exit -> ());
+        let p = at.(!cut) in
+        go (String.sub s ~pos:0 ~len:p :: acc) (String.sub s ~pos:p ~len:(String.length s - p))
+      end in
+    go [] s
+
+  (* x as writeq/1 has it; an atom with more than w characters: its beginning and
+     its end, 'abc'...'xyz' *)
+  let text_of_element w (x:plTerm) : string =
+    let s = let s = pl_writeq_to_string (plList_of_list [x]) in                     (* (a :- b) in parentheses *)
+            String.sub s ~pos:1 ~len:(String.length s - 2) in
+    match pl_deref x with
+    | `Atom a when utf8_length s > w ->
+       let at = utf8_offsets a and n = utf8_length a in
+       let quoted = s.[0] = '\'' in
+       let part p q = let s = pl_writeq_to_string (plAtom (String.sub a ~pos:at.(p) ~len:(at.(q) - at.(p)))) in
+                      if quoted && s.[0] <> '\'' then "'" ^ s ^ "'" else s in
+       let rec go k =                                                                (* k characters remain *)
+         let t = part 0 ((k + 1) / 2) ^ "..." ^ part (n - k / 2) n in
+         if k <= 2 || utf8_length t <= w then t else go (k - 1) in
+       go (min (n - 1) w)
+    | _ -> s
+
+  (* the lines of a value, of at most w characters if possible; those of a list are
+     broken between its elements only *)
+  let lines_of_value w (v:plTerm) : string list =
+    match pl_deref v with
+    | #is_CONS as l ->
+       let xs = getList_of_plList ~me:plNIL (l :> plTerm) in
+       let last = List.length xs - 1 in
+       let element i x = text_of_element (w - 2) x ^ (if i = last then "]" else ",") in
+       let (line,lines) = List.mapi xs ~f:element
+                          |> List.fold_left ~init:("[",[]) ~f:(fun (line,lines) x ->
+                                 if line = "[" then (line ^ x, lines)
+                                 else if utf8_length line + 1 + utf8_length x <= w then (line ^ " " ^ x, lines)
+                                 else (" " ^ x, line :: lines)) in
+       List.rev (line :: lines)
+    | _ -> [text_of_element w v]
+
+  (* ISO 7.11; max_integer and min_integer, too, but these are not there if bounded is false *)
+  let is_iso_flag = function
+    | "bounded" | "char_conversion" | "debug" | "double_quotes" | "integer_rounding_function"
+      | "max_arity" | "max_integer" | "min_integer" | "unknown" -> true
+    | _ -> false
+
+  DetPred_0(print_current_prolog_flags)
+    MARK_DID_IO;
+    let h1 = "prolog flag" and h2 = "value" and h3 = "readonly" and h4 = "ISO" in
+    let widest = List.fold_left ~f:(fun w s -> max w (utf8_length s)) in
+    let w1 = widest plFlags_all_list ~init:(String.length h1) and w3 = String.length h3 and w4 = String.length h4 in
+    (* as wide as the terminal is now *)
+    let screen = let w = mi__terminal_width () in if w > 0 then w else 80 in
+    let room = max 20 (screen - w1 - w3 - w4 - 13) in
+    let flags = List.filter_map plFlags_all_list ~f:(fun f ->
+        let v = get_current_prolog_flag_value_opt ~me (`Atom f) f in
+        if v == plTerm_NULL then None
+        else Some (f, List.concat_map (lines_of_value room v) ~f:(fold_text room), plFlag_is_readonly f)) in
+    let w2 = List.fold_left flags ~init:(String.length h2) ~f:(fun w (_,v,_) -> widest v ~init:w) in
+    let (stream,fd,info) = !plCurrentOutput in
+    if not info.is_text then plThrow__error__permission_error__output__binary_stream ~me stream;
+    let times n s = String.concat ~sep:"" (List.init ~len:n ~f:(fun _ -> s)) in
+    let pad w s = s ^ String.make (max 0 (w - utf8_length s)) ' ' in
+    let rule l m r = out_string fd (l ^ times (w1+2) "─" ^ m ^ times (w2+2) "─" ^ m ^ times (w3+2) "─" ^ m ^ times (w4+2) "─" ^ r ^ "\n") in
+    let row a b c d = out_string fd ("│ " ^ pad w1 a ^ " │ " ^ pad w2 b ^ " │ " ^ pad w3 c ^ " │ " ^ pad w4 d ^ " │\n") in
+    rule "┌" "┬" "┐";
+    row h1 h2 h3 h4;
+    rule "├" "┼" "┤";
+    List.iter flags ~f:(fun (f,v,readonly) ->
+        List.iteri v ~f:(fun i line ->
+            row (if i = 0 then f else "") line
+              (if i = 0 && readonly then "   ✓" else "")
+              (if i = 0 && is_iso_flag f then " ✓" else "")));
+    rule "└" "┴" "┘";;
 
   #include "MI_Pl__preds_as_struct.mlh"
   #include "Lib__prolog.preds.mlh"
