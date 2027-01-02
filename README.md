@@ -1,15 +1,15 @@
 # MI-Prolog
 
-An ISO-oriented **Prolog system written in OCaml**, with constraint solvers over
-integers, Booleans, rational numbers and floats, and a JIT compiler that turns
-Prolog into native code.
+An ISO-oriented **Prolog system written in OCaml**, with constraint
+solvers over integers, Booleans, rational numbers and floats, and a
+JIT compiler that turns Prolog into native code.
 
-The engine is a continuation-passing-style (CPS) machine with an explicit chain of
-choice points and a binding trail.
+The engine is a continuation-passing-style (CPS) machine with an
+explicit chain of choice points and a binding trail.
 
-> Status: a research / hobby implementation under active development. It runs real
-> programs and is tested extensively (see [Testing](#testing)), but interfaces
-> still change.
+> Status: a research / hobby implementation under active
+> development. It runs real programs and is tested (see
+> [Testing](#testing)), but interfaces still change.
 
 ```prolog
 ?- use_module(library(clpz)).
@@ -40,19 +40,16 @@ choice points and a binding trail.
 
 ## Features
 
-- **No limit by depth:** deep recursion, and terms nested millions deep, are limited
-  by memory only. A memory limit (4 GB, flag `memory_limit`) turns a runaway
-  program into an ordinary `resource_error(memory)`.
-- **Sound unification by default:** `X = f(X)` is reported as an error (flag
-  `occurs_check`).
-- **Numbers:** integers of any size, rational numbers (`1r3`, `X is 1 rdiv 3`),
-  floats.
-- **Attributed variables** in the style of SICStus (`library(atts)`), `dif/2`,
-  `freeze/2`, `when/2`.
 - **Constraints:** `clpz`, `clpb`, `clpq`, `clpr`, `simplex`.
-- **Several cores:** independent engines, `concurrent_maplist/3`, parallel search
-  for `clpz`.
+- **Numbers:** arbitrary-precision integers and rational numbers; 64-bit floating-point numbers.
+- **Attributed variables:** SICStus Prolog-style (`library(atts)`).
 - **Unicode** in names and text (UTF-8).
+- **Multi-core:** independent engines allow for parallel search.
+- Support for **deep recursion**: deeply-nested terms are limited by
+  memory only. A memory limit (4 GB, flag `memory_limit`) turns a
+  runaway program into an ordinary `resource_error(memory)`.
+- **Sound unification by default:** `X = f(X)` is reported as an error
+  (flag `occurs_check`).
 - **Ctrl-C** and `time_out/3` interrupt long built-in steps, too.
 
 ## Building
@@ -64,7 +61,7 @@ You need
   [`cppo`](https://opam.ocaml.org/packages/cppo/): `opam install zarith cppo`
 - a C compiler and GNU `make`
 
-MI-Prolog is used on macOS and Linux.
+MI-Prolog can be used on macOS and Linux.
 
 ```sh
 make MI_Pl.opt  # the executable, and the symlink ./MI_Pl
@@ -72,12 +69,14 @@ make jit-libs   # optional: compile the libraries written in Prolog in advance
                 # (about a minute, 33 MB)
 ```
 
-`make all` does a `make clean` first. There is no install step: the executable finds
-`library/` (and `jit_libs/`) **in its own directory**, so keep them together.
+`make all` does a `make clean` first. There is no install step: the
+executable finds `library/` (and `jit_libs/`) **in its own
+directory**, so keep them together.
 
-After `make jit-libs`, `use_module(library(clpz))` loads the library with its native
-code; no compiler is needed for that. The code belongs to one build: after another
-`make`, the libraries are interpreted until `make jit-libs` has run again.
+After `make jit-libs`, `use_module(library(clpz))` loads the library
+with its native code; no compiler is needed for that. The code belongs
+to one build: after another `make`, the libraries are interpreted
+until `make jit-libs` has run again.
 
 ## Running
 
@@ -90,13 +89,13 @@ code; no compiler is needed for that. The code belongs to one build: after anoth
                                   # completion (needs rlwrap)
 ```
 
-In the toplevel, `[file].` loads `file.pl`. The file `~/.miplrc` is loaded at
-startup, unless `-f` is given.
+In the toplevel, `[file].` loads `file.pl`. The file `~/.miplrc` is
+loaded at startup, unless `-f` is given.
 
 ## Libraries
 
-Load a library with `use_module(library(Name))`. There is no autoloading: even
-`member/2` needs `library(lists)`.
+Load a library with `use_module(library(Name))`. There is no
+autoloading: even `member/2` needs `library(lists)`.
 
 | Library | Contents |
 |---|---|
@@ -140,18 +139,21 @@ Programs are interpreted unless you ask for native code:
 ?- mi_jit:explain(app/3).            % what was decided for its code, and why
 ```
 
-`:- mi_jit:compile_all.` at the end of a file compiles that file. The library is always
-loaded and exports nothing, hence the prefix `mi_jit:`.
+`:- mi_jit:compile_all.` at the end of a file compiles that file. The
+library is always loaded and exports nothing, hence the prefix
+`mi_jit:`.
 
-The JIT writes OCaml and compiles it with `ocamlopt`. It therefore needs the compiler
-and, next to the executable, the files `MI_Pl.cmi` and `MI_Pl.cmx` from the build. The
-result is kept in `$TMPDIR/mi_prolog_jit_<uid>/`, so the next run does not compile the
-same program again. [`jit_examples/`](jit_examples/) shows programs next to their
-generated code.
+The JIT writes OCaml and compiles it with `ocamlopt`. It therefore
+needs the compiler and, next to the executable, the files `MI_Pl.cmi`
+and `MI_Pl.cmx` from the build. The result is kept in
+`$TMPDIR/mi_prolog_jit_<uid>/`, so the next run does not compile the
+same program again. [`jit_examples/`](jit_examples/) shows programs
+next to their generated code.
 
 ## Flags
 
-`print_prolog_flags/0` from `library(compat)` shows all of them. These are worth knowing:
+`print_prolog_flags/0` from `library(compat)` shows all of them. These
+are worth knowing:
 
 | Flag | Default | |
 |---|---|---|
@@ -176,16 +178,18 @@ generated code.
 | `goal_expansion` | `goal_expansion/5`, as in SICStus; not applied to directives. |
 | `library(lists)` | As in SICStus: `sumlist/2`, not `sum_list/2`. |
 | `yall` (`[X]>>Goal`) | `library(lambda)` instead: `\X^Goal`. |
-| Clause references | None (`assertz/2`, `erase/1`), on purpose. |
+| Clause references | None. No `assertz/2` or `erase/1` on purpose. |
 | Threads | Engines. They share no terms, and run without side effects. |
 
-[`testing/lgt/README.md`](testing/lgt/README.md) (in German) lists finer points where MI
-deliberately differs from Logtalk's conformance tests.
+[`testing/lgt/README.md`](testing/lgt/README.md) (in German) lists
+finer points where MI deliberately differs from Logtalk's conformance
+tests.
 
 ## Speed
 
-Geometric mean of the run times, SWI-Prolog 9.0.4 = 1, lower is better, with the number
-of programs in parentheses. Measured on 2027-01-01 on a cloud machine with two cores:
+Geometric mean of the run times, SWI-Prolog 9.0.4 = 1, lower is
+better, with the number of programs in parentheses. Measured on
+2027-01-01 on a cloud machine with two cores:
 
 | System | General | `clpz` / `clpfd` |
 |---|---:|---:|
@@ -194,9 +198,9 @@ of programs in parentheses. Measured on 2027-01-01 on a cloud machine with two c
 | Scryer 0.10 | 2.4 (28) | 6.1 (26) |
 | Trealla 4.2.1 | 3.1 (29) | 8.4 (26) |
 
-Single programs differ widely: interpreted, MI is slower than SWI on 15 of the 31
-general programs. To repeat it: `sh bench/bench_time.sh`, and for `clpz` see
-[`bench/clpz/README.md`](bench/clpz/README.md).
+Single programs differ widely: interpreted, MI is slower than SWI on
+15 of the 31 general programs. To repeat it: `sh bench/bench_time.sh`,
+and for `clpz` see [`bench/clpz/README.md`](bench/clpz/README.md).
 
 ## Testing
 
@@ -207,9 +211,10 @@ make test-lgt   # Logtalk's conformance tests (about 4200 run)
 make test-jit   # every file of the suite again, interpreted and with the JIT
 ```
 
-`test-px` and `test-lgt` compare with a stored list of known failures and report only
-what differs from it. `tools/` holds differential tests, mostly against SWI-Prolog:
-random programs, `clpz` problems, and file input and output.
+`test-px` and `test-lgt` compare with a stored list of known failures
+and report only what differs from it. `tools/` holds differential
+tests, mostly against SWI-Prolog: random programs, `clpz` problems,
+and file input and output.
 
 ## Repository layout
 
@@ -230,11 +235,13 @@ random programs, `clpz` problems, and file input and output.
 
 ## Limitations
 
-- **Cyclic terms:** with `occurs_check=false` they can be built, but comparing or
-  unifying two of them does not terminate.
-- **Not there:** a tracer with ports (`trace/0`, `spy/1`), tabling, strings, threads with
-  shared data, sockets, and calls of other programs (`shell/1`).
-- **Native code only:** the bytecode targets of the `Makefile` do not build at present.
+- **Cyclic terms:** with `occurs_check=false` they can be built, but
+  comparing or unifying two of them does not terminate.
+- **Not there:** a tracer with ports (`trace/0`, `spy/1`), tabling,
+  strings, threads with shared data, sockets, and calls of other
+  programs (`shell/1`).
+- **Native code only:** the bytecode targets of the `Makefile` do not
+  build at present.
 
 [`TODO.md`](TODO.md) lists open points.
 
@@ -243,6 +250,7 @@ random programs, `clpz` problems, and file input and output.
 Released under the [MIT License](LICENSE).
 
 Files that carry their own copyright and license notice (for example
-`library/clpz.pl`, `library/clpb.pl`, `library/lambda.pl` and some of the benchmark
-programs) are covered by that notice, not by the MIT license of this repository.
-`simple_analyzer.pl` and `unify.pl` are for non-commercial use only.
+`library/clpz.pl`, `library/clpb.pl`, `library/lambda.pl` and some of
+the benchmark programs) are covered by that notice, not by the MIT
+license of this repository.  `simple_analyzer.pl` and `unify.pl` are
+for non-commercial use only.
