@@ -54,7 +54,7 @@ asm:	MI_Pl.ml
 	ocamlopt.opt -I +unix -Oclassic -nodynlink -S -c -I `ocamlfind query zarith` MI_Pl.ml
 
 MI_Pl.byte:	MI_Pl.ml
-	ocamlc -I +unix -I `ocamlfind query zarith` zarith.cma unix.cma caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.byte
+	ocamlc -custom -I +dynlink -I +unix -I `ocamlfind query zarith` zarith.cma unix.cma dynlink.cma caml_lowlevel_aux_funs.o MI_Pl.ml starter.ml -o MI_Pl.byte
 
 MI_Pl.opt:	MI_Pl.ml caml_lowlevel_aux_funs.o
 # -w  +A-4-27-70-32-39-42-48 
