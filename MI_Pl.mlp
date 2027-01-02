@@ -1298,6 +1298,7 @@ let plFlag__jit_comments     = ref true  (* each decision as a comment in the ge
 let plFlag__jit_align_labels = ref false (* keep ocamlopt's .align 4 before branch targets *)
 let plFlag__jit_jobs         = ref (min 4 !plFlag__cpu_count)
   (* so many ocamlopt at once for a big batch; each needs up to 0.5 GB *)
+let plFlag__jit_libraries    = ref true  (* a library that is loaded: its code from jit_libs/, if there *)
 let plFlags_jit =
   [ "jit_align_labels",   JF_bool plFlag__jit_align_labels;
     "jit_big_head",       JF_int  plFlag__jit_big_head;
@@ -1311,6 +1312,7 @@ let plFlags_jit =
     "jit_inline_arith",   JF_bool plFlag__jit_inline_arith;
     "jit_inline_tests",   JF_bool plFlag__jit_inline_tests;
     "jit_jobs",           JF_int  plFlag__jit_jobs;
+    "jit_libraries",      JF_bool plFlag__jit_libraries;
     "jit_positional",     JF_bool plFlag__jit_positional;
     "jit_return",         JF_bool plFlag__jit_return;
     "jit_sync_ite",       JF_bool plFlag__jit_sync_ite ];;
@@ -1640,6 +1642,7 @@ let [@inline always] rec pl_deref_maybe_marked x =
    arity right before a predicate's clauses or properties change (assert to an
    existing predicate, abolish, reconsult, dynamic/1); drops its jitted code *)
 let jit_invalidate_hook : (string -> string -> int -> unit) ref = ref (fun _ _ _ -> ())
+let jit_library_hook : (pl_module -> unit) ref = ref (fun _ -> ())          (* a library has been loaded *)
 
 (* call_with_inference_limit/3 and call_with_depth_limit/3: state checked at
    every call port (see call_port (THE_ENGINE)).  limits_active is false unless some limit
@@ -3901,6 +3904,18 @@ let pl__call_if_exists_else_fail ~me f_arity args ctx cc alt =
   | Some(f_nondet,_,_,_) -> alt |> !f_nondet args ctx cc;;
 
 let all_attribute_indices : ((string*string*int), int) Hashtbl.t = Hashtbl.create 11;;
+(* the index for one more attribute of module m.  Each library with attributes has
+   numbers of its own, so that its clauses (get_att1(V,Index,X)) do not depend on
+   what was loaded before it: the code in jit_libs/ is for these clauses. *)
+let new_attribute_index (m:string) : int =
+  let per_library = 32 in
+  let rec index_of x = function [] -> None | y :: ys -> if x = y then Some 0 else Option.map succ (index_of x ys) in
+  let libraries = ["clpb"; "clpq"; "clpr"; "clpz"; "simplex"] in
+  let (mine, others) = Hashtbl.fold (fun (m',_,_) _ (k,n) -> ((if m' = m then k+1 else k), n+1))
+                         all_attribute_indices (0,0) in
+  match index_of m libraries with
+  | Some i when mine < per_library -> i * per_library + mine
+  | _ -> List.length libraries * per_library + others;;
 
 (* call(G), G written out: the body goal G itself, if that makes no
    difference -- no cut of its own (call/1 is opaque to it), and nothing whose
@@ -8573,7 +8588,7 @@ end = struct
                     | Some m -> m.source <> Mentioned    (* only referenced: load it *)
                     | None -> false) ->
             let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
-            if List.mem name ~set:!extras_missing then load_extra name m;
+            if List.mem name ~set:!extras_missing then begin load_extra name m; !jit_library_hook m end;
             m
          (* a prepackaged (compiled-in) library: run its registration. *)
          | Some("library", `Atom name)
@@ -8583,6 +8598,7 @@ end = struct
             (List.assoc name !prepackaged_libraries) ();
             let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
             load_extra name m;
+            !jit_library_hook m;
             m
 (*       | Some("library", `Atom name)   (* a compiled .cmxs plugin -- disabled *)
             when (let get_lib_name n =
@@ -8596,7 +8612,9 @@ end = struct
             let p    = Printf.sprintf "%s/library/%s" mi_path_to_rts name in
             let path = if Sys.file_exists p then p else p ^ ".pl" in
             consult_into ~into (absolute path);
-            get_option ~me:(pl_writeq_to_string me) (Modules.find name)
+            let m = get_option ~me:(pl_writeq_to_string me) (Modules.find name) in
+            !jit_library_hook m;
+            m
          | _ ->
             (* a plain file path given as an atom: consult it straight into
                `into'.  Otherwise the source does not exist. *)
@@ -17462,7 +17480,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                     match Hashtbl.find_opt all_attribute_indices (m,f,a) with
                     | Some _ when is_reload -> ()           (* the number stays *)
                     | Some _ -> Printf.printf "! warning: duplicate declaration of attribute %s:%s/%d\n" m f a
-                    | None   -> let n = Hashtbl.length all_attribute_indices in
+                    | None   -> let n = new_attribute_index m in
                                 Hashtbl.replace all_attribute_indices (m,f,a) n;
                                 set_att_index_bit n (module_bit m));
 

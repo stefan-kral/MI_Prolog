@@ -109,6 +109,31 @@ if [ "$#" -eq 0 ]; then
         printf '%s\n' "$out" | tail -2 | cut -c1-200 | sed 's/^/          /'
         total_fail=$((total_fail + 1))
     fi
+
+    # libraries compiled in advance (make jit-libs), here two small ones, elsewhere:
+    # they are loaded with their code, whatever else is loaded before; not with the
+    # flag off, nor if the plugin is damaged -- then they are interpreted, silently
+    D=$(mktemp -d)
+    lib() {     # lib GOAL: how many of debug's and simplex's predicates are compiled then, and a result
+        MI_JIT_LIBS="$D" timeout -k 2 "$TO" "$BIN" -noinfo -nologo -imports off --goal "$1,
+            findall(M, (lists:member(M:G, [debug: *(_), simplex:maximize(_,_,_)]), functor(G,F,A), mi_jit:explain(M:F/A, _)), L), write(L),
+            (simplex:gen_state(S0), simplex:constraint([x,y] =< 4, S0, S1), simplex:maximize([2*x,3*y], S1, S), simplex:objective(S, O), write(O)), halt" </dev/null 2>&1
+    }
+    out=$(for l in debug simplex; do MI_JIT_LIBS="$D" "$BIN" -noinfo -nologo -imports off --goal "mi_jit:compile_library($l), halt" </dev/null 2>&1; done
+          lib "use_module(library(debug)), use_module(library(simplex))"; echo
+          lib "use_module(library(clpb)), assertz(p(1)), use_module(library(clpr)), use_module(library(simplex)), use_module(library(debug))"; echo
+          lib "set_prolog_flag(jit_libraries, false), use_module(library(debug)), use_module(library(simplex))"; echo
+          lib "use_module(library(debug)), use_module(library(simplex)), mi_jit:reset"; echo
+          for f in "$D"/*.cmxs; do echo x > "$f"; done
+          lib "use_module(library(debug)), use_module(library(simplex))")
+    rm -rf "$D"
+    if [ "$(printf '%s\n' "$out" | grep -v '^% jit: \([0-9]*\) of \1 pred' | tr '\n' ' ')" = "[debug,simplex]12 [debug,simplex]12 []12 []12 []12 " ]; then
+        printf '  ok    libraries compiled in advance\n'
+    else
+        printf '  FAIL  libraries compiled in advance\n'
+        printf '%s\n' "$out" | cut -c1-200 | sed 's/^/          /'
+        total_fail=$((total_fail + 1))
+    fi
 fi
 
 xpass=0

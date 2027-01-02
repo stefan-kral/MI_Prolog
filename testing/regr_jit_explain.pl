@@ -44,14 +44,14 @@ hasnt(PI, Kind) :- mi_jit:explain(PI, Ds), \+ memberchk(decision(_, _, Kind, _),
 
 % --- flags --------------------------------------------------------------------
 flag_defaults([jit_align_labels-false, jit_big_head-40, jit_branch_outputs-true, jit_comments-true, jit_destructure-true, jit_fact_table-32,
-               jit_functional-true, jit_guards-true,
+               jit_functional-true, jit_guards-true, jit_libraries-true,
                jit_indexing-true, jit_inline_arith-true, jit_inline_tests-true,
                jit_positional-true, jit_return-true, jit_sync_ite-true]).
 
 :- flag_defaults(Ds), all(member(F-V, Ds), current_prolog_flag(F, V)).
 % (2027-01-01) all of them in jit_options, without jit_; that is the one that is enumerated
 :- findall(F, (current_prolog_flag(F, _), atom_concat(jit_, _, F)), Fs), Fs == [jit_options].
-:- current_prolog_flag(jit_options, L), length(L, 15), sort(L, L),
+:- current_prolog_flag(jit_options, L), length(L, 16), sort(L, L),
    all(member(E, L), (E =.. [N,V], atom_concat(jit_, N, F), current_prolog_flag(F, V))),
    flag_defaults(Ds), all(member(F-V, Ds), (atom_concat(jit_, N, F), E =.. [N,V], memberchk(E, L))).
 :- set_prolog_flag(jit_options, [big_head(7),guards(false)]), current_prolog_flag(jit_big_head, 7), current_prolog_flag(jit_guards, false),

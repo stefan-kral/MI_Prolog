@@ -68,6 +68,19 @@ bytecode: MI_Pl.ml
 	ocamlc.opt -I `ocamlfind query zarith` zarith.cma unix.cma MI_Pl.ml -o MI_Pl.bytecode
 	ln -sf MI_Pl.bytecode MI_Pl
 
+# the libraries in advance with the JIT (part of an installation; about a minute).
+# They are loaded with their compiled code then, by this build of MI_Pl.opt only:
+# after another `make' they are interpreted until this is done again.
+# Order: what a library uses comes before it.
+JIT_LIBS := lists answer_sequences debug lambda clpb clpq clpr simplex clpz clpz_parallel
+jit-libs: MI_Pl.opt
+	rm -rf jit_libs
+	@for l in $(JIT_LIBS); do \
+	  ./MI_Pl.opt -f -noinfo -nologo -imports off --goal "write('library($$l): '), mi_jit:compile_library($$l), halt" </dev/null || exit 1; \
+	done
+	@cd jit_libs && rm -rf *.ml *.log asbin positional_*
+	@du -sh jit_libs
+
 # run the directive-based test suite (see testing/run_tests.sh)
 test:	MI_Pl.opt
 	@sh testing/run_tests.sh
@@ -87,6 +100,7 @@ test-jit:	MI_Pl.opt
 	@sh testing/jit_diff.sh
 
 clean:
+	rm -rf jit_libs
 	rm -f *~ *.cmo *.cmx *.cmi *.o plugin.ml plugin2.ml MI_Pl.mli_generated MI_Pl.ml bootstrap_prolog.inc.ml pll__*.ml generate__pl_get_ClosureX Lib__*.ml starter.s
 
 realclean: clean

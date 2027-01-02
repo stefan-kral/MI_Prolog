@@ -59,7 +59,7 @@ run "((current_prolog_flag(F,_) ; current_prolog_flag(jit_options,L), lists:memb
         w["unknown"]             = "error fail warning";
         w["jit_big_head"]        = "40 0";             # an integer >= 0
         w["jit_fact_table"]      = "32 0";             # an integer >= 0 (0: never)
-        split("jit_align_labels jit_branch_outputs jit_comments jit_destructure jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_positional jit_return jit_sync_ite", jb, " ");
+        split("jit_align_labels jit_branch_outputs jit_comments jit_destructure jit_functional jit_guards jit_indexing jit_inline_arith jit_inline_tests jit_libraries jit_positional jit_return jit_sync_ite", jb, " ");
         w["jit_jobs"]            = "4 1";              # an integer >= 1
         for (i in jb) w[jb[i]] = "true false";
       }

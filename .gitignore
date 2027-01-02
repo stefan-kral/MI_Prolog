@@ -20,6 +20,9 @@
 *.js
 *.s
 
+# The libraries compiled by `make jit-libs`
+/jit_libs/
+
 # Built helper executables
 *.exe
 a.out

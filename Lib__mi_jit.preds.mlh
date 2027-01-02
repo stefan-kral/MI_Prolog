@@ -3,6 +3,7 @@
 DET(compile_preds,1)
 DET(compile_all,0)
 DET(compile_all,1)
+DET(compile_library,1)
 DET(auto,1)
 DET(reset,0)
 DET(status,0)

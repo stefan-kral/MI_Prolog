@@ -47,6 +47,8 @@ opam install zarith cppo
 ```sh
 make all        # builds MI_Pl.opt (native) and MI_Pl.byte (bytecode),
                 # installs the runtime library, and creates the ./MI_Pl symlink
+make jit-libs   # optional, once: compiles the libraries written in Prolog (about
+                # a minute); see below
 ```
 
 Individual targets are also available (`make MI_Pl.opt`, `make MI_Pl.byte`,
@@ -66,6 +68,14 @@ The one Prolog-source library, `library(clpz)`, is loaded at runtime from a
 `library/` directory **next to the executable** — so a checkout works as-is, with
 no install step. Keep `MI_Pl.opt` (or the `./MI_Pl` symlink) and `library/` in
 the same directory, as they are in this repository.
+
+`make jit-libs` compiles the libraries that are written in Prolog (`lists`, `clpz`,
+`clpb`, `clpq`, `simplex`, …) in advance with the JIT, into `jit_libs/` next to the
+executable (33 MB).  From then on `use_module(library(clpz))` loads them with their
+compiled code; nothing else changes, and MI never starts to compile by itself.  The
+code belongs to this one build: after another `make` the libraries are interpreted
+until `make jit-libs` has run again.  `MI_JIT_LIBS=0` in the environment (or
+`set_prolog_flag(jit_libraries, false)`) leaves the compiled code aside.
 
 ## Running
 

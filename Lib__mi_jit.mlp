@@ -9,6 +9,9 @@ module Lib__mi_jit : sig
      - compile_preds(Spec)   compile F/A, M:F/A, M:list or a list of these as one batch
      - compile_all           all predicates of the module at work that are not dynamic
      - compile_all(M)        ... of module M, or of each module of a list: [user,clpz]
+     - compile_library(Name) library(Name) in advance: its code goes to jit_libs/, next to
+                             MI_Pl.opt, and is loaded with the library from then on (by
+                             this build of MI).  `make jit-libs' does it for all.
      - auto(N)               compile by itself what has been called N times;
                              true: 1000, false: off
      - reset                 drop all of the compiled code; auto is off
@@ -49,11 +52,7 @@ module Lib__mi_jit : sig
   (* compile_all(+Modules): compile every consulted, non-dynamic predicate of a module, or of
      each module of a list, as one batch for each.  compile_all: of the module at work. *)
   let compile_module (sm:pl_module) =
-    let want = PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
-                   match info with
-                   | General(props,{ pi_interpreted = Some _; _ })
-                        when props.pp_imported_from = None -> (sm, fa) :: acc
-                   | _ -> acc) sm.preds.r_w [] in
+    let want = Jit.module_preds sm in
     (try
        let rejected = Jit.compile_batch want in
        if !Jit.verbose then jit_report rejected;
@@ -73,6 +72,17 @@ module Lib__mi_jit : sig
     (match pl_deref modules with
      | #is_CONS | #is_Nil -> List.map ~f:the_module (getList_of_plList ~me modules)
      | m                  -> [the_module m]) |> List.iter ~f:compile_module;;
+
+  (* compile_library(+Name): library(Name), loaded if it is not, into jit_libs/ *)
+  DetPred_1(compile_library,name) SIDE_EFFECT(jit)
+    let n  = pl_get_atom ~me name in
+    let user = get_option ~me:"mi_jit" (Modules.find pl_module__user.name) in
+    let sm = Loader.ensure_loaded ~me ~into:user (pl_compound1 "library" (plAtom n)) in
+    (if not (Sys.file_exists (Jit.libs_dir ())) then
+       try Unix.mkdir (Jit.libs_dir ()) ~perm:0o755
+       with Unix.Unix_error _ -> plThrow__error__permission_error ~me (`Atom "create") (`Atom "directory") (plAtom (Jit.libs_dir ())));
+    Jit.building_libs := true;
+    Fun.protect ~finally:(fun () -> Jit.building_libs := false) (fun () -> compile_module sm);;
 
   DetPred_1(verbose,flag) SIDE_EFFECT(jit)
     Jit.verbose := (match pl_deref flag with `Atom "true" -> true | _ -> false);;

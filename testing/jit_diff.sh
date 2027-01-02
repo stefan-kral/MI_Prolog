@@ -25,6 +25,8 @@ for f in $FILES; do
   aborted=""
   for mode in false $J; do
     side=$( [ $mode = false ] && echo false || echo true )
+    # the interpreted run: the libraries, too (the other has what `make jit-libs' made)
+    MI_JIT_LIBS=$( [ $mode = false ] && echo 0 || echo "${MI_JIT_LIBS:-}" ) \
     timeout -k 2 "$TO" $MI -noinfo -nologo \
       --goal "${PRE}['testing/jit_rerun'], jit_rerun('$f', $mode, [${JIT_LIBS:-}]), halt" </dev/null \
       > "$TMP/raw.$side" 2>&1

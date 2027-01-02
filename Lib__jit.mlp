@@ -4287,6 +4287,24 @@ let cache_dir = memo (fun () ->
   let d = Filename.concat base id in
   mk d; d)
 
+(* ---- the libraries, compiled in advance ----
+   `make jit-libs' (mi_jit:compile_library) puts the plugins of the libraries and
+   their deps_ files into jit_libs/ next to the executable.  When a library is
+   loaded (load_library), its plugin is, too, if there is one for this build, these
+   flags and these clauses, and if all that it takes for granted is so; nothing is
+   ever compiled then.  MI_JIT_LIBS=0: as if there were none; =DIR: there instead. *)
+let libs_dir = memo (fun () -> match Sys.getenv_opt "MI_JIT_LIBS" with
+                               | None | Some ("" | "0" | "1") -> Filename.concat (exe_dir ()) "jit_libs"
+                               | Some d when Filename.is_relative d -> Filename.concat (Sys.getcwd ()) d
+                               | Some d -> d)
+let libs_present = memo (fun () -> Sys.getenv_opt "MI_JIT_LIBS" <> Some "0" && Sys.file_exists (libs_dir ()))
+let building_libs = ref false
+let out_dir () = if !building_libs then libs_dir () else cache_dir ()
+(* a file there, or else in the cache *)
+let find_file name =
+  let f = Filename.concat (libs_dir ()) name in
+  if !building_libs || libs_present () && Sys.file_exists f then f else Filename.concat (cache_dir ()) name
+
 let verbose = verbose_ref
 
 (* check_positional (): every positional name of a Semidet/Det entry in any
@@ -4732,9 +4750,9 @@ let batch_key ~flags (preds : pred list) : string =
     | I_IfThenElse(x,y,z)     -> chr 'i'; icode x; icode y; icode z
     | I_SoftIfThenElse(x,y,z) -> chr 's'; icode x; icode y; icode z
     | I_Call(sm,c)    -> chr 'g'; str sm.name; term (c :> plTerm) in
-  str (build_id ()); str flags;
+  str mi_compilation_date; str flags;
   Stdlib.List.iter (fun (name, v) ->
-      if name <> "jit_jobs" then begin
+      if name <> "jit_jobs" && name <> "jit_libraries" then begin
         str name; int (match v with JF_bool r -> Bool.to_int !r | JF_int r -> !r) end) plFlags_jit;
   Stdlib.Hashtbl.fold (fun name ok acc -> if ok then acc else name :: acc) positional_ok []
   |> Stdlib.List.sort compare |> Stdlib.List.iter str;
@@ -4747,22 +4765,25 @@ let batch_key ~flags (preds : pred list) : string =
   Digest.to_hex (Digest.string (Stdlib.Buffer.contents b))
 
 (* (a file that is not complete, or not as written, counts as none) *)
-let variants_file key = Filename.concat (cache_dir ()) ("deps_" ^ key)
-let read_variants key : variant list =
-  match In_channel.with_open_bin (variants_file key) In_channel.input_all with
+let variants_in dir key : variant list =
+  match In_channel.with_open_bin (Filename.concat dir ("deps_" ^ key)) In_channel.input_all with
   | exception Sys_error _ -> []
   | s -> let n = Stdlib.String.length s in
          if n > 16 && Digest.substring s 16 (n - 16) = Stdlib.String.sub s 0 16
          then Marshal.from_string s 16 else []
+let read_variants ~libs_only key : variant list =
+  (if !building_libs || libs_present () then variants_in (libs_dir ()) key else [])
+  @ (if !building_libs || libs_only then [] else variants_in (cache_dir ()) key)
 let write_variants key (l : variant list) =
   let s = Marshal.to_string l [] in
-  let file = variants_file key in
+  let file = Filename.concat (out_dir ()) ("deps_" ^ key) in
   let tmp = Printf.sprintf "%s.%d" file (Unix.getpid ()) in
   try Out_channel.with_open_bin tmp (fun oc -> output_string oc (Digest.string s); output_string oc s);
       Sys.rename tmp file
   with Sys_error _ -> ()                                                 (* next time, then *)
 
-let plugin_file key ext = Filename.concat (cache_dir ()) ("jit_" ^ Stdlib.String.sub key 0 16 ^ ext)
+let plugin_name key ext = "jit_" ^ Stdlib.String.sub key 0 16 ^ ext
+let plugin_file key ext = find_file (plugin_name key ext)
 
 let still_valid (v:variant) =
   (v.v_plugin = "" || Stdlib.Hashtbl.mem installers v.v_plugin || Sys.file_exists (plugin_file v.v_plugin ".cmxs"))
@@ -4775,8 +4796,9 @@ let still_valid (v:variant) =
          | None    -> false) v.v_asked
 
 (* flags: for ocamlopt.  The predicates that cannot be compiled go to rejected.
-   MI_JIT_CHECK=1: generate the code also if the batch is known, and compare. *)
-let compile_preds ~flags rejected (preds : pred list) : unit =
+   MI_JIT_CHECK=1: generate the code also if the batch is known, and compare.
+   libs_only: load what jit_libs/ has for it, or do nothing. *)
+let compile_preds ?(libs_only = false) ~flags rejected (preds : pred list) : unit =
   let t0 = Unix.gettimeofday () in
   let lap = let last = ref t0 in fun what ->
     let now = Unix.gettimeofday () in
@@ -4888,8 +4910,8 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
                  source_begun := true;
                  output oc; close_out oc
      | None   -> ());
-    if not (Stdlib.Hashtbl.mem installers key) then begin
-      let dir = cache_dir () in
+    if !building_libs || not (Stdlib.Hashtbl.mem installers key) then begin
+      let dir = out_dir () in
       let file ext = Filename.concat dir (unit_name ^ ext) in
       let ml = file ".ml"
       and cmxs = file ".cmxs"
@@ -4977,16 +4999,16 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
     Stdlib.Hashtbl.remove rejections key;
     Stdlib.Hashtbl.replace explanations key (once (fun () -> (notes ()) key)) in
 
-  (match unavailable () with
+  (match if libs_only then None else unavailable () with
    | Some why when preds <> [] -> failwith ("jit: unavailable: " ^ why)
    | _ -> ());
   if preds <> [] then begin
     let bkey = try Some (batch_key ~flags preds) with Not_plain -> None in
-    let variants = match bkey with Some k -> read_variants k | None -> [] in
+    let variants = match bkey with Some k -> read_variants ~libs_only k | None -> [] in
     lap "batch key";
     let known = if !source_file <> None then None else Stdlib.List.find_opt still_valid variants in
     lap "validate";
-    let check = Sys.getenv_opt "MI_JIT_CHECK" <> None in
+    let check = not libs_only && Sys.getenv_opt "MI_JIT_CHECK" <> None in
     match known with
     | Some v when not check ->
        if v.v_plugin <> "" then load v.v_plugin;
@@ -4997,12 +5019,14 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
        (* the decisions, when somebody asks for them: generated again then *)
        let want = Stdlib.List.map (fun p -> (p.p_sm, (p.p_f, p.p_a))) preds in
        let notes = once (fun () ->
+           if unavailable () = None then check_positional ();
            match generate ~reject_:(fun _ _ -> ()) (Stdlib.List.map (fun (sm, fa) -> eligible sm fa) want) with
            | (_, g, _)                         -> notes_by_pred g.notes
            | exception (Reject _ | Stdlib.Failure _) -> fun _ -> []) in
        Stdlib.List.iter (fun p -> let key = key_of p in
                                   if not (Stdlib.Hashtbl.mem gone key) then explain notes key) preds;
        lap "install"
+    | None when libs_only -> if !verbose then Printf.printf "%% jit: nothing in jit_libs/ for these %d predicates\n%!" (Stdlib.List.length preds)
     | _ ->
        let out = ref [] in
        let (left, g, code) = generate ~reject_:(fun key why -> out := (key, why) :: !out; reject_ key why) preds in
@@ -5034,9 +5058,11 @@ let compile_preds ~flags rejected (preds : pred list) : unit =
   end
 
 (* the predicates that could not be compiled, and why *)
-let compile_batch (want : (pl_module * (string * int)) list) : (string * string) list =
+let compile_batch ?(libs_only = false) (want : (pl_module * (string * int)) list) : (string * string) list =
   let rejected = ref [] in
-  check_positional ();
+  if not libs_only then check_positional ();
+  (* in an order that does not depend on what else there is: see batch_key *)
+  let want = Stdlib.List.sort_uniq (fun (m,x) (n,y) -> compare (m.name,x) (n.name,y)) want in
   let preds = Stdlib.List.filter_map (fun (sm,(f,a)) ->
                   try Some (eligible sm (f,a))
                   with Reject why -> rejected := (Printf.sprintf "%s:%s/%d" sm.name f a, why) :: !rejected;
@@ -5045,9 +5071,27 @@ let compile_batch (want : (pl_module * (string * int)) list) : (string * string)
   let flags = jit_ocamlopt_flags () in
   source_begun := false;
   Fun.protect ~finally:(fun () -> source_file := None) (fun () ->
-      if others <> [] || wide = [] then compile_preds ~flags rejected others;
-      if wide <> [] then compile_preds ~flags:(flags ^ " -linscan") rejected wide);
+      if others <> [] || wide = [] then compile_preds ~libs_only ~flags rejected others;
+      if wide <> [] then compile_preds ~libs_only ~flags:(flags ^ " -linscan") rejected wide);
   Stdlib.List.rev !rejected
+
+(* every consulted, non-dynamic predicate of a module *)
+let module_preds (sm:pl_module) : (pl_module * (string * int)) list =
+  PredIndHashtbl.fold (fun fa (_,_,_,info) acc ->
+      match info with
+      | General(props,{ pi_interpreted = Some _; _ }) when props.pp_imported_from = None -> (sm, fa) :: acc
+      | _ -> acc) sm.preds.r_w []
+
+(* a library has been loaded: its compiled code, if it is there *)
+let load_library (sm:pl_module) =
+  if libs_present () && !plFlag__jit_libraries && not !building_libs
+     && Domain.is_main_domain () && marks_allowed () then
+    match module_preds sm with
+    | []   -> ()
+    | want -> match compile_batch ~libs_only:true want with
+              | _ -> ()
+              | exception Stdlib.Failure msg -> if !verbose then Printf.printf "%% %s\n%!" msg
+let () = jit_library_hook := load_library
 
 (* ------------------------------- auto mode -------------------------------
    mi_jit:auto(N): every consulted predicate of a user module gets a counting
