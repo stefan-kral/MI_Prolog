@@ -31,11 +31,11 @@ explicit chain of choice points and a binding trail.
 [Running](#running) ·
 [Libraries](#libraries) ·
 [Native code (JIT)](#native-code-jit) ·
-[Prolog Flags](#flags) ·
-[Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus) ·
+[Prolog Flags](#prolog-flags) ·
+[Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus-prolog) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
-[Limitations](#limitations) ·
+[Limitations](#limitations-caveats) ·
 [License](#license)
 
 ## Features
@@ -159,7 +159,7 @@ and `MI_Pl.cmx` from the build. The result is kept in
 same program again. [`jit_examples/`](jit_examples/) shows programs
 next to their generated code.
 
-## Flags
+## Prolog Flags
 
 `system:print_current_flags/0` shows all of them.
 Here are some:
