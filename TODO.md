@@ -24,9 +24,10 @@ What is done is in the git history and, for each topic, in the regression test
 
 ## Speed
 
-Against SWI-Prolog, measured on 2027-01-01:
+Against SWI-Prolog, measured on 2027-01-01 and 02:
 
-- **With the JIT** (M): `catch/3` 1.3 times, `assertz/1` 1.1 times as long.
+- **`assertz/1`** (M): 1.5 to 1.7 times as long, if the clauses stay. What is left is
+  mostly garbage collection. With `retract/1` soon after, MI is several times faster.
 - **Interpreted** (L): `boyer` 2.5 times; `flatten`, `chat_parser2` 1.6 to 1.7; `reducer` 1.5;
   `simple_analyzer` 1.4.
 
