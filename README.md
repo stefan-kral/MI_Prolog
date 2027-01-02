@@ -171,12 +171,12 @@ Here are some:
 
 | Flag | Default | |
 |---|---|---|
-| `occurs_check` | `error` | `true`: `X = f(X)` fails; `false`: experimental, see [Limitations](#limitations) |
-| `double_quotes` | `chars` | also `codes`, `atom` |
+| `occurs_check`     | `error` | `true`: `X = f(X)` fails; `false`: experimental, see [Limitations](#limitations) |
+| `double_quotes`    | `chars` | also `codes`, `atom` |
 | `prefer_rationals` | `false` | `true`: `X is 1/3` gives `1r3` |
-| `memory_limit` | 4 GB | bytes, or `unbounded` |
-| `cpu_count` | found at startup | how many engines the parallel predicates use |
-| `jit_options` | | options of the JIT; `libraries(false)`: leave `jit_libs/` aside |
+| `memory_limit`     | 4 GB | bytes, or `unbounded` |
+| `cpu_count`        | found at startup | how many engines the parallel predicates use |
+| `jit_options`      | | options of the JIT; `libraries(false)`: leave `jit_libs/` aside |
 
 `MI_JIT_LIBS=0` in the environment leaves `jit_libs/` aside from the start.
 
@@ -185,16 +185,16 @@ Here are some:
 | | MI-Prolog |
 |---|---|
 | Text in double quotes | A list of characters, as in Scryer and Trealla. There is no string type. |
-| `X = f(X)` | Raises an error. SWI and SICStus build a cyclic term. |
+| `X = f(X)`            | raises an error. SWI and SICStus build a cyclic term. |
 | Libraries | Nothing is autoloaded. |
-| `X is 4/2`  | `2.0` (ISO); for integers use `//`. |
-| `X is 2**3` | `8.0` (ISO); for integers use `^`.  |
-| `copy_term/3` | The third argument is a goal, as in SICStus. SWI gives a list. |
-| `goal_expansion` | `goal_expansion/5`, as in SICStus; not applied to directives. |
-| `library(lists)` | As in SICStus: `sumlist/2`, not `sum_list/2`. |
-| `yall` (`[X]>>Goal`) | `library(lambda)` instead: `\X^Goal`. |
-| Clause references | None. No `assertz/2` or `erase/1`, on purpose. |
-| Threads | Engines. They share no terms, and run without side effects. |
+| `X is 4/2`            | `2.0` (as with ISO); for integers use `//`. |
+| `X is 2**3`           | `8.0` (as with ISO); for integers use `^`.  |
+| `copy_term/3`         | argument #3 is a goal, as in SICStus Prolog. |
+| `goal_expansion`      | `goal_expansion/5`, as in SICStus Prolog; not applied to directives. |
+| `library(lists)`      | as in SICStus (`sumlist/2`, not `sum_list/2`). |
+| `yall` (`[X]>>Goal`)  | `library(lambda)` instead: `\X^Goal`. |
+| Clause references     | there are none (no `assertz/2` or `erase/1`). |
+| Threads               | engines share no terms, and run without side effects. |
 
 [`testing/lgt/README.md`](testing/lgt/README.md) (in German) lists
 finer points where MI deliberately differs from Logtalk's conformance
