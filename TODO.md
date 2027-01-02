@@ -5,8 +5,6 @@ What is done is in the git history and, for each topic, in the regression test
 
 ## Errors and gaps
 
-- **Goal expansion in directives** (S). `goal_expansion/5` is applied to clause bodies,
-  but not to `:- Goal`. SWI and SICStus expand directives, too.
 - **Parallel test and `make test-jit`** (S). `regr_clpz_parallel` always shows a difference:
   a progress line that depends on the time.
 - **Cyclic terms with `occurs_check=false`** (L). `=` and `==` on two different cyclic

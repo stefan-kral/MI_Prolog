@@ -48,7 +48,7 @@ jit_rerun_decl(initialization(_)).
 jit_rerun_decl(meta_predicate(_)).
 
 jit_rerun_directive(G) :-
-    (   catch(G, E, (write('EXCEPTION: '), writeq(E), nl, fail))
+    (   catch((expand_goal(G, G1), G1), E, (write('EXCEPTION: '), writeq(E), nl, fail))
     ->  write(ok), nl
     ;   write('FAILED: '), writeq(G), nl
     ).

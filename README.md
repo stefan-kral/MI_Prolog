@@ -188,7 +188,7 @@ Here is a selection:
 | `X is 4/2`            | `2.0` (as with ISO); for integers use `//`. |
 | `X is 2**3`           | `8.0` (as with ISO); for integers use `^`.  |
 | `copy_term/3`         | argument #3 is a goal, as in SICStus Prolog. |
-| `goal_expansion`      | `goal_expansion/5`, as in SICStus Prolog; not applied to directives. |
+| `goal_expansion`      | `goal_expansion/5`, as in SICStus Prolog; not applied to queries. |
 | `library(lists)`      | as in SICStus Prolog (`sumlist/2`, not `sum_list/2`). |
 | `yall` (`[X]>>Goal`)  | `library(lambda)` instead: `\X^Goal`. |
 | Clause references     | there are none (no `assertz/2` or `erase/1`). |

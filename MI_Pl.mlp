@@ -11372,11 +11372,13 @@ let try_goal_expansion_hook ~(hook_module:pl_module) ~(sm:pl_module) (c:is_calla
            else Printf.sprintf " between lines %d and %d of %s" l0 l1 file);
      None;;
 
-let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
+(* raises Not_callable *)
+let expand_goal_or_raise ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
   let rec loop ~sm x =
     match pl_deref x with
     | #is_var as x -> `Compound1("call",x)
 
+    | `Compound2(":",m,_) as c when (match pl_deref m with `Atom _ -> false | _ -> true) -> c
     | `Compound2(":",m,x) ->
        let sm = Modules.find_or_create (pl_get_atom ~me m) in
        `Compound2(":",m,loop ~sm x)
@@ -11430,8 +11432,16 @@ let aux__expand_goal ~(sm:pl_module) ~(me:plTerm) (goal:plTerm) : plTerm =
                 | Some expand -> expand ~me ~sm (c :> plTerm)
                 | None        -> (c :> plTerm))
             | None -> (c :> plTerm))) in
-  try  loop ~sm goal
+  loop ~sm goal;;
+
+let aux__expand_goal ~sm ~me goal =
+  try  expand_goal_or_raise ~sm ~me goal
   with Not_callable x -> plThrow__error__type_error__callable ~me x;;
+
+(* ... of a directive: what is no goal stays as it is, and raises its error
+   when it is called, as in the toplevel *)
+let expand_directive ~sm ~me goal =
+  try expand_goal_or_raise ~sm ~me goal with Not_callable _ -> goal;;
 
 (***)
 
@@ -16476,7 +16486,7 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
        | `Atom "end_of_file" -> ()
        | `Compound1(":-",goal) ->
           let s = pl_writeq_to_string goal in
-          (try (match pl_run_directive goal ctx alt with
+          (try (match pl_run_directive (expand_directive ~me ~sm:ctx.source_module goal) ctx alt with
                 | `Success1 | `SuccessN -> ()
                 | `Failure  -> printf "! goal FAILED: %s\n" s
                 | `EXN exn  -> raise_if_stop (PlEXN exn);
@@ -17203,6 +17213,17 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
                       @ !expanded;
           next_term () in
 
+  (* A directive, an initialization goal or the condition of an `if': with goal
+     expansion, as a clause body has it *)
+  let run_directive ~at:(l0,l1) goal =
+    match
+      expansion_location := Some (!current_file, l0, l1);
+      Fun.protect ~finally:(fun () -> expansion_location := None) (fun () ->
+          expand_directive ~me ~sm:(!ctx).source_module goal)
+    with
+    | goal                                     -> pl_run_directive goal !ctx alt
+    | exception (PlEXN exn as e) when not (is_stop e) -> `EXN exn in      (* of the hook *)
+
   (* the clauses that wait for uses of fresh arguments (see uses_not_yet) *)
   let waiting : (pl_interp_clause * (int ref * int) list) list ref = ref [] in
   let compile_clause clause compile =
@@ -17433,7 +17454,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
         let nu = (match !c_taken with
                   | (`NotTaken | `TakenB4) :: _ -> `TakenB4
                   | [] | `Taken :: _ ->
-                     (match pl_run_directive cond !ctx alt with
+                     (match run_directive ~at:(start_line_number, end_line_number) cond with
                       | `Success1
                         | `SuccessN -> `Taken
                       | `Failure    -> `NotTaken
@@ -17446,7 +17467,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
         let nu = (match List.hd !c_taken with
                   | (`Taken | `TakenB4) -> `TakenB4
                   | `NotTaken ->
-                     (match pl_run_directive cond !ctx alt with
+                     (match run_directive ~at:(start_line_number, end_line_number) cond with
                       | `Success1 | `SuccessN -> `Taken
                       | `Failure -> `NotTaken
                       | `EXN exn -> raise_if_stop (PlEXN exn); printf "! elif cond raised EXN: %s\n" (pl_writeq_to_string exn); `NotTaken)) in
@@ -17517,7 +17538,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
      | `Compound1(":-",`Compound1("initialization",goal)) ->
         add_to_pending ~init:true (fun () ->
             let s = pl_writeq_to_string goal in
-            (try (match pl_run_directive goal !ctx alt with
+            (try (match run_directive ~at:(start_line_number, end_line_number) goal with
                   | `Success1 | `SuccessN -> ()
                   | `Failure  -> printf "! initialization  goal FAILED: %s\n" s
                   | `EXN exn  -> raise_if_stop (PlEXN exn);
@@ -17660,7 +17681,7 @@ NondetPred_1(load_source,file_name) SIDE_EFFECT(loading) (* should be DET *)
      | `Compound1(":-",goal) ->
         link_clauses ();
         let s = pl_writeq_to_string goal in
-        (try (match pl_run_directive goal !ctx alt with
+        (try (match run_directive ~at:(start_line_number, end_line_number) goal with
               | `Success1 | `SuccessN -> ()
               | `Failure  -> printf "! goal FAILED: %s\n" s
               | `EXN exn  -> raise_if_stop (PlEXN exn);
