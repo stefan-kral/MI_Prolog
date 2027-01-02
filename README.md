@@ -87,8 +87,7 @@ until `make jit-libs` has run again.
 ./MI_Pl --goal "G, halt"      # call a goal
 ./MI_Pl --help                # all options
 ./tools/rlwrap/start_mi       # toplevel with rlwrap for
-			      # line editing, history
-			      # and TAB completion
+			      # editing, history and TAB completion
 ```
 
 In the toplevel, `[file].` loads `file.pl`.
