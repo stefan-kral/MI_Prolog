@@ -123,7 +123,7 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `mutable`    | Efficient backtrackable destructive assignment |
 | `blackboard` | Global variables (`bb_put/2`, `bb_get/2`) |
 | `gensym`     | Create new atoms |
-| `types`      | `must_be/4` |
+| `types`      | type tests (`must_be/4`), type errors (`illarg/3`, `illarg/4`) |
 | `si`         | assure that terms are sufficient instantiated |
 | **Control**        | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
