@@ -35,7 +35,7 @@ explicit chain of choice points and a binding trail.
 [Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus-prolog) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
-[Limitations](#limitations/caveats) ·
+[Limitations](#limitations) ·
 [License](#license)
 
 ## Features
@@ -228,7 +228,7 @@ and file input and output.
 | `demos/`, `some_prolog_code/`    | example programs |
 | `subsumption_trees/`             | a separate experiment |
 
-## Limitations / Caveats
+## Limitations
 
 - With `occurs_check=false`, **cyclic terms** _can_ be built, but
   comparison and unification of cyclic terms loops (does not terminate).
