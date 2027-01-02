@@ -130,7 +130,8 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | **System**     | |
 | `termio`       | reading and writing terms from and to atoms, chars and codes |
 | `file_systems` | common operations with files and directories |
-| `system`       | `print_current_prolog_flags/0`, `environ/2`, `now/1`, … |
+| `system`       | `environ/2`, `now/1`, `sleep/1`, … |
+| `prolog`       | `print_current_prolog_flags/0`, `'$skip_list'/3`, `'$skip_max_list'/4`, … |
 | `compat`       | from other systems: `forall/2`, `plus/3`, `atomic_list_concat/3`, `atom_number/2`, `unget_char/1` |
 | `gc`           | garbage collection: control and statistics |
 | `mi_jit`       | the JIT compiler, see below |
@@ -161,7 +162,7 @@ next to their generated code.
 
 ## Prolog Flags
 
-`system:print_current_flags/0` shows all of them.
+`prolog:print_current_flags/0` shows all of them.
 Here are some:
 
 | Flag | Default | |
