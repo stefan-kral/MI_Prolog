@@ -117,7 +117,7 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `between`, `ints`, `floats`, `random` | `between/3`, `numlist/3`; gcd, factorial, bits, …; float constants |
 | `random`     | random numbers, lists and permutations |
 | `mutable`    | efficient backtrackable destructive assignment |
-| `blackboard` | global variables (`bb_put/2`, `bb_get/2`) |
+| `blackboard` | per-module global variables (`bb_put/2`, `bb_get/2`) |
 | `gensym`     | create new atoms |
 | `types`      | type tests (`must_be/4`), type errors (`illarg/3`, `illarg/4`) |
 | `si`         | assure that terms are sufficient instantiated |
