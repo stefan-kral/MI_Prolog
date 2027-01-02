@@ -17,7 +17,7 @@ explicit chain of choice points and a binding trail.
    X in 4..5.
 
 ?- use_module(library(clpq)).
-?- {2*X + Y =< 16, X + 2*Y =< 11, X + 3*Y =< 15, Z = 30*X + 50*Y}, maximize(Z).
+?- {2*X+Y =< 16, X+2*Y =< 11, X+3*Y =< 15, Z = 30*X+50*Y}, maximize(Z).
    X = 7, Y = 2, Z = 310.
 
 ?- X is 1r3 + 1.
