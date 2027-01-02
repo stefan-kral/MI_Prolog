@@ -16117,6 +16117,21 @@ NondetPred_2(statistics,key,value)
 
 
 
+(*  '$skip_list'/3, '$skip_max_list'/4  _________________________________________
+   '$skip_list'(-Len, +List, -Rest): List has Len elements before Rest, which is
+   no list with an element ([], a variable, or any other term).
+   '$skip_max_list'(-Len, +Max, +List, -Rest): the same, at most Max elements. *)
+let skip_result ~me len ((n,t) : int * plTerm) rest ctx alt =
+  let rest = pl_get_var ~me rest in
+  let len  = pl_get_var ~me len in
+  pl_unify_int63NU n (len :> plTerm) ctx alt && pl_unify (rest :> plTerm) t ctx alt;;
+
+PlainSemidetPred_3(Skip_list,"$skip_list",len,list,rest)
+  skip_result ~me len (pl_skip_list_n list :> int * plTerm) rest ctx alt;;
+
+PlainSemidetPred_4(Skip_max_list,"$skip_max_list",len,maximum,list,rest)
+  skip_result ~me len (pl_limited_skip_list_n ~lim:(pl_get_UInt63 ~me maximum) list) rest ctx alt;;
+
 (* register all builtin predicates in `all_builtins` *)
 
 let pl_pp_determinism_det     = PP_Determinism("det");;
@@ -16600,18 +16615,6 @@ module Lib__prolog : sig   (* MODULE PROLOG STARTS *)
       | #no_compound      -> acc
       | #is_compound as c -> Array.fold_right ~f:loop (args_of_callable c) ~init:acc in
     List.sort_uniq ~cmp:plTermCompare (loop term acc);;
-
-  PlainNondetPred_3(Skip_list,"$skip_list",len,list,rem)
-    let n,t = list |> pl_skip_list_n
-    and rem = rem  |> pl_get_var ~me
-    and len = len  |> pl_get_var ~me in
-    alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
-
-  PlainNondetPred_4(Skip_max_list,"$skip_max_list",len,maximum,list,rem)
-    let n,t = list |> pl_limited_skip_list_n ~lim:(pl_get_UInt63 ~me maximum)
-    and rem = rem  |> pl_get_var ~me
-    and len = len  |> pl_get_var ~me in
-    alt |> pl_bind_var_to_varfree len (plInt n) (fun alt -> alt |> plUnify rem t cc);;
 
   let pl_type_of (x:plTerm) =
     #define X(x)  #CONCAT(is_,x) -> `Atom (STRINGIFY(x))

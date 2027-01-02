@@ -24,8 +24,6 @@ NONDET(directory_members,2)
 NONDET(load_source,1)
 SEMIDET(var_id,2)
 NONDET(atom_property,2)
-NONDET(Skip_list,3)
-NONDET(Skip_max_list,4)
 (* not registered:
    NONDET(cause_c_stack_overflow,0)  NONDET(get_ops_info,1)
    DET(portray_clause,1)  DET(portray_clause,2)  -- built-ins

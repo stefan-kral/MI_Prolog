@@ -234,6 +234,8 @@
 #define PlainSemidetPred_1(ml,pl,a1)         PlainSemidetPred_N(ml,pl,1,a1)
 #define PlainSemidetPred_2(ml,pl,a1,a2)      PlainSemidetPred_N(ml,pl,2,a1 a2)
 #define PlainSemidetPred_3(ml,pl,a1,a2,a3)   PlainSemidetPred_N(ml,pl,3,a1 a2 a3)
+#undef  PlainSemidetPred_4
+#define PlainSemidetPred_4(ml,pl,a1,a2,a3,a4) PlainSemidetPred_N(ml,pl,4,a1 a2 a3 a4)
 
 #undef  PlainNondetPred_0
 #undef  PlainNondetPred_1
