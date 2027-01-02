@@ -45,7 +45,7 @@ explicit chain of choice points and a binding trail.
 - **Attributed variables:** SICStus Prolog-style (`library(atts)`).
 - **Unicode** in names and text (UTF-8).
 - **Multi-core:** independent engines allow for parallel search.
-- Support for **deep recursion** with deeply-nested terms; A memory limit (4 GB, flag `memory_limit`) turns a runaway program into an ordinary `resource_error(memory)`.
+- Support for **deep recursion** with deeply-nested terms; A memory limit (4 GB, flag `memory_limit`) raises `resource_error(memory)` with some runaway programs.
 - **Sound unification by default:** `X = f(X)` is reported as an error (flag `occurs_check`).
 - **Ctrl-C** and `time_out/3` interrupt long built-in steps, too.
 
