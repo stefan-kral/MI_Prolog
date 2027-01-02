@@ -116,12 +116,11 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `pairs`   | `Key-Value` pairs        |
 | `ordsets` | ordered sets             |
 | `samsort` | sorting with a predicate |
-
 | `terms`, `atoms` | `term_size/2`, `numbervars/3`, `sub_term/2`, …; prefixes, suffixes, splitting |
 | `between`, `ints`, `floats`, `random` | `between/3`, `numlist/3`; gcd, factorial, bits, …; float constants; random numbers, lists and permutations |
 | `mutable`, `blackboard`, `gensym` | Mutable terms, global variables (`bb_put/2`, `bb_get/2`), new atoms |
 | `types` | `must_be/4` |
-| `si` | type tests assure that terms are sufficient instantiated |
+| `si`    | type tests assure that terms are sufficient instantiated |
 | **Control** | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
 | `lambda` | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
