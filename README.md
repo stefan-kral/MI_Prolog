@@ -70,8 +70,9 @@ make jit-libs   # optional: compile Prolog libraries in advance
                 #           (this takes about a minute)
 ```
 
-`make all` does a `make clean` first. There is no install step: the
-executable finds `library/` (and `jit_libs/`) **in its own
+`make all` does a `make clean` first.
+
+There is no install step: `MI_Pl.opt` finds `library/` (and `jit_libs/`) **in its own
 directory**, so keep them together.
 
 After `make jit-libs`, `use_module(library(clpz))` loads the library
@@ -112,7 +113,7 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `atts`          | attributed variables, as in SICStus Prolog |
 | **Data**     | |
 | `lists`      | 100+ predicates; names and behavior as in SICStus Prolog |
-| `assoc`      | AVL trees                |
+| `assoc`      | balanced (AVL) trees     |
 | `pairs`      | `Key-Value` pairs        |
 | `ordsets`    | ordered sets             |
 | `samsort`    | sorting with a predicate |
@@ -186,7 +187,8 @@ Here are some:
 | Text in double quotes | A list of characters, as in Scryer and Trealla. There is no string type. |
 | `X = f(X)` | Raises an error. SWI and SICStus build a cyclic term. |
 | Libraries | Nothing is autoloaded. |
-| `X is 4/2`, `X is 2**3` | `2.0` and `8.0`, as in ISO from 1995. For integers: `//`, `^`. |
+| `X is 4/2`  | `2.0` (ISO); for integers use `//`. |
+| `X is 2**3` | `8.0` (ISO); for integers use `^`.  |
 | `copy_term/3` | The third argument is a goal, as in SICStus. SWI gives a list. |
 | `goal_expansion` | `goal_expansion/5`, as in SICStus; not applied to directives. |
 | `library(lists)` | As in SICStus: `sumlist/2`, not `sum_list/2`. |
