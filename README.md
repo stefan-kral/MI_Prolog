@@ -235,9 +235,11 @@ and file input and output.
 | `demos/`, `some_prolog_code/` | Example programs |
 | `subsumption_trees/` | A separate experiment |
 
-## Limitations
+## Limitations / Caveats
 
-- **Cyclic terms:** with `occurs_check=false` they can be built, but
+Cyclic terms: with occurs_check=false they can be built, but comparing or unifying two of them does not terminate.
+
+- With `occurs_check=false` **cyclic terms** _can_ be built, but
   comparing or unifying two of them does not terminate.
 - **Not there:** a tracer with ports (`trace/0`, `spy/1`), tabling,
   strings, threads with shared data, sockets, and calls of other
