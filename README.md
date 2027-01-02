@@ -31,7 +31,7 @@ explicit chain of choice points and a binding trail.
 [Running](#running) ·
 [Libraries](#libraries) ·
 [Native code (JIT)](#native-code-jit) ·
-[Flags](#flags) ·
+[Prolog Flags](#flags) ·
 [Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
