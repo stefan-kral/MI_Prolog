@@ -134,7 +134,7 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | **System**     | |
 | `termio`       | reading and writing terms from and to atoms, chars and codes |
 | `file_systems` | common operations with files and directories |
-| `system`       | `print_prolog_flags/0`, `environ/2`, `now/1`, `sleep/1` |
+| `system`       | `print_current_prolog_flags/0`, `environ/2`, `now/1`, … |
 | `compat`       | from other systems: `forall/2`, `plus/3`, `atomic_list_concat/3`, `atom_number/2`, `unget_char/1` |
 | `gc`           | garbage collection: control and statistics |
 | `mi_jit`       | the JIT compiler, see below |
