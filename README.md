@@ -91,8 +91,9 @@ until `make jit-libs` has run again.
 			      # and TAB completion
 ```
 
-In the toplevel, `[file].` loads `file.pl`. The file `~/.miplrc` is
-loaded at startup, unless `-f` is given.
+In the toplevel, `[file].` loads `file.pl`.
+
+The file `~/.miplrc` is loaded at startup, unless `-f` is given.
 
 ## Libraries
 
