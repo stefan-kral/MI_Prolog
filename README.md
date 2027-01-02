@@ -104,12 +104,12 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | Library | Contents |
 |---|---|
 | **Constraints** | |
-| `clpz` | Integers, by Markus Triska: arithmetic, `all_distinct/1`, `cumulative/2`, `automaton/3`, `labeling/2`, … |
+| `clpz`          | Integers, by Markus Triska: arithmetic, `all_distinct/1`, `cumulative/2`, `automaton/3`, `labeling/2`, … |
 | `clpz_parallel` | Search for `clpz` on several cores |
-| `clpb`         | Booleans, by Markus Triska: `sat/1`, `taut/2`, `labeling/1`, `sat_count/2`, `weighted_maximum/3` |
-| `clpq`, `clpr` | Linear constraints over rational numbers and floats: `{}/1`, `maximize/1`, `minimize/1`, `sup/2`, `inf/2`, `bb_inf/3`, `entailed/1` |
-| `simplex`      | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
-| `atts`         | Attributed variables, as in SICStus Prolog |
+| `clpb`          | Booleans, by Markus Triska: `sat/1`, `taut/2`, `labeling/1`, `sat_count/2`, `weighted_maximum/3` |
+| `clpq`, `clpr`  | Linear constraints over rational numbers and floats: `{}/1`, `maximize/1`, `minimize/1`, `sup/2`, `inf/2`, `bb_inf/3`, `entailed/1` |
+| `simplex`       | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
+| `atts`          | Attributed variables, as in SICStus Prolog |
 | **Data** | |
 | `lists`   | 100+ predicates; names and behavior as in SICStus Prolog |
 | `assoc`   | AVL trees                |
@@ -120,8 +120,8 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `atoms`   | prefixes, suffixes, splitting |
 | `between`, `ints`, `floats`, `random` | `between/3`, `numlist/3`; gcd, factorial, bits, …; float constants; random numbers, lists and permutations |
 | `mutable`, `blackboard`, `gensym` | Mutable terms, global variables (`bb_put/2`, `bb_get/2`), new atoms |
-| `types` | `must_be/4` |
-| `si`    | type tests assuring that terms are sufficient instantiated |
+| `types`   | `must_be/4` |
+| `si`      | assure that terms are sufficient instantiated |
 | **Control** | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
 | `lambda`           | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
