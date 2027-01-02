@@ -111,26 +111,31 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `simplex` | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
 | `atts` | Attributed variables, as in SICStus Prolog |
 | **Data** | |
-| `lists`   | 100+ predicates, names and behavior as in SICStus Prolog |
+| `lists`   | 100+ predicates; names and behavior as in SICStus Prolog |
 | `assoc`   | AVL trees                |
 | `pairs`   | `Key-Value` pairs        |
 | `ordsets` | ordered sets             |
 | `samsort` | sorting with a predicate |
-| `terms`, `atoms` | `term_size/2`, `numbervars/3`, `sub_term/2`, …; prefixes, suffixes, splitting |
+| `terms`   | `term_size/2`, `numbervars/3`, `sub_term/2`, … |
+| `atoms`   | prefixes, suffixes, splitting |
 | `between`, `ints`, `floats`, `random` | `between/3`, `numlist/3`; gcd, factorial, bits, …; float constants; random numbers, lists and permutations |
 | `mutable`, `blackboard`, `gensym` | Mutable terms, global variables (`bb_put/2`, `bb_get/2`), new atoms |
 | `types` | `must_be/4` |
-| `si`    | type tests assure that terms are sufficient instantiated |
+| `si`    | type tests assuring that terms are sufficient instantiated |
 | **Control** | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
 | `lambda` | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
 | `debug` | Declarative debugging: `*Goal` (ignore), `$Goal` (trace), `$-Goal` (only errors) |
-| `engines` | Independent engines on several cores: `engine_create/3`, `concurrent/3`, `concurrent_maplist/3`, `first_solution/3` |
+| `engines`      | Independent engines on several cores:
+                   `engine_create/3`, `concurrent/3`,
+		   `concurrent_maplist/3`, `first_solution/3` |
 | `timeout`, `time` | `time_out/3`; `time/1`, `call_time/2` |
 | **System** | |
 | `termio` | Reading and writing terms from and to atoms, chars and codes |
-| `file_systems`, `system` | Files and directories; `environ/2`, `now/1`, `sleep/1`, … |
-| `compat` | From other systems: `forall/2`, `plus/3`, `atomic_list_concat/3`, `atom_number/2`, `unget_char/1`; also `print_prolog_flags/0` |
+| `file_systems` | Common operations with files and directories |
+| `system`       | `environ/2`, `now/1`, `sleep/1`, … |
+|                | also `print_prolog_flags/0` |
+| `compat`       | From other systems: `forall/2`, `plus/3`, `atomic_list_concat/3`, `atom_number/2`, `unget_char/1` |
 | `gc` | Garbage collection: control and statistics |
 | `mi_jit` | The JIT compiler, see below |
 
