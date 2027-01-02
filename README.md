@@ -35,7 +35,7 @@ explicit chain of choice points and a binding trail.
 [Coming from SWI-Prolog or SICStus Prolog](#coming-from-swi-prolog-or-sicstus-prolog) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
-[Limitations](#limitations-caveats) ·
+[Limitations](#limitations/caveats) ·
 [License](#license)
 
 ## Features
