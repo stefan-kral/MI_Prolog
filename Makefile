@@ -64,10 +64,6 @@ MI_Pl.opt:	MI_Pl.ml caml_lowlevel_aux_funs.o
 #	in `library/` next to the executable (see mi_path_to_rts in MI_Pl.mlp).
 	ln -sf MI_Pl.opt ./MI_Pl
 
-bytecode: MI_Pl.ml
-	ocamlc.opt -I `ocamlfind query zarith` zarith.cma unix.cma MI_Pl.ml -o MI_Pl.bytecode
-	ln -sf MI_Pl.bytecode MI_Pl
-
 # the libraries in advance with the JIT (part of an installation; about a minute).
 # They are loaded with their compiled code then, by this build of MI_Pl.opt only:
 # after another `make' they are interpreted until this is done again.
