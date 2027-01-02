@@ -97,8 +97,9 @@ The file `~/.miplrc` is loaded at startup, unless `-f` is given.
 
 ## Libraries
 
-Load a library with `use_module(library(Name))`. There is no
-autoloading: even `member/2` needs `library(lists)`.
+Load a library with `use_module(library(Name))`.
+
+There is no autoloading: even `member/2` needs `library(lists)`.
 
 | Library | Contents |
 |---|---|
@@ -108,14 +109,19 @@ autoloading: even `member/2` needs `library(lists)`.
 | `clpb` | Booleans, by Markus Triska: `sat/1`, `taut/2`, `labeling/1`, `sat_count/2`, `weighted_maximum/3` |
 | `clpq`, `clpr` | Linear constraints over rational numbers and floats: `{}/1`, `maximize/1`, `minimize/1`, `sup/2`, `inf/2`, `bb_inf/3`, `entailed/1` |
 | `simplex` | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
-| `atts` | Attributed variables, as in SICStus |
+| `atts` | Attributed variables, as in SICStus Prolog |
 | **Data** | |
-| `lists` | More than 100 predicates, names and behavior as in SICStus |
-| `assoc`, `pairs`, `ordsets`, `samsort` | AVL trees, `K-V` pairs, ordered sets, sorting with a predicate |
+| `lists`   | 100+ predicates, names and behavior as in SICStus Prolog |
+| `assoc`   | AVL trees                |
+| `pairs`   | `Key-Value` pairs        |
+| `ordsets` | ordered sets             |
+| `samsort` | sorting with a predicate |
+
 | `terms`, `atoms` | `term_size/2`, `numbervars/3`, `sub_term/2`, …; prefixes, suffixes, splitting |
 | `between`, `ints`, `floats`, `random` | `between/3`, `numlist/3`; gcd, factorial, bits, …; float constants; random numbers, lists and permutations |
 | `mutable`, `blackboard`, `gensym` | Mutable terms, global variables (`bb_put/2`, `bb_get/2`), new atoms |
-| `types`, `si` | `must_be/4`; type tests that raise an error instead of failing too early (`atom_si/1`, …) |
+| `types` | `must_be/4` |
+| `si` | type tests assure that terms are sufficient instantiated |
 | **Control** | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
 | `lambda` | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
@@ -155,8 +161,8 @@ next to their generated code.
 
 ## Flags
 
-`print_prolog_flags/0` from `library(compat)` shows all of them. These
-are worth knowing:
+`print_prolog_flags/0` from `library(compat)` shows all of them.
+Here are some:
 
 | Flag | Default | |
 |---|---|---|
