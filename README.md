@@ -162,8 +162,8 @@ next to their generated code.
 
 ## Prolog Flags
 
-`prolog:print_current_flags/0` shows all of them.
-Here are some:
+`prolog:print_current_flags/0` shows all Prolog flags and their current value.
+Here is a selection:
 
 | Flag | Default | |
 |---|---|---|
