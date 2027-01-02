@@ -221,18 +221,18 @@ and file input and output.
 
 | Path | Contents |
 |------|----------|
-| `MI_Pl.mlp`                      | The engine: reader, terms, solver, interpreter, built-ins, toplevel (preprocessed with `cppo`) |
-| `Lib__*.mlp`, `Lib__*.preds.mlh` | Libraries written in OCaml, and the lists of their predicates |
-| `Lib__jit.mlp`                   | The JIT compiler |
+| `MI_Pl.mlp`                      | the engine: reader, terms, solver, interpreter, built-ins, toplevel (preprocessed with `cppo`) |
+| `Lib__*.mlp`, `Lib__*.preds.mlh` | libraries written in OCaml, and the lists of their predicates |
+| `Lib__jit.mlp`                   | the JIT compiler |
 | `Lib__xclpz.mlp`, `Lib__xclpb.mlp`, `Lib__xclpqr.mlp` | Native parts of the constraint solvers |
 | `Builtins__format.mlp` | `format/2` and `format/3` |
-| `bagof_setof.pl`, `builtins_extra.pl` | Built-ins written in Prolog, embedded in the executable |
-| `caml_lowlevel_aux_funs.c`       | Helpers in C |
+| `bagof_setof.pl`, `builtins_extra.pl` | built-ins written in Prolog, embedded in the executable |
+| `caml_lowlevel_aux_funs.c`       | auxiliary functions written in C |
 | `library/` | Libraries written in Prolog, loaded at run time |
-| `bench/`, `jit_examples/`        | Benchmarks; programs with the code that the JIT generates |
-| `testing/`, `tools/`             | Tests; differential tests, `rlwrap` toplevel |
-| `demos/`, `some_prolog_code/`    | Example programs |
-| `subsumption_trees/`             | A separate experiment |
+| `bench/`, `jit_examples/`        | benchmarks; programs with the code that the JIT generates |
+| `testing/`, `tools/`             | tests; differential tests, `rlwrap` toplevel |
+| `demos/`, `some_prolog_code/`    | example programs |
+| `subsumption_trees/`             | a separate experiment |
 
 ## Limitations / Caveats
 
