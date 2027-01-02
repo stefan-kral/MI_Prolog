@@ -237,15 +237,11 @@ and file input and output.
 
 ## Limitations / Caveats
 
-Cyclic terms: with occurs_check=false they can be built, but comparing or unifying two of them does not terminate.
-
 - With `occurs_check=false`, **cyclic terms** _can_ be built, but
   comparison and unification of cyclic terms loops (does not terminate).
 - **Not there:** a tracer with ports (`trace/0`, `spy/1`), tabling,
   strings, threads with shared data, sockets, and calls of other
   programs (`shell/1`).
-- **Native code only:** the bytecode targets of the `Makefile` do not
-  build at present.
 
 [`TODO.md`](TODO.md) lists open points.
 
