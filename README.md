@@ -106,10 +106,10 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | **Constraints** | |
 | `clpz` | Integers, by Markus Triska: arithmetic, `all_distinct/1`, `cumulative/2`, `automaton/3`, `labeling/2`, … |
 | `clpz_parallel` | Search for `clpz` on several cores |
-| `clpb` | Booleans, by Markus Triska: `sat/1`, `taut/2`, `labeling/1`, `sat_count/2`, `weighted_maximum/3` |
+| `clpb`         | Booleans, by Markus Triska: `sat/1`, `taut/2`, `labeling/1`, `sat_count/2`, `weighted_maximum/3` |
 | `clpq`, `clpr` | Linear constraints over rational numbers and floats: `{}/1`, `maximize/1`, `minimize/1`, `sup/2`, `inf/2`, `bb_inf/3`, `entailed/1` |
-| `simplex` | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
-| `atts` | Attributed variables, as in SICStus Prolog |
+| `simplex`      | Linear programs as terms: `constraint/3`, `maximize/3`, `transportation/4`, `assignment/2` |
+| `atts`         | Attributed variables, as in SICStus Prolog |
 | **Data** | |
 | `lists`   | 100+ predicates; names and behavior as in SICStus Prolog |
 | `assoc`   | AVL trees                |
@@ -124,20 +124,18 @@ There is no autoloading: even `member/2` needs `library(lists)`.
 | `si`    | type tests assuring that terms are sufficient instantiated |
 | **Control** | |
 | `answer_sequences` | `limit/2`, `offset/2`, `call_nth/2`, `countall/2` |
-| `lambda` | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
-| `debug` | Declarative debugging: `*Goal` (ignore), `$Goal` (trace), `$-Goal` (only errors) |
-| `engines`      | Independent engines on several cores:
-                   `engine_create/3`, `concurrent/3`,
-		   `concurrent_maplist/3`, `first_solution/3` |
+| `lambda`           | Lambda expressions, `\X^Y^Goal`, by Ulrich Neumerkel |
+| `debug`            | Declarative debugging: `*Goal` (ignore), `$Goal` (trace), `$-Goal` (only errors) |
+| `engines`          | Independent engines on several cores: `engine_create/3`, `concurrent/3`, `concurrent_maplist/3`, `first_solution/3` |
 | `timeout`, `time` | `time_out/3`; `time/1`, `call_time/2` |
 | **System** | |
-| `termio` | Reading and writing terms from and to atoms, chars and codes |
+| `termio`       | Reading and writing terms from and to atoms, chars and codes |
 | `file_systems` | Common operations with files and directories |
 | `system`       | `environ/2`, `now/1`, `sleep/1`, … |
 |                | also `print_prolog_flags/0` |
 | `compat`       | From other systems: `forall/2`, `plus/3`, `atomic_list_concat/3`, `atom_number/2`, `unget_char/1` |
-| `gc` | Garbage collection: control and statistics |
-| `mi_jit` | The JIT compiler, see below |
+| `gc`           | Garbage collection: control and statistics |
+| `mi_jit`       | The JIT compiler, see below |
 
 ## Native code (JIT)
 
