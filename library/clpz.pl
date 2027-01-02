@@ -3271,7 +3271,7 @@ clpz_expansion(Var in Dom, In) :-
         (   ground(Dom), Dom = L..U, integer(L), integer(U) ->
             expansion_simpler(
                 (   integer(Var) ->
-                    between(L, U, Var)
+                    L =< Var, Var =< U          % between/3 need not be there
                 ;   clpz:clpz_in(Var, Dom)
                 ), In)
         ;   In = clpz:clpz_in(Var, Dom)
@@ -3339,7 +3339,7 @@ expansion_simpler((A0,B0), (A,B)) :-
 expansion_simpler(Var is Expr0, Goal) :-
         ground(Expr0), !,
         phrase(expr_conds(Expr0, Expr), Gs),
-        (   maplist(call, Gs) -> Var is Expr, Goal = true
+        (   maplist(call, Gs) -> Value is Expr, Goal = (Var = Value)
         ;   Goal = false
         ).
 expansion_simpler(Var =:= Expr0, Goal) :-
@@ -3348,8 +3348,8 @@ expansion_simpler(Var =:= Expr0, Goal) :-
         (   maplist(call, Gs) -> Goal = (Var =:= Expr)
         ;   Goal = false
         ).
-expansion_simpler(between(L,U,V), Goal) :- maplist(integer, [L,U,V]), !,
-        (   between(L,U,V) -> Goal = true
+expansion_simpler(X =< Y, Goal) :- integer(X), integer(Y), !,
+        (   X =< Y -> Goal = true
         ;   Goal = false
         ).
 expansion_simpler(Goal, Goal).
