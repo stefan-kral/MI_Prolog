@@ -3934,7 +3934,10 @@ let rec pl_call_is_transparent (g:plTerm) =
 
 let caught_name = "$caught";;
 
-let prepare_for_execution__to_icode ~me ~sm x0 =
+(* ?called: for call/1, which has to do it now.  Otherwise, and deeper inside,
+   M:G with a variable M is call(M:G): the module is known at run time. *)
+let prepare_for_execution__to_icode ?(called = false) ~me ~sm x0 =
+  let x0 = pl_deref x0 in
   let rec loop2 ~sm x y   = (loop ~sm x, loop ~sm y)
   and     loop3 ~sm x y z = (loop ~sm x, loop ~sm y, loop ~sm z)
   and     loop  ~sm x =
@@ -3955,6 +3958,7 @@ let prepare_for_execution__to_icode ~me ~sm x0 =
         | (I_True | I_False) as x -> x
         | x                       -> I_Catch(x,make__I_And (I_Call(sm,`Compound1(caught_name,c)),loop ~sm r)))
 
+    | `Compound2(  ":",m,_) as c when pl_is_var m && not (called && c == x0) -> I_Call(sm,`Compound1("call",c))
     | `Compound2(  ":",m,x) -> loop  ~sm:(Modules.find_or_create (pl_get_atom ~me m)) x
     | `Compound2(  ",",x,y) -> conj [(sm,x);(sm,y)] []
     | `Compound2("*->",x,y) -> let (x,y) = loop2 ~sm x y in make__I_SoftIfThenElse (x,y,I_False)
@@ -4537,7 +4541,7 @@ let prepare_icode_for_execution =
 
 let prepare_for_execution ~me ~ctx goal : plNondetPred = (* CTX threading OK? *)
   goal
-  |> prepare_for_execution__to_icode ~me ~sm:ctx.source_module
+  |> prepare_for_execution__to_icode ~called:true ~me ~sm:ctx.source_module
   |> prepare_icode_for_execution     ~me;;
 
 let pl__prepare_and_call_1 ~me goal ctx cc alt =
