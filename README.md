@@ -33,7 +33,6 @@ explicit chain of choice points and a binding trail.
 [Native code (JIT)](#native-code-jit) ·
 [Flags](#flags) ·
 [Coming from SWI-Prolog or SICStus](#coming-from-swi-prolog-or-sicstus) ·
-[Speed](#speed) ·
 [Testing](#testing) ·
 [Repository layout](#repository-layout) ·
 [Limitations](#limitations) ·
@@ -222,18 +221,18 @@ and file input and output.
 
 | Path | Contents |
 |------|----------|
-| `MI_Pl.mlp` | The engine: reader, terms, solver, interpreter, built-ins, toplevel (preprocessed with `cppo`) |
+| `MI_Pl.mlp`                      | The engine: reader, terms, solver, interpreter, built-ins, toplevel (preprocessed with `cppo`) |
 | `Lib__*.mlp`, `Lib__*.preds.mlh` | Libraries written in OCaml, and the lists of their predicates |
-| `Lib__jit.mlp` | The JIT compiler |
+| `Lib__jit.mlp`                   | The JIT compiler |
 | `Lib__xclpz.mlp`, `Lib__xclpb.mlp`, `Lib__xclpqr.mlp` | Native parts of the constraint solvers |
 | `Builtins__format.mlp` | `format/2` and `format/3` |
 | `bagof_setof.pl`, `builtins_extra.pl` | Built-ins written in Prolog, embedded in the executable |
-| `caml_lowlevel_aux_funs.c` | Helpers in C |
+| `caml_lowlevel_aux_funs.c`       | Helpers in C |
 | `library/` | Libraries written in Prolog, loaded at run time |
-| `bench/`, `jit_examples/` | Benchmarks; programs with the code that the JIT generates |
-| `testing/`, `tools/` | Tests; differential tests, `rlwrap` toplevel |
-| `demos/`, `some_prolog_code/` | Example programs |
-| `subsumption_trees/` | A separate experiment |
+| `bench/`, `jit_examples/`        | Benchmarks; programs with the code that the JIT generates |
+| `testing/`, `tools/`             | Tests; differential tests, `rlwrap` toplevel |
+| `demos/`, `some_prolog_code/`    | Example programs |
+| `subsumption_trees/`             | A separate experiment |
 
 ## Limitations / Caveats
 
