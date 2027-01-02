@@ -7,11 +7,9 @@ JIT compiler that turns Prolog into native code.
 The engine is a continuation-passing-style (CPS) machine with an
 explicit chain of choice points and a binding trail.
 
-> Status: a research / hobby implementation under active
-> development.
-
-> It runs real programs and is tested (see
-> [Testing](#testing)), but interfaces still change.
+> Status: a research project under active development. It runs real
+> programs and is [thoroughly tested](#testing), but interfaces still
+> change.
 
 <pre>
 ?- <b>use_module(library(clpz)).</b>
