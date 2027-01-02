@@ -180,7 +180,7 @@ Here are some:
 
 `MI_JIT_LIBS=0` in the environment leaves `jit_libs/` aside from the start.
 
-## Coming from SWI-Prolog or SICStus
+## Coming from SWI-Prolog or SICStus Prolog
 
 X = "some text", X = [s,o,m,e,' ',t,e,x,t].
    
@@ -188,13 +188,13 @@ X = "some text", X = [s,o,m,e,' ',t,e,x,t].
 | | MI-Prolog |
 |---|---|
 | "some text"           | a list of characters: `[s,o,m,e,' ',t,e,x,t]` |
-| `X = f(X)`            | raises an error. SWI and SICStus build a cyclic term. |
+| `X = f(X)`            | raises an error; does not build a cyclic term. |
 | Libraries             | nothing is autoloaded. |
 | `X is 4/2`            | `2.0` (as with ISO); for integers use `//`. |
 | `X is 2**3`           | `8.0` (as with ISO); for integers use `^`.  |
 | `copy_term/3`         | argument #3 is a goal, as in SICStus Prolog. |
 | `goal_expansion`      | `goal_expansion/5`, as in SICStus Prolog; not applied to directives. |
-| `library(lists)`      | as in SICStus (`sumlist/2`, not `sum_list/2`). |
+| `library(lists)`      | as in SICStus Prolog (`sumlist/2`, not `sum_list/2`). |
 | `yall` (`[X]>>Goal`)  | `library(lambda)` instead: `\X^Goal`. |
 | Clause references     | there are none (no `assertz/2` or `erase/1`). |
 | Threads               | engines share no terms, and run without side effects. |
